@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@repo/domain": "workspace:*",
+    "msw": "^3.0.7",
     "zod": "^4.6.7"
   }
 }

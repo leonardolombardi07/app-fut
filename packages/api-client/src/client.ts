@@ -1,0 +1,106 @@
+import {
+  ApiError,
+  actorHeader,
+  apiPaths,
+  resources,
+  type ApiErrorCode,
+  type CommandInput,
+  type CommandName,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
+import { z } from 'zod'
+
+/** A request the API refused, or a response that broke the contract. */
+export class ApiRequestError extends Error {
+  constructor(
+    /** `network` when no valid response arrived; `contract` when the response had the wrong shape. */
+    readonly code: ApiErrorCode | 'network' | 'contract',
+    message: string,
+    readonly status?: number,
+  ) {
+    super(message)
+    this.name = 'ApiRequestError'
+  }
+}
+
+export type ApiClientOptions = {
+  /** Origin of the API, without a trailing slash. Empty for same-origin. */
+  baseUrl?: string
+  fetch?: typeof fetch
+  /** The current actor, read at call time. Replaced by a session cookie with the real API. */
+  actor: () => string | undefined
+  /** A new unique id per command, so a retry can be recognised. */
+  newCommandId: () => string
+}
+
+export type CommandOptions = {
+  /** Act as this player, or as nobody with `null`, instead of the client's actor. */
+  actor?: string | null
+  /** Reuse an id to retry the same command safely. */
+  commandId?: string
+}
+
+export type ApiClient = {
+  list: <Name extends ResourceName>(resource: Name) => Promise<Row<Name>[]>
+  command: <Name extends CommandName>(
+    name: Name,
+    input: CommandInput<Name>,
+    options?: CommandOptions,
+  ) => Promise<void>
+}
+
+async function failure(response: Response): Promise<ApiRequestError> {
+  let body: unknown
+  try {
+    body = await response.json()
+  } catch {
+    body = undefined
+  }
+  const parsed = ApiError.safeParse(body)
+  return parsed.success
+    ? new ApiRequestError(parsed.data.error.code, parsed.data.error.message, response.status)
+    : new ApiRequestError('contract', `Unexpected response (${response.status})`, response.status)
+}
+
+/** The typed client for the contract in @repo/domain. The only way the UI reaches the API. */
+export function createApiClient(options: ApiClientOptions): ApiClient {
+  const baseUrl = options.baseUrl ?? ''
+
+  async function send(path: string, init: RequestInit): Promise<Response> {
+    const doFetch = options.fetch ?? fetch
+    try {
+      return await doFetch(baseUrl + path, init)
+    } catch (error) {
+      throw new ApiRequestError('network', error instanceof Error ? error.message : 'Network error')
+    }
+  }
+
+  return {
+    async list(resource) {
+      const response = await send(apiPaths.resource(resource), { method: 'GET' })
+      if (!response.ok) throw await failure(response)
+      const body = z.object({ rows: z.array(resources[resource]) }).safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `Rows of ${resource} do not match the contract`)
+      }
+      return body.data.rows
+    },
+
+    async command(name, input, overrides) {
+      const actor = overrides?.actor === undefined ? options.actor() : overrides.actor
+      const response = await send(apiPaths.command(name), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(actor === undefined || actor === null ? {} : { [actorHeader]: actor }),
+        },
+        body: JSON.stringify({
+          commandId: overrides?.commandId ?? options.newCommandId(),
+          input,
+        }),
+      })
+      if (!response.ok) throw await failure(response)
+    },
+  }
+}

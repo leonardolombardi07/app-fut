@@ -4,7 +4,7 @@ The single place where progress is tracked. Update it in the same commit as the 
 
 Build order (architecture.md section 2): whole-product UI on web against mocks → backend → native app.
 
-**Where the work is:** branch `skeleton` (not merged into `main`, never pushed). Run `pnpm dev` and open http://localhost:3000/dev for the screen index.
+**Where the work is:** the skeleton is on `main`. Depth work happens on branch `depth` until it is merged. Nothing is pushed (there is no remote). Run `pnpm dev` and open http://localhost:3000/dev for the screen index.
 
 ## 1. Foundation
 
@@ -54,6 +54,24 @@ For each slice: contract, mock handlers, contract tests, all component states, p
 - [ ] Slice 4
 - [ ] Slice 5
 - [ ] Slice 6
+
+### Depth plan, in order
+
+Ticked at each green commit on branch `depth`. This is the resume state for an unattended run.
+
+- [x] 1. API contract: command and resource schemas in `@repo/domain`; actor from the request, not the input; client-generated command id for idempotency
+- [x] 2. Mock server in `@repo/mocks` (Mock Service Worker handlers over a store) enforcing `can()`; contract tests under Node
+- [x] 3. Typed client in `@repo/api-client` plus a generated OpenAPI document
+- [ ] 4. Web data layer on the client: API-backed collections, optimistic session-day events, one loading gate
+- [ ] 5. Playwright on its own server, against the production build
+- [ ] 6. Loading, error and not-found states; tablet and desktop shell
+- [ ] 7. Members, sessions and groups: add, edit, remove, cancel, group switcher, logged policy override, profile merge
+- [ ] 8. Board: cards, assists, match clock with horn, scoreboard mode; goal claims with peer confirmation
+- [ ] 9. Payments: monthly charges, court split
+- [ ] 10. Championships: knockout; venue page
+- [ ] 11. Final gate, screen review, docs
+
+Left for you, not in this plan: live rotation on the board, refunds, moderation and reports, teen accounts and guardian links.
 
 Known gaps to close in depth, by slice:
 

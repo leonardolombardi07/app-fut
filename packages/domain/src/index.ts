@@ -1,6 +1,7 @@
 export * from './balancer'
 export * from './community'
 export * from './competition'
+export * from './contract'
 export * from './group'
 export * from './ids'
 export * from './ledger'

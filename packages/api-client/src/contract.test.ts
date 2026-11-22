@@ -1,0 +1,476 @@
+import {
+  balances,
+  effectiveEvents,
+  resourceNames,
+  resources,
+  rosterOf,
+  scoreOf,
+  type CommandInput,
+  type CommandName,
+} from '@repo/domain'
+import {
+  createDb,
+  createHttpHandlers,
+  createMockBackend,
+  createSeed,
+  fixedNow,
+  seedIds,
+} from '@repo/mocks'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { ApiRequestError, createApiClient, type ApiClient } from './client'
+
+/*
+ * Contract tests: black-box, over HTTP, through the typed client. They run
+ * against the mock server today and must pass unchanged against the real API.
+ * This suite is the handoff artifact for the backend build.
+ */
+
+const baseUrl = 'http://api.test'
+const server = setupServer()
+let nextId = 0
+function id(): string {
+  nextId += 1
+  return `test-${nextId}`
+}
+
+const leo = 'player-leo' /* admin */
+const pedro = 'player-pedro' /* member, verified */
+const vini = 'player-vini' /* guest, vouched, owes a drop-in */
+const yuri = 'player-yuri' /* outsider */
+
+let actor: string | undefined
+let api: ApiClient
+
+function as(playerId: string | undefined): ApiClient {
+  actor = playerId
+  return api
+}
+
+async function refusal(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise
+  } catch (error) {
+    if (error instanceof ApiRequestError) return error.code
+    throw error
+  }
+  return 'accepted'
+}
+
+beforeAll(() => {
+  server.listen()
+})
+afterAll(() => {
+  server.close()
+})
+beforeEach(() => {
+  /* A fresh, identical world for every test. */
+  const backend = createMockBackend({
+    db: createDb({ seed: () => createSeed(new Date(fixedNow)) }),
+    now: () => new Date(fixedNow),
+    newId: id,
+  })
+  server.use(...createHttpHandlers(backend))
+  api = createApiClient({ baseUrl, actor: () => actor, newCommandId: id })
+  actor = leo
+})
+afterEach(() => {
+  server.resetHandlers()
+})
+
+describe('reads', () => {
+  it('lists every resource in the shape the contract promises', async () => {
+    for (const resource of resourceNames) {
+      const rows = await api.list(resource)
+      expect(resources[resource].array().safeParse(rows).success, resource).toBe(true)
+    }
+    expect((await api.list('players')).length).toBeGreaterThan(10)
+  })
+
+  it('answers 404 for a resource that does not exist', async () => {
+    const response = await fetch(`${baseUrl}/api/v1/nope`)
+    expect(response.status).toBe(404)
+  })
+})
+
+describe('command envelope', () => {
+  it('refuses unknown commands, malformed input and missing actors', async () => {
+    const unknown = await fetch(`${baseUrl}/api/v1/commands/nope`, { method: 'POST', body: '{}' })
+    expect(unknown.status).toBe(404)
+
+    const bad = { groupId: seedIds.group, policy: { kind: 'nonsense' } }
+    expect(
+      await refusal(
+        api.command('setEntryPolicy', bad as unknown as CommandInput<'setEntryPolicy'>),
+      ),
+    ).toBe('invalid')
+
+    expect(
+      await refusal(
+        as(undefined).command('setEntryPolicy', {
+          groupId: seedIds.group,
+          policy: { kind: 'open' },
+        }),
+      ),
+    ).toBe('unauthenticated')
+    expect(
+      await refusal(
+        as('player-ghost').command('setEntryPolicy', {
+          groupId: seedIds.group,
+          policy: { kind: 'open' },
+        }),
+      ),
+    ).toBe('unauthenticated')
+  })
+
+  it('applies a command once, however many times it is retried', async () => {
+    const payment: CommandInput<'registerPayment'> = {
+      entryId: 'entry-retry',
+      groupId: seedIds.group,
+      playerId: 'player-nando',
+      amount: 12000,
+      method: 'cash',
+    }
+    const before = (await api.list('ledger')).length
+    await api.command('registerPayment', payment, { commandId: 'same-command' })
+    await api.command(
+      'registerPayment',
+      { ...payment, entryId: 'entry-retry-2' },
+      { commandId: 'same-command' },
+    )
+    expect((await api.list('ledger')).length).toBe(before + 1)
+  })
+})
+
+describe('authorization', () => {
+  const adminOnly: { [Name in CommandName]?: CommandInput<Name> } = {
+    setEntryPolicy: { groupId: seedIds.group, policy: { kind: 'open' } },
+    addPlayers: {
+      groupId: seedIds.group,
+      players: [{ playerId: 'player-new', membershipId: 'membership-new', name: 'Novo' }],
+    },
+    createSession: {
+      sessionId: 'session-new',
+      groupId: seedIds.group,
+      venueId: 'venue-aterro',
+      startsAt: '2026-12-03T00:00:00.000Z',
+      capacity: 14,
+      courtCost: 0,
+    },
+    addCharge: {
+      entryId: 'entry-new',
+      groupId: seedIds.group,
+      playerId: pedro,
+      amount: 1000,
+      reason: 'other',
+    },
+    startSession: { sessionId: seedIds.nextSession },
+    openCall: {
+      callId: 'call-new',
+      groupId: seedIds.group,
+      sessionId: seedIds.nextSession,
+      role: 'outfield',
+      spots: 1,
+      policy: { kind: 'open' },
+    },
+  }
+
+  for (const [name, input] of Object.entries(adminOnly) as [
+    CommandName,
+    CommandInput<CommandName>,
+  ][]) {
+    it(`${name}: a member is refused, an admin is not`, async () => {
+      expect(await refusal(as(pedro).command(name, input))).toBe('forbidden')
+      expect(await refusal(as(yuri).command(name, input))).toBe('forbidden')
+      expect(await refusal(as(leo).command(name, input))).toBe('accepted')
+    })
+  }
+
+  it('lets a player answer only for themselves', async () => {
+    const answer = {
+      attendanceId: 'attendance-x',
+      sessionId: seedIds.nextSession,
+      answer: 'in' as const,
+    }
+    expect(
+      await refusal(as(pedro).command('answerSession', { ...answer, playerId: 'player-rafa' })),
+    ).toBe('forbidden')
+    expect(await refusal(as(pedro).command('answerSession', { ...answer, playerId: pedro }))).toBe(
+      'accepted',
+    )
+    /* An outsider is not in the group at all. */
+    expect(await refusal(as(yuri).command('answerSession', { ...answer, playerId: yuri }))).toBe(
+      'forbidden',
+    )
+  })
+
+  it('keeps the last organizer in place', async () => {
+    expect(
+      await refusal(api.command('removeMember', { membershipId: 'membership-quinta-leo' })),
+    ).toBe('conflict')
+    expect(
+      await refusal(
+        api.command('updateMember', { membershipId: 'membership-quinta-leo', role: 'member' }),
+      ),
+    ).toBe('conflict')
+    await api.command('updateMember', { membershipId: 'membership-quinta-pedro', role: 'admin' })
+    expect(
+      await refusal(api.command('removeMember', { membershipId: 'membership-quinta-leo' })),
+    ).toBe('accepted')
+  })
+})
+
+describe('roster and entry policy', () => {
+  async function roster() {
+    const [sessions, attendances] = await Promise.all([
+      api.list('sessions'),
+      api.list('attendances'),
+    ])
+    const session = sessions.find((row) => row.id === seedIds.nextSession)
+    if (!session) throw new Error('seed session missing')
+    return rosterOf(
+      session.capacity,
+      attendances.filter((row) => row.sessionId === session.id),
+    )
+  }
+
+  it('sends someone who drops out and returns to the end of the line', async () => {
+    const answer = {
+      attendanceId: 'unused',
+      sessionId: seedIds.nextSession,
+      playerId: 'player-gabriel',
+    }
+    expect((await roster()).confirmed[1]?.playerId).toBe('player-gabriel')
+    await as('player-gabriel').command('answerSession', { ...answer, answer: 'out' })
+    expect((await roster()).confirmed).toHaveLength(13)
+    await as('player-gabriel').command('answerSession', { ...answer, answer: 'in' })
+    const after = await roster()
+    expect(after.confirmed).toHaveLength(14)
+    expect(after.confirmed.at(-1)?.playerId).toBe('player-gabriel')
+  })
+
+  it('holds a guest to the debt rule until they settle', async () => {
+    const answer = {
+      attendanceId: 'attendance-vini',
+      sessionId: seedIds.nextSession,
+      playerId: vini,
+      answer: 'in' as const,
+    }
+    expect(await refusal(as(vini).command('answerSession', answer))).toBe('forbidden')
+    await as(vini).command('registerPayment', {
+      entryId: 'entry-vini',
+      groupId: seedIds.group,
+      playerId: vini,
+      amount: 3000,
+      method: 'pix',
+    })
+    expect(await refusal(as(vini).command('answerSession', answer))).toBe('accepted')
+  })
+
+  it('lets an admin put someone in regardless of the policy', async () => {
+    const answer = {
+      attendanceId: 'attendance-vini',
+      sessionId: seedIds.nextSession,
+      playerId: vini,
+      answer: 'in' as const,
+    }
+    expect(await refusal(as(leo).command('answerSession', answer))).toBe('accepted')
+  })
+
+  it('does not let a player settle a debt in cash on their own word', async () => {
+    const payment = { entryId: 'entry-vini', groupId: seedIds.group, playerId: vini, amount: 3000 }
+    expect(await refusal(as(vini).command('registerPayment', { ...payment, method: 'cash' }))).toBe(
+      'forbidden',
+    )
+  })
+})
+
+describe('invites', () => {
+  const join: CommandInput<'joinByInvite'> = {
+    inviteId: seedIds.invite,
+    playerId: 'player-zeca',
+    membershipId: 'membership-zeca',
+    attendanceId: 'attendance-zeca',
+    name: 'Zeca',
+    goalkeeper: false,
+    answer: 'in',
+    phoneConfirmed: false,
+  }
+
+  it('creates a guest with no account and confirms them, with no actor at all', async () => {
+    await as(undefined).command('joinByInvite', join)
+    const player = (await api.list('players')).find((row) => row.id === 'player-zeca')
+    expect(player?.account).toEqual({ kind: 'guest' })
+    const membership = (await api.list('memberships')).find((row) => row.playerId === 'player-zeca')
+    expect(membership).toMatchObject({ role: 'guest', invitedBy: leo })
+    /* The same guest can change their answer from the link, still with no account. */
+    expect(
+      await refusal(
+        as(undefined).command('answerSession', {
+          attendanceId: 'unused',
+          sessionId: seedIds.nextSession,
+          playerId: 'player-zeca',
+          answer: 'out',
+        }),
+      ),
+    ).toBe('accepted')
+  })
+
+  it('refuses a closed invite, and a phone invite without the code step', async () => {
+    expect(
+      await refusal(
+        as(undefined).command('joinByInvite', { ...join, inviteId: seedIds.expiredInvite }),
+      ),
+    ).toBe('conflict')
+    expect(
+      await refusal(
+        as(undefined).command('joinByInvite', { ...join, inviteId: seedIds.groupInvite }),
+      ),
+    ).toBe('forbidden')
+    expect(
+      await refusal(
+        as(undefined).command('joinByInvite', {
+          ...join,
+          inviteId: seedIds.groupInvite,
+          sessionId: seedIds.nextSession,
+          phoneConfirmed: true,
+        }),
+      ),
+    ).toBe('accepted')
+  })
+
+  it('does not let a stranger answer for an account holder without a session', async () => {
+    expect(
+      await refusal(
+        as(undefined).command('answerSession', {
+          attendanceId: 'unused',
+          sessionId: seedIds.nextSession,
+          playerId: pedro,
+          answer: 'out',
+        }),
+      ),
+    ).toBe('forbidden')
+  })
+})
+
+describe('match log', () => {
+  const at = '2026-11-20T00:10:00.000Z'
+
+  it('is append-only: undo and attribution are new events, and the score is a projection', async () => {
+    await api.command('saveTeams', {
+      sessionId: seedIds.nextSession,
+      teams: [
+        { teamId: 'team-a', name: 'Azul', kit: 'blue', playerIds: [leo, pedro] },
+        {
+          teamId: 'team-b',
+          name: 'Laranja',
+          kit: 'orange',
+          playerIds: ['player-rafa', 'player-caio'],
+        },
+      ],
+    })
+    await api.command('startSession', { sessionId: seedIds.nextSession })
+    await api.command('startSessionMatch', {
+      matchId: 'match-x',
+      sessionId: seedIds.nextSession,
+      homeTeamId: 'team-a',
+      awayTeamId: 'team-b',
+      at,
+    })
+    const stamp = { matchId: 'match-x', at }
+    await api.command('recordGoal', { ...stamp, eventId: 'g1', seq: 0, teamId: 'team-a' })
+    await api.command('recordGoal', { ...stamp, eventId: 'g2', seq: 1, teamId: 'team-b' })
+    await api.command('recordGoal', { ...stamp, eventId: 'g3', seq: 2, teamId: 'team-a' })
+    await api.command('voidEvent', { ...stamp, eventId: 'v1', seq: 3, targetId: 'g2' })
+    await api.command('attributeGoal', {
+      ...stamp,
+      eventId: 'v2',
+      seq: 4,
+      targetId: 'g1',
+      goalId: 'g1-scored',
+      scorerId: pedro,
+    })
+
+    const events = (await api.list('matchEvents')).filter((event) => event.matchId === 'match-x')
+    /* Nothing was edited or deleted: all six events are still there. */
+    expect(events).toHaveLength(6)
+    const match = (await api.list('matches')).find((row) => row.id === 'match-x')
+    if (!match) throw new Error('match missing')
+    expect(scoreOf(match, events)).toEqual({ home: 2, away: 0 })
+    /* The attributed goal kept its place: it is still the first effective event. */
+    expect(effectiveEvents(events)[0]).toMatchObject({ id: 'g1-scored', scorerId: pedro })
+  })
+
+  it('refuses match events from someone who does not operate the board', async () => {
+    const goal = { eventId: 'g', matchId: 'match-1-1', at, seq: 99, teamId: 'team-1-blue' }
+    expect(await refusal(as(pedro).command('recordGoal', goal))).toBe('forbidden')
+    expect(await refusal(as(leo).command('recordGoal', goal))).toBe('accepted')
+  })
+})
+
+describe('ledger', () => {
+  it('is append-only: a reversal cancels an entry, once', async () => {
+    async function owed(): Promise<number> {
+      const nando = (await api.list('players')).find((row) => row.id === 'player-nando')
+      if (!nando) throw new Error('seed player missing')
+      return balances(await api.list('ledger')).get(nando.id) ?? 0
+    }
+    expect(await owed()).toBe(12000)
+    await api.command('reverseEntry', { entryId: 'rev-1', targetId: 'charge-month-nando' })
+    expect(await owed()).toBe(0)
+    expect(
+      await refusal(
+        api.command('reverseEntry', { entryId: 'rev-2', targetId: 'charge-month-nando' }),
+      ),
+    ).toBe('conflict')
+    expect(
+      await refusal(api.command('reverseEntry', { entryId: 'rev-3', targetId: 'rev-1' })),
+    ).toBe('conflict')
+  })
+
+  it('charges drop-ins present at a session exactly once', async () => {
+    async function count(): Promise<number> {
+      const ledger = await api.list('ledger')
+      return ledger.filter(
+        (entry) => entry.kind === 'charge' && entry.sessionId === seedIds.nextSession,
+      ).length
+    }
+    await api.command('chargeDropIns', { sessionId: seedIds.nextSession })
+    const first = await count()
+    expect(first).toBeGreaterThan(0)
+    await api.command('chargeDropIns', { sessionId: seedIds.nextSession })
+    expect(await count()).toBe(first)
+  })
+})
+
+describe('sessions', () => {
+  it('finishing opens one best-player poll and closes the session to answers', async () => {
+    await api.command('finishSession', { sessionId: seedIds.nextSession, pollId: 'poll-x' })
+    await api.command('finishSession', { sessionId: seedIds.nextSession, pollId: 'poll-y' })
+    const polls = (await api.list('polls')).filter((poll) => poll.sessionId === seedIds.nextSession)
+    expect(polls.map((poll) => poll.id)).toEqual(['poll-x'])
+    expect(
+      await refusal(
+        as(pedro).command('answerSession', {
+          attendanceId: 'unused',
+          sessionId: seedIds.nextSession,
+          playerId: pedro,
+          answer: 'in',
+        }),
+      ),
+    ).toBe('conflict')
+  })
+
+  it('accepting an applicant confirms them in that session and fills the call', async () => {
+    await api.command('decideApplication', {
+      callId: 'call-quinta-linha',
+      playerId: yuri,
+      decision: 'accepted',
+      attendanceId: 'attendance-yuri',
+    })
+    const attendance = (await api.list('attendances')).find((row) => row.id === 'attendance-yuri')
+    expect(attendance).toMatchObject({ playerId: yuri, answer: 'in' })
+    const call = (await api.list('openCalls')).find((row) => row.id === 'call-quinta-linha')
+    expect(call?.status).toBe('open')
+  })
+})

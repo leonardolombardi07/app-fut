@@ -1,6 +1,9 @@
 /*
- * Seed scenarios and provider simulators live here.
+ * The mock server and its seed scenario.
  * Storage and auth in this package are deliberately crude and are NOT a reference
  * for the real backend. See docs/architecture.md section 10.
  */
+export * from './backend'
+export * from './db'
+export * from './http'
 export * from './seed'

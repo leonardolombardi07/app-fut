@@ -1,3 +1,2 @@
-// Generated from the OpenAPI contract once @repo/domain defines the first commands.
-// See docs/architecture.md section 4.
-export {}
+export * from './client'
+export { buildOpenApi, renderOpenApi } from './openapi'

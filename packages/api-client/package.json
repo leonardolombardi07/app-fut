@@ -4,13 +4,24 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./openapi.json": "./openapi.json"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "generate": "node scripts/generate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@repo/domain": "workspace:*",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@repo/config": "workspace:*",
-    "typescript": "~6.0.0"
+    "@repo/mocks": "workspace:*",
+    "@types/node": "^24.0.0",
+    "msw": "^3.0.7",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.1"
   }
 }
