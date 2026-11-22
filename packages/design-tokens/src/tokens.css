@@ -1,13 +1,39 @@
 /* GENERATED from tokens/tokens.json by `pnpm --filter @repo/design-tokens generate`. Do not edit. */
 
+:root {
+  --token-stage: #111111;
+  --token-stage-raised: #1c1c1c;
+  --token-stage-line: #2e2e2e;
+  --token-on-stage: #ffffff;
+  --token-on-stage-muted: #a6a6a8;
+  --token-volt: #ccff00;
+  --token-on-volt: #111111;
+  --token-kit-blue: #1f57e0;
+  --token-on-kit-blue: #ffffff;
+  --token-kit-orange: #ff6a13;
+  --token-on-kit-orange: #000000;
+  --token-kit-green: #0a7d3c;
+  --token-on-kit-green: #ffffff;
+  --token-kit-yellow: #ffd60a;
+  --token-on-kit-yellow: #000000;
+  --token-kit-white: #ffffff;
+  --token-on-kit-white: #000000;
+  --token-kit-black: #1c1c1c;
+  --token-on-kit-black: #ffffff;
+}
+
 :root,
 [data-theme='light'] {
   --token-surface: #ffffff;
   --token-surface-muted: #f5f5f5;
   --token-text: #111111;
   --token-text-muted: #707072;
+  --token-border: #e5e5e5;
   --token-action: #111111;
   --token-on-action: #ffffff;
+  --token-positive: #0b7a4b;
+  --token-warning: #8a5a00;
+  --token-danger: #c0281c;
 }
 
 [data-theme='dark'] {
@@ -15,8 +41,12 @@
   --token-surface-muted: #1c1c1c;
   --token-text: #f5f5f5;
   --token-text-muted: #a6a6a8;
+  --token-border: #2e2e2e;
   --token-action: #ffffff;
   --token-on-action: #111111;
+  --token-positive: #5fd38d;
+  --token-warning: #f5b84a;
+  --token-danger: #ff8a7a;
 }
 
 [data-theme='court'] {
@@ -24,8 +54,12 @@
   --token-surface-muted: #ffffff;
   --token-text: #000000;
   --token-text-muted: #000000;
+  --token-border: #000000;
   --token-action: #000000;
   --token-on-action: #ffffff;
+  --token-positive: #00522f;
+  --token-warning: #6b4500;
+  --token-danger: #8f1409;
 }
 
 [data-theme='court-night'] {
@@ -33,6 +67,10 @@
   --token-surface-muted: #111111;
   --token-text: #e6e6e6;
   --token-text-muted: #b8b8b8;
+  --token-border: #b8b8b8;
   --token-action: #e6e6e6;
   --token-on-action: #000000;
+  --token-positive: #5fd38d;
+  --token-warning: #f5b84a;
+  --token-danger: #ff8a7a;
 }

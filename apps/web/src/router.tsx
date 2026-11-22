@@ -9,6 +9,8 @@ export function getRouter() {
 }
 
 declare module '@tanstack/react-router' {
+  // Declaration merging requires an interface.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   interface Register {
     router: ReturnType<typeof getRouter>
   }

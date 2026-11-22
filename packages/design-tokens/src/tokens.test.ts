@@ -2,9 +2,12 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   contrastRatio,
+  kitNames,
   renderCss,
+  resolveFixed,
   resolveTheme,
   themeNames,
+  type FixedName,
   type SemanticName,
   type ThemeName,
 } from './index'
@@ -16,6 +19,23 @@ const pairs: [SemanticName, SemanticName][] = [
   ['text-muted', 'surface'],
   ['text-muted', 'surface-muted'],
   ['on-action', 'action'],
+  ['positive', 'surface'],
+  ['positive', 'surface-muted'],
+  ['warning', 'surface'],
+  ['warning', 'surface-muted'],
+  ['danger', 'surface'],
+  ['danger', 'surface-muted'],
+]
+
+// Pairs that never change with the theme: the celebration register and team kits.
+const fixedPairs: [FixedName, FixedName][] = [
+  ['on-stage', 'stage'],
+  ['on-stage', 'stage-raised'],
+  ['on-stage-muted', 'stage'],
+  ['on-stage-muted', 'stage-raised'],
+  ['volt', 'stage'],
+  ['on-volt', 'volt'],
+  ...kitNames.map((kit): [FixedName, FixedName] => [`on-kit-${kit}`, `kit-${kit}`]),
 ]
 
 // WCAG AA (4.5:1) everywhere, AAA (7:1) on the court themes.
@@ -34,6 +54,13 @@ describe('contrast', () => {
         expect(contrastRatio(resolved[fg], resolved[bg])).toBeGreaterThanOrEqual(minimum[theme])
       })
     }
+  }
+
+  const fixed = resolveFixed()
+  for (const [fg, bg] of fixedPairs) {
+    it(`fixed: ${fg} on ${bg} is at least 4.5:1`, () => {
+      expect(contrastRatio(fixed[fg], fixed[bg])).toBeGreaterThanOrEqual(4.5)
+    })
   }
 
   it('computes known ratios', () => {

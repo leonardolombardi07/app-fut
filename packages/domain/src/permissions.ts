@@ -1,0 +1,34 @@
+import { type MemberRole } from './group'
+
+/*
+ * One entry point for authorization. The UI calls it to hide or disable
+ * actions; the API will call the same function to enforce them.
+ */
+
+export const actions = [
+  'session.answer',
+  'session.manage',
+  'board.operate',
+  'roster.edit',
+  'ledger.view',
+  'ledger.edit',
+  'policy.edit',
+  'ratings.edit',
+  'competition.manage',
+  'call.manage',
+] as const
+export type Action = (typeof actions)[number]
+
+/** A person's standing in a group. `outsider` has no membership at all. */
+export type Standing = MemberRole | 'outsider'
+
+const allowed: Record<Standing, readonly Action[]> = {
+  admin: actions,
+  member: ['session.answer'],
+  guest: ['session.answer'],
+  outsider: [],
+}
+
+export function can(standing: Standing, action: Action): boolean {
+  return allowed[standing].includes(action)
+}

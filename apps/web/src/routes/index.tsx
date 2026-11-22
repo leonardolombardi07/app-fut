@@ -1,34 +1,42 @@
-import { createFileRoute } from '@tanstack/react-router'
-import { FormattedMessage, useIntl } from 'react-intl'
-import { centavos, splitEvenly } from '@repo/domain'
+import { InviteId } from '@repo/domain'
+import { seedIds } from '@repo/mocks'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { FormattedMessage } from 'react-intl'
+import { buttonClass } from '@/components/ui/button'
 
+/* Public entry. Server-rendered: it needs no data. */
 export const Route = createFileRoute('/')({
-  component: Home,
+  component: Landing,
 })
 
-// Placeholder screen proving the wiring: domain logic, ICU messages and tokens.
-function Home() {
-  const intl = useIntl()
-  const total = centavos(30000)
-  const count = 14
-  const [share = total] = splitEvenly(total, count)
-  const brl = (value: number) =>
-    intl.formatNumber(value / 100, { style: 'currency', currency: 'BRL' })
-
+function Landing() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-4xl font-black uppercase tracking-tight">
-        <FormattedMessage id="home.title" />
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-6 px-6 py-10">
+      <p className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+        <FormattedMessage id="landing.kicker" />
+      </p>
+      <h1 className="font-display text-7xl leading-none uppercase">
+        <FormattedMessage id="landing.title" />
       </h1>
-      <p className="text-text-muted">
-        <FormattedMessage id="home.subtitle" />
+      <p className="text-lg text-text-muted">
+        <FormattedMessage id="landing.subtitle" />
       </p>
-      <p className="rounded-lg bg-surface-muted p-4">
-        <FormattedMessage
-          id="home.splitExample"
-          values={{ total: brl(total), count, share: brl(share) }}
-        />
-      </p>
+      <div className="flex flex-col gap-3">
+        <Link to="/app" data-testid="landing-open" className={buttonClass({ size: 'court' })}>
+          <FormattedMessage id="landing.open" />
+        </Link>
+        <Link
+          to="/i/$inviteId"
+          params={{ inviteId: InviteId.parse(seedIds.invite) }}
+          data-testid="landing-invite"
+          className={buttonClass({ variant: 'secondary' })}
+        >
+          <FormattedMessage id="landing.invite" />
+        </Link>
+        <Link to="/dev" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
+          <FormattedMessage id="landing.dev" />
+        </Link>
+      </div>
     </main>
   )
 }

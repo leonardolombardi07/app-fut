@@ -1,14 +1,15 @@
-import type { ReactNode } from 'react'
-import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
-import { IntlProvider } from 'react-intl'
 import { defaultLocale, messages } from '@repo/i18n'
+import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import { type ReactNode } from 'react'
+import { IntlProvider } from 'react-intl'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
-      { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
       { title: messages[defaultLocale]['app.name'] },
     ],
     links: [{ rel: 'stylesheet', href: appCss }],
@@ -19,8 +20,14 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <RootDocument>
-      <IntlProvider locale={defaultLocale} messages={messages[defaultLocale]}>
-        <Outlet />
+      <IntlProvider
+        locale={defaultLocale}
+        messages={messages[defaultLocale]}
+        timeZone="America/Sao_Paulo"
+      >
+        <TooltipProvider>
+          <Outlet />
+        </TooltipProvider>
       </IntlProvider>
     </RootDocument>
   )
@@ -32,7 +39,7 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      <body className="bg-surface text-text">
+      <body className="bg-surface text-text antialiased">
         {children}
         <Scripts />
       </body>

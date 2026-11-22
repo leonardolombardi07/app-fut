@@ -2,9 +2,11 @@ import js from '@eslint/js'
 import formatjs from 'eslint-plugin-formatjs'
 import tseslint from 'typescript-eslint'
 
-// In flat config, a later block that sets the same rule REPLACES the earlier
-// options for the files it matches. Each file set therefore gets exactly one
-// entry per rule, built from the lists below.
+/*
+ * In flat config, a later block that sets the same rule REPLACES the earlier
+ * options for the files it matches. Each file set therefore gets exactly one
+ * entry per rule, built from the lists below.
+ */
 
 /** No package may import from an app. */
 const appImports = { group: ['**/apps/**', '@repo/web'], message: 'Packages never import an app.' }
@@ -12,10 +14,32 @@ const appImports = { group: ['**/apps/**', '@repo/web'], message: 'Packages neve
 /** @repo/domain is pure (docs/architecture.md section 3). */
 const impureForDomain = {
   group: [
-    'react', 'react-dom', 'react-intl', 'hono', 'drizzle-orm', 'msw',
-    '@tanstack/*', 'node:*', 'fs', 'path', 'http', 'https', 'crypto',
+    'react',
+    'react-dom',
+    'react-intl',
+    'hono',
+    'drizzle-orm',
+    'msw',
+    '@tanstack/*',
+    'node:*',
+    'fs',
+    'path',
+    'http',
+    'https',
+    'crypto',
   ],
   message: '@repo/domain is pure: no framework, database, network or Node imports.',
+}
+
+/** Components never write to collections; they call commands from @/lib/data. */
+const collectionInternals = {
+  group: ['@/lib/data/collections', '**/lib/data/collections'],
+  message: 'Read with the hooks and write with the commands exported from @/lib/data.',
+}
+
+const defaultExport = {
+  selector: 'ExportDefaultDeclaration',
+  message: 'Named exports only (AGENTS.md).',
 }
 
 /** UI code uses semantic design tokens only (docs/architecture.md section 12). */
@@ -53,16 +77,48 @@ const tokenBans = [
   },
 ]
 
+const configFiles = ['**/*.config.{ts,js}', '**/scripts/**']
+
 export default tseslint.config(
   {
     ignores: [
-      '**/node_modules/**', '**/.turbo/**', '**/.output/**', '**/.nitro/**',
-      '**/.tanstack/**', '**/.vercel/**', '**/dist/**', '**/routeTree.gen.ts',
-      '**/playwright-report/**', '**/test-results/**',
+      '**/node_modules/**',
+      '**/.turbo/**',
+      '**/.output/**',
+      '**/.nitro/**',
+      '**/.tanstack/**',
+      '**/.vercel/**',
+      '**/dist/**',
+      '**/routeTree.gen.ts',
+      '**/playwright-report/**',
+      '**/test-results/**',
     ],
   },
   js.configs.recommended,
-  ...tseslint.configs.strict,
+  ...tseslint.configs.strictTypeChecked,
+  ...tseslint.configs.stylisticTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      'func-style': ['error', 'declaration'],
+      'no-implicit-coercion': 'error',
+      eqeqeq: 'error',
+      '@typescript-eslint/consistent-type-definitions': ['error', 'type'],
+      '@typescript-eslint/consistent-type-imports': ['error', { fixStyle: 'inline-type-imports' }],
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+    },
+  },
+  { files: ['**/*.js'], ...tseslint.configs.disableTypeChecked },
+  {
+    files: ['packages/**/*.{ts,tsx}', 'apps/web/e2e/**/*.ts'],
+    ignores: configFiles,
+    rules: {
+      'no-restricted-syntax': ['error', defaultExport],
+    },
+  },
   {
     files: ['packages/**/*.{ts,tsx}'],
     ignores: ['packages/domain/**'],
@@ -79,13 +135,27 @@ export default tseslint.config(
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     rules: {
-      'no-restricted-syntax': ['error', ...tokenBans],
+      'no-restricted-syntax': ['error', defaultExport, ...tokenBans],
     },
   },
   {
-    // User-facing text comes from @repo/i18n. The dev-only catalog is exempt, by path.
+    files: ['apps/web/src/**/*.{ts,tsx}'],
+    ignores: ['apps/web/src/lib/data/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [collectionInternals] }],
+    },
+  },
+  {
+    // TanStack Router control flow throws `notFound()` and `redirect()` objects.
+    files: ['apps/web/src/routes/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/only-throw-error': 'off',
+    },
+  },
+  {
+    // User-facing text comes from @repo/i18n. Dev-only routes are exempt, by path.
     files: ['apps/web/src/**/*.tsx'],
-    ignores: ['apps/web/src/catalog/**', 'apps/web/src/routes/catalog.tsx'],
+    ignores: ['apps/web/src/routes/catalog/**', 'apps/web/src/routes/dev/**'],
     plugins: { formatjs },
     rules: {
       'formatjs/no-literal-string-in-jsx': 'error',

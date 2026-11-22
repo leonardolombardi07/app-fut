@@ -1,16 +1,108 @@
 @import 'tailwindcss';
 @import '@repo/design-tokens/tokens.css';
 
+/* Base register display face. */
+@import '@fontsource/barlow-condensed/latin-900.css';
+/* Celebration register faces; the browser fetches them only where they are used. */
+@import '@fontsource/big-shoulders-stencil/latin-900.css';
+@import '@fontsource/vt323/latin-400.css';
+
 /*
- * Remove Tailwind's default palette so that only semantic token colours exist:
+ * Remove Tailwind's default palette so that only token colours exist:
  * bg-surface, text-text-muted, bg-action, ... A class like bg-red-500 produces nothing.
  */
 @theme inline {
   --color-*: initial;
+
   --color-surface: var(--token-surface);
   --color-surface-muted: var(--token-surface-muted);
   --color-text: var(--token-text);
   --color-text-muted: var(--token-text-muted);
+  --color-border: var(--token-border);
   --color-action: var(--token-action);
   --color-on-action: var(--token-on-action);
+  --color-positive: var(--token-positive);
+  --color-warning: var(--token-warning);
+  --color-danger: var(--token-danger);
+
+  --color-stage: var(--token-stage);
+  --color-stage-raised: var(--token-stage-raised);
+  --color-stage-line: var(--token-stage-line);
+  --color-on-stage: var(--token-on-stage);
+  --color-on-stage-muted: var(--token-on-stage-muted);
+  --color-volt: var(--token-volt);
+  --color-on-volt: var(--token-on-volt);
+
+  --color-kit-blue: var(--token-kit-blue);
+  --color-on-kit-blue: var(--token-on-kit-blue);
+  --color-kit-orange: var(--token-kit-orange);
+  --color-on-kit-orange: var(--token-on-kit-orange);
+  --color-kit-green: var(--token-kit-green);
+  --color-on-kit-green: var(--token-on-kit-green);
+  --color-kit-yellow: var(--token-kit-yellow);
+  --color-on-kit-yellow: var(--token-on-kit-yellow);
+  --color-kit-white: var(--token-kit-white);
+  --color-on-kit-white: var(--token-on-kit-white);
+  --color-kit-black: var(--token-kit-black);
+  --color-on-kit-black: var(--token-on-kit-black);
+
+  --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-stencil: 'Big Shoulders Stencil', 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-teletext: 'VT323', ui-monospace, monospace;
+}
+
+/* Celebration register: hard offset shadow in volt, and faint broadcast scanlines. */
+@utility shadow-volt {
+  box-shadow: 6px 6px 0 var(--token-volt);
+}
+
+@utility scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 3px,
+    color-mix(in srgb, var(--token-on-stage) 4%, transparent) 3px,
+    color-mix(in srgb, var(--token-on-stage) 4%, transparent) 4px
+  );
+}
+
+/* Room for the fixed bottom navigation plus the phone's home indicator. */
+@utility pb-nav {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+@utility pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    font-family:
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One visible focus style everywhere; components do not restyle it. */
+  :focus-visible {
+    outline: 2px solid var(--token-action);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }

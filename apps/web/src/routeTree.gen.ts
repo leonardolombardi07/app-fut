@@ -10,43 +10,334 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CatalogRouteImport } from './routes/catalog'
+import { Route as AppRouteRouteImport } from './routes/app/route'
+import { Route as AppIndexRouteImport } from './routes/app/index'
+import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
+import { Route as DevIndexRouteImport } from './routes/dev/index'
+import { Route as AppCampeonatosIndexRouteImport } from './routes/app/campeonatos/index'
+import { Route as AppDescobrirIndexRouteImport } from './routes/app/descobrir/index'
+import { Route as AppGoleiroIndexRouteImport } from './routes/app/goleiro/index'
+import { Route as AppGrupoGroupIdRouteRouteImport } from './routes/app/grupo/$groupId/route'
+import { Route as AppJogoSessionIdRouteRouteImport } from './routes/app/jogo/$sessionId/route'
+import { Route as AppMaisIndexRouteImport } from './routes/app/mais/index'
+import { Route as AppPerfilIndexRouteImport } from './routes/app/perfil/index'
+import { Route as CCompetitionIdIndexRouteImport } from './routes/c/$competitionId/index'
+import { Route as IInviteIdIndexRouteImport } from './routes/i/$inviteId/index'
+import { Route as AppCampeonatosCompetitionIdIndexRouteImport } from './routes/app/campeonatos/$competitionId/index'
+import { Route as AppGrupoNovoIndexRouteImport } from './routes/app/grupo/novo/index'
+import { Route as AppJogadorPlayerIdIndexRouteImport } from './routes/app/jogador/$playerId/index'
+import { Route as AppJogoSessionIdIndexRouteImport } from './routes/app/jogo/$sessionId/index'
+import { Route as AppGrupoGroupIdAjustesIndexRouteImport } from './routes/app/grupo/$groupId/ajustes/index'
+import { Route as AppGrupoGroupIdCaixaIndexRouteImport } from './routes/app/grupo/$groupId/caixa/index'
+import { Route as AppGrupoGroupIdElencoIndexRouteImport } from './routes/app/grupo/$groupId/elenco/index'
+import { Route as AppGrupoGroupIdImportarIndexRouteImport } from './routes/app/grupo/$groupId/importar/index'
+import { Route as AppGrupoGroupIdRankingIndexRouteImport } from './routes/app/grupo/$groupId/ranking/index'
+import { Route as AppJogoSessionIdQuadraIndexRouteImport } from './routes/app/jogo/$sessionId/quadra/index'
+import { Route as AppJogoSessionIdResenhaIndexRouteImport } from './routes/app/jogo/$sessionId/resenha/index'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CatalogRoute = CatalogRouteImport.update({
-  id: '/catalog',
-  path: '/catalog',
+const AppRouteRoute = AppRouteRouteImport.update({
+  id: '/app',
+  path: '/app',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppIndexRoute = AppIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const CatalogIndexRoute = CatalogIndexRouteImport.update({
+  id: '/catalog/',
+  path: '/catalog/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevIndexRoute = DevIndexRouteImport.update({
+  id: '/dev/',
+  path: '/dev/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppCampeonatosIndexRoute = AppCampeonatosIndexRouteImport.update({
+  id: '/campeonatos/',
+  path: '/campeonatos/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppDescobrirIndexRoute = AppDescobrirIndexRouteImport.update({
+  id: '/descobrir/',
+  path: '/descobrir/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppGoleiroIndexRoute = AppGoleiroIndexRouteImport.update({
+  id: '/goleiro/',
+  path: '/goleiro/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppGrupoGroupIdRouteRoute = AppGrupoGroupIdRouteRouteImport.update({
+  id: '/grupo/$groupId',
+  path: '/grupo/$groupId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppJogoSessionIdRouteRoute = AppJogoSessionIdRouteRouteImport.update({
+  id: '/jogo/$sessionId',
+  path: '/jogo/$sessionId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppMaisIndexRoute = AppMaisIndexRouteImport.update({
+  id: '/mais/',
+  path: '/mais/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppPerfilIndexRoute = AppPerfilIndexRouteImport.update({
+  id: '/perfil/',
+  path: '/perfil/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const CCompetitionIdIndexRoute = CCompetitionIdIndexRouteImport.update({
+  id: '/c/$competitionId/',
+  path: '/c/$competitionId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IInviteIdIndexRoute = IInviteIdIndexRouteImport.update({
+  id: '/i/$inviteId/',
+  path: '/i/$inviteId/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppCampeonatosCompetitionIdIndexRoute =
+  AppCampeonatosCompetitionIdIndexRouteImport.update({
+    id: '/campeonatos/$competitionId/',
+    path: '/campeonatos/$competitionId/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
+const AppGrupoNovoIndexRoute = AppGrupoNovoIndexRouteImport.update({
+  id: '/grupo/novo/',
+  path: '/grupo/novo/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppJogadorPlayerIdIndexRoute = AppJogadorPlayerIdIndexRouteImport.update({
+  id: '/jogador/$playerId/',
+  path: '/jogador/$playerId/',
+  getParentRoute: () => AppRouteRoute,
+} as any)
+const AppJogoSessionIdIndexRoute = AppJogoSessionIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppJogoSessionIdRouteRoute,
+} as any)
+const AppGrupoGroupIdAjustesIndexRoute =
+  AppGrupoGroupIdAjustesIndexRouteImport.update({
+    id: '/ajustes/',
+    path: '/ajustes/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
+const AppGrupoGroupIdCaixaIndexRoute =
+  AppGrupoGroupIdCaixaIndexRouteImport.update({
+    id: '/caixa/',
+    path: '/caixa/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
+const AppGrupoGroupIdElencoIndexRoute =
+  AppGrupoGroupIdElencoIndexRouteImport.update({
+    id: '/elenco/',
+    path: '/elenco/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
+const AppGrupoGroupIdImportarIndexRoute =
+  AppGrupoGroupIdImportarIndexRouteImport.update({
+    id: '/importar/',
+    path: '/importar/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
+const AppGrupoGroupIdRankingIndexRoute =
+  AppGrupoGroupIdRankingIndexRouteImport.update({
+    id: '/ranking/',
+    path: '/ranking/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
+const AppJogoSessionIdQuadraIndexRoute =
+  AppJogoSessionIdQuadraIndexRouteImport.update({
+    id: '/quadra/',
+    path: '/quadra/',
+    getParentRoute: () => AppJogoSessionIdRouteRoute,
+  } as any)
+const AppJogoSessionIdResenhaIndexRoute =
+  AppJogoSessionIdResenhaIndexRouteImport.update({
+    id: '/resenha/',
+    path: '/resenha/',
+    getParentRoute: () => AppJogoSessionIdRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/catalog': typeof CatalogRoute
+  '/app': typeof AppRouteRouteWithChildren
+  '/app/': typeof AppIndexRoute
+  '/catalog/': typeof CatalogIndexRoute
+  '/dev/': typeof DevIndexRoute
+  '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
+  '/app/jogo/$sessionId': typeof AppJogoSessionIdRouteRouteWithChildren
+  '/app/campeonatos/': typeof AppCampeonatosIndexRoute
+  '/app/descobrir/': typeof AppDescobrirIndexRoute
+  '/app/goleiro/': typeof AppGoleiroIndexRoute
+  '/app/mais/': typeof AppMaisIndexRoute
+  '/app/perfil/': typeof AppPerfilIndexRoute
+  '/c/$competitionId/': typeof CCompetitionIdIndexRoute
+  '/i/$inviteId/': typeof IInviteIdIndexRoute
+  '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
+  '/app/grupo/novo/': typeof AppGrupoNovoIndexRoute
+  '/app/jogador/$playerId/': typeof AppJogadorPlayerIdIndexRoute
+  '/app/jogo/$sessionId/': typeof AppJogoSessionIdIndexRoute
+  '/app/grupo/$groupId/ajustes/': typeof AppGrupoGroupIdAjustesIndexRoute
+  '/app/grupo/$groupId/caixa/': typeof AppGrupoGroupIdCaixaIndexRoute
+  '/app/grupo/$groupId/elenco/': typeof AppGrupoGroupIdElencoIndexRoute
+  '/app/grupo/$groupId/importar/': typeof AppGrupoGroupIdImportarIndexRoute
+  '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/jogo/$sessionId/quadra/': typeof AppJogoSessionIdQuadraIndexRoute
+  '/app/jogo/$sessionId/resenha/': typeof AppJogoSessionIdResenhaIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/catalog': typeof CatalogRoute
+  '/app': typeof AppIndexRoute
+  '/catalog': typeof CatalogIndexRoute
+  '/dev': typeof DevIndexRoute
+  '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
+  '/app/campeonatos': typeof AppCampeonatosIndexRoute
+  '/app/descobrir': typeof AppDescobrirIndexRoute
+  '/app/goleiro': typeof AppGoleiroIndexRoute
+  '/app/mais': typeof AppMaisIndexRoute
+  '/app/perfil': typeof AppPerfilIndexRoute
+  '/c/$competitionId': typeof CCompetitionIdIndexRoute
+  '/i/$inviteId': typeof IInviteIdIndexRoute
+  '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdIndexRoute
+  '/app/grupo/novo': typeof AppGrupoNovoIndexRoute
+  '/app/jogador/$playerId': typeof AppJogadorPlayerIdIndexRoute
+  '/app/jogo/$sessionId': typeof AppJogoSessionIdIndexRoute
+  '/app/grupo/$groupId/ajustes': typeof AppGrupoGroupIdAjustesIndexRoute
+  '/app/grupo/$groupId/caixa': typeof AppGrupoGroupIdCaixaIndexRoute
+  '/app/grupo/$groupId/elenco': typeof AppGrupoGroupIdElencoIndexRoute
+  '/app/grupo/$groupId/importar': typeof AppGrupoGroupIdImportarIndexRoute
+  '/app/grupo/$groupId/ranking': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/jogo/$sessionId/quadra': typeof AppJogoSessionIdQuadraIndexRoute
+  '/app/jogo/$sessionId/resenha': typeof AppJogoSessionIdResenhaIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/catalog': typeof CatalogRoute
+  '/app': typeof AppRouteRouteWithChildren
+  '/app/': typeof AppIndexRoute
+  '/catalog/': typeof CatalogIndexRoute
+  '/dev/': typeof DevIndexRoute
+  '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
+  '/app/jogo/$sessionId': typeof AppJogoSessionIdRouteRouteWithChildren
+  '/app/campeonatos/': typeof AppCampeonatosIndexRoute
+  '/app/descobrir/': typeof AppDescobrirIndexRoute
+  '/app/goleiro/': typeof AppGoleiroIndexRoute
+  '/app/mais/': typeof AppMaisIndexRoute
+  '/app/perfil/': typeof AppPerfilIndexRoute
+  '/c/$competitionId/': typeof CCompetitionIdIndexRoute
+  '/i/$inviteId/': typeof IInviteIdIndexRoute
+  '/app/campeonatos/$competitionId/': typeof AppCampeonatosCompetitionIdIndexRoute
+  '/app/grupo/novo/': typeof AppGrupoNovoIndexRoute
+  '/app/jogador/$playerId/': typeof AppJogadorPlayerIdIndexRoute
+  '/app/jogo/$sessionId/': typeof AppJogoSessionIdIndexRoute
+  '/app/grupo/$groupId/ajustes/': typeof AppGrupoGroupIdAjustesIndexRoute
+  '/app/grupo/$groupId/caixa/': typeof AppGrupoGroupIdCaixaIndexRoute
+  '/app/grupo/$groupId/elenco/': typeof AppGrupoGroupIdElencoIndexRoute
+  '/app/grupo/$groupId/importar/': typeof AppGrupoGroupIdImportarIndexRoute
+  '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/jogo/$sessionId/quadra/': typeof AppJogoSessionIdQuadraIndexRoute
+  '/app/jogo/$sessionId/resenha/': typeof AppJogoSessionIdResenhaIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/catalog'
+  fullPaths:
+    | '/'
+    | '/app'
+    | '/app/'
+    | '/catalog/'
+    | '/dev/'
+    | '/app/grupo/$groupId'
+    | '/app/jogo/$sessionId'
+    | '/app/campeonatos/'
+    | '/app/descobrir/'
+    | '/app/goleiro/'
+    | '/app/mais/'
+    | '/app/perfil/'
+    | '/c/$competitionId/'
+    | '/i/$inviteId/'
+    | '/app/campeonatos/$competitionId/'
+    | '/app/grupo/novo/'
+    | '/app/jogador/$playerId/'
+    | '/app/jogo/$sessionId/'
+    | '/app/grupo/$groupId/ajustes/'
+    | '/app/grupo/$groupId/caixa/'
+    | '/app/grupo/$groupId/elenco/'
+    | '/app/grupo/$groupId/importar/'
+    | '/app/grupo/$groupId/ranking/'
+    | '/app/jogo/$sessionId/quadra/'
+    | '/app/jogo/$sessionId/resenha/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/catalog'
-  id: '__root__' | '/' | '/catalog'
+  to:
+    | '/'
+    | '/app'
+    | '/catalog'
+    | '/dev'
+    | '/app/grupo/$groupId'
+    | '/app/campeonatos'
+    | '/app/descobrir'
+    | '/app/goleiro'
+    | '/app/mais'
+    | '/app/perfil'
+    | '/c/$competitionId'
+    | '/i/$inviteId'
+    | '/app/campeonatos/$competitionId'
+    | '/app/grupo/novo'
+    | '/app/jogador/$playerId'
+    | '/app/jogo/$sessionId'
+    | '/app/grupo/$groupId/ajustes'
+    | '/app/grupo/$groupId/caixa'
+    | '/app/grupo/$groupId/elenco'
+    | '/app/grupo/$groupId/importar'
+    | '/app/grupo/$groupId/ranking'
+    | '/app/jogo/$sessionId/quadra'
+    | '/app/jogo/$sessionId/resenha'
+  id:
+    | '__root__'
+    | '/'
+    | '/app'
+    | '/app/'
+    | '/catalog/'
+    | '/dev/'
+    | '/app/grupo/$groupId'
+    | '/app/jogo/$sessionId'
+    | '/app/campeonatos/'
+    | '/app/descobrir/'
+    | '/app/goleiro/'
+    | '/app/mais/'
+    | '/app/perfil/'
+    | '/c/$competitionId/'
+    | '/i/$inviteId/'
+    | '/app/campeonatos/$competitionId/'
+    | '/app/grupo/novo/'
+    | '/app/jogador/$playerId/'
+    | '/app/jogo/$sessionId/'
+    | '/app/grupo/$groupId/ajustes/'
+    | '/app/grupo/$groupId/caixa/'
+    | '/app/grupo/$groupId/elenco/'
+    | '/app/grupo/$groupId/importar/'
+    | '/app/grupo/$groupId/ranking/'
+    | '/app/jogo/$sessionId/quadra/'
+    | '/app/jogo/$sessionId/resenha/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CatalogRoute: typeof CatalogRoute
+  AppRouteRoute: typeof AppRouteRouteWithChildren
+  CatalogIndexRoute: typeof CatalogIndexRoute
+  DevIndexRoute: typeof DevIndexRoute
+  CCompetitionIdIndexRoute: typeof CCompetitionIdIndexRoute
+  IInviteIdIndexRoute: typeof IInviteIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,19 +349,252 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/catalog': {
-      id: '/catalog'
-      path: '/catalog'
-      fullPath: '/catalog'
-      preLoaderRoute: typeof CatalogRouteImport
+    '/app': {
+      id: '/app'
+      path: '/app'
+      fullPath: '/app'
+      preLoaderRoute: typeof AppRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/app/': {
+      id: '/app/'
+      path: '/'
+      fullPath: '/app/'
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/catalog/': {
+      id: '/catalog/'
+      path: '/catalog'
+      fullPath: '/catalog/'
+      preLoaderRoute: typeof CatalogIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev/': {
+      id: '/dev/'
+      path: '/dev'
+      fullPath: '/dev/'
+      preLoaderRoute: typeof DevIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/campeonatos/': {
+      id: '/app/campeonatos/'
+      path: '/campeonatos'
+      fullPath: '/app/campeonatos/'
+      preLoaderRoute: typeof AppCampeonatosIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/descobrir/': {
+      id: '/app/descobrir/'
+      path: '/descobrir'
+      fullPath: '/app/descobrir/'
+      preLoaderRoute: typeof AppDescobrirIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/goleiro/': {
+      id: '/app/goleiro/'
+      path: '/goleiro'
+      fullPath: '/app/goleiro/'
+      preLoaderRoute: typeof AppGoleiroIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/grupo/$groupId': {
+      id: '/app/grupo/$groupId'
+      path: '/grupo/$groupId'
+      fullPath: '/app/grupo/$groupId'
+      preLoaderRoute: typeof AppGrupoGroupIdRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/jogo/$sessionId': {
+      id: '/app/jogo/$sessionId'
+      path: '/jogo/$sessionId'
+      fullPath: '/app/jogo/$sessionId'
+      preLoaderRoute: typeof AppJogoSessionIdRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/mais/': {
+      id: '/app/mais/'
+      path: '/mais'
+      fullPath: '/app/mais/'
+      preLoaderRoute: typeof AppMaisIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/perfil/': {
+      id: '/app/perfil/'
+      path: '/perfil'
+      fullPath: '/app/perfil/'
+      preLoaderRoute: typeof AppPerfilIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/c/$competitionId/': {
+      id: '/c/$competitionId/'
+      path: '/c/$competitionId'
+      fullPath: '/c/$competitionId/'
+      preLoaderRoute: typeof CCompetitionIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/i/$inviteId/': {
+      id: '/i/$inviteId/'
+      path: '/i/$inviteId'
+      fullPath: '/i/$inviteId/'
+      preLoaderRoute: typeof IInviteIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/app/campeonatos/$competitionId/': {
+      id: '/app/campeonatos/$competitionId/'
+      path: '/campeonatos/$competitionId'
+      fullPath: '/app/campeonatos/$competitionId/'
+      preLoaderRoute: typeof AppCampeonatosCompetitionIdIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/grupo/novo/': {
+      id: '/app/grupo/novo/'
+      path: '/grupo/novo'
+      fullPath: '/app/grupo/novo/'
+      preLoaderRoute: typeof AppGrupoNovoIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/jogador/$playerId/': {
+      id: '/app/jogador/$playerId/'
+      path: '/jogador/$playerId'
+      fullPath: '/app/jogador/$playerId/'
+      preLoaderRoute: typeof AppJogadorPlayerIdIndexRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
+    '/app/jogo/$sessionId/': {
+      id: '/app/jogo/$sessionId/'
+      path: '/'
+      fullPath: '/app/jogo/$sessionId/'
+      preLoaderRoute: typeof AppJogoSessionIdIndexRouteImport
+      parentRoute: typeof AppJogoSessionIdRouteRoute
+    }
+    '/app/grupo/$groupId/ajustes/': {
+      id: '/app/grupo/$groupId/ajustes/'
+      path: '/ajustes'
+      fullPath: '/app/grupo/$groupId/ajustes/'
+      preLoaderRoute: typeof AppGrupoGroupIdAjustesIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
+    '/app/grupo/$groupId/caixa/': {
+      id: '/app/grupo/$groupId/caixa/'
+      path: '/caixa'
+      fullPath: '/app/grupo/$groupId/caixa/'
+      preLoaderRoute: typeof AppGrupoGroupIdCaixaIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
+    '/app/grupo/$groupId/elenco/': {
+      id: '/app/grupo/$groupId/elenco/'
+      path: '/elenco'
+      fullPath: '/app/grupo/$groupId/elenco/'
+      preLoaderRoute: typeof AppGrupoGroupIdElencoIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
+    '/app/grupo/$groupId/importar/': {
+      id: '/app/grupo/$groupId/importar/'
+      path: '/importar'
+      fullPath: '/app/grupo/$groupId/importar/'
+      preLoaderRoute: typeof AppGrupoGroupIdImportarIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
+    '/app/grupo/$groupId/ranking/': {
+      id: '/app/grupo/$groupId/ranking/'
+      path: '/ranking'
+      fullPath: '/app/grupo/$groupId/ranking/'
+      preLoaderRoute: typeof AppGrupoGroupIdRankingIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
+    '/app/jogo/$sessionId/quadra/': {
+      id: '/app/jogo/$sessionId/quadra/'
+      path: '/quadra'
+      fullPath: '/app/jogo/$sessionId/quadra/'
+      preLoaderRoute: typeof AppJogoSessionIdQuadraIndexRouteImport
+      parentRoute: typeof AppJogoSessionIdRouteRoute
+    }
+    '/app/jogo/$sessionId/resenha/': {
+      id: '/app/jogo/$sessionId/resenha/'
+      path: '/resenha'
+      fullPath: '/app/jogo/$sessionId/resenha/'
+      preLoaderRoute: typeof AppJogoSessionIdResenhaIndexRouteImport
+      parentRoute: typeof AppJogoSessionIdRouteRoute
     }
   }
 }
 
+interface AppGrupoGroupIdRouteRouteChildren {
+  AppGrupoGroupIdAjustesIndexRoute: typeof AppGrupoGroupIdAjustesIndexRoute
+  AppGrupoGroupIdCaixaIndexRoute: typeof AppGrupoGroupIdCaixaIndexRoute
+  AppGrupoGroupIdElencoIndexRoute: typeof AppGrupoGroupIdElencoIndexRoute
+  AppGrupoGroupIdImportarIndexRoute: typeof AppGrupoGroupIdImportarIndexRoute
+  AppGrupoGroupIdRankingIndexRoute: typeof AppGrupoGroupIdRankingIndexRoute
+}
+
+const AppGrupoGroupIdRouteRouteChildren: AppGrupoGroupIdRouteRouteChildren = {
+  AppGrupoGroupIdAjustesIndexRoute: AppGrupoGroupIdAjustesIndexRoute,
+  AppGrupoGroupIdCaixaIndexRoute: AppGrupoGroupIdCaixaIndexRoute,
+  AppGrupoGroupIdElencoIndexRoute: AppGrupoGroupIdElencoIndexRoute,
+  AppGrupoGroupIdImportarIndexRoute: AppGrupoGroupIdImportarIndexRoute,
+  AppGrupoGroupIdRankingIndexRoute: AppGrupoGroupIdRankingIndexRoute,
+}
+
+const AppGrupoGroupIdRouteRouteWithChildren =
+  AppGrupoGroupIdRouteRoute._addFileChildren(AppGrupoGroupIdRouteRouteChildren)
+
+interface AppJogoSessionIdRouteRouteChildren {
+  AppJogoSessionIdIndexRoute: typeof AppJogoSessionIdIndexRoute
+  AppJogoSessionIdQuadraIndexRoute: typeof AppJogoSessionIdQuadraIndexRoute
+  AppJogoSessionIdResenhaIndexRoute: typeof AppJogoSessionIdResenhaIndexRoute
+}
+
+const AppJogoSessionIdRouteRouteChildren: AppJogoSessionIdRouteRouteChildren = {
+  AppJogoSessionIdIndexRoute: AppJogoSessionIdIndexRoute,
+  AppJogoSessionIdQuadraIndexRoute: AppJogoSessionIdQuadraIndexRoute,
+  AppJogoSessionIdResenhaIndexRoute: AppJogoSessionIdResenhaIndexRoute,
+}
+
+const AppJogoSessionIdRouteRouteWithChildren =
+  AppJogoSessionIdRouteRoute._addFileChildren(
+    AppJogoSessionIdRouteRouteChildren,
+  )
+
+interface AppRouteRouteChildren {
+  AppIndexRoute: typeof AppIndexRoute
+  AppGrupoGroupIdRouteRoute: typeof AppGrupoGroupIdRouteRouteWithChildren
+  AppJogoSessionIdRouteRoute: typeof AppJogoSessionIdRouteRouteWithChildren
+  AppCampeonatosIndexRoute: typeof AppCampeonatosIndexRoute
+  AppDescobrirIndexRoute: typeof AppDescobrirIndexRoute
+  AppGoleiroIndexRoute: typeof AppGoleiroIndexRoute
+  AppMaisIndexRoute: typeof AppMaisIndexRoute
+  AppPerfilIndexRoute: typeof AppPerfilIndexRoute
+  AppCampeonatosCompetitionIdIndexRoute: typeof AppCampeonatosCompetitionIdIndexRoute
+  AppGrupoNovoIndexRoute: typeof AppGrupoNovoIndexRoute
+  AppJogadorPlayerIdIndexRoute: typeof AppJogadorPlayerIdIndexRoute
+}
+
+const AppRouteRouteChildren: AppRouteRouteChildren = {
+  AppIndexRoute: AppIndexRoute,
+  AppGrupoGroupIdRouteRoute: AppGrupoGroupIdRouteRouteWithChildren,
+  AppJogoSessionIdRouteRoute: AppJogoSessionIdRouteRouteWithChildren,
+  AppCampeonatosIndexRoute: AppCampeonatosIndexRoute,
+  AppDescobrirIndexRoute: AppDescobrirIndexRoute,
+  AppGoleiroIndexRoute: AppGoleiroIndexRoute,
+  AppMaisIndexRoute: AppMaisIndexRoute,
+  AppPerfilIndexRoute: AppPerfilIndexRoute,
+  AppCampeonatosCompetitionIdIndexRoute: AppCampeonatosCompetitionIdIndexRoute,
+  AppGrupoNovoIndexRoute: AppGrupoNovoIndexRoute,
+  AppJogadorPlayerIdIndexRoute: AppJogadorPlayerIdIndexRoute,
+}
+
+const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
+  AppRouteRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CatalogRoute: CatalogRoute,
+  AppRouteRoute: AppRouteRouteWithChildren,
+  CatalogIndexRoute: CatalogIndexRoute,
+  DevIndexRoute: DevIndexRoute,
+  CCompetitionIdIndexRoute: CCompetitionIdIndexRoute,
+  IInviteIdIndexRoute: IInviteIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,26 @@
+import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
+import { useHomeGroupId, useViewer } from '@/lib/data'
+import { useAppTheme } from '@/lib/theme'
+import { BottomNav } from './-route/bottom-nav'
+
+/* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
+export const Route = createFileRoute('/app')({
+  ssr: false,
+  component: AppLayout,
+})
+
+function AppLayout() {
+  useAppTheme()
+  const viewer = useViewer()
+  const groupId = useHomeGroupId(viewer.playerId)
+  const { pathname } = useLocation()
+  /* The session-day board is used one-handed on court: it owns the whole screen. */
+  const immersive = pathname.endsWith('/quadra')
+
+  return (
+    <div className="mx-auto min-h-dvh w-full max-w-md bg-surface">
+      <Outlet />
+      {immersive ? null : <BottomNav groupId={groupId} />}
+    </div>
+  )
+}

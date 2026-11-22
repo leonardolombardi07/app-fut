@@ -8,10 +8,30 @@ export const semanticNames = [
   'surface-muted',
   'text',
   'text-muted',
+  'border',
   'action',
   'on-action',
+  'positive',
+  'warning',
+  'danger',
 ] as const
 export type SemanticName = (typeof semanticNames)[number]
+
+export const kitNames = ['blue', 'orange', 'green', 'yellow', 'white', 'black'] as const
+export type KitName = (typeof kitNames)[number]
+
+/** Tokens that do not change with the theme: the celebration register and team kits. */
+export const fixedNames = [
+  'stage',
+  'stage-raised',
+  'stage-line',
+  'on-stage',
+  'on-stage-muted',
+  'volt',
+  'on-volt',
+  ...kitNames.flatMap((kit) => [`kit-${kit}`, `on-kit-${kit}`] as const),
+] as const
+export type FixedName = (typeof fixedNames)[number]
 
 export type ResolvedTheme = Record<SemanticName, string>
 
@@ -31,7 +51,7 @@ function lookup(path: string): TokenNode {
 /** Follow `{alias.path}` references until a literal value is reached. */
 function resolveValue(path: string, seen: string[] = []): string {
   if (seen.includes(path)) {
-    throw new Error(`Circular token reference: ${[...seen, path].join(' → ')}`)
+    throw new Error(`Circular token reference: ${[...seen, path].join(' -> ')}`)
   }
   const value = lookup(path).$value
   if (typeof value !== 'string') {
@@ -47,15 +67,42 @@ export function resolveTheme(theme: ThemeName): ResolvedTheme {
   ) as ResolvedTheme
 }
 
+export function resolveFixed(): Record<FixedName, string> {
+  return Object.fromEntries(
+    fixedNames.map((name) => [name, resolveValue(`fixed.${name}`)]),
+  ) as Record<FixedName, string>
+}
+
+const newline = String.fromCharCode(10)
+
+function block(selector: string, declarations: readonly (readonly [string, string])[]): string {
+  const lines = declarations.map(([name, value]) => `  --token-${name}: ${value};`)
+  return [`${selector} {`, ...lines, '}'].join(newline)
+}
+
 /** The CSS file content generated from the token source. */
 export function renderCss(): string {
-  const blocks = themeNames.map((theme) => {
-    const selector = theme === 'light' ? `:root,\n[data-theme='light']` : `[data-theme='${theme}']`
-    const resolved = resolveTheme(theme)
-    const lines = semanticNames.map((name) => `  --token-${name}: ${resolved[name]};`)
-    return `${selector} {\n${lines.join('\n')}\n}`
-  })
-  return `/* GENERATED from tokens/tokens.json by \`pnpm --filter @repo/design-tokens generate\`. Do not edit. */\n\n${blocks.join('\n\n')}\n`
+  const fixed = resolveFixed()
+  const header =
+    '/* GENERATED from tokens/tokens.json by `pnpm --filter @repo/design-tokens generate`. Do not edit. */'
+  const blocks = [
+    block(
+      ':root',
+      fixedNames.map((name) => [name, fixed[name]] as const),
+    ),
+    ...themeNames.map((theme) => {
+      const resolved = resolveTheme(theme)
+      const selector =
+        theme === 'light'
+          ? [':root,', "[data-theme='light']"].join(newline)
+          : `[data-theme='${theme}']`
+      return block(
+        selector,
+        semanticNames.map((name) => [name, resolved[name]] as const),
+      )
+    }),
+  ]
+  return [header, ...blocks].join(newline + newline) + newline
 }
 
 function channel(hex: string, offset: number): number {

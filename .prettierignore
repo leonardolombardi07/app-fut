@@ -1,0 +1,11 @@
+pnpm-lock.yaml
+**/routeTree.gen.ts
+**/.output
+**/.nitro
+**/.tanstack
+**/.turbo
+**/test-results
+**/playwright-report
+docs/design-reference
+packages/design-tokens/src/tokens.css
+*.md
