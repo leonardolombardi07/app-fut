@@ -233,9 +233,41 @@ A full screen-by-screen port of the web app in Expo, with native components per 
 
 Rejected: a WebView shell; native for some surfaces with web links for the rest.
 
-## 16. Open items
+## 16. Pix provider research (2026-11-21)
 
-- **Pix provider research**: sub-accounts for individuals (CPF), automatic splits, Pix Automático. Decided to be chosen before the money screens are built in depth, and needed for the legal review of the no-custody structure.
+No provider is chosen yet. Findings from public documentation; fees and several eligibility points need confirmation from each provider's sales team.
+
+**Regulatory constraint that changes the product.** Pix Automático can only be received by a legal entity with a CNPJ active for at least six months (Resolução BCB 360/2023, as reported by Celcoin, Caixa's FAQ and Asaas; the current text on the Central Bank's site was not read). Individuals can pay by Pix Automático but cannot receive it. Since most organizers are individuals, the spec's "Pix Automático for monthly fees" works only for organizers with a qualifying CNPJ (MEI included). For the rest, monthly fees must be ordinary Pix charges issued on a schedule with reminders.
+
+| | Asaas | Efí | Woovi (OpenPix) |
+| --- | --- | --- | --- |
+| Payee model | Each payee has its own Asaas subaccount with its own balance; the parent account must be a CNPJ | Each payee must hold an Efí account | A subaccount is a name plus a Pix key with a balance; the key need not belong to a Woovi account |
+| Individual (CPF) payees | Implied by the API (birth date field "only when individual"); not stated outright | Examples identify recipients by CPF and account; not stated outright | Not stated |
+| Split | To other Asaas accounts by wallet ID, no recipient limit; Pix not mentioned in the split FAQ | Pix split only between Efí accounts, 20 at most | Split Pix advertised with no extra fee |
+| Refund of a split charge | Transfers to recipients are reversed | Not possible once passed on | Not found |
+| Payout to payee | Balance sits in the payee's own account | Lands in the payee's Efí account | Withdrawal is an API call sending the full balance to the Pix key |
+| Pix Automático | Legal entities only | Requires an Efí business account | Offered; details not found |
+| Start-up limits | Evaluation period: 10 subaccounts, R$ 2,000 in charges each, 60 days, until regulatory approval is requested | Not found | Not found |
+
+Not verified at all: Pagar.me (recipients and split exist; CPF and Pix rules not confirmed), Mercado Pago (marketplace split through seller OAuth; Pix support in split not confirmed).
+
+**Assessment against "no custody, ever":**
+
+- **Asaas fits the structure best**: each payee's money sits in an account of their own. The cost is onboarding: every organizer and goalkeeper opens and verifies an Asaas account before receiving.
+- **Woovi has the lightest payee onboarding** (a Pix key), but balances sit in subaccounts under the platform's account until a withdrawal is triggered. Whether that counts as the platform holding money is a question for the lawyer.
+- **Efí** requires every payee to be an Efí customer and cannot refund split charges, which conflicts with refunds for cancelled sessions.
+
+**Leading candidate: Asaas**, pending answers from Asaas on: individual subaccount holders, split on Pix charges, subaccount and per-Pix fees, and the approval process that lifts the evaluation limits. Woovi is the alternative if counsel accepts its subaccount model.
+
+**Consequences for the money screens:**
+
+- A "connect your account to receive" step for each payee, with a pending-verification state.
+- Monthly fees as scheduled Pix charges by default; Pix Automático shown only to organizers with a qualifying CNPJ.
+- Refund behaviour depends on the provider and must be settled before the refund flow is designed.
+
+## 17. Open items
+
+- **Pix provider decision**: confirm the open points in section 16 with Asaas (and Woovi), and take the no-custody question to the legal review.
 - Real-time signal vendor.
 - KYC provider, and gov.br login as a cheaper alternative.
 - File storage provider.
