@@ -2,6 +2,8 @@
 
 Read `docs/architecture.md` before any technical work. It is the source of truth for architecture and wins over the product spec on technical matters.
 
+Progress is tracked in `docs/roadmap.md`; update it in the same commit as the work. The visual reference for the brand is `docs/design-reference/landing-page.html`.
+
 ## Commands
 
 - `pnpm install` — install
