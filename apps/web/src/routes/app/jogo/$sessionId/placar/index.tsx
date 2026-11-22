@@ -76,13 +76,13 @@ function Scoreboard({
           <p className="font-display text-9xl leading-none" data-testid="tv-score">
             {scoreText(scoreOf(shown, eventsByMatch.get(shown.id) ?? []))}
           </p>
-          <div className="flex w-full max-w-3xl items-center justify-between gap-6">
+          <div className="flex w-full max-w-3xl flex-col items-center gap-4 md:flex-row md:justify-between md:gap-6">
             <span className="flex min-w-0 items-center gap-3">
               <KitBadge kit={home.kit} name={home.name} size="lg" />
-              <span className="truncate font-stencil text-5xl uppercase">{home.name}</span>
+              <span className="truncate font-stencil text-4xl uppercase md:text-5xl">{home.name}</span>
             </span>
             <span className="flex min-w-0 items-center gap-3">
-              <span className="truncate font-stencil text-5xl uppercase">{away.name}</span>
+              <span className="truncate font-stencil text-4xl uppercase md:text-5xl">{away.name}</span>
               <KitBadge kit={away.kit} name={away.name} size="lg" />
             </span>
           </div>
