@@ -1,5 +1,8 @@
 import {
+  championOf,
   computeStandings,
+  decidedWinner,
+  deriveBracket,
   displayName,
   scoreOf,
   topScorers,
@@ -17,9 +20,11 @@ import { Button } from '@/components/ui/button'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
+import { BracketView } from './bracket-view'
 import {
   finishMatch,
   groupEventsByMatch,
+  recordDecider,
   recordGoal,
   startMatch,
   undoLastEvent,
@@ -34,10 +39,12 @@ import { scoreText, versus } from '@/lib/punctuation'
  * screen and the public page; `manage` adds the match sheet for entering results.
  */
 
-type Tab = 'table' | 'matches' | 'scorers'
-const tabs: readonly Tab[] = ['table', 'matches', 'scorers']
+type Tab = 'table' | 'bracket' | 'matches' | 'scorers'
+const leagueTabs: readonly Tab[] = ['table', 'matches', 'scorers']
+const cupTabs: readonly Tab[] = ['bracket', 'matches', 'scorers']
 const tabLabel: Record<Tab, MessageKey> = {
   table: 'competition.tab.table',
+  bracket: 'competition.tab.bracket',
   matches: 'competition.tab.matches',
   scorers: 'competition.tab.scorers',
 }
@@ -53,16 +60,21 @@ function MatchSheet({
   home,
   away,
   events,
+  knockout,
   onClose,
 }: {
   match: Match | undefined
   home: CompetitionTeam | undefined
   away: CompetitionTeam | undefined
   events: readonly MatchEvent[]
+  /** A knockout match cannot end level: a draw needs a decider before it can finish. */
+  knockout: boolean
   onClose: () => void
 }) {
   const intl = useIntl()
   const open = match !== undefined && home !== undefined && away !== undefined
+  const through = open && knockout ? decidedWinner(match, events) : undefined
+  const level = open && scoreOf(match, events).home === scoreOf(match, events).away
   return (
     <Sheet
       open={open}
@@ -113,8 +125,31 @@ function MatchSheet({
               >
                 <FormattedMessage id="competition.match.undo" />
               </Button>
+              {knockout && level ? (
+                <div className="flex flex-col gap-2 rounded-2xl border border-border p-3">
+                  <p className="font-semibold">
+                    <FormattedMessage id="competition.decider.title" />
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[home, away].map((team) => (
+                      <Button
+                        key={team.id}
+                        variant={through === team.id ? 'primary' : 'secondary'}
+                        aria-pressed={through === team.id}
+                        data-testid={`decider-${team.id}`}
+                        onClick={() => {
+                          void recordDecider({ matchId: match.id, teamId: team.id })
+                        }}
+                      >
+                        {team.name}
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               <Button
                 fullWidth
+                disabled={knockout && through === undefined}
                 data-testid="sheet-finish"
                 onClick={() => {
                   void finishMatch({ matchId: match.id })
@@ -175,7 +210,21 @@ export function CompetitionView({
     return [...byRound].sort(([a], [b]) => a - b)
   }, [matches])
 
-  const [tab, setTab] = useState<Tab>('table')
+  const cup = competition.template === 'cup'
+  const tabs = cup ? cupTabs : leagueTabs
+  const [tab, setTab] = useState<Tab>(cup ? 'bracket' : 'table')
+  const bracket = useMemo(
+    () =>
+      cup
+        ? deriveBracket(
+            competition.teams.map((team) => team.id),
+            matches,
+            eventsByMatch,
+          )
+        : [],
+    [cup, competition.teams, matches, eventsByMatch],
+  )
+  const champion = teams.get(championOf(bracket) ?? ('' as TeamId))
   const [openMatchId, setOpenMatchId] = useState<Match['id']>()
   const openMatch = matches.find((match) => match.id === openMatchId)
 
@@ -190,6 +239,25 @@ export function CompetitionView({
           label: intl.formatMessage({ id: tabLabel[value] }),
         }))}
       />
+
+      {champion ? (
+        <p
+          role="status"
+          className="font-display text-3xl leading-none uppercase"
+          data-testid="champion"
+        >
+          <FormattedMessage id="competition.champion" values={{ team: champion.name }} />
+        </p>
+      ) : null}
+
+      {tab === 'bracket' ? (
+        <BracketView
+          bracket={bracket}
+          teams={teams}
+          eventsByMatch={eventsByMatch}
+          {...(manage ? { onOpenMatch: setOpenMatchId } : {})}
+        />
+      ) : null}
 
       {tab === 'table' ? (
         <table className="w-full text-left" data-testid="standings">
@@ -344,6 +412,7 @@ export function CompetitionView({
           home={openMatch ? teams.get(openMatch.homeTeamId) : undefined}
           away={openMatch ? teams.get(openMatch.awayTeamId) : undefined}
           events={openMatch ? (eventsByMatch.get(openMatch.id) ?? []) : []}
+          knockout={cup}
           onClose={() => {
             setOpenMatchId(undefined)
           }}

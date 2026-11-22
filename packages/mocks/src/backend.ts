@@ -6,13 +6,17 @@ import {
   OverrideId,
   balances,
   can,
+  championOf,
   claimPermissions,
   claimsOf,
   commands,
   computeRecords,
+  decidedWinner,
+  deriveBracket,
   evaluateEntry,
   generateRoundRobin,
   inviteState,
+  pendingPairings,
   resources,
   ruleForStanding,
   showUpHistory,
@@ -23,6 +27,7 @@ import {
   type ApiErrorCode,
   type CommandData,
   type CommandName,
+  type CompetitionId,
   type GroupId,
   type Match,
   type MatchEvent,
@@ -214,6 +219,49 @@ function settleClaim(
     type,
     targetId: claim.id,
   })
+}
+
+/**
+ * Bring a cup up to date with its results: schedule every pairing whose two
+ * teams are now known, and close the competition once the final is decided.
+ * The bracket itself is derived, never stored.
+ */
+function advanceCup(ctx: Context, competitionId: CompetitionId): void {
+  const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
+  const matches = ctx.db
+    .rows('matches')
+    .filter(
+      (match) =>
+        match.context.kind === 'competition' && match.context.competitionId === competitionId,
+    )
+  const matchIds = new Set(matches.map((match) => match.id))
+  const eventsByMatch = new Map<MatchId, MatchEvent[]>()
+  for (const event of ctx.db.rows('matchEvents')) {
+    if (!matchIds.has(event.matchId)) continue
+    eventsByMatch.set(event.matchId, [...(eventsByMatch.get(event.matchId) ?? []), event])
+  }
+  const bracket = deriveBracket(
+    competition.teams.map((team) => team.id),
+    matches,
+    eventsByMatch,
+  )
+  for (const pairing of pendingPairings(bracket)) {
+    ctx.db.put('matches', {
+      id: MatchId.parse(ctx.newId()),
+      context: {
+        kind: 'competition',
+        competitionId,
+        round: pairing.round,
+        slot: pairing.slot,
+      },
+      homeTeamId: pairing.home,
+      awayTeamId: pairing.away,
+      status: 'scheduled',
+    })
+  }
+  if (championOf(bracket) !== undefined && competition.status !== 'finished') {
+    ctx.db.put('competitions', { ...competition, status: 'finished' })
+  }
 }
 
 function adminCount(ctx: Context, groupId: GroupId): number {
@@ -520,7 +568,27 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
     if (match.status === 'finished') return
+    const competition =
+      match.context.kind === 'competition'
+        ? ctx.db.get('competitions', match.context.competitionId)
+        : undefined
+    if (competition?.template === 'cup') {
+      const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+      /* A knockout match cannot end level: someone has to go through. */
+      if (decidedWinner(match, events) === undefined) {
+        refuse('conflict', 'A knockout match needs a winner')
+      }
+    }
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
+    if (competition?.template === 'cup') advanceCup(ctx, competition.id)
+  },
+
+  recordDecider(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    if (input.teamId !== match.homeTeamId && input.teamId !== match.awayTeamId) {
+      refuse('invalid', 'The decider must be one of the two teams')
+    }
+    ctx.db.put('matchEvents', { ...base, type: 'decider', teamId: input.teamId })
   },
 
   recordGoal(ctx, input) {
@@ -896,11 +964,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       name: input.name,
       ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
       format: input.format,
-      template: 'league',
+      template: input.template,
       status: 'running',
       points: { win: 3, draw: 1, loss: 0 },
       teams,
     })
+    if (input.template === 'cup') {
+      advanceCup(ctx, input.competitionId)
+      return
+    }
     generateRoundRobin(teams.map((team) => team.id)).forEach((pairings, roundIndex) => {
       for (const pairing of pairings) {
         ctx.db.put('matches', {

@@ -48,6 +48,7 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Group settings and entry policy', path: `${group}/ajustes`, persona: 'organizer' },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
       { title: 'More menu', path: '/app/mais', persona: 'organizer' },
+      { title: 'Venue page', path: '/app/quadra/venue-aterro', persona: 'player' },
     ],
   },
   {

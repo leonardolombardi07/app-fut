@@ -9,6 +9,7 @@ import {
   type Session,
   type Venue,
 } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -60,10 +61,17 @@ export function SessionSummary({
           {venue === undefined ? null : (
             <>
               {dot}
-              <FormattedMessage
-                id="session.venue"
-                values={{ venue: venue.name, neighborhood: venue.neighborhood }}
-              />
+              <Link
+                to="/app/quadra/$venueId"
+                params={{ venueId: venue.id }}
+                data-testid="venue-link"
+                className="underline underline-offset-4"
+              >
+                <FormattedMessage
+                  id="session.venue"
+                  values={{ venue: venue.name, neighborhood: venue.neighborhood }}
+                />
+              </Link>
             </>
           )}
         </p>

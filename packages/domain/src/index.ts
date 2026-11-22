@@ -1,4 +1,5 @@
 export * from './balancer'
+export * from './bracket'
 export * from './community'
 export * from './competition'
 export * from './contract'

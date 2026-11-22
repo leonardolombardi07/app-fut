@@ -369,6 +369,18 @@ export async function attributeGoal(input: { eventId: string; scorerId: string }
   })
 }
 
+/** Knockout only: say who goes through after a draw. The score does not change. */
+export function recordDecider(input: { matchId: string; teamId: string }): Promise<boolean> {
+  const base = stamp(MatchId.parse(input.matchId))
+  return send('recordDecider', {
+    eventId: base.id,
+    matchId: base.matchId,
+    at: base.at,
+    seq: base.seq,
+    teamId: input.teamId,
+  })
+}
+
 /** Say that a score-only goal was yours. It counts once a teammate or the organizer confirms. */
 export function claimGoal(input: { matchId: string; goalId: string }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
@@ -498,10 +510,11 @@ export function decideApplication(input: {
 
 /* ------------------------------- Competitions ------------------------------ */
 
-/** Create a single round-robin league; the API schedules every pairing. */
+/** Create a league (round-robin) or a cup (knockout); the API schedules the matches. */
 export async function createCompetition(input: {
   name: string
   format: GameFormat
+  template: 'league' | 'cup'
   groupId?: string
   teams: { name: string; kit: Kit }[]
 }): Promise<CompetitionId | undefined> {

@@ -603,3 +603,67 @@ describe('charging', () => {
     )
   })
 })
+
+describe('knockout competitions', () => {
+  const at = '2026-11-20T00:10:00.000Z'
+  const cup: CommandInput<'createCompetition'> = {
+    competitionId: 'cup-x',
+    name: 'Copa Teste',
+    format: 'society',
+    template: 'cup',
+    groupId: seedIds.group,
+    teams: [
+      { teamId: 'k1', name: 'Um', kit: 'blue' },
+      { teamId: 'k2', name: 'Dois', kit: 'orange' },
+      { teamId: 'k3', name: 'Tres', kit: 'green' },
+    ],
+  }
+  async function cupMatches() {
+    const matches = await api.list('matches')
+    return matches.filter(
+      (match) => match.context.kind === 'competition' && match.context.competitionId === 'cup-x',
+    )
+  }
+
+  it('schedules only what is known, refuses a level finish, and advances the winner', async () => {
+    await api.command('createCompetition', cup)
+    /* Three teams in four places: the top seed has a bye, so one semi-final exists. */
+    const [semi, ...others] = await cupMatches()
+    expect(others).toHaveLength(0)
+    if (!semi) throw new Error('semi-final missing')
+    expect([semi.homeTeamId, semi.awayTeamId]).toEqual(['k2', 'k3'])
+
+    await api.command('startMatch', { matchId: semi.id, at })
+    expect(await refusal(api.command('finishMatch', { matchId: semi.id, at }))).toBe('conflict')
+    await api.command('recordDecider', {
+      eventId: 'd1',
+      matchId: semi.id,
+      at,
+      seq: 0,
+      teamId: 'k3',
+    })
+    await api.command('finishMatch', { matchId: semi.id, at })
+
+    const final = (await cupMatches()).find((match) => match.id !== semi.id)
+    expect(final).toMatchObject({ homeTeamId: 'k1', awayTeamId: 'k3', status: 'scheduled' })
+    if (!final) throw new Error('final missing')
+
+    await api.command('startMatch', { matchId: final.id, at })
+    await api.command('recordGoal', { eventId: 'g1', matchId: final.id, at, seq: 0, teamId: 'k1' })
+    await api.command('finishMatch', { matchId: final.id, at })
+    const competition = (await api.list('competitions')).find((row) => row.id === 'cup-x')
+    expect(competition?.status).toBe('finished')
+    expect(await cupMatches()).toHaveLength(2)
+  })
+
+  it('only takes one of the two teams as the decider', async () => {
+    await api.command('createCompetition', cup)
+    const [semi] = await cupMatches()
+    if (!semi) throw new Error('semi-final missing')
+    expect(
+      await refusal(
+        api.command('recordDecider', { eventId: 'd1', matchId: semi.id, at, seq: 0, teamId: 'k1' }),
+      ),
+    ).toBe('invalid')
+  })
+})

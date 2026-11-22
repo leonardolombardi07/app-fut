@@ -281,7 +281,8 @@ export const commands = {
   }),
   finishMatch: command({
     input: z.object({ matchId: MatchId, at: Instant }),
-    touches: ['matches'],
+    /* Finishing a knockout match can schedule the next round and end the competition. */
+    touches: ['matches', 'competitions'],
   }),
   recordGoal: command({
     input: z.object({
@@ -318,6 +319,10 @@ export const commands = {
     touches: ['matchEvents'],
   }),
 
+  recordDecider: command({
+    input: z.object({ ...eventStamp, teamId: TeamId }),
+    touches: ['matchEvents'],
+  }),
   claimGoal: command({
     /** The claimant is the actor: nobody claims a goal for someone else. */
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
@@ -431,6 +436,8 @@ export const commands = {
       name,
       format: GameFormat,
       groupId: GroupId.optional(),
+      template: z.enum(['league', 'cup']),
+      /** In seed order, best first: in a cup the best seeds get the byes. */
       teams: z.array(z.object({ teamId: TeamId, name, kit: Kit })).min(2),
     }),
     touches: ['competitions', 'matches'],

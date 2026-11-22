@@ -68,7 +68,7 @@ Ticked at each green commit on branch `depth`. This is the resume state for an u
 - [x] 7. Members, sessions and groups: add, edit, remove, edit and cancel a game, group switcher, logged policy override (profile merge NOT built: it needs a design decision, see gaps)
 - [x] 8. Board: cards, match clock with horn, scoreboard mode; goal claims with peer confirmation (assist input NOT built)
 - [x] 9. Payments: monthly charges, court split
-- [ ] 10. Championships: knockout; venue page
+- [x] 10. Championships: single-elimination knockout with byes and a penalties decider; venue page
 - [ ] 11. Final gate, screen review, docs
 
 Left for you, not in this plan: live rotation on the board, refunds, moderation and reports, teen accounts and guardian links.
@@ -79,8 +79,8 @@ Known gaps to close in depth, by slice:
 - **2**: live rotation (winner stays, team withdraws) is deliberately not designed; multi-device and offline sync are not simulated, so scoreboard mode only mirrors a board in the same browser; assists have no input; cards are logged but shown nowhere yet.
 - **3**: achievements; charts.
 - **4**: refunds (wait on the provider); monthly charges are a button, not a schedule; reminders are a button that changes label; payment policy feeding entry is only the "no debt" rule.
-- **5**: only single round-robin; no knockout, groups, registration, scheduling, discipline or seasons; team rosters cannot be edited.
-- **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; venues have no page.
+- **5**: round-robin and single-elimination only; no groups stage, two legs, third place, registration, scheduling, discipline or seasons; team rosters cannot be edited; seeding is the order the teams were entered.
+- **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; the venue page is read-only (no claiming, availability or booking).
 - **All**: desktop and tablet layouts (screens are a phone-width column); loading skeletons and error states; empty states exist only where a list can be empty in the seed.
 - **Tests**: browser tests build and run the production build on their own port; accessibility is checked on each screen's first state, in the light theme only (the catalog covers all four themes).
 - **Prototype tooling**: the mock server, the personas and the `/dev` screen index are behind one switch, `VITE_PROTOTYPE`; it is on by default and must be set to `0` for any real deployment.
@@ -117,6 +117,7 @@ Choices made without you during the skeleton build. Each is cheap to change now.
 - **Match length is a setting of the device running the board** (7, 10 or 15 minutes, or free), not shared data. When time runs out the horn sounds and the clock says so; the match continues until someone ends it.
 - **The court split charges everyone present an equal share**, monthly members included, once per session. Whether monthly members should be exempt is your call.
 - **Monthly fees are charged per calendar month**, keyed by "YYYY-MM", so charging the same month twice is harmless.
+- **The knockout bracket is derived, never stored.** Only matches are rows; correcting an earlier result reopens the later rounds by itself. A drawn knockout match cannot finish until a decider says who goes through; the decider does not change the score.
 - **Peer ratings are whole numbers from 1 to 5**, one per rater and player; rating again replaces the earlier one.
 - **Profiles show the home group's numbers.** There is no cross-group career view yet.
 - **Bottom navigation**: Início, Elenco, Caixa, Ranking, Mais. Championships, discovery and profile sit under Mais.

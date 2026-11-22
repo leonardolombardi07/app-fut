@@ -24,8 +24,17 @@ export const Route = createFileRoute('/app/campeonatos/')({
   component: CompetitionsScreen,
 })
 
-const kits: readonly Kit[] = ['blue', 'orange', 'green', 'yellow', 'white', 'black']
-const teamCounts = ['4', '5', '6'] as const
+const kits: readonly Kit[] = [
+  'blue',
+  'orange',
+  'green',
+  'yellow',
+  'white',
+  'black',
+  'blue',
+  'orange',
+]
+const teamCounts = ['4', '5', '6', '8'] as const
 
 function CreateSheet({
   open,
@@ -34,11 +43,12 @@ function CreateSheet({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreate: (input: { name: string; teams: number }) => void
+  onCreate: (input: { name: string; teams: number; template: 'league' | 'cup' }) => void
 }) {
   const intl = useIntl()
   const [name, setName] = useState('')
   const [teams, setTeams] = useState<(typeof teamCounts)[number]>('4')
+  const [template, setTemplate] = useState<'league' | 'cup'>('league')
   const [showError, setShowError] = useState(false)
   const valid = name.trim().length >= 2
   return (
@@ -56,7 +66,7 @@ function CreateSheet({
             setShowError(true)
             return
           }
-          onCreate({ name, teams: Number(teams) })
+          onCreate({ name, teams: Number(teams), template })
         }}
       >
         <TextField
@@ -70,6 +80,15 @@ function CreateSheet({
           {...(showError && !valid
             ? { error: intl.formatMessage({ id: 'competitions.create.error' }) }
             : {})}
+        />
+        <Segmented
+          label={intl.formatMessage({ id: 'competitions.create.template' })}
+          value={template}
+          onValueChange={setTemplate}
+          options={[
+            { value: 'league', label: intl.formatMessage({ id: 'competitions.template.league' }) },
+            { value: 'cup', label: intl.formatMessage({ id: 'competitions.template.cup' }) },
+          ]}
         />
         <Segmented
           label={intl.formatMessage({ id: 'competitions.create.teams' })}
@@ -148,10 +167,11 @@ function CompetitionsScreen() {
       <CreateSheet
         open={creating}
         onOpenChange={setCreating}
-        onCreate={({ name, teams }) => {
+        onCreate={({ name, teams, template }) => {
           void createCompetition({
             name,
             format: 'society',
+            template,
             ...(groupId === undefined ? {} : { groupId }),
             teams: Array.from({ length: teams }, (_, index) => ({
               name: intl.formatMessage(

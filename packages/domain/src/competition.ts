@@ -28,7 +28,7 @@ export const Competition = z.object({
   groupId: GroupId.optional(),
   venueId: VenueId.optional(),
   format: GameFormat,
-  /** The skeleton supports a single round-robin stage; other templates come later. */
+  /** `league` is a single round-robin; `cup` is a single-elimination knockout. */
   template: z.enum(['league', 'cup']),
   status: z.enum(['draft', 'registration', 'running', 'finished']),
   points: PointsRule,

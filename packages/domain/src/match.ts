@@ -9,6 +9,8 @@ export const MatchContext = z.discriminatedUnion('kind', [
     competitionId: CompetitionId,
     /** 1-based round within the stage. */
     round: z.number().int().positive(),
+    /** 0-based position within the round, for knockout brackets. */
+    slot: z.number().int().nonnegative().optional(),
   }),
 ])
 export type MatchContext = z.infer<typeof MatchContext>
@@ -73,6 +75,8 @@ export const MatchEvent = z.discriminatedUnion('type', [
     targetId: MatchEventId,
     playerId: PlayerId,
   }),
+  /* Knockout only: who goes through after a draw (penalties). It does not change the score. */
+  z.object({ ...eventBase, type: z.literal('decider'), teamId: TeamId }),
   z.object({ ...eventBase, type: z.literal('confirm'), targetId: MatchEventId }),
   z.object({ ...eventBase, type: z.literal('reject'), targetId: MatchEventId }),
 ])
