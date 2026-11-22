@@ -4,7 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { CompetitionView } from '@/lib/competition/competition-view'
-import { useCompetition } from '@/lib/data'
+import { DataGate, useCompetition } from '@/lib/data'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { dot } from '@/lib/punctuation'
 
@@ -15,8 +15,16 @@ import { dot } from '@/lib/punctuation'
 export const Route = createFileRoute('/c/$competitionId/')({
   ssr: false,
   params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },
-  component: PublicCompetition,
+  component: GatedCompetition,
 })
+
+function GatedCompetition() {
+  return (
+    <DataGate>
+      <PublicCompetition />
+    </DataGate>
+  )
+}
 
 function PublicCompetition() {
   const intl = useIntl()

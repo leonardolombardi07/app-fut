@@ -1,5 +1,5 @@
 import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
-import { useHomeGroupId, useViewer } from '@/lib/data'
+import { DataGate, useHomeGroupId, useViewer } from '@/lib/data'
 import { useAppTheme } from '@/lib/theme'
 import { BottomNav } from './-route/bottom-nav'
 
@@ -11,6 +11,14 @@ export const Route = createFileRoute('/app')({
 
 function AppLayout() {
   useAppTheme()
+  return (
+    <DataGate>
+      <Shell />
+    </DataGate>
+  )
+}
+
+function Shell() {
   const viewer = useViewer()
   const groupId = useHomeGroupId(viewer.playerId)
   const { pathname } = useLocation()

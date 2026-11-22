@@ -2,6 +2,18 @@
 export const common = {
   'app.name': 'Joga Bonito',
 
+  'data.loading': 'Carregando',
+  'data.failed.title': 'Não deu para carregar',
+  'data.failed.description': 'Confira sua conexão e tente de novo.',
+  'data.failed.retry': 'Tentar de novo',
+  'failure.forbidden': 'Você não tem permissão para isso.',
+  'failure.unauthenticated': 'Entre na sua conta para continuar.',
+  'failure.conflict': 'Isso mudou enquanto você olhava. Confira e tente de novo.',
+  'failure.notFound': 'Não achamos o que você tentou alterar.',
+  'failure.invalid': 'Confira os dados e tente de novo.',
+  'failure.network': 'Sem conexão. Nada foi salvo; tente de novo.',
+  'failure.unknown': 'Não deu certo. Tente de novo.',
+  'failure.dismiss': 'Fechar aviso',
   'common.back': 'Voltar',
   'common.close': 'Fechar',
   'common.seeAll': 'Ver tudo',

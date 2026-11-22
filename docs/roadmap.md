@@ -20,8 +20,8 @@ Build order (architecture.md section 2): whole-product UI on web against mocks â
 - [x] TanStack DB collections (browser storage, seeded) behind `@/lib/data`
 - [x] CI workflow file
 - [ ] shadcn CLI: not run (blocked for the agent). Primitives follow its structure by hand
-- [ ] Mock Service Worker, OpenAPI contract and generated `@repo/api-client` (depth phase)
-- [ ] Contract test harness (depth phase)
+- [x] Mock Service Worker, OpenAPI contract and typed `@repo/api-client`
+- [x] Contract tests over HTTP (27), the handoff suite for the backend
 - [ ] Semantic spacing and type scales in tokens; final licensed display typefaces
 - [ ] GitHub remote; CI run for the first time
 - [ ] Linux visual baselines, so CI compares screenshots
@@ -62,8 +62,8 @@ Ticked at each green commit on branch `depth`. This is the resume state for an u
 - [x] 1. API contract: command and resource schemas in `@repo/domain`; actor from the request, not the input; client-generated command id for idempotency
 - [x] 2. Mock server in `@repo/mocks` (Mock Service Worker handlers over a store) enforcing `can()`; contract tests under Node
 - [x] 3. Typed client in `@repo/api-client` plus a generated OpenAPI document
-- [ ] 4. Web data layer on the client: API-backed collections, optimistic session-day events, one loading gate
-- [ ] 5. Playwright on its own server, against the production build
+- [x] 4. Web data layer on the client: API-backed collections, optimistic session-day events, one loading gate
+- [x] 5. Playwright on its own server, against the production build
 - [ ] 6. Loading, error and not-found states; tablet and desktop shell
 - [ ] 7. Members, sessions and groups: add, edit, remove, cancel, group switcher, logged policy override, profile merge
 - [ ] 8. Board: cards, assists, match clock with horn, scoreboard mode; goal claims with peer confirmation
@@ -82,8 +82,8 @@ Known gaps to close in depth, by slice:
 - **5**: only single round-robin; no knockout, groups, registration, scheduling, discipline or seasons; team rosters cannot be edited.
 - **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; venues have no page.
 - **All**: desktop and tablet layouts (screens are a phone-width column); loading skeletons and error states; empty states exist only where a list can be empty in the seed.
-- **Tests**: browser tests run against the dev server, not the production build; accessibility is checked on each screen's first state, in the light theme only (the catalog covers all four themes); right after editing files, a first test run can fail while the dev server recompiles.
-- **Prototype tooling**: the `/dev` screen index and the personas ship in the production build; they must be removed or gated before any real deployment.
+- **Tests**: browser tests build and run the production build on their own port; accessibility is checked on each screen's first state, in the light theme only (the catalog covers all four themes).
+- **Prototype tooling**: the mock server, the personas and the `/dev` screen index are behind one switch, `VITE_PROTOTYPE`; it is on by default and must be set to `0` for any real deployment.
 - **Seed dates**: the seed is created relative to the first load. Once that Thursday's kickoff passes, the home has no next game: schedule one, or reset the data in `/dev`.
 
 ## 4. Backend
@@ -98,7 +98,10 @@ Not started. Preceded by the throwaway Expo spike on a low-end Android phone.
 
 Choices made without you during the skeleton build. Each is cheap to change now.
 
-- **Skeleton data path.** Screens read TanStack DB collections in browser storage and write through named commands in `@/lib/data`, instead of calling `@repo/api-client` over Mock Service Worker. The commands are the first draft of the API contract. This defers architecture.md section 10 to the depth phase.
+- **Data path.** The skeleton first read browser-storage collections directly; it now goes through the typed API client to a mock server, as architecture.md section 10 describes.
+- **The mock lets a player confirm their own Pix payment**, standing in for the provider's webhook. A cash payment still needs an admin.
+- **A link-in guest acts with no account**: the invite link is their only credential, so the API accepts their answer without an actor as long as the profile is unclaimed.
+- **An admin answering for someone is the policy override.** It is not logged yet.
 - **Waitlist is derived, not stored.** An answer is only "in" or "out" with a time; confirmed and waitlisted come from the order of answers and the capacity. Dropping out and coming back sends you to the end of the line.
 - **Match events carry a sequence number** (`seq`) besides the timestamp. Found by a test: two goals in the same millisecond made "undo" cancel the wrong one.
 - **Naming a scorer after the fact** voids the score-only goal and appends a goal with the scorer in the same position, because the log is append-only.

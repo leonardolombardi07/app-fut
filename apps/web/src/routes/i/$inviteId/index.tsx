@@ -16,6 +16,7 @@ import { TextField } from '@/components/ui/field'
 import { Meter } from '@/components/ui/meter'
 import { Switch } from '@/components/ui/switch'
 import {
+  DataGate,
   answerSession,
   claimProfile,
   joinByInvite,
@@ -39,8 +40,16 @@ import { dot } from '@/lib/punctuation'
 export const Route = createFileRoute('/i/$inviteId/')({
   ssr: false,
   params: { parse: (raw) => ({ inviteId: InviteId.parse(raw.inviteId) }) },
-  component: InviteScreen,
+  component: GatedInvite,
 })
+
+function GatedInvite() {
+  return (
+    <DataGate>
+      <InviteScreen />
+    </DataGate>
+  )
+}
 
 /** The guest created from this link, remembered by this browser only. */
 function useGuestId(inviteId: InviteId) {

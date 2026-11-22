@@ -3,6 +3,7 @@ import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-r
 import { type ReactNode } from 'react'
 import { IntlProvider } from 'react-intl'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { FailureNotice } from '@/lib/data'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -26,6 +27,7 @@ function RootComponent() {
         timeZone="America/Sao_Paulo"
       >
         <TooltipProvider>
+          <FailureNotice />
           <Outlet />
         </TooltipProvider>
       </IntlProvider>

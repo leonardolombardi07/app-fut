@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const port = 3000
+/* A port of its own: the tests never share a server with someone's `pnpm dev`. */
+const port = 3210
 
 export default defineConfig({
   testDir: './e2e',
@@ -17,9 +18,11 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Pixel 7'] } }],
   webServer: {
-    command: 'pnpm dev',
+    /* The production build, with the component catalog switched on for the visual tests. */
+    command: 'pnpm build && pnpm start',
+    env: { PORT: String(port), VITE_CATALOG: '1' },
     url: `http://localhost:${port}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
+    reuseExistingServer: false,
+    timeout: 180_000,
   },
 })

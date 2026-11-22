@@ -196,10 +196,14 @@ export function answerSession(
 }
 
 /** Optimistic: on court, the tap has to answer at once. */
-export async function markPresence(input: { attendanceId: string; present: boolean }): Promise<boolean> {
+export async function markPresence(input: {
+  attendanceId: string
+  present: boolean
+}): Promise<boolean> {
   const attendanceId = AttendanceId.parse(input.attendanceId)
   const current = collections().attendances.get(attendanceId)
-  if (current) await collections().attendances.utils.writeUpdate({ ...current, present: input.present })
+  if (current)
+    await collections().attendances.utils.writeUpdate({ ...current, present: input.present })
   return send('markPresence', { attendanceId, present: input.present })
 }
 
@@ -397,7 +401,11 @@ export function castVote(input: { pollId: string; choiceId: string }): Promise<b
 }
 
 /** One anonymous rating per rater and player; rating again replaces the earlier one. */
-export function ratePeer(input: { groupId: string; playerId: string; value: number }): Promise<boolean> {
+export function ratePeer(input: {
+  groupId: string
+  playerId: string
+  value: number
+}): Promise<boolean> {
   return send('ratePeer', input)
 }
 
