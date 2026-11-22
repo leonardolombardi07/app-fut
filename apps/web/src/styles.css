@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+@import '@repo/design-tokens/tokens.css';
+
+/* Expose semantic tokens as Tailwind colours: bg-surface, text-text-muted, ... */
+@theme inline {
+  --color-surface: var(--token-surface);
+  --color-surface-muted: var(--token-surface-muted);
+  --color-text: var(--token-text);
+  --color-text-muted: var(--token-text-muted);
+  --color-action: var(--token-action);
+  --color-on-action: var(--token-on-action);
+}

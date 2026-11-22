@@ -1,0 +1,11 @@
+node_modules/
+.turbo/
+.output/
+.nitro/
+.tanstack/
+.vercel/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
