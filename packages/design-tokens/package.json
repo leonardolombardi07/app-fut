@@ -2,5 +2,20 @@
   "name": "@repo/design-tokens",
   "version": "0.0.0",
   "private": true,
-  "exports": { "./tokens.css": "./src/tokens.css" }
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./tokens.css": "./src/tokens.css"
+  },
+  "scripts": {
+    "generate": "node scripts/generate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@repo/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.0",
+    "vitest": "^5.1.1"
+  }
 }

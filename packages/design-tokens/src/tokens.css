@@ -1,8 +1,5 @@
-/*
- * Placeholder semantic tokens, hand-written from the visual direction in the spec.
- * To be replaced by output generated from DTCG JSON (primitive, semantic, component tiers).
- * Screens use these semantic variables only; never raw colours.
- */
+/* GENERATED from tokens/tokens.json by `pnpm --filter @repo/design-tokens generate`. Do not edit. */
+
 :root,
 [data-theme='light'] {
   --token-surface: #ffffff;
@@ -22,7 +19,6 @@
   --token-on-action: #111111;
 }
 
-/* Court: sunlight, maximum contrast. */
 [data-theme='court'] {
   --token-surface: #ffffff;
   --token-surface-muted: #ffffff;
@@ -32,7 +28,6 @@
   --token-on-action: #ffffff;
 }
 
-/* Court Night: floodlit, low glare. */
 [data-theme='court-night'] {
   --token-surface: #000000;
   --token-surface-muted: #111111;

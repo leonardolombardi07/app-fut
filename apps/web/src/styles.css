@@ -1,8 +1,12 @@
 @import 'tailwindcss';
 @import '@repo/design-tokens/tokens.css';
 
-/* Expose semantic tokens as Tailwind colours: bg-surface, text-text-muted, ... */
+/*
+ * Remove Tailwind's default palette so that only semantic token colours exist:
+ * bg-surface, text-text-muted, bg-action, ... A class like bg-red-500 produces nothing.
+ */
 @theme inline {
+  --color-*: initial;
   --color-surface: var(--token-surface);
   --color-surface-muted: var(--token-surface-muted);
   --color-text: var(--token-text);

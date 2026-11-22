@@ -3,18 +3,22 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.8.1",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "lint": "eslint .",
-    "check": "pnpm lint && turbo run build typecheck test"
+    "check": "pnpm lint && turbo run build typecheck test && turbo run e2e",
+    "e2e": "turbo run e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "eslint": "^10.15.0",
+    "eslint-plugin-formatjs": "^8.1.4",
     "turbo": "^2.11.13",
     "typescript": "~6.0.0",
     "typescript-eslint": "^8.73.0"
