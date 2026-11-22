@@ -4,44 +4,49 @@ The single place where progress is tracked. Update it in the same commit as the 
 
 Build order (architecture.md section 2): whole-product UI on web against mocks → backend → native app.
 
+**Where the work is:** branch `skeleton` (not merged into `main`, never pushed). Run `pnpm dev` and open http://localhost:3000/dev for the screen index.
+
 ## 1. Foundation
 
 - [x] Monorepo: pnpm workspaces, Turborepo, strict TypeScript
 - [x] Web app running (TanStack Start, Tailwind v4, react-intl, pt-BR)
+- [x] `AGENTS.md` with the project principles; `CLAUDE.md` imports it
+- [x] Type-aware lint (`strictTypeChecked`), `exactOptionalPropertyTypes`, no default exports, function declarations
 - [x] Domain purity enforced by lint and type-check
-- [x] Token pipeline: DTCG JSON → generated CSS, four themes, contrast tests
+- [x] Token pipeline: DTCG JSON → generated CSS, four themes, status, celebration and kit colours, 58 contrast tests
 - [x] Lint bans: raw colours, palette classes, arbitrary values, inline style, literal JSX text
 - [x] Type-checked message ids
-- [x] Component catalog with visual and accessibility tests in four themes
+- [x] 13 UI primitives hand-written on Base UI, all in the catalog, snapshot-tested per component in four themes
+- [x] TanStack DB collections (browser storage, seeded) behind `@/lib/data`
 - [x] CI workflow file
-- [ ] shadcn/ui on Base UI installed; lint bans re-tuned on its generated code
-- [ ] Mock Service Worker and the mock store (browser and Node forms)
-- [ ] TanStack DB collections
-- [ ] First contract: Zod schemas → OpenAPI → generated `@repo/api-client`
-- [ ] Contract test harness running against the mock
-- [ ] Semantic spacing and type scales in tokens; final display typefaces
+- [ ] shadcn CLI: not run (blocked for the agent). Primitives follow its structure by hand
+- [ ] Mock Service Worker, OpenAPI contract and generated `@repo/api-client` (depth phase)
+- [ ] Contract test harness (depth phase)
+- [ ] Semantic spacing and type scales in tokens; final licensed display typefaces
 - [ ] GitHub remote; CI run for the first time
 - [ ] Linux visual baselines, so CI compares screenshots
 - [ ] Vercel project with preview deployments (build target untested)
 
 ## 2. Navigable skeleton
 
-Every route of all six slices as a rough screen with seeded mock data.
+Every route of all six slices as a working screen with seeded mock data. The list of screens is `apps/web/src/lib/screens.ts`; the dev index and the route-walk test are both generated from it.
 
-- [ ] Screen map agreed (list of routes per slice and per role)
-- [ ] App shell and navigation
-- [ ] "Act as" role switcher (organizer, player, guest, goalkeeper) and seed scenarios
-- [ ] Screen index page for review
-- [ ] Slice 1 screens: group, invite link → confirm, AI import, sessions, roster, entry policies
-- [ ] Slice 2 screens: session-day board, ledger
-- [ ] Slice 3 screens: ratings, stats, profiles, polls
-- [ ] Slice 4 screens: Pix collection, reminders, payment policies
-- [ ] Slice 5 screens: championships
-- [ ] Slice 6 screens: trust layer, cross-group discovery
+- [x] App shell, bottom navigation, immersive mode for the board
+- [x] "Act as" personas (organizer, player, guest, goalkeeper), seed scenario, reset
+- [x] Screen index at `/dev`
+- [x] Slice 1: entry page, invite link (open, expired, phone step), home, session detail, roster, list import, settings and entry policy, create group
+- [x] Slice 2: session-day board (presence, teams, play, wrap-up), ledger
+- [x] Slice 3: ranking, player profile with rating breakdown, recap and best-player poll
+- [x] Slice 4: pay by Pix (simulated), register payment, reversal, connect-account state
+- [x] Slice 5: championship list and creation, table, fixtures, match sheet, scorers, public page
+- [x] Slice 6: discovery with entry policies, applications, verifications, goalkeeper agenda
+- [x] Route-walk test: every listed screen loads for its persona with no console error and no accessibility violation
+- [x] Flow tests: invite confirm, drop out and return, list import, full session day, payment, vote, championship result, entry policy
+- [ ] **Your review of the screen map and the screens** (nothing here was reviewed before it was built)
 
 ## 3. Depth, slice by slice
 
-For each slice: real domain logic, contract, mock handlers, contract tests, all component states, polish.
+For each slice: contract, mock handlers, contract tests, all component states, polish.
 
 - [ ] Slice 1
 - [ ] Slice 2
@@ -50,6 +55,16 @@ For each slice: real domain logic, contract, mock handlers, contract tests, all 
 - [ ] Slice 5
 - [ ] Slice 6
 
+Known gaps to close in depth, by slice:
+
+- **1**: add a person without pasting a list; edit or remove a member; schedule a session (the command exists, no screen); group switcher for people in several groups; admin override of the entry policy for one person.
+- **2**: live rotation (winner stays, team withdraws) is deliberately not designed; end-of-time horn; multi-device and offline sync are not simulated; cards and assists have no input; scoreboard mode for a tablet or TV.
+- **3**: peer rating input; goal claims with peer confirmation; achievements; charts.
+- **4**: refunds (wait on the provider); scheduled monthly charges; reminders are a button that changes label; payment policy feeding entry is only the "no debt" rule.
+- **5**: only single round-robin; no knockout, groups, registration, scheduling, discipline or seasons; team rosters cannot be edited.
+- **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; venues have no page.
+- **All**: desktop and tablet layouts (screens are a phone-width column); loading skeletons and error states; empty states exist only where a list can be empty in the seed.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
@@ -57,6 +72,26 @@ Not started. Built from the contract, `@repo/domain`, the contract tests and arc
 ## 5. Native app
 
 Not started. Preceded by the throwaway Expo spike on a low-end Android phone.
+
+## Decided while you were away
+
+Choices made without you during the skeleton build. Each is cheap to change now.
+
+- **Skeleton data path.** Screens read TanStack DB collections in browser storage and write through named commands in `@/lib/data`, instead of calling `@repo/api-client` over Mock Service Worker. The commands are the first draft of the API contract. This defers architecture.md section 10 to the depth phase.
+- **Waitlist is derived, not stored.** An answer is only "in" or "out" with a time; confirmed and waitlisted come from the order of answers and the capacity. Dropping out and coming back sends you to the end of the line.
+- **Match events carry a sequence number** (`seq`) besides the timestamp. Found by a test: two goals in the same millisecond made "undo" cancel the wrong one.
+- **Naming a scorer after the fact** voids the score-only goal and appends a goal with the scorer in the same position, because the log is append-only.
+- **Rating formula is a placeholder** (weighted blend of admin, peer and results by amount of data), not OpenSkill. The screen depends only on its shape: a value plus weighted parts.
+- **Entry policy editor is five switches** mapped onto the rule tree, not a free-form builder.
+- **Invite links bypass the entry policy** and ask only for what the link itself requires (nothing, phone, or identity).
+- **Profiles show the home group's numbers.** There is no cross-group career view yet.
+- **Bottom navigation**: Início, Elenco, Caixa, Ranking, Mais. Championships, discovery and profile sit under Mais.
+- **URLs are in Portuguese** (`/app/jogo/…`, `/i/…` for invites, `/c/…` for public championships); code stays in English.
+- **Base register everywhere except** the scoreboard, recap cards and the poll, which use the celebration register. Ledger, trust, discovery and settings never use it.
+- **Board themes**: the board opens in Court (sunlight) with a toggle to Court Night.
+- **Compiler flag dropped**: `noPropertyAccessFromIndexSignature` fought environment variables and route search params.
+- **Formatter added**: Prettier (`pnpm format`), not part of the gate.
+- **Seed content**: a Thursday society pelada in Flamengo with 19 people, six past sessions, a four-team cup and one neighbouring group. All names are invented.
 
 ## Outside the code
 

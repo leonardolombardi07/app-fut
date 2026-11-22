@@ -79,3 +79,6 @@ In ESLint flat config, a later block that sets the same rule replaces the earlie
 - TypeScript stays on 6.0 until `typescript-eslint` supports 7.
 - Visual baselines are recorded on Windows only. CI (Linux) runs the browser tests without comparing screenshots.
 - UI primitives in `src/components/ui` are hand-written on Base UI following shadcn's structure; the shadcn CLI has not been run.
+- The skeleton has no Mock Service Worker, OpenAPI contract or generated API client yet; `@/lib/data` commands are the draft contract.
+- Screens are a phone-width column; tablet and desktop layouts are not designed.
+- Every new screen must be added to `apps/web/src/lib/screens.ts`, or the route-walk test does not cover it.

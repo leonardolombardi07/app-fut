@@ -244,7 +244,8 @@ function LedgerScreen() {
 
   const [paying, setPaying] = useState<{ player: Player; amount: Centavos }>()
   const [pix, setPix] = useState<{ player: Player; amount: Centavos }>()
-  const [reminded, setReminded] = useState<ReadonlySet<PlayerId>>(new Set())
+  /* Mock of the reminder intent: the app, not the organizer, nudges who owes. */
+  const [reminded, setReminded] = useState(false)
   /* Mock of provider onboarding: each payee connects an account of their own. */
   const [connection, setConnection] = useState<Connection>('none')
 
@@ -274,7 +275,7 @@ function LedgerScreen() {
     <Screen kicker={group?.name ?? ''} title={intl.formatMessage({ id: 'ledger.title' })}>
       {manage ? (
         <>
-          <div className="grid grid-cols-3 gap-2" data-testid="ledger-summary">
+          <div className="grid grid-cols-2 gap-2" data-testid="ledger-summary">
             <Tile
               label={intl.formatMessage({ id: 'ledger.outstanding' })}
               value={format.money(summary.outstanding)}
@@ -282,10 +283,6 @@ function LedgerScreen() {
             <Tile
               label={intl.formatMessage({ id: 'ledger.received' })}
               value={format.money(summary.received)}
-            />
-            <Tile
-              label={intl.formatMessage({ id: 'ledger.debtors' })}
-              value={String(summary.debtors)}
             />
           </div>
 
@@ -330,7 +327,29 @@ function LedgerScreen() {
               description={intl.formatMessage({ id: 'ledger.allSettled.description' })}
             />
           ) : (
-            <Section title={intl.formatMessage({ id: 'ledger.section.owing' })}>
+            <Section
+              title={intl.formatMessage(
+                { id: 'ledger.section.owingCount' },
+                { count: owing.length },
+              )}
+              action={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={reminded}
+                  data-testid="remind-all"
+                  onClick={() => {
+                    setReminded(true)
+                  }}
+                >
+                  {reminded ? (
+                    <FormattedMessage id="ledger.reminded" />
+                  ) : (
+                    <FormattedMessage id="ledger.remind" />
+                  )}
+                </Button>
+              }
+            >
               <ul className="divide-y divide-border" data-testid="ledger-owing">
                 {owing.map(({ player, balance }) => (
                   <PlayerRow
@@ -343,32 +362,16 @@ function LedgerScreen() {
                       />
                     }
                     trailing={
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={reminded.has(player.id)}
-                          onClick={() => {
-                            setReminded(new Set([...reminded, player.id]))
-                          }}
-                        >
-                          {reminded.has(player.id) ? (
-                            <FormattedMessage id="ledger.reminded" />
-                          ) : (
-                            <FormattedMessage id="ledger.remind" />
-                          )}
-                        </Button>
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          data-testid={`pay-${player.id}`}
-                          onClick={() => {
-                            setPaying({ player, amount: balance })
-                          }}
-                        >
-                          <FormattedMessage id="ledger.register" />
-                        </Button>
-                      </div>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        data-testid={`pay-${player.id}`}
+                        onClick={() => {
+                          setPaying({ player, amount: balance })
+                        }}
+                      >
+                        <FormattedMessage id="ledger.register" />
+                      </Button>
                     }
                   />
                 ))}

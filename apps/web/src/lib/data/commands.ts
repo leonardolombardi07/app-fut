@@ -256,6 +256,14 @@ export function saveTeams(input: z.input<typeof SaveTeams>): void {
       teams.insert({ ...team, id: TeamId.parse(newId()), sessionId: data.sessionId })
     }
   }
+  /* Going from three teams to two: the dropped kit keeps its id but loses its players. */
+  const kept = new Set(data.teams.map((team) => team.kit))
+  for (const previous of existing) {
+    if (kept.has(previous.kit)) continue
+    teams.update(previous.id, (draft) => {
+      draft.playerIds = []
+    })
+  }
 }
 
 /* --------------------------------- Matches --------------------------------- */

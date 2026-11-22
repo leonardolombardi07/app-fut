@@ -45,7 +45,6 @@ export const network = {
   'competition.match.scheduled': 'A jogar',
   'competition.match.live': 'Ao vivo',
   'competition.match.finished': 'Encerrado',
-  'competition.match.open': 'Abrir súmula de {home} x {away}',
   'competition.match.sheet': 'Súmula',
   'competition.match.start': 'Começar jogo',
   'competition.match.goal': 'Gol {team}',
@@ -54,7 +53,6 @@ export const network = {
   'competition.match.finishedNote': 'Jogo encerrado. O placar já está na tabela.',
   'competition.scorers.empty': 'Ainda sem gols com autor registrado.',
   'competition.scorers.goals': '{count, plural, one {# gol} other {# gols}}',
-  'competition.public': 'Página pública',
   'competition.public.open': 'Abrir página pública',
   'competition.public.share': 'Compartilhar tabela',
   'competition.public.kicker': 'Campeonato',
@@ -133,7 +131,6 @@ export const network = {
   'keeper.payout.title': 'Receba direto na sua conta',
   'keeper.payout.description':
     'Conecte sua conta e o pagamento do jogo cai para você na hora em que o grupo paga. Separado do que é do organizador.',
-  'keeper.payout.action': 'Conectar conta',
   'keeper.payout.pending': 'Em breve, quando o Pix pelo app estiver ligado.',
   'keeper.notKeeper': 'Esta área é para goleiros.',
 

@@ -69,7 +69,7 @@ Rejected: API mounted inside the web app; TanStack Start server functions as the
 
 - **One typed command bus for every write.** Each mutation is a Zod-validated command with an actor, a permission check and an idempotency key. UI, AI and offline sync send the same commands.
 - **Selective event sourcing.**
-  - **Match**: append-only event log with source and status. Edits are stored as new events (`GoalCorrected`, `EventVoided`) that supersede earlier ones; the user-facing experience is ordinary editing. Scores, stats and standings are projections.
+  - **Match**: append-only event log with source and status. Each event has a timestamp and a per-match sequence number; the sequence breaks ties between events logged in the same instant. Edits are stored as new events (`GoalCorrected`, `EventVoided`) that supersede earlier ones; the user-facing experience is ordinary editing. Scores, stats and standings are projections.
   - **Ledger**: append-only double-entry rows, corrected by reversal entries.
   - **Everything else** (groups, memberships, sessions, policies): normal relational rows updated in place, with an audit log for sensitive changes such as policy overrides.
 
@@ -146,6 +146,15 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; online-on
 - **Named seed scenarios** and an "act as" switcher for organizer, player, guest and goalkeeper.
 - **AI features are faked** in the mock phase, behind one port: `interpret(input, context) → proposed commands`, validated by the same Zod schemas as any command. Real AI plugs in at backend time; the model only ever proposes commands.
 - **External providers are simulated** with dev controls ("mark this Pix as paid", "fail verification", "show OTP on screen") behind typed ports: `PaymentProvider`, `IdentityVerifier`, `MessageChannel`, `SignalPublisher`.
+
+### Skeleton phase (current state)
+
+The navigable skeleton takes a shorter path than the one described above, on purpose, and converges on it in the depth phase:
+
+- Screens read **TanStack DB collections in browser storage**, seeded from `@repo/mocks`. There is no Mock Service Worker, OpenAPI document or generated client yet.
+- **`@/lib/data` is the only door**: live-query hooks to read, named commands with Zod-validated inputs to write. Lint forbids importing the collections anywhere else. The command schemas are the first draft of the API contract.
+- Entity schemas, projections and rules are already real code in `@repo/domain`.
+- The storage key is versioned; bumping it drops stale browser data instead of failing to parse it.
 
 ### Handoff to the backend build
 

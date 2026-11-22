@@ -4,20 +4,11 @@ export const common = {
 
   'common.back': 'Voltar',
   'common.close': 'Fechar',
-  'common.cancel': 'Cancelar',
-  'common.save': 'Salvar',
-  'common.confirm': 'Confirmar',
-  'common.undo': 'Desfazer',
   'common.seeAll': 'Ver tudo',
-  'common.share': 'Compartilhar',
   'common.copied': 'Link copiado',
-  'common.loading': 'Carregando',
   'common.notFound.title': 'Não achamos isso aqui',
   'common.notFound.description': 'O link pode ter mudado ou você não tem acesso.',
   'common.notFound.action': 'Ir para o início',
-  'common.you': 'Você',
-  'common.players': '{count, plural, one {# jogador} other {# jogadores}}',
-  'common.games': '{count, plural, one {# jogo} other {# jogos}}',
   'common.goals': '{count, plural, one {# gol} other {# gols}}',
 
   'position.goalkeeper': 'Goleiro',
@@ -25,8 +16,6 @@ export const common = {
   'position.midfielder': 'Meia',
   'position.forward': 'Atacante',
 
-  'role.admin': 'Organizador',
-  'role.member': 'Jogador',
   'role.guest': 'Convidado',
 
   'billing.monthly': 'Mensalista',
