@@ -141,7 +141,7 @@ export function AnswerPanel({
   }
 
   function answer(value: 'in' | 'out') {
-    answerSession({ sessionId: session.id, playerId: viewerId, answer: value })
+    void answerSession({ sessionId: session.id, playerId: viewerId, answer: value })
   }
 
   if (place.status === 'confirmed' || place.status === 'waitlisted') {

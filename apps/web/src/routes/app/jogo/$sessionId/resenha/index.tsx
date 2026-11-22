@@ -80,7 +80,7 @@ function PollCard({
                 aria-pressed={voted}
                 data-testid={`vote-${playerId}`}
                 onClick={() => {
-                  castVote({ pollId: poll.id, voterId: viewerId, choiceId: playerId })
+                  void castVote({ pollId: poll.id, choiceId: playerId })
                 }}
                 className={cn(
                   'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 text-left font-semibold',

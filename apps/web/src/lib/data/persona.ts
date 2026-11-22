@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 
 /*
  * Mock-phase stand-in for authentication: the dev screen picks which seeded
- * person the app acts as. Replaced by the real session in the depth phase.
+ * person the app acts as. Replaced by the real session in the backend phase.
  */
 
 const storageKey = 'mock:persona'
@@ -31,6 +31,11 @@ function subscribe(onChange: () => void): () => void {
 export function setPersona(persona: Persona): void {
   window.localStorage.setItem(storageKey, persona)
   window.dispatchEvent(new Event(changeEvent))
+}
+
+/** The acting player's id, for code outside React (the API client, commands). */
+export function currentPlayerId(): PlayerId {
+  return PlayerId.parse(personas[read()])
 }
 
 export type Viewer = { persona: Persona; playerId: PlayerId }

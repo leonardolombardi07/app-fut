@@ -1,10 +1,13 @@
 /*
  * The only door to data in the web app: live-query hooks to read, named
- * commands to write. The collections themselves are not exported.
+ * commands to write. The collections and the API client are not exported.
  */
 export * from './commands'
+export * from './errors'
+export * from './insights'
 export * from './persona'
 export * from './queries'
-export { resetMockData } from './collections'
+export * from './ready'
+export { resetMockData } from './backend'
 export { now } from './clock'
-export * from './insights'
+export { prototypeEnabled } from './prototype'

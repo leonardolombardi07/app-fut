@@ -7,7 +7,6 @@ import {
   type GroupId,
   type LedgerEntry,
   type Player,
-  type PlayerId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { createFileRoute } from '@tanstack/react-router'
@@ -66,12 +65,10 @@ function PixSheet({
   target,
   onClose,
   groupId,
-  recordedBy,
 }: {
   target: { player: Player; amount: Centavos } | undefined
   onClose: () => void
   groupId: GroupId
-  recordedBy: PlayerId
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -118,14 +115,15 @@ function PixSheet({
               fullWidth
               data-testid="pix-simulate"
               onClick={() => {
-                registerPayment({
+                /* Money is never optimistic: "paid" shows only after the API confirms. */
+                void registerPayment({
                   groupId,
                   playerId: target.player.id,
                   amount: target.amount,
                   method: 'pix',
-                  recordedBy,
+                }).then((applied) => {
+                  if (applied) setPaid(true)
                 })
-                setPaid(true)
               }}
             >
               <FormattedMessage id="ledger.pix.simulate" />
@@ -141,12 +139,10 @@ function PaymentSheet({
   target,
   onClose,
   groupId,
-  recordedBy,
 }: {
   target: { player: Player; amount: Centavos } | undefined
   onClose: () => void
   groupId: GroupId
-  recordedBy: PlayerId
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -186,9 +182,13 @@ function PaymentSheet({
               setShowError(true)
               return
             }
-            registerPayment({ groupId, playerId: target.player.id, amount, method, recordedBy })
-            reset()
-            onClose()
+            void registerPayment({ groupId, playerId: target.player.id, amount, method }).then(
+              (applied) => {
+                if (!applied) return
+                reset()
+                onClose()
+              },
+            )
           }}
         >
           <TextField
@@ -408,12 +408,7 @@ function LedgerScreen() {
                       )}
                       disabled={reversedIds.has(entry.id)}
                       onClick={() => {
-                        reverseEntry({
-                          groupId,
-                          playerId: entry.playerId,
-                          entryId: entry.id,
-                          recordedBy: viewer.playerId,
-                        })
+                        void reverseEntry({ targetId: entry.id })
                       }}
                     >
                       <Undo2 aria-hidden="true" />
@@ -463,7 +458,6 @@ function LedgerScreen() {
           setPaying(undefined)
         }}
         groupId={groupId}
-        recordedBy={viewer.playerId}
       />
       <PixSheet
         target={pix}
@@ -471,7 +465,6 @@ function LedgerScreen() {
           setPix(undefined)
         }}
         groupId={groupId}
-        recordedBy={viewer.playerId}
       />
     </Screen>
   )

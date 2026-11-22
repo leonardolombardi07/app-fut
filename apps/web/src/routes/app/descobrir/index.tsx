@@ -170,7 +170,7 @@ function CallCard({
                           variant="ghost"
                           size="sm"
                           onClick={() => {
-                            decideApplication({
+                            void decideApplication({
                               callId: call.id,
                               playerId: application.playerId,
                               decision: 'declined',
@@ -183,7 +183,7 @@ function CallCard({
                           size="sm"
                           data-testid={`accept-${application.playerId}`}
                           onClick={() => {
-                            decideApplication({
+                            void decideApplication({
                               callId: call.id,
                               playerId: application.playerId,
                               decision: 'accepted',
@@ -226,7 +226,7 @@ function CallCard({
           disabled={left === 0}
           data-testid={`apply-${call.id}`}
           onClick={() => {
-            applyToCall({ callId: call.id, playerId: viewerId })
+            void applyToCall({ callId: call.id })
           }}
         >
           <FormattedMessage id="discover.apply" />
@@ -284,7 +284,7 @@ function OpenCallForm({ groupId }: { groupId: GroupId }) {
             variant="secondary"
             data-testid="call-open"
             onClick={() => {
-              openCall({
+              void openCall({
                 groupId,
                 sessionId: next.id,
                 role,

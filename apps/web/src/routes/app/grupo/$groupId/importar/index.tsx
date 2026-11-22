@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
 import { TextArea } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { addPlayers, useGroup, useMemberships, usePlayers, useViewer } from '@/lib/data'
+import { addPlayers, useGroup, useMemberships, usePlayers } from '@/lib/data'
 import { Screen } from '../../../-shared/screen'
 
 export const Route = createFileRoute('/app/grupo/$groupId/importar/')({
@@ -36,7 +36,6 @@ type Step =
 function ImportScreen() {
   const intl = useIntl()
   const { groupId } = Route.useParams()
-  const viewer = useViewer()
   const group = useGroup(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers()
@@ -189,15 +188,15 @@ function ImportScreen() {
             disabled={fresh.length === 0}
             data-testid="import-confirm"
             onClick={() => {
-              addPlayers({
+              void addPlayers({
                 groupId,
-                invitedBy: viewer.playerId,
                 players: fresh.map((row) => ({
                   name: row.name,
                   ...(row.position === undefined ? {} : { position: row.position }),
                 })),
+              }).then((added) => {
+                if (added) setStep({ kind: 'done', added: added.length })
               })
-              setStep({ kind: 'done', added: fresh.length })
             }}
           >
             <FormattedMessage id="import.confirm" values={{ count: fresh.length }} />

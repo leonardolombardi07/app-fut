@@ -7,7 +7,6 @@ import {
   type CompetitionTeam,
   type Match,
   type MatchEvent,
-  type PlayerId,
   type TeamId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
@@ -54,14 +53,12 @@ function MatchSheet({
   home,
   away,
   events,
-  viewerId,
   onClose,
 }: {
   match: Match | undefined
   home: CompetitionTeam | undefined
   away: CompetitionTeam | undefined
   events: readonly MatchEvent[]
-  viewerId: PlayerId
   onClose: () => void
 }) {
   const intl = useIntl()
@@ -85,7 +82,7 @@ function MatchSheet({
               fullWidth
               data-testid="sheet-start"
               onClick={() => {
-                startMatch({ matchId: match.id })
+                void startMatch({ matchId: match.id })
               }}
             >
               <FormattedMessage id="competition.match.start" />
@@ -101,7 +98,7 @@ function MatchSheet({
                     size="court"
                     data-testid={`sheet-goal-${team.id}`}
                     onClick={() => {
-                      recordGoal({ matchId: match.id, teamId: team.id, recordedBy: viewerId })
+                      void recordGoal({ matchId: match.id, teamId: team.id })
                     }}
                   >
                     <FormattedMessage id="competition.match.goal" values={{ team: team.name }} />
@@ -111,7 +108,7 @@ function MatchSheet({
               <Button
                 variant="ghost"
                 onClick={() => {
-                  undoLastEvent({ matchId: match.id, recordedBy: viewerId })
+                  void undoLastEvent({ matchId: match.id })
                 }}
               >
                 <FormattedMessage id="competition.match.undo" />
@@ -120,7 +117,7 @@ function MatchSheet({
                 fullWidth
                 data-testid="sheet-finish"
                 onClick={() => {
-                  finishMatch({ matchId: match.id })
+                  void finishMatch({ matchId: match.id })
                 }}
               >
                 <FormattedMessage id="competition.match.finish" />
@@ -141,12 +138,10 @@ function MatchSheet({
 export function CompetitionView({
   competition,
   manage,
-  viewerId,
 }: {
   competition: Competition
   /** Show the match sheet for entering results. */
   manage: boolean
-  viewerId: PlayerId
 }) {
   const intl = useIntl()
   const players = usePlayers()
@@ -349,7 +344,6 @@ export function CompetitionView({
           home={openMatch ? teams.get(openMatch.homeTeamId) : undefined}
           away={openMatch ? teams.get(openMatch.awayTeamId) : undefined}
           events={openMatch ? (eventsByMatch.get(openMatch.id) ?? []) : []}
-          viewerId={viewerId}
           onClose={() => {
             setOpenMatchId(undefined)
           }}

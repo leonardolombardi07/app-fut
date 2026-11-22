@@ -194,12 +194,8 @@ function SessionDetail({
     if (!session || !group) return
     const inviteId =
       invites.find((invite) => invite.sessionId === session.id)?.id ??
-      createInvite({
-        groupId: group.id,
-        sessionId: session.id,
-        requires: 'nothing',
-        createdBy: viewer.playerId,
-      })
+      (await createInvite({ groupId: group.id, sessionId: session.id, requires: 'nothing' }))
+    if (inviteId === undefined) return
     const url = absoluteUrl(`/i/${inviteId}`)
     const outcome = await shareOrCopy({
       url,
@@ -336,18 +332,21 @@ function SessionDetail({
         open={guestOpen}
         onOpenChange={setGuestOpen}
         onAdd={(guest) => {
-          const [playerId] = addPlayers({
+          /* Add the guest, then confirm them: two commands, the second only if the first held. */
+          void addPlayers({
             groupId,
-            invitedBy: viewer.playerId,
             players: [
               {
                 name: guest.name,
                 ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
               },
             ],
+          }).then((added) => {
+            const playerId = added?.[0]
+            if (playerId === undefined) return
+            setGuestOpen(false)
+            void answerSession({ sessionId, playerId, answer: 'in' })
           })
-          if (playerId !== undefined) answerSession({ sessionId, playerId, answer: 'in' })
-          setGuestOpen(false)
         }}
       />
     </Screen>

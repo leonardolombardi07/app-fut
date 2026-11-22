@@ -1,173 +1,180 @@
-import {
-  Attendance,
-  Competition,
-  Group,
-  Invite,
-  LedgerEntry,
-  Match,
-  MatchEvent,
-  Membership,
-  OpenCall,
-  PeerRating,
-  Player,
-  Poll,
-  Session,
-  SessionTeam,
-  Venue,
-  Vouch,
-} from '@repo/domain'
-import { createSeed } from '@repo/mocks'
-import { createCollection, localStorageCollectionOptions } from '@tanstack/react-db'
+import { peerRatingKey, type ResourceName } from '@repo/domain'
+import { queryCollectionOptions } from '@tanstack/query-db-collection'
+import { createCollection } from '@tanstack/react-db'
+import { QueryClient } from '@tanstack/react-query'
+import { api, ensureBackend } from './backend'
 
 /*
- * Skeleton-phase storage: one browser-storage collection per entity, seeded from
- * @repo/mocks. In the depth phase these become API-backed collections with the
- * same names and row types, so readers and commands do not change.
+ * One API-backed collection per resource. Each loads its rows through the typed
+ * client and keeps them in memory; screens read them with live queries. Writes
+ * go through the commands, which refresh the collections they touch.
  *
- * Collections touch `localStorage`, so they are created lazily, in the browser
- * only. Routes that use them are client-rendered (`ssr: false`).
+ * Browser only: created lazily on first use, by routes rendered with `ssr: false`.
  */
 
-/** Bump when a schema changes shape, so stale browser data is dropped, not parsed. */
-const storageVersion = 'v2'
-const storagePrefix = `mock:${storageVersion}:`
-const seededKey = `${storagePrefix}seeded`
+const queryClient = new QueryClient({
+  defaultOptions: {
+    /* Rows change only through our own commands, which refetch what they touch. */
+    queries: { staleTime: Infinity, retry: 1, refetchOnWindowFocus: false },
+  },
+})
+
+async function load<Name extends ResourceName>(resource: Name) {
+  await ensureBackend()
+  return api.list(resource)
+}
 
 /*
  * Written out one by one on purpose: a generic helper loses the row types that
- * the query builder infers from each schema.
+ * the query builder infers for each collection.
  */
 function createAll() {
   return {
     players: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'players',
-        storageKey: `${storagePrefix}players`,
-        schema: Player,
+        queryKey: ['players'],
+        queryFn: () => load('players'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     venues: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'venues',
-        storageKey: `${storagePrefix}venues`,
-        schema: Venue,
+        queryKey: ['venues'],
+        queryFn: () => load('venues'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     groups: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'groups',
-        storageKey: `${storagePrefix}groups`,
-        schema: Group,
+        queryKey: ['groups'],
+        queryFn: () => load('groups'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     memberships: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'memberships',
-        storageKey: `${storagePrefix}memberships`,
-        schema: Membership,
+        queryKey: ['memberships'],
+        queryFn: () => load('memberships'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     invites: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'invites',
-        storageKey: `${storagePrefix}invites`,
-        schema: Invite,
+        queryKey: ['invites'],
+        queryFn: () => load('invites'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     sessions: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'sessions',
-        storageKey: `${storagePrefix}sessions`,
-        schema: Session,
+        queryKey: ['sessions'],
+        queryFn: () => load('sessions'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     attendances: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'attendances',
-        storageKey: `${storagePrefix}attendances`,
-        schema: Attendance,
+        queryKey: ['attendances'],
+        queryFn: () => load('attendances'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     teams: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'teams',
-        storageKey: `${storagePrefix}teams`,
-        schema: SessionTeam,
+        queryKey: ['teams'],
+        queryFn: () => load('teams'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     matches: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'matches',
-        storageKey: `${storagePrefix}matches`,
-        schema: Match,
+        queryKey: ['matches'],
+        queryFn: () => load('matches'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     matchEvents: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'matchEvents',
-        storageKey: `${storagePrefix}matchEvents`,
-        schema: MatchEvent,
+        queryKey: ['matchEvents'],
+        queryFn: () => load('matchEvents'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     ledger: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'ledger',
-        storageKey: `${storagePrefix}ledger`,
-        schema: LedgerEntry,
+        queryKey: ['ledger'],
+        queryFn: () => load('ledger'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     competitions: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'competitions',
-        storageKey: `${storagePrefix}competitions`,
-        schema: Competition,
+        queryKey: ['competitions'],
+        queryFn: () => load('competitions'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     polls: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'polls',
-        storageKey: `${storagePrefix}polls`,
-        schema: Poll,
+        queryKey: ['polls'],
+        queryFn: () => load('polls'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     vouches: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'vouches',
-        storageKey: `${storagePrefix}vouches`,
-        schema: Vouch,
+        queryKey: ['vouches'],
+        queryFn: () => load('vouches'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     openCalls: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'openCalls',
-        storageKey: `${storagePrefix}openCalls`,
-        schema: OpenCall,
+        queryKey: ['openCalls'],
+        queryFn: () => load('openCalls'),
+        queryClient,
         getKey: (row) => row.id,
       }),
     ),
     peerRatings: createCollection(
-      localStorageCollectionOptions({
+      queryCollectionOptions({
         id: 'peerRatings',
-        storageKey: `${storagePrefix}peerRatings`,
-        schema: PeerRating,
-        getKey: (row) => `${row.groupId}:${row.raterId}:${row.playerId}`,
+        queryKey: ['peerRatings'],
+        queryFn: () => load('peerRatings'),
+        queryClient,
+        getKey: (row) => peerRatingKey(row),
       }),
     ),
-  }
+  } satisfies Record<ResourceName, unknown>
 }
 
 export type Collections = ReturnType<typeof createAll>
@@ -181,42 +188,25 @@ const hotData = import.meta.hot?.data as HotData | undefined
 
 let cached: Collections | undefined = hotData?.collections
 
-/** The collections, created and seeded on first use. Browser only. */
+/** The collections, created on first use. Browser only. */
 export function collections(): Collections {
   if (cached) return cached
   if (typeof window === 'undefined') {
     throw new Error('Collections are browser-only: render this route with `ssr: false`.')
   }
   const all = createAll()
-  if (window.localStorage.getItem(seededKey) === null) {
-    const seed = createSeed(new Date())
-    all.players.insert(seed.players)
-    all.venues.insert(seed.venues)
-    all.groups.insert(seed.groups)
-    all.memberships.insert(seed.memberships)
-    all.invites.insert(seed.invites)
-    all.sessions.insert(seed.sessions)
-    all.attendances.insert(seed.attendances)
-    all.teams.insert(seed.teams)
-    all.matches.insert(seed.matches)
-    all.matchEvents.insert(seed.matchEvents)
-    all.ledger.insert(seed.ledger)
-    all.competitions.insert(seed.competitions)
-    all.polls.insert(seed.polls)
-    all.vouches.insert(seed.vouches)
-    all.openCalls.insert(seed.openCalls)
-    all.peerRatings.insert(seed.peerRatings)
-    window.localStorage.setItem(seededKey, new Date().toISOString())
-  }
   cached = all
   if (hotData) hotData.collections = all
   return all
 }
 
-/** Drop all mock data; the next load reseeds. Used by the dev screen. */
-export function resetMockData(): void {
-  for (const key of Object.keys(window.localStorage)) {
-    if (key.startsWith('mock:')) window.localStorage.removeItem(key)
-  }
-  window.location.reload()
+/** Reload the given resources from the API, e.g. after a command changed them. */
+export async function refresh(names: readonly ResourceName[]): Promise<void> {
+  const all = collections()
+  await Promise.all(names.map((name) => all[name].utils.refetch()))
+}
+
+/** Resolves when every collection has its first rows. */
+export async function preloadAll(): Promise<void> {
+  await Promise.all(Object.values(collections()).map((collection) => collection.preload()))
 }

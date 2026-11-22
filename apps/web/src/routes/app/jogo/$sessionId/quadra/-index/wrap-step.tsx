@@ -31,7 +31,6 @@ export function WrapStep({
   events,
   eventsByMatch,
   players,
-  viewerId,
   onFinished,
 }: {
   sessionId: SessionId
@@ -42,7 +41,6 @@ export function WrapStep({
   events: readonly MatchEvent[]
   eventsByMatch: ReadonlyMap<Match['id'], readonly MatchEvent[]>
   players: Map<PlayerId, Player>
-  viewerId: PlayerId
   onFinished: () => void
 }) {
   const intl = useIntl()
@@ -146,8 +144,9 @@ export function WrapStep({
               disabled={charged}
               data-testid="wrap-charge"
               onClick={() => {
-                chargeDropIns({ sessionId, recordedBy: viewerId })
-                setCharged(true)
+                void chargeDropIns({ sessionId }).then((applied) => {
+                  if (applied) setCharged(true)
+                })
               }}
             >
               {charged ? (
@@ -166,8 +165,9 @@ export function WrapStep({
         data-testid="wrap-finish"
         onClick={() => {
           buzz([60, 40, 60, 40, 120])
-          finishSession({ sessionId })
-          onFinished()
+          void finishSession({ sessionId }).then((applied) => {
+            if (applied) onFinished()
+          })
         }}
       >
         <FormattedMessage id="wrap.finish" />

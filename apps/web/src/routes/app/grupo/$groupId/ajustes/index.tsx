@@ -118,7 +118,7 @@ function SettingsScreen() {
                 const next = new Set(active)
                 if (checked) next.add(toggle)
                 else next.delete(toggle)
-                setEntryPolicy({ groupId, policy: policyFrom(next) })
+                void setEntryPolicy({ groupId, policy: policyFrom(next) })
               }}
             />
           ))}
@@ -202,7 +202,7 @@ function SettingsScreen() {
             variant="secondary"
             data-testid="invite-create"
             onClick={() => {
-              createInvite({ groupId, requires: 'phone', createdBy: viewer.playerId })
+              void createInvite({ groupId, requires: 'phone' })
             }}
           >
             <FormattedMessage id="settings.invites.new" />

@@ -7,7 +7,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import {
-  setSessionStatus,
+  startSession,
   useGroup,
   usePlayers,
   useRoster,
@@ -88,7 +88,7 @@ function Board({
 
   function go(next: Step) {
     /* Only a scheduled session goes live; a finished one stays finished. */
-    if (next === 'play' && status === 'scheduled') setSessionStatus({ sessionId, status: 'live' })
+    if (next === 'play' && status === 'scheduled') void startSession({ sessionId })
     setChosen(next)
   }
 
@@ -179,7 +179,6 @@ function Board({
             matches={play.matches}
             eventsByMatch={play.eventsByMatch}
             players={players}
-            viewerId={viewer.playerId}
             onWrap={() => {
               go('wrap')
             }}
@@ -195,7 +194,6 @@ function Board({
             events={play.events}
             eventsByMatch={play.eventsByMatch}
             players={players}
-            viewerId={viewer.playerId}
             onFinished={() => {
               void navigate({ to: '/app/jogo/$sessionId/resenha', params: { sessionId } })
             }}

@@ -58,7 +58,7 @@ export function PresenceStep({
                 data-testid={`presence-${player.id}`}
                 onClick={() => {
                   buzz()
-                  markPresence({ attendanceId: attendance.id, present: !here })
+                  void markPresence({ attendanceId: attendance.id, present: !here })
                 }}
                 className={cn(
                   'flex min-h-16 w-full items-center gap-2 rounded-2xl border-2 px-3 text-left transition-transform active:scale-95',

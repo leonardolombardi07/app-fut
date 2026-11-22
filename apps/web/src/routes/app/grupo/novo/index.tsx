@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
-import { createGroup, useVenues, useViewer } from '@/lib/data'
+import { createGroup, useVenues } from '@/lib/data'
 import { Screen } from '../../-shared/screen'
 
 export const Route = createFileRoute('/app/grupo/novo/')({
@@ -23,7 +23,6 @@ const selectClass =
 function NewGroupScreen() {
   const intl = useIntl()
   const navigate = useNavigate()
-  const viewer = useViewer()
   const venues = useVenues()
   const weekdayId = useId()
   const venueId = useId()
@@ -52,7 +51,7 @@ function NewGroupScreen() {
             setShowError(true)
             return
           }
-          const groupId = createGroup({
+          void createGroup({
             name,
             format,
             playersPerTeam: playersPerTeam[format],
@@ -61,9 +60,10 @@ function NewGroupScreen() {
             dropInFee: Math.round(Number(dropIn.replace(',', '.')) * 100) || 0,
             monthlyFee: 0,
             venueId: selectedVenue,
-            adminId: viewer.playerId,
+          }).then((groupId) => {
+            if (groupId === undefined) return
+            void navigate({ to: '/app/grupo/$groupId/importar', params: { groupId } })
           })
-          void navigate({ to: '/app/grupo/$groupId/importar', params: { groupId } })
         }}
       >
         <TextField

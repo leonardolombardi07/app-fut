@@ -68,7 +68,7 @@ function MeScreen() {
                 size="sm"
                 data-testid="me-claim"
                 onClick={() => {
-                  claimProfile({ playerId: player.id })
+                  void claimProfile({ playerId: player.id })
                 }}
               >
                 <FormattedMessage id="me.verify.phone.action" />
@@ -147,7 +147,7 @@ function MeScreen() {
           fullWidth
           data-testid="me-verify-simulate"
           onClick={() => {
-            verifyIdentity({ playerId: player.id })
+            void verifyIdentity({ playerId: player.id })
             setVerifying(false)
           }}
         >

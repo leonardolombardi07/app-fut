@@ -4,7 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { CompetitionView } from '@/lib/competition/competition-view'
-import { useCompetition, useViewer } from '@/lib/data'
+import { useCompetition } from '@/lib/data'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { dot } from '@/lib/punctuation'
 
@@ -22,7 +22,6 @@ function PublicCompetition() {
   const intl = useIntl()
   const { competitionId } = Route.useParams()
   const competition = useCompetition(competitionId)
-  const viewer = useViewer()
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 py-8">
@@ -38,7 +37,7 @@ function PublicCompetition() {
               {competition.name}
             </h1>
           </header>
-          <CompetitionView competition={competition} manage={false} viewerId={viewer.playerId} />
+          <CompetitionView competition={competition} manage={false} />
           <Button
             variant="secondary"
             data-testid="public-share"

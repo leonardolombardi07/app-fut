@@ -155,9 +155,16 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
       setShowError(true)
       return
     }
-    const playerId = joinByInvite({ inviteId: invite.id, name, goalkeeper, answer, sessionId })
-    if (invite.requires !== 'nothing') claimProfile({ playerId })
-    rememberGuest(playerId)
+    void joinByInvite({
+      inviteId: invite.id,
+      name,
+      goalkeeper,
+      answer,
+      sessionId,
+      phoneConfirmed: invite.requires !== 'nothing',
+    }).then((playerId) => {
+      if (playerId !== undefined) rememberGuest(playerId)
+    })
   }
 
   return (
@@ -233,11 +240,11 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             variant="secondary"
             data-testid="invite-change"
             onClick={() => {
-              answerSession({
-                sessionId,
-                playerId: guest.id,
-                answer: place.status === 'out' ? 'in' : 'out',
-              })
+              /* The link is this guest's only credential: no account, no actor. */
+              void answerSession(
+                { sessionId, playerId: guest.id, answer: place.status === 'out' ? 'in' : 'out' },
+                { asLinkGuest: true },
+              )
             }}
           >
             {place.status === 'out' ? (
@@ -258,7 +265,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
                 size="sm"
                 data-testid="invite-claim"
                 onClick={() => {
-                  claimProfile({ playerId: guest.id })
+                  void claimProfile({ playerId: guest.id }, { asLinkGuest: true })
                 }}
               >
                 <FormattedMessage id="invite.phone.send" />

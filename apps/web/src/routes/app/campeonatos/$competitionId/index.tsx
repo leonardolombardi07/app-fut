@@ -42,7 +42,6 @@ function GroupCompetition({
 
 function Detail({ competition, manage }: { competition: Competition; manage: boolean }) {
   const intl = useIntl()
-  const viewer = useViewer()
   return (
     <Screen
       kicker={intl.formatMessage({ id: `competitions.template.${competition.template}` })}
@@ -54,7 +53,7 @@ function Detail({ competition, manage }: { competition: Competition; manage: boo
         </Badge>
       }
     >
-      <CompetitionView competition={competition} manage={manage} viewerId={viewer.playerId} />
+      <CompetitionView competition={competition} manage={manage} />
       <Link
         to="/c/$competitionId"
         params={{ competitionId: competition.id }}

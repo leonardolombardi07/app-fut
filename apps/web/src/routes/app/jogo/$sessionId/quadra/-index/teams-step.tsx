@@ -264,14 +264,15 @@ export function TeamsStep({
         data-testid="teams-save"
         onClick={() => {
           buzz([20, 40, 20])
-          saveTeams({
+          void saveTeams({
             sessionId,
             teams: teams.map((playerIds, index) => {
               const kit = kits[index] ?? 'blue'
               return { name: intl.formatMessage({ id: `kit.${kit}` }), kit, playerIds }
             }),
+          }).then((saved) => {
+            if (saved) onDone()
           })
-          onDone()
         }}
       >
         <FormattedMessage id="teams.save" />

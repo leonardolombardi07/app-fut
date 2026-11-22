@@ -63,7 +63,7 @@ export function ScheduleSheet({
             setShowError(true)
             return
           }
-          createSession({
+          void createSession({
             groupId: group.id,
             venueId: group.venueId,
             startsAt: start.toISOString(),

@@ -143,7 +143,6 @@ function Scoreboard({
   away,
   events,
   players,
-  viewerId,
 }: {
   match: Match
   number: number
@@ -151,7 +150,6 @@ function Scoreboard({
   away: SessionTeam
   events: readonly MatchEvent[]
   players: Map<PlayerId, Player>
-  viewerId: PlayerId
 }) {
   const intl = useIntl()
   const elapsed = useElapsed(match.startedAt)
@@ -163,9 +161,10 @@ function Scoreboard({
 
   function goal(team: SessionTeam) {
     buzz(40)
-    const eventId = recordGoal({ matchId: match.id, teamId: team.id, recordedBy: viewerId })
-    setPending({ eventId, team })
     setNotice('')
+    void recordGoal({ matchId: match.id, teamId: team.id }).then((eventId) => {
+      setPending({ eventId, team })
+    })
   }
 
   return (
@@ -262,11 +261,7 @@ function Scoreboard({
                     data-testid={`scorer-${playerId}`}
                     onClick={() => {
                       buzz()
-                      attributeGoal({
-                        eventId: pending.eventId,
-                        scorerId: playerId,
-                        recordedBy: viewerId,
-                      })
+                      void attributeGoal({ eventId: pending.eventId, scorerId: playerId })
                       setNotice(
                         intl.formatMessage(
                           { id: 'play.scorer.done' },
@@ -297,10 +292,11 @@ function Scoreboard({
           className="size-16 border-2 border-text"
           onClick={() => {
             buzz()
-            if (undoLastEvent({ matchId: match.id, recordedBy: viewerId })) {
+            void undoLastEvent({ matchId: match.id }).then((undone) => {
+              if (!undone) return
               setPending(undefined)
               setNotice(intl.formatMessage({ id: 'play.undone' }))
-            }
+            })
           }}
         >
           <Undo2 aria-hidden="true" className="size-7" />
@@ -311,7 +307,7 @@ function Scoreboard({
           data-testid="play-end"
           onClick={() => {
             buzz([60, 40, 60])
-            finishMatch({ matchId: match.id })
+            void finishMatch({ matchId: match.id })
           }}
         >
           <FormattedMessage id="play.end" />
@@ -331,7 +327,6 @@ export function PlayStep({
   matches,
   eventsByMatch,
   players,
-  viewerId,
   onWrap,
 }: {
   sessionId: SessionId
@@ -339,7 +334,6 @@ export function PlayStep({
   matches: Match[]
   eventsByMatch: ReadonlyMap<Match['id'], readonly MatchEvent[]>
   players: Map<PlayerId, Player>
-  viewerId: PlayerId
   onWrap: () => void
 }) {
   const intl = useIntl()
@@ -364,7 +358,6 @@ export function PlayStep({
         away={away}
         events={eventsByMatch.get(live.id) ?? []}
         players={players}
-        viewerId={viewerId}
       />
     )
   }
@@ -397,7 +390,7 @@ export function PlayStep({
         teams={playing}
         lastMatch={last}
         onStart={(homeTeamId, awayTeamId) => {
-          startSessionMatch({ sessionId, homeTeamId, awayTeamId })
+          void startSessionMatch({ sessionId, homeTeamId, awayTeamId })
         }}
       />
       {last ? (

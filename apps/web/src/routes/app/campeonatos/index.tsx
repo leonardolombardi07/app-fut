@@ -149,7 +149,7 @@ function CompetitionsScreen() {
         open={creating}
         onOpenChange={setCreating}
         onCreate={({ name, teams }) => {
-          const competitionId = createCompetition({
+          void createCompetition({
             name,
             format: 'society',
             ...(groupId === undefined ? {} : { groupId }),
@@ -160,9 +160,11 @@ function CompetitionsScreen() {
               ),
               kit: kits[index] ?? 'blue',
             })),
+          }).then((competitionId) => {
+            if (competitionId === undefined) return
+            setCreating(false)
+            void navigate({ to: '/app/campeonatos/$competitionId', params: { competitionId } })
           })
-          setCreating(false)
-          void navigate({ to: '/app/campeonatos/$competitionId', params: { competitionId } })
         }}
       />
     </Screen>

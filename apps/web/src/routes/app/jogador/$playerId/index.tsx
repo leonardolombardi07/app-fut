@@ -209,7 +209,7 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
             value={myRating}
             onValueChange={(value) => {
               if (value === 'none') return
-              ratePeer({ groupId, raterId: viewer.playerId, playerId, value: Number(value) })
+              void ratePeer({ groupId, playerId, value: Number(value) })
             }}
             options={peerOptions}
           />
@@ -232,7 +232,7 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
               )}
               disabled={membership.adminRating <= 1}
               onClick={() => {
-                setAdminRating({
+                void setAdminRating({
                   membershipId: membership.id,
                   rating: membership.adminRating - 0.5,
                 })
@@ -250,7 +250,7 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
               )}
               disabled={membership.adminRating >= 5}
               onClick={() => {
-                setAdminRating({
+                void setAdminRating({
                   membershipId: membership.id,
                   rating: membership.adminRating + 0.5,
                 })
@@ -305,7 +305,7 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
                   fullWidth
                   data-testid="vouch"
                   onClick={() => {
-                    vouchFor({ groupId, voucherId: viewer.playerId, playerId })
+                    void vouchFor({ groupId, playerId })
                   }}
                 >
                   <FormattedMessage id="profile.vouch" values={{ name: displayName(player) }} />
