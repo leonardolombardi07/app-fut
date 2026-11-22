@@ -70,6 +70,7 @@ export const seedIds = {
   expiredInvite: 'convite-antigo',
   groupInvite: 'grupo-quinta',
   competition: 'copa-do-aterro',
+  knockout: 'mata-mata-do-aterro',
 } as const
 
 const minute = 60_000
@@ -736,6 +737,57 @@ export function createSeed(now: Date): Seed {
       }
     })
   })
+
+  /* A four-team knockout: one semi-final played, the other still to come. */
+  const knockoutTeams: { id: string; name: string; kit: Kit }[] = [
+    { id: 'ko-flamengo-beach', name: 'Praia FC', kit: 'blue' },
+    { id: 'ko-largo', name: 'Largo do Machado', kit: 'orange' },
+    { id: 'ko-outeiro', name: 'Outeiro', kit: 'green' },
+    { id: 'ko-santa', name: 'Santa Teresa', kit: 'yellow' },
+  ]
+  competitions.push({
+    id: seedIds.knockout,
+    name: 'Mata-mata do Aterro',
+    groupId: seedIds.group,
+    venueId: 'venue-aterro',
+    format: 'society',
+    template: 'cup',
+    status: 'running',
+    points: { win: 3, draw: 1, loss: 0 },
+    teams: knockoutTeams.map((team) => ({ ...team, playerIds: [] })),
+  })
+  /* Seeds 1 and 4 meet in the first semi-final, 2 and 3 in the second. */
+  const semis: { slot: number; home: string; away: string; played: boolean }[] = [
+    { slot: 0, home: 'ko-flamengo-beach', away: 'ko-santa', played: true },
+    { slot: 1, home: 'ko-largo', away: 'ko-outeiro', played: false },
+  ]
+  for (const semi of semis) {
+    const matchId = `ko-match-1-${semi.slot}`
+    const start = nowMs - 3 * day
+    matches.push({
+      id: matchId,
+      context: { kind: 'competition', competitionId: seedIds.knockout, round: 1, slot: semi.slot },
+      homeTeamId: semi.home,
+      awayTeamId: semi.away,
+      status: semi.played ? 'finished' : 'scheduled',
+      scheduledAt: iso(semi.played ? start : nowMs + 4 * day),
+      ...(semi.played ? { startedAt: iso(start), endedAt: iso(start + 40 * minute) } : {}),
+    })
+    if (!semi.played) continue
+    ;[semi.home, semi.home, semi.away].forEach((teamId, goal) => {
+      matchEvents.push({
+        id: `ko-event-${semi.slot}-${goal}`,
+        matchId,
+        at: iso(start + (goal + 1) * 9 * minute),
+        seq: goal,
+        recordedBy: organizer,
+        source: 'scorekeeper',
+        status: 'official',
+        type: 'goal',
+        teamId,
+      })
+    })
+  }
 
   const vouches: SeedInput['vouches'] = [
     {

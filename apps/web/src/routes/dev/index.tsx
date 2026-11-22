@@ -1,9 +1,9 @@
 import { type Persona } from '@repo/mocks'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { resetMockData, setPersona, useViewer } from '@/lib/data'
+import { prototypeEnabled, resetMockData, setPersona, useViewer } from '@/lib/data'
 import { screenGroups } from '@/lib/screens'
 
 /*
@@ -12,6 +12,9 @@ import { screenGroups } from '@/lib/screens'
  */
 export const Route = createFileRoute('/dev/')({
   ssr: false,
+  beforeLoad: () => {
+    if (!prototypeEnabled) throw notFound()
+  },
   component: DevIndex,
 })
 

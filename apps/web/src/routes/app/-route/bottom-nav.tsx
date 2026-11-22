@@ -62,7 +62,7 @@ export function BottomNav({ groupId }: { groupId: GroupId | undefined }) {
   return (
     <nav
       aria-label={intl.formatMessage({ id: 'nav.label' })}
-      className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-md border-t border-border bg-surface px-2 pt-1 md:sticky md:inset-auto md:top-0 md:order-first md:mx-0 md:h-dvh md:w-48 md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:px-3 md:pt-6"
+      className="pb-safe fixed inset-x-0 bottom-0 z-20 mx-auto flex w-full max-w-md border-t border-border bg-surface px-2 pt-1 md:sticky md:inset-auto md:top-0 md:mx-0 md:h-dvh md:w-48 md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:px-3 md:pt-6"
     >
       {itemsFor(groupId).map((item) => (
         <Link

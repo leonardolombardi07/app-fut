@@ -224,7 +224,8 @@ export function CompetitionView({
         : [],
     [cup, competition.teams, matches, eventsByMatch],
   )
-  const champion = teams.get(championOf(bracket) ?? ('' as TeamId))
+  const championId = championOf(bracket)
+  const champion = championId === undefined ? undefined : teams.get(championId)
   const [openMatchId, setOpenMatchId] = useState<Match['id']>()
   const openMatch = matches.find((match) => match.id === openMatchId)
 

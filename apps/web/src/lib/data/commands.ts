@@ -51,16 +51,26 @@ import { currentPlayerId } from './persona'
  *   because events carry the client's own id, time and sequence.
  */
 
+type SendOptions = CommandOptions & {
+  /**
+   * The rows were already written locally, identical to what the API stores.
+   * Skip the refresh on success: under latency, reloading after one command
+   * would drop the local rows of the commands still in flight behind it.
+   */
+  optimistic?: boolean
+}
+
 /** Send a command, then refresh what it touches. Resolves to whether it was applied. */
 async function send<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
-  options?: CommandOptions,
+  options: SendOptions = {},
 ): Promise<boolean> {
+  const { optimistic = false, ...commandOptions } = options
   try {
     await ensureBackend()
-    await api.command(name, input, options)
-    await refresh(commands[name].touches)
+    await api.command(name, input, commandOptions)
+    if (!optimistic) await refresh(commands[name].touches)
     return true
   } catch (error) {
     reportFailure(error)
@@ -73,6 +83,11 @@ async function send<Name extends CommandName>(
     await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
     return false
   }
+}
+
+/** Fire an optimistic command in the background; a failure is reported and rolls the rows back. */
+function sendOptimistic<Name extends CommandName>(name: Name, input: CommandInput<Name>): void {
+  void send(name, input, { optimistic: true })
 }
 
 /* ---------------------------- Groups and members --------------------------- */
@@ -210,7 +225,7 @@ export async function markPresence(input: {
   const current = collections().attendances.get(attendanceId)
   if (current)
     await collections().attendances.utils.writeUpdate({ ...current, present: input.present })
-  return send('markPresence', { attendanceId, present: input.present })
+  return send('markPresence', { attendanceId, present: input.present }, { optimistic: true })
 }
 
 export function startSession(input: { sessionId: string }): Promise<boolean> {
@@ -287,7 +302,7 @@ export async function recordGoal(input: {
     ...(input.assistId === undefined ? {} : { assistId: PlayerId.parse(input.assistId) }),
   }
   await collections().matchEvents.utils.writeInsert(event)
-  void send('recordGoal', {
+  sendOptimistic('recordGoal', {
     eventId: event.id,
     matchId: event.matchId,
     at: event.at,
@@ -315,7 +330,7 @@ export async function recordCard(input: {
     card: input.card,
   }
   await collections().matchEvents.utils.writeInsert(event)
-  void send('recordCard', {
+  sendOptimistic('recordCard', {
     eventId: event.id,
     matchId: event.matchId,
     at: event.at,
@@ -333,7 +348,7 @@ export async function undoLastEvent(input: { matchId: string }): Promise<boolean
   if (!target) return false
   const base = stamp(matchId)
   await collections().matchEvents.utils.writeInsert({ ...base, type: 'void', targetId: target.id })
-  void send('voidEvent', {
+  sendOptimistic('voidEvent', {
     eventId: base.id,
     matchId,
     at: base.at,
@@ -358,7 +373,7 @@ export async function attributeGoal(input: { eventId: string; scorerId: string }
     { ...base, type: 'void', targetId: original.id },
     { ...original, id: goalId, recordedBy: base.recordedBy, scorerId },
   ])
-  void send('attributeGoal', {
+  sendOptimistic('attributeGoal', {
     eventId: base.id,
     matchId: original.matchId,
     at: base.at,

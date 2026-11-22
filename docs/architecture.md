@@ -69,7 +69,7 @@ Rejected: API mounted inside the web app; TanStack Start server functions as the
 
 - **One typed command bus for every write.** Each mutation is a Zod-validated command with an actor, a permission check and an idempotency key. UI, AI and offline sync send the same commands.
 - **Selective event sourcing.**
-  - **Match**: append-only event log with source and status. Each event has a timestamp and a per-match sequence number; the sequence breaks ties between events logged in the same instant. Edits are stored as new events (`GoalCorrected`, `EventVoided`) that supersede earlier ones; the user-facing experience is ordinary editing. Scores, stats and standings are projections.
+  - **Match**: append-only event log with source and status. Each event has a timestamp and a per-match sequence number; the sequence breaks ties between events logged in the same instant. Edits are stored as new events that refer to earlier ones; the user-facing experience is ordinary editing. The event types today are `goal`, `card`, `void` (undo), `claim`, `confirm`, `reject` (who scored a score-only goal) and `decider` (who goes through after a knockout draw). Scores, stats and standings are projections.
   - **Ledger**: append-only double-entry rows, corrected by reversal entries.
   - **Everything else** (groups, memberships, sessions, policies): normal relational rows updated in place, with an audit log for sensitive changes such as policy overrides.
 
@@ -82,7 +82,7 @@ Rejected: full event sourcing for all aggregates; plain CRUD with an audit table
 - **`Player` is separate from `Account`.** A Player is the person in the game and can exist with zero accounts. An Account is a verified login. Claiming links them. Admin-added guests and link-in guests are the same thing.
 - **Tiered first click on an invite link.** Default is name only: a guest Player bound to the browser by a session. Phone OTP is requested only when something needs it: the context's entry policy, claiming on another device, money, admin rights.
 - **Entry policy and invite are separate, composable records.** Policy is set per context (group, session, championship); each invite link carries its own requirements, so an admin can issue a no-verification invite for one match.
-- **Merge-players command** exists from the start (admin merge, or automatic on OTP claim).
+- **Merging two profiles of the same person** is required (admin merge, or automatic on OTP claim) but is **not built**. It must not rewrite match or ledger rows: a merged id resolves to its canonical player at read time. That design is still open.
 - **Auth: Better Auth, self-hosted inside the API**, tables in our Postgres. It only proves "this phone number is verified"; guests, teens and guardian links are our own domain logic. OTP delivery goes through the notification router.
 
 Rejected: OTP before confirming; Neon Auth (managed phone OTP is sign-in only for existing users, beta, plugin subset); Clerk, WorkOS, Auth0.
@@ -153,14 +153,14 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; online-on
 - **Mock server** (`@repo/mocks`): Mock Service Worker handlers over a crude store kept in browser storage. It validates input, enforces `can()` and the entry policy, and is idempotent on the command id. It runs in the page through a service worker, and under Node for the contract tests.
 - **Typed client and OpenAPI document** (`@repo/api-client`): the client is typed from the schemas; `openapi.json` is generated from them and a test fails if it is stale.
 - **Web data layer** (`@/lib/data`): one API-backed TanStack DB collection per resource. Every write is a named command sent through the client. A loading gate renders screens only when the data has arrived.
-- **One switch** (`VITE_PROTOTYPE`): the mock server, the personas and the `/dev` screen index exist only while it is on.
+- **One switch** (`VITE_PROTOTYPE`, on by default): with it off the mock server does not start and `/dev` answers 404. It does **not** remove the personas (they are the only identity until real authentication exists), and the seed code is still imported by the build. A build with the flag off has not been inspected.
 
 Two write styles, on purpose:
 
 - **Confirmed first** (default): wait for the API, then refresh the collections the command touches. Money, trust and anything with rules work this way.
 - **Optimistic** (session-day events and presence only): the event row is written locally at once, then sent. This works because the row the client writes is exactly the row the server stores.
 
-That second style settles the open question in section 9: session-day writes can be local inserts of event rows that map one-to-one to commands. It was proven with the mock server, not yet with PowerSync.
+That second style is evidence for the open question in section 9: session-day writes can be local inserts of event rows that map one-to-one to commands. It holds against the mock server, including with 400 ms of artificial latency and several commands in flight (optimistic commands do not refetch on success, or one answer would erase the local rows of the others). It has **not** been tried offline, across devices, or with PowerSync, so the question stays open.
 
 ### Handoff to the backend build
 
@@ -171,19 +171,21 @@ That second style settles the open question in section 9: session-day writes can
 
 This list becomes backend requirements. Add to it as the mock grows.
 
-- Transactions and concurrency (two admins editing one roster)
-- Authorization enforcement and read scoping
-- Idempotency of commands
-- Authentication, sessions and OTP delivery
-- Payment webhooks, splits and settlement
-- Multi-device sync and conflict detection
-- Outbox, background jobs and notification delivery
-- Real-time signals
-- AI interpretation
+- **Transactions and concurrency.** A command that fails half-way can leave partial writes; two admins editing one roster are not serialised.
+- **Read scoping.** Every list returns every row to anyone. Context-scoped access for outsiders, teen visibility and private reliability are enforced only in the UI.
+- **Authentication and sessions.** The actor is a header the client sets. There is no login, no OTP delivery and no guest session.
+- **Link-in guests.** A request with no actor may answer for, or claim, any unclaimed profile. The real API binds a guest to the browser that joined (Question 6) and never accepts this.
+- **Payments.** A player confirms their own Pix, standing in for the provider's webhook. There are no splits, settlement or refunds.
+- **Network-wide trust.** Applying to another group's open call is not checked against that call's policy on the server.
+- **Multi-device sync, offline and conflict detection.**
+- **Outbox, background jobs, notification delivery and real-time signals.** Reminders are a button that changes its label.
+- **AI interpretation.** List import is a deterministic parser behind the same shape.
+
+Real in the mock, and covered by the contract tests: input validation, command authorization through `can()`, the entry policy with logged overrides, idempotency on the command id, and the append-only rules of the match log and the ledger.
 
 ## 11. Competition engine
 
-Own engine in `@repo/domain` as pure functions (`generatePairings`, `computeStandings`, `resolveTransitions`) over Match events and projections, covering the spec's stage graph, tiebreakers and transitions. Tested with thousands of simulated tournaments per template. Open-source libraries are used as references and as test oracles for the formats they cover.
+Own engine in `@repo/domain` as pure functions over Match events and projections. Built so far: single round-robin (`generateRoundRobin`, `computeStandings`) and single-elimination knockout (`deriveBracket`, `pendingPairings`, `winnerOf`), the latter tested with 960 simulated tournaments. The knockout bracket is derived from results, never stored. Still to build: the stage graph, groups, transitions between stages, full tiebreaker chains, seasons. Open-source libraries are used as references and as test oracles for the formats they cover.
 
 Rejected: adopting a bracket library as the engine; a library for pairing only.
 

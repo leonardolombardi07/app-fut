@@ -27,10 +27,11 @@ function Shell() {
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-md bg-surface md:flex md:max-w-4xl">
+      {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
+      {immersive ? null : <BottomNav groupId={groupId} />}
       <div className={immersive ? 'min-w-0 flex-1' : 'min-w-0 flex-1 md:max-w-2xl'}>
         <Outlet />
       </div>
-      {immersive ? null : <BottomNav groupId={groupId} />}
     </div>
   )
 }

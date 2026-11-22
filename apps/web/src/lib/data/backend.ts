@@ -26,7 +26,12 @@ async function startMockServer(): Promise<void> {
     },
   })
   const backend = mocks.createMockBackend({ db, now: () => new Date(), newId })
-  const worker = setupWorker(...mocks.createHttpHandlers(backend))
+  const worker = setupWorker(
+    ...mocks.createHttpHandlers(backend, {
+      /* Set `mock:latency` in browser storage to feel a slow network. */
+      latency: () => Number(window.localStorage.getItem('mock:latency') ?? 0),
+    }),
+  )
   await worker.start({ quiet: true })
 }
 

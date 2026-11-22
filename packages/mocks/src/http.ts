@@ -1,5 +1,5 @@
 import { actorHeader } from '@repo/domain'
-import { HttpResponse, http, type HttpHandler } from 'msw'
+import { HttpResponse, delay, http, type HttpHandler } from 'msw'
 import { type ApiResponse, type MockBackend } from './backend'
 
 function toResponse(response: ApiResponse): Response {
@@ -12,9 +12,14 @@ function toResponse(response: ApiResponse): Response {
  * paths. The same handlers run in the browser (service worker) and under Node
  * (contract tests, server rendering).
  */
-export function createHttpHandlers(backend: MockBackend): HttpHandler[] {
+export function createHttpHandlers(
+  backend: MockBackend,
+  options: { /** Artificial delay per command, in milliseconds. */ latency?: () => number } = {},
+): HttpHandler[] {
   return [
     http.post('*/api/v1/commands/:name', async ({ params, request }) => {
+      const wait = options.latency?.() ?? 0
+      if (wait > 0) await delay(wait)
       let body: unknown
       try {
         body = await request.json()

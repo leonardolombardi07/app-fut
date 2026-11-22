@@ -252,11 +252,7 @@ function LedgerScreen() {
   const [connection, setConnection] = useState<Connection>('none')
   const [monthlyDone, setMonthlyDone] = useState(false)
   /* The billing month, in the app's timezone: "2026-11" and "novembro". */
-  const period = intl
-    .formatDate(now(), { year: 'numeric', month: '2-digit' })
-    .split('/')
-    .reverse()
-    .join('-')
+  const period = format.period(now())
   const monthName = intl.formatDate(now(), { month: 'long' })
 
   const summary = useMemo(() => summarize(ledger), [ledger])

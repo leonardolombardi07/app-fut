@@ -22,8 +22,12 @@ import { ApiRequestError, createApiClient, type ApiClient } from './client'
 
 /*
  * Contract tests: black-box, over HTTP, through the typed client. They run
- * against the mock server today and must pass unchanged against the real API.
- * This suite is the handoff artifact for the backend build.
+ * against the mock server today and are the handoff artifact for the backend
+ * build: the real API must pass them unchanged.
+ *
+ * EXCEPT the tests whose name starts with "MOCK ONLY". Those pin down shortcuts
+ * the mock takes because it has no sessions and no payment provider. The real
+ * API must NOT behave that way; each one says what replaces it.
  */
 
 const baseUrl = 'http://api.test'
@@ -249,7 +253,11 @@ describe('roster and entry policy', () => {
     expect(after.confirmed.at(-1)?.playerId).toBe('player-gabriel')
   })
 
-  it('holds a guest to the debt rule until they settle', async () => {
+  /*
+   * Real API: only the payment provider's webhook, or an admin, records a Pix.
+   * Here the player confirming their own Pix stands in for the webhook.
+   */
+  it('MOCK ONLY (self-confirmed Pix): holds a guest to the debt rule until they settle', async () => {
     const answer = {
       attendanceId: 'attendance-vini',
       sessionId: seedIds.nextSession,
@@ -297,7 +305,11 @@ describe('invites', () => {
     phoneConfirmed: false,
   }
 
-  it('creates a guest with no account and confirms them, with no actor at all', async () => {
+  /*
+   * Real API: joining returns a guest session bound to that browser, and later
+   * answers carry it. Here the unclaimed profile itself is the credential.
+   */
+  it('MOCK ONLY: a link-in guest joins and re-answers with no actor at all', async () => {
     await as(undefined).command('joinByInvite', join)
     const player = (await api.list('players')).find((row) => row.id === 'player-zeca')
     expect(player?.account).toEqual({ kind: 'guest' })

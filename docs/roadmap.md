@@ -69,7 +69,7 @@ Ticked at each green commit on branch `depth`. This is the resume state for an u
 - [x] 8. Board: cards, match clock with horn, scoreboard mode; goal claims with peer confirmation (assist input NOT built)
 - [x] 9. Payments: monthly charges, court split
 - [x] 10. Championships: single-elimination knockout with byes and a penalties decider; venue page
-- [ ] 11. Final gate, screen review, docs
+- [x] 11. Final gate, docs reconciled (your review of the screens is still pending)
 
 Left for you, not in this plan: live rotation on the board, refunds, moderation and reports, teen accounts and guardian links.
 
@@ -82,8 +82,8 @@ Known gaps to close in depth, by slice:
 - **5**: round-robin and single-elimination only; no groups stage, two legs, third place, registration, scheduling, discipline or seasons; team rosters cannot be edited; seeding is the order the teams were entered.
 - **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; the venue page is read-only (no claiming, availability or booking).
 - **All**: desktop and tablet layouts (screens are a phone-width column); loading skeletons and error states; empty states exist only where a list can be empty in the seed.
-- **Tests**: browser tests build and run the production build on their own port; accessibility is checked on each screen's first state, in the light theme only (the catalog covers all four themes).
-- **Prototype tooling**: the mock server, the personas and the `/dev` screen index are behind one switch, `VITE_PROTOTYPE`; it is on by default and must be set to `0` for any real deployment.
+- **Tests**: browser tests build and run the production build on their own port; accessibility is checked on each screen's first state, in the light theme only (the catalog covers all four themes). The end-of-time horn has never been heard: no test can listen for it.
+- **Prototype tooling**: `VITE_PROTOTYPE=0` stops the mock server and hides `/dev`, but the personas remain the only identity and the seed code still ships. No build with the flag off has been inspected; do not deploy this publicly yet.
 - **Seed dates**: the seed is created relative to the first load. Once that Thursday's kickoff passes, the home has no next game: schedule one, or reset the data in `/dev`.
 
 ## 4. Backend
@@ -117,6 +117,9 @@ Choices made without you during the skeleton build. Each is cheap to change now.
 - **Match length is a setting of the device running the board** (7, 10 or 15 minutes, or free), not shared data. When time runs out the horn sounds and the clock says so; the match continues until someone ends it.
 - **The court split charges everyone present an equal share**, monthly members included, once per session. Whether monthly members should be exempt is your call.
 - **Monthly fees are charged per calendar month**, keyed by "YYYY-MM", so charging the same month twice is harmless.
+- **Cup seeding is the order the teams were entered**, best first; the best seeds get the byes.
+- **A hand-added guest who would fail the policy logs an override when the organizer confirms them**, every time. Accepting an applicant from discovery confirms them too, but logs no override.
+- **Mock shortcuts written into tests are labelled "MOCK ONLY"** in the contract suite: a link-in guest acting with no session, and a player confirming their own Pix. The real API must not do either.
 - **The knockout bracket is derived, never stored.** Only matches are rows; correcting an earlier result reopens the later rounds by itself. A drawn knockout match cannot finish until a decider says who goes through; the decider does not change the score.
 - **Peer ratings are whole numbers from 1 to 5**, one per rater and player; rating again replaces the earlier one.
 - **Profiles show the home group's numbers.** There is no cross-group career view yet.
