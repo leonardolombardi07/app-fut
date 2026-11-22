@@ -72,7 +72,8 @@ export const session = {
   'session.cancel.confirm': 'Cancelar o jogo',
   'session.cancel.keep': 'Manter o jogo',
   'session.unanswered': 'Ainda não responderam',
-  'session.unanswered.hint': 'Confirmar por alguém ignora as exigências do grupo, e fica registrado.',
+  'session.unanswered.hint':
+    'Confirmar por alguém ignora as exigências do grupo, e fica registrado.',
   'session.unanswered.confirm': 'Confirmar',
   'session.roster.titleCount': '{title} · {count}',
   'session.roster.confirmed': 'Confirmados',

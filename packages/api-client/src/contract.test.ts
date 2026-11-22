@@ -518,3 +518,88 @@ describe('management', () => {
     expect((await api.list('matchEvents')).length).toBe(before)
   })
 })
+
+describe('goal claims', () => {
+  /* The oldest seeded sessions were logged as score only: goals with no scorer. */
+  async function scoreOnlyGoal() {
+    const [events, teams] = await Promise.all([api.list('matchEvents'), api.list('teams')])
+    for (const event of events) {
+      if (event.type !== 'goal' || event.scorerId !== undefined) continue
+      /* Two ordinary members of the scoring team: the organizer could settle anything. */
+      const lineup = (teams.find((row) => row.id === event.teamId)?.playerIds ?? []).filter(
+        (playerId) => playerId !== leo,
+      )
+      const [scorer, mate] = lineup
+      if (scorer && mate) return { goal: event, scorer, mate }
+    }
+    throw new Error('seed has no score-only goal')
+  }
+  const at = '2026-11-17T16:00:00.000Z'
+
+  it('needs a teammate or the organizer to confirm, never the claimant', async () => {
+    const { goal, scorer, mate } = await scoreOnlyGoal()
+    const stamp = { matchId: goal.matchId, at }
+    const claim = { ...stamp, eventId: 'c1', seq: 50, targetId: goal.id }
+
+    expect(await refusal(as(yuri).command('claimGoal', { ...claim, eventId: 'c0' }))).toBe(
+      'forbidden',
+    )
+    await as(scorer).command('claimGoal', claim)
+    expect(await refusal(as(mate).command('claimGoal', { ...claim, eventId: 'c2', seq: 51 }))).toBe(
+      'conflict',
+    )
+
+    const settle = { ...stamp, seq: 51, targetId: 'c1' }
+    expect(await refusal(as(scorer).command('confirmClaim', { ...settle, eventId: 'k0' }))).toBe(
+      'forbidden',
+    )
+    expect(await refusal(as(mate).command('rejectClaim', { ...settle, eventId: 'r0' }))).toBe(
+      'forbidden',
+    )
+    await as(mate).command('confirmClaim', { ...settle, eventId: 'k1' })
+    expect(
+      await refusal(as(leo).command('rejectClaim', { ...settle, eventId: 'r1', seq: 52 })),
+    ).toBe('conflict')
+
+    /* The goal row is untouched; the claim and its confirmation were appended. */
+    const events = await api.list('matchEvents')
+    expect(events.find((event) => event.id === goal.id)).toEqual(goal)
+    expect(events.filter((event) => event.id === 'c1' || event.id === 'k1')).toHaveLength(2)
+  })
+})
+
+describe('charging', () => {
+  it('charges a month once per monthly member, however often it is asked', async () => {
+    async function charges(period: string): Promise<number> {
+      const ledger = await api.list('ledger')
+      return ledger.filter((entry) => entry.kind === 'charge' && entry.period === period).length
+    }
+    await api.command('chargeMonthly', { groupId: seedIds.group, period: '2026-12' })
+    const first = await charges('2026-12')
+    expect(first).toBeGreaterThan(5)
+    await api.command('chargeMonthly', { groupId: seedIds.group, period: '2026-12' })
+    expect(await charges('2026-12')).toBe(first)
+    expect(
+      await refusal(
+        as(pedro).command('chargeMonthly', { groupId: seedIds.group, period: '2027-01' }),
+      ),
+    ).toBe('forbidden')
+  })
+
+  it('splits the court among those present to the centavo, and only once', async () => {
+    await api.command('splitCourt', { sessionId: seedIds.nextSession })
+    const ledger = await api.list('ledger')
+    const shares = ledger.flatMap((entry) =>
+      entry.kind === 'charge' &&
+      entry.reason === 'courtSplit' &&
+      entry.sessionId === seedIds.nextSession
+        ? [entry.amount]
+        : [],
+    )
+    expect(shares).toHaveLength(14)
+    expect(shares.reduce((sum, share) => sum + share, 0)).toBe(30000)
+    expect(await refusal(api.command('splitCourt', { sessionId: seedIds.nextSession }))).toBe(
+      'conflict',
+    )
+  })
+})

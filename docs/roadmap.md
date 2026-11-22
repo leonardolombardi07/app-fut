@@ -66,8 +66,8 @@ Ticked at each green commit on branch `depth`. This is the resume state for an u
 - [x] 5. Playwright on its own server, against the production build
 - [x] 6. Loading, error and not-found states; tablet and desktop shell (side rail from tablet width; screens keep one column)
 - [x] 7. Members, sessions and groups: add, edit, remove, edit and cancel a game, group switcher, logged policy override (profile merge NOT built: it needs a design decision, see gaps)
-- [ ] 8. Board: cards, assists, match clock with horn, scoreboard mode; goal claims with peer confirmation
-- [ ] 9. Payments: monthly charges, court split
+- [x] 8. Board: cards, match clock with horn, scoreboard mode; goal claims with peer confirmation (assist input NOT built)
+- [x] 9. Payments: monthly charges, court split
 - [ ] 10. Championships: knockout; venue page
 - [ ] 11. Final gate, screen review, docs
 
@@ -76,9 +76,9 @@ Left for you, not in this plan: live rotation on the board, refunds, moderation 
 Known gaps to close in depth, by slice:
 
 - **1**: add a person without pasting a list; edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
-- **2**: live rotation (winner stays, team withdraws) is deliberately not designed; end-of-time horn; multi-device and offline sync are not simulated; cards and assists have no input; scoreboard mode for a tablet or TV.
-- **3**: goal claims with peer confirmation; achievements; charts.
-- **4**: refunds (wait on the provider); scheduled monthly charges; reminders are a button that changes label; payment policy feeding entry is only the "no debt" rule.
+- **2**: live rotation (winner stays, team withdraws) is deliberately not designed; multi-device and offline sync are not simulated, so scoreboard mode only mirrors a board in the same browser; assists have no input; cards are logged but shown nowhere yet.
+- **3**: achievements; charts.
+- **4**: refunds (wait on the provider); monthly charges are a button, not a schedule; reminders are a button that changes label; payment policy feeding entry is only the "no debt" rule.
 - **5**: only single round-robin; no knockout, groups, registration, scheduling, discipline or seasons; team rosters cannot be edited.
 - **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; venues have no page.
 - **All**: desktop and tablet layouts (screens are a phone-width column); loading skeletons and error states; empty states exist only where a list can be empty in the seed.
@@ -113,6 +113,10 @@ Choices made without you during the skeleton build. Each is cheap to change now.
 - **Someone who joins by invite becomes a guest member of the group**, not a participant of that one session only.
 - **The invite page shows the first names of who is already confirmed** to anyone holding the link. No profiles, group history or money are reachable from it.
 - **A finished session cannot be reopened** from the board.
+- **A claim attributes an existing goal; it never adds one.** Only a player of the scoring team can claim; a player who was in that match, or the organizer, confirms; only the organizer rejects; a rejection wins over a confirmation.
+- **Match length is a setting of the device running the board** (7, 10 or 15 minutes, or free), not shared data. When time runs out the horn sounds and the clock says so; the match continues until someone ends it.
+- **The court split charges everyone present an equal share**, monthly members included, once per session. Whether monthly members should be exempt is your call.
+- **Monthly fees are charged per calendar month**, keyed by "YYYY-MM", so charging the same month twice is harmless.
 - **Peer ratings are whole numbers from 1 to 5**, one per rater and player; rating again replaces the earlier one.
 - **Profiles show the home group's numbers.** There is no cross-group career view yet.
 - **Bottom navigation**: Início, Elenco, Caixa, Ranking, Mais. Championships, discovery and profile sit under Mais.

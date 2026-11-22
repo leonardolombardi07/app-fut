@@ -369,6 +369,34 @@ export async function attributeGoal(input: { eventId: string; scorerId: string }
   })
 }
 
+/** Say that a score-only goal was yours. It counts once a teammate or the organizer confirms. */
+export function claimGoal(input: { matchId: string; goalId: string }): Promise<boolean> {
+  const base = stamp(MatchId.parse(input.matchId))
+  return send('claimGoal', {
+    eventId: base.id,
+    matchId: base.matchId,
+    at: base.at,
+    seq: base.seq,
+    targetId: input.goalId,
+  })
+}
+
+/** Confirm or reject someone's claim. Confirmed first: stats change only when the API agrees. */
+export function settleClaim(input: {
+  matchId: string
+  claimId: string
+  decision: 'confirm' | 'reject'
+}): Promise<boolean> {
+  const base = stamp(MatchId.parse(input.matchId))
+  return send(input.decision === 'confirm' ? 'confirmClaim' : 'rejectClaim', {
+    eventId: base.id,
+    matchId: base.matchId,
+    at: base.at,
+    seq: base.seq,
+    targetId: input.claimId,
+  })
+}
+
 /* ---------------------------------- Ledger --------------------------------- */
 
 export function registerPayment(input: {
@@ -398,6 +426,16 @@ export function reverseEntry(input: { targetId: string }): Promise<boolean> {
 /** Charge the drop-in fee to every drop-in player present, once per session. */
 export function chargeDropIns(input: { sessionId: string }): Promise<boolean> {
   return send('chargeDropIns', input)
+}
+
+/** Charge this month's fee to every monthly member who has not been charged for it yet. */
+export function chargeMonthly(input: { groupId: string; period: string }): Promise<boolean> {
+  return send('chargeMonthly', input)
+}
+
+/** Split the court cost evenly among everyone present, once per session. */
+export function splitCourt(input: { sessionId: string }): Promise<boolean> {
+  return send('splitCourt', input)
 }
 
 /* ------------------------------ Polls and trust ---------------------------- */

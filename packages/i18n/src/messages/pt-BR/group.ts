@@ -19,11 +19,13 @@ export const group = {
   'member.edit.position': 'Posição',
   'member.remove': 'Tirar do grupo',
   'member.remove.title': 'Tirar {name} do grupo?',
-  'member.remove.description': 'O histórico de jogos e o caixa ficam guardados. Dá para chamar de volta depois.',
+  'member.remove.description':
+    'O histórico de jogos e o caixa ficam guardados. Dá para chamar de volta depois.',
   'member.remove.confirm': 'Tirar do grupo',
   'member.remove.keep': 'Manter',
   'settings.overrides.title': 'Liberações',
-  'settings.overrides.description': 'Toda vez que quem organiza coloca alguém no jogo apesar das exigências.',
+  'settings.overrides.description':
+    'Toda vez que quem organiza coloca alguém no jogo apesar das exigências.',
   'settings.overrides.empty': 'Nenhuma liberação até agora.',
   'settings.overrides.row': '{by} liberou {player}',
   'roster.count': '{count, plural, one {# pessoa} other {# pessoas}}',
@@ -61,6 +63,10 @@ export const group = {
   'import.ai': 'Leitura automática. Você confirma antes de qualquer coisa ser salva.',
 
   'ledger.title': 'Caixa',
+  'ledger.monthly.action': 'Lançar mensalidades de {month}',
+  'ledger.monthly.done': 'Mensalidades de {month} lançadas',
+  'ledger.monthly.hint':
+    'Uma cobrança por mensalista. Pode tocar de novo: ninguém é cobrado duas vezes pelo mesmo mês.',
   'ledger.outstanding': 'Em aberto',
   'ledger.received': 'Recebido',
   'ledger.owes': 'Deve {amount}',

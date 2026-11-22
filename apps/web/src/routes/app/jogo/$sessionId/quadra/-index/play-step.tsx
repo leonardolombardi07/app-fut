@@ -10,14 +10,15 @@ import {
   type SessionId,
   type SessionTeam,
 } from '@repo/domain'
-import { Undo2 } from 'lucide-react'
-import { useEffect, useId, useState } from 'react'
+import { RectangleVertical, Undo2 } from 'lucide-react'
+import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge, kitClass } from '@/components/ui/kit-badge'
+import { Segmented } from '@/components/ui/segmented'
 import {
   attributeGoal,
   finishMatch,
@@ -26,26 +27,15 @@ import {
   undoLastEvent,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { buzz } from './buzz'
 import { scoreText } from '@/lib/punctuation'
-
-/** Minutes and seconds since `startedAt`, ticking once a second. */
-function useElapsed(startedAt: string | undefined): string {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNowMs(Date.now())
-    }, 1000)
-    return function stop() {
-      window.clearInterval(timer)
-    }
-  }, [])
-  if (startedAt === undefined) return '00:00'
-  const seconds = Math.max(0, Math.floor((nowMs - new Date(startedAt).getTime()) / 1000))
-  const mm = String(Math.floor(seconds / 60)).padStart(2, '0')
-  const ss = String(seconds % 60).padStart(2, '0')
-  return `${mm}:${ss}`
-}
+import {
+  matchLengths,
+  setMatchLength,
+  useMatchClock,
+  useMatchLength,
+} from '../../-shared/match-clock'
+import { buzz } from './buzz'
+import { CardSheet } from './card-sheet'
 
 const selectClass =
   'min-h-14 w-full rounded-xl border-2 border-text bg-surface px-4 text-lg font-semibold text-text'
@@ -59,9 +49,11 @@ function TeamPicker({
   lastMatch: Match | undefined
   onStart: (homeTeamId: SessionTeam['id'], awayTeamId: SessionTeam['id']) => void
 }) {
+  const intl = useIntl()
   const homeId = useId()
   const awayId = useId()
-  /* Default to the two teams that did not just face each other, when there are more than two. */
+  const length = useMatchLength()
+  /* Default to the team that did not just play, when there are more than two. */
   const resting = teams.filter(
     (team) => team.id !== lastMatch?.homeTeamId && team.id !== lastMatch?.awayTeamId,
   )
@@ -114,6 +106,18 @@ function TeamPicker({
           </select>
         </div>
       </div>
+      <Segmented
+        label={intl.formatMessage({ id: 'play.length' })}
+        value={length}
+        onValueChange={setMatchLength}
+        options={matchLengths.map((value) => ({
+          value,
+          label:
+            value === 'free'
+              ? intl.formatMessage({ id: 'play.length.free' })
+              : intl.formatMessage({ id: 'play.length.minutes' }, { minutes: Number(value) }),
+        }))}
+      />
       <Button
         size="court"
         fullWidth
@@ -152,11 +156,12 @@ function Scoreboard({
   players: Map<PlayerId, Player>
 }) {
   const intl = useIntl()
-  const elapsed = useElapsed(match.startedAt)
+  const clock = useMatchClock(match.startedAt, useMatchLength())
   const score = scoreOf(match, events)
   /* The goal just logged, waiting for an optional scorer. */
   const [pending, setPending] = useState<{ eventId: MatchEventId; team: SessionTeam }>()
   const [notice, setNotice] = useState('')
+  const [carding, setCarding] = useState(false)
   const canUndo = effectiveEvents(events).length > 0
 
   function goal(team: SessionTeam) {
@@ -172,7 +177,11 @@ function Scoreboard({
       <StageCard className="flex flex-col gap-3" data-testid="scoreboard">
         <div className="flex items-center justify-between font-teletext text-xl tracking-widest uppercase">
           <span className="text-volt">
-            <FormattedMessage id="play.live" />
+            {clock.over ? (
+              <FormattedMessage id="play.timeUp" />
+            ) : (
+              <FormattedMessage id="play.live" />
+            )}
           </span>
           <span className="text-on-stage-muted">
             <FormattedMessage id="play.match" values={{ number }} />
@@ -181,9 +190,13 @@ function Scoreboard({
         <p
           role="timer"
           aria-label={intl.formatMessage({ id: 'play.timer' })}
-          className="text-center font-teletext text-8xl leading-none text-volt"
+          data-testid="clock"
+          className={cn(
+            'text-center font-teletext text-8xl leading-none text-volt',
+            clock.over && 'animate-pulse',
+          )}
         >
-          {elapsed}
+          {clock.label}
         </p>
         <div className="flex items-center justify-between gap-2">
           <span className="flex min-w-0 items-center gap-2">
@@ -280,7 +293,7 @@ function Scoreboard({
         </section>
       ) : null}
 
-      <p role="status" className="min-h-6 text-center font-semibold">
+      <p role="status" className="min-h-6 text-center font-semibold" data-testid="play-notice">
         {notice}
       </p>
 
@@ -301,6 +314,16 @@ function Scoreboard({
         >
           <Undo2 aria-hidden="true" className="size-7" />
         </IconButton>
+        <IconButton
+          label={intl.formatMessage({ id: 'play.card.title' })}
+          data-testid="play-card"
+          className="size-16 border-2 border-text"
+          onClick={() => {
+            setCarding(true)
+          }}
+        >
+          <RectangleVertical aria-hidden="true" className="size-7" />
+        </IconButton>
         <Button
           size="court"
           fullWidth
@@ -313,6 +336,18 @@ function Scoreboard({
           <FormattedMessage id="play.end" />
         </Button>
       </div>
+
+      <CardSheet
+        open={carding}
+        onOpenChange={setCarding}
+        match={match}
+        home={home}
+        away={away}
+        players={players}
+        onLogged={(name, card) => {
+          setNotice(intl.formatMessage({ id: `play.card.done.${card}` }, { name }))
+        }}
+      />
     </div>
   )
 }

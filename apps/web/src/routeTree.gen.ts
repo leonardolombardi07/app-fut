@@ -32,6 +32,7 @@ import { Route as AppGrupoGroupIdCaixaIndexRouteImport } from './routes/app/grup
 import { Route as AppGrupoGroupIdElencoIndexRouteImport } from './routes/app/grupo/$groupId/elenco/index'
 import { Route as AppGrupoGroupIdImportarIndexRouteImport } from './routes/app/grupo/$groupId/importar/index'
 import { Route as AppGrupoGroupIdRankingIndexRouteImport } from './routes/app/grupo/$groupId/ranking/index'
+import { Route as AppJogoSessionIdPlacarIndexRouteImport } from './routes/app/jogo/$sessionId/placar/index'
 import { Route as AppJogoSessionIdQuadraIndexRouteImport } from './routes/app/jogo/$sessionId/quadra/index'
 import { Route as AppJogoSessionIdResenhaIndexRouteImport } from './routes/app/jogo/$sessionId/resenha/index'
 
@@ -156,6 +157,12 @@ const AppGrupoGroupIdRankingIndexRoute =
     path: '/ranking/',
     getParentRoute: () => AppGrupoGroupIdRouteRoute,
   } as any)
+const AppJogoSessionIdPlacarIndexRoute =
+  AppJogoSessionIdPlacarIndexRouteImport.update({
+    id: '/placar/',
+    path: '/placar/',
+    getParentRoute: () => AppJogoSessionIdRouteRoute,
+  } as any)
 const AppJogoSessionIdQuadraIndexRoute =
   AppJogoSessionIdQuadraIndexRouteImport.update({
     id: '/quadra/',
@@ -193,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/app/grupo/$groupId/elenco/': typeof AppGrupoGroupIdElencoIndexRoute
   '/app/grupo/$groupId/importar/': typeof AppGrupoGroupIdImportarIndexRoute
   '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/jogo/$sessionId/placar/': typeof AppJogoSessionIdPlacarIndexRoute
   '/app/jogo/$sessionId/quadra/': typeof AppJogoSessionIdQuadraIndexRoute
   '/app/jogo/$sessionId/resenha/': typeof AppJogoSessionIdResenhaIndexRoute
 }
@@ -218,6 +226,7 @@ export interface FileRoutesByTo {
   '/app/grupo/$groupId/elenco': typeof AppGrupoGroupIdElencoIndexRoute
   '/app/grupo/$groupId/importar': typeof AppGrupoGroupIdImportarIndexRoute
   '/app/grupo/$groupId/ranking': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/jogo/$sessionId/placar': typeof AppJogoSessionIdPlacarIndexRoute
   '/app/jogo/$sessionId/quadra': typeof AppJogoSessionIdQuadraIndexRoute
   '/app/jogo/$sessionId/resenha': typeof AppJogoSessionIdResenhaIndexRoute
 }
@@ -246,6 +255,7 @@ export interface FileRoutesById {
   '/app/grupo/$groupId/elenco/': typeof AppGrupoGroupIdElencoIndexRoute
   '/app/grupo/$groupId/importar/': typeof AppGrupoGroupIdImportarIndexRoute
   '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
+  '/app/jogo/$sessionId/placar/': typeof AppJogoSessionIdPlacarIndexRoute
   '/app/jogo/$sessionId/quadra/': typeof AppJogoSessionIdQuadraIndexRoute
   '/app/jogo/$sessionId/resenha/': typeof AppJogoSessionIdResenhaIndexRoute
 }
@@ -275,6 +285,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/elenco/'
     | '/app/grupo/$groupId/importar/'
     | '/app/grupo/$groupId/ranking/'
+    | '/app/jogo/$sessionId/placar/'
     | '/app/jogo/$sessionId/quadra/'
     | '/app/jogo/$sessionId/resenha/'
   fileRoutesByTo: FileRoutesByTo
@@ -300,6 +311,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/elenco'
     | '/app/grupo/$groupId/importar'
     | '/app/grupo/$groupId/ranking'
+    | '/app/jogo/$sessionId/placar'
     | '/app/jogo/$sessionId/quadra'
     | '/app/jogo/$sessionId/resenha'
   id:
@@ -327,6 +339,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/elenco/'
     | '/app/grupo/$groupId/importar/'
     | '/app/grupo/$groupId/ranking/'
+    | '/app/jogo/$sessionId/placar/'
     | '/app/jogo/$sessionId/quadra/'
     | '/app/jogo/$sessionId/resenha/'
   fileRoutesById: FileRoutesById
@@ -503,6 +516,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGrupoGroupIdRankingIndexRouteImport
       parentRoute: typeof AppGrupoGroupIdRouteRoute
     }
+    '/app/jogo/$sessionId/placar/': {
+      id: '/app/jogo/$sessionId/placar/'
+      path: '/placar'
+      fullPath: '/app/jogo/$sessionId/placar/'
+      preLoaderRoute: typeof AppJogoSessionIdPlacarIndexRouteImport
+      parentRoute: typeof AppJogoSessionIdRouteRoute
+    }
     '/app/jogo/$sessionId/quadra/': {
       id: '/app/jogo/$sessionId/quadra/'
       path: '/quadra'
@@ -541,12 +561,14 @@ const AppGrupoGroupIdRouteRouteWithChildren =
 
 interface AppJogoSessionIdRouteRouteChildren {
   AppJogoSessionIdIndexRoute: typeof AppJogoSessionIdIndexRoute
+  AppJogoSessionIdPlacarIndexRoute: typeof AppJogoSessionIdPlacarIndexRoute
   AppJogoSessionIdQuadraIndexRoute: typeof AppJogoSessionIdQuadraIndexRoute
   AppJogoSessionIdResenhaIndexRoute: typeof AppJogoSessionIdResenhaIndexRoute
 }
 
 const AppJogoSessionIdRouteRouteChildren: AppJogoSessionIdRouteRouteChildren = {
   AppJogoSessionIdIndexRoute: AppJogoSessionIdIndexRoute,
+  AppJogoSessionIdPlacarIndexRoute: AppJogoSessionIdPlacarIndexRoute,
   AppJogoSessionIdQuadraIndexRoute: AppJogoSessionIdQuadraIndexRoute,
   AppJogoSessionIdResenhaIndexRoute: AppJogoSessionIdResenhaIndexRoute,
 }

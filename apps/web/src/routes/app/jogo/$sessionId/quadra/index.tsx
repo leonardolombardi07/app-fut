@@ -1,7 +1,7 @@
 import { type SessionId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Moon, Sun, X } from 'lucide-react'
+import { Moon, Sun, Tv, X } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
@@ -70,6 +70,7 @@ function Board({
   const navigate = useNavigate()
   const viewer = useViewer()
   const group = useGroup(groupId)
+  const session = useSession(sessionId)
   const roster = useRoster(sessionId, capacity)
   const players = usePlayers()
   const play = useSessionPlay(sessionId)
@@ -84,7 +85,7 @@ function Board({
   const [chosen, setChosen] = useState<Step>()
   const step: Step = chosen ?? (play.teams.length > 0 ? 'play' : 'presence')
 
-  if (!group || !can('board.operate')) return <NotFound />
+  if (!group || !session || !can('board.operate')) return <NotFound />
 
   function go(next: Step) {
     /* Only a scheduled session goes live; a finished one stays finished. */
@@ -114,6 +115,17 @@ function Board({
             <FormattedMessage id="board.title" />
           </h1>
         </div>
+        <Tooltip label={intl.formatMessage({ id: 'scoreboard.open' })}>
+          <Link
+            to="/app/jogo/$sessionId/placar"
+            params={{ sessionId }}
+            aria-label={intl.formatMessage({ id: 'scoreboard.open' })}
+            data-testid="board-tv"
+            className="inline-flex size-11 items-center justify-center rounded-full"
+          >
+            <Tv aria-hidden="true" />
+          </Link>
+        </Tooltip>
         <IconButton
           label={intl.formatMessage({
             id: theme === 'court' ? 'board.theme.night' : 'board.theme.day',
@@ -187,6 +199,7 @@ function Board({
         {step === 'wrap' ? (
           <WrapStep
             sessionId={sessionId}
+            session={session}
             group={group}
             roster={roster}
             teams={play.teams}

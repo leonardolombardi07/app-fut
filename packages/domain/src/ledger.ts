@@ -24,6 +24,11 @@ export const LedgerEntry = z.discriminatedUnion('kind', [
     amount: Centavos,
     reason: ChargeReason,
     sessionId: SessionId.optional(),
+    /** The month a monthly fee is for, as "YYYY-MM". Makes charging a month repeatable safely. */
+    period: z
+      .string()
+      .regex(/^\d{4}-\d{2}$/)
+      .optional(),
   }),
   z.object({
     ...entryBase,

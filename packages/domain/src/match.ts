@@ -61,20 +61,111 @@ export const MatchEvent = z.discriminatedUnion('type', [
     card: z.enum(['yellow', 'red']),
   }),
   z.object({ ...eventBase, type: z.literal('void'), targetId: MatchEventId }),
+  /*
+   * Claims: a player says a score-only goal was theirs. The claim and what
+   * happens to it are events of their own, so nothing is ever edited: a claim is
+   * pending until a `confirm` or a `reject` that targets it is appended.
+   */
+  z.object({
+    ...eventBase,
+    type: z.literal('claim'),
+    /** The score-only goal being claimed. */
+    targetId: MatchEventId,
+    playerId: PlayerId,
+  }),
+  z.object({ ...eventBase, type: z.literal('confirm'), targetId: MatchEventId }),
+  z.object({ ...eventBase, type: z.literal('reject'), targetId: MatchEventId }),
 ])
 export type MatchEvent = z.infer<typeof MatchEvent>
 export type GoalEvent = Extract<MatchEvent, { type: 'goal' }>
 export type CardEvent = Extract<MatchEvent, { type: 'card' }>
+export type ClaimEvent = Extract<MatchEvent, { type: 'claim' }>
+/** What happens in play, as opposed to events about other events. */
+export type PlayEvent = GoalEvent | CardEvent
 
-/** Official events that have not been voided, in chronological order. */
-export function effectiveEvents(events: readonly MatchEvent[]): MatchEvent[] {
+function inOrder<Event extends MatchEvent>(events: Event[]): Event[] {
+  return events.sort(
+    (a, b) => a.at.localeCompare(b.at) || a.seq - b.seq || a.id.localeCompare(b.id),
+  )
+}
+
+/** Official goals and cards that have not been voided, in chronological order. */
+export function effectiveEvents(events: readonly MatchEvent[]): PlayEvent[] {
   const official = events.filter((event) => event.status === 'official')
   const voided = new Set(
     official.flatMap((event) => (event.type === 'void' ? [event.targetId] : [])),
   )
-  return official
-    .filter((event) => event.type !== 'void' && !voided.has(event.id))
-    .sort((a, b) => a.at.localeCompare(b.at) || a.seq - b.seq || a.id.localeCompare(b.id))
+  return inOrder(
+    official.filter(
+      (event): event is PlayEvent =>
+        (event.type === 'goal' || event.type === 'card') && !voided.has(event.id),
+    ),
+  )
+}
+
+export type ClaimState = 'pending' | 'confirmed' | 'rejected'
+
+export type Claim = { event: ClaimEvent; state: ClaimState }
+
+/**
+ * Every claim on goals that still stand, with its state. A rejection wins over
+ * a confirmation, so an admin's "no" settles a disputed claim.
+ */
+export function claimsOf(events: readonly MatchEvent[]): Claim[] {
+  const standing = new Set(effectiveEvents(events).map((event) => event.id))
+  const confirmed = new Set<MatchEventId>()
+  const rejected = new Set<MatchEventId>()
+  for (const event of events) {
+    if (event.type === 'confirm') confirmed.add(event.targetId)
+    if (event.type === 'reject') rejected.add(event.targetId)
+  }
+  return inOrder(
+    events.filter(
+      (event): event is ClaimEvent => event.type === 'claim' && standing.has(event.targetId),
+    ),
+  ).map((event) => ({
+    event,
+    state: rejected.has(event.id) ? 'rejected' : confirmed.has(event.id) ? 'confirmed' : 'pending',
+  }))
+}
+
+/** Goals that stand, with the scorer filled in from a confirmed claim where there was none. */
+export function creditedGoals(events: readonly MatchEvent[]): GoalEvent[] {
+  const claimedBy = new Map<MatchEventId, PlayerId>()
+  for (const claim of claimsOf(events)) {
+    /* The first confirmed claim on a goal stands. */
+    if (claim.state === 'confirmed' && !claimedBy.has(claim.event.targetId)) {
+      claimedBy.set(claim.event.targetId, claim.event.playerId)
+    }
+  }
+  return effectiveEvents(events)
+    .filter((event) => event.type === 'goal')
+    .map((goal) => {
+      const claimant = claimedBy.get(goal.id)
+      return goal.scorerId === undefined && claimant !== undefined
+        ? { ...goal, scorerId: claimant }
+        : goal
+    })
+}
+
+/**
+ * Who may settle a claim. The claimant never confirms their own goal; anyone
+ * else who was on the pitch in that match may confirm it; only whoever operates
+ * the board may reject it, or confirm it without having played.
+ */
+export function claimPermissions(input: {
+  claim: Pick<ClaimEvent, 'playerId'>
+  /** Everyone in either lineup of the match the goal belongs to. */
+  onPitch: readonly PlayerId[]
+  playerId: PlayerId
+  operatesBoard: boolean
+}): { confirm: boolean; reject: boolean } {
+  const isClaimant = input.playerId === input.claim.playerId
+  const wasThere = input.onPitch.includes(input.playerId)
+  return {
+    confirm: !isClaimant && (wasThere || input.operatesBoard),
+    reject: input.operatesBoard,
+  }
 }
 
 export type Score = { home: number; away: number }
@@ -118,13 +209,12 @@ export function tallyPlayers(events: readonly MatchEvent[]): Map<PlayerId, Playe
     }
     return tally
   }
+  for (const goal of creditedGoals(events)) {
+    if (goal.scorerId) tallyFor(goal.scorerId).goals += 1
+    if (goal.assistId) tallyFor(goal.assistId).assists += 1
+  }
   for (const event of effectiveEvents(events)) {
-    if (event.type === 'goal') {
-      if (event.scorerId) tallyFor(event.scorerId).goals += 1
-      if (event.assistId) tallyFor(event.assistId).assists += 1
-    } else if (event.type === 'card') {
-      tallyFor(event.playerId)[event.card] += 1
-    }
+    if (event.type === 'card') tallyFor(event.playerId)[event.card] += 1
   }
   return tallies
 }
@@ -133,7 +223,7 @@ export function tallyPlayers(events: readonly MatchEvent[]): Map<PlayerId, Playe
 export type DataQuality = 'none' | 'resultOnly' | 'partial' | 'full'
 
 export function dataQualityOf(events: readonly MatchEvent[]): DataQuality {
-  const goals = effectiveEvents(events).filter((event) => event.type === 'goal')
+  const goals = creditedGoals(events)
   if (goals.length === 0) return 'none'
   const withScorer = goals.filter((goal) => goal.scorerId !== undefined).length
   if (withScorer === 0) return 'resultOnly'

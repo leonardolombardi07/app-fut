@@ -318,6 +318,20 @@ export const commands = {
     touches: ['matchEvents'],
   }),
 
+  claimGoal: command({
+    /** The claimant is the actor: nobody claims a goal for someone else. */
+    input: z.object({ ...eventStamp, targetId: MatchEventId }),
+    touches: ['matchEvents'],
+  }),
+  confirmClaim: command({
+    input: z.object({ ...eventStamp, targetId: MatchEventId }),
+    touches: ['matchEvents'],
+  }),
+  rejectClaim: command({
+    input: z.object({ ...eventStamp, targetId: MatchEventId }),
+    touches: ['matchEvents'],
+  }),
+
   /* Ledger */
   registerPayment: command({
     input: z.object({
@@ -345,6 +359,15 @@ export const commands = {
     touches: ['ledger'],
   }),
   chargeDropIns: command({
+    input: z.object({ sessionId: SessionId }),
+    touches: ['ledger'],
+  }),
+
+  chargeMonthly: command({
+    input: z.object({ groupId: GroupId, period: z.string().regex(/^\d{4}-\d{2}$/) }),
+    touches: ['ledger'],
+  }),
+  splitCourt: command({
     input: z.object({ sessionId: SessionId }),
     touches: ['ledger'],
   }),

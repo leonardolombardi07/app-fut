@@ -6,6 +6,8 @@ import {
   OverrideId,
   balances,
   can,
+  claimPermissions,
+  claimsOf,
   commands,
   computeRecords,
   evaluateEntry,
@@ -14,6 +16,7 @@ import {
   resources,
   ruleForStanding,
   showUpHistory,
+  splitEvenly,
   trustProfileOf,
   type Action,
   type ApiError,
@@ -153,6 +156,64 @@ function eventBase(
       status: 'official' as const,
     },
   }
+}
+
+/** Who played for a team: a session team or a competition team. */
+function lineupOf(ctx: Context, teamId: TeamId): readonly PlayerId[] {
+  const sessionTeam = ctx.db.get('teams', teamId)
+  if (sessionTeam) return sessionTeam.playerIds
+  for (const competition of ctx.db.rows('competitions')) {
+    const team = competition.teams.find((row) => row.id === teamId)
+    if (team) return team.playerIds
+  }
+  return []
+}
+
+/** Append the event that settles a claim, if the actor may settle it. */
+function settleClaim(
+  ctx: Context,
+  input: {
+    eventId: MatchEventId
+    matchId: MatchId
+    at: Instant
+    seq: number
+    targetId: MatchEventId
+  },
+  type: 'confirm' | 'reject',
+): void {
+  const actor = signedIn(ctx)
+  const match = found(ctx.db.get('matches', input.matchId), 'Match')
+  const claim = found(ctx.db.get('matchEvents', input.targetId), 'Claim')
+  if (claim.type !== 'claim' || claim.matchId !== match.id)
+    refuse('conflict', 'Not a claim of this match')
+  const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+  const state = claimsOf(events).find((row) => row.event.id === claim.id)?.state
+  if (state !== 'pending') refuse('conflict', 'This claim was already settled')
+
+  const groupId =
+    match.context.kind === 'session'
+      ? found(ctx.db.get('sessions', match.context.sessionId), 'Session').groupId
+      : found(ctx.db.get('competitions', match.context.competitionId), 'Competition').groupId
+  const operatesBoard =
+    groupId !== undefined && can(standingOf(ctx, groupId, actor), 'board.operate')
+  const allowed = claimPermissions({
+    claim,
+    onPitch: [...lineupOf(ctx, match.homeTeamId), ...lineupOf(ctx, match.awayTeamId)],
+    playerId: actor,
+    operatesBoard,
+  })
+  if (!allowed[type]) refuse('forbidden', `Not allowed to ${type} this claim`)
+  ctx.db.put('matchEvents', {
+    id: input.eventId,
+    matchId: match.id,
+    at: input.at,
+    seq: input.seq,
+    recordedBy: actor,
+    source: operatesBoard ? 'admin' : 'claim',
+    status: 'official',
+    type,
+    targetId: claim.id,
+  })
 }
 
 function adminCount(ctx: Context, groupId: GroupId): number {
@@ -508,6 +569,44 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  claimGoal(ctx, input) {
+    const claimant = signedIn(ctx)
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    const goal = found(ctx.db.get('matchEvents', input.targetId), 'Goal')
+    if (goal.type !== 'goal' || goal.matchId !== match.id)
+      refuse('conflict', 'Not a goal of this match')
+    if (goal.scorerId !== undefined) refuse('conflict', 'This goal already has a scorer')
+    /* Only someone who played for the scoring team can say the goal was theirs. */
+    if (!lineupOf(ctx, goal.teamId).includes(claimant)) {
+      refuse('forbidden', 'Only a player of the scoring team can claim this goal')
+    }
+    const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+    const open = claimsOf(events).some(
+      (claim) => claim.event.targetId === goal.id && claim.state !== 'rejected',
+    )
+    if (open) refuse('conflict', 'This goal is already claimed')
+    ctx.db.put('matchEvents', {
+      id: input.eventId,
+      matchId: match.id,
+      at: input.at,
+      seq: input.seq,
+      recordedBy: claimant,
+      source: 'claim',
+      status: 'official',
+      type: 'claim',
+      targetId: goal.id,
+      playerId: claimant,
+    })
+  },
+
+  confirmClaim(ctx, input) {
+    settleClaim(ctx, input, 'confirm')
+  },
+
+  rejectClaim(ctx, input) {
+    settleClaim(ctx, input, 'reject')
+  },
+
   registerPayment(ctx, input) {
     const actor = signedIn(ctx)
     /*
@@ -594,6 +693,73 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         sessionId: session.id,
       })
     }
+  },
+
+  chargeMonthly(ctx, input) {
+    const actor = allow(ctx, input.groupId, 'ledger.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    if (group.monthlyFee <= 0) return
+    const charged = new Set(
+      ctx.db
+        .rows('ledger')
+        .filter(
+          (entry) =>
+            entry.groupId === group.id && entry.kind === 'charge' && entry.period === input.period,
+        )
+        .map((entry) => entry.playerId),
+    )
+    for (const membership of ctx.db.rows('memberships')) {
+      const owes = membership.groupId === group.id && membership.billing === 'monthly'
+      if (!owes || charged.has(membership.playerId)) continue
+      ctx.db.put('ledger', {
+        id: LedgerEntryId.parse(ctx.newId()),
+        groupId: group.id,
+        playerId: membership.playerId,
+        at: ctx.now,
+        recordedBy: actor,
+        kind: 'charge',
+        amount: group.monthlyFee,
+        reason: 'monthly',
+        period: input.period,
+      })
+    }
+  },
+
+  splitCourt(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    const actor = allow(ctx, session.groupId, 'ledger.edit')
+    if (session.courtCost <= 0) return
+    const already = ctx.db
+      .rows('ledger')
+      .some(
+        (entry) =>
+          entry.kind === 'charge' &&
+          entry.reason === 'courtSplit' &&
+          entry.sessionId === session.id,
+      )
+    if (already) refuse('conflict', 'The court was already split for this session')
+    const present = ctx.db
+      .rows('attendances')
+      .filter((row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false)
+      .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
+    if (present.length === 0) refuse('conflict', 'Nobody was present to split the court')
+    /* Shares differ by at most one centavo and always add up to the court cost. */
+    const shares = splitEvenly(session.courtCost, present.length)
+    present.forEach((attendance, index) => {
+      const share = shares[index]
+      if (share === undefined || share <= 0) return
+      ctx.db.put('ledger', {
+        id: LedgerEntryId.parse(ctx.newId()),
+        groupId: session.groupId,
+        playerId: attendance.playerId,
+        at: ctx.now,
+        recordedBy: actor,
+        kind: 'charge',
+        amount: share,
+        reason: 'courtSplit',
+        sessionId: session.id,
+      })
+    })
   },
 
   castVote(ctx, input) {

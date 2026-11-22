@@ -22,6 +22,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import {
+  chargeMonthly,
+  now,
   registerPayment,
   reverseEntry,
   useGroup,
@@ -248,6 +250,14 @@ function LedgerScreen() {
   const [reminded, setReminded] = useState(false)
   /* Mock of provider onboarding: each payee connects an account of their own. */
   const [connection, setConnection] = useState<Connection>('none')
+  const [monthlyDone, setMonthlyDone] = useState(false)
+  /* The billing month, in the app's timezone: "2026-11" and "novembro". */
+  const period = intl
+    .formatDate(now(), { year: 'numeric', month: '2-digit' })
+    .split('/')
+    .reverse()
+    .join('-')
+  const monthName = intl.formatDate(now(), { month: 'long' })
 
   const summary = useMemo(() => summarize(ledger), [ledger])
   const owing = useMemo(
@@ -285,6 +295,29 @@ function LedgerScreen() {
               value={format.money(summary.received)}
             />
           </div>
+
+          {group && group.monthlyFee > 0 ? (
+            <div className="flex flex-col gap-1">
+              <Button
+                variant="secondary"
+                disabled={monthlyDone}
+                data-testid="charge-monthly"
+                onClick={() => {
+                  void chargeMonthly({ groupId, period }).then((applied) => {
+                    if (applied) setMonthlyDone(true)
+                  })
+                }}
+              >
+                <FormattedMessage
+                  id={monthlyDone ? 'ledger.monthly.done' : 'ledger.monthly.action'}
+                  values={{ month: monthName }}
+                />
+              </Button>
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="ledger.monthly.hint" />
+              </p>
+            </div>
+          ) : null}
 
           <Card className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-3">

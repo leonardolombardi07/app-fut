@@ -18,13 +18,22 @@ import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { KitBadge } from '@/components/ui/kit-badge'
-import { castVote, useGroup, usePlayers, usePolls, useSession, useViewer } from '@/lib/data'
+import {
+  castVote,
+  useGroup,
+  usePlayers,
+  usePolls,
+  useSession,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { NotFound } from '../../../-shared/not-found'
 import { Screen, Section } from '../../../-shared/screen'
 import { useSessionPlay } from '../-shared/use-session-play'
+import { Claims } from './-index/claims'
 import { dot, scoreText } from '@/lib/punctuation'
 
 export const Route = createFileRoute('/app/jogo/$sessionId/resenha/')({
@@ -120,6 +129,7 @@ function Recap({
   const group = useGroup(groupId)
   const players = usePlayers()
   const polls = usePolls(sessionId)
+  const { can } = useStanding(groupId, viewer.playerId)
   const { teams, matches, events, eventsByMatch } = useSessionPlay(sessionId)
 
   const summary = useMemo(() => {
@@ -271,14 +281,14 @@ function Recap({
         </ol>
       </Section>
 
-      <div className="rounded-2xl border border-dashed border-border p-4">
-        <p className="font-semibold">
-          <FormattedMessage id="recap.claims.title" />
-        </p>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="recap.claims.hint" />
-        </p>
-      </div>
+      <Claims
+        viewerId={viewer.playerId}
+        operatesBoard={can('board.operate')}
+        teams={teams}
+        matches={summary.finished}
+        eventsByMatch={eventsByMatch}
+        players={players}
+      />
     </Screen>
   )
 }

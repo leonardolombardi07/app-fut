@@ -1,6 +1,7 @@
 import {
   displayName,
   scoreOf,
+  splitEvenly,
   topScorers,
   type Group,
   type Match,
@@ -8,6 +9,7 @@ import {
   type Player,
   type PlayerId,
   type Roster,
+  type Session,
   type SessionId,
   type SessionTeam,
 } from '@repo/domain'
@@ -16,7 +18,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { KitBadge } from '@/components/ui/kit-badge'
-import { chargeDropIns, finishSession, useMemberships } from '@/lib/data'
+import { chargeDropIns, finishSession, splitCourt, useMemberships } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { buzz } from './buzz'
 import { scoreText } from '@/lib/punctuation'
@@ -24,6 +26,7 @@ import { scoreText } from '@/lib/punctuation'
 /** Step 4. Summary, who still owes, and the handoff to the recap. */
 export function WrapStep({
   sessionId,
+  session,
   group,
   roster,
   teams,
@@ -34,6 +37,7 @@ export function WrapStep({
   onFinished,
 }: {
   sessionId: SessionId
+  session: Session
   group: Group
   roster: Roster
   teams: SessionTeam[]
@@ -47,6 +51,8 @@ export function WrapStep({
   const format = useFormat()
   const memberships = useMemberships(group.id)
   const [charged, setCharged] = useState(false)
+  const [split, setSplit] = useState(false)
+  const present = roster.confirmed.filter((attendance) => attendance.present !== false).length
 
   const finished = matches.filter((match) => match.status === 'finished')
   const scorers = useMemo(() => topScorers(events).slice(0, 5), [events])
@@ -123,6 +129,46 @@ export function WrapStep({
       )}
 
       {/* Money: base register, even on the board. */}
+      <Card className="flex flex-col gap-2">
+        <p className="font-semibold">
+          <FormattedMessage id="wrap.split.title" />
+        </p>
+        {session.courtCost <= 0 || present === 0 ? (
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="wrap.split.none" />
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-text-muted">
+              <FormattedMessage
+                id="wrap.split.description"
+                values={{
+                  cost: format.money(session.courtCost),
+                  count: present,
+                  share: format.money(splitEvenly(session.courtCost, present)[0] ?? 0),
+                }}
+              />
+            </p>
+            <Button
+              variant="secondary"
+              disabled={split}
+              data-testid="wrap-split"
+              onClick={() => {
+                void splitCourt({ sessionId }).then((applied) => {
+                  if (applied) setSplit(true)
+                })
+              }}
+            >
+              {split ? (
+                <FormattedMessage id="wrap.split.done" />
+              ) : (
+                <FormattedMessage id="wrap.split.action" />
+              )}
+            </Button>
+          </>
+        )}
+      </Card>
+
       <Card className="flex flex-col gap-2">
         <p className="font-semibold">
           <FormattedMessage id="wrap.charge.title" />

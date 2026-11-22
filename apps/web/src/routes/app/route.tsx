@@ -23,11 +23,11 @@ function Shell() {
   const groupId = useHomeGroupId(viewer.playerId)
   const { pathname } = useLocation()
   /* The session-day board is used one-handed on court: it owns the whole screen. */
-  const immersive = pathname.endsWith('/quadra')
+  const immersive = pathname.endsWith('/quadra') || pathname.endsWith('/placar')
 
   return (
     <div className="mx-auto min-h-dvh w-full max-w-md bg-surface md:flex md:max-w-4xl">
-      <div className="min-w-0 flex-1 md:max-w-2xl">
+      <div className={immersive ? 'min-w-0 flex-1' : 'min-w-0 flex-1 md:max-w-2xl'}>
         <Outlet />
       </div>
       {immersive ? null : <BottomNav groupId={groupId} />}

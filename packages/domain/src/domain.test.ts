@@ -14,6 +14,9 @@ import {
   computeRecords,
   balances,
   centavos,
+  claimPermissions,
+  claimsOf,
+  creditedGoals,
   computeRating,
   computeStandings,
   dataQualityOf,
@@ -491,5 +494,91 @@ describe('records and permissions', () => {
     expect(can('member', 'session.answer')).toBe(true)
     expect(can('member', 'ledger.edit')).toBe(false)
     expect(can('outsider', 'session.answer')).toBe(false)
+  })
+})
+
+describe('goal claims', () => {
+  const matchId = MatchId.parse('m1')
+  const base = {
+    matchId,
+    at: at(1),
+    recordedBy: admin,
+    source: 'admin' as const,
+    status: 'official' as const,
+  }
+  const goalId = MatchEventId.parse('g1')
+  const claimId = MatchEventId.parse('c1')
+  const goal: MatchEvent = { ...base, id: goalId, seq: 0, type: 'goal', teamId: team('blue') }
+  const claim: MatchEvent = {
+    ...base,
+    id: claimId,
+    seq: 1,
+    type: 'claim',
+    targetId: goalId,
+    playerId: player('leo'),
+  }
+  function settle(id: string, seq: number, type: 'confirm' | 'reject'): MatchEvent {
+    return { ...base, id: MatchEventId.parse(id), seq, type, targetId: claimId }
+  }
+
+  it('credits the scorer only once the claim is confirmed', () => {
+    expect(claimsOf([goal, claim]).map((row) => row.state)).toEqual(['pending'])
+    expect(creditedGoals([goal, claim])[0]?.scorerId).toBeUndefined()
+    expect(topScorers([goal, claim])).toEqual([])
+
+    const confirmed = [goal, claim, settle('k1', 2, 'confirm')]
+    expect(claimsOf(confirmed).map((row) => row.state)).toEqual(['confirmed'])
+    expect(creditedGoals(confirmed)[0]?.scorerId).toBe('leo')
+    expect(topScorers(confirmed)).toEqual([{ playerId: 'leo', goals: 1, assists: 0 }])
+    /* The goal itself was never edited, and the score is unchanged. */
+    expect(scoreOf({ homeTeamId: team('blue'), awayTeamId: team('orange') }, confirmed)).toEqual({
+      home: 1,
+      away: 0,
+    })
+  })
+
+  it('lets a rejection win, and drops claims on a goal that was undone', () => {
+    const rejected = [goal, claim, settle('k1', 2, 'confirm'), settle('r1', 3, 'reject')]
+    expect(claimsOf(rejected).map((row) => row.state)).toEqual(['rejected'])
+    expect(creditedGoals(rejected)[0]?.scorerId).toBeUndefined()
+
+    const undo: MatchEvent = {
+      ...base,
+      id: MatchEventId.parse('v1'),
+      seq: 2,
+      type: 'void',
+      targetId: goalId,
+    }
+    expect(claimsOf([goal, claim, undo])).toEqual([])
+    /* Undo targets play, never a claim. */
+    expect(lastUndoable([goal, claim])?.id).toBe('g1')
+  })
+
+  it('decides who may settle a claim', () => {
+    const onPitch = [player('leo'), player('pedro'), player('caio')]
+    const input = { claim: { playerId: player('leo') }, onPitch }
+    expect(claimPermissions({ ...input, playerId: player('leo'), operatesBoard: false })).toEqual({
+      confirm: false,
+      reject: false,
+    })
+    expect(claimPermissions({ ...input, playerId: player('pedro'), operatesBoard: false })).toEqual(
+      {
+        confirm: true,
+        reject: false,
+      },
+    )
+    expect(claimPermissions({ ...input, playerId: player('rafa'), operatesBoard: false })).toEqual({
+      confirm: false,
+      reject: false,
+    })
+    expect(claimPermissions({ ...input, playerId: player('rafa'), operatesBoard: true })).toEqual({
+      confirm: true,
+      reject: true,
+    })
+    /* Even an organizer does not confirm their own goal. */
+    expect(claimPermissions({ ...input, playerId: player('leo'), operatesBoard: true })).toEqual({
+      confirm: false,
+      reject: true,
+    })
   })
 })

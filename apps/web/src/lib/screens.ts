@@ -54,6 +54,7 @@ export const screenGroups: ScreenGroup[] = [
     slice: '2. Session-day board and ledger',
     screens: [
       { title: 'Session-day board', path: `${nextSession}/quadra`, persona: 'organizer' },
+      { title: 'Scoreboard mode (TV)', path: `${nextSession}/placar`, persona: 'organizer' },
       { title: 'Ledger (organizer)', path: `${group}/caixa`, persona: 'organizer' },
     ],
   },
