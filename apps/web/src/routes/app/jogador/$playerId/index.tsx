@@ -8,11 +8,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
+import { Segmented } from '@/components/ui/segmented'
 import {
+  ratePeer,
   setAdminRating,
   useGroup,
   useGroupInsights,
   useHomeGroupId,
+  usePeerRatings,
   usePlayer,
   useStanding,
   useTrustProfile,
@@ -34,6 +37,14 @@ const sourceLabel: Record<RatingSource, MessageKey> = {
   peer: 'profile.rating.source.peer',
   results: 'profile.rating.source.results',
 }
+
+const peerChoices = ['1', '2', '3', '4', '5'] as const
+/** `none` is the state before the viewer has rated; it is never offered as an option. */
+type PeerChoice = (typeof peerChoices)[number] | 'none'
+const peerOptions: readonly { value: PeerChoice; label: string }[] = peerChoices.map((value) => ({
+  value,
+  label: value,
+}))
 
 function ProfileScreen() {
   const { playerId } = Route.useParams()
@@ -71,9 +82,10 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
   const player = usePlayer(playerId)
   const group = useGroup(groupId)
   const insights = useGroupInsights(groupId)
-  const trust = useTrustProfile(groupId, player)
+  const trust = useTrustProfile(groupId, player, insights)
   const viewerStanding = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, playerId)
+  const peerRatings = usePeerRatings(groupId)
 
   if (!player) return <NotFound />
 
@@ -81,6 +93,13 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
   const rating = insights.ratings.get(playerId)
   const isSelf = viewer.playerId === playerId
   const isAdmin = viewerStanding.standing === 'admin'
+  /* Teammates rate each other; you cannot rate yourself or a group you are not in. */
+  const canRate = !isSelf && viewerStanding.standing !== 'outsider' && membership !== undefined
+  const mine = peerRatings.find(
+    (rating) => rating.raterId === viewer.playerId && rating.playerId === playerId,
+  )
+  const myRating: PeerChoice =
+    peerChoices.find((choice) => choice === String(Math.round(mine?.value ?? 0))) ?? 'none'
   /* Reliability stays private: only the player and the admins see it. */
   const showReliability = isSelf || isAdmin
 
@@ -178,6 +197,26 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
             </details>
           </Card>
         </Section>
+      ) : null}
+
+      {canRate ? (
+        <Card className="flex flex-col gap-2" data-testid="peer-rating">
+          <p className="font-semibold">
+            <FormattedMessage id="profile.peer.title" />
+          </p>
+          <Segmented
+            label={intl.formatMessage({ id: 'profile.peer.label' })}
+            value={myRating}
+            onValueChange={(value) => {
+              if (value === 'none') return
+              ratePeer({ groupId, raterId: viewer.playerId, playerId, value: Number(value) })
+            }}
+            options={peerOptions}
+          />
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="profile.peer.hint" />
+          </p>
+        </Card>
       ) : null}
 
       {isAdmin && membership && !isSelf ? (

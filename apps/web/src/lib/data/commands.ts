@@ -427,6 +427,26 @@ export function castVote(input: z.input<typeof CastVote>): void {
   })
 }
 
+const RatePeer = z.object({
+  groupId: GroupId,
+  raterId: PlayerId,
+  playerId: PlayerId,
+  value: z.number().min(1).max(5).multipleOf(0.5),
+})
+
+/** One anonymous rating per rater and player; rating again replaces the earlier one. */
+export function ratePeer(input: z.input<typeof RatePeer>): void {
+  const data = RatePeer.parse(input)
+  const key = `${data.groupId}:${data.raterId}:${data.playerId}` as const
+  if (collections().peerRatings.has(key)) {
+    collections().peerRatings.update(key, (draft) => {
+      draft.value = data.value
+    })
+  } else {
+    collections().peerRatings.insert(data)
+  }
+}
+
 const VouchFor = z.object({ groupId: GroupId, voucherId: PlayerId, playerId: PlayerId })
 
 export function vouchFor(input: z.input<typeof VouchFor>): void {
@@ -562,6 +582,8 @@ const JoinByInvite = z.object({
   name: z.string().trim().min(2),
   goalkeeper: z.boolean(),
   answer: z.enum(['in', 'out']),
+  /** For a group-level invite: the session the person is answering for. */
+  sessionId: SessionId.optional(),
 })
 
 /**
@@ -581,8 +603,9 @@ export function joinByInvite(input: z.input<typeof JoinByInvite>): PlayerId {
   collections().invites.update(data.inviteId, (draft) => {
     draft.uses += 1
   })
-  if (invite.sessionId !== undefined) {
-    answerSession({ sessionId: invite.sessionId, playerId, answer: data.answer })
+  const sessionId = invite.sessionId ?? data.sessionId
+  if (sessionId !== undefined) {
+    answerSession({ sessionId, playerId, answer: data.answer })
   }
   return playerId
 }

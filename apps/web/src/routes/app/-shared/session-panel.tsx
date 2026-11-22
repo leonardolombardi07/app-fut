@@ -1,6 +1,7 @@
 import {
   evaluateEntry,
   placeOf,
+  ruleForStanding,
   type Group,
   type LeafRule,
   type PlayerId,
@@ -12,11 +13,17 @@ import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Meter } from '@/components/ui/meter'
-import { answerSession, usePlayer, useStanding, useTrustProfile } from '@/lib/data'
+import {
+  answerSession,
+  usePlayer,
+  useStanding,
+  useTrustProfile,
+  type GroupInsights,
+} from '@/lib/data'
 import { useFormat, type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 
-/** "quinta-feira, 20 de nov. · 21:00" */
+/** Weekday, date and time of a session, in one line. */
 export function sessionWhen(intl: IntlShape, format: Format, session: Pick<Session, 'startsAt'>) {
   return intl.formatMessage(
     { id: 'session.when' },
@@ -109,16 +116,19 @@ export function AnswerPanel({
   group,
   roster,
   viewerId,
+  insights,
 }: {
   session: Session
   group: Group
   roster: Roster
   viewerId: PlayerId
+  /** The group's insights, computed once by the screen. */
+  insights: GroupInsights
 }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = usePlayer(viewerId)
-  const profile = useTrustProfile(group.id, viewer)
+  const profile = useTrustProfile(group.id, viewer, insights)
   const { standing } = useStanding(group.id, viewerId)
   const place = placeOf(roster, viewerId)
 
@@ -161,11 +171,14 @@ export function AnswerPanel({
     )
   }
 
-  /* Admins can always override their own policy, so they are never gated. */
+  /*
+   * Trust rules bind guests and outsiders; members answer only to the debt
+   * rule; admins are never gated (they can always override their own policy).
+   */
   const decision =
-    standing === 'admin' || profile === undefined
+    profile === undefined
       ? ({ allowed: true } as const)
-      : evaluateEntry(group.entryPolicy, profile)
+      : evaluateEntry(ruleForStanding(group.entryPolicy, standing), profile)
 
   if (!decision.allowed) {
     return (

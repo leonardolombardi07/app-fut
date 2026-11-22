@@ -120,6 +120,9 @@ export const board = {
   'profile.trust.noHistory': 'Sem histórico',
   'profile.vouch': 'Responder por {name}',
   'profile.vouch.hint': 'Você indica e responde por essa pessoa neste grupo.',
+  'profile.peer.title': 'Sua avaliação',
+  'profile.peer.hint': 'Anônima. Entra na nota junto com a dos outros colegas.',
+  'profile.peer.label': 'De 1 a 5',
   'profile.adminRating': 'Nota do organizador',
   'profile.adminRating.set': 'Dar nota {value}',
 } as const

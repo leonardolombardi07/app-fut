@@ -45,14 +45,23 @@ function BoardScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <Board sessionId={sessionId} groupId={session.groupId} capacity={session.capacity} />
+  return (
+    <Board
+      sessionId={sessionId}
+      groupId={session.groupId}
+      capacity={session.capacity}
+      status={session.status}
+    />
+  )
 }
 
 function Board({
   sessionId,
   groupId,
   capacity,
+  status,
 }: {
+  status: NonNullable<ReturnType<typeof useSession>>['status']
   sessionId: SessionId
   groupId: NonNullable<ReturnType<typeof useSession>>['groupId']
   capacity: number
@@ -78,7 +87,8 @@ function Board({
   if (!group || !can('board.operate')) return <NotFound />
 
   function go(next: Step) {
-    if (next === 'play') setSessionStatus({ sessionId, status: 'live' })
+    /* Only a scheduled session goes live; a finished one stays finished. */
+    if (next === 'play' && status === 'scheduled') setSessionStatus({ sessionId, status: 'live' })
     setChosen(next)
   }
 

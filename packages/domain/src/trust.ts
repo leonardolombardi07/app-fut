@@ -96,3 +96,20 @@ export type Vouch = z.infer<typeof Vouch>
 export function leafRules(rule: EntryRule): LeafRule[] {
   return rule.kind === 'all' || rule.kind === 'any' ? rule.rules.flatMap(leafRules) : [rule]
 }
+
+/**
+ * The part of a group's entry policy that applies to someone of a given standing.
+ * Trust signals are about letting strangers in, so they bind guests and
+ * outsiders only. Regular members answer only to the debt rule, and admins to
+ * nothing: they can always override their own policy.
+ */
+export function ruleForStanding(
+  rule: EntryRule,
+  standing: 'admin' | 'member' | 'guest' | 'outsider',
+): EntryRule {
+  if (standing === 'admin') return { kind: 'open' }
+  if (standing === 'guest' || standing === 'outsider') return rule
+  return leafRules(rule).some((leaf) => leaf.kind === 'noDebt')
+    ? { kind: 'noDebt' }
+    : { kind: 'open' }
+}

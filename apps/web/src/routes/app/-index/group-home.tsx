@@ -1,9 +1,9 @@
 import { displayName, summarize, type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ClipboardPaste, Share2, Timer, Wallet } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
@@ -16,12 +16,14 @@ import {
   useSessions,
   useStanding,
   useVenues,
+  type GroupInsights,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { PlayerRow } from '../-shared/player-row'
 import { Screen, Section } from '../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../-shared/session-panel'
 import { RecapCard } from './recap-card'
+import { ScheduleSheet } from './schedule-sheet'
 
 const threeHours = 3 * 60 * 60 * 1000
 
@@ -32,7 +34,9 @@ function NextSession({
   groupId,
   sessionId,
   viewerId,
+  insights,
 }: {
+  insights: GroupInsights
   groupId: GroupId
   sessionId: ReturnType<typeof useSessions>[number]['id']
   viewerId: PlayerId
@@ -50,7 +54,13 @@ function NextSession({
         roster={roster}
         venue={venues.find((venue) => venue.id === session.venueId)}
       />
-      <AnswerPanel session={session} group={group} roster={roster} viewerId={viewerId} />
+      <AnswerPanel
+        session={session}
+        group={group}
+        roster={roster}
+        viewerId={viewerId}
+        insights={insights}
+      />
       <Link
         to="/app/jogo/$sessionId"
         params={{ sessionId }}
@@ -73,6 +83,7 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
   const insights = useGroupInsights(groupId)
   const ledger = useLedger(groupId)
   const { can } = useStanding(groupId, viewerId)
+  const [scheduling, setScheduling] = useState(false)
 
   const { next, last } = useMemo(() => {
     const cutoff = new Date(new Date(now()).getTime() - threeHours).toISOString()
@@ -117,11 +128,30 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
     >
       <Section title={intl.formatMessage({ id: 'home.next' })}>
         {next ? (
-          <NextSession groupId={groupId} sessionId={next.id} viewerId={viewerId} />
+          <NextSession
+            groupId={groupId}
+            sessionId={next.id}
+            viewerId={viewerId}
+            insights={insights}
+          />
         ) : (
           <EmptyState
             title={intl.formatMessage({ id: 'home.noSession.title' })}
             description={intl.formatMessage({ id: 'home.noSession.description' })}
+            {...(can('session.manage')
+              ? {
+                  action: (
+                    <Button
+                      data-testid="schedule-open"
+                      onClick={() => {
+                        setScheduling(true)
+                      }}
+                    >
+                      <FormattedMessage id="home.schedule" />
+                    </Button>
+                  ),
+                }
+              : {})}
           />
         )}
       </Section>
@@ -167,6 +197,19 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
             </Link>
           </div>
         </Section>
+      ) : null}
+
+      {can('session.manage') && next ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="schedule-another"
+          onClick={() => {
+            setScheduling(true)
+          }}
+        >
+          <FormattedMessage id="home.scheduleAnother" />
+        </Button>
       ) : null}
 
       {can('ledger.view') && summary.outstanding > 0 ? (
@@ -243,6 +286,7 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
           ))}
         </ol>
       </Section>
+      <ScheduleSheet group={group} open={scheduling} onOpenChange={setScheduling} />
     </Screen>
   )
 }

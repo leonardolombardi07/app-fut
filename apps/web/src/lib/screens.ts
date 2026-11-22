@@ -28,6 +28,12 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Entry page', path: '/', persona: 'organizer', public: true },
       { title: 'Invite link (open)', path: `/i/${seedIds.invite}`, persona: 'guest', public: true },
       {
+        title: 'Group invite (asks for a phone)',
+        path: `/i/${seedIds.groupInvite}`,
+        persona: 'guest',
+        public: true,
+      },
+      {
         title: 'Invite link (expired)',
         path: `/i/${seedIds.expiredInvite}`,
         persona: 'guest',

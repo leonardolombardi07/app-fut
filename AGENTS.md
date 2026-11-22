@@ -61,10 +61,12 @@ routes/(authenticated)/agents/
 - **Skeleton phase**: collections are local (browser storage) and seeded from `@repo/mocks`. This temporarily replaces the rule that the UI calls only `@repo/api-client`; in the depth phase the same collections are backed by the API client. See `docs/roadmap.md`.
 - Match events and ledger entries are append-only, even in mocks. Scores, standings and balances are computed by projection functions in `@repo/domain`, never stored as mutable values.
 - Code, schemas and API fields are in English, using the glossary in `docs/architecture.md`.
-- User-facing text lives in `@repo/i18n` as ICU messages; message ids are type-checked. No literal text in JSX (dev-only routes under `routes/catalog` and `routes/dev` are exempt).
+- User-facing text lives in `@repo/i18n` as ICU messages; message ids are type-checked. No literal text in JSX or in text props (`label`, `title`, `description`, `hint`, `error`, `kicker`, `valueText`); dev-only routes under `routes/catalog` and `routes/dev` are exempt. Punctuation between translated pieces comes from `@/lib/punctuation`.
 - Screens use semantic design tokens only. Lint rejects raw colours, Tailwind palette classes (`bg-red-500`, `text-white`), arbitrary values (`mt-[13px]`) and inline `style`.
 - Tokens are edited in `packages/design-tokens/tokens/tokens.json` (DTCG format). `tokens.css` is generated and committed; a test fails if it is stale or if a theme's contrast drops below AA (AAA on court themes).
 - Two registers (see the spec's design system): a calm base register for operating, and a celebration register (dark surfaces, volt accent, stencil and teletext type) only for scoreboard, recaps, achievements, rankings and polls. Never volt, tilt or playful type near money, trust, safety, minors or moderation.
+- A control's accessible name must contain its visible text: add hidden text inside it instead of an `aria-label` that replaces what is shown.
+- A screen computes `useGroupInsights` once and passes the result down; it is not recomputed per component.
 - Every file in `apps/web/src/components/ui` is registered in the catalog (`routes/catalog/-index/registry.tsx`) under its file name, with all its states; a test fails otherwise.
 - Money is integer centavos (`Centavos` from `@repo/domain`). Never floats.
 - `@repo/mocks` storage and auth are deliberately crude and are not a reference for the backend.

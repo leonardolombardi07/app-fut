@@ -158,7 +158,23 @@ export default tseslint.config(
     ignores: ['apps/web/src/routes/catalog/**', 'apps/web/src/routes/dev/**'],
     plugins: { formatjs },
     rules: {
-      'formatjs/no-literal-string-in-jsx': 'error',
+      'formatjs/no-literal-string-in-jsx': [
+        'error',
+        {
+          // Our own components take user-facing text through these props.
+          props: {
+            include: [
+              ['*', 'label'],
+              ['*', 'title'],
+              ['*', 'description'],
+              ['*', 'hint'],
+              ['*', 'error'],
+              ['*', 'kicker'],
+              ['*', 'valueText'],
+            ],
+          },
+        },
+      ],
     },
   },
 )

@@ -16,6 +16,7 @@ import {
   answerSession,
   createInvite,
   useGroup,
+  useGroupInsights,
   useInvites,
   useMemberships,
   usePlayers,
@@ -111,9 +112,15 @@ function RosterList({
   guests: Set<PlayerId>
   numbered: boolean
 }) {
+  const intl = useIntl()
   if (attendances.length === 0) return null
   return (
-    <Section title={`${title} · ${attendances.length}`}>
+    <Section
+      title={intl.formatMessage(
+        { id: 'session.roster.titleCount' },
+        { title, count: attendances.length },
+      )}
+    >
       <ol className="divide-y divide-border">
         {attendances.map((attendance, index) => {
           const player = players.get(attendance.playerId)
@@ -171,6 +178,7 @@ function SessionDetail({
   const venues = useVenues()
   const memberships = useMemberships(groupId)
   const invites = useInvites(groupId)
+  const insights = useGroupInsights(groupId)
   const { can } = useStanding(groupId, viewer.playerId)
   const [guestOpen, setGuestOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -231,7 +239,13 @@ function SessionDetail({
           roster={roster}
           venue={venues.find((venue) => venue.id === session.venueId)}
         />
-        <AnswerPanel session={session} group={group} roster={roster} viewerId={viewer.playerId} />
+        <AnswerPanel
+          session={session}
+          group={group}
+          roster={roster}
+          viewerId={viewer.playerId}
+          insights={insights}
+        />
       </Card>
 
       <p role="status" className={copied ? 'text-center text-sm font-semibold' : 'sr-only'}>

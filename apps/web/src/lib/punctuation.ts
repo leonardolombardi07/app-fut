@@ -4,7 +4,7 @@
  * i18n lint rule rejects on purpose).
  */
 
-/** Separator between two facts on one line: "Meia · Mensalista". */
+/** Separator between two facts on one line: "Meia (dot) Mensalista". */
 export const dot = ' · '
 
 /** Stands between two teams before a match has a score. */

@@ -145,12 +145,15 @@ export function useRoster(sessionId: SessionId, capacity: number): Roster {
   return useMemo(() => rosterOf(capacity, attendances), [capacity, attendances])
 }
 
-/** The facts an entry policy can ask about one person in one group. */
+/**
+ * The facts an entry policy can ask about one person in one group. Takes the
+ * group's insights from the caller, so a screen computes them once and shares them.
+ */
 export function useTrustProfile(
   groupId: GroupId,
   player: Player | undefined,
+  insights: GroupInsights,
 ): TrustProfile | undefined {
-  const insights = useGroupInsights(groupId)
   const vouches = useVouches()
   return useMemo(() => {
     if (!player) return undefined

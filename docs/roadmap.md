@@ -34,14 +34,14 @@ Every route of all six slices as a working screen with seeded mock data. The lis
 - [x] App shell, bottom navigation, immersive mode for the board
 - [x] "Act as" personas (organizer, player, guest, goalkeeper), seed scenario, reset
 - [x] Screen index at `/dev`
-- [x] Slice 1: entry page, invite link (open, expired, phone step), home, session detail, roster, list import, settings and entry policy, create group
+- [x] Slice 1: entry page, invite links (session, group with phone step, expired), home, schedule a game, session detail, roster, list import, settings and entry policy, create group
 - [x] Slice 2: session-day board (presence, teams, play, wrap-up), ledger
-- [x] Slice 3: ranking, player profile with rating breakdown, recap and best-player poll
+- [x] Slice 3: ranking, player profile with rating breakdown, rate a teammate, recap and best-player poll
 - [x] Slice 4: pay by Pix (simulated), register payment, reversal, connect-account state
 - [x] Slice 5: championship list and creation, table, fixtures, match sheet, scorers, public page
 - [x] Slice 6: discovery with entry policies, applications, verifications, goalkeeper agenda
 - [x] Route-walk test: every listed screen loads for its persona with no console error and no accessibility violation
-- [x] Flow tests: invite confirm, drop out and return, list import, full session day, payment, vote, championship result, entry policy
+- [x] Flow tests: invite confirm, group invite with phone, drop out and return, list import, full session day, payment, guest settles by Pix then confirms, vote, peer rating, schedule, championship result, entry policy
 - [ ] **Your review of the screen map and the screens** (nothing here was reviewed before it was built)
 
 ## 3. Depth, slice by slice
@@ -57,13 +57,16 @@ For each slice: contract, mock handlers, contract tests, all component states, p
 
 Known gaps to close in depth, by slice:
 
-- **1**: add a person without pasting a list; edit or remove a member; schedule a session (the command exists, no screen); group switcher for people in several groups; admin override of the entry policy for one person.
+- **1**: add a person without pasting a list; edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
 - **2**: live rotation (winner stays, team withdraws) is deliberately not designed; end-of-time horn; multi-device and offline sync are not simulated; cards and assists have no input; scoreboard mode for a tablet or TV.
-- **3**: peer rating input; goal claims with peer confirmation; achievements; charts.
+- **3**: goal claims with peer confirmation; achievements; charts.
 - **4**: refunds (wait on the provider); scheduled monthly charges; reminders are a button that changes label; payment policy feeding entry is only the "no debt" rule.
 - **5**: only single round-robin; no knockout, groups, registration, scheduling, discipline or seasons; team rosters cannot be edited.
 - **6**: vouching exists but has no accountability flow; reports and moderation have no screens; teen accounts and guardian links have no screens; venues have no page.
 - **All**: desktop and tablet layouts (screens are a phone-width column); loading skeletons and error states; empty states exist only where a list can be empty in the seed.
+- **Tests**: browser tests run against the dev server, not the production build; accessibility is checked on each screen's first state, in the light theme only (the catalog covers all four themes); right after editing files, a first test run can fail while the dev server recompiles.
+- **Prototype tooling**: the `/dev` screen index and the personas ship in the production build; they must be removed or gated before any real deployment.
+- **Seed dates**: the seed is created relative to the first load. Once that Thursday's kickoff passes, the home has no next game: schedule one, or reset the data in `/dev`.
 
 ## 4. Backend
 
@@ -84,6 +87,12 @@ Choices made without you during the skeleton build. Each is cheap to change now.
 - **Rating formula is a placeholder** (weighted blend of admin, peer and results by amount of data), not OpenSkill. The screen depends only on its shape: a value plus weighted parts.
 - **Entry policy editor is five switches** mapped onto the rule tree, not a free-form builder.
 - **Invite links bypass the entry policy** and ask only for what the link itself requires (nothing, phone, or identity).
+- **The entry policy binds by standing.** Trust rules (phone, identity, vouching, games, reliability) apply to guests and outsiders only; regular members answer only to the debt rule; admins are never gated.
+- **A group-level invite leads to the group's next game.** With no game scheduled it says so and asks the person to come back.
+- **Someone who joins by invite becomes a guest member of the group**, not a participant of that one session only.
+- **The invite page shows the first names of who is already confirmed** to anyone holding the link. No profiles, group history or money are reachable from it.
+- **A finished session cannot be reopened** from the board.
+- **Peer ratings are whole numbers from 1 to 5**, one per rater and player; rating again replaces the earlier one.
 - **Profiles show the home group's numbers.** There is no cross-group career view yet.
 - **Bottom navigation**: Início, Elenco, Caixa, Ranking, Mais. Championships, discovery and profile sit under Mais.
 - **URLs are in Portuguese** (`/app/jogo/…`, `/i/…` for invites, `/c/…` for public championships); code stays in English.

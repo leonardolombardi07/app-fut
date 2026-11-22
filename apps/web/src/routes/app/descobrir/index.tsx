@@ -23,6 +23,7 @@ import {
   now,
   openCall,
   useAllSessions,
+  useGroupInsights,
   useGroups,
   useHomeGroupId,
   useOpenCalls,
@@ -322,7 +323,8 @@ function DiscoverScreen() {
 
 function WithGroup({ viewerId, groupId }: { viewerId: PlayerId; groupId: GroupId }) {
   const player = usePlayer(viewerId)
-  const profile = useTrustProfile(groupId, player)
+  const insights = useGroupInsights(groupId)
+  const profile = useTrustProfile(groupId, player, insights)
   const { can } = useStanding(groupId, viewerId)
   return (
     <Discover viewerId={viewerId} groupId={groupId} profile={profile} manage={can('call.manage')} />

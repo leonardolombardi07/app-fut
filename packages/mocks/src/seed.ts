@@ -66,6 +66,7 @@ export const seedIds = {
   lastSession: 'session-past-1',
   invite: 'quinta-aterro',
   expiredInvite: 'convite-antigo',
+  groupInvite: 'grupo-quinta',
   competition: 'copa-do-aterro',
 } as const
 
@@ -342,7 +343,7 @@ export function createSeed(now: Date): Seed {
       billing: person.billing,
       adminRating: person.rating,
       ...(person.invitedBy === undefined ? {} : { invitedBy: pid(person.invitedBy) }),
-      joinedAt: iso(kickoff - (person.role === 'guest' ? 2 : 300) * day),
+      joinedAt: iso(kickoff - (person.role === 'guest' ? 9 : 300) * day),
     })),
     /* The organizer also plays, as a regular member, in another group. */
     {
@@ -374,6 +375,16 @@ export function createSeed(now: Date): Seed {
       maxUses: 20,
       uses: 14,
       expiresAt: iso(kickoff),
+      createdBy: organizer,
+    },
+    /* A standing link to the group itself, which asks for a confirmed phone. */
+    {
+      id: seedIds.groupInvite,
+      groupId: seedIds.group,
+      requires: 'phone',
+      maxUses: null,
+      uses: 6,
+      expiresAt: iso(nowMs + 30 * day),
       createdBy: organizer,
     },
     {
@@ -572,6 +583,30 @@ export function createSeed(now: Date): Seed {
       }
     }
   }
+
+  /*
+   * The guest played last week as a drop-in and has not paid: he is vouched for,
+   * so only the debt rule stands between him and the next game.
+   */
+  attendances.push({
+    id: 'attendance-1-vini',
+    sessionId: seedIds.lastSession,
+    playerId: pid('vini'),
+    answer: 'in',
+    answeredAt: iso(kickoff - 9 * day),
+    present: true,
+  })
+  ledger.push({
+    id: 'charge-1-vini',
+    groupId: seedIds.group,
+    playerId: pid('vini'),
+    at: iso(kickoff - 7 * day),
+    recordedBy: organizer,
+    kind: 'charge',
+    amount: 3000,
+    reason: 'dropIn',
+    sessionId: seedIds.lastSession,
+  })
 
   /* This month's fee for monthly members: three have not paid yet. */
   const unpaid = new Set(['nando', 'edu', 'juca'])

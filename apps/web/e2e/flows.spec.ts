@@ -55,7 +55,7 @@ test('the organizer pastes a list and adds only the new people', async ({ page }
 
   const rows = page.getByTestId('import-rows')
   await expect(rows.getByRole('listitem')).toHaveCount(7)
-  /* Léo and Pedro Henrique are already in the group; five are new. */
+  /* Two of the seven are already in the group; five are new. */
   await expect(page.getByTestId('import-confirm')).toHaveText('Adicionar 5 pessoas')
   await page.getByTestId('import-confirm').click()
   await expect(page.getByTestId('import-done')).toContainText('5 pessoas adicionadas')
@@ -114,10 +114,10 @@ test('the organizer registers a payment and the balance updates', async ({ page 
   await page.goto(`${group}/caixa`)
 
   const owing = page.getByTestId('ledger-owing')
-  await expect(owing.getByRole('listitem')).toHaveCount(4)
+  await expect(owing.getByRole('listitem')).toHaveCount(5)
   await page.getByTestId('pay-player-nando').click()
   await page.getByTestId('payment-submit').click()
-  await expect(owing.getByRole('listitem')).toHaveCount(3)
+  await expect(owing.getByRole('listitem')).toHaveCount(4)
   await expect(owing).not.toContainText('Nando')
 })
 

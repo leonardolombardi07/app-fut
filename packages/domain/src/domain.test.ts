@@ -25,6 +25,7 @@ import {
   placeOf,
   reliabilityOf,
   rosterOf,
+  ruleForStanding,
   scoreOf,
   summarize,
   tallyPoll,
@@ -306,6 +307,15 @@ describe('entry policy', () => {
     })
     expect(evaluateEntry(policy, { ...profile, games: 12 })).toEqual({ allowed: true })
     expect(evaluateEntry({ kind: 'open' }, { ...profile, phone: false })).toEqual({ allowed: true })
+  })
+
+  it('binds members only to the debt rule, and admins to nothing', () => {
+    expect(ruleForStanding(policy, 'guest')).toBe(policy)
+    expect(ruleForStanding(policy, 'outsider')).toBe(policy)
+    expect(ruleForStanding(policy, 'member')).toEqual({ kind: 'open' })
+    const withDebt: EntryRule = { kind: 'all', rules: [policy, { kind: 'noDebt' }] }
+    expect(ruleForStanding(withDebt, 'member')).toEqual({ kind: 'noDebt' })
+    expect(ruleForStanding(withDebt, 'admin')).toEqual({ kind: 'open' })
   })
 
   it('does not punish players with no reliability history', () => {

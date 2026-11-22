@@ -25,6 +25,7 @@ import {
   usePlayers,
   useRoster,
   useSession,
+  useSessions,
   useVenues,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -100,10 +101,29 @@ function InviteScreen() {
       />
     )
   }
-  if (invite.sessionId === undefined) {
-    return <Closed title={intl.formatMessage({ id: 'invite.missing.title' })} />
+  return invite.sessionId === undefined ? (
+    <GroupInvite invite={invite} />
+  ) : (
+    <OpenInvite invite={invite} sessionId={invite.sessionId} />
+  )
+}
+
+/** A standing link to the group: it leads to the group's next game. */
+function GroupInvite({ invite }: { invite: Invite }) {
+  const intl = useIntl()
+  const sessions = useSessions(invite.groupId)
+  const next = sessions
+    .filter((session) => session.status === 'scheduled' && session.startsAt > now())
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
+  if (!next) {
+    return (
+      <Closed
+        title={intl.formatMessage({ id: 'invite.noSession.title' })}
+        description={intl.formatMessage({ id: 'invite.noSession.description' })}
+      />
+    )
   }
-  return <OpenInvite invite={invite} sessionId={invite.sessionId} />
+  return <OpenInvite invite={invite} sessionId={next.id} />
 }
 
 function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session['id'] }) {
@@ -135,7 +155,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
       setShowError(true)
       return
     }
-    const playerId = joinByInvite({ inviteId: invite.id, name, goalkeeper, answer })
+    const playerId = joinByInvite({ inviteId: invite.id, name, goalkeeper, answer, sessionId })
     if (invite.requires !== 'nothing') claimProfile({ playerId })
     rememberGuest(playerId)
   }
