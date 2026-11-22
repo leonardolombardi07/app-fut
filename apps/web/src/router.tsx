@@ -1,10 +1,13 @@
 import { createRouter } from '@tanstack/react-router'
+import { RouteError, RouteNotFound } from '@/lib/route-states'
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
+    defaultErrorComponent: RouteError,
+    defaultNotFoundComponent: RouteNotFound,
   })
 }
 

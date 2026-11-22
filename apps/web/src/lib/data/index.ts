@@ -3,6 +3,7 @@
  * commands to write. The collections and the API client are not exported.
  */
 export * from './commands'
+export { setCurrentGroup } from './current-group'
 export { DataGate } from './data-gate'
 export { FailureNotice } from './failure-notice'
 export * from './errors'

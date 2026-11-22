@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GroupId, Instant, PlayerId, VouchId } from './ids'
+import { GroupId, Instant, OverrideId, PlayerId, SessionId, VouchId } from './ids'
 
 /*
  * "Verified" is not one badge but a set of signals that admins compose into
@@ -113,3 +113,20 @@ export function ruleForStanding(
     ? { kind: 'noDebt' }
     : { kind: 'open' }
 }
+
+/**
+ * An admin let someone in although the entry policy said no. Overrides are
+ * always possible and always logged: this record is appended, never edited.
+ */
+export const PolicyOverride = z.object({
+  id: OverrideId,
+  groupId: GroupId,
+  sessionId: SessionId,
+  playerId: PlayerId,
+  /** The admin who decided. */
+  by: PlayerId,
+  at: Instant,
+  /** What the policy asked for and the person did not meet, as plain rule kinds. */
+  unmet: z.array(z.string()),
+})
+export type PolicyOverride = z.infer<typeof PolicyOverride>

@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 export function NotFound() {
   const intl = useIntl()
   return (
-    <main className="pb-nav px-4 pt-10">
+    <main className="pb-nav px-4 pt-10 md:pb-10">
       <EmptyState
         title={intl.formatMessage({ id: 'common.notFound.title' })}
         description={intl.formatMessage({ id: 'common.notFound.description' })}

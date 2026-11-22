@@ -34,7 +34,7 @@ import { Match, MatchEvent } from './match'
 import { Centavos } from './money'
 import { Player, Position } from './player'
 import { Attendance, Kit, Session, SessionTeam } from './session'
-import { EntryRule, Vouch } from './trust'
+import { EntryRule, PolicyOverride, Vouch } from './trust'
 
 /*
  * The API contract: what can be read and what can be asked for. It is the
@@ -69,6 +69,7 @@ export const resources = {
   vouches: Vouch,
   openCalls: OpenCall,
   peerRatings: PeerRating,
+  overrides: PolicyOverride,
 } as const
 
 export type ResourceName = keyof typeof resources
@@ -230,7 +231,7 @@ export const commands = {
       playerId: PlayerId,
       answer: z.enum(['in', 'out']),
     }),
-    touches: ['attendances'],
+    touches: ['attendances', 'overrides'],
     /* A guest who joined by link answers from that link, with no account. */
     anonymous: true,
   }),

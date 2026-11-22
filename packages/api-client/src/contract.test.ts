@@ -474,3 +474,47 @@ describe('sessions', () => {
     expect(call?.status).toBe('open')
   })
 })
+
+describe('management', () => {
+  it('edits and cancels only scheduled sessions', async () => {
+    await api.command('updateSession', { sessionId: seedIds.nextSession, capacity: 12 })
+    const session = (await api.list('sessions')).find((row) => row.id === seedIds.nextSession)
+    expect(session?.capacity).toBe(12)
+    expect(
+      await refusal(api.command('updateSession', { sessionId: seedIds.lastSession, capacity: 12 })),
+    ).toBe('conflict')
+    await api.command('cancelSession', { sessionId: seedIds.nextSession })
+    expect(await refusal(api.command('cancelSession', { sessionId: seedIds.nextSession }))).toBe(
+      'conflict',
+    )
+  })
+
+  it('logs an override when an admin confirms someone the policy refuses, and only then', async () => {
+    const answer = {
+      attendanceId: 'attendance-o',
+      sessionId: seedIds.nextSession,
+      answer: 'in' as const,
+    }
+    /* Vini owes a drop-in: refused on his own, allowed through the admin. */
+    await as(leo).command('answerSession', { ...answer, playerId: vini })
+    /* Pedro meets the policy: confirming him is not an override. */
+    await as(leo).command('answerSession', {
+      ...answer,
+      attendanceId: 'attendance-p',
+      playerId: pedro,
+    })
+    const overrides = await api.list('overrides')
+    expect(overrides).toHaveLength(1)
+    expect(overrides[0]).toMatchObject({ playerId: vini, by: leo, unmet: ['noDebt'] })
+  })
+
+  it('removing a member keeps the player and their history', async () => {
+    const before = (await api.list('matchEvents')).length
+    await api.command('removeMember', { membershipId: 'membership-quinta-igor' })
+    expect((await api.list('players')).some((row) => row.id === 'player-igor')).toBe(true)
+    expect((await api.list('memberships')).some((row) => row.id === 'membership-quinta-igor')).toBe(
+      false,
+    )
+    expect((await api.list('matchEvents')).length).toBe(before)
+  })
+})

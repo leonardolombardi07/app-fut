@@ -170,3 +170,10 @@ export function usePeerRatings(groupId: GroupId) {
     q.from({ row: collections().peerRatings }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
+
+/** The log of people an admin let in although the entry policy said no. */
+export function useOverrides(groupId: GroupId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().overrides }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+}

@@ -25,6 +25,7 @@ import {
 import { useFormat } from '@/lib/format'
 import { NotFound } from '../../-shared/not-found'
 import { Screen, Section } from '../../-shared/screen'
+import { MemberEditor } from './-index/member-editor'
 import { dot } from '@/lib/punctuation'
 
 export const Route = createFileRoute('/app/jogador/$playerId/')({
@@ -260,6 +261,10 @@ function Profile({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId }
             </IconButton>
           </div>
         </Card>
+      ) : null}
+
+      {isAdmin && membership && !isSelf ? (
+        <MemberEditor membership={membership} player={player} />
       ) : null}
 
       {trust ? (

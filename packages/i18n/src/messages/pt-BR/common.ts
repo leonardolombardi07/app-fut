@@ -14,6 +14,8 @@ export const common = {
   'failure.network': 'Sem conexão. Nada foi salvo; tente de novo.',
   'failure.unknown': 'Não deu certo. Tente de novo.',
   'failure.dismiss': 'Fechar aviso',
+  'route.error.title': 'Algo quebrou aqui',
+  'route.error.description': 'Não foi você. Tente de novo; se continuar, volte para o início.',
   'common.back': 'Voltar',
   'common.close': 'Fechar',
   'common.seeAll': 'Ver tudo',

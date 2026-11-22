@@ -1,4 +1,4 @@
-import { type CommandOptions } from '@repo/api-client'
+import { ApiRequestError, type CommandOptions } from '@repo/api-client'
 import {
   AttendanceId,
   CompetitionId,
@@ -16,6 +16,7 @@ import {
   VouchId,
   commands,
   lastUndoable,
+  resourceNames,
   type Billing,
   type CardEvent,
   type CommandInput,
@@ -63,8 +64,13 @@ async function send<Name extends CommandName>(
     return true
   } catch (error) {
     reportFailure(error)
-    /* Whatever was shown optimistically is replaced by what the API really has. */
-    await refresh(commands[name].touches).catch(() => undefined)
+    /*
+     * Replace whatever is on screen with what the API really has. A conflict or
+     * a missing row means this client's picture is stale, so everything reloads.
+     */
+    const stale =
+      error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
+    await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
     return false
   }
 }

@@ -64,8 +64,8 @@ Ticked at each green commit on branch `depth`. This is the resume state for an u
 - [x] 3. Typed client in `@repo/api-client` plus a generated OpenAPI document
 - [x] 4. Web data layer on the client: API-backed collections, optimistic session-day events, one loading gate
 - [x] 5. Playwright on its own server, against the production build
-- [ ] 6. Loading, error and not-found states; tablet and desktop shell
-- [ ] 7. Members, sessions and groups: add, edit, remove, cancel, group switcher, logged policy override, profile merge
+- [x] 6. Loading, error and not-found states; tablet and desktop shell (side rail from tablet width; screens keep one column)
+- [x] 7. Members, sessions and groups: add, edit, remove, edit and cancel a game, group switcher, logged policy override (profile merge NOT built: it needs a design decision, see gaps)
 - [ ] 8. Board: cards, assists, match clock with horn, scoreboard mode; goal claims with peer confirmation
 - [ ] 9. Payments: monthly charges, court split
 - [ ] 10. Championships: knockout; venue page
@@ -101,7 +101,7 @@ Choices made without you during the skeleton build. Each is cheap to change now.
 - **Data path.** The skeleton first read browser-storage collections directly; it now goes through the typed API client to a mock server, as architecture.md section 10 describes.
 - **The mock lets a player confirm their own Pix payment**, standing in for the provider's webhook. A cash payment still needs an admin.
 - **A link-in guest acts with no account**: the invite link is their only credential, so the API accepts their answer without an actor as long as the profile is unclaimed.
-- **An admin answering for someone is the policy override.** It is not logged yet.
+- **An admin answering for someone is the policy override.** It is logged as an appended record and listed in the group settings.
 - **Waitlist is derived, not stored.** An answer is only "in" or "out" with a time; confirmed and waitlisted come from the order of answers and the capacity. Dropping out and coming back sends you to the end of the line.
 - **Match events carry a sequence number** (`seq`) besides the timestamp. Found by a test: two goals in the same millisecond made "undo" cancel the wrong one.
 - **Naming a scorer after the fact** voids the score-only goal and appends a goal with the scorer in the same position, because the log is append-only.

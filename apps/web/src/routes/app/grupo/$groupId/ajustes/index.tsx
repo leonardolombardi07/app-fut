@@ -17,6 +17,7 @@ import {
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Screen, Section } from '../../../-shared/screen'
+import { OverridesLog } from './-index/overrides-log'
 
 export const Route = createFileRoute('/app/grupo/$groupId/ajustes/')({
   component: SettingsScreen,
@@ -209,6 +210,8 @@ function SettingsScreen() {
           </Button>
         ) : null}
       </Section>
+
+      {editable ? <OverridesLog groupId={groupId} /> : null}
     </Screen>
   )
 }

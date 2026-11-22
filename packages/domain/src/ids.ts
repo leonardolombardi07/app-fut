@@ -50,6 +50,9 @@ export type PollId = z.infer<typeof PollId>
 export const VouchId = z.string().min(1).brand<'VouchId'>()
 export type VouchId = z.infer<typeof VouchId>
 
+export const OverrideId = z.string().min(1).brand<'OverrideId'>()
+export type OverrideId = z.infer<typeof OverrideId>
+
 export const OpenCallId = z.string().min(1).brand<'OpenCallId'>()
 export type OpenCallId = z.infer<typeof OpenCallId>
 

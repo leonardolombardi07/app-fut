@@ -1,0 +1,128 @@
+import {
+  displayName,
+  type Billing,
+  type MemberRole,
+  type Membership,
+  type Player,
+  type Position,
+} from '@repo/domain'
+import { useNavigate } from '@tanstack/react-router'
+import { useId, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Segmented } from '@/components/ui/segmented'
+import { Sheet } from '@/components/ui/sheet'
+import { removeMember, updateMember } from '@/lib/data'
+
+const roles: readonly MemberRole[] = ['admin', 'member', 'guest']
+const billings: readonly Billing[] = ['monthly', 'dropIn', 'hired']
+const positions: readonly Position[] = ['goalkeeper', 'defender', 'midfielder', 'forward']
+
+/**
+ * What an organizer can change about a member: role, how they pay, position,
+ * or end the membership. The player and their history are never deleted.
+ */
+export function MemberEditor({ membership, player }: { membership: Membership; player: Player }) {
+  const intl = useIntl()
+  const navigate = useNavigate()
+  const positionId = useId()
+  const [confirming, setConfirming] = useState(false)
+  const name = displayName(player)
+
+  return (
+    <Card className="flex flex-col gap-4" data-testid="member-editor">
+      <p className="font-semibold">
+        <FormattedMessage id="member.edit.title" />
+      </p>
+      <Segmented
+        label={intl.formatMessage({ id: 'member.edit.role' })}
+        value={membership.role}
+        onValueChange={(role) => {
+          void updateMember({ membershipId: membership.id, role })
+        }}
+        options={roles.map((role) => ({
+          value: role,
+          label: intl.formatMessage({ id: `member.role.${role}` }),
+        }))}
+      />
+      <Segmented
+        label={intl.formatMessage({ id: 'member.edit.billing' })}
+        value={membership.billing}
+        onValueChange={(billing) => {
+          void updateMember({ membershipId: membership.id, billing })
+        }}
+        options={billings.map((billing) => ({
+          value: billing,
+          label: intl.formatMessage({ id: `member.billing.${billing}` }),
+        }))}
+      />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={positionId} className="text-sm font-semibold">
+          <FormattedMessage id="member.edit.position" />
+        </label>
+        <select
+          id={positionId}
+          className="min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-text"
+          value={player.position}
+          data-testid="member-position"
+          onChange={(event) => {
+            const position = positions.find((value) => value === event.target.value)
+            if (position) void updateMember({ membershipId: membership.id, position })
+          }}
+        >
+          {positions.map((position) => (
+            <option key={position} value={position}>
+              {intl.formatMessage({ id: `position.${position}` })}
+            </option>
+          ))}
+        </select>
+      </div>
+      <Button
+        variant="danger"
+        data-testid="member-remove"
+        onClick={() => {
+          setConfirming(true)
+        }}
+      >
+        <FormattedMessage id="member.remove" />
+      </Button>
+
+      {/* Ending a membership is not undone with one tap, so it asks first. */}
+      <Sheet
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={intl.formatMessage({ id: 'member.remove.title' }, { name })}
+        description={intl.formatMessage({ id: 'member.remove.description' })}
+      >
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="danger"
+            fullWidth
+            data-testid="member-remove-confirm"
+            onClick={() => {
+              void removeMember({ membershipId: membership.id }).then((removed) => {
+                setConfirming(false)
+                if (!removed) return
+                void navigate({
+                  to: '/app/grupo/$groupId/elenco',
+                  params: { groupId: membership.groupId },
+                })
+              })
+            }}
+          >
+            <FormattedMessage id="member.remove.confirm" />
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setConfirming(false)
+            }}
+          >
+            <FormattedMessage id="member.remove.keep" />
+          </Button>
+        </div>
+      </Sheet>
+    </Card>
+  )
+}

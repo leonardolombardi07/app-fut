@@ -3,6 +3,7 @@ import {
   Instant,
   LedgerEntryId,
   MatchId,
+  OverrideId,
   balances,
   can,
   commands,
@@ -350,13 +351,24 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .find((row) => row.sessionId === session.id && row.playerId === input.playerId)
     if (existing?.answer === input.answer) return
 
-    /* An admin answering for someone is the override; everyone else meets the policy. */
-    if (input.answer === 'in' && actsForSelf) {
+    if (input.answer === 'in' && (actsForSelf || manages)) {
       const decision = evaluateEntry(
         ruleForStanding(group.entryPolicy, standing),
         trustProfile(ctx, group.id, input.playerId),
       )
-      if (!decision.allowed) refuse('forbidden', 'The group entry policy is not met')
+      if (!decision.allowed) {
+        if (actsForSelf) refuse('forbidden', 'The group entry policy is not met')
+        /* An admin answering for someone is the override: allowed, and logged. */
+        ctx.db.put('overrides', {
+          id: OverrideId.parse(ctx.newId()),
+          groupId: group.id,
+          sessionId: session.id,
+          playerId: input.playerId,
+          by: signedIn(ctx),
+          at: ctx.now,
+          unmet: decision.unmet.map((rule) => rule.kind),
+        })
+      }
     }
 
     ctx.db.put('attendances', {

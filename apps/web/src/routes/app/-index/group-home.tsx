@@ -22,6 +22,7 @@ import { useFormat } from '@/lib/format'
 import { PlayerRow } from '../-shared/player-row'
 import { Screen, Section } from '../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../-shared/session-panel'
+import { GroupSwitcher } from './group-switcher'
 import { RecapCard } from './recap-card'
 import { ScheduleSheet } from './schedule-sheet'
 
@@ -125,6 +126,7 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
         { id: 'home.greeting' },
         { name: viewer ? displayName(viewer) : '' },
       )}
+      actions={<GroupSwitcher viewerId={viewerId} currentId={groupId} />}
     >
       <Section title={intl.formatMessage({ id: 'home.next' })}>
         {next ? (

@@ -26,8 +26,10 @@ function Shell() {
   const immersive = pathname.endsWith('/quadra')
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-md bg-surface">
-      <Outlet />
+    <div className="mx-auto min-h-dvh w-full max-w-md bg-surface md:flex md:max-w-4xl">
+      <div className="min-w-0 flex-1 md:max-w-2xl">
+        <Outlet />
+      </div>
       {immersive ? null : <BottomNav groupId={groupId} />}
     </div>
   )

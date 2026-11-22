@@ -23,6 +23,7 @@ import {
   type TrustProfile,
 } from '@repo/domain'
 import { useMemo } from 'react'
+import { usePickedGroupId } from './current-group'
 import {
   useAttendances,
   useAttendancesOfSessions,
@@ -112,17 +113,23 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
   }, [teams, matches, events, sessions, memberships, peerRatings, attendances, ledger])
 }
 
-/** The group the app opens on: where the viewer is admin, else their first group. */
+/**
+ * The group the app shows: the one picked in this browser when the viewer is
+ * still in it; otherwise where they are admin, else their oldest group.
+ */
 export function useHomeGroupId(playerId: PlayerId): GroupId | undefined {
   const memberships = useMembershipsOf(playerId)
+  const picked = usePickedGroupId()
   return useMemo(() => {
+    const chosen = memberships.find((membership) => membership.groupId === picked)
+    if (chosen) return chosen.groupId
     const sorted = [...memberships].sort(
       (a, b) =>
         Number(b.role === 'admin') - Number(a.role === 'admin') ||
         a.joinedAt.localeCompare(b.joinedAt),
     )
     return sorted[0]?.groupId
-  }, [memberships])
+  }, [memberships, picked])
 }
 
 /** The viewer's standing in a group, and a `can` bound to it. */

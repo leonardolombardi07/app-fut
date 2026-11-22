@@ -174,6 +174,15 @@ function createAll() {
         getKey: (row) => peerRatingKey(row),
       }),
     ),
+    overrides: createCollection(
+      queryCollectionOptions({
+        id: 'overrides',
+        queryKey: ['overrides'],
+        queryFn: () => load('overrides'),
+        queryClient,
+        getKey: (row) => row.id,
+      }),
+    ),
   } satisfies Record<ResourceName, unknown>
 }
 

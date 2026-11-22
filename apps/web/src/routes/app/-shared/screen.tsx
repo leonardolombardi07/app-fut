@@ -45,7 +45,9 @@ export function Screen({ title, kicker, back, actions, children, className }: Sc
         </div>
         {actions}
       </header>
-      <main className={cn('pb-nav flex flex-col gap-4 px-4 pt-4', className)}>{children}</main>
+      <main className={cn('pb-nav flex flex-col gap-4 px-4 pt-4 md:px-8 md:pb-10', className)}>
+        {children}
+      </main>
     </>
   )
 }

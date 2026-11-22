@@ -32,6 +32,7 @@ import { NotFound } from '../../-shared/not-found'
 import { PlayerRow } from '../../-shared/player-row'
 import { Screen, Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
+import { SessionEditor, Unanswered } from './-index/session-admin'
 
 export const Route = createFileRoute('/app/jogo/$sessionId/')({
   component: SessionScreen,
@@ -285,6 +286,7 @@ function SessionDetail({
               <FormattedMessage id="session.manage.call" />
             </Link>
           </div>
+          {session.status === 'scheduled' ? <SessionEditor session={session} /> : null}
           {sessionInvite ? (
             <Link
               to="/i/$inviteId"
@@ -295,6 +297,10 @@ function SessionDetail({
             </Link>
           ) : null}
         </Section>
+      ) : null}
+
+      {can('session.manage') && session.status === 'scheduled' ? (
+        <Unanswered session={session} roster={roster} memberships={memberships} players={players} />
       ) : null}
 
       {empty ? (

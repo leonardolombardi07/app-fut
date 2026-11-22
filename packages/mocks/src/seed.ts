@@ -11,6 +11,7 @@ import {
   OpenCall,
   PeerRating,
   Player,
+  PolicyOverride,
   Poll,
   Session,
   SessionTeam,
@@ -46,6 +47,7 @@ export const Seed = z.object({
   vouches: z.array(Vouch),
   openCalls: z.array(OpenCall),
   peerRatings: z.array(PeerRating),
+  overrides: z.array(PolicyOverride),
 })
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>
@@ -829,6 +831,7 @@ export function createSeed(now: Date): Seed {
     vouches,
     openCalls,
     peerRatings,
+    overrides: [],
   } satisfies SeedInput)
 }
 

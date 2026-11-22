@@ -16,7 +16,11 @@ export default defineConfig({
   expect: {
     toHaveScreenshot: { animations: 'disabled' },
   },
-  projects: [{ name: 'chromium', use: { ...devices['Pixel 7'] } }],
+  projects: [
+    { name: 'chromium', use: { ...devices['Pixel 7'] } },
+    /* The same screens at desktop width, where the side rail replaces the bottom bar. */
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] }, testMatch: /screens\.spec\.ts/ },
+  ],
   webServer: {
     /* The production build, with the component catalog switched on for the visual tests. */
     command: 'pnpm build && pnpm start',

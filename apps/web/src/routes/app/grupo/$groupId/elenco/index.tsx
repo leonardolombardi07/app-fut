@@ -3,7 +3,7 @@ import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TextField } from '@/components/ui/field'
 import {
@@ -17,6 +17,7 @@ import {
 import { useFormat } from '@/lib/format'
 import { PlayerRow } from '../../../-shared/player-row'
 import { Screen, Section } from '../../../-shared/screen'
+import { AddPersonSheet } from './-index/add-person-sheet'
 import { dot } from '@/lib/punctuation'
 
 export const Route = createFileRoute('/app/grupo/$groupId/elenco/')({
@@ -51,6 +52,7 @@ function RosterScreen() {
   const insights = useGroupInsights(groupId)
   const { can } = useStanding(groupId, viewer.playerId)
   const [search, setSearch] = useState('')
+  const [adding, setAdding] = useState(false)
 
   const sections = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -86,6 +88,18 @@ function RosterScreen() {
           <FormattedMessage id="roster.import" />
         </Link>
       ) : null}
+      {can('roster.edit') ? (
+        <Button
+          variant="secondary"
+          data-testid="roster-add"
+          onClick={() => {
+            setAdding(true)
+          }}
+        >
+          <FormattedMessage id="roster.add" />
+        </Button>
+      ) : null}
+      <AddPersonSheet groupId={groupId} open={adding} onOpenChange={setAdding} />
       <TextField
         label={intl.formatMessage({ id: 'roster.search' })}
         placeholder={intl.formatMessage({ id: 'roster.searchPlaceholder' })}
