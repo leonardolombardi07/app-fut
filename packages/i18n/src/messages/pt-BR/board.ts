@@ -144,6 +144,7 @@ export const board = {
   'ballot.save': 'Enviar ranking',
   'ballot.withdraw': 'Retirar meu ranking',
   'ballot.clear': 'Limpar',
+  'ballot.cleared': 'Ranking limpo',
   'ballot.cancel': 'Cancelar',
   'recap.poll.hint': 'Um voto por pessoa. Dá para mudar até fechar.',
   'recap.poll.votes': '{count, plural, one {# voto} other {# votos}}',

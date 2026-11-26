@@ -203,7 +203,11 @@ function Row({ standing, player }: { standing: BestStanding; player: Player | un
         first && 'bg-linear-to-r from-award-edge via-award-shine to-award-edge text-on-award',
       )}
     >
-      <Place place={standing.place} {...(first ? { className: 'text-on-award' } : {})} />
+      <Place
+        place={standing.place}
+        tone="stage"
+        {...(first ? { className: 'text-on-award' } : {})}
+      />
       <Avatar initials={initials(name)} />
       <span className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</span>
       <span

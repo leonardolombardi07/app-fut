@@ -20,14 +20,26 @@ import { needlesOf, normalize } from '@/lib/search'
 import { DragGhost } from '../../../../-shared/drag/drag-ghost'
 import { useDrag, type Point } from '../../../../-shared/drag/use-drag'
 
-const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
+const medals = {
+  base: ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'],
+  stage: ['text-stage-medal-gold', 'text-stage-medal-silver', 'text-stage-medal-bronze'],
+} as const
 
 /** Where a dragged player lands: a place in the ranking, or off it. */
 type Drop = { to: number } | { to: 'off' }
 
 /** The place, as a trophy for the podium and a number below it. */
-export function Place({ place, className }: { place: number; className?: string }) {
-  const medal = medals[place - 1]
+export function Place({
+  place,
+  tone = 'base',
+  className,
+}: {
+  place: number
+  /** `stage` on the celebration register's always-dark surface. */
+  tone?: keyof typeof medals
+  className?: string
+}) {
+  const medal = medals[tone][place - 1]
   return (
     <span
       className={cn(
@@ -179,9 +191,25 @@ function Builder({
       </p>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-6">
         <section aria-labelledby="ballot-mine" className="flex min-w-0 flex-col gap-2">
-          <h3 id="ballot-mine" className="text-sm font-semibold text-text-muted uppercase">
-            <FormattedMessage id="ballot.mine" />
-          </h3>
+          <div className="flex min-h-6 items-center justify-between gap-2">
+            <h3 id="ballot-mine" className="text-sm font-semibold text-text-muted uppercase">
+              <FormattedMessage id="ballot.mine" />
+            </h3>
+            {ranking.length > 0 ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-2"
+                data-testid="ballot-clear"
+                onClick={() => {
+                  setRanking([])
+                  setAnnouncement(intl.formatMessage({ id: 'ballot.cleared' }))
+                }}
+              >
+                <FormattedMessage id="ballot.clear" />
+              </Button>
+            ) : null}
+          </div>
           <ol className="flex flex-col gap-2" data-testid="ballot-ranking">
             {ranking.map((playerId, index) => {
               const name = nameOf(playerId)
@@ -195,14 +223,15 @@ function Builder({
                     drag.press(event, playerId)
                   }}
                   className={cn(
-                    'flex min-h-14 touch-pan-y items-center gap-2 rounded-xl border bg-surface px-2 select-none',
+                    'flex min-h-14 touch-pan-y items-center gap-1 rounded-xl border bg-surface pl-1 select-none sm:gap-2 sm:px-2',
                     'cursor-grab active:cursor-grabbing',
                     aimed ? 'border-action ring-2 ring-action' : 'border-border',
                     dragged === playerId && 'opacity-40',
                   )}
                 >
                   <Place place={index + 1} />
-                  <Avatar initials={initials(name)} size="sm" />
+                  {/* On a phone the name needs the room more than the initials do. */}
+                  <Avatar initials={initials(name)} size="sm" className="max-sm:hidden" />
                   <span className="min-w-0 flex-1 truncate font-semibold">{name}</span>
                   <span data-no-drag className="flex shrink-0 items-center">
                     <IconButton
@@ -338,22 +367,13 @@ function Builder({
         </section>
       </div>
 
-      <div className="pb-safe sticky bottom-0 -mx-5 flex flex-col-reverse gap-2 border-t border-border bg-surface px-5 py-3 md:static md:mx-0 md:flex-row md:justify-end md:border-0 md:px-0 md:pb-0">
-        <Button variant="secondary" onClick={onDone}>
+      <div className="pb-safe sticky bottom-0 -mx-5 flex gap-2 border-t border-border bg-surface px-5 py-3 md:static md:mx-0 md:justify-end md:border-0 md:px-0 md:pb-0">
+        <Button variant="secondary" className="max-md:px-4" onClick={onDone}>
           <FormattedMessage id="ballot.cancel" />
         </Button>
-        {ranking.length > 0 ? (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setRanking([])
-            }}
-          >
-            <FormattedMessage id="ballot.clear" />
-          </Button>
-        ) : null}
         <Button
           data-testid="ballot-save"
+          className="max-md:flex-1 max-md:px-4"
           disabled={sending || unchanged}
           onClick={() => {
             void save()

@@ -52,6 +52,9 @@
   --color-award-edge: var(--token-award-edge);
   --color-award-shine: var(--token-award-shine);
   --color-on-award: var(--token-on-award);
+  --color-stage-medal-gold: var(--token-stage-medal-gold);
+  --color-stage-medal-silver: var(--token-stage-medal-silver);
+  --color-stage-medal-bronze: var(--token-stage-medal-bronze);
   --color-band-high: var(--token-band-high);
   --color-band-middle: var(--token-band-middle);
   --color-band-low: var(--token-band-low);
