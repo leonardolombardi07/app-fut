@@ -206,10 +206,13 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
     )
     if (members.length === 0) return undefined
     const identity = challenger?.team ?? outgoing
+    /* Colours go with the kit: a team in the stayer's bib takes the one leaving, and its colours. */
+    const dress = identity.kit === staying.kit ? outgoing : identity
     const incoming: TeamSheet = {
       id: identity.id,
       name: identity.name,
-      kit: identity.kit === staying.kit ? outgoing.kit : identity.kit,
+      kit: dress.kit,
+      ...(dress.colours === undefined ? {} : { colours: dress.colours }),
       lineup: lineupFor(
         members,
         identity.lineup.slots.length,
