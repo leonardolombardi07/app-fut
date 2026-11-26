@@ -119,20 +119,28 @@ function partSums(ballots: readonly RankedBallot[]): Sums {
 /* Scores are sums of fractions; equal ones may differ in the last bits. */
 const level = 1e-9
 
+/** `a - b`, or 0 when they are level within rounding. */
+function apart(a: number, b: number): number {
+  return Math.abs(a - b) < level ? 0 : a - b
+}
+
 function rank(sums: Sums): BestStanding[] {
   const rows = [...sums]
     .map(([playerId, sum]) => ({ playerId, score: sum.score * 100, firsts: sum.firsts }))
     .filter((row) => row.score > 0)
     .sort(
-      (a, b) => b.score - a.score || b.firsts - a.firsts || a.playerId.localeCompare(b.playerId),
+      (a, b) =>
+        apart(b.score, a.score) ||
+        apart(b.firsts, a.firsts) ||
+        a.playerId.localeCompare(b.playerId),
     )
   const standings: BestStanding[] = []
   rows.forEach((row, index) => {
     const before = standings[index - 1]
     const shared =
       before !== undefined &&
-      Math.abs(before.score - row.score) < level &&
-      Math.abs(before.firsts - row.firsts) < level
+      apart(before.score, row.score) === 0 &&
+      apart(before.firsts, row.firsts) === 0
     standings.push({ ...row, place: shared ? before.place : index + 1 })
   })
   return standings

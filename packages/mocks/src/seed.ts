@@ -1103,7 +1103,8 @@ export function createSeed(now: Date): Seed {
 
   /*
    * Ranked ballots: the organizer's and the players', some naming only the
-   * best, some a top three or more.
+   * best, some a top three or more. Voters and the ranked were all there,
+   * as `submitBallot` requires.
    */
   type SeedBallot = readonly [voter: string, ranking: readonly string[]]
   function ballotsOf(week: number, ballots: readonly SeedBallot[]) {
@@ -1123,9 +1124,9 @@ export function createSeed(now: Date): Seed {
     status: 'open',
     ballots: ballotsOf(1, [
       ['leo', ['gabriel', 'pedro', 'marcos']],
-      ['pedro', ['gabriel', 'rafa', 'caio']],
-      ['rafa', ['gabriel', 'pedro']],
-      ['caio', ['marcos', 'gabriel', 'pedro', 'rafa']],
+      ['pedro', ['gabriel', 'edu', 'caio']],
+      ['marcos', ['gabriel', 'pedro']],
+      ['caio', ['marcos', 'gabriel', 'pedro', 'edu']],
       ['bruno', ['gabriel']],
       ['lucas', ['pedro', 'gabriel', 'marcos']],
     ]),
@@ -1146,15 +1147,15 @@ export function createSeed(now: Date): Seed {
       3,
       [
         ['leo', ['rafa']],
-        ['bruno', ['gabriel', 'rafa']],
-        ['lucas', ['rafa', 'gabriel', 'pedro']],
+        ['bruno', ['diego', 'rafa']],
+        ['lucas', ['rafa', 'diego', 'pedro']],
       ],
     ],
     [
       4,
       [
         ['bruno', ['pedro']],
-        ['lucas', ['caio']],
+        ['lucas', ['diego']],
       ],
     ],
     [

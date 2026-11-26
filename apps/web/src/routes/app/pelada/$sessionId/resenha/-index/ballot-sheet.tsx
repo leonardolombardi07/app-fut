@@ -156,6 +156,23 @@ function Builder({
     )
   }
 
+  /*
+   * An arrow disables at the end of the list, which would drop the focus of
+   * whoever moved by keyboard: keep it on the row, or on the list once the
+   * row has left it.
+   */
+  function keepFocus(playerId: PlayerId, wanted: 'up' | 'down' | 'remove') {
+    window.requestAnimationFrame(() => {
+      const row = document.querySelector(`[data-testid="ballot-ranked-${playerId}"]`)
+      const target =
+        row?.querySelector<HTMLButtonElement>(`[data-move="${wanted}"]:not(:disabled)`) ??
+        row?.querySelector<HTMLButtonElement>('[data-move]:not(:disabled)') ??
+        document.querySelector<HTMLElement>('[data-testid="ballot-ranking"] [data-move]') ??
+        document.querySelector<HTMLElement>('[data-testid="ballot-search"]')
+      target?.focus()
+    })
+  }
+
   function locate(_playerId: PlayerId, point: Point): Drop | undefined {
     const under = document.elementFromPoint(point.x, point.y)
     const slot = under?.closest<HTMLElement>('[data-rank-slot]')?.dataset.rankSlot
@@ -237,8 +254,10 @@ function Builder({
                     <IconButton
                       label={intl.formatMessage({ id: 'ballot.up' }, { name })}
                       disabled={index === 0}
+                      data-move="up"
                       onClick={() => {
                         move(playerId, index - 1)
+                        keepFocus(playerId, 'up')
                       }}
                     >
                       <ArrowUp aria-hidden="true" className="size-5" />
@@ -246,16 +265,20 @@ function Builder({
                     <IconButton
                       label={intl.formatMessage({ id: 'ballot.down' }, { name })}
                       disabled={index === ranking.length - 1}
+                      data-move="down"
                       onClick={() => {
                         move(playerId, index + 1)
+                        keepFocus(playerId, 'down')
                       }}
                     >
                       <ArrowDown aria-hidden="true" className="size-5" />
                     </IconButton>
                     <IconButton
                       label={intl.formatMessage({ id: 'ballot.remove' }, { name })}
+                      data-move="remove"
                       onClick={() => {
                         move(playerId, null)
+                        keepFocus(playerId, 'remove')
                       }}
                     >
                       <X aria-hidden="true" className="size-5" />
@@ -367,7 +390,7 @@ function Builder({
         </section>
       </div>
 
-      <div className="pb-safe sticky bottom-0 -mx-5 flex gap-2 border-t border-border bg-surface px-5 py-3 md:static md:mx-0 md:justify-end md:border-0 md:px-0 md:pb-0">
+      <div className="pb-safe sticky -bottom-safe -mx-5 flex gap-2 border-t border-border bg-surface px-5 py-3 md:static md:mx-0 md:justify-end md:border-0 md:px-0 md:pb-0">
         <Button variant="secondary" className="max-md:px-4" onClick={onDone}>
           <FormattedMessage id="ballot.cancel" />
         </Button>
