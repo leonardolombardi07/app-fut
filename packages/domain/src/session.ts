@@ -113,13 +113,32 @@ export const TeamColour = z
   .brand<'TeamColour'>()
 export type TeamColour = z.infer<typeof TeamColour>
 
+/** How many colours a team may wear: primary, secondary and tertiary. */
+export const maxTeamColours = 3
+
+/**
+ * A team's colours in order: the first is its primary, then secondary and
+ * tertiary. Never empty: no colours of its own is the field left out.
+ */
+export const TeamColours = z.array(TeamColour).min(1).max(maxTeamColours)
+export type TeamColours = z.infer<typeof TeamColours>
+
+/** Whether two teams' colours are the same, absent being the kit's own. */
+export function sameColours(
+  a: readonly TeamColour[] | undefined,
+  b: readonly TeamColour[] | undefined,
+): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return a.length === b.length && a.every((colour, index) => colour === b[index])
+}
+
 /** A team as put on a pitch: who it is and how it lines up. */
 export const TeamSheet = z.object({
   id: TeamId,
   name: z.string().trim().min(1).max(24),
   kit: Kit,
   /** Absent: the kit's own colour. */
-  colour: TeamColour.optional(),
+  colours: TeamColours.optional(),
   lineup: Lineup,
 })
 export type TeamSheet = z.infer<typeof TeamSheet>
@@ -154,7 +173,7 @@ export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean
     a.id === b.id &&
     a.name === b.name &&
     a.kit === b.kit &&
-    a.colour === b.colour &&
+    sameColours(a.colours, b.colours) &&
     a.order === b.order &&
     sameList(a.cardOrder, b.cardOrder) &&
     sameList(a.lineup.formation, b.lineup.formation) &&

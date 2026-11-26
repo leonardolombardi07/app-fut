@@ -185,12 +185,12 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
                   <span className="w-20 shrink-0 text-text-muted">
                     <FormattedMessage id="match.title" values={{ number }} />
                   </span>
-                  <KitBadge kit={home.kit} colour={home.colour} name={home.name} size="sm" />
+                  <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="sm" />
                   <span className="sr-only">{home.name}</span>
                   <span className="font-display text-xl">
                     {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
                   </span>
-                  <KitBadge kit={away.kit} colour={away.colour} name={away.name} size="sm" />
+                  <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="sm" />
                   <span className="sr-only">{away.name}</span>
                 </Link>
               </li>

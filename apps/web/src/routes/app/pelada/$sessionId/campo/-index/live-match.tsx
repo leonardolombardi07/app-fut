@@ -22,6 +22,7 @@ import { cn } from '@/lib/cn'
 import { scoreText } from '@/lib/punctuation'
 import { useMatchClock } from '../../-shared/match-clock'
 import { SubstitutionSheet } from '../../-shared/substitution-sheet'
+import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { buzz } from './buzz'
 import { CardSheet } from './card-sheet'
@@ -47,6 +48,7 @@ export function LiveMatch({
 }) {
   const intl = useIntl()
   const clock = useMatchClock(match.startedAt, session.matchMinutes)
+  const teamPages = useTeamPages(session)
   const score = scoreOf(match, events)
   /* The goal just logged, waiting for optional detail. */
   const [pending, setPending] = useState<Pending>()
@@ -100,17 +102,27 @@ export function LiveMatch({
           {clock.label}
         </p>
         <div className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 items-center gap-2">
-            <KitBadge kit={home.kit} colour={home.colour} name={home.name} />
+          <TeamLink
+            sessionId={session.id}
+            teamId={home.id}
+            pages={teamPages}
+            className="flex min-w-0 items-center gap-2"
+          >
+            <KitBadge kit={home.kit} colours={home.colours} name={home.name} />
             <span className="truncate font-semibold">{home.name}</span>
-          </span>
+          </TeamLink>
           <span className="shrink-0 font-display text-7xl leading-none" data-testid="score">
             {scoreText(score)}
           </span>
-          <span className="flex min-w-0 items-center gap-2">
+          <TeamLink
+            sessionId={session.id}
+            teamId={away.id}
+            pages={teamPages}
+            className="flex min-w-0 items-center gap-2"
+          >
             <span className="truncate font-semibold">{away.name}</span>
-            <KitBadge kit={away.kit} colour={away.colour} name={away.name} />
-          </span>
+            <KitBadge kit={away.kit} colours={away.colours} name={away.name} />
+          </TeamLink>
         </div>
         {/* Screen readers hear the score change; the big digits are for the eyes. */}
         <p className="sr-only" role="status" aria-live="polite">
@@ -128,7 +140,7 @@ export function LiveMatch({
 
       <div className="grid grid-cols-2 gap-3">
         {[home, away].map((team) => (
-          <TeamPaint key={team.id} colour={team.colour}>
+          <TeamPaint key={team.id} colours={team.colours}>
             <button
               type="button"
               data-testid={`goal-${team.kit}`}

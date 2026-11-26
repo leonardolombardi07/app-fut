@@ -39,7 +39,7 @@ function TeamLine({
     <div className={cn('flex min-h-10 items-center gap-2', won && 'font-semibold')}>
       {team ? (
         <>
-          <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+          <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
           <span className="min-w-0 flex-1 truncate">{team.name}</span>
         </>
       ) : (

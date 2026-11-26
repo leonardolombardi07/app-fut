@@ -25,6 +25,7 @@ import {
   Session,
   SessionTally,
   SessionTeam,
+  TeamColours,
   TeamId,
   Tie,
   Venue,
@@ -854,6 +855,8 @@ export function createSeed(now: Date): Seed {
           id: TeamId.parse(`team-${week}-${kit}`),
           name: teamNames[kit],
           kit,
+          /* Some teams wear more than one colour: shirts with a stripe, say. */
+          ...(kit === 'orange' ? { colours: TeamColours.parse(['#ea580c', '#111111']) } : {}),
           lineup: arrangeLineup(
             pool.filter((player) => ids.has(player.id)),
             7,
@@ -1157,7 +1160,7 @@ export function createSeed(now: Date): Seed {
     id: string
     name: string
     preset: PresetId
-    teams: { id: string; name: string; kit: Kit; players?: string[] }[]
+    teams: { id: string; name: string; kit: Kit; colours?: string[]; players?: string[] }[]
     matchMinutes: number
     entryFee?: number
     /** Games of the first rounds that were played, by round. */
@@ -1184,6 +1187,7 @@ export function createSeed(now: Date): Seed {
         id: team.id,
         name: team.name,
         kit: team.kit,
+        ...(team.colours === undefined ? {} : { colours: team.colours }),
         lineup: rosterLineup((team.players ?? []).map(pid), 7),
         order,
         cardOrder: [],
@@ -1224,6 +1228,7 @@ export function createSeed(now: Date): Seed {
         return {
           name: team(id)?.name ?? id,
           kit: team(id)?.kit ?? 'white',
+          ...(team(id)?.colours === undefined ? {} : { colours: team(id)?.colours }),
           lineup: rosterLineup((team(id)?.players ?? []).map(pid), 7),
         }
       }
@@ -1316,12 +1321,14 @@ export function createSeed(now: Date): Seed {
         id: 'cup-catete',
         name: 'Catete FC',
         kit: 'blue',
+        colours: ['#1d4ed8', '#ffffff'],
         players: ['leo', 'pedro', 'bruno', 'hugo'],
       },
       {
         id: 'cup-lapa',
         name: 'Lapa United',
         kit: 'orange',
+        colours: ['#b91c1c', '#111111', '#ffffff'],
         players: ['gabriel', 'rafa', 'edu', 'juca'],
       },
       {
@@ -1383,8 +1390,13 @@ export function createSeed(now: Date): Seed {
     playedRounds: 1,
     firstRound: -3,
     teams: [
-      { id: 'wc-brasil', name: 'Seleção Catete', kit: 'yellow' },
-      { id: 'wc-argentina', name: 'Hermanos', kit: 'white' },
+      {
+        id: 'wc-brasil',
+        name: 'Seleção Catete',
+        kit: 'yellow',
+        colours: ['#facc15', '#15803d', '#1d4ed8'],
+      },
+      { id: 'wc-argentina', name: 'Hermanos', kit: 'white', colours: ['#7dd3fc', '#ffffff'] },
       { id: 'wc-portugal', name: 'Lusitanos', kit: 'red' },
       { id: 'wc-franca', name: 'Les Bleus', kit: 'blue' },
       { id: 'wc-italia', name: 'Azzurra', kit: 'green' },

@@ -9,7 +9,7 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { Trash2 } from 'lucide-react'
+import { Palette, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
@@ -23,8 +23,10 @@ import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { useSessionAccess } from '../../-shared/use-session-access'
+import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { Lineups } from './-index/lineups'
+import { MatchColoursSheet } from './-index/match-colours'
 import { MatchNumbers } from './-index/match-numbers'
 import { Timeline } from './-index/timeline'
 
@@ -111,6 +113,8 @@ function MatchDetail({
   const navigate = useNavigate()
   const day = useSessionDay(session)
   const [view, setView] = useState<View>('timeline')
+  const [colouring, setColouring] = useState(false)
+  const teamPages = useTeamPages(session)
 
   const index = day.play.matches.findIndex((row) => row.id === matchId)
   const match = day.play.matches[index]
@@ -137,22 +141,33 @@ function MatchDetail({
       {...(editable
         ? {
             actions: (
-              <IconButton
-                label={intl.formatMessage({ id: 'match.discard' })}
-                data-testid="match-discard"
-                onClick={() => {
-                  /* No question first: it is undone from the notice, or any time after. */
-                  void discardMatch({ matchId: match.id }).then((discarded) => {
-                    if (!discarded) return
-                    void navigate({
-                      to: '/app/pelada/$sessionId/partidas',
-                      params: { sessionId: session.id },
+              <>
+                <IconButton
+                  label={intl.formatMessage({ id: 'match.colours' })}
+                  data-testid="match-colours"
+                  onClick={() => {
+                    setColouring(true)
+                  }}
+                >
+                  <Palette aria-hidden="true" />
+                </IconButton>
+                <IconButton
+                  label={intl.formatMessage({ id: 'match.discard' })}
+                  data-testid="match-discard"
+                  onClick={() => {
+                    /* No question first: it is undone from the notice, or any time after. */
+                    void discardMatch({ matchId: match.id }).then((discarded) => {
+                      if (!discarded) return
+                      void navigate({
+                        to: '/app/pelada/$sessionId/partidas',
+                        params: { sessionId: session.id },
+                      })
                     })
-                  })
-                }}
-              >
-                <Trash2 aria-hidden="true" />
-              </IconButton>
+                  }}
+                >
+                  <Trash2 aria-hidden="true" />
+                </IconButton>
+              </>
             ),
           }
         : {})}
@@ -162,17 +177,27 @@ function MatchDetail({
         className="flex flex-col gap-3 rounded-2xl border border-border p-4"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <KitBadge kit={home.kit} colour={home.colour} name={home.name} size="lg" />
+          <TeamLink
+            sessionId={session.id}
+            teamId={home.id}
+            pages={teamPages}
+            className="flex min-w-0 flex-1 flex-col items-center gap-1 p-1"
+          >
+            <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="lg" />
             <span className="w-full truncate text-center font-semibold">{home.name}</span>
-          </span>
+          </TeamLink>
           <span className="font-display text-6xl leading-none" data-testid="match-score">
             {scoreText(scoreOf(match, events))}
           </span>
-          <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
-            <KitBadge kit={away.kit} colour={away.colour} name={away.name} size="lg" />
+          <TeamLink
+            sessionId={session.id}
+            teamId={away.id}
+            pages={teamPages}
+            className="flex min-w-0 flex-1 flex-col items-center gap-1 p-1"
+          >
+            <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="lg" />
             <span className="w-full truncate text-center font-semibold">{away.name}</span>
-          </span>
+          </TeamLink>
         </div>
         <div className="flex justify-between gap-4">
           <Scorers teamId={home.id} events={events} squad={day.squad} />
@@ -202,6 +227,16 @@ function MatchDetail({
         <Lineups match={match} events={events} day={day} editable={editable} member={member} />
       ) : null}
       {view === 'numbers' ? <MatchNumbers match={match} events={events} /> : null}
+      {editable ? (
+        <MatchColoursSheet
+          open={colouring}
+          onOpenChange={setColouring}
+          match={match}
+          home={home}
+          away={away}
+          teams={day.play.teams}
+        />
+      ) : null}
     </Screen>
   )
 }

@@ -50,6 +50,24 @@ export type Db = {
   commit: () => void
 }
 
+/**
+ * Blobs saved before teams had a list of colours: a team's one `colour`
+ * becomes its primary. Teams sit in sessions, competitions and match sides,
+ * so every object with a kit is looked at.
+ */
+function upgraded(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(upgraded)
+  if (typeof value !== 'object' || value === null) return value
+  const entries = Object.entries(value).map(([key, inner]): [string, unknown] => [
+    key,
+    upgraded(inner),
+  ])
+  const row = Object.fromEntries(entries)
+  if (!('kit' in row) || typeof row.colour !== 'string') return row
+  const { colour, ...rest } = row
+  return { ...rest, colours: [colour] }
+}
+
 function emptyTables(): Tables {
   return Object.fromEntries(resourceNames.map((name) => [name, new Map()])) as Tables
 }
@@ -70,7 +88,7 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
   function read(blob: string): boolean {
     let snapshot: z.infer<typeof Snapshot>
     try {
-      snapshot = Snapshot.parse(JSON.parse(blob))
+      snapshot = Snapshot.parse(upgraded(JSON.parse(blob)))
     } catch {
       return false
     }

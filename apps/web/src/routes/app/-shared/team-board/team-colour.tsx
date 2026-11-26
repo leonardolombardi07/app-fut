@@ -1,34 +1,17 @@
 import { kitColour } from '@repo/design-tokens'
 import { Kit, TeamColour, type BoardTeam } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
-import { useEffect, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { ColourPicker, type ColourPreset } from '@/components/ui/colour-picker'
-import { kitClass } from '@/components/ui/kit-badge'
+import { KitBadge, kitClass } from '@/components/ui/kit-badge'
 import { Popover } from '@/components/ui/popover'
-import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
-import { colourByName } from '@/lib/colour-names'
-import { useSettled } from '../use-settled'
+import { ColoursEditor } from '../colours-editor'
 import { painted, recoloured, type Edit } from './team-actions'
 
-/* Shirts people ask for that no bib has. */
-const extraColours: readonly { name: string; label: MessageKey }[] = [
-  { name: 'vinho', label: 'colour.wine' },
-  { name: 'celeste', label: 'colour.sky' },
-  { name: 'azul marinho', label: 'colour.navy' },
-  { name: 'rosa', label: 'colour.pink' },
-  { name: 'verde limao', label: 'colour.lime' },
-  { name: 'cinza', label: 'colour.grey' },
-  { name: 'dourado', label: 'colour.gold' },
-  { name: 'turquesa', label: 'colour.turquoise' },
-]
-
 /**
- * A team's colours: the bib it wears, which also names it, and any colour
- * picked by hand over it. Live: a bib applies at once, a picked colour once
- * the hand rests, so one drag across the shades is one step of undo.
+ * A team's colours: the bib it wears, which also names it, and the colours
+ * picked by hand over it, primary first. Live: a bib applies at once, a picked
+ * colour once the hand rests, so one drag across the shades is one step of undo.
  */
 export function TeamColourEditor({
   team,
@@ -41,24 +24,29 @@ export function TeamColourEditor({
 }) {
   const intl = useIntl()
   const label = intl.formatMessage({ id: 'board.team.colour' }, { team: team.name })
-  /* Painted around the popover, not inside its trigger: the trigger must be the button itself. */
   return (
-    <TeamPaint colour={team.colour}>
-      <Popover
-        title={label}
-        align="end"
-        trigger={
-          <button
-            type="button"
-            aria-label={label}
-            data-testid={`team-bib-${team.kit}`}
-            className={cn('size-7 rounded-full border border-border', kitClass(team.kit))}
+    <Popover
+      title={label}
+      align="end"
+      trigger={
+        <button
+          type="button"
+          aria-label={label}
+          data-testid={`team-bib-${team.kit}`}
+          className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+        >
+          <KitBadge
+            kit={team.kit}
+            colours={team.colours}
+            name={team.name}
+            size="sm"
+            className="size-7 rounded-full"
           />
-        }
-      >
-        <ColourChoices team={team} teams={teams} onEdit={onEdit} />
-      </Popover>
-    </TeamPaint>
+        </button>
+      }
+    >
+      <ColourChoices team={team} teams={teams} onEdit={onEdit} />
+    </Popover>
   )
 }
 
@@ -72,25 +60,6 @@ function ColourChoices({
   onEdit: (edit: Edit) => void
 }) {
   const intl = useIntl()
-  const stored = team.colour ?? kitColour(team.kit)
-  const [live, setLive] = useState(stored)
-  /* What this picker last sent: an undo or someone else's change is anything else. */
-  const sent = useRef(stored)
-  useEffect(() => {
-    if (stored === sent.current) return
-    sent.current = stored
-    setLive(stored)
-  }, [stored])
-  const settle = useSettled((hex: string) => {
-    sent.current = hex
-    const edit = painted(teams, team, TeamColour.parse(hex))
-    if (edit) onEdit(edit)
-  })
-  const presets: ColourPreset[] = extraColours.flatMap(({ name, label }) => {
-    const hex = colourByName(name)
-    return hex === undefined ? [] : [{ label: intl.formatMessage({ id: label }), hex }]
-  })
-
   return (
     <div className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2">
@@ -102,7 +71,7 @@ function ColourChoices({
             <button
               key={kit}
               type="button"
-              aria-pressed={kit === team.kit && team.colour === undefined}
+              aria-pressed={kit === team.kit && team.colours === undefined}
               data-testid={`bib-${kit}`}
               className={cn(
                 'size-9 rounded-full border border-border',
@@ -112,7 +81,7 @@ function ColourChoices({
               onClick={() => {
                 const edit = recoloured(intl, teams, team, kit)
                 if (edit) onEdit(edit)
-                else if (team.colour !== undefined) {
+                else if (team.colours !== undefined) {
                   const plain = painted(teams, team, undefined)
                   if (plain) onEdit(plain)
                 }
@@ -130,26 +99,16 @@ function ColourChoices({
         <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
           <FormattedMessage id="board.team.ownColour" />
         </h3>
-        <ColourPicker
-          value={live}
-          onChange={(hex) => {
-            setLive(hex)
-            settle(hex)
-          }}
-          presets={presets}
-          readName={colourByName}
-          labels={{
-            area: intl.formatMessage({ id: 'colour.area' }),
-            areaValue: (saturation, value) =>
-              intl.formatMessage({ id: 'colour.area.value' }, { saturation, value }),
-            hue: intl.formatMessage({ id: 'colour.hue' }),
-            hex: intl.formatMessage({ id: 'colour.hex' }),
-            name: intl.formatMessage({ id: 'colour.name' }),
-            unknownName: intl.formatMessage({ id: 'colour.name.unknown' }),
-            presets: intl.formatMessage({ id: 'colour.presets' }),
+        <ColoursEditor
+          colours={team.colours}
+          base={TeamColour.parse(kitColour(team.kit))}
+          testId="team-colours"
+          onChange={(colours) => {
+            const edit = painted(teams, team, colours)
+            if (edit) onEdit(edit)
           }}
         />
-        {team.colour === undefined ? null : (
+        {team.colours === undefined ? null : (
           <Button
             variant="ghost"
             size="sm"

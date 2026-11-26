@@ -36,7 +36,7 @@ export function StandingsTable({
 }: {
   rows: readonly TableRow[]
   /** Only how a team looks is read, so a pelada's match sides fit as well as a championship's teams. */
-  teams: ReadonlyMap<TeamId, Pick<TeamSheet, 'name' | 'kit' | 'colour'>>
+  teams: ReadonlyMap<TeamId, Pick<TeamSheet, 'name' | 'kit' | 'colours'>>
   zones?: readonly Zone[]
   caption: string
   /** Every game is in: only then is a tie a tie, and not just a moment of the season. */
@@ -124,7 +124,7 @@ export function StandingsTable({
                   </td>
                   <th scope="row" className="sticky left-0 bg-surface py-2.5 pr-3 font-semibold">
                     <span className="flex min-w-0 items-center gap-2">
-                      <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+                      <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
                       <span className={cn('truncate', row.withdrawn && 'line-through')}>
                         {team.name}
                       </span>

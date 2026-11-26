@@ -270,7 +270,7 @@ export function CompetitionCard({
             <Trophy aria-hidden="true" className="size-5 shrink-0" />
             <KitBadge
               kit={facts.champion.kit}
-              colour={facts.champion.colour}
+              colours={facts.champion.colours}
               name={facts.champion.name}
               size="sm"
             />

@@ -129,7 +129,7 @@ export function Lineups({
       <PlayerMarker
         person={person}
         kit={team.kit}
-        colour={team.colour}
+        colours={team.colours}
         lens={lens}
         value={read(playerId)}
         performance={performances.get(playerId)}

@@ -168,7 +168,7 @@ export function Timeline({
                   )}
                 </span>
                 <Icon aria-hidden="true" className="size-5 shrink-0" />
-                <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+                <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
                 <span className="sr-only">{team.name}</span>
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold break-words">{title}</p>

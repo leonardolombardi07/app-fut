@@ -41,6 +41,8 @@ import {
   type MemberRole,
   type Playstyle,
   type Position,
+  type Side,
+  type TeamColours,
   type TeamSheet,
   type Tie,
   type WeakFoot,
@@ -652,6 +654,28 @@ export async function discardMatch(input: { matchId: string }): Promise<boolean>
     redo: () => send('discardMatch', input),
   })
   return true
+}
+
+/**
+ * The colours one side wore in this match, over its team's. Confirmed first,
+ * and undoable while the side still wears what this change put on it.
+ */
+export function setMatchColours(input: {
+  matchId: string
+  side: Side
+  colours: TeamColours | null
+}): Promise<boolean> {
+  const matchId = MatchId.parse(input.matchId)
+  function read(): TeamColours | null | undefined {
+    const side = collections().matches.get(matchId)?.context.sides?.[input.side]
+    return side === undefined ? undefined : (side.colours ?? null)
+  }
+  return reversible({
+    label: { id: 'change.match.colours' },
+    read,
+    write: (colours) => send('setMatchColours', { matchId, side: input.side, colours }),
+    next: input.colours,
+  })
 }
 
 export function startMatch(input: { matchId: string }): Promise<boolean> {

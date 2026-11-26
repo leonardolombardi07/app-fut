@@ -39,7 +39,7 @@ function Badges({
       ) : (
         <KitBadge
           kit={team.kit}
-          colour={team.colour}
+          colours={team.colours}
           name={team.name}
           size="sm"
           className="rounded-full"

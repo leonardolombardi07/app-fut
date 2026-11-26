@@ -79,7 +79,7 @@ function Bar({
       {home ? (
         <KitBadge
           kit={home.kit}
-          colour={home.colour}
+          colours={home.colours}
           name={home.name}
           size="sm"
           className="size-4"

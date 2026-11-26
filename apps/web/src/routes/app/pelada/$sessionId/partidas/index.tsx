@@ -13,6 +13,7 @@ import { DayTableCard } from '../-shared/day-table'
 import { MatchRow } from '../-shared/match-row'
 import { SessionHub } from '../-shared/session-hub'
 import { TallySheet } from '../-shared/tally-sheet'
+import { useTeamPages } from '../-shared/team-link'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
 import { RecordMatchSheet } from './-index/record-match-sheet'
@@ -68,6 +69,7 @@ function Matches({ session }: { session: Session }) {
   const intl = useIntl()
   const day = useSessionDay(session)
   const { can, play, squad } = day
+  const teamPages = useTeamPages(session)
   const [recording, setRecording] = useState(false)
   const [tallying, setTallying] = useState(false)
   const records = can('board.operate') && session.status !== 'cancelled'
@@ -90,19 +92,14 @@ function Matches({ session }: { session: Session }) {
                 {/* Two columns once a card has room for full names, like a fixtures board. */}
                 <ol className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2" data-testid="matches">
                   {play.matches.map((match, index) => (
-                    <li key={match.id} className="border-b border-border">
-                      <Link
-                        to="/app/pelada/$sessionId/partidas/$matchId"
-                        params={{ sessionId: session.id, matchId: match.id }}
-                        data-testid={`open-match-${index + 1}`}
-                        className="-mx-2 flex rounded-xl px-2 hover:bg-surface-muted"
-                      >
-                        <MatchRow
-                          match={match}
-                          number={index + 1}
-                          events={play.eventsByMatch.get(match.id) ?? []}
-                        />
-                      </Link>
+                    <li key={match.id} className="flex border-b border-border">
+                      <MatchRow
+                        match={match}
+                        number={index + 1}
+                        events={play.eventsByMatch.get(match.id) ?? []}
+                        open={{ sessionId: session.id, testId: `open-match-${index + 1}` }}
+                        pages={teamPages}
+                      />
                     </li>
                   ))}
                 </ol>

@@ -455,7 +455,9 @@ Decided 2026-11-22, when the session (pelada) was designed. The most abstract vi
 ### Teams now and lineups then are different data
 
 - A **SessionTeam** is mutable: a bib and who wears it now, the column's place on the board and the order of its cards. Card order is for reading only: where someone plays is the lineup's, so re-ordering cards never changes a position.
-- A **session match** carries a **copy of both sides** (name, kit, lineup) taken when it starts or is recorded.
+- A **session match** carries a **copy of both sides** (name, kit, colours, lineup) taken when it starts or is recorded.
+- **A team's colours are an ordered list**, primary first, up to three; absent means the kit's own. The kit stays the team's key (one bib each, default names). **A match may wear other colours** than its teams, such as bibs over shirts in a clash: `setMatchColours` rewrites the colours on the match's copy of one side, so the team keeps its own and the match keeps what was worn. A championship game has no sides until it starts, so its colours can only change from then (2026-11-26).
+- Team names on match screens, lists and the scoreboard lead to the team's page in the session while that team still exists, and only for the group; otherwise they are plain text. The page shows the team as it is now, not as it played.
 - Nothing about the past reads session teams. Stats, claims, the recap and "who played together" use `sideStart`, `sideNow` and `participantsOf`.
 - A fix to a past lineup is an appended `lineup` event. Substitutions apply on top of it.
 - A **Lineup** is one value: formation, one nullable slot per place, bench. Membership and position cannot disagree.
@@ -541,7 +543,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 
 | In the history | Not in it, and why |
 | --- | --- |
-| Teams: moves, order, names, bibs, formations, add, delete, balance | Money: corrected by an appended reversal |
+| Teams: moves, order, names, bibs, colours, formations, add, delete, balance | Money: corrected by an appended reversal |
 | Match events, lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
@@ -550,6 +552,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, peer rating | Ending a championship match: the bracket moves on |
 | A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
+| A match's own colours for one side (`setMatchColours`), while the side still wears what the change put on it | |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |
 | Championship games: add, move, postpone, re-pair, discard, restore, W.O., an auto-scheduled round | Changing a championship's format: confirmed with a preview, and the server generates games from it |
 | Championship settings: timing, time zone, discipline, registration, availability, referees (compare-and-set) | Abandoned games and their decisions: the teams act on them; a different decision is a new event |
