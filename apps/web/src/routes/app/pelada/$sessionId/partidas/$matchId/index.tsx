@@ -1,26 +1,29 @@
-import { MatchId, scoreOf, sideStart, type Match, type Session } from '@repo/domain'
+import {
+  effectiveEvents,
+  MatchId,
+  sideStart,
+  squadOf,
+  type Match,
+  type Session,
+} from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Palette, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { KitBadge } from '@/components/ui/kit-badge'
 import { Segmented } from '@/components/ui/segmented'
 import { discardMatch, useGroup, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
-import { minuteText, scoreText } from '@/lib/punctuation'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { useSessionAccess } from '../../-shared/use-session-access'
-import { TeamLink, useTeamPages } from '../../-shared/team-link'
+import { useTeamPages } from '../../-shared/team-link'
 import { useSessionDay } from '../../-shared/use-session-day'
-import { LookIcon, lookLabel } from '../-shared/event-look'
-import { marksBySide, type PlayerMarks } from '../-shared/marks'
 import { Lineups } from './-index/lineups'
 import { MatchColoursSheet } from './-index/match-colours'
 import { MatchNumbers } from './-index/match-numbers'
+import { Scoreboard } from './-index/scoreboard'
 import { Timeline } from './-index/timeline'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({
@@ -44,50 +47,6 @@ function GuardedMatch({ session, matchId }: { session: Session; matchId: Match['
     <NotFound />
   ) : (
     <MatchDetail session={session} matchId={matchId} member={access === 'member'} />
-  )
-}
-
-/**
- * What each player of one side did, as icons with their minutes: goals, own
- * goals (under the side they counted for), cards in their colours, who came
- * on and off, and the moments they led.
- */
-function SideSummary({
-  marks,
-  squad,
-  align = 'start',
-}: {
-  marks: readonly PlayerMarks[]
-  squad: Squad
-  align?: 'start' | 'end'
-}) {
-  const intl = useIntl()
-  return (
-    <ul
-      className={cn('flex min-w-0 flex-1 flex-col gap-1 text-sm', align === 'end' && 'items-end')}
-      data-testid="side-summary"
-    >
-      {marks.map(({ playerId, marks: done }) => (
-        <li
-          key={playerId}
-          className={cn(
-            'flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5',
-            align === 'end' && 'flex-row-reverse',
-          )}
-        >
-          <span className="font-semibold break-words">{nameOf(squad, playerId)}</span>
-          {done.map((mark) => (
-            <span key={mark.key} className="inline-flex items-center gap-0.5 text-text-muted">
-              <LookIcon look={mark.look} size="sm" />
-              <span className="sr-only">{lookLabel(intl, mark.look)}</span>
-              {mark.minute === undefined ? null : (
-                <span className="text-xs tabular-nums">{minuteText(mark.minute)}</span>
-              )}
-            </span>
-          ))}
-        </li>
-      ))}
-    </ul>
   )
 }
 
@@ -117,11 +76,17 @@ function MatchDetail({
   const away = sideStart(match, events, 'away')
   if (!home || !away) return <NotFound />
   const editable = day.can('board.operate')
-  const marks = marksBySide(match, events)
+  /* Numbers come from the lines; a match logged as a score alone has none to show. */
+  const counted = effectiveEvents(events).length > 0
+  const recorded = squadOf(home.lineup).length + squadOf(away.lineup).length > 0
+  const offered = views.filter((value) => value !== 'numbers' || counted)
+  const shown = offered.includes(view) ? view : 'timeline'
 
   return (
     <Screen
       group={group}
+      columns
+      className="lg:flex-row lg:gap-0 lg:px-0 lg:pt-0 lg:pb-0"
       title={intl.formatMessage({ id: 'match.title' }, { number: index + 1 })}
       kicker={
         match.startedAt === undefined
@@ -166,61 +131,80 @@ function MatchDetail({
           }
         : {})}
     >
-      <section
-        aria-label={intl.formatMessage({ id: 'match.score' })}
-        className="flex flex-col gap-3 rounded-2xl border border-border p-4"
+      {/* One page on a phone or tablet, the tabs picking a part; from desktop the match beside its lines. */}
+      <div
+        className="scroll-thin relative flex min-w-0 flex-col gap-4 md:gap-6 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-8 lg:py-6"
+        data-testid="match-main"
       >
-        <div className="flex items-center justify-between gap-2">
-          <TeamLink
-            sessionId={session.id}
-            teamId={home.id}
-            pages={teamPages}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1 p-1"
-          >
-            <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="lg" />
-            <span className="w-full truncate text-center font-semibold">{home.name}</span>
-          </TeamLink>
-          <span className="font-display text-6xl leading-none" data-testid="match-score">
-            {scoreText(scoreOf(match, events))}
-          </span>
-          <TeamLink
-            sessionId={session.id}
-            teamId={away.id}
-            pages={teamPages}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1 p-1"
-          >
-            <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="lg" />
-            <span className="w-full truncate text-center font-semibold">{away.name}</span>
-          </TeamLink>
-        </div>
-        <div className="flex justify-between gap-4">
-          <SideSummary marks={marks.home} squad={day.squad} />
-          <SideSummary marks={marks.away} squad={day.squad} align="end" />
-        </div>
-        {match.status === 'live' ? (
-          <p className="text-center text-sm font-semibold text-positive">
-            <FormattedMessage id="matches.live" />
-          </p>
-        ) : null}
-      </section>
+        <Scoreboard
+          session={session}
+          match={match}
+          events={events}
+          home={home}
+          away={away}
+          squad={day.squad}
+          pages={teamPages}
+        />
 
-      <Segmented
-        label={intl.formatMessage({ id: 'match.view' })}
-        value={view}
-        onValueChange={setView}
-        options={views.map((value) => ({
-          value,
-          label: intl.formatMessage({ id: `match.view.${value}` }),
-        }))}
-      />
+        <div className="lg:hidden">
+          <Segmented
+            label={intl.formatMessage({ id: 'match.view' })}
+            value={shown}
+            onValueChange={setView}
+            options={offered.map((value) => ({
+              value,
+              label: intl.formatMessage({ id: `match.view.${value}` }),
+            }))}
+          />
+        </div>
 
-      {view === 'timeline' ? (
+        {/* With nothing on the pitch, the numbers are the story and come first. */}
+        <div
+          className={cn(
+            'flex-col gap-4 md:gap-6',
+            shown === 'timeline' ? 'hidden lg:flex' : 'flex',
+            !recorded && 'flex-col-reverse',
+          )}
+        >
+          <section
+            aria-labelledby="match-lineups-heading"
+            className={cn('flex-col gap-3', shown === 'lineups' ? 'flex' : 'hidden lg:flex')}
+          >
+            <Heading id="match-lineups-heading" view="lineups" />
+            <Lineups
+              match={match}
+              events={events}
+              day={day}
+              editable={editable}
+              member={member}
+            />
+          </section>
+          {counted ? (
+            <section
+              aria-labelledby="match-numbers-heading"
+              className={cn('flex-col gap-3', shown === 'numbers' ? 'flex' : 'hidden lg:flex')}
+            >
+              <Heading id="match-numbers-heading" view="numbers" />
+              <div className="w-full lg:max-w-2xl">
+                <MatchNumbers match={match} events={events} />
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
+
+      <aside
+        aria-labelledby="match-timeline-heading"
+        className={cn(
+          'scroll-thin relative @container min-w-0 flex-col gap-3 lg:w-88 lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:border-border lg:px-5 lg:pb-6 xl:w-96 2xl:w-md',
+          shown === 'timeline' ? 'flex' : 'hidden lg:flex',
+        )}
+        data-testid="match-timeline"
+      >
+        <Heading id="match-timeline-heading" view="timeline" className="lg:pt-6" />
         <Timeline match={match} events={events} day={day} editable={editable} />
-      ) : null}
-      {view === 'lineups' ? (
-        <Lineups match={match} events={events} day={day} editable={editable} member={member} />
-      ) : null}
-      {view === 'numbers' ? <MatchNumbers match={match} events={events} /> : null}
+      </aside>
+
       {editable ? (
         <MatchColoursSheet
           open={colouring}
@@ -232,5 +216,20 @@ function MatchDetail({
         />
       ) : null}
     </Screen>
+  )
+}
+
+/** A part's name over it from desktop, where no tab says it. */
+function Heading({ id, view, className }: { id: string; view: View; className?: string }) {
+  return (
+    <h2
+      id={id}
+      className={cn(
+        'sr-only text-sm font-semibold tracking-wide text-text-muted uppercase lg:not-sr-only',
+        className,
+      )}
+    >
+      <FormattedMessage id={`match.view.${view}`} />
+    </h2>
   )
 }

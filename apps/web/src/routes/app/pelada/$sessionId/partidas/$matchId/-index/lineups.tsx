@@ -9,7 +9,7 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { Pencil, RectangleHorizontal, RectangleVertical } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -26,11 +26,31 @@ import { type SessionDay } from '../../../-shared/use-session-day'
 
 type Moment = 'start' | 'end'
 
-/** Lying down where there is room, standing up on a phone, until someone turns it. */
-function useOrientation(): [boolean, () => void] {
+/* Lying down, each half needs about this much width for a line of markers. */
+const flatFrom = 520
+
+/**
+ * Lying down where there is room, standing up where it is narrow, until
+ * someone turns it. The room is the pitch's own: beside the timeline a wide
+ * window can still leave it a narrow column.
+ */
+function useOrientation(): [(element: HTMLDivElement | null) => () => void, boolean, () => void] {
   const [chosen, setChosen] = useState<boolean>()
-  const flat = chosen ?? window.matchMedia('(min-width: 64rem)').matches
+  const [roomy, setRoomy] = useState(false)
+  /* A callback ref, so the pitch is measured again when it comes back from the editor. */
+  const measure = useCallback((element: HTMLDivElement | null) => {
+    if (!element) return () => undefined
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setRoomy(entry.contentRect.width >= flatFrom)
+    })
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [])
+  const flat = chosen ?? roomy
   return [
+    measure,
     flat,
     () => {
       setChosen(!flat)
@@ -61,7 +81,7 @@ export function Lineups({
   const [moment, setMoment] = useState<Moment>('start')
   const [lens, setLens] = useState<Lens>('performance')
   const [draft, setDraft] = useState<TeamSheet[]>()
-  const [flat, turn] = useOrientation()
+  const [measured, flat, turn] = useOrientation()
   const [saving, setSaving] = useState(false)
   const performances = useMemo(() => matchPerformances(match, events), [match, events])
   const read = useLens(lens, squad, insights, performances)
@@ -157,7 +177,7 @@ export function Lineups({
   }
 
   return (
-    <div className="flex flex-col gap-3" data-testid="lineups">
+    <div ref={measured} className="flex flex-col gap-3" data-testid="lineups">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {recorded ? (
           <LensMenu

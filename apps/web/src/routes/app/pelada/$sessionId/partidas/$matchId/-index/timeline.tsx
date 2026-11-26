@@ -56,8 +56,9 @@ export function Timeline({
   return (
     <div className="flex flex-col gap-3">
       {editable ? (
+        /* Under the thumb on a phone, held at the bottom; at the top of the sidebar from desktop. */
         <div
-          className="grid grid-cols-4 gap-2"
+          className="sticky bottom-20 z-10 order-last grid grid-cols-4 gap-2 bg-surface py-2 md:bottom-4 lg:top-0 lg:bottom-auto lg:order-first"
           role="group"
           aria-label={intl.formatMessage({ id: 'event.pick.title' })}
         >
@@ -164,6 +165,7 @@ export function Timeline({
                   <IconButton
                     label={intl.formatMessage({ id: 'event.edit' })}
                     data-testid="event-edit"
+                    className="pointer-fine:size-8"
                     onClick={() => {
                       const current =
                         event.type === 'goal' ? (credited.get(event.id) ?? event) : event
@@ -180,6 +182,7 @@ export function Timeline({
                   <IconButton
                     label={intl.formatMessage({ id: 'event.remove' })}
                     data-testid="event-remove"
+                    className="pointer-fine:size-8"
                     onClick={() => {
                       removeEvent(event)
                     }}
@@ -207,7 +210,7 @@ export function Timeline({
   )
 }
 
-/** One of the common lines, a tap away: the icon over its name on a phone, beside it from tablet up. */
+/** One of the common lines, a tap away: the icon over its name where it is narrow, beside it where there is room. */
 function Quick({
   icon,
   testId,
@@ -222,7 +225,7 @@ function Quick({
   return (
     <Button
       variant="secondary"
-      className="min-h-14 flex-col gap-1 rounded-2xl px-1 text-sm sm:min-h-11 sm:flex-row sm:gap-2 sm:rounded-full sm:text-base"
+      className="min-h-14 flex-col gap-1 rounded-2xl px-1 text-sm @md:min-h-11 @md:flex-row @md:gap-2 @md:rounded-full @md:text-base"
       data-testid={testId}
       onClick={onClick}
     >
