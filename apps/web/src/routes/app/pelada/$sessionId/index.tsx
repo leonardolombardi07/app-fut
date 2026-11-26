@@ -1,22 +1,16 @@
-import { type Attendance, type Player, type PlayerId, type Session } from '@repo/domain'
+import { ledgerAccess, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Share2 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Badge } from '@/components/ui/badge'
-import { Button, buttonClass } from '@/components/ui/button'
+import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { Sheet } from '@/components/ui/sheet'
-import { Switch } from '@/components/ui/switch'
 import {
   addPlayers,
   answerSession,
   createInvite,
-  finishSession,
-  now,
   useGroup,
   useInvites,
   useMemberships,
@@ -24,155 +18,30 @@ import {
   useSession,
   useVenues,
 } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { NotFound } from '../../-shared/not-found'
-import { PlayerRow } from '../../-shared/player-row'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
+import { AttributeTable } from '../../-shared/skill/attribute-table/attribute-table'
 import { DaySummaryCard } from './-shared/day-summary'
 import { DayTableCard } from './-shared/day-table'
 import { KeeperCard } from './-shared/keeper-card'
+import { useRecording } from './-shared/recording/use-recording'
 import { SessionHub } from './-shared/session-hub'
+import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
-import { SessionEditor, Unanswered } from './-index/session-admin'
+import { AddGuestSheet } from './-index/add-guest-sheet'
+import { AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
+import { PresenceButton, PresenceSheet, unansweredCount } from './-index/presence'
+import { QuickActions, hasQuickActions } from './-index/quick-actions'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/')({
   component: SessionScreen,
 })
-
-function AddGuestSheet({
-  open,
-  onOpenChange,
-  onAdd,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onAdd: (guest: { firstName: string; lastName: string; goalkeeper: boolean }) => void
-}) {
-  const intl = useIntl()
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
-  const [goalkeeper, setGoalkeeper] = useState(false)
-  const [showError, setShowError] = useState(false)
-  const valid = firstName.trim().length >= 1
-
-  return (
-    <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
-      title={intl.formatMessage({ id: 'session.addGuest.title' })}
-      description={intl.formatMessage({ id: 'session.addGuest.description' })}
-    >
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!valid) {
-            setShowError(true)
-            return
-          }
-          onAdd({ firstName: firstName.trim(), lastName: lastName.trim(), goalkeeper })
-          setFirstName('')
-          setLastName('')
-          setGoalkeeper(false)
-          setShowError(false)
-        }}
-      >
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label={intl.formatMessage({ id: 'person.firstName' })}
-            value={firstName}
-            maxLength={40}
-            onChange={(event) => {
-              setFirstName(event.target.value)
-            }}
-            autoComplete="off"
-            data-testid="guest-name"
-            {...(showError && !valid
-              ? { error: intl.formatMessage({ id: 'person.firstName.error' }) }
-              : {})}
-          />
-          <TextField
-            label={intl.formatMessage({ id: 'person.lastName' })}
-            hint={intl.formatMessage({ id: 'person.lastName.hint' })}
-            value={lastName}
-            maxLength={40}
-            onChange={(event) => {
-              setLastName(event.target.value)
-            }}
-            autoComplete="off"
-            data-testid="guest-last-name"
-          />
-        </div>
-        <Switch
-          label={intl.formatMessage({ id: 'session.addGuest.goalkeeper' })}
-          checked={goalkeeper}
-          onCheckedChange={setGoalkeeper}
-        />
-        <Button type="submit" fullWidth data-testid="guest-submit">
-          <FormattedMessage id="session.addGuest.submit" />
-        </Button>
-      </form>
-    </Sheet>
-  )
-}
-
-function RosterList({
-  title,
-  attendances,
-  players,
-  guests,
-  numbered,
-}: {
-  title: string
-  attendances: Attendance[]
-  players: Map<PlayerId, Player>
-  guests: Set<PlayerId>
-  numbered: boolean
-}) {
-  const intl = useIntl()
-  if (attendances.length === 0) return null
-  return (
-    <Section
-      title={intl.formatMessage(
-        { id: 'session.roster.titleCount' },
-        { title, count: attendances.length },
-      )}
-    >
-      <ol className="divide-y divide-border">
-        {attendances.map((attendance, index) => {
-          const player = players.get(attendance.playerId)
-          if (!player) return null
-          return (
-            <PlayerRow
-              key={attendance.id}
-              player={player}
-              detail={<FormattedMessage id={`position.${player.position}`} />}
-              {...(numbered
-                ? {
-                    leading: (
-                      <span className="w-5 text-center text-sm text-text-muted">{index + 1}</span>
-                    ),
-                  }
-                : {})}
-              {...(guests.has(player.id)
-                ? {
-                    trailing: (
-                      <Badge>
-                        <FormattedMessage id="role.guest" />
-                      </Badge>
-                    ),
-                  }
-                : {})}
-            />
-          )
-        })}
-      </ol>
-    </Section>
-  )
-}
 
 function SessionScreen() {
   const { sessionId } = Route.useParams()
@@ -181,31 +50,44 @@ function SessionScreen() {
   return <SessionDetail session={session} />
 }
 
+/*
+ * The pelada at a glance, and the way into each of its areas. What leads
+ * follows the day: before it, the answer and who comes; while it is played,
+ * the match rolling; afterwards, how it went. The list of who comes is one tap
+ * away instead of a column, so the day's cards have the room.
+ */
 function SessionDetail({ session }: { session: Session }) {
   const { id: sessionId, groupId } = session
   const intl = useIntl()
   const format = useFormat()
   const group = useGroup(groupId)
-  const { viewer, can, roster, insights, play, squad } = useSessionDay(session)
+  const day = useSessionDay(session)
+  const { viewer, can, standing, roster, insights, play, squad } = day
   const access = useSessionAccess(session)
   const players = usePlayers()
   const venues = useVenues()
   const memberships = useMemberships(groupId)
   const invites = useInvites(groupId)
+  const teamPages = useTeamPages(session)
+  const recording = useRecording(day)
   const [guestOpen, setGuestOpen] = useState(false)
+  const [presenceOpen, setPresenceOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const tableRows = useMemo(() => {
+    const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
+    return squad.pool.map(({ player }) => ({ player, membership: byPlayer.get(player.id) }))
+  }, [memberships, squad.pool])
 
   if (!group) return <NotFound />
 
-  const guests = new Set(
-    memberships.filter((membership) => membership.role === 'guest').map((m) => m.playerId),
-  )
   const when = sessionWhen(intl, format, session)
+  const venue = venues.find((row) => row.id === session.venueId)
+  const sessionInvite = invites.find((invite) => invite.sessionId === session.id)
 
   async function share() {
     if (!group) return
     const inviteId =
-      invites.find((invite) => invite.sessionId === session.id)?.id ??
+      sessionInvite?.id ??
       (await createInvite({ groupId: group.id, sessionId: session.id, requires: 'nothing' }))
     if (inviteId === undefined) return
     const url = absoluteUrl(`/i/${inviteId}`)
@@ -221,12 +103,136 @@ function SessionDetail({ session }: { session: Session }) {
     }
   }
 
-  const empty = roster.confirmed.length + roster.waitlist.length + roster.out.length === 0
-  const sessionInvite = invites.find((invite) => invite.sessionId === session.id)
+  const member = access === 'member'
+  /* What was played is for whoever was there; someone looking at an open call sees none of it. */
+  const seesDay = access !== 'visitor'
   const manages = can('session.manage') && session.status !== 'cancelled'
-  /* A day that has started may be written up and closed without ever opening the board. */
-  const closable = manages && session.status !== 'finished' && session.startsAt <= now()
-  const playing = play.matches.some((match) => match.status === 'live')
+  const ahead = session.status === 'scheduled'
+  /* Only an organizer can confirm for someone, and only while answers are open. */
+  const unanswered = manages && ahead ? unansweredCount(roster, memberships) : undefined
+  const money = member && ledgerAccess(standing, group.ledger).manage
+  const progress = intl.formatMessage(
+    { id: 'session.progress' },
+    { confirmed: roster.confirmed.length, capacity: session.capacity },
+  )
+  function openPresence() {
+    setPresenceOpen(true)
+  }
+
+  /* Before the day: the answer leads, in full. */
+  const hero = (
+    <Card key="hero" className="flex flex-col gap-4" data-testid="session-hero">
+      <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">{group.name}</p>
+      <SessionSummary session={session} roster={roster} venue={venue} />
+      <PresenceButton
+        roster={roster}
+        players={players}
+        label={intl.formatMessage({ id: 'session.presence.open' })}
+        unanswered={unanswered}
+        onOpen={openPresence}
+      />
+      <AnswerPanel
+        session={session}
+        group={group}
+        roster={roster}
+        viewerId={viewer.playerId}
+        insights={insights}
+      />
+    </Card>
+  )
+
+  /* Once it started the header already says when and where: one line is enough. */
+  const strip = (
+    <Card className="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="session-hero">
+      <AnswerPanel
+        session={session}
+        group={group}
+        roster={roster}
+        viewerId={viewer.playerId}
+        insights={insights}
+      />
+      <p className="min-w-0 flex-1 basis-56 text-sm text-text-muted">
+        {when}
+        {venue === undefined ? null : (
+          <>
+            {dot}
+            <Link
+              to="/app/campo/$venueId"
+              params={{ venueId: venue.id }}
+              data-testid="venue-link"
+              className="underline underline-offset-4"
+            >
+              <FormattedMessage
+                id="session.venue"
+                values={{ venue: venue.name, neighborhood: venue.neighborhood }}
+              />
+            </Link>
+          </>
+        )}
+      </p>
+      <PresenceButton
+        roster={roster}
+        players={players}
+        label={progress}
+        className="max-sm:w-full"
+        onOpen={openPresence}
+      />
+      {session.status === 'finished' ? (
+        <Link
+          to="/app/pelada/$sessionId/resenha"
+          params={{ sessionId }}
+          data-testid="open-recap"
+          className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full')}
+        >
+          <FormattedMessage id="session.recap.open" />
+        </Link>
+      ) : null}
+    </Card>
+  )
+
+  const actions = hasQuickActions(day, money) ? (
+    <QuickActions
+      key="actions"
+      day={day}
+      recording={recording}
+      money={money}
+      inviteId={sessionInvite?.id}
+      onAddGuest={() => {
+        setGuestOpen(true)
+      }}
+    />
+  ) : null
+  const keeper = (
+    <KeeperCard key="keeper" session={session} manages={manages} viewerId={viewer.playerId} />
+  )
+  const matches = seesDay ? (
+    <LatestMatchesCard key="matches" sessionId={sessionId} play={play} pages={teamPages} />
+  ) : null
+  const table = seesDay ? <DayTableCard key="table" table={play.table} /> : null
+  const numbers =
+    seesDay && play.day.detail !== 'none' ? (
+      <DaySummaryCard
+        key="numbers"
+        day={play.day}
+        leaders={play.leaders}
+        squad={squad}
+        footer={
+          <AreaLink area="stats" sessionId={sessionId}>
+            <FormattedMessage id="session.card.stats" />
+          </AreaLink>
+        }
+      />
+    ) : null
+  const teams = seesDay ? <TeamsCard key="teams" sessionId={sessionId} play={play} /> : null
+  const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
+
+  /* One grid, ordered by what matters at this point of the day. */
+  const cards: ReactNode[] =
+    session.status === 'scheduled'
+      ? [hero, actions, keeper, matches, table, numbers, teams, ledger]
+      : session.status === 'live'
+        ? [matches, actions, table, numbers, teams, ledger, keeper]
+        : [matches, table, numbers, actions, teams, ledger, keeper]
 
   return (
     <SessionHub
@@ -244,162 +250,46 @@ function SessionDetail({ session }: { session: Session }) {
         </IconButton>
       }
     >
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Card className="flex flex-col gap-4">
-            <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-              {group.name}
-            </p>
-            <SessionSummary
-              session={session}
-              roster={roster}
-              venue={venues.find((venue) => venue.id === session.venueId)}
-            />
-            <AnswerPanel
-              session={session}
-              group={group}
-              roster={roster}
-              viewerId={viewer.playerId}
-              insights={insights}
-            />
-          </Card>
+      <p role="status" className={copied ? 'text-center text-sm font-semibold' : 'sr-only'}>
+        {copied ? <FormattedMessage id="common.copied" /> : null}
+      </p>
 
-          <p role="status" className={copied ? 'text-center text-sm font-semibold' : 'sr-only'}>
-            {copied ? <FormattedMessage id="common.copied" /> : null}
-          </p>
+      {ahead ? null : strip}
 
-          {access === 'visitor' || play.day.detail === 'none' ? null : (
-            <DaySummaryCard day={play.day} leaders={play.leaders} squad={squad} />
-          )}
-          {access === 'visitor' ? null : <DayTableCard table={play.table} />}
-          <KeeperCard session={session} manages={manages} viewerId={viewer.playerId} />
-
-          {closable ? (
-            <Card className="flex flex-col gap-2" data-testid="how-was-it">
-              <p className="font-semibold">
-                <FormattedMessage id="session.howWasIt" />
-              </p>
-              <p className="text-sm text-text-muted">
-                <FormattedMessage id="session.howWasIt.hint" />
-              </p>
-              <Link
-                to="/app/pelada/$sessionId/partidas"
-                params={{ sessionId }}
-                data-testid="record-day"
-                className={buttonClass({ fullWidth: true })}
-              >
-                <FormattedMessage id="session.howWasIt.record" />
-              </Link>
-              <Button
-                variant="secondary"
-                disabled={playing}
-                data-testid="session-finish"
-                onClick={() => {
-                  void finishSession({ sessionId })
-                }}
-              >
-                <FormattedMessage id="session.howWasIt.finish" />
-              </Button>
-            </Card>
-          ) : null}
-
-          {session.status === 'finished' ? (
-            <Link
-              to="/app/pelada/$sessionId/resenha"
-              params={{ sessionId }}
-              className={buttonClass({ fullWidth: true })}
-            >
-              <FormattedMessage id="session.recap.open" />
-            </Link>
-          ) : null}
-
-          {manages && session.status !== 'finished' ? (
-            <Section title={intl.formatMessage({ id: 'session.manage.title' })}>
-              <Link
-                to="/app/pelada/$sessionId/campo"
-                params={{ sessionId }}
-                data-testid="open-board"
-                className={buttonClass({ fullWidth: true, size: 'court' })}
-              >
-                <FormattedMessage id="session.manage.board" />
-              </Link>
-              <p className="text-center text-sm text-text-muted">
-                <FormattedMessage id="session.manage.boardHint" />
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  variant="secondary"
-                  data-testid="add-guest"
-                  onClick={() => {
-                    setGuestOpen(true)
-                  }}
-                >
-                  <FormattedMessage id="session.manage.addGuest" />
-                </Button>
-                <Link
-                  to="/app/descobrir"
-                  search={{ aba: 'reforcos' }}
-                  className={buttonClass({ variant: 'secondary' })}
-                >
-                  <FormattedMessage id="session.manage.call" />
-                </Link>
-              </div>
-              {session.status === 'scheduled' ? <SessionEditor session={session} /> : null}
-              {sessionInvite ? (
-                <Link
-                  to="/i/$inviteId"
-                  params={{ inviteId: sessionInvite.id }}
-                  className={buttonClass({ variant: 'ghost', size: 'sm' })}
-                >
-                  <FormattedMessage id="session.share.preview" />
-                </Link>
-              ) : null}
-            </Section>
-          ) : null}
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {can('session.manage') && session.status === 'scheduled' ? (
-            <Unanswered
-              session={session}
-              roster={roster}
-              memberships={memberships}
-              players={players}
-            />
-          ) : null}
-
-          {empty ? (
-            <EmptyState
-              title={intl.formatMessage({ id: 'session.roster.empty' })}
-              description={intl.formatMessage({ id: 'session.roster.emptyHint' })}
-            />
-          ) : (
-            <>
-              <RosterList
-                title={intl.formatMessage({ id: 'session.roster.confirmed' })}
-                attendances={roster.confirmed}
-                players={players}
-                guests={guests}
-                numbered
-              />
-              <RosterList
-                title={intl.formatMessage({ id: 'session.roster.waitlist' })}
-                attendances={roster.waitlist}
-                players={players}
-                guests={guests}
-                numbered
-              />
-              <RosterList
-                title={intl.formatMessage({ id: 'session.roster.out' })}
-                attendances={roster.out}
-                players={players}
-                guests={guests}
-                numbered={false}
-              />
-            </>
-          )}
-        </div>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">
+        {cards}
       </div>
 
+      {member ? (
+        <Section title={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage
+              id={can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view'}
+            />
+          </p>
+          {tableRows.length === 0 ? (
+            <EmptyState title={intl.formatMessage({ id: 'presence.empty' })} />
+          ) : (
+            <AttributeTable
+              rows={tableRows}
+              ratings={insights.ratings}
+              editable={can('ratings.edit')}
+              caption={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}
+            />
+          )}
+        </Section>
+      ) : null}
+
+      <PresenceSheet
+        open={presenceOpen}
+        onOpenChange={setPresenceOpen}
+        session={session}
+        roster={roster}
+        players={players}
+        memberships={memberships}
+        unanswered={unanswered}
+      />
+      {can('board.operate') && session.status !== 'cancelled' ? recording.sheets : null}
       <AddGuestSheet
         open={guestOpen}
         onOpenChange={setGuestOpen}

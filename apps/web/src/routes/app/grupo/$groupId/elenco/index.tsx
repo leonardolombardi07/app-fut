@@ -1,4 +1,12 @@
-import { fullName, displayName, type Membership, type Player, type Rating } from '@repo/domain'
+import {
+  attributeKey,
+  fullName,
+  displayName,
+  type AttributeRef,
+  type Membership,
+  type Player,
+  type Rating,
+} from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -25,6 +33,7 @@ import {
   type RosterSection,
 } from '../../../-shared/roster-section'
 import { Screen, Section } from '../../../-shared/screen'
+import { AttributePanel } from '../../../-shared/skill/attribute-info'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
 import { AddPersonSheet } from '../../../-shared/add-person-sheet'
@@ -53,6 +62,8 @@ function RosterScreen() {
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<OpenPlayer>()
+  /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
+  const [attribute, setAttribute] = useState<AttributeRef>()
   const split = useSplitView()
 
   /* Stable between renders, so the table rebuilds only when the people change. */
@@ -116,13 +127,28 @@ function RosterScreen() {
               search={search}
               onSearchChange={setSearch}
               onOpenPlayer={(playerId) => {
+                setAttribute(undefined)
                 setOpen(opened(open, playerId))
               }}
               openId={open?.playerId}
+              onAttributeInfo={(next) => {
+                setOpen(undefined)
+                setAttribute(next)
+              }}
             />
           )}
         </Screen>
       </div>
+      {standing === 'outsider' || attribute === undefined ? null : (
+        <AttributePanel
+          key={attributeKey(attribute)}
+          groupId={groupId}
+          attribute={attribute}
+          onClose={() => {
+            setAttribute(undefined)
+          }}
+        />
+      )}
       {standing === 'outsider' || open === undefined ? null : (
         <PlayerPanel
           key={open.playerId}

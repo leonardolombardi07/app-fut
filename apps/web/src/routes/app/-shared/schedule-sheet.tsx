@@ -23,15 +23,32 @@ import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { PlaceSelect, courtOf, type Place } from './place-select'
 
-/** When a weekday and time next come round, not counting one that has started. */
-function nextStartOf(slot: Pick<UsualSlot, 'weekday' | 'startTime'>): Date {
+/**
+ * When a weekday and time next come round, not counting one that has started
+ * nor a day the group already has a pelada on: the drawer never proposes a
+ * second pelada for a day already scheduled.
+ */
+function nextStartOf(
+  slot: Pick<UsualSlot, 'weekday' | 'startTime'>,
+  taken: ReadonlySet<string>,
+): Date {
   const [hours = 21, minutes = 0] = slot.startTime.split(':').map(Number)
   const start = new Date()
   start.setHours(hours, minutes, 0, 0)
   let daysAhead = (slot.weekday - start.getDay() + 7) % 7
   if (daysAhead === 0 && start.getTime() <= Date.now()) daysAhead = 7
   start.setDate(start.getDate() + daysAhead)
+  while (taken.has(localDay(start))) start.setDate(start.getDate() + 7)
   return start
+}
+
+/** The days the group already has a pelada ahead on, to skip when proposing one. */
+function takenStarts(sessions: readonly Session[]): Set<string> {
+  return new Set(
+    sessions
+      .filter((session) => session.status === 'scheduled' || session.status === 'live')
+      .map((session) => localDay(new Date(session.startsAt))),
+  )
 }
 
 /** The match length most recent sessions used, else ten minutes. */
@@ -107,7 +124,10 @@ function draftFrom(
   if (source.kind === 'past') {
     const { session } = source
     const was = new Date(session.startsAt)
-    const start = nextStartOf({ weekday: was.getDay(), startTime: localTime(was) })
+    const start = nextStartOf(
+      { weekday: was.getDay(), startTime: localTime(was) },
+      takenStarts(context.sessions),
+    )
     return {
       day: localDay(start),
       time: localTime(start),
@@ -123,7 +143,7 @@ function draftFrom(
     }
   }
   const { slot } = source
-  const start = nextStartOf(slot)
+  const start = nextStartOf(slot, takenStarts(context.sessions))
   const last = context.sessions.find(
     (session) => session.venueId === slot.venueId && session.courtId !== undefined,
   )
@@ -184,7 +204,7 @@ function ScheduleDrawer({
   /* The usual days in the order they come round, then what was played lately. */
   const sources = useMemo((): Source[] => {
     const usual = [...group.slots]
-      .map((slot) => ({ slot, at: nextStartOf(slot).getTime() }))
+      .map((slot) => ({ slot, at: nextStartOf(slot, takenStarts(sessions)).getTime() }))
       .sort((a, b) => a.at - b.at)
       .map(({ slot }): Source => ({ kind: 'usual', slot }))
     const past = pastSources(

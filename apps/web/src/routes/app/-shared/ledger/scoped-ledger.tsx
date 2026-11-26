@@ -56,6 +56,7 @@ import { Mine } from './mine'
 import { feedOf, moneyText, visibleTo, type FeedItem } from './model'
 import { usePartyNames } from './parties'
 import { PaymentSheet, type PaymentTarget } from './payment-sheet'
+import { viewTotals } from './totals'
 
 /*
  * The caixa of one pelada, one championship or one player, inside their own
@@ -159,34 +160,10 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
    * member more than the list does: who has not paid is for who sees everyone.
    */
   const seen = useMemo(() => inView.filter(visibleTo(viewer, access)), [inView, viewer, access])
-  const spent = seen.reduce(
-    (sum, entry) => (entry.kind === 'expense' ? sum + entry.amount : sum),
-    0,
-  )
-  const charges = seen.filter((entry): entry is ChargeEntry => entry.kind === 'charge')
-  const charged = charges.reduce((sum, entry) => sum + entry.amount, 0)
-  const feesPaid = charges.filter((entry) => paid.has(entry.id)).length
-  let pending = 0
-  for (const amount of viewBalances.values()) if (amount > 0) pending += amount
-  /* The people who carry a share of what was spent here: the court's split, in the end. */
-  /* What the players themselves carry, so "per head" never counts what the pot absorbed. */
-  const shared = seen.reduce(
-    (sum, entry) =>
-      entry.kind === 'expense'
-        ? sum +
-          entry.shares.reduce(
-            (part, share) => (share.party === 'pot' ? part : part + share.amount),
-            0,
-          )
-        : sum,
-    0,
-  )
-  const sharers = new Set(
-    seen.flatMap((entry) =>
-      entry.kind === 'expense'
-        ? entry.shares.flatMap((share) => (share.party === 'pot' ? [] : [share.party]))
-        : [],
-    ),
+  const { spent, charges, charged, feesPaid, pending, shared, sharers } = viewTotals(
+    seen,
+    viewBalances,
+    paid,
   )
   const unpaidFees = useMemo(
     () => (personId === undefined ? charges.filter((entry) => !paid.has(entry.id)) : []),
@@ -434,14 +411,11 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
           label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
           value={format.money(spent)}
         />
-        {sharers.size === 0 ? null : (
+        {sharers === 0 ? null : (
           <Tile
             label={intl.formatMessage({ id: 'embedded.ledger.perHead' })}
-            value={format.money(Math.round(shared / sharers.size))}
-            hint={intl.formatMessage(
-              { id: 'embedded.ledger.perHead.detail' },
-              { count: sharers.size },
-            )}
+            value={format.money(Math.round(shared / sharers))}
+            hint={intl.formatMessage({ id: 'embedded.ledger.perHead.detail' }, { count: sharers })}
           />
         )}
         {seesBalances ? (

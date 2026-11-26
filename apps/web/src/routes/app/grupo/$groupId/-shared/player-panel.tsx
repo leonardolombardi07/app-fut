@@ -1,5 +1,12 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { displayName, type GroupId, type Player, type PlayerId } from '@repo/domain'
+import {
+  attributeKey,
+  displayName,
+  type AttributeRef,
+  type GroupId,
+  type Player,
+  type PlayerId,
+} from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ExternalLink, Maximize2, Minimize2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -12,12 +19,20 @@ import { CompareBody, ContenderPicker } from '../../../-shared/compare/compare-b
 import { useContenders } from '../../../-shared/compare/use-contenders'
 import { CompareIcon } from '../../../-shared/compare-icon'
 import { PlayerView, type ProfileTab } from '../../../-shared/player-view/player-view'
+import {
+  AttributeDetails,
+  attributeKicker,
+  attributeName,
+} from '../../../-shared/skill/attribute-info'
 
 /**
- * What the panel shows: the player, or the player against someone else,
- * stacked over the player with a way back.
+ * What the panel shows: the player, or stacked over the player with a way
+ * back, the player against someone else or everything about one attribute.
  */
-export type PanelView = { kind: 'player' } | { kind: 'compare'; other: PlayerId | undefined }
+export type PanelView =
+  | { kind: 'player' }
+  | { kind: 'compare'; other: PlayerId | undefined }
+  | { kind: 'attribute'; attribute: AttributeRef }
 
 /** The player shown beside a table, and what of them. */
 export type OpenPlayer = { playerId: PlayerId; view: PanelView }
@@ -51,12 +66,12 @@ function PageLink({
 }) {
   const intl = useIntl()
   const label = intl.formatMessage({
-    id: view.kind === 'player' ? 'roster.panel.page' : 'roster.panel.comparePage',
+    id: view.kind === 'compare' ? 'roster.panel.comparePage' : 'roster.panel.page',
   })
   const icon = <ExternalLink aria-hidden="true" className="size-4" />
   return (
     <Tooltip label={label}>
-      {view.kind === 'player' ? (
+      {view.kind !== 'compare' ? (
         <Link
           to="/app/jogador/$playerId"
           params={{ playerId }}
@@ -192,14 +207,20 @@ export function PlayerPanel({
   if (!player) return null
   const name = displayName(player)
   const comparing = view.kind === 'compare'
-  const kicker = intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
+  /* A view stacked over the player: the way back replaces the compare button. */
+  const stacked = view.kind !== 'player'
+  const kicker =
+    view.kind === 'attribute'
+      ? attributeKicker(intl, view.attribute)
+      : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
+  const title = view.kind === 'attribute' ? attributeName(intl, view.attribute) : name
   const backLabel = intl.formatMessage({ id: 'common.back' })
 
   function goBack() {
     onViewChange({ kind: 'player' })
   }
 
-  const compare = comparing ? null : (
+  const compare = stacked ? null : (
     <IconButton
       ref={compareButton}
       label={intl.formatMessage({ id: 'compare.with' }, { name })}
@@ -224,8 +245,18 @@ export function PlayerPanel({
         }}
         hint={!full}
       />
+    ) : view.kind === 'attribute' ? (
+      <AttributeDetails groupId={groupId} attribute={view.attribute} highlight={player.id} />
     ) : (
-      <PlayerView player={player} groupId={groupId} tab={tab} onTabChange={setTab} />
+      <PlayerView
+        player={player}
+        groupId={groupId}
+        tab={tab}
+        onTabChange={setTab}
+        onAttributeInfo={(attribute) => {
+          onViewChange({ kind: 'attribute', attribute })
+        }}
+      />
     )
 
   if (full) {
@@ -242,7 +273,7 @@ export function PlayerPanel({
             data-testid="player-panel-full"
           >
             <div className="flex min-h-16 items-center gap-1 border-b border-border px-4 md:px-8">
-              {comparing ? (
+              {stacked ? (
                 <IconButton
                   ref={backButton}
                   label={backLabel}
@@ -257,7 +288,7 @@ export function PlayerPanel({
                 <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
                   {kicker}
                 </p>
-                <Dialog.Title className="truncate text-lg font-semibold">{name}</Dialog.Title>
+                <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
               </div>
               {compare}
               <PageLink groupId={groupId} playerId={player.id} view={view} />
@@ -295,16 +326,16 @@ export function PlayerPanel({
   return (
     <SidePanel
       /* Each view is drawn anew: scrolled to the top, its heading focused. */
-      key={view.kind}
+      key={view.kind === 'attribute' ? attributeKey(view.attribute) : view.kind}
       open
       onClose={onClose}
-      title={name}
+      title={title}
       kicker={kicker}
       labels={{
         close: intl.formatMessage({ id: 'common.close' }),
         resize: intl.formatMessage({ id: 'roster.panel.resize' }),
       }}
-      {...(comparing ? { back: { label: backLabel, onBack: goBack } } : {})}
+      {...(stacked ? { back: { label: backLabel, onBack: goBack } } : {})}
       actions={
         <>
           {compare}

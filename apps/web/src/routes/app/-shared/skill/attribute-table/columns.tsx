@@ -8,6 +8,7 @@ import {
   overallOf,
   otherPositionsOf,
   type AttributeName,
+  type AttributeRef,
   type Attributes,
   type Billing,
   type Membership,
@@ -93,6 +94,8 @@ export type TableMeta = {
   openPlayer: ((playerId: Player['id']) => void) | undefined
   /** The player shown beside the table, if any. */
   openId: Player['id'] | undefined
+  /** When the screen can show everything about an attribute beside the table. */
+  aboutAttribute: ((attribute: AttributeRef) => void) | undefined
   isOpen: (group: AttributeGroup) => boolean
   toggleDetails: (group: AttributeGroup) => void
   hide: (id: HideableColumnId) => void
@@ -428,7 +431,8 @@ export const columns = helper.columns([
   ...AttributeGroup.options.flatMap((group) => [
     helper.accessor((row): Score => groupValue(row.attributes, group) ?? undefined, {
       id: group,
-      size: 136,
+      /* Room for the name, the "?", the menu and the details toggle. */
+      size: 160,
       minSize: 72,
       maxSize: 320,
       header: ColumnHeader,
@@ -446,7 +450,7 @@ export const columns = helper.columns([
     ...attributesIn(group).map(({ name }) =>
       helper.accessor((row): Score => detailValue(row.attributes, group, name) ?? undefined, {
         id: name,
-        size: 120,
+        size: 140,
         minSize: 64,
         maxSize: 320,
         header: ColumnHeader,

@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { recordMatch } from '@/lib/data'
-import { MatchUpPicker } from '../../-shared/match-up/match-up-picker'
-import { useMatchUp } from '../../-shared/match-up/use-match-up'
-import { type SessionDay } from '../../-shared/use-session-day'
+import { MatchUpPicker } from '../match-up/match-up-picker'
+import { useMatchUp } from '../match-up/use-match-up'
+import { type SessionDay } from '../use-session-day'
 import { nameOf } from '../../../../-shared/use-squad'
 
 /**

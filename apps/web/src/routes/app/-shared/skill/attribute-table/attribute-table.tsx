@@ -5,6 +5,7 @@ import {
   setOverall,
   setGroup,
   skillScore,
+  type AttributeRef,
   type Attributes,
   type Billing,
   type Player,
@@ -83,6 +84,7 @@ export function AttributeTable({
   onSearchChange,
   onOpenPlayer,
   openId,
+  onAttributeInfo,
 }: {
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
@@ -97,6 +99,8 @@ export function AttributeTable({
   onOpenPlayer?: (playerId: Player['id']) => void
   /** The player shown beside the table, marked in its row. */
   openId?: Player['id'] | undefined
+  /** Shows everything about an attribute beside the table. Left out, its card says it all. */
+  onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
 }) {
   const intl = useIntl()
   const [ownSearch, setOwnSearch] = useState('')
@@ -183,6 +187,7 @@ export function AttributeTable({
     },
     openPlayer: onOpenPlayer,
     openId,
+    aboutAttribute: onAttributeInfo,
     isOpen: (group) => layout.open.has(group),
     toggleDetails: (group) => {
       changeLayout({ ...layout, open: toggled(layout.open, group) })

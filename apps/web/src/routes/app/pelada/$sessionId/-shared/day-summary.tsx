@@ -34,10 +34,13 @@ export function DaySummaryCard({
   day,
   leaders,
   squad,
+  footer,
 }: {
   day: DaySummary
   leaders: DayLeaders
   squad: Squad
+  /** Under the ranking, e.g. the way to the day's full statistics. */
+  footer?: ReactNode
 }) {
   const stats = useMemo(() => dayStats(leaders, day.goals), [leaders, day.goals])
   const [chosen, setChosen] = useState<DayStat>('goals')
@@ -155,6 +158,7 @@ export function DaySummaryCard({
           ) : null}
         </div>
       )}
+      {footer}
     </Card>
   )
 }

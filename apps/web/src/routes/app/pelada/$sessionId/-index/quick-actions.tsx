@@ -1,0 +1,190 @@
+import { type InviteId } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { ClipboardList, Hash, ListPlus, Megaphone, Receipt, UserPlus, Users } from 'lucide-react'
+import { FormattedMessage } from 'react-intl'
+import { Button, buttonClass } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { finishSession, now } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { type Recording } from '../-shared/recording/use-recording'
+import { type SessionDay } from '../-shared/use-session-day'
+import { SessionEditor } from './session-admin'
+
+const tileClass = cn(
+  'flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-left text-sm font-semibold',
+  'hover:bg-surface-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-surface',
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
+)
+const iconClass = 'size-5 shrink-0 text-text-muted'
+
+/** Whether anything below would show, so the screen can leave the card out of its layout. */
+export function hasQuickActions({ session, can }: SessionDay, money: boolean): boolean {
+  if (session.status === 'cancelled') return false
+  if (session.status === 'finished') return can('board.operate') || money
+  return can('session.manage') || can('board.operate') || money
+}
+
+/**
+ * What an organizer does most on a pelada, one tap from its overview and
+ * following the day: before it, who comes; once it started, writing it down;
+ * always the board, the teams and the money. Each action keeps the permission
+ * of the place it comes from.
+ */
+export function QuickActions({
+  day,
+  recording,
+  money,
+  inviteId,
+  onAddGuest,
+}: {
+  day: SessionDay
+  recording: Recording
+  /** The viewer manages the caixa. */
+  money: boolean
+  /** The session's invite, when one was made, to see it as a guest would. */
+  inviteId: InviteId | undefined
+  onAddGuest: () => void
+}) {
+  const { session, can, play } = day
+  if (!hasQuickActions(day, money)) return null
+  const sessionId = session.id
+  const manages = can('session.manage')
+  const records = can('board.operate')
+  const open = session.status !== 'finished'
+  /* A day that has started may be written up and closed without ever opening the board. */
+  const started = session.status !== 'scheduled' || session.startsAt <= now()
+  const playing = play.matches.some((match) => match.status === 'live')
+
+  return (
+    <Card className="flex flex-col gap-3" data-testid="quick-actions">
+      <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+        <FormattedMessage id="session.quick.title" />
+      </h2>
+      {manages && open ? (
+        <div className="flex flex-col gap-1">
+          <Link
+            to="/app/pelada/$sessionId/campo"
+            params={{ sessionId }}
+            data-testid="open-board"
+            className={buttonClass({ fullWidth: true, size: 'court' })}
+          >
+            <FormattedMessage id="session.manage.board" />
+          </Link>
+          <p className="text-center text-sm text-text-muted">
+            <FormattedMessage id="session.manage.boardHint" />
+          </p>
+        </div>
+      ) : null}
+      {records && started ? (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="session.quick.record" />
+        </p>
+      ) : null}
+      <div className="grid grid-cols-2 gap-2">
+        {records && started ? (
+          <>
+            <button
+              type="button"
+              className={tileClass}
+              data-testid="quick-tally"
+              onClick={recording.tally}
+            >
+              <Hash aria-hidden="true" className={iconClass} />
+              <FormattedMessage id="session.quick.tally" />
+            </button>
+            <button
+              type="button"
+              className={tileClass}
+              data-testid="quick-result"
+              onClick={recording.result}
+            >
+              <ClipboardList aria-hidden="true" className={iconClass} />
+              <FormattedMessage id="session.quick.result" />
+            </button>
+            {recording.event ? (
+              <button
+                type="button"
+                className={tileClass}
+                data-testid="quick-event"
+                onClick={recording.event}
+              >
+                <ListPlus aria-hidden="true" className={iconClass} />
+                <FormattedMessage id="session.quick.event" />
+              </button>
+            ) : null}
+          </>
+        ) : null}
+        {manages && open ? (
+          <>
+            <button
+              type="button"
+              className={tileClass}
+              data-testid="add-guest"
+              onClick={onAddGuest}
+            >
+              <UserPlus aria-hidden="true" className={iconClass} />
+              <FormattedMessage id="session.manage.addGuest" />
+            </button>
+            <Link to="/app/descobrir" search={{ aba: 'reforcos' }} className={tileClass}>
+              <Megaphone aria-hidden="true" className={iconClass} />
+              <FormattedMessage id="session.manage.call" />
+            </Link>
+          </>
+        ) : null}
+        {records && open ? (
+          <Link
+            to="/app/pelada/$sessionId/times"
+            params={{ sessionId }}
+            className={tileClass}
+            data-testid="quick-teams"
+          >
+            <Users aria-hidden="true" className={iconClass} />
+            <FormattedMessage id="session.quick.teams" />
+          </Link>
+        ) : null}
+        {money ? (
+          <Link
+            to="/app/pelada/$sessionId/caixa"
+            params={{ sessionId }}
+            className={tileClass}
+            data-testid="quick-expense"
+          >
+            <Receipt aria-hidden="true" className={iconClass} />
+            <FormattedMessage id="session.quick.expense" />
+          </Link>
+        ) : null}
+      </div>
+      {/* Closing the day tells people and has no way back: apart from the shortcuts, like editing and calling off. */}
+      {manages && open && started ? (
+        <div className="flex flex-col gap-1">
+          <Button
+            variant="secondary"
+            fullWidth
+            disabled={playing}
+            data-testid="session-finish"
+            onClick={() => {
+              void finishSession({ sessionId })
+            }}
+          >
+            <FormattedMessage id="session.howWasIt.finish" />
+          </Button>
+          {playing ? (
+            <p className="text-center text-sm text-text-muted">
+              <FormattedMessage id="session.quick.playing" />
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {manages && session.status === 'scheduled' ? <SessionEditor session={session} /> : null}
+      {manages && open && inviteId !== undefined ? (
+        <Link
+          to="/i/$inviteId"
+          params={{ inviteId }}
+          className={buttonClass({ variant: 'ghost', size: 'sm' })}
+        >
+          <FormattedMessage id="session.share.preview" />
+        </Link>
+      ) : null}
+    </Card>
+  )
+}

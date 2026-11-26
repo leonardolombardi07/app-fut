@@ -1,8 +1,15 @@
-import { type MatchId, type Session } from '@repo/domain'
+import { type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ChevronRight, ClipboardList, Hash, Plus, Timer, type LucideIcon } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ChevronRight,
+  ClipboardList,
+  Hash,
+  ListPlus,
+  Plus,
+  Timer,
+  type LucideIcon,
+} from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
@@ -13,12 +20,10 @@ import { DaySummaryCard } from '../-shared/day-summary'
 import { DayTableCard } from '../-shared/day-table'
 import { MatchRow } from '../-shared/match-row'
 import { SessionHub } from '../-shared/session-hub'
-import { TallySheet } from '../-shared/tally-sheet'
+import { useRecording } from '../-shared/recording/use-recording'
 import { useTeamPages } from '../-shared/team-link'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
-import { RecordMatchSheet } from './-index/record-match-sheet'
-import { LogEvent, type LogDraft } from './-shared/log-event'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/')({
   component: MatchesScreen,
@@ -64,18 +69,15 @@ function Way({
 }
 
 /*
- * Recording is never a mode. The three ways sit side by side from least to
- * most work, can be mixed within a day, and anything can be completed later.
+ * Recording is never a mode. The ways sit side by side from least to most
+ * work, can be mixed within a day, and anything can be completed later.
  */
 function Matches({ session }: { session: Session }) {
   const intl = useIntl()
   const day = useSessionDay(session)
   const { can, play, squad } = day
   const teamPages = useTeamPages(session)
-  const [recording, setRecording] = useState(false)
-  const [tallying, setTallying] = useState(false)
-  const [logging, setLogging] = useState<{ matchId: MatchId; number: number; draft: LogDraft }>()
-  const loggingMatch = play.matches.find((match) => match.id === logging?.matchId)
+  const recording = useRecording(day)
   const records = can('board.operate') && session.status !== 'cancelled'
   const runsLive = records && session.status !== 'finished'
 
@@ -113,11 +115,7 @@ function Matches({ session }: { session: Session }) {
                           )}
                           data-testid={`log-match-${index + 1}`}
                           onClick={() => {
-                            setLogging({
-                              matchId: match.id,
-                              number: index + 1,
-                              draft: { step: 'pick' },
-                            })
+                            recording.eventIn(match.id, index + 1)
                           }}
                         >
                           <Plus aria-hidden="true" className="size-5" />
@@ -136,9 +134,7 @@ function Matches({ session }: { session: Session }) {
                 type="button"
                 data-testid="way-tally"
                 className={wayClass}
-                onClick={() => {
-                  setTallying(true)
-                }}
+                onClick={recording.tally}
               >
                 <Way icon={Hash} titleId="matches.way.tally" hintId="matches.way.tally.hint" />
               </button>
@@ -146,9 +142,7 @@ function Matches({ session }: { session: Session }) {
                 type="button"
                 data-testid="way-result"
                 className={wayClass}
-                onClick={() => {
-                  setRecording(true)
-                }}
+                onClick={recording.result}
               >
                 <Way
                   icon={ClipboardList}
@@ -156,6 +150,20 @@ function Matches({ session }: { session: Session }) {
                   hintId="matches.way.result.hint"
                 />
               </button>
+              {recording.event ? (
+                <button
+                  type="button"
+                  data-testid="way-event"
+                  className={wayClass}
+                  onClick={recording.event}
+                >
+                  <Way
+                    icon={ListPlus}
+                    titleId="matches.way.event"
+                    hintId="matches.way.event.hint"
+                  />
+                </button>
+              ) : null}
               {runsLive ? (
                 <Link
                   to="/app/pelada/$sessionId/campo"
@@ -178,31 +186,7 @@ function Matches({ session }: { session: Session }) {
         )}
       </div>
 
-      {records ? (
-        <>
-          <RecordMatchSheet open={recording} onOpenChange={setRecording} day={day} />
-          {loggingMatch && logging ? (
-            <LogEvent
-              draft={logging.draft}
-              onDraftChange={(draft) => {
-                setLogging(draft === undefined ? undefined : { ...logging, draft })
-              }}
-              match={loggingMatch}
-              events={play.eventsByMatch.get(loggingMatch.id) ?? []}
-              squad={squad}
-              session={session}
-              subject={intl.formatMessage({ id: 'match.title' }, { number: logging.number })}
-            />
-          ) : null}
-          <TallySheet
-            open={tallying}
-            onOpenChange={setTallying}
-            sessionId={session.id}
-            play={play}
-            squad={squad}
-          />
-        </>
-      ) : null}
+      {records ? recording.sheets : null}
     </SessionHub>
   )
 }

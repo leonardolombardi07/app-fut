@@ -83,6 +83,8 @@ export default tseslint.config(
   {
     ignores: [
       '**/node_modules/**',
+      // Session worktrees are whole copies of the repo: linting them multiplies the run.
+      '.claude/**',
       '**/.turbo/**',
       '**/.output/**',
       '**/.nitro/**',

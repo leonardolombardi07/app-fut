@@ -1,0 +1,200 @@
+import {
+  balances as balancesOf,
+  calendarDay,
+  defaultLedgerSettings,
+  ledgerAccess,
+  paidCharges,
+  squadOf,
+  type Session,
+  type SessionId,
+} from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Card } from '@/components/ui/card'
+import { KitBadge } from '@/components/ui/kit-badge'
+import { useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { Tile } from '../../../-shared/ledger/balances'
+import { entriesIn, noFilters, type Filters } from '../../../-shared/ledger/filters'
+import { visibleTo } from '../../../-shared/ledger/model'
+import { viewTotals } from '../../../-shared/ledger/totals'
+import { MatchRow } from '../-shared/match-row'
+import { pickableMatches } from '../-shared/recording/match-picker-sheet'
+import { type TeamPages } from '../-shared/team-link'
+import { type SessionPlay } from '../-shared/use-session-play'
+
+/*
+ * The overview's cards: a glance at each area of the pelada and the way into
+ * it. Each reads the same projection as its area, so the two never disagree.
+ */
+
+const shownMatches = 4
+
+const areas = {
+  matches: '/app/pelada/$sessionId/partidas',
+  teams: '/app/pelada/$sessionId/times',
+  stats: '/app/pelada/$sessionId/estatisticas',
+  ledger: '/app/pelada/$sessionId/caixa',
+} as const
+
+/** The way from a card into its area: a whole row to tap, at the card's foot. */
+export function AreaLink({
+  area,
+  sessionId,
+  children,
+}: {
+  area: keyof typeof areas
+  sessionId: SessionId
+  children: ReactNode
+}) {
+  return (
+    <Link
+      to={areas[area]}
+      params={{ sessionId }}
+      data-testid={`overview-${area}`}
+      className="-mx-2 -mb-2 flex min-h-11 items-center justify-between gap-2 rounded-xl px-2 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+    >
+      {children}
+      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+    </Link>
+  )
+}
+
+function CardTitle({ id }: { id: MessageKey }) {
+  return (
+    <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+      <FormattedMessage id={id} />
+    </h2>
+  )
+}
+
+/** The match rolling now, then the most recent, each with the number it has in the day. */
+export function LatestMatchesCard({
+  sessionId,
+  play,
+  pages,
+}: {
+  sessionId: SessionId
+  play: SessionPlay
+  pages: TeamPages
+}) {
+  const latest = useMemo(() => pickableMatches(play.matches).slice(0, shownMatches), [play.matches])
+  if (latest.length === 0) return null
+  return (
+    <Card className="flex flex-col gap-1" data-testid="latest-matches">
+      <CardTitle id="session.latest.title" />
+      <ol>
+        {latest.map(({ match, number }) => (
+          <li key={match.id} className="flex border-b border-border last:border-b-0">
+            <MatchRow
+              match={match}
+              number={number}
+              events={play.eventsByMatch.get(match.id) ?? []}
+              open={{ sessionId, testId: `latest-match-${String(number)}` }}
+              pages={pages}
+            />
+          </li>
+        ))}
+      </ol>
+      <AreaLink area="matches" sessionId={sessionId}>
+        <FormattedMessage id="session.latest.all" values={{ count: play.matches.length }} />
+      </AreaLink>
+    </Card>
+  )
+}
+
+/** The teams as they stand now: who wears what, and how many each has. */
+export function TeamsCard({ sessionId, play }: { sessionId: SessionId; play: SessionPlay }) {
+  if (play.teams.length === 0) return null
+  return (
+    <Card className="flex flex-col gap-3" data-testid="overview-teams-card">
+      <CardTitle id="hub.teams" />
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+        {play.teams.map((team) => (
+          <li key={team.id} className="flex min-w-0 items-center gap-2">
+            <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+            <span className="min-w-0">
+              <span className="block truncate font-semibold">{team.name}</span>
+              <span className="block text-xs text-text-muted">
+                <FormattedMessage
+                  id="board.team.count"
+                  values={{ count: squadOf(team.lineup).length }}
+                />
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <AreaLink area="teams" sessionId={sessionId}>
+        <FormattedMessage id="session.card.teams" />
+      </AreaLink>
+    </Card>
+  )
+}
+
+/**
+ * The pelada's money at a glance, under the caixa's own rules: the numbers
+ * count only what this person may see, and who still owes is for who sees
+ * everyone. Base register only.
+ */
+export function LedgerCard({ session }: { session: Session }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const viewer = useViewer().playerId
+  const group = useGroup(session.groupId)
+  const ledger = useLedger(session.groupId)
+  const { standing } = useStanding(session.groupId, viewer)
+  const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
+  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
+  const inView = useMemo(() => {
+    const filters: Filters = { ...noFilters, scope: { kind: 'session', id: session.id } }
+    return entriesIn(ledger, filters, (instant) => calendarDay(Date.parse(instant), timeZone))
+  }, [ledger, session.id, timeZone])
+  const paid = useMemo(() => paidCharges(ledger), [ledger])
+
+  if (access.sees === 'none') return null
+  const seen = inView.filter(visibleTo(viewer, access))
+  const totals = viewTotals(seen, balancesOf(inView), paid)
+  const seesBalances = access.sees === 'everything'
+
+  return (
+    <Card className="flex flex-col gap-3" data-testid="overview-ledger-card">
+      <CardTitle id="embedded.ledger" />
+      {seen.length === 0 ? (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="embedded.ledger.empty" />
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <Tile
+            label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
+            value={format.money(totals.spent)}
+          />
+          {totals.sharers === 0 ? null : (
+            <Tile
+              label={intl.formatMessage({ id: 'embedded.ledger.perHead' })}
+              value={format.money(Math.round(totals.shared / totals.sharers))}
+              hint={intl.formatMessage(
+                { id: 'embedded.ledger.perHead.detail' },
+                { count: totals.sharers },
+              )}
+            />
+          )}
+          {seesBalances ? (
+            <Tile
+              label={intl.formatMessage({ id: 'embedded.ledger.pending' })}
+              value={format.money(totals.pending)}
+              tone={totals.pending > 0 ? 'warning' : 'positive'}
+            />
+          ) : null}
+        </div>
+      )}
+      <AreaLink area="ledger" sessionId={session.id}>
+        <FormattedMessage id="session.card.ledger" />
+      </AreaLink>
+    </Card>
+  )
+}

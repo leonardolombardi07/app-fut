@@ -8,6 +8,7 @@ import {
   ChevronsLeftRight,
   ChevronsRightLeft,
   EyeOff,
+  Info,
   ListFilter,
   ListPlus,
   Minus,
@@ -19,6 +20,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { AttributeHelp } from '../attribute-info'
 import { ResizeHandle, widthStep } from '../../data-table/resize-handle'
 import { labelOf, type ColumnInfo, type Features, type TableRow } from './columns'
 import { type HideableColumnId } from './filters'
@@ -85,6 +87,8 @@ export function ColumnHeader<Value>({
   const group = info.kind === 'group' ? info.group : undefined
   const open = group !== undefined && meta.isOpen(group)
   const groupName = group === undefined ? '' : label
+  /* A group's or a detail's column is an attribute that can be explained. */
+  const attribute = info.kind === 'group' || info.kind === 'detail' ? info : undefined
 
   return (
     <span
@@ -121,6 +125,10 @@ export function ColumnHeader<Value>({
           </span>
         )}
       </button>
+
+      {attribute === undefined ? null : (
+        <AttributeHelp attribute={attribute} onMore={meta.aboutAttribute} />
+      )}
 
       <Menu
         align={info.kind === 'player' ? 'start' : 'center'}
@@ -167,6 +175,17 @@ export function ColumnHeader<Value>({
         </MenuGroup>
         {
           <MenuGroup heading={<FormattedMessage id="attribute.table.column" />}>
+            {attribute === undefined || meta.aboutAttribute === undefined ? null : (
+              <MenuItem
+                icon={<Info className="size-4" />}
+                testId={`about-${column.id}`}
+                onSelect={() => {
+                  meta.aboutAttribute?.(attribute)
+                }}
+              >
+                <FormattedMessage id="attribute.info.column" values={{ column: label }} />
+              </MenuItem>
+            )}
             {filterId === undefined ? null : (
               <MenuItem
                 icon={<ListFilter className="size-4" />}

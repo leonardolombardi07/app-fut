@@ -206,10 +206,11 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
       initialFocus={firstField}
       testId="add-person-sheet"
       footer={
-        <div className="flex gap-2 md:justify-end">
+        /* Stacked on a narrow phone, the main action last, nearest the thumb; side by side from there. */
+        <div className="flex flex-col gap-2 sm:flex-row md:justify-end">
           <Button
             variant="secondary"
-            className="flex-1 md:flex-none"
+            className="sm:flex-1 md:flex-none"
             pending={saving === 'another'}
             disabled={saving !== undefined}
             data-testid="person-submit-another"
@@ -222,7 +223,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
           <Button
             type="submit"
             form={formId}
-            className="flex-1 md:flex-none"
+            className="sm:flex-1 md:flex-none"
             pending={saving === 'close'}
             disabled={saving !== undefined}
             data-testid="person-submit"
