@@ -183,9 +183,13 @@ export function useMatchUp({
     const lastHome = last && sideStart(last.match, last.events, 'home')
     const lastAway = last && sideStart(last.match, last.events, 'away')
     function bare(from: TeamSheet | undefined, id: TeamId, kit: 'blue' | 'orange'): TeamSheet {
+      /* The team's colours now, not what it wore in an earlier match. */
+      const team = teams.find((row) => row.id === (from?.id ?? id))
+      const colours = team ? team.colours : from?.colours
       return {
         id: from?.id ?? id,
         kit: from?.kit ?? kit,
+        ...(colours === undefined ? {} : { colours }),
         name: from?.name ?? intl.formatMessage({ id: `kit.${kit}` }),
         lineup: emptyLineup(session.playersPerTeam),
       }

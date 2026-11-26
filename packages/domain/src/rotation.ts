@@ -79,8 +79,19 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
   const { played, playersPerTeam } = input
   const last = played.at(-1)
   if (!last) return []
-  const lastHome = sideNow(last.match, last.events, 'home')
-  const lastAway = sideNow(last.match, last.events, 'away')
+  /*
+   * A side wears its team's colours now, not what it wore last time: a
+   * match's own colours (bibs in a clash) were for that match only.
+   */
+  function dressed(side: TeamSheet | undefined): TeamSheet | undefined {
+    const team = input.teams.find((row) => row.id === side?.id)
+    if (!side || !team) return side
+    const worn: TeamSheet = { ...side }
+    delete worn.colours
+    return team.colours === undefined ? worn : { ...worn, colours: team.colours }
+  }
+  const lastHome = dressed(sideNow(last.match, last.events, 'home'))
+  const lastAway = dressed(sideNow(last.match, last.events, 'away'))
   if (!lastHome || !lastAway) return []
   const lastOnes = new Set([...squadOf(lastHome.lineup), ...squadOf(lastAway.lineup)])
   if (lastOnes.size === 0) return []

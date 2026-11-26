@@ -415,10 +415,13 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
   for (const team of [home, away]) {
     const row = ctx.db.get('teams', team.id)
     const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
+    /* A team keeps its own colours: a match's own (bibs in a clash) never follow it back. */
+    const colours = row ? row.colours : team.colours
     ctx.db.put('teams', {
       id: team.id,
       name: team.name,
       kit: team.kit,
+      ...(colours === undefined ? {} : { colours }),
       lineup: team.lineup,
       sessionId: session.id,
       /* A mix keeps the column where it was. */
