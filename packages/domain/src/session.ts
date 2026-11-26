@@ -4,6 +4,7 @@ import {
   CourtId,
   GroupId,
   Instant,
+  OpenCallId,
   PlayerId,
   SessionId,
   TallyId,
@@ -53,6 +54,13 @@ export const Attendance = z.object({
   answeredAt: Instant,
   /** Marked by the admin on session day. `null` until the pass is done. */
   present: z.boolean().nullable(),
+  /**
+   * The call this place was promised through, once the organizer said yes: a
+   * hired goalkeeper, a player from the network. A booked place is outside the
+   * waiting line: it neither waits nor pushes anyone out. Answering "out"
+   * gives it up.
+   */
+  booked: OpenCallId.optional(),
 })
 export type Attendance = z.infer<typeof Attendance>
 
@@ -67,9 +75,13 @@ export function rosterOf(capacity: number, attendances: readonly Attendance[]): 
   const queue = attendances
     .filter((attendance) => attendance.answer === 'in')
     .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
+  /* Booked places were promised by the organizer: on top of the capacity, never in line. */
+  const line = queue.filter((attendance) => attendance.booked === undefined)
+  const booked = new Set(queue.filter((attendance) => attendance.booked !== undefined))
+  const confirmed = new Set([...booked, ...line.slice(0, capacity)])
   return {
-    confirmed: queue.slice(0, capacity),
-    waitlist: queue.slice(capacity),
+    confirmed: queue.filter((attendance) => confirmed.has(attendance)),
+    waitlist: line.slice(capacity),
     out: attendances.filter((attendance) => attendance.answer === 'out'),
   }
 }

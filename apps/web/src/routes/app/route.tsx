@@ -1,5 +1,5 @@
 import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
-import { DataGate, useHomeGroupId, useStanding, useViewer } from '@/lib/data'
+import { DataGate, useHomeGroupId, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useAppTheme } from '@/lib/theme'
 import { BottomNav } from './-route/bottom-nav'
@@ -32,12 +32,8 @@ function Shell() {
   return (
     <>
       <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
-        {immersive ? null : groupId === undefined ? (
-          <BottomNav groupId={undefined} manages={false} />
-        ) : (
-          /* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */
-          <GroupNav groupId={groupId} playerId={viewer.playerId} />
-        )}
+        {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
+        {immersive ? null : <BottomNav groupId={groupId} />}
         <div className="min-w-0 flex-1">
           <Outlet />
         </div>
@@ -45,15 +41,4 @@ function Shell() {
       {pathname.endsWith('/placar') ? null : <HistoryNoticeBar />}
     </>
   )
-}
-
-function GroupNav({
-  groupId,
-  playerId,
-}: {
-  groupId: NonNullable<ReturnType<typeof useHomeGroupId>>
-  playerId: ReturnType<typeof useViewer>['playerId']
-}) {
-  const { standing } = useStanding(groupId, playerId)
-  return <BottomNav groupId={groupId} manages={standing === 'admin'} />
 }

@@ -8,9 +8,9 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
-import { type Filters } from './filters'
-import { categoryIcon, categoryLabel } from './model'
-import { type NameOf } from './parties'
+import { type Filters } from '../../../../-shared/ledger/filters'
+import { categoryIcon, categoryLabel } from '../../../../-shared/ledger/model'
+import { type NameOf } from '../../../../-shared/ledger/parties'
 
 type Period = 'always' | 'thisMonth' | 'lastMonth' | 'last3' | 'thisYear' | 'custom'
 const periods: readonly Period[] = [

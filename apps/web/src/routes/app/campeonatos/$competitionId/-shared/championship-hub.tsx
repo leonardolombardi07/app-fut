@@ -29,6 +29,8 @@ export type ChampionshipArea =
   | 'teams'
   | 'scorers'
   | 'discipline'
+  | 'stats'
+  | 'ledger'
   | 'history'
   | 'rules'
   | 'format'
@@ -57,6 +59,16 @@ const areas = [
     area: 'discipline',
     label: 'championship.area.discipline',
     to: '/app/campeonatos/$competitionId/disciplina',
+  },
+  {
+    area: 'stats',
+    label: 'embedded.stats',
+    to: '/app/campeonatos/$competitionId/estatisticas',
+  },
+  {
+    area: 'ledger',
+    label: 'embedded.ledger',
+    to: '/app/campeonatos/$competitionId/caixa',
   },
   {
     area: 'history',
@@ -117,9 +129,15 @@ export function ChampionshipHub({
   const venue = venues.find((row) => row.id === competition.venueId)
   const hasTable = competition.stages.some(isTableStage)
   const hasBracket = competition.stages.some(isBracketStage)
+  const viewer = useViewer()
+  /* The caixa is the group's: only its people have one to open. */
+  const inGroup = useMemberships(competition.groupId ?? GroupId.parse('none')).some(
+    (row) => row.playerId === viewer.playerId,
+  )
   const shown = areas.filter(
     (item) =>
       (item.area !== 'table' || hasTable) &&
+      (item.area !== 'ledger' || inGroup) &&
       (item.area !== 'bracket' || hasBracket) &&
       ((item.area !== 'format' && item.area !== 'rules') || manages),
   )
@@ -196,7 +214,8 @@ export function ChampionshipHub({
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}
-              className="flex flex-wrap gap-1.5 px-4 md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+              /* A phone scrolls the areas sideways in one row instead of stacking them into a tall header. */
+              className="scroll-thin flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
             >
               {shown.map((item) => (
                 <Link

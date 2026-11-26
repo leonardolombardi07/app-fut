@@ -12,6 +12,8 @@ export type ComboboxOption<Value extends string> = {
   group?: string
   /** Drawn before the label; decorative, so the label must say it all. */
   icon?: ReactNode
+  /** Short facts after the label, such as a position and a score. Searched like the label. */
+  detail?: string
   disabled?: boolean
 }
 
@@ -33,7 +35,7 @@ function sectionsOf<Value extends string>(
 
 /** A group's name finds its options too: "aterro" lists every court there. */
 function searchTextOf<Value extends string>(option: ComboboxOption<Value>): string {
-  return option.group === undefined ? option.label : `${option.group} ${option.label}`
+  return [option.group, option.label, option.detail].filter((part) => part !== undefined).join(' ')
 }
 
 /** A key that types a character, as opposed to a shortcut or a navigation key. */
@@ -188,6 +190,9 @@ function Item<Value extends string>({
         </span>
       )}
       <span className="min-w-0 flex-1">{option.label}</span>
+      {option.detail === undefined ? null : (
+        <span className="shrink-0 text-sm text-text-muted tabular-nums">{option.detail}</span>
+      )}
       <BaseCombobox.ItemIndicator className="flex size-4 items-center justify-center">
         <Check aria-hidden="true" className="size-4" />
       </BaseCombobox.ItemIndicator>

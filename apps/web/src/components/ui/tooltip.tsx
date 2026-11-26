@@ -25,6 +25,8 @@ type TooltipProps = (
   children: ReactElement<Record<string, unknown>>
   /** Where it opens. Beside the control on a vertical rail, above it elsewhere. */
   side?: 'top' | 'right' | 'bottom' | 'left'
+  /** Keeps it shut, such as when a menu that opens on hover already explains the control. */
+  disabled?: boolean
 }
 
 /**
@@ -32,9 +34,9 @@ type TooltipProps = (
  * rail, sheets and full screen views, and kept inside the window: it flips or
  * shifts rather than being cut at an edge.
  */
-export function Tooltip({ label, card, children, side = 'top' }: TooltipProps) {
+export function Tooltip({ label, card, children, side = 'top', disabled = false }: TooltipProps) {
   return (
-    <BaseTooltip.Root>
+    <BaseTooltip.Root disabled={disabled}>
       <BaseTooltip.Trigger render={children} />
       <BaseTooltip.Portal>
         <BaseTooltip.Positioner side={side} sideOffset={8} collisionPadding={8} className="z-50">

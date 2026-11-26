@@ -1,0 +1,372 @@
+import {
+  displayName,
+  nextMilestone,
+  playerStory,
+  pointsRate,
+  recordRate,
+  resultPoints,
+  type GroupStats,
+  type Player,
+  type PlayerId,
+  type StoryRecord,
+} from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { useMemo } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Card, StageCard } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
+import { useFormat } from '@/lib/format'
+import { dot, unknownValue } from '@/lib/punctuation'
+import { HighlightCard, type CardFact, type CardOrigin } from './highlight-card'
+import { metrics, rank, type MetricId } from './metrics'
+import { startOf } from './occasion'
+import { PosterShare } from './poster-share'
+import { type Board } from './use-boards'
+
+/*
+ * The period from one player's side: their numbers with their place in the
+ * group, who they win with and lose to, and the round numbers coming up. The
+ * rankings name the winners; this is the tab everybody else has something in.
+ */
+
+type Tile = { id: string; label: string; value: string; note: string }
+
+/** Equal partners or rivals named on one card before the rest are counted. */
+const named = 3
+
+const markKinds = ['goals', 'games', 'days'] as const
+
+export function Personal({
+  stats,
+  allTime,
+  players,
+  playerId,
+  minGames,
+  boards,
+  origin,
+}: {
+  stats: GroupStats
+  /** The whole history, for the marks coming up: they do not restart with the period. */
+  allTime: GroupStats
+  players: ReadonlyMap<PlayerId, Player>
+  playerId: PlayerId
+  minGames: number
+  /** The highlights' rankings, so a place here is the place there. */
+  boards: readonly Board[]
+  origin: CardOrigin
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const row = stats.players.get(playerId)
+  const story = useMemo(() => playerStory(stats, playerId, minGames), [stats, playerId, minGames])
+  const player = players.get(playerId)
+  const name = player ? displayName(player) : ''
+
+  if (!row) {
+    return (
+      <EmptyState
+        title={intl.formatMessage({ id: 'stats.me.empty' })}
+        description={intl.formatMessage({ id: 'stats.me.empty.hint' })}
+      />
+    )
+  }
+  const games = row.games
+
+  function nameOf(id: PlayerId): string {
+    const other = players.get(id)
+    return other ? displayName(other) : ''
+  }
+  /** The place in the same ranking the Rankings tab shows, or why there is none. */
+  function placeIn(metricId: MetricId): string {
+    const metric = metrics[metricId]
+    const entry = rank(stats.players.values(), metric, minGames, (other) =>
+      nameOf(other.playerId),
+    ).find((ranked) => ranked.row.playerId === playerId)
+    if (entry) return intl.formatMessage({ id: 'stats.me.place' }, { place: entry.place })
+    return metric.rate === true && games < minGames
+      ? intl.formatMessage({ id: 'stats.me.fewGames' }, { count: minGames })
+      : ''
+  }
+
+  const rate = pointsRate(row)
+  const tiles: Tile[] = [
+    {
+      id: 'games',
+      label: intl.formatMessage({ id: 'stats.metric.games' }),
+      value: intl.formatNumber(row.games),
+      note:
+        row.games === 0
+          ? intl.formatMessage({ id: 'stats.me.noGames' })
+          : intl.formatMessage(
+              { id: 'stats.highlight.record' },
+              { won: row.won, drawn: row.drawn, lost: row.lost },
+            ),
+    },
+    {
+      id: 'pointsRate',
+      label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
+      value: rate === null ? unknownValue : format.percent(rate),
+      note: placeIn('pointsRate'),
+    },
+    {
+      id: 'goals',
+      label: intl.formatMessage({ id: 'stats.tile.goals' }),
+      value: intl.formatNumber(row.goals),
+      note: placeIn('goals'),
+    },
+    {
+      id: 'assists',
+      label: intl.formatMessage({ id: 'stats.tile.assists' }),
+      value: intl.formatNumber(row.assists),
+      note: placeIn('assists'),
+    },
+    {
+      id: 'days',
+      label: intl.formatMessage({ id: 'stats.tile.days' }),
+      value: intl.formatNumber(row.days),
+      note: intl.formatMessage({ id: 'stats.me.days' }, { total: stats.totals.days }),
+    },
+    {
+      id: 'bestRun',
+      label: intl.formatMessage({ id: 'stats.me.run.label' }),
+      value: intl.formatNumber(row.bestRun),
+      note: intl.formatMessage({ id: 'stats.me.run' }),
+    },
+  ]
+
+  const facts: CardFact[] = []
+  function add(
+    id: string,
+    title: MessageKey,
+    shareTitle: MessageKey,
+    names: readonly string[],
+    value: string,
+    detail: string,
+    total: number,
+  ): void {
+    facts.push({
+      id: `me-${id}`,
+      title: intl.formatMessage({ id: title }),
+      shareTitle: intl.formatMessage({ id: shareTitle }, { name }),
+      names,
+      value,
+      detail,
+      tied: total - names.length,
+    })
+  }
+  function people(rows: readonly StoryRecord[]): string[] {
+    return rows.slice(0, named).map((other) => nameOf(other.playerId))
+  }
+  const [partner] = story.bestPartners
+  if (partner) {
+    add(
+      'partner',
+      'stats.me.partner',
+      'stats.me.partner.of',
+      people(story.bestPartners),
+      format.percent(
+        recordRate({
+          games: partner.games,
+          points: partner.won * resultPoints.won + partner.drawn,
+        }),
+      ),
+      `${intl.formatMessage({ id: 'stats.highlight.together' }, { count: partner.games })}${dot}${intl.formatMessage({ id: 'stats.highlight.record' }, partner)}`,
+      story.bestPartners.length,
+    )
+  }
+  const [closest] = story.closestPartners
+  if (closest) {
+    add(
+      'closest',
+      'stats.me.closest',
+      'stats.me.closest.of',
+      people(story.closestPartners),
+      intl.formatMessage({ id: 'stats.highlight.gamesShort' }, { count: closest.games }),
+      story.closestPartners.length === 1
+        ? intl.formatMessage({ id: 'stats.highlight.record' }, closest)
+        : '',
+      story.closestPartners.length,
+    )
+  }
+  const [nemesis] = story.nemeses
+  if (nemesis) {
+    add(
+      'nemesis',
+      'stats.me.nemesis',
+      'stats.me.nemesis.of',
+      people(story.nemeses),
+      intl.formatMessage({ id: 'stats.highlight.score' }, { won: nemesis.lost, lost: nemesis.won }),
+      intl.formatMessage(
+        { id: 'stats.me.nemesis.detail' },
+        { wins: nemesis.lost, games: nemesis.games },
+      ),
+      story.nemeses.length,
+    )
+  }
+  const [victim] = story.victims
+  if (victim) {
+    add(
+      'victim',
+      'stats.me.victim',
+      'stats.me.victim.of',
+      people(story.victims),
+      intl.formatMessage({ id: 'stats.highlight.score' }, victim),
+      intl.formatMessage(
+        { id: 'stats.me.victim.detail' },
+        { wins: victim.won, games: victim.games },
+      ),
+      story.victims.length,
+    )
+  }
+  const [feeder] = story.feeders
+  if (feeder) {
+    add(
+      'feeder',
+      'stats.me.feeder',
+      'stats.me.feeder.of',
+      story.feeders.slice(0, named).map((link) => nameOf(link.assistId)),
+      intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: feeder.goals }),
+      intl.formatMessage({ id: 'stats.me.feeder.detail' }),
+      story.feeders.length,
+    )
+  }
+  const [target] = story.targets
+  if (target) {
+    add(
+      'target',
+      'stats.me.target',
+      'stats.me.target.of',
+      story.targets.slice(0, named).map((link) => nameOf(link.scorerId)),
+      intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: target.goals }),
+      intl.formatMessage({ id: 'stats.me.target.detail' }),
+      story.targets.length,
+    )
+  }
+  const bestDay = row.bestDay
+  const bestDayAt = bestDay === undefined ? undefined : startOf(stats.days, bestDay.occasion)
+  if (bestDay !== undefined && bestDay.goals >= 2 && bestDayAt !== undefined) {
+    add(
+      'bestDay',
+      'stats.me.bestDay',
+      'stats.me.bestDay.of',
+      [format.date(bestDayAt)],
+      intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: bestDay.goals }),
+      intl.formatMessage({ id: 'stats.me.bestDay.detail' }),
+      1,
+    )
+  }
+  /* The place in the highlights' own ranking, so the two cannot disagree. */
+  const charm = boards
+    .find((board) => board.id === 'charm')
+    ?.rows.find((ranked) => ranked.playerIds[0] === playerId)
+  if (charm) {
+    add(
+      'charm',
+      'stats.me.charm',
+      'stats.me.charm.of',
+      [intl.formatMessage({ id: 'stats.me.place' }, { place: charm.place })],
+      charm.value,
+      charm.detail,
+      1,
+    )
+  }
+
+  const all = allTime.players.get(playerId)
+  const marks =
+    all === undefined
+      ? []
+      : markKinds.map((kind) => ({ kind, count: all[kind], mark: nextMilestone(all[kind]) }))
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="stats-me">
+      <StageCard className="flex flex-col gap-4">
+        <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+          {origin.periodLabel}
+        </p>
+        <h3 className="font-stencil text-5xl leading-none break-words uppercase">{name}</h3>
+        <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-6">
+          {tiles.map((tile) => (
+            <div
+              key={tile.id}
+              className="flex min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3"
+              data-testid={`me-tile-${tile.id}`}
+            >
+              <dt className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
+                {tile.label}
+              </dt>
+              <dd className="flex flex-col gap-1">
+                <span className="font-stencil text-4xl leading-none text-volt tabular-nums">
+                  {tile.value}
+                </span>
+                <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <div className="flex justify-end border-t border-stage-line pt-3">
+          <PosterShare
+            testId="me-share"
+            fileName="resumo"
+            text={intl.formatMessage(
+              { id: 'stats.me.shareText' },
+              { name, group: origin.groupName, period: origin.periodLabel },
+            )}
+            url={origin.url}
+            poster={() => ({
+              kind: 'summary',
+              group: origin.groupName,
+              period: origin.periodLabel,
+              app: intl.formatMessage({ id: 'app.name' }),
+              title: intl.formatMessage({ id: 'stats.me.title' }),
+              name,
+              tiles,
+              facts: facts.map((fact) => ({
+                label: fact.shareTitle ?? fact.title,
+                value: `${intl.formatList(fact.names, { type: 'conjunction' })}${dot}${fact.value}`,
+              })),
+            })}
+          />
+        </div>
+      </StageCard>
+
+      {facts.length === 0 ? null : (
+        <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:gap-6 @4xl:grid-cols-3 @7xl:grid-cols-4">
+          {facts.map((fact, index) => (
+            <HighlightCard key={fact.id} fact={fact} index={index} origin={origin} />
+          ))}
+        </ul>
+      )}
+
+      {marks.length === 0 ? null : (
+        <Card className="flex flex-col gap-3" data-testid="me-marks">
+          <div>
+            <h3 className="text-lg font-semibold">
+              <FormattedMessage id="stats.me.marks" />
+            </h3>
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="stats.me.marks.hint" />
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 gap-3 @xl:grid-cols-3">
+            {marks.map((mark) => (
+              <li
+                key={mark.kind}
+                className="flex flex-col gap-1 rounded-xl border border-border p-3"
+              >
+                <span className="font-semibold">
+                  <FormattedMessage
+                    id={`stats.me.mark.${mark.kind}`}
+                    values={{ left: mark.mark - mark.count, mark: mark.mark }}
+                  />
+                </span>
+                <span className="text-sm text-text-muted">
+                  <FormattedMessage id="stats.me.mark.now" values={{ count: mark.count }} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </div>
+  )
+}

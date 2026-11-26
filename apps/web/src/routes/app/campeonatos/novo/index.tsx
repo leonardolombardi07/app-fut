@@ -10,6 +10,7 @@ import {
   type PresetId,
   type Stage,
   isBracketStage,
+  mainSlot,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
@@ -26,6 +27,7 @@ import { createChampionship, useGroup, useHomeGroupId, useStanding, useViewer } 
 import { NotFound } from '../../-shared/not-found'
 import { Screen, Section } from '../../-shared/screen'
 import { FormatCard } from '../-shared/format-card'
+import { adjusted } from '../-shared/new-championship-sheet'
 import { FormatCheck, StageBuilder, newStage, useFormatCheck } from '../-shared/stage-builder'
 import { useStageNames } from '@/lib/competition/stage-names'
 
@@ -44,19 +46,6 @@ function Organizers({ groupId }: { groupId: GroupId }) {
   const viewer = useViewer()
   const { standing } = useStanding(groupId, viewer.playerId)
   return standing === 'admin' ? <NewChampionship groupId={groupId} /> : <NotFound />
-}
-
-/** The organizer's two most asked-for changes to any format, applied to its knockouts. */
-function adjusted(stages: Stage[], options: { thirdPlace: boolean; twoLegs: boolean }): Stage[] {
-  return stages.map((stage) =>
-    stage.kind === 'knockout' && stage.rounds === undefined
-      ? {
-          ...stage,
-          thirdPlace: options.thirdPlace,
-          tie: options.twoLegs ? { ...stage.tie, legs: 2 } : stage.tie,
-        }
-      : stage,
-  )
 }
 
 function NewChampionship({ groupId }: { groupId: GroupId }) {
@@ -121,7 +110,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       name: name.trim(),
       format,
       groupId,
-      ...(group ? { venueId: group.venueId } : {}),
+      ...(group ? { venueId: mainSlot(group).venueId } : {}),
       ...(preset === 'custom' ? {} : { preset }),
       stages,
       playersPerTeam: TeamSize.parse(playersPerTeam),

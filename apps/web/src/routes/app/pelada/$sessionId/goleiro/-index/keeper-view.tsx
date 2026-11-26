@@ -1,0 +1,88 @@
+import { displayName, initials, type PlayerId, type Session } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Avatar } from '@/components/ui/avatar'
+import { buttonClass } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
+import { useContacts, usePlayers } from '@/lib/data'
+import { Section } from '../../../../-shared/screen'
+import { ContactLinks } from '../../../../-shared/hiring/contact-links'
+import { OfferFacts, OrganizerContact } from '../../../../-shared/hiring/offer-facts'
+import { MyApplication, OfferAnswer } from '../../../../-shared/hiring/offer-answer'
+import { type KeeperCall } from '../../-shared/use-keeper-calls'
+
+/*
+ * Everyone who does not run the day: the goalkeeper sees their own answer and
+ * the offer; the group sees who is booked and how to reach them.
+ */
+export function KeeperView({
+  session,
+  calls,
+  viewerId,
+}: {
+  session: Session
+  calls: readonly KeeperCall[]
+  viewerId: PlayerId
+}) {
+  const intl = useIntl()
+  const players = usePlayers()
+  const booked = calls.flatMap((call) =>
+    call.applications.filter((row) => row.status === 'accepted').map((row) => row.playerId),
+  )
+  const contacts = useContacts(booked)
+  const mine = calls.flatMap((call) => {
+    const application = call.applications.find((row) => row.playerId === viewerId)
+    return application === undefined ? [] : [{ call, application }]
+  })
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-10">
+      <div className="flex min-w-0 flex-col gap-4">
+        {mine.map(({ call, application }) => (
+          <Card key={call.id} className="flex flex-col gap-4">
+            <OfferFacts call={call} session={session} />
+            {application.status === 'invited' ? (
+              <OfferAnswer call={call} invited />
+            ) : (
+              <MyApplication call={call} application={application} />
+            )}
+            {application.status === 'accepted' ? (
+              <OrganizerContact groupId={session.groupId} />
+            ) : null}
+          </Card>
+        ))}
+        <Section title={intl.formatMessage({ id: 'hire.booked.title' })}>
+          {booked.length === 0 ? (
+            <EmptyState title={intl.formatMessage({ id: 'hire.card.none' })} />
+          ) : (
+            <Card className="flex flex-col divide-y divide-border py-1">
+              {booked.map((id) => {
+                const player = players.get(id)
+                if (!player) return null
+                return (
+                  <div key={id} className="flex flex-col gap-2 py-3">
+                    <div className="flex items-center gap-3">
+                      <Avatar initials={initials(displayName(player))} />
+                      <p className="min-w-0 flex-1 truncate font-semibold">{displayName(player)}</p>
+                    </div>
+                    <ContactLinks links={contacts.get(id) ?? []} />
+                  </div>
+                )
+              })}
+            </Card>
+          )}
+        </Section>
+      </div>
+      {mine.length === 0 ? null : (
+        <Link
+          to="/app/goleiro"
+          className={buttonClass({ variant: 'secondary' })}
+          data-testid="keeper-agenda-link"
+        >
+          <FormattedMessage id="hire.page.agenda" />
+        </Link>
+      )}
+    </div>
+  )
+}

@@ -1,4 +1,5 @@
 import {
+  fullName,
   PostponeReason,
   abandonmentOf,
   clashesOf,
@@ -128,7 +129,7 @@ function GameBody({
   const suspended =
     match.status === 'scheduled'
       ? suspendedIn(championship.suspensions, championship.matches, events, match).map(
-          (row) => players.get(row.playerId)?.name ?? '',
+          (row) => fullName(players.get(row.playerId)) ?? '',
         )
       : []
   /* A game that started can stop before its end; a decided one can be decided again. */

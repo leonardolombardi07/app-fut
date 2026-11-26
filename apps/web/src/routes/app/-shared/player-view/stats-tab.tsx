@@ -1,19 +1,23 @@
 import {
-  pollWinner,
   sessionsWithLineups,
+  statsScopes,
   type GroupId,
   type PlayerId,
   type Session,
   type SessionId,
+  type StatsScope,
 } from '@repo/domain'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { now, usePollsOfSessions, useSessions, type GroupInsights } from '@/lib/data'
+import { Segmented } from '@/components/ui/segmented'
+import { now, useSessions, type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { Section } from '../screen'
+import { type Period } from '../stats/period'
+import { useStats } from '../stats/use-stats'
 
 function Tile({
   label,
@@ -165,7 +169,14 @@ function Calendar({ months }: { months: readonly Month[] }) {
 
 const noSessions: ReadonlySet<SessionId> = new Set()
 
-/** What the player did in the group: totals, rates and the days they played. */
+/** A player's numbers in the group cover their whole history there. */
+const wholeHistory: Period = { kind: 'all' }
+
+/**
+ * What the player did in the group: totals, rates and the days they played.
+ * Peladas and the group's championships both count, or one of them: the same
+ * scope as the group's statistics, offered once the group has championship games.
+ */
 export function StatsTab({
   playerId,
   groupId,
@@ -178,18 +189,16 @@ export function StatsTab({
   const intl = useIntl()
   const format = useFormat()
   const sessions = useSessions(groupId)
-  const finishedIds = useMemo(() => [...insights.history.finished], [insights.history.finished])
-  const polls = usePollsOfSessions(finishedIds)
+  const [scope, setScope] = useState<StatsScope>('all')
+  const { stats, hasCompetitions } = useStats(groupId, insights, wholeHistory, scope, 'players')
+  const row = stats.players.get(playerId)
   const record = insights.records.get(playerId)
   const { matches, eventsByMatch } = insights.history
   const known = useMemo(() => sessionsWithLineups(matches, eventsByMatch), [matches, eventsByMatch])
   const months = useMonths(sessions, record?.sessionIds ?? noSessions, known)
 
-  const crowns = polls.filter(
-    (poll) => poll.kind === 'bestPlayer' && pollWinner(poll) === playerId,
-  ).length
-  const games = record?.games ?? 0
-  /* With no game there is no rate: a dash, never 0%. */
+  const games = row?.games ?? 0
+  /* With no game there is no rate: a dash, never 0%. Per game counts only the games' goals. */
   function perGame(count: number): ReactNode {
     return games === 0 ? undefined : (
       <FormattedMessage
@@ -198,9 +207,29 @@ export function StatsTab({
       />
     )
   }
+  const scopeLabels: Record<StatsScope, string> = {
+    all: intl.formatMessage({ id: 'stats.scope.all' }),
+    sessions: intl.formatMessage({ id: 'stats.scope.sessions' }),
+    competitions: intl.formatMessage({ id: 'stats.scope.competitions' }),
+  }
 
   return (
     <div className="flex flex-col gap-6">
+      {hasCompetitions ? (
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+          <div className="sm:w-80" data-testid="profile-stats-scope">
+            <Segmented
+              label={intl.formatMessage({ id: 'stats.scope' })}
+              value={scope}
+              onValueChange={setScope}
+              options={statsScopes.map((value) => ({ value, label: scopeLabels[value] }))}
+            />
+          </div>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="stats.scope.hint" values={{ scope }} />
+          </p>
+        </div>
+      ) : null}
       <div
         className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @5xl:grid-cols-6"
         data-testid="profile-stats-tiles"
@@ -213,11 +242,7 @@ export function StatsTab({
             games === 0 ? undefined : (
               <FormattedMessage
                 id="profile.stats.results"
-                values={{
-                  won: record?.won ?? 0,
-                  drawn: record?.drawn ?? 0,
-                  lost: record?.lost ?? 0,
-                }}
+                values={{ won: row?.won ?? 0, drawn: row?.drawn ?? 0, lost: row?.lost ?? 0 }}
               />
             )
           }
@@ -225,34 +250,40 @@ export function StatsTab({
         <Tile
           testId="stat-win-rate"
           label={intl.formatMessage({ id: 'profile.stats.winRate' })}
-          value={games === 0 ? unknownValue : format.percent(((record?.won ?? 0) / games) * 100)}
+          value={games === 0 ? unknownValue : format.percent(((row?.won ?? 0) / games) * 100)}
         />
         <Tile
           testId="stat-goals"
           label={intl.formatMessage({ id: 'profile.stats.goals' })}
-          value={intl.formatNumber(record?.goals ?? 0)}
-          detail={perGame(record?.goals ?? 0)}
+          value={intl.formatNumber(row?.goals ?? 0)}
+          detail={perGame(row?.goalsInGames ?? 0)}
         />
         <Tile
           testId="stat-assists"
           label={intl.formatMessage({ id: 'compare.record.assists' })}
-          value={intl.formatNumber(record?.assists ?? 0)}
-          detail={perGame(record?.assists ?? 0)}
+          value={intl.formatNumber(row?.assists ?? 0)}
+          detail={perGame(row?.assists ?? 0)}
         />
         <Tile
           testId="stat-sessions"
-          label={intl.formatMessage({ id: 'profile.stats.sessions' })}
-          value={intl.formatNumber(record?.sessions ?? 0)}
+          label={intl.formatMessage({ id: 'stats.tile.days' })}
+          value={intl.formatNumber(row?.days ?? 0)}
         />
-        <Tile
-          testId="stat-best-player"
-          label={intl.formatMessage({ id: 'profile.stats.bestPlayer' })}
-          value={intl.formatNumber(crowns)}
-        />
+        {/* Best player is a pelada's poll: a championship has none to win. */}
+        {scope === 'competitions' ? null : (
+          <Tile
+            testId="stat-best-player"
+            label={intl.formatMessage({ id: 'profile.stats.bestPlayer' })}
+            value={intl.formatNumber(row?.crowns ?? 0)}
+          />
+        )}
       </div>
-      <Section title={intl.formatMessage({ id: 'profile.stats.sessions' })}>
-        <Calendar months={months} />
-      </Section>
+      {/* Which peladas they came to: a championship has no attendance to miss. */}
+      {scope === 'competitions' ? null : (
+        <Section title={intl.formatMessage({ id: 'profile.stats.sessions' })}>
+          <Calendar months={months} />
+        </Section>
+      )}
     </div>
   )
 }

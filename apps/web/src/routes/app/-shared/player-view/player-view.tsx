@@ -1,10 +1,18 @@
-import { displayName, type GroupId, type Player } from '@repo/domain'
-import { BarChart3, Gamepad2, List, SlidersHorizontal, Users } from 'lucide-react'
+import {
+  defaultLedgerSettings,
+  displayName,
+  ledgerAccess,
+  type AttributeRef,
+  type GroupId,
+  type Player,
+} from '@repo/domain'
+import { BarChart3, Gamepad2, List, SlidersHorizontal, Users, Wallet } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
+import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
+import { ScopedLedger } from '../ledger/scoped-ledger'
 import { shownScore } from '../skill/score-chip'
 import { AttributesTab } from './attributes-tab'
 import { OverviewTab } from './overview-tab'
@@ -14,7 +22,14 @@ import { SimilarTab } from './similar-tab'
 import { StatsTab } from './stats-tab'
 
 /** A profile's tabs, named as they appear in the address. */
-export const ProfileTab = z.enum(['geral', 'habilidades', 'atributos', 'estatisticas', 'parecidos'])
+export const ProfileTab = z.enum([
+  'geral',
+  'habilidades',
+  'atributos',
+  'estatisticas',
+  'caixa',
+  'parecidos',
+])
 export type ProfileTab = z.infer<typeof ProfileTab>
 
 /** Name, how they are known here, and the four numbers people ask about first. */
@@ -86,11 +101,14 @@ export function PlayerView({
   groupId,
   tab,
   onTabChange,
+  onAttributeInfo,
 }: {
   player: Player
   groupId: GroupId
   tab: ProfileTab
   onTabChange: (tab: ProfileTab) => void
+  /** Opens everything about an attribute: beside the page, or stacked in the panel. */
+  onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -99,6 +117,12 @@ export function PlayerView({
   const viewerStanding = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, player.id)
   const rating = insights.ratings.get(player.id)
+  /* Someone's money shows to them, to organizers, and to all where the group shows everything. */
+  const group = useGroup(groupId)
+  const access = ledgerAccess(viewerStanding.standing, group?.ledger ?? defaultLedgerSettings)
+  const seesMoney =
+    access.sees !== 'none' &&
+    (player.id === viewer.playerId || access.manage || access.sees === 'everything')
 
   const items: readonly TabItem<ProfileTab>[] = [
     {
@@ -125,6 +149,16 @@ export function PlayerView({
       icon: <BarChart3 />,
       testId: 'profile-tab-stats',
     },
+    ...(seesMoney
+      ? [
+          {
+            value: 'caixa' as const,
+            label: intl.formatMessage({ id: 'embedded.ledger' }),
+            icon: <Wallet />,
+            testId: 'profile-tab-ledger',
+          },
+        ]
+      : []),
     {
       value: 'parecidos',
       label: intl.formatMessage({ id: 'profile.tab.similar' }),
@@ -165,11 +199,17 @@ export function PlayerView({
             membership={membership}
             player={player}
             canEdit={viewerStanding.can('ratings.edit')}
+            onAttributeInfo={onAttributeInfo}
           />
         </TabPanel>
         <TabPanel value="estatisticas">
           <StatsTab playerId={player.id} groupId={groupId} insights={insights} />
         </TabPanel>
+        {seesMoney ? (
+          <TabPanel value="caixa">
+            <ScopedLedger groupId={groupId} subject={{ kind: 'player', playerId: player.id }} />
+          </TabPanel>
+        ) : null}
         <TabPanel value="parecidos">
           <SimilarTab
             player={player}

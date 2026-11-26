@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { Attributes } from './attributes'
 import {
+  ClockTime,
   CourtId,
   GroupId,
   Instant,
@@ -8,6 +9,7 @@ import {
   MembershipId,
   PlayerId,
   SessionId,
+  SlotId,
   VenueId,
 } from './ids'
 import { LedgerSettings, defaultLedgerSettings } from './ledger'
@@ -18,26 +20,6 @@ import { EntryRule } from './trust'
 
 export const GameFormat = z.enum(['futsal', 'society', 'campo'])
 export type GameFormat = z.infer<typeof GameFormat>
-
-export const Venue = z.object({
-  id: VenueId,
-  name: z.string().min(1),
-  neighborhood: z.string().min(1),
-  city: z.string().min(1),
-  courts: z
-    .array(
-      z.object({
-        id: CourtId,
-        name: z.string().min(1),
-        format: GameFormat,
-        /** What the court is usually played with. */
-        playersPerTeam: TeamSize.optional(),
-      }),
-    )
-    .min(1),
-})
-export type Venue = z.infer<typeof Venue>
-export type Court = Venue['courts'][number]
 
 /**
  * The mark a group picks for itself, from a fixed set so it looks the same on
@@ -77,6 +59,25 @@ export type GroupColour = z.infer<typeof GroupColour>
 /** What a group calls itself: at least two letters, at most 40. */
 export const GroupName = z.string().trim().min(2).max(40)
 
+/** One of the group's usual days: a weekday and a time at a venue, on a court if always the same. */
+export const UsualSlot = z.object({
+  id: SlotId,
+  /** 0 is Sunday. */
+  weekday: z.number().int().min(0).max(6),
+  /** Local start time at the venue. */
+  startTime: ClockTime,
+  venueId: VenueId,
+  courtId: CourtId.optional(),
+})
+export type UsualSlot = z.infer<typeof UsualSlot>
+
+/** At least one, typed so: the first is the main one. A handful at most. */
+export const UsualSlots = z
+  .tuple([UsualSlot], UsualSlot)
+  .refine((slots) => slots.length <= 14, 'At most 14 usual slots')
+  .refine((slots) => new Set(slots.map((slot) => slot.id)).size === slots.length, 'Unique ids')
+export type UsualSlots = z.infer<typeof UsualSlots>
+
 /** The Group is the root: a set of people who play together. */
 export const Group = z.object({
   id: GroupId,
@@ -88,11 +89,11 @@ export const Group = z.object({
   format: GameFormat,
   /** Players on court per team, goalkeeper included. The default when the court has none. */
   playersPerTeam: TeamSize,
-  venueId: VenueId,
-  /** 0 is Sunday. */
-  weekday: z.number().int().min(0).max(6),
-  /** Local start time, "HH:mm". */
-  startTime: z.string().regex(/^\d{2}:\d{2}$/),
+  /**
+   * When and where the group usually plays, first the main one. A group that
+   * plays twice a week, or at two venues, has two.
+   */
+  slots: UsualSlots,
   monthlyFee: Centavos,
   dropInFee: Centavos,
   entryPolicy: EntryRule,
@@ -102,10 +103,20 @@ export const Group = z.object({
 })
 export type Group = z.infer<typeof Group>
 
+/** The group's main usual day: the first. */
+export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot {
+  return group.slots[0]
+}
+
+/** The venues the group usually plays at, main first, each once. */
+export function usualVenueIds(group: Pick<Group, 'slots'>): VenueId[] {
+  return [...new Set(group.slots.map((slot) => slot.venueId))]
+}
+
 /** A session starts from the court's team size, else the group's. It can then be changed. */
 export function defaultTeamSize(
   group: Pick<Group, 'playersPerTeam'>,
-  court: Pick<Court, 'playersPerTeam'> | undefined,
+  court: { playersPerTeam?: TeamSize | undefined } | undefined,
 ): TeamSize {
   return court?.playersPerTeam ?? group.playersPerTeam
 }

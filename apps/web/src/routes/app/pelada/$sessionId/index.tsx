@@ -32,6 +32,7 @@ import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
 import { DaySummaryCard } from './-shared/day-summary'
 import { DayTableCard } from './-shared/day-table'
+import { KeeperCard } from './-shared/keeper-card'
 import { SessionHub } from './-shared/session-hub'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
@@ -48,13 +49,14 @@ function AddGuestSheet({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onAdd: (guest: { name: string; goalkeeper: boolean }) => void
+  onAdd: (guest: { firstName: string; lastName: string; goalkeeper: boolean }) => void
 }) {
   const intl = useIntl()
-  const [name, setName] = useState('')
+  const [firstName, setFirstName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [goalkeeper, setGoalkeeper] = useState(false)
   const [showError, setShowError] = useState(false)
-  const valid = name.trim().length >= 2
+  const valid = firstName.trim().length >= 1
 
   return (
     <Sheet
@@ -71,25 +73,39 @@ function AddGuestSheet({
             setShowError(true)
             return
           }
-          onAdd({ name, goalkeeper })
-          setName('')
+          onAdd({ firstName: firstName.trim(), lastName: lastName.trim(), goalkeeper })
+          setFirstName('')
+          setLastName('')
           setGoalkeeper(false)
           setShowError(false)
         }}
       >
-        <TextField
-          label={intl.formatMessage({ id: 'session.addGuest.name' })}
-          placeholder={intl.formatMessage({ id: 'session.addGuest.namePlaceholder' })}
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value)
-          }}
-          autoComplete="off"
-          data-testid="guest-name"
-          {...(showError && !valid
-            ? { error: intl.formatMessage({ id: 'session.addGuest.error' }) }
-            : {})}
-        />
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={intl.formatMessage({ id: 'person.firstName' })}
+            value={firstName}
+            maxLength={40}
+            onChange={(event) => {
+              setFirstName(event.target.value)
+            }}
+            autoComplete="off"
+            data-testid="guest-name"
+            {...(showError && !valid
+              ? { error: intl.formatMessage({ id: 'person.firstName.error' }) }
+              : {})}
+          />
+          <TextField
+            label={intl.formatMessage({ id: 'person.lastName' })}
+            hint={intl.formatMessage({ id: 'person.lastName.hint' })}
+            value={lastName}
+            maxLength={40}
+            onChange={(event) => {
+              setLastName(event.target.value)
+            }}
+            autoComplete="off"
+            data-testid="guest-last-name"
+          />
+        </div>
         <Switch
           label={intl.formatMessage({ id: 'session.addGuest.goalkeeper' })}
           checked={goalkeeper}
@@ -256,6 +272,7 @@ function SessionDetail({ session }: { session: Session }) {
             <DaySummaryCard day={play.day} leaders={play.leaders} squad={squad} />
           )}
           {access === 'visitor' ? null : <DayTableCard table={play.table} />}
+          <KeeperCard session={session} manages={manages} viewerId={viewer.playerId} />
 
           {closable ? (
             <Card className="flex flex-col gap-2" data-testid="how-was-it">
@@ -393,7 +410,8 @@ function SessionDetail({ session }: { session: Session }) {
               groupId,
               players: [
                 {
-                  name: guest.name,
+                  firstName: guest.firstName,
+                  ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
                   ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
                 },
               ],

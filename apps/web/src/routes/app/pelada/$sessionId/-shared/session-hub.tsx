@@ -17,18 +17,24 @@ import { courtOf } from '../../../-shared/place-select'
 import { SessionRulesSheet } from './session-rules'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
 
-export type HubTab = 'overview' | 'matches' | 'teams' | 'players'
+export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'stats' | 'ledger'
 
 const tabs = [
   { tab: 'overview', label: 'hub.overview', to: '/app/pelada/$sessionId' },
   { tab: 'matches', label: 'hub.matches', to: '/app/pelada/$sessionId/partidas' },
   { tab: 'teams', label: 'hub.teams', to: '/app/pelada/$sessionId/times' },
   { tab: 'players', label: 'hub.players', to: '/app/pelada/$sessionId/jogadores' },
+  { tab: 'stats', label: 'embedded.stats', to: '/app/pelada/$sessionId/estatisticas' },
+  { tab: 'ledger', label: 'embedded.ledger', to: '/app/pelada/$sessionId/caixa' },
 ] as const satisfies readonly { tab: HubTab; label: MessageKey; to: string }[]
 
+/*
+ * The day's numbers are about what everyone on the pitch did, so whoever
+ * played sees them; the caixa is the group's money, for its people only.
+ */
 const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
-  member: ['overview', 'matches', 'teams', 'players'],
-  participant: ['overview', 'matches', 'teams'],
+  member: ['overview', 'matches', 'teams', 'players', 'stats', 'ledger'],
+  participant: ['overview', 'matches', 'teams', 'stats'],
   visitor: ['overview'],
 }
 
@@ -45,7 +51,8 @@ export function SessionHub({
   children,
 }: {
   session: Session
-  tab: HubTab
+  /** `null` for a page reached from the overview, such as hiring a goalkeeper: no chip is current. */
+  tab: HubTab | null
   actions?: ReactNode
   /** The area takes exactly the screen's height on wide screens, as a board does. */
   fill?: boolean
@@ -158,7 +165,8 @@ export function SessionHub({
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
-              className="flex flex-wrap gap-1.5 px-4 md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+              /* A phone scrolls the areas sideways in one row instead of stacking them into a tall header. */
+              className="scroll-thin flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
             >
               {shownTabs.map((item) => (
                 <Link

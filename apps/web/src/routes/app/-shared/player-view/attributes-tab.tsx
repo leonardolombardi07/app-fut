@@ -3,6 +3,7 @@ import {
   detailValue,
   groupValue,
   groupsFor,
+  type AttributeRef,
   type Membership,
   type Player,
 } from '@repo/domain'
@@ -13,6 +14,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
 import { AttributeEditor } from '../skill/attribute-editor'
+import { AttributeHelp } from '../skill/attribute-info'
 import { ScoreBar } from '../skill/score-bar'
 import { ScoreChip } from '../skill/score-chip'
 
@@ -27,10 +29,12 @@ function AttributeGrid({
   membership,
   player,
   room,
+  onAttributeInfo,
 }: {
   membership: Membership
   player: Player
   room: keyof typeof gridColumns
+  onAttributeInfo: ((attribute: AttributeRef) => void) | undefined
 }) {
   const format = useFormat()
   const { attributes } = membership
@@ -45,7 +49,10 @@ function AttributeGrid({
             data-testid={`attribute-group-${group}`}
           >
             <h3 className="flex items-center justify-between gap-3 text-lg font-semibold">
-              <FormattedMessage id={`attribute.group.${group}`} />
+              <span className="flex min-w-0 items-center gap-1.5">
+                <FormattedMessage id={`attribute.group.${group}`} />
+                <AttributeHelp attribute={{ kind: 'group', group }} onMore={onAttributeInfo} />
+              </span>
               <ScoreChip value={value} />
             </h3>
             <dl className="flex flex-col gap-3">
@@ -54,8 +61,12 @@ function AttributeGrid({
                 return (
                   <div key={detail.name} className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-3">
-                      <dt className="text-text-muted">
+                      <dt className="flex min-w-0 items-center gap-1.5 text-text-muted">
                         <FormattedMessage id={`attribute.${detail.name}`} />
+                        <AttributeHelp
+                          attribute={{ kind: 'detail', group, name: detail.name }}
+                          onMore={onAttributeInfo}
+                        />
                       </dt>
                       <dd className="font-semibold tabular-nums">{format.score(score)}</dd>
                     </div>
@@ -79,10 +90,13 @@ export function AttributesTab({
   membership,
   player,
   canEdit,
+  onAttributeInfo,
 }: {
   membership: Membership | undefined
   player: Player
   canEdit: boolean
+  /** Opens everything about an attribute where the host has room for it. */
+  onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
 }) {
   const intl = useIntl()
   if (!membership) {
@@ -93,7 +107,12 @@ export function AttributesTab({
       <p className="text-sm text-text-muted">
         <FormattedMessage id="profile.attributes.hint" />
       </p>
-      <AttributeGrid membership={membership} player={player} room={canEdit ? 'beside' : 'full'} />
+      <AttributeGrid
+        membership={membership}
+        player={player}
+        room={canEdit ? 'beside' : 'full'}
+        onAttributeInfo={onAttributeInfo}
+      />
     </div>
   )
   if (!canEdit) return grid

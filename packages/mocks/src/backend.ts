@@ -85,7 +85,10 @@ import {
   networkCardOf,
   outsiderProfile,
   spotsLeft,
+  takesPrice,
+  agreedPrice,
   type AttendanceId,
+  type Centavos,
   type MembershipId,
   type OpenCall,
   type PlayerCall,
@@ -122,6 +125,11 @@ import {
   type TeamSheet,
   type VenueId,
   type CourtId,
+  type Venue,
+  type VenueChangeId,
+  type VenueChangeKind,
+  UsualSlots,
+  mayEditVenue,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -443,6 +451,42 @@ function checkPlace(ctx: Context, venueId: VenueId, courtId: CourtId | undefined
   }
 }
 
+/**
+ * The venue, if the actor may edit it: unclaimed, and a group they run usually
+ * plays there (the same rule as the UI's, from the domain).
+ */
+function editableVenue(ctx: Context, venueId: VenueId): { actor: PlayerId; venue: Venue } {
+  const actor = signedIn(ctx)
+  const venue = found(ctx.db.get('venues', venueId), 'Venue')
+  const adminOf = ctx.db
+    .rows('memberships')
+    .filter((membership) => membership.playerId === actor && membership.role === 'admin')
+    .flatMap((membership) => ctx.db.get('groups', membership.groupId) ?? [])
+  if (!mayEditVenue(venue, adminOf)) refuse('forbidden', 'Not allowed: venue.edit')
+  return { actor, venue }
+}
+
+/** Venues are shared, so every edit says who made it. Append-only. */
+function logVenueChange(
+  ctx: Context,
+  change: {
+    changeId: VenueChangeId
+    venueId: VenueId
+    by: PlayerId
+    kind: VenueChangeKind
+    courtId?: CourtId
+  },
+): void {
+  ctx.db.put('venueChanges', {
+    id: change.changeId,
+    venueId: change.venueId,
+    by: change.by,
+    at: ctx.now,
+    kind: change.kind,
+    ...(change.courtId === undefined ? {} : { courtId: change.courtId }),
+  })
+}
+
 /** Append the event that settles a claim, if the actor may settle it. */
 function settleClaim(
   ctx: Context,
@@ -648,6 +692,7 @@ function admitPlayer(
       const existing = ctx.db
         .rows('attendances')
         .find((row) => row.sessionId === call.sessionId && row.playerId === playerId)
+      /* A promised place: outside the waiting line, so a full day does not send them to wait. */
       ctx.db.put('attendances', {
         id: existing?.id ?? ids.attendanceId,
         sessionId: call.sessionId,
@@ -655,6 +700,7 @@ function admitPlayer(
         answer: 'in',
         answeredAt: existing?.answer === 'in' ? existing.answeredAt : ctx.now,
         present: existing?.present ?? null,
+        booked: call.id,
       })
       return
     }
@@ -719,6 +765,40 @@ function answered(call: OpenCall, playerId: PlayerId, status: 'accepted' | 'decl
   }
 }
 
+/**
+ * Give up a request or a place booked through a call: the application is
+ * withdrawn, the spot opens again and a booked attendance becomes an "out".
+ */
+function release(ctx: Context, call: PlayerCall, playerId: PlayerId): void {
+  const applications = call.applications.map((row) =>
+    row.playerId === playerId ? { ...row, status: 'withdrawn' as const, at: ctx.now } : row,
+  )
+  /* A filled call opens again only if this freed a spot: withdrawing a request frees none. */
+  const reopens = call.status === 'filled' && spotsLeft({ spots: call.spots, applications }) > 0
+  ctx.db.put('openCalls', { ...call, applications, status: reopens ? 'open' : call.status })
+  if (call.kind !== 'session') return
+  const attendance = ctx.db
+    .rows('attendances')
+    .find((row) => row.sessionId === call.sessionId && row.playerId === playerId)
+  if (attendance?.booked !== call.id) return
+  /* Written whole without `booked`: the place is given up, not kept. */
+  ctx.db.put('attendances', {
+    id: attendance.id,
+    sessionId: attendance.sessionId,
+    playerId: attendance.playerId,
+    answer: 'out',
+    answeredAt: ctx.now,
+    present: attendance.present,
+  })
+}
+
+/** A price only a call that hires takes, and only when it differs from the offer. */
+function askedPrice(call: OpenCall, asks: Centavos | undefined): Centavos | undefined {
+  if (asks === undefined) return undefined
+  if (call.kind !== 'session' || !takesPrice(call)) refuse('invalid', 'This call takes no price')
+  return asks === call.pays ? undefined : asks
+}
+
 function adminCount(ctx: Context, groupId: GroupId): number {
   return ctx.db.rows('memberships').filter((row) => row.groupId === groupId && row.role === 'admin')
     .length
@@ -750,21 +830,32 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   addPlayers(ctx, input) {
     const actor = allow(ctx, input.groupId, 'roster.edit')
+    if (input.players.some((person) => person.attributes !== undefined)) {
+      allow(ctx, input.groupId, 'ratings.edit')
+    }
     for (const person of input.players) {
-      ctx.db.put('players', {
-        id: person.playerId,
-        name: person.name,
-        position: person.position ?? defaultPosition(false),
-        account: { kind: 'guest' },
-        ageBand: 'adult',
-      })
+      const { playerId, membershipId, attributes, ...details } = person
+      const position = details.position ?? defaultPosition(false)
+      if (details.otherPositions?.includes(position)) {
+        refuse('invalid', 'The main position is not another one')
+      }
+      ctx.db.put(
+        'players',
+        Player.parse({
+          ...details,
+          id: playerId,
+          position,
+          account: { kind: 'guest' },
+          ageBand: 'adult',
+        }),
+      )
       ctx.db.put('memberships', {
-        id: person.membershipId,
+        id: membershipId,
         groupId: input.groupId,
-        playerId: person.playerId,
+        playerId,
         role: 'guest',
         billing: 'dropIn',
-        attributes: {},
+        attributes: attributes ?? {},
         invitedBy: actor,
         joinedAt: ctx.now,
       })
@@ -898,8 +989,126 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setGroupDefaults(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
-    checkPlace(ctx, input.venueId, undefined)
-    ctx.db.put('groups', { ...group, playersPerTeam: input.playersPerTeam, venueId: input.venueId })
+    ctx.db.put('groups', { ...group, playersPerTeam: input.playersPerTeam })
+  },
+
+  setGroupSlot(ctx, input) {
+    allow(ctx, input.groupId, 'group.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    checkPlace(ctx, input.slot.venueId, input.slot.courtId)
+    const known = group.slots.some((slot) => slot.id === input.slot.id)
+    const next = known
+      ? group.slots.map((slot) => (slot.id === input.slot.id ? input.slot : slot))
+      : [...group.slots, input.slot]
+    const slots = UsualSlots.safeParse(next)
+    if (!slots.success) refuse('invalid', 'Too many usual days')
+    ctx.db.put('groups', { ...group, slots: slots.data })
+  },
+
+  removeGroupSlot(ctx, input) {
+    allow(ctx, input.groupId, 'group.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    found(
+      group.slots.find((slot) => slot.id === input.slotId),
+      'Slot',
+    )
+    const slots = UsualSlots.safeParse(group.slots.filter((slot) => slot.id !== input.slotId))
+    if (!slots.success) refuse('conflict', 'A group keeps at least one usual day')
+    ctx.db.put('groups', { ...group, slots: slots.data })
+  },
+
+  setMainSlot(ctx, input) {
+    allow(ctx, input.groupId, 'group.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const main = found(
+      group.slots.find((slot) => slot.id === input.slotId),
+      'Slot',
+    )
+    ctx.db.put('groups', {
+      ...group,
+      slots: [main, ...group.slots.filter((slot) => slot.id !== input.slotId)],
+    })
+  },
+
+  createVenue(ctx, input) {
+    const actor = signedIn(ctx)
+    if (ctx.db.get('venues', input.venueId)) refuse('conflict', 'Venue exists')
+    ctx.db.put('venues', {
+      id: input.venueId,
+      name: input.name,
+      neighborhood: input.neighborhood,
+      city: input.city,
+      ...(input.address === undefined ? {} : { address: input.address }),
+      timeZone: 'America/Sao_Paulo',
+      courts: [input.court],
+      hours: [],
+      amenities: [],
+      contact: {},
+      claim: { kind: 'unclaimed' },
+    })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'created' })
+  },
+
+  editVenue(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    const next: Venue = { ...venue }
+    if (input.name !== undefined) next.name = input.name
+    if (input.neighborhood !== undefined) next.neighborhood = input.neighborhood
+    if (input.city !== undefined) next.city = input.city
+    if (input.address === null) delete next.address
+    else if (input.address !== undefined) next.address = input.address
+    if (input.hours !== undefined) {
+      next.hours = [...input.hours].sort((a, b) => a.weekday - b.weekday)
+    }
+    if (input.amenities !== undefined) next.amenities = [...new Set(input.amenities)]
+    if (input.contact !== undefined) next.contact = input.contact
+    ctx.db.put('venues', next)
+    const kind: VenueChangeKind =
+      input.hours !== undefined
+        ? 'hours'
+        : input.amenities !== undefined
+          ? 'amenities'
+          : input.contact !== undefined
+            ? 'contact'
+            : 'details'
+    logVenueChange(ctx, { ...input, by: actor, kind })
+  },
+
+  setCourt(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    const known = venue.courts.some((court) => court.id === input.court.id)
+    const courts = known
+      ? venue.courts.map((court) => (court.id === input.court.id ? input.court : court))
+      : [...venue.courts, input.court]
+    ctx.db.put('venues', { ...venue, courts })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'court', courtId: input.court.id })
+  },
+
+  removeCourt(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    found(
+      venue.courts.find((court) => court.id === input.courtId),
+      'Court',
+    )
+    if (venue.courts.length === 1) refuse('conflict', 'A venue keeps at least one court')
+    /* A court that something points at stays: its sessions and games would lose their place. */
+    const used =
+      ctx.db.rows('sessions').some((session) => session.courtId === input.courtId) ||
+      ctx.db
+        .rows('matches')
+        .some(
+          (match) =>
+            match.context.kind === 'competition' && match.context.courtId === input.courtId,
+        ) ||
+      ctx.db
+        .rows('groups')
+        .some((group) => group.slots.some((slot) => slot.courtId === input.courtId))
+    if (used) refuse('conflict', 'This court is in use')
+    ctx.db.put('venues', {
+      ...venue,
+      courts: venue.courts.filter((court) => court.id !== input.courtId),
+    })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'courtRemoved' })
   },
 
   createInvite(ctx, input) {
@@ -924,7 +1133,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     ctx.db.put('players', {
       id: input.playerId,
-      name: input.name,
+      firstName: input.firstName,
+      ...(input.lastName === undefined ? {} : { lastName: input.lastName }),
       position: defaultPosition(input.goalkeeper),
       account: input.phoneConfirmed
         ? { kind: 'claimed', identityVerified: false }
@@ -1045,6 +1255,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .rows('attendances')
       .find((row) => row.sessionId === session.id && row.playerId === input.playerId)
     if (existing?.answer === input.answer) return
+    /* "Out" from a booked place gives the booking up, and the call's spot opens again. */
+    const booking =
+      existing?.booked === undefined ? undefined : ctx.db.get('openCalls', existing.booked)
+    if (input.answer === 'out' && booking !== undefined && isPlayerCall(booking)) {
+      release(ctx, booking, input.playerId)
+      return
+    }
 
     if (input.answer === 'in' && (actsForSelf || manages)) {
       const decision = evaluateEntry(
@@ -1891,12 +2108,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const applicant = signedIn(ctx)
     const call = found(ctx.db.get('openCalls', input.callId), 'Call')
     if (call.status !== 'open') refuse('conflict', 'This call is closed')
-    if (call.applications.some((application) => application.playerId === applicant)) return
+    const earlier = call.applications.find((application) => application.playerId === applicant)
+    /* Someone who took their request back may ask again; any other answer stands. */
+    if (earlier !== undefined && earlier.status !== 'withdrawn') return
     if (!callDecision(ctx, call, applicant).allowed) {
       refuse('forbidden', 'The call entry policy is not met')
     }
     if (call.kind === 'competitionEntry') {
       if (input.teamName === undefined) refuse('invalid', 'A team needs a name')
+      if (input.asks !== undefined) refuse('invalid', 'This call takes no price')
       ctx.db.put('openCalls', {
         ...call,
         applications: [
@@ -1907,9 +2127,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       return
     }
     if (input.teamName !== undefined) refuse('invalid', 'This call is for players')
+    const asks = askedPrice(call, input.asks)
+    const application = {
+      playerId: applicant,
+      status: 'pending' as const,
+      at: ctx.now,
+      ...(asks === undefined ? {} : { asks }),
+    }
     ctx.db.put('openCalls', {
       ...call,
-      applications: [...call.applications, { playerId: applicant, status: 'pending', at: ctx.now }],
+      applications: [...call.applications.filter((row) => row.playerId !== applicant), application],
     })
   },
 
@@ -1922,6 +2149,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     )
     if (application.status === input.decision) return
     if (application.status !== 'pending') refuse('conflict', 'This application was answered')
+    /* The organizer approves the price they saw: a request made again at another price is refused. */
+    if (input.decision === 'accepted' && input.price !== undefined && call.kind === 'session') {
+      const asked = call.applications.find((row) => row.playerId === input.playerId)
+      if (asked && agreedPrice(call, asked) !== input.price) {
+        refuse('conflict', 'The price changed since you saw it')
+      }
+    }
     if (input.decision === 'accepted') {
       if (spotsLeft(call) === 0) refuse('conflict', 'This call is full')
       /* Accepting is the admin's override: no policy check and no override logged. */
@@ -1963,11 +2197,65 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
     const application = call.applications.find((row) => row.playerId === actor)
     if (application?.status !== 'invited') refuse('conflict', 'No invitation to answer')
+    const asks = input.accept ? askedPrice(call, input.asks) : undefined
+    if (asks !== undefined) {
+      /* Yes at another price: nothing is booked, and the group answers the counter-offer. */
+      ctx.db.put('openCalls', {
+        ...call,
+        applications: call.applications.map((row) =>
+          row.playerId === actor ? { ...row, status: 'pending' as const, at: ctx.now, asks } : row,
+        ),
+      })
+      return
+    }
     if (input.accept) {
       if (call.status !== 'open' || spotsLeft(call) === 0) refuse('conflict', 'This call is full')
       admitPlayer(ctx, call, actor, input, application.invitedBy ?? actor)
     }
     ctx.db.put('openCalls', answered(call, actor, input.accept ? 'accepted' : 'declined'))
+  },
+
+  withdrawApplication(ctx, input) {
+    const actor = signedIn(ctx)
+    const call = found(ctx.db.get('openCalls', input.callId), 'Call')
+    if (!isPlayerCall(call)) refuse('invalid', 'A team leaves on the championship screen')
+    const application = found(
+      call.applications.find((row) => row.playerId === input.playerId),
+      'Application',
+    )
+    if (application.status === 'withdrawn') return
+    const self = actor === input.playerId
+    const manages = can(standingOf(ctx, call.groupId, actor), 'call.manage')
+    switch (application.status) {
+      /* A request is the player's to take back; an invitation the organizers'. */
+      case 'pending':
+        if (!self) refuse('forbidden', 'Not yours to take back')
+        break
+      case 'invited':
+        if (!manages) refuse('forbidden', 'Not yours to take back')
+        break
+      case 'declined':
+        refuse('conflict', 'This answer was declined')
+        break
+      case 'accepted': {
+        if (call.kind !== 'session') refuse('invalid', 'A roster changes on its own screen')
+        if (!self && !manages) refuse('forbidden', 'Not yours to cancel')
+        const session = found(ctx.db.get('sessions', call.sessionId), 'Session')
+        if (session.status !== 'scheduled') refuse('conflict', 'This session already started')
+        break
+      }
+    }
+    release(ctx, call, input.playerId)
+  },
+
+  setContact(ctx, input) {
+    const actor = signedIn(ctx)
+    const player = found(ctx.db.get('players', actor), 'Player')
+    if (player.ageBand === 'teen') refuse('forbidden', 'Not asked of a minor')
+    const { contact: before, ...rest } = player
+    const contact = { ...before, [input.channel]: input.entry ?? undefined }
+    const filled = Object.values(contact).some((entry) => entry !== undefined)
+    ctx.db.put('players', Player.parse(filled ? { ...rest, contact } : rest))
   },
 
   postAvailability(ctx, input) {

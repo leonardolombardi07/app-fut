@@ -1,0 +1,554 @@
+import {
+  agreedPrice,
+  availabilityOpen,
+  calendarDay,
+  displayName,
+  fitsRole,
+  initials,
+  parseCentavos,
+  spotsLeft,
+  type Centavos,
+  type EntryRule,
+  type PlayerId,
+  type Session,
+} from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Avatar } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
+import { Button, buttonClass } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
+import { TextArea, TextField } from '@/components/ui/field'
+import { Segmented } from '@/components/ui/segmented'
+import { Stepper } from '@/components/ui/stepper'
+import {
+  closeCall,
+  now,
+  openCall,
+  recordKeeperPayment,
+  useAvailabilities,
+  useContacts,
+  useLedger,
+  useMemberships,
+  useNetworkCards,
+  usePlayers,
+  useStanding,
+  useViewer,
+  withdrawApplication,
+} from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { Section } from '../../../../-shared/screen'
+import { InviteButton } from '../../../../-shared/hiring/applicant-actions'
+import {
+  CandidateTable,
+  PostWhen,
+  type Candidate,
+} from '../../../../-shared/hiring/candidate-table'
+import { ContactLinks } from '../../../../-shared/hiring/contact-links'
+import { PriceLine } from '../../../../-shared/hiring/offer-facts'
+import { type KeeperCall } from '../../-shared/use-keeper-calls'
+
+/* What an offer can ask of people outside the group, from lightest to strictest. */
+const policies = {
+  open: { kind: 'open' },
+  phone: { kind: 'signal', signal: 'phone' },
+  reliable: {
+    kind: 'all',
+    rules: [
+      { kind: 'signal', signal: 'phone' },
+      { kind: 'minReliability', percent: 85 },
+    ],
+  },
+  identity: { kind: 'signal', signal: 'identity' },
+} as const satisfies Record<string, EntryRule>
+type PolicyKey = keyof typeof policies
+const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies PolicyKey[]
+
+/**
+ * The organizer's side: the offer (or opening one), who is booked, who
+ * accepted it side by side, and goalkeepers who said they are free.
+ */
+export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
+  const intl = useIntl()
+  const live = calls.filter((call) => call.status !== 'closed')
+  const ahead = session.status === 'scheduled' && session.startsAt > now()
+  const [current] = live
+
+  /* A closed offer may still hold a booked keeper: they stay on the page with pay and cancel. */
+  if (current === undefined) {
+    return (
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-10">
+        <div className="flex min-w-0 flex-col gap-4">
+          <Booked session={session} calls={calls} />
+          {ahead ? (
+            <OpenOffer session={session} />
+          ) : (
+            <EmptyState title={intl.formatMessage({ id: 'hire.page.past' })} />
+          )}
+        </div>
+        {ahead ? <FreeKeepers session={session} call={undefined} /> : null}
+      </div>
+    )
+  }
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3 xl:gap-10">
+      <div className="flex min-w-0 flex-col gap-4">
+        {live.map((call) => (
+          <OfferSummary key={call.id} call={call} />
+        ))}
+        <Booked session={session} calls={calls} />
+        {ahead ? <FreeKeepers session={session} call={current} /> : null}
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
+        {live.map((call) => (
+          <Candidates key={call.id} call={call} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function OpenOffer({ session }: { session: Session }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const [price, setPrice] = useState('50')
+  const [spots, setSpots] = useState(1)
+  const [policy, setPolicy] = useState<PolicyKey>('phone')
+  const [note, setNote] = useState('')
+  const [invalid, setInvalid] = useState(false)
+  const [pending, setPending] = useState(false)
+  const pays = price.trim() === '' ? 0 : parseCentavos(price)
+
+  return (
+    <Section title={intl.formatMessage({ id: 'hire.open.title' })}>
+      <Card>
+        <form
+          className="flex flex-col gap-5"
+          data-testid="keeper-offer-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (pays === undefined || pays < 0) {
+              setInvalid(true)
+              return
+            }
+            setInvalid(false)
+            const trimmed = note.trim()
+            setPending(true)
+            void openCall({
+              kind: 'session',
+              groupId: session.groupId,
+              sessionId: session.id,
+              role: 'goalkeeper',
+              spots,
+              policy: policies[policy],
+              ...(pays > 0 ? { pays } : {}),
+              ...(trimmed === '' ? {} : { note: trimmed }),
+            }).finally(() => {
+              setPending(false)
+            })
+          }}
+        >
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="hire.open.hint" />
+          </p>
+          <TextField
+            label={intl.formatMessage({ id: 'hire.open.price' })}
+            hint={
+              pays !== undefined && pays > 0
+                ? intl.formatMessage({ id: 'hire.open.priceHint' }, { price: format.money(pays) })
+                : intl.formatMessage({ id: 'hire.open.priceNone' })
+            }
+            inputMode="decimal"
+            value={price}
+            data-testid="keeper-offer-price"
+            {...(invalid ? { error: intl.formatMessage({ id: 'hire.answer.priceInvalid' }) } : {})}
+            onChange={(event) => {
+              setPrice(event.target.value)
+            }}
+          />
+          <Stepper
+            label={intl.formatMessage({ id: 'hire.open.spots' })}
+            decreaseLabel={intl.formatMessage({ id: 'discover.open.spots.less' })}
+            increaseLabel={intl.formatMessage({ id: 'discover.open.spots.more' })}
+            value={spots}
+            onValueChange={setSpots}
+            min={1}
+            max={4}
+            testId="keeper-offer-spots"
+          />
+          <Segmented
+            label={intl.formatMessage({ id: 'discover.open.policy' })}
+            value={policy}
+            onValueChange={setPolicy}
+            options={policyKeys.map((key) => ({
+              value: key,
+              label: intl.formatMessage({ id: `discover.open.policy.${key}` }),
+            }))}
+          />
+          <TextArea
+            label={intl.formatMessage({ id: 'discover.open.note' })}
+            hint={intl.formatMessage({ id: 'hire.open.noteHint' })}
+            value={note}
+            maxLength={280}
+            onChange={(event) => {
+              setNote(event.target.value)
+            }}
+          />
+          <Button type="submit" pending={pending} data-testid="keeper-offer-submit">
+            <FormattedMessage id="hire.open.submit" />
+          </Button>
+        </form>
+      </Card>
+    </Section>
+  )
+}
+
+function OfferSummary({ call }: { call: KeeperCall }) {
+  const format = useFormat()
+  const [pending, setPending] = useState(false)
+  const waiting = call.applications.filter((row) => row.status === 'pending').length
+  return (
+    <Card className="flex flex-col gap-3" data-testid={`keeper-offer-${call.id}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+            <FormattedMessage id="hire.offer.kicker" />
+          </p>
+          <p className="text-2xl font-semibold">
+            {call.pays === undefined ? (
+              <FormattedMessage id="hire.price.free" />
+            ) : (
+              format.money(call.pays)
+            )}
+          </p>
+        </div>
+        <Badge tone={call.status === 'open' ? 'positive' : 'neutral'}>
+          <FormattedMessage id={`discover.status.${call.status}`} />
+        </Badge>
+      </div>
+      <p className="text-sm">
+        <FormattedMessage
+          id="discover.manage.summary"
+          values={{ waiting, left: spotsLeft(call) }}
+        />
+      </p>
+      {call.note === undefined ? null : (
+        <blockquote className="border-l-2 border-border pl-3 text-sm">{call.note}</blockquote>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Link
+          to="/app/descobrir"
+          search={{ aba: 'reforcos', ver: call.id }}
+          className={buttonClass({ variant: 'ghost', size: 'sm' })}
+        >
+          <FormattedMessage id="hire.offer.network" />
+        </Link>
+        {call.status === 'open' ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            pending={pending}
+            data-testid={`close-${call.id}`}
+            onClick={() => {
+              setPending(true)
+              void closeCall({ callId: call.id }).finally(() => {
+                setPending(false)
+              })
+            }}
+          >
+            <FormattedMessage id="discover.manage.close" />
+          </Button>
+        ) : null}
+      </div>
+    </Card>
+  )
+}
+
+/** The goalkeepers the organizer said yes to: how to reach them, paying them, cancelling. */
+function Booked({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const viewer = useViewer()
+  const { can } = useStanding(session.groupId, viewer.playerId)
+  const players = usePlayers()
+  const ledger = useLedger(session.groupId)
+  const booked = calls.flatMap((call) =>
+    call.applications
+      .filter((row) => row.status === 'accepted')
+      .map((row) => ({ call, application: row })),
+  )
+  const contacts = useContacts(booked.map(({ application }) => application.playerId))
+  /* What the caixa already holds for goalkeepers on this day, so nobody records it twice. */
+  const recorded = useMemo(() => {
+    const replaced = new Set(
+      ledger.flatMap((entry) =>
+        entry.kind === 'expense' && entry.replacesId ? [entry.replacesId] : [],
+      ),
+    )
+    const reversed = new Set(
+      ledger.flatMap((entry) => (entry.kind === 'reversal' ? [entry.reversesId] : [])),
+    )
+    return ledger.reduce(
+      (sum, entry) =>
+        entry.kind === 'expense' &&
+        entry.category === 'goalkeeper' &&
+        entry.sessionId === session.id &&
+        !replaced.has(entry.id) &&
+        !reversed.has(entry.id)
+          ? sum + entry.amount
+          : sum,
+      0,
+    )
+  }, [ledger, session.id])
+
+  /* Booked keepers the caixa already covers, in order: a reload never offers to pay twice. */
+  const paid = new Set<string>()
+  let left = recorded
+  for (const { call, application } of booked) {
+    const price = agreedPrice(call, application) ?? 0
+    if (price > 0 && price <= left) {
+      paid.add(`${call.id}:${application.playerId}`)
+      left -= price
+    }
+  }
+
+  if (booked.length === 0) return null
+  return (
+    <Section title={intl.formatMessage({ id: 'hire.booked.title' })}>
+      <Card className="flex flex-col divide-y divide-border py-1">
+        {booked.map(({ call, application }) => {
+          const player = players.get(application.playerId)
+          if (!player) return null
+          const price = agreedPrice(call, application)
+          return (
+            <div key={`${call.id}:${player.id}`} className="flex flex-col gap-3 py-3">
+              <div className="flex items-center gap-3">
+                <Avatar initials={initials(displayName(player))} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{displayName(player)}</p>
+                  <p className="text-sm text-text-muted">
+                    <PriceLine call={call} playerId={player.id} />
+                  </p>
+                </div>
+              </div>
+              <ContactLinks links={contacts.get(player.id) ?? []} />
+              <div className="flex flex-wrap gap-2">
+                {paid.has(`${call.id}:${player.id}`) ? (
+                  <p role="status" className="self-center text-sm font-semibold">
+                    <FormattedMessage id="hire.pay.done" />
+                  </p>
+                ) : can('ledger.edit') && price !== undefined ? (
+                  <PayButton session={session} price={price} name={displayName(player)} />
+                ) : null}
+                {session.status === 'scheduled' ? (
+                  <CancelBooking callId={call.id} playerId={player.id} />
+                ) : null}
+              </div>
+            </div>
+          )
+        })}
+      </Card>
+      {recorded > 0 ? (
+        <p className="text-sm text-text-muted" data-testid="keeper-recorded">
+          <FormattedMessage id="hire.pay.recorded" values={{ amount: format.money(recorded) }} />
+        </p>
+      ) : null}
+    </Section>
+  )
+}
+
+/** Money is confirmed first: one tap records the pot's payment, and the caixa reverses mistakes. */
+function PayButton({ session, price, name }: { session: Session; price: Centavos; name: string }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const [state, setState] = useState<'idle' | 'pending' | 'done'>('idle')
+  const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
+  if (state === 'done') {
+    return (
+      <p role="status" className="self-center text-sm font-semibold">
+        <FormattedMessage id="hire.pay.done" />
+      </p>
+    )
+  }
+  return (
+    <Button
+      size="sm"
+      pending={state === 'pending'}
+      data-testid="keeper-pay"
+      onClick={() => {
+        setState('pending')
+        void recordKeeperPayment({
+          session,
+          amount: price,
+          title: intl.formatMessage({ id: 'hire.pay.title' }, { name }),
+          date: calendarDay(Date.parse(session.startsAt), timeZone),
+        }).then((done) => {
+          setState(done ? 'done' : 'idle')
+        })
+      }}
+    >
+      <FormattedMessage id="hire.pay.record" values={{ price: format.money(price) }} />
+    </Button>
+  )
+}
+
+function CancelBooking({ callId, playerId }: { callId: string; playerId: PlayerId }) {
+  const [confirming, setConfirming] = useState(false)
+  const [pending, setPending] = useState(false)
+  if (!confirming) {
+    return (
+      <Button
+        variant="ghost"
+        size="sm"
+        data-testid={`cancel-booking-${playerId}`}
+        onClick={() => {
+          setConfirming(true)
+        }}
+      >
+        <FormattedMessage id="hire.booked.cancel" />
+      </Button>
+    )
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="text-sm">
+        <FormattedMessage id="hire.booked.cancelSure" />
+      </span>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setConfirming(false)
+        }}
+      >
+        <FormattedMessage id="hire.mine.keep" />
+      </Button>
+      <Button
+        variant="danger"
+        size="sm"
+        pending={pending}
+        data-testid={`cancel-booking-confirm-${playerId}`}
+        onClick={() => {
+          setPending(true)
+          void withdrawApplication({ callId, playerId }).finally(() => {
+            setPending(false)
+            setConfirming(false)
+          })
+        }}
+      >
+        <FormattedMessage id="hire.booked.cancel" />
+      </Button>
+    </div>
+  )
+}
+
+/** Who accepted the offer, side by side, with approve and decline under each. */
+function Candidates({ call }: { call: KeeperCall }) {
+  const intl = useIntl()
+  const players = usePlayers()
+  const posts = useAvailabilities()
+  const waiting = useMemo(
+    () => call.applications.filter((row) => row.status === 'pending' || row.status === 'invited'),
+    [call.applications],
+  )
+  const ids = useMemo(() => waiting.map((row) => row.playerId), [waiting])
+  const cards = useNetworkCards(ids)
+  const people: Candidate[] = ids.flatMap((id) => {
+    const player = players.get(id)
+    const card = cards.get(id)
+    if (!player || !card) return []
+    const post = posts.find((row) => row.playerId === id && availabilityOpen(row, now()))
+    return [{ player, card, post }]
+  })
+  const title = intl.formatMessage({ id: 'hire.candidates.call' })
+
+  return (
+    <Section title={intl.formatMessage({ id: 'hire.candidates.title' }, { count: people.length })}>
+      {people.length === 0 ? (
+        <EmptyState
+          title={intl.formatMessage({ id: 'hire.candidates.empty' })}
+          description={intl.formatMessage({ id: 'hire.candidates.emptyHint' })}
+        />
+      ) : (
+        <Card className="overflow-hidden">
+          <CandidateTable
+            people={people}
+            calls={[{ call, title }]}
+            caption={intl.formatMessage({ id: 'hire.candidates.caption' })}
+          />
+        </Card>
+      )}
+    </Section>
+  )
+}
+
+/**
+ * Goalkeepers who told the network they are free, not yet on the offer:
+ * the organizer may ask them. Only people who posted can be asked.
+ */
+function FreeKeepers({ session, call }: { session: Session; call: KeeperCall | undefined }) {
+  const intl = useIntl()
+  const players = usePlayers()
+  const posts = useAvailabilities()
+  const members = useMemberships(session.groupId)
+  const free = useMemo(() => {
+    const inGroup = new Set(members.map((row) => row.playerId))
+    const asked = new Set(call?.applications.map((row) => row.playerId) ?? [])
+    return posts
+      .filter(
+        (post) =>
+          availabilityOpen(post, now()) &&
+          fitsRole(post.role, 'goalkeeper') &&
+          !inGroup.has(post.playerId) &&
+          !asked.has(post.playerId),
+      )
+      .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
+      .slice(0, 8)
+  }, [posts, members, call])
+
+  if (free.length === 0) return null
+  return (
+    <Section title={intl.formatMessage({ id: 'hire.free.title' })}>
+      <Card className="flex flex-col divide-y divide-border py-1">
+        {free.map((post) => {
+          const player = players.get(post.playerId)
+          if (!player) return null
+          return (
+            <div key={post.id} className="flex flex-wrap items-center gap-3 py-3">
+              <Avatar initials={initials(displayName(player))} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{displayName(player)}</p>
+                <p className="text-sm text-text-muted">
+                  <PostWhen post={post} />
+                </p>
+              </div>
+              {call === undefined ? (
+                <Link
+                  to="/app/descobrir"
+                  search={{ aba: 'reforcos', jogador: [player.id] }}
+                  className={buttonClass({ variant: 'ghost', size: 'sm' })}
+                >
+                  <FormattedMessage id="hire.free.see" />
+                </Link>
+              ) : (
+                <InviteButton
+                  call={call}
+                  playerId={player.id}
+                  label={intl.formatMessage({ id: 'hire.candidates.call' })}
+                />
+              )}
+            </div>
+          )
+        })}
+      </Card>
+      {call === undefined ? (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="hire.free.openFirst" />
+        </p>
+      ) : null}
+    </Section>
+  )
+}

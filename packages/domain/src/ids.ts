@@ -89,6 +89,10 @@ export type TallyId = z.infer<typeof TallyId>
 export const Instant = z.iso.datetime().brand<'Instant'>()
 export type Instant = z.infer<typeof Instant>
 
+/** A wall-clock time of day, "HH:mm", with no date or timezone. */
+export const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'A time is HH:mm')
+export type ClockTime = z.infer<typeof ClockTime>
+
 /** A calendar day with no time or timezone, ISO 8601: "2026-11-25". */
 export const LocalDate = z.iso.date().brand<'LocalDate'>()
 export type LocalDate = z.infer<typeof LocalDate>
@@ -100,3 +104,15 @@ export type AttachmentId = z.infer<typeof AttachmentId>
 /** A rateio: people who share expenses apart from the pot, such as a churrasco. */
 export const PoolId = z.string().min(1).brand<'PoolId'>()
 export type PoolId = z.infer<typeof PoolId>
+
+/** One of a group's usual days: a weekday, a time and a venue. */
+export const SlotId = z.string().min(1).brand<'SlotId'>()
+export type SlotId = z.infer<typeof SlotId>
+
+/** The business that runs a venue, once it claims it. */
+export const ClubId = z.string().min(1).brand<'ClubId'>()
+export type ClubId = z.infer<typeof ClubId>
+
+/** One entry in a venue's edit log. */
+export const VenueChangeId = z.string().min(1).brand<'VenueChangeId'>()
+export type VenueChangeId = z.infer<typeof VenueChangeId>

@@ -28,6 +28,7 @@ import {
   TeamId,
   Tie,
   Venue,
+  VenueChange,
   Vouch,
   arrangeLineup,
   balanceTeams,
@@ -68,6 +69,7 @@ import { z } from 'zod'
 export const Seed = z.object({
   players: z.array(Player),
   venues: z.array(Venue),
+  venueChanges: z.array(VenueChange),
   groups: z.array(Group),
   memberships: z.array(Membership),
   invites: z.array(Invite),
@@ -378,9 +380,47 @@ const facts: Partial<Record<string, Partial<z.input<typeof Player>>>> = {
     weightKg: 77,
     otherPositions: ['rightWinger', 'centralMidfielder'],
   },
-  leo: { foot: 'left', weakFoot: 2, heightCm: 181, weightKg: 82 },
-  pedro: { foot: 'both', heightCm: 172, otherPositions: ['striker', 'attackingMidfielder'] },
-  joao: { foot: 'right', weakFoot: 3, heightCm: 188, weightKg: 90 },
+  leo: {
+    foot: 'left',
+    weakFoot: 2,
+    heightCm: 181,
+    weightKg: 82,
+    /* The organizer: a hired goalkeeper reaches him on WhatsApp. Numbers and handles are invented. */
+    contact: {
+      whatsapp: { value: '5521990000101', audience: 'groups' },
+      instagram: { value: 'leo.quinta', audience: 'network' },
+    },
+  },
+  pedro: {
+    foot: 'both',
+    heightCm: 172,
+    otherPositions: ['striker', 'attackingMidfielder'],
+    skillMoves: 4,
+    club: 'Aterro FC',
+    contact: { instagram: { value: 'pedrohenrique.fut', audience: 'groups' } },
+  },
+  tiago: {
+    contact: {
+      whatsapp: { value: '5521990000202', audience: 'network' },
+      phone: { value: '5521990000202', audience: 'groups' },
+      instagram: { value: 'tiago.goleiro', audience: 'network' },
+    },
+  },
+  wesley: {
+    foot: 'right',
+    heightCm: 186,
+    contact: {
+      whatsapp: { value: '5521990000303', audience: 'network' },
+      instagram: { value: 'wesleygk', audience: 'network' },
+    },
+  },
+  otavio: {
+    heightCm: 183,
+    contact: { whatsapp: { value: '5521990000404', audience: 'network' } },
+  },
+  davi: { contact: { instagram: { value: 'davizinho10', audience: 'network' } } },
+  yuri: { contact: { whatsapp: { value: '5521990000505', audience: 'groups' } } },
+  joao: { foot: 'right', weakFoot: 3, heightCm: 188, weightKg: 90, club: 'Grajaú FC' },
   /* A teenager in the other group: never shown to the network, never called by outsiders. */
   kaua: { ageBand: 'teen' },
 }
@@ -395,6 +435,8 @@ const playstyles: Partial<Record<string, z.input<typeof Playstyles>>> = {
 }
 
 function toPlayer(person: Person, index: number): z.input<typeof Player> {
+  const [firstName = person.name, ...rest] = person.name.split(' ')
+  const lastName = rest.join(' ')
   const country = countries[person.key]
   const born =
     country === undefined
@@ -404,7 +446,9 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
     ...(country === undefined ? {} : { country }),
     ...(born === undefined ? {} : { birthDate: born }),
     id: pid(person.key),
-    name: person.name,
+    /* The seed lists full names; the first word is the first name, the rest the last. */
+    firstName,
+    ...(lastName === '' ? {} : { lastName }),
     ...(person.nickname === undefined ? {} : { nickname: person.nickname }),
     position: person.position,
     account:
@@ -476,17 +520,74 @@ export function createSeed(now: Date): Seed {
       name: 'Campo do Aterro',
       neighborhood: 'Flamengo',
       city: 'Rio de Janeiro',
+      address: 'Av. Infante Dom Henrique, s/n',
       courts: [
-        { id: 'court-aterro-1', name: 'Society 1', format: 'society', playersPerTeam: 7 },
-        { id: 'court-aterro-2', name: 'Society 2', format: 'society', playersPerTeam: 8 },
+        {
+          id: 'court-aterro-1',
+          name: 'Society 1',
+          format: 'society',
+          playersPerTeam: 7,
+          surface: 'syntheticGrass',
+          covered: false,
+        },
+        {
+          id: 'court-aterro-2',
+          name: 'Society 2',
+          format: 'society',
+          playersPerTeam: 8,
+          surface: 'syntheticGrass',
+          covered: false,
+        },
       ],
+      hours: [1, 2, 3, 4, 5]
+        .map((weekday) => ({ weekday, opens: '17:00', closes: '00:00' }))
+        .concat([
+          { weekday: 6, opens: '08:00', closes: '22:00' },
+          { weekday: 0, opens: '08:00', closes: '18:00' },
+        ]),
+      amenities: ['lighting', 'changingRooms', 'bar', 'parking'],
+      contact: { phone: '5521999990101', whatsapp: true, instagram: 'campodoaterro' },
     },
     {
       id: 'venue-lagoa',
       name: 'Arena Lagoa',
       neighborhood: 'Lagoa',
       city: 'Rio de Janeiro',
-      courts: [{ id: 'court-lagoa-1', name: 'Campo coberto', format: 'futsal', playersPerTeam: 5 }],
+      courts: [
+        {
+          id: 'court-lagoa-1',
+          name: 'Campo coberto',
+          format: 'futsal',
+          playersPerTeam: 5,
+          surface: 'hardwood',
+          covered: true,
+        },
+      ],
+    },
+  ]
+
+  /* Who first put the venues in the app. */
+  const venueChanges: SeedInput['venueChanges'] = [
+    {
+      id: 'venue-change-aterro',
+      venueId: 'venue-aterro',
+      by: organizer,
+      at: iso(kickoff - 400 * day),
+      kind: 'created',
+    },
+    {
+      id: 'venue-change-aterro-hours',
+      venueId: 'venue-aterro',
+      by: organizer,
+      at: iso(kickoff - 30 * day),
+      kind: 'hours',
+    },
+    {
+      id: 'venue-change-lagoa',
+      venueId: 'venue-lagoa',
+      by: organizer,
+      at: iso(kickoff - 200 * day),
+      kind: 'created',
     },
   ]
 
@@ -498,9 +599,17 @@ export function createSeed(now: Date): Seed {
       colour: '#0b5d3b',
       format: 'society',
       playersPerTeam: 7,
-      venueId: 'venue-aterro',
-      weekday: 4,
-      startTime: '21:00',
+      slots: [
+        { id: 'slot-quinta', weekday: 4, startTime: '21:00', venueId: 'venue-aterro' },
+        /* Some Saturdays they also play in the morning. */
+        {
+          id: 'slot-sabado',
+          weekday: 6,
+          startTime: '09:00',
+          venueId: 'venue-aterro',
+          courtId: 'court-aterro-2',
+        },
+      ],
       monthlyFee: 12000,
       dropInFee: 3000,
       entryPolicy: {
@@ -524,9 +633,7 @@ export function createSeed(now: Date): Seed {
       icon: 'sun',
       format: 'futsal',
       playersPerTeam: 5,
-      venueId: 'venue-lagoa',
-      weekday: 0,
-      startTime: '09:00',
+      slots: [{ id: 'slot-domingo', weekday: 0, startTime: '09:00', venueId: 'venue-lagoa' }],
       monthlyFee: 8000,
       dropInFee: 2500,
       entryPolicy: { kind: 'signal', signal: 'phone' },
@@ -1514,6 +1621,7 @@ export function createSeed(now: Date): Seed {
       policy: { kind: 'signal', signal: 'phone' },
       status: 'open',
       openedAt: iso(nowMs - day),
+      /* Two goalkeepers to compare: one at the offer, one asking more; one invitation unanswered. */
       applications: [
         {
           playerId: pid('otavio'),
@@ -1521,7 +1629,10 @@ export function createSeed(now: Date): Seed {
           at: iso(nowMs - 20 * hour),
           invitedBy: organizer,
         },
+        { playerId: pid('wesley'), status: 'pending', at: iso(nowMs - 6 * hour) },
+        { playerId: pid('davi'), status: 'pending', at: iso(nowMs - 3 * hour), asks: 6000 },
       ],
+      note: 'Society 7, chuteira de society. Pagamos no dia, em Pix ou dinheiro.',
     },
     {
       kind: 'session',
@@ -1749,6 +1860,7 @@ export function createSeed(now: Date): Seed {
   return Seed.parse({
     players: [...squad, ...outsiders].map(toPlayer),
     venues,
+    venueChanges,
     groups,
     memberships,
     invites,

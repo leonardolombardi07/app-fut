@@ -16,8 +16,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
-import { type Scope } from './filters'
-import { Pending } from './pending'
+import { type Scope } from '../../../../-shared/ledger/filters'
+import { Pending } from '../../../../-shared/ledger/pending'
 
 /** A pelada, championship or rateio in the list, with what it cost. */
 export type ScopeChoice<Id> = {

@@ -1,4 +1,5 @@
 import {
+  fullName,
   displayName,
   otherPositionsOf,
   shownAge,
@@ -31,6 +32,8 @@ import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { Flag } from '../country'
 import { DetailsEditor } from '../details-editor'
+import { ContactCard } from '../hiring/contact-card'
+import { ContactEditor } from '../hiring/contact-editor'
 import { Section } from '../screen'
 import { shownScore } from '../skill/score-chip'
 import { MemberEditor } from './member-editor'
@@ -58,7 +61,7 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-/** Weak foot as five stars, read out as a number. */
+/** One to five stars (weak foot, talent), read out as a number. */
 function Stars({ count }: { count: number }) {
   return (
     <span className="flex items-center gap-0.5">
@@ -89,7 +92,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
       >
         {player.nickname === undefined ? null : (
           <Fact label={intl.formatMessage({ id: 'profile.fact.name' })}>
-            <span className="truncate">{player.name}</span>
+            <span className="truncate">{fullName(player)}</span>
           </Fact>
         )}
         <Fact label={intl.formatMessage({ id: 'profile.fact.position' })}>
@@ -129,6 +132,12 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
             {player.weakFoot === undefined ? unknownValue : <Stars count={player.weakFoot} />}
           </Fact>
         )}
+        <Fact label={intl.formatMessage({ id: 'person.skillMoves' })}>
+          {player.skillMoves === undefined ? unknownValue : <Stars count={player.skillMoves} />}
+        </Fact>
+        <Fact label={intl.formatMessage({ id: 'person.club' })}>
+          <span className="truncate">{player.club ?? unknownValue}</span>
+        </Fact>
         {/* A minor's body is nobody's business here: shown only for adults, as age is. */}
         {player.ageBand === 'teen' ? null : (
           <>
@@ -316,6 +325,7 @@ export function OverviewTab({
           <MemberEditor membership={membership} player={player} />
         ) : null}
         {membership && (isSelf || isAdmin) ? <DetailsEditor player={player} /> : null}
+        {isSelf ? <ContactEditor player={player} /> : <ContactCard player={player} />}
 
         {trust ? (
           <Section title={intl.formatMessage({ id: 'profile.trust.title' })}>

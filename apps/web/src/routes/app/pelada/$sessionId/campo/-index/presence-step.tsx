@@ -1,4 +1,11 @@
-import { displayName, initials, type Player, type PlayerId, type Roster } from '@repo/domain'
+import {
+  fullName,
+  displayName,
+  initials,
+  type Player,
+  type PlayerId,
+  type Roster,
+} from '@repo/domain'
 import { Check, X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
@@ -65,7 +72,7 @@ export function PresenceStep({
                   here ? 'border-text' : 'border-dashed border-border text-text-muted',
                 )}
               >
-                <Avatar initials={initials(player.name)} size="sm" />
+                <Avatar initials={initials(fullName(player))} size="sm" />
                 <span className="min-w-0 flex-1 truncate font-semibold">{displayName(player)}</span>
                 <span className="sr-only">{state}</span>
                 {here ? (

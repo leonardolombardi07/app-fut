@@ -278,3 +278,51 @@ export function setOverall(
   }
   return next
 }
+
+/** One attribute someone can ask about: a whole group, or one of its details. */
+export type AttributeRef =
+  | { kind: 'group'; group: AttributeGroup }
+  | { kind: 'detail'; group: AttributeGroup; name: AttributeName }
+
+/** What names the attribute in messages: the group's or the detail's own key. */
+export function attributeKey(ref: AttributeRef): AttributeGroup | AttributeName {
+  return ref.kind === 'group' ? ref.group : ref.name
+}
+
+/** Whether two references name the same attribute. */
+export function sameAttribute(a: AttributeRef, b: AttributeRef): boolean {
+  return a.group === b.group && attributeKey(a) === attributeKey(b)
+}
+
+/** The value of a group or of a detail, or `null` when nobody rated it. */
+export function attributeValue(attributes: Attributes, ref: AttributeRef): SkillScore | null {
+  return ref.kind === 'group'
+    ? groupValue(attributes, ref.group)
+    : detailValue(attributes, ref.group, ref.name)
+}
+
+/** One line of an attribute's ranking. */
+export type AttributePlace<Id> = { id: Id; value: SkillScore; place: number }
+
+/**
+ * Everyone rated for an attribute, best first. Equal scores share a place
+ * (1, 2, 2, 4). Whoever was not rated is left out: unknown is not zero.
+ */
+export function rankByAttribute<Id>(
+  entries: Iterable<{ id: Id; attributes: Attributes }>,
+  ref: AttributeRef,
+): AttributePlace<Id>[] {
+  const rated: { id: Id; value: SkillScore }[] = []
+  for (const entry of entries) {
+    const value = attributeValue(entry.attributes, ref)
+    if (value !== null) rated.push({ id: entry.id, value })
+  }
+  rated.sort((a, b) => b.value - a.value)
+  const places: AttributePlace<Id>[] = []
+  for (const [index, entry] of rated.entries()) {
+    const previous = places.at(-1)
+    const place = previous?.value === entry.value ? previous.place : index + 1
+    places.push({ ...entry, place })
+  }
+  return places
+}

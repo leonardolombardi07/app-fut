@@ -11,15 +11,22 @@ export function Menu({
   trigger,
   children,
   align = 'end',
+  openOnHover = false,
 }: {
   /** The control that opens it. It receives the trigger props. */
   trigger: ReactElement<Record<string, unknown>>
   children: ReactNode
   align?: 'start' | 'center' | 'end'
+  /**
+   * Also open when a mouse rests on the trigger, after a short delay so passing
+   * over it does not. Touch and keyboard still open it by tap or Enter. The
+   * menu then stands in for the trigger's tooltip, so turn that one off.
+   */
+  openOnHover?: boolean
 }) {
   return (
     <BaseMenu.Root>
-      <BaseMenu.Trigger render={trigger} />
+      <BaseMenu.Trigger render={trigger} openOnHover={openOnHover} delay={300} closeDelay={150} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner sideOffset={6} align={align} className="z-50">
           <BaseMenu.Popup className="max-h-96 min-w-48 overflow-y-auto rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none">

@@ -7,6 +7,8 @@ type IconButtonProps = Omit<ComponentProps<'button'>, 'aria-label' | 'children'>
   label: string
   children: ReactNode
   tone?: 'default' | 'onStage'
+  /** Off only when something else shows on hover, such as a menu that opens on hover. */
+  tooltip?: boolean
 }
 
 /** A button that shows only an icon. The label is required, never optional. */
@@ -14,12 +16,13 @@ export function IconButton({
   label,
   children,
   tone = 'default',
+  tooltip = true,
   className,
   type = 'button',
   ...props
 }: IconButtonProps) {
   return (
-    <Tooltip label={label}>
+    <Tooltip label={label} disabled={!tooltip}>
       <button
         type={type}
         aria-label={label}

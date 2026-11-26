@@ -54,15 +54,36 @@ export type CallRole = z.infer<typeof CallRole>
 /**
  * Someone on a call for players. `pending` is a player asking, which the
  * organizer answers; `invited` is the group asking, which the player answers.
+ * `withdrawn` is a request or a booking taken back, by either side: the spot
+ * opens again.
  */
 export const PlayerApplication = z.object({
   playerId: PlayerId,
-  status: z.enum(['pending', 'invited', 'accepted', 'declined']),
+  status: z.enum(['pending', 'invited', 'accepted', 'declined', 'withdrawn']),
   at: Instant,
   /** The organizer who asked, when the group asked first. */
   invitedBy: PlayerId.optional(),
+  /**
+   * A goalkeeper's price, when it differs from what the call pays: one
+   * counter-offer, fixed once sent. The organizer approves that number or
+   * declines; there is no haggling back and forth.
+   */
+  asks: Centavos.optional(),
 })
 export type PlayerApplication = z.infer<typeof PlayerApplication>
+
+/** What a call for a session pays someone on it: their own price, else the offer. */
+export function agreedPrice(
+  call: { pays?: Centavos | undefined },
+  application: { asks?: Centavos | undefined },
+): Centavos | undefined {
+  return application.asks ?? call.pays
+}
+
+/** Whether a call takes a price from whoever answers it: only a session's goalkeeper is hired. */
+export function takesPrice(call: { kind: string; role?: CallRole }): boolean {
+  return call.kind === 'session' && call.role === 'goalkeeper'
+}
 
 /** A captain entering a team of their own into a championship. */
 export const TeamApplication = z.object({

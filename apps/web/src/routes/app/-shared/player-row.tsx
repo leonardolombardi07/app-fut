@@ -1,4 +1,4 @@
-import { displayName, initials, type Player } from '@repo/domain'
+import { fullName, displayName, initials, type Player } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { Avatar } from '@/components/ui/avatar'
@@ -21,7 +21,7 @@ export function PlayerRow({ player, detail, trailing, leading, linked = true }: 
   return (
     <li className="flex min-h-14 items-center gap-3 py-2">
       {leading}
-      <Avatar initials={initials(player.name)} />
+      <Avatar initials={initials(fullName(player))} />
       <div className="min-w-0 flex-1">
         {linked ? (
           <Link

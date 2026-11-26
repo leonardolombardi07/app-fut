@@ -16,6 +16,7 @@ import {
   sameBoardTeam,
   teamChanges,
   type BoardTeam,
+  type Discipline,
   type GameFormat,
   type Kit,
   type MatchPlan,
@@ -51,6 +52,9 @@ export async function createChampionship(input: {
   playersPerTeam: TeamSize
   matchMinutes: number
   restMinutes: number
+  /** Absent: the server's default. Given when copied from another championship. */
+  discipline?: Discipline
+  timeZone?: string
   teams: { name: string; kit: Kit; colour?: TeamColour }[]
 }): Promise<CompetitionId | undefined> {
   const competitionId = CompetitionId.parse(newId())

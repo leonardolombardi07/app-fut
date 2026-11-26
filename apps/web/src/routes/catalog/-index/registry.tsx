@@ -8,6 +8,7 @@ import { Card, StageCard } from '@/components/ui/card'
 import { Chip, chipClass } from '@/components/ui/chip'
 import { ColourPicker } from '@/components/ui/colour-picker'
 import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
+import { Drawer } from '@/components/ui/drawer'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
@@ -323,6 +324,55 @@ function SidePanelDemo({
   )
 }
 
+function DrawerDemo({
+  size = 'base',
+  initiallyOpen = false,
+  footer = true,
+}: {
+  size?: 'base' | 'wide'
+  initiallyOpen?: boolean
+  footer?: boolean
+}) {
+  const [open, setOpen] = useState(initiallyOpen)
+  return (
+    <>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        Abrir gaveta
+      </Button>
+      <Drawer
+        open={open}
+        size={size}
+        onOpenChange={setOpen}
+        title="Adicionar jogador"
+        description="Entra como convidado e assume o perfil depois."
+        labels={{ close: 'Fechar' }}
+        {...(footer
+          ? {
+              footer: (
+                <Button
+                  fullWidth
+                  onClick={() => {
+                    setOpen(false)
+                  }}
+                >
+                  Adicionar
+                </Button>
+              ),
+            }
+          : {})}
+      >
+        <TextField label="Nome" />
+        <ComboboxDemo options={players} initial="Rafael Gomes" label="Copiar de" />
+      </Drawer>
+    </>
+  )
+}
+
 function SheetDemo({ size = 'base' }: { size?: 'base' | 'wide' }) {
   const [open, setOpen] = useState(false)
   return (
@@ -453,6 +503,20 @@ export const catalog: CatalogEntry[] = [
         render: () => <ComboboxDemo options={players} initial="Caio Mendes" label="Jogador" />,
       },
       {
+        name: 'options with details',
+        render: () => (
+          <ComboboxDemo
+            options={players.map((option, index) => ({
+              ...option,
+              detail: `MC · ${String(90 - index)}`,
+            }))}
+            initial={undefined}
+            label="Copiar atributos de"
+            placeholder="Busque alguém do grupo"
+          />
+        ),
+      },
+      {
         name: 'placeholder and hint',
         render: () => (
           <ComboboxDemo
@@ -502,6 +566,15 @@ export const catalog: CatalogEntry[] = [
       },
       { name: 'menu from a filter chip', render: () => <ComboboxMenuDemo /> },
       { name: 'menu of actions', render: () => <ComboboxActionsDemo /> },
+    ],
+  },
+  {
+    id: 'drawer',
+    title: 'Drawer',
+    states: [
+      { name: 'closed, with trigger', render: () => <DrawerDemo /> },
+      { name: 'closed, wide', render: () => <DrawerDemo size="wide" /> },
+      { name: 'closed, no footer', render: () => <DrawerDemo footer={false} /> },
     ],
   },
   {
@@ -651,6 +724,18 @@ export const catalog: CatalogEntry[] = [
         render: () => (
           <Popover title="Nível por grupo" trigger={<Button variant="secondary">Detalhes</Button>}>
             <p className="text-sm">Ataque 70, defesa 64.</p>
+          </Popover>
+        ),
+      },
+      {
+        name: 'opens on hover',
+        render: () => (
+          <Popover
+            title="Aceleração"
+            openOnHover
+            trigger={<Button variant="secondary">Passe o mouse</Button>}
+          >
+            <p className="text-sm">Rapidez para atingir a velocidade máxima.</p>
           </Popover>
         ),
       },

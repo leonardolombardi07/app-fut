@@ -1,10 +1,11 @@
-import { displayName, type Membership, type Player, type Rating } from '@repo/domain'
+import { fullName, displayName, type Membership, type Player, type Rating } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { useSplitView } from '@/components/ui/side-panel'
 import { TextField } from '@/components/ui/field'
 import {
   useGroup,
@@ -26,17 +27,14 @@ import {
 import { Screen, Section } from '../../../-shared/screen'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
-import { AddPersonSheet } from './-index/add-person-sheet'
-import { PlayerPanel, type PanelView } from './-index/player-panel'
+import { AddPersonSheet } from '../../../-shared/add-person-sheet'
+import { PlayerPanel, opened, type OpenPlayer } from '../-shared/player-panel'
 
 export const Route = createFileRoute('/app/grupo/$groupId/elenco/')({
   component: RosterScreen,
 })
 
 type Row = { membership: Membership; player: Player }
-
-/** The player shown beside the table, and what of them. */
-type Open = { playerId: Player['id']; view: PanelView }
 
 /**
  * The group's people, as the attribute table: search, filters, sorting and,
@@ -54,7 +52,8 @@ function RosterScreen() {
   const { can, standing } = useStanding(groupId, viewer.playerId)
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
-  const [open, setOpen] = useState<Open>()
+  const [open, setOpen] = useState<OpenPlayer>()
+  const split = useSplitView()
 
   /* Stable between renders, so the table rebuilds only when the people change. */
   const everyone = useMemo(
@@ -78,7 +77,18 @@ function RosterScreen() {
         <UserPlus aria-hidden="true" className="size-4" />
         <FormattedMessage id="roster.add.title" />
       </Button>
-      <AddPersonSheet groupId={groupId} open={adding} onOpenChange={setAdding} />
+      <AddPersonSheet
+        groupId={groupId}
+        open={adding}
+        onOpenChange={setAdding}
+        onAdded={(playerId) => {
+          /*
+           * Beside the table, show who was just added, where their details can be
+           * filled in. On a phone that would be a second sheet right after this one.
+           */
+          if (split) setOpen({ playerId, view: { kind: 'player' } })
+        }}
+      />
     </>
   ) : undefined
 
@@ -132,17 +142,6 @@ function RosterScreen() {
   )
 }
 
-/**
- * A row pressed while the panel compares puts that player on the other side,
- * so people can be held up against one after another without leaving the
- * table. Otherwise it opens the player.
- */
-function opened(current: Open | undefined, playerId: Player['id']): Open {
-  if (current?.view.kind !== 'compare') return { playerId, view: { kind: 'player' } }
-  if (playerId === current.playerId) return current
-  return { playerId: current.playerId, view: { kind: 'compare', other: playerId } }
-}
-
 /** Names by section, as the roster always showed someone from outside the group. */
 function OutsiderRoster({
   rows,
@@ -160,7 +159,7 @@ function OutsiderRoster({
     const needles = needlesOf(search)
     const grouped = new Map<RosterSection, Row[]>()
     for (const row of rows) {
-      const haystack = normalize(`${row.player.name} ${row.player.nickname ?? ''}`)
+      const haystack = normalize(`${fullName(row.player)} ${row.player.nickname ?? ''}`)
       if (!needles.every((needle) => haystack.includes(needle))) continue
       const key = sectionOf(row.membership)
       grouped.set(key, [...(grouped.get(key) ?? []), row])

@@ -1,4 +1,5 @@
 import {
+  fullName,
   displayName,
   groupsFor,
   initials,
@@ -61,7 +62,7 @@ function SimilarList({
                     <span className="w-5 text-center font-semibold text-text-muted tabular-nums">
                       {intl.formatNumber(index + 1)}
                     </span>
-                    <Avatar initials={initials(player.name)} />
+                    <Avatar initials={initials(fullName(player))} />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="truncate font-semibold">{displayName(player)}</span>
                       <span className="flex items-center gap-1.5">

@@ -1,5 +1,5 @@
-import { Dialog } from '@base-ui/react/dialog'
 import {
+  fullName,
   displayName,
   setDetail,
   setOverall,
@@ -21,6 +21,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { setAttributes } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
+import { TablePane } from '../../data-table/table-pane'
 import { sectionOf } from '../../roster-section'
 import { AttributeEditor } from '../attribute-editor'
 import { AttributeList } from '../attribute-list'
@@ -140,7 +141,7 @@ export function AttributeTable({
           attributes: row.membership?.attributes ?? unrated,
           rating: shownScore(ratings.get(row.player.id)),
           standing: row.membership ? sectionOf(row.membership) : 'outside',
-          haystack: normalize(`${row.player.name} ${row.player.nickname ?? ''}`),
+          haystack: normalize(`${fullName(row.player)} ${row.player.nickname ?? ''}`),
         }))
         .sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR')),
     [rows, ratings],
@@ -480,32 +481,14 @@ export function AttributeTable({
     </>
   )
 
-  /*
-   * Full screen is a dialog over the page, not the browser's full screen API:
-   * menus and sheets mount on the page body and would vanish behind an
-   * element in full screen, and iPhones do not offer it. Sheets render inside
-   * it, so they stack on top and Escape closes the top one first.
-   */
-  return fullscreen ? (
-    <Dialog.Root open onOpenChange={setFullscreen}>
-      <Dialog.Portal>
-        <Dialog.Popup
-          className="pt-safe pb-safe fixed inset-0 z-30 flex flex-col gap-3 bg-surface px-4 pt-4 text-text md:px-6"
-          data-testid="attribute-fullscreen-view"
-        >
-          <Dialog.Title className="sr-only">{caption}</Dialog.Title>
-          {body}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  ) : (
-    /*
-     * One pane as tall as the room below the screen header: the toolbar stays
-     * on top and the rows scroll under the column headers. A table that scrolls
-     * sideways is its own scroller, so its headers cannot stick to the page.
-     */
-    <div className="max-h-pane flex flex-col gap-3" data-testid="attribute-pane">
+  return (
+    <TablePane
+      fullscreen={fullscreen}
+      onFullscreenChange={setFullscreen}
+      caption={caption}
+      testId="attribute"
+    >
       {body}
-    </div>
+    </TablePane>
   )
 }

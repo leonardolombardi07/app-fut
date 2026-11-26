@@ -19,6 +19,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { ResizeHandle, widthStep } from '../../data-table/resize-handle'
 import { labelOf, type ColumnInfo, type Features, type TableRow } from './columns'
 import { type HideableColumnId } from './filters'
 
@@ -64,65 +65,6 @@ function filterableId(info: ColumnInfo): HideableColumnId | undefined {
  * all of that in words, for touch and for screen readers, and also filters,
  * hides, and opens a group into its details.
  */
-/** How far one key press or menu choice widens or narrows a column. */
-const widthStep = 24
-
-/**
- * The edge of a column, to drag wider or narrower. Dragging is a shortcut: the
- * arrow keys do the same once it has focus, Home puts the width back, and the
- * column menu offers both for touch.
- */
-function ResizeHandle<Value>({
-  header,
-  table,
-  label,
-}: Pick<HeaderContext<Features, TableRow, Value>, 'header' | 'table'> & { label: string }) {
-  const intl = useIntl()
-  const { column } = header
-  const handler = header.getResizeHandler()
-  const size = column.getSize()
-  return (
-    <div
-      role="separator"
-      aria-orientation="vertical"
-      aria-label={intl.formatMessage({ id: 'attribute.table.column.width' }, { column: label })}
-      aria-valuenow={size}
-      aria-valuemin={column.columnDef.minSize}
-      aria-valuemax={column.columnDef.maxSize}
-      tabIndex={0}
-      data-testid={`resize-${column.id}`}
-      onMouseDown={handler}
-      onTouchStart={handler}
-      onDoubleClick={() => {
-        column.resetSize()
-      }}
-      onKeyDown={(event) => {
-        const by =
-          event.key === 'ArrowRight' ? widthStep : event.key === 'ArrowLeft' ? -widthStep : 0
-        if (event.key === 'Home') {
-          event.preventDefault()
-          column.resetSize()
-          return
-        }
-        if (by === 0) return
-        event.preventDefault()
-        table.setColumnSizing((current) => ({ ...current, [column.id]: size + by }))
-      }}
-      className={cn(
-        'group/resize absolute inset-y-0 -right-2 z-1 flex w-4 cursor-col-resize touch-none justify-center select-none focus-visible:outline-none',
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'my-2 w-0.5 rounded-full transition-colors group-hover/resize:bg-text-muted group-focus-visible/resize:bg-action',
-          column.getIsResizing() ? 'bg-action' : 'bg-border',
-        )}
-      />
-    </div>
-  )
-}
-
 export function ColumnHeader<Value>({
   column,
   table,
@@ -316,7 +258,21 @@ export function ColumnHeader<Value>({
           )}
         </IconButton>
       )}
-      <ResizeHandle header={header} table={table} label={label} />
+      <ResizeHandle
+        label={label}
+        testId={`resize-${column.id}`}
+        size={column.getSize()}
+        minSize={column.columnDef.minSize}
+        maxSize={column.columnDef.maxSize}
+        resizing={column.getIsResizing()}
+        onDrag={header.getResizeHandler()}
+        onResizeBy={(by) => {
+          table.setColumnSizing((current) => ({ ...current, [column.id]: column.getSize() + by }))
+        }}
+        onReset={() => {
+          column.resetSize()
+        }}
+      />
     </span>
   )
 }

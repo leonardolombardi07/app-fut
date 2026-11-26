@@ -1,6 +1,15 @@
-import { displayName, summarize, type GroupId, type PlayerId } from '@repo/domain'
+import {
+  displayName,
+  ledgerAccess,
+  lineOf,
+  rosterOf,
+  type Group,
+  type GroupId,
+  type PlayerId,
+  type Session,
+} from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Share2, Timer, Wallet } from 'lucide-react'
+import { CalendarPlus, Share2, Timer, Trophy, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -9,46 +18,56 @@ import { EmptyState } from '@/components/ui/empty-state'
 import {
   now,
   useGroup,
+  useGroupCompetitions,
   useGroupInsights,
   useLedger,
+  useMemberships,
   usePlayers,
+  usePollsOfSessions,
+  useAttendancesOfSessions,
   useRoster,
   useSessions,
   useStanding,
   useVenues,
   type GroupInsights,
 } from '@/lib/data'
-import { useFormat } from '@/lib/format'
+import { AddPersonSheet } from '../-shared/add-person-sheet'
 import { PlayerRow } from '../-shared/player-row'
-import { ScoreChip, shownScore } from '../-shared/skill/score-chip'
+import { ScheduleSheet } from '../-shared/schedule-sheet'
 import { Screen, Section } from '../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../-shared/session-panel'
+import { ScoreChip, shownScore } from '../-shared/skill/score-chip'
+import { NewChampionshipSheet } from '../campeonatos/-shared/new-championship-sheet'
+import { Agenda } from './agenda'
+import { Championships } from './championships'
+import { Explore } from './explore'
 import { GroupSwitcher } from './group-switcher'
+import { KeeperCard } from './keeper-card'
+import { MyNumbers } from './my-numbers'
 import { RecapCard } from './recap-card'
-import { ScheduleSheet } from '../-shared/schedule-sheet'
+import { Todos, useTodos } from './todo'
 
 const threeHours = 3 * 60 * 60 * 1000
 
 const shortcutClass =
-  'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold'
+  'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
+/** The next pelada, with the answer right there: the first thing anyone comes to do. */
 function NextSession({
-  groupId,
-  sessionId,
+  session,
   viewerId,
   insights,
+  manages,
 }: {
-  insights: GroupInsights
-  groupId: GroupId
-  sessionId: ReturnType<typeof useSessions>[number]['id']
+  session: Session
   viewerId: PlayerId
+  insights: GroupInsights
+  manages: boolean
 }) {
-  const group = useGroup(groupId)
-  const sessions = useSessions(groupId)
-  const session = sessions.find((row) => row.id === sessionId)
-  const roster = useRoster(sessionId, session?.capacity ?? 0)
+  const group = useGroup(session.groupId)
+  const roster = useRoster(session.id, session.capacity)
   const venues = useVenues()
-  if (!group || !session) return null
+  if (!group) return null
   return (
     <Card className="flex flex-col gap-4" data-testid="next-session">
       <SessionSummary
@@ -63,9 +82,32 @@ function NextSession({
         viewerId={viewerId}
         insights={insights}
       />
+      {/* The organizer's day starts here: the board, and the link for the group chat. */}
+      {manages ? (
+        <div className="grid grid-cols-2 gap-2">
+          <Link
+            className={shortcutClass}
+            to="/app/pelada/$sessionId/campo"
+            params={{ sessionId: session.id }}
+            data-testid="shortcut-board"
+          >
+            <Timer aria-hidden="true" className="size-6" />
+            <FormattedMessage id="home.organizer.board" />
+          </Link>
+          <Link
+            className={shortcutClass}
+            to="/app/pelada/$sessionId"
+            params={{ sessionId: session.id }}
+            data-testid="shortcut-share"
+          >
+            <Share2 aria-hidden="true" className="size-6" />
+            <FormattedMessage id="home.organizer.share" />
+          </Link>
+        </div>
+      ) : null}
       <Link
         to="/app/pelada/$sessionId"
-        params={{ sessionId }}
+        params={{ sessionId: session.id }}
         data-testid="next-session-open"
         className={buttonClass({ variant: 'ghost', size: 'sm' })}
       >
@@ -75,17 +117,35 @@ function NextSession({
   )
 }
 
-/** The home of one group, for whoever is looking at it. */
+/**
+ * The home of one group, for whoever is looking at it. It answers two things
+ * in order: what needs me now (the next pelada and my answer, then a list of
+ * what is waiting on me, which is an organizer's desk and a player's short
+ * reminder), and what is going on (my numbers, my week across groups, the
+ * championships, the last recap, the ranking). It ends with every area of
+ * the group, each with a line on what is there, so nothing is hidden behind
+ * the navigation. Phones read it as one column in that order; wide screens
+ * put the person's own corner beside the main column.
+ */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
-  const intl = useIntl()
-  const format = useFormat()
   const group = useGroup(groupId)
+  if (!group) return null
+  return <Home group={group} viewerId={viewerId} />
+}
+
+function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
+  const intl = useIntl()
+  const groupId = group.id
   const sessions = useSessions(groupId)
   const players = usePlayers()
+  const memberships = useMemberships(groupId)
+  /* Computed once here and passed down. */
   const insights = useGroupInsights(groupId)
   const ledger = useLedger(groupId)
-  const { can } = useStanding(groupId, viewerId)
-  const [scheduling, setScheduling] = useState(false)
+  const competitions = useGroupCompetitions(groupId)
+  const { can, standing } = useStanding(groupId, viewerId)
+  const access = ledgerAccess(standing, group.ledger)
+  const [creating, setCreating] = useState<'session' | 'person' | 'championship'>()
 
   const { next, last, unrecorded } = useMemo(() => {
     const cutoff = new Date(new Date(now()).getTime() - threeHours).toISOString()
@@ -110,6 +170,15 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
     return { next: upcoming[0], last: finished[0], unrecorded: open[0] }
   }, [sessions])
 
+  const nextIds = useMemo(() => (next ? [next.id] : []), [next])
+  const nextAnswers = useAttendancesOfSessions(nextIds)
+  const nextRoster = useMemo(
+    () => (next ? rosterOf(next.capacity, nextAnswers) : undefined),
+    [next, nextAnswers],
+  )
+  const lastIds = useMemo(() => (last ? [last.id] : []), [last])
+  const lastPoll = usePollsOfSessions(lastIds).find((poll) => poll.kind === 'bestPlayer')
+
   const top = useMemo(
     () =>
       [...insights.ratings]
@@ -124,10 +193,39 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
   )
 
   const viewer = players.get(viewerId)
-  const myBalance = insights.balances.get(viewerId) ?? 0
-  const summary = useMemo(() => summarize(ledger), [ledger])
+  const manages = can('session.manage')
+  const isKeeper = viewer !== undefined && lineOf(viewer.position) === 'goalkeeper'
+  const pastChampionships = useMemo(
+    () => [...competitions].sort((a, b) => b.id.localeCompare(a.id)),
+    [competitions],
+  )
+  const todos = useTodos({
+    group,
+    viewerId,
+    can,
+    access,
+    next,
+    roster: nextRoster,
+    unrecorded,
+    memberships,
+    ledger,
+    insights,
+    lastPoll,
+    lastSession: last,
+    keeper: isKeeper,
+  })
 
-  if (!group) return null
+  const creates = [
+    ...(manages
+      ? [{ id: 'session' as const, icon: CalendarPlus, label: 'home.schedule' as const }]
+      : []),
+    ...(can('roster.edit')
+      ? [{ id: 'person' as const, icon: UserPlus, label: 'home.create.person' as const }]
+      : []),
+    ...(can('competition.manage')
+      ? [{ id: 'championship' as const, icon: Trophy, label: 'home.create.championship' as const }]
+      : []),
+  ]
 
   return (
     <Screen
@@ -138,196 +236,150 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
       )}
       actions={<GroupSwitcher viewerId={viewerId} currentId={groupId} />}
     >
-      {/* On a phone one column, where what is owed comes before the last recap. */}
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
-        <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6">
-          <Section title={intl.formatMessage({ id: 'home.next' })}>
-            {next ? (
-              <NextSession
-                groupId={groupId}
-                sessionId={next.id}
-                viewerId={viewerId}
-                insights={insights}
-              />
-            ) : (
-              <EmptyState
-                title={intl.formatMessage({ id: 'home.noSession.title' })}
-                description={intl.formatMessage({ id: 'home.noSession.description' })}
-                {...(can('session.manage')
-                  ? {
-                      action: (
-                        <Button
-                          data-testid="schedule-open"
-                          onClick={() => {
-                            setScheduling(true)
-                          }}
-                        >
-                          <FormattedMessage id="home.schedule" />
-                        </Button>
-                      ),
-                    }
-                  : {})}
-              />
-            )}
-          </Section>
+      <div className="@container flex flex-col gap-6">
+        {/* What an organizer starts most, one tap away; scrolls sideways on a phone. */}
+        {creates.length === 0 ? null : (
+          <div
+            className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
+            data-testid="home-create"
+          >
+            {creates.map((create) => {
+              const Icon = create.icon
+              return (
+                <Button
+                  key={create.id}
+                  variant="secondary"
+                  size="sm"
+                  className="shrink-0"
+                  data-testid={`home-create-${create.id}`}
+                  onClick={() => {
+                    setCreating(create.id)
+                  }}
+                >
+                  <Icon aria-hidden="true" className="size-4" />
+                  <FormattedMessage id={create.label} />
+                </Button>
+              )
+            })}
+          </div>
+        )}
 
-          {can('session.manage') && unrecorded ? (
-            <Card className="flex items-center justify-between gap-4" data-testid="unrecorded">
-              <div className="min-w-0">
-                <p className="font-semibold">
-                  <FormattedMessage id="home.unrecorded.title" />
-                </p>
-                <p className="text-sm text-text-muted">
-                  <FormattedMessage
-                    id="home.unrecorded.description"
-                    values={{ date: format.date(unrecorded.startsAt) }}
+        {/* On a phone one column in priority order; from desktop, the person's corner sits beside. */}
+        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
+          <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6">
+            <div className="order-1 lg:order-none">
+              <Section title={intl.formatMessage({ id: 'home.next' })}>
+                {next ? (
+                  <NextSession
+                    session={next}
+                    viewerId={viewerId}
+                    insights={insights}
+                    manages={manages}
                   />
-                </p>
-              </div>
-              <Link
-                to="/app/pelada/$sessionId/partidas"
-                params={{ sessionId: unrecorded.id }}
-                data-testid="unrecorded-open"
-                className={buttonClass({ variant: 'secondary', size: 'sm' })}
-              >
-                <FormattedMessage id="home.unrecorded.action" />
-              </Link>
-            </Card>
-          ) : null}
-
-          {can('session.manage') && next ? (
-            <Section title={intl.formatMessage({ id: 'home.organizer.title' })}>
-              <div className="grid grid-cols-3 gap-2">
-                <Link
-                  className={shortcutClass}
-                  to="/app/pelada/$sessionId/campo"
-                  params={{ sessionId: next.id }}
-                  data-testid="shortcut-board"
-                >
-                  <Timer aria-hidden="true" className="size-6" />
-                  <FormattedMessage id="home.organizer.board" />
-                </Link>
-                <Link
-                  className={shortcutClass}
-                  to="/app/pelada/$sessionId"
-                  params={{ sessionId: next.id }}
-                  data-testid="shortcut-share"
-                >
-                  <Share2 aria-hidden="true" className="size-6" />
-                  <FormattedMessage id="home.organizer.share" />
-                </Link>
-                <Link
-                  className={shortcutClass}
-                  to="/app/grupo/$groupId/caixa"
-                  params={{ groupId }}
-                  data-testid="shortcut-charge"
-                >
-                  <Wallet aria-hidden="true" className="size-6" />
-                  <FormattedMessage id="home.organizer.charge" />
-                </Link>
-              </div>
-            </Section>
-          ) : null}
-
-          {can('session.manage') && next ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              data-testid="schedule-another"
-              onClick={() => {
-                setScheduling(true)
-              }}
-            >
-              <FormattedMessage id="home.scheduleAnother" />
-            </Button>
-          ) : null}
-
-          {last ? (
-            <div className="order-1 px-1 py-2 lg:order-none">
-              <RecapCard session={last} players={players} />
+                ) : (
+                  <EmptyState
+                    title={intl.formatMessage({ id: 'home.noSession.title' })}
+                    description={intl.formatMessage({ id: 'home.noSession.description' })}
+                    {...(manages
+                      ? {
+                          action: (
+                            <Button
+                              data-testid="schedule-open"
+                              onClick={() => {
+                                setCreating('session')
+                              }}
+                            >
+                              <FormattedMessage id="home.schedule" />
+                            </Button>
+                          ),
+                        }
+                      : {})}
+                  />
+                )}
+              </Section>
             </div>
-          ) : null}
-        </div>
-        <div className="contents lg:flex lg:flex-col lg:gap-6">
-          {can('ledger.view') && summary.outstanding > 0 ? (
-            <Card className="flex items-center justify-between gap-4" data-testid="group-owed">
-              <div>
-                <p className="font-semibold">
-                  <FormattedMessage
-                    id="home.owed.title"
-                    values={{ amount: format.money(summary.outstanding) }}
-                  />
-                </p>
-                <p className="text-sm text-text-muted">
-                  <FormattedMessage
-                    id="home.owed.description"
-                    values={{ count: summary.debtors }}
-                  />
-                </p>
+            <div className="order-2 lg:order-none">
+              <Todos todos={todos} />
+            </div>
+            {/* A section that has nothing to say renders nothing, and so does its slot. */}
+            <div className="order-4 empty:hidden lg:order-none">
+              <Agenda viewerId={viewerId} currentGroupId={groupId} />
+            </div>
+            <div className="order-9 lg:order-none">
+              <Explore groupId={groupId} seesLedger={access.sees !== 'none'} keeper={isKeeper} />
+            </div>
+          </div>
+          <div className="contents lg:flex lg:flex-col lg:gap-6">
+            {isKeeper ? (
+              <div className="order-3 empty:hidden lg:order-none">
+                <KeeperCard playerId={viewerId} />
               </div>
-              <Link
-                to="/app/grupo/$groupId/caixa"
-                params={{ groupId }}
-                className={buttonClass({ variant: 'secondary', size: 'sm' })}
-              >
-                <FormattedMessage id="home.owed.action" />
-              </Link>
-            </Card>
-          ) : null}
-
-          {myBalance > 0 ? (
-            <Card className="flex items-center justify-between gap-4" data-testid="my-debt">
-              <div>
-                <p className="font-semibold">
-                  <FormattedMessage
-                    id="home.debt.title"
-                    values={{ amount: format.money(myBalance) }}
-                  />
-                </p>
-                <p className="text-sm text-text-muted">
-                  <FormattedMessage id="home.debt.description" />
-                </p>
+            ) : null}
+            <div className="order-3 lg:order-none">
+              <MyNumbers groupId={groupId} viewerId={viewerId} insights={insights} />
+            </div>
+            <div className="order-5 empty:hidden lg:order-none">
+              <Championships groupId={groupId} viewerId={viewerId} />
+            </div>
+            {last ? (
+              <div className="order-6 lg:order-none">
+                <RecapCard session={last} players={players} />
               </div>
-              <Link
-                to="/app/grupo/$groupId/caixa"
-                params={{ groupId }}
-                className={buttonClass({ variant: 'secondary', size: 'sm' })}
-              >
-                <FormattedMessage id="home.debt.action" />
-              </Link>
-            </Card>
-          ) : null}
-
-          <div className="order-2 lg:order-none">
-            <Section
-              title={intl.formatMessage({ id: 'home.ranking.title' })}
-              action={
-                <Link
-                  to="/app/grupo/$groupId/ranking"
-                  params={{ groupId }}
-                  className="text-sm font-semibold underline underline-offset-4"
+            ) : null}
+            {top.length === 0 ? null : (
+              <div className="order-7 lg:order-none">
+                <Section
+                  title={intl.formatMessage({ id: 'home.ranking.title' })}
+                  action={
+                    <Link
+                      to="/app/grupo/$groupId/ranking"
+                      params={{ groupId }}
+                      className="text-sm font-semibold underline underline-offset-4"
+                    >
+                      <FormattedMessage id="common.seeAll" />
+                    </Link>
+                  }
                 >
-                  <FormattedMessage id="common.seeAll" />
-                </Link>
-              }
-            >
-              <ol className="divide-y divide-border">
-                {top.map(({ player, rating }, index) => (
-                  <PlayerRow
-                    key={player.id}
-                    player={player}
-                    leading={
-                      <span className="w-5 text-center font-display text-xl">{index + 1}</span>
-                    }
-                    trailing={<ScoreChip value={shownScore(rating)} />}
-                  />
-                ))}
-              </ol>
-            </Section>
+                  <ol className="divide-y divide-border">
+                    {top.map(({ player, rating }, index) => (
+                      <PlayerRow
+                        key={player.id}
+                        player={player}
+                        leading={
+                          <span className="w-5 text-center font-display text-xl">{index + 1}</span>
+                        }
+                        trailing={<ScoreChip value={shownScore(rating)} />}
+                      />
+                    ))}
+                  </ol>
+                </Section>
+              </div>
+            )}
           </div>
         </div>
       </div>
-      <ScheduleSheet group={group} open={scheduling} onOpenChange={setScheduling} />
+      <ScheduleSheet
+        group={group}
+        open={creating === 'session'}
+        onOpenChange={(open) => {
+          setCreating(open ? 'session' : undefined)
+        }}
+      />
+      <AddPersonSheet
+        groupId={groupId}
+        open={creating === 'person'}
+        onOpenChange={(open) => {
+          setCreating(open ? 'person' : undefined)
+        }}
+      />
+      <NewChampionshipSheet
+        group={group}
+        past={pastChampionships}
+        open={creating === 'championship'}
+        onOpenChange={(open) => {
+          setCreating(open ? 'championship' : undefined)
+        }}
+      />
     </Screen>
   )
 }

@@ -9,6 +9,7 @@ import {
 import { ChevronDown } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { useFormat } from '@/lib/format'
+import { AttributeHelp } from './attribute-info'
 import { ScoreBar } from './score-bar'
 
 /** A player's attributes to read: the groups first, each opening into its details. */
@@ -26,8 +27,9 @@ export function AttributeList({
         <li key={group}>
           <details className="group">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 py-2">
-              <span className="flex-1 font-semibold">
+              <span className="flex flex-1 items-center gap-1.5 font-semibold">
                 <FormattedMessage id={`attribute.group.${group}`} />
+                <AttributeHelp attribute={{ kind: 'group', group }} />
               </span>
               <span className="font-display text-2xl">
                 {format.score(groupValue(attributes, group))}
@@ -43,8 +45,9 @@ export function AttributeList({
                 return (
                   <div key={detail.name} className="flex flex-col gap-1">
                     <div className="flex justify-between gap-3">
-                      <dt className="text-text-muted">
+                      <dt className="flex items-center gap-1.5 text-text-muted">
                         <FormattedMessage id={`attribute.${detail.name}`} />
+                        <AttributeHelp attribute={{ kind: 'detail', group, name: detail.name }} />
                       </dt>
                       <dd className="font-semibold tabular-nums">{format.score(score)}</dd>
                     </div>

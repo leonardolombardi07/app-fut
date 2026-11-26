@@ -190,10 +190,10 @@ export function Pane({
          * As tall as the main column's bar, with the close button at the pane's
          * outer edge: exactly where the opener appears once it is closed.
          */}
-        <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border px-2">
+        <div className="flex shrink-0 items-start gap-2 border-b border-border px-2 py-1.5">
           {side === 'left' ? close : null}
-          <h2 className="min-w-0 flex-1 truncate px-2 text-sm font-semibold tracking-wide text-text-muted uppercase">
-            {title}
+          <h2 className="flex min-h-11 min-w-0 flex-1 items-center px-2 text-sm font-semibold tracking-wide text-text-muted uppercase">
+            <span className="truncate">{title}</span>
           </h2>
           {side === 'right' ? close : null}
         </div>

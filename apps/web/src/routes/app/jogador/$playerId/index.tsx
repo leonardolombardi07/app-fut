@@ -1,11 +1,13 @@
-import { PlayerId, type GroupId, type Player } from '@repo/domain'
+import { PlayerId, attributeKey, type AttributeRef, type GroupId, type Player } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
 import { useGroup, useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
 import { CompareLink } from '../../-shared/compare-link'
 import { NotFound } from '../../-shared/not-found'
 import { PlayerView, ProfileTab } from '../../-shared/player-view/player-view'
+import { AttributePanel } from '../../-shared/skill/attribute-info'
 import { Screen } from '../../-shared/screen'
 
 /** The tab in the address, so a view can be linked and survives a reload. */
@@ -33,30 +35,48 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
   const viewer = useViewer()
   const group = useGroup(groupId)
   const viewerStanding = useStanding(groupId, viewer.playerId)
+  /* What is asked about an attribute opens beside the profile, which stays usable. */
+  const [attribute, setAttribute] = useState<AttributeRef>()
 
   return (
-    <Screen
-      group={group}
-      title={intl.formatMessage({ id: 'profile.title' })}
-      back={{ to: '/app/grupo/$groupId/elenco', params: { groupId } }}
-      actions={
-        viewerStanding.standing === 'outsider' ? undefined : (
-          <CompareLink groupId={groupId} playerId={player.id} />
-        )
-      }
-    >
-      <PlayerView
-        player={player}
-        groupId={groupId}
-        tab={aba ?? 'geral'}
-        onTabChange={(next) => {
-          void navigate({
-            search: { aba: next === 'geral' ? undefined : next },
-            replace: true,
-            resetScroll: false,
-          })
-        }}
-      />
-    </Screen>
+    <div className="lg:flex lg:items-start">
+      <div className="min-w-0 flex-1">
+        <Screen
+          group={group}
+          title={intl.formatMessage({ id: 'profile.title' })}
+          back={{ to: '/app/grupo/$groupId/elenco', params: { groupId } }}
+          actions={
+            viewerStanding.standing === 'outsider' ? undefined : (
+              <CompareLink groupId={groupId} playerId={player.id} />
+            )
+          }
+        >
+          <PlayerView
+            player={player}
+            groupId={groupId}
+            tab={aba ?? 'geral'}
+            onTabChange={(next) => {
+              void navigate({
+                search: { aba: next === 'geral' ? undefined : next },
+                replace: true,
+                resetScroll: false,
+              })
+            }}
+            onAttributeInfo={setAttribute}
+          />
+        </Screen>
+      </div>
+      {attribute === undefined ? null : (
+        <AttributePanel
+          key={attributeKey(attribute)}
+          groupId={groupId}
+          attribute={attribute}
+          highlight={player.id}
+          onClose={() => {
+            setAttribute(undefined)
+          }}
+        />
+      )}
+    </div>
   )
 }

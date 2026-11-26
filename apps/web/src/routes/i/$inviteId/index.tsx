@@ -146,6 +146,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   const [guestId, rememberGuest] = useGuestId(invite.id)
 
   const [name, setName] = useState('')
+  const [lastName, setLastName] = useState('')
   const [goalkeeper, setGoalkeeper] = useState(false)
   const [showError, setShowError] = useState(false)
   /* Phone step, only for invites that ask for it. Any 4 digits pass in the mock. */
@@ -157,7 +158,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   const guest = guestId === undefined ? undefined : players.get(guestId)
   const place = guestId === undefined ? undefined : placeOf(roster, guestId)
   const needsPhone = invite.requires !== 'nothing' && phoneStep !== 'verified'
-  const validName = name.trim().length >= 2
+  const validName = name.trim().length >= 1
 
   function join(answer: 'in' | 'out') {
     if (!validName) {
@@ -166,7 +167,8 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
     }
     void joinByInvite({
       inviteId: invite.id,
-      name,
+      firstName: name.trim(),
+      ...(lastName.trim() === '' ? {} : { lastName: lastName.trim() }),
       goalkeeper,
       answer,
       sessionId,
@@ -352,6 +354,18 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             {...(showError && !validName
               ? { error: intl.formatMessage({ id: 'invite.name.error' }) }
               : { hint: intl.formatMessage({ id: 'invite.name.hint' }) })}
+          />
+          <TextField
+            label={intl.formatMessage({ id: 'person.lastName' })}
+            hint={intl.formatMessage({ id: 'person.lastName.hint' })}
+            value={lastName}
+            maxLength={40}
+            onChange={(event) => {
+              setLastName(event.target.value)
+            }}
+            autoComplete="family-name"
+            enterKeyHint="done"
+            data-testid="invite-last-name"
           />
           <Switch
             label={intl.formatMessage({ id: 'invite.goalkeeper' })}

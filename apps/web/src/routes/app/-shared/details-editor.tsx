@@ -1,14 +1,18 @@
 import {
+  ClubName,
   CountryCode,
+  DisplayName,
   Foot,
   HeightCm,
   Line,
+  PersonName,
   Position,
   WeightKg,
   lineOf,
   otherPositionLimit,
   otherPositionsOf,
   type Player,
+  type SkillMoves,
   type WeakFoot,
 } from '@repo/domain'
 import { type z } from 'zod'
@@ -23,38 +27,74 @@ import { useCountryOptions } from './country'
 
 /** `none` is the state before anything was said; it is never offered as an option. */
 type FootChoice = Foot | 'none'
-const weakFootChoices = ['1', '2', '3', '4', '5'] as const
-type WeakFootChoice = (typeof weakFootChoices)[number] | 'none'
+const starChoices = ['1', '2', '3', '4', '5'] as const
+type StarChoice = (typeof starChoices)[number] | 'none'
+
+/** The facts about a player that are theirs, not a group's. */
+export type Details = Pick<
+  Player,
+  | 'position'
+  | 'ageBand'
+  | 'birthDate'
+  | 'country'
+  | 'foot'
+  | 'weakFoot'
+  | 'skillMoves'
+  | 'heightCm'
+  | 'weightKg'
+  | 'otherPositions'
+  | 'club'
+>
+
+/** One edit of the details: only the fields it names change, and `null` clears one. */
+export type DetailsChange = {
+  birthDate?: string | null
+  country?: CountryCode | null
+  foot?: Foot | null
+  weakFoot?: WeakFoot | null
+  skillMoves?: SkillMoves | null
+  heightCm?: number | null
+  weightKg?: number | null
+  otherPositions?: Position[] | null
+  club?: string | null
+}
 
 /**
- * A whole number typed into a box, saved on leaving it: empty clears it, and
- * what the schema refuses is not sent. The browser's own range check shows why.
+ * A value typed into a box, kept on leaving it: empty clears it, and what the
+ * schema refuses is not kept. The browser's own range check shows why.
  */
-function MeasureField({
+function LeaveField<Value extends string | number>({
   label,
+  hint,
   stored,
   schema,
+  type,
   min,
   max,
+  maxLength,
   testId,
   onSave,
 }: {
   label: string
-  stored: number | undefined
-  schema: z.ZodType<number>
-  min: number
-  max: number
+  hint?: string
+  stored: Value | undefined
+  schema: z.ZodType<Value>
+  type: 'number' | 'text'
+  min?: number
+  max?: number
+  maxLength?: number
   testId: string
-  onSave: (value: number | null) => void
+  onSave: (value: Value | null) => void
 }) {
   return (
     <TextField
       key={stored ?? 'none'}
-      type="number"
-      inputMode="numeric"
-      min={min}
-      max={max}
-      step={1}
+      type={type}
+      {...(type === 'number' ? { inputMode: 'numeric' as const, step: 1 } : {})}
+      {...(min === undefined ? {} : { min })}
+      {...(max === undefined ? {} : { max })}
+      {...(maxLength === undefined ? {} : { maxLength })}
+      {...(hint === undefined ? {} : { hint })}
       label={label}
       defaultValue={stored ?? ''}
       data-testid={testId}
@@ -64,136 +104,180 @@ function MeasureField({
           if (stored !== undefined) onSave(null)
           return
         }
-        const parsed = schema.safeParse(Number(raw))
+        const parsed = schema.safeParse(type === 'number' ? Number(raw) : raw)
         if (parsed.success && parsed.data !== stored) onSave(parsed.data)
       }}
     />
   )
 }
 
-/** The player's own facts, or the organizer's to fill in for a guest. All optional. */
-export function DetailsEditor({ player }: { player: Player }) {
+/** One to five stars as five buttons in a row; nothing chosen until one is. */
+function Stars({
+  label,
+  value,
+  testId,
+  onChange,
+}: {
+  label: string
+  value: number | undefined
+  testId: string
+  onChange: (stars: 1 | 2 | 3 | 4 | 5) => void
+}) {
+  const choice: StarChoice = starChoices.find((star) => star === String(value)) ?? 'none'
+  return (
+    <div className="flex flex-col gap-2" data-testid={testId}>
+      <p className="text-sm font-semibold">{label}</p>
+      <Segmented<StarChoice>
+        label={label}
+        value={choice}
+        onValueChange={(next) => {
+          const stars = ([1, 2, 3, 4, 5] as const).find((star) => String(star) === next)
+          if (stars !== undefined) onChange(stars)
+        }}
+        options={starChoices.map((star) => ({ value: star, label: star }))}
+      />
+    </div>
+  )
+}
+
+/**
+ * The details as fields, all optional. Controlled: it shows `details` and hands
+ * each edit to `onChange`. Boxes that are typed into hand theirs over on leaving.
+ */
+export function DetailsFields({
+  details,
+  onChange,
+  testId = 'details',
+}: {
+  details: Details
+  onChange: (change: DetailsChange) => void
+  testId?: string
+}) {
   const intl = useIntl()
   const countries = useCountryOptions()
-  const stored = player.birthDate ?? ''
-  const teen = player.ageBand === 'teen'
-  const others = new Set(otherPositionsOf(player))
+  const stored = details.birthDate ?? ''
+  const teen = details.ageBand === 'teen'
+  const others = new Set(otherPositionsOf(details))
   const full = others.size >= otherPositionLimit
   const footOptions = Foot.options.map((value) => ({
     value: value satisfies FootChoice,
     label: intl.formatMessage({ id: `foot.${value}` }),
   }))
-  const weakFootOptions = weakFootChoices.map((value) => ({
-    value: value satisfies WeakFootChoice,
-    label: value,
-  }))
-  const weakFoot: WeakFootChoice =
-    weakFootChoices.find((choice) => choice === String(player.weakFoot)) ?? 'none'
 
   return (
-    <Card className="flex flex-col gap-4" data-testid="details-editor">
-      <p className="font-semibold">
-        <FormattedMessage id="details.title" />
-      </p>
-      {/* A minor's date of birth is not asked for, nor shown to whoever organizes. */}
-      {teen ? null : (
-        <TextField
-          /* Saved on leaving it: each part of a date being typed is already a valid date. */
-          key={stored}
-          type="date"
-          label={intl.formatMessage({ id: 'details.birthDate' })}
-          defaultValue={stored}
-          max={now().slice(0, 10)}
-          data-testid="details-birth"
-          onBlur={(event) => {
-            const { value, validity } = event.target
-            if (value === stored || !validity.valid) return
-            void updatePlayerDetails({
-              playerId: player.id,
-              birthDate: value === '' ? null : value,
-            })
+    <div className="flex flex-col gap-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {/* A minor's date of birth is not asked for, nor shown to whoever organizes. */}
+        {teen ? null : (
+          <TextField
+            /* Kept on leaving it: each part of a date being typed is already a valid date. */
+            key={stored}
+            type="date"
+            label={intl.formatMessage({ id: 'details.birthDate' })}
+            defaultValue={stored}
+            max={now().slice(0, 10)}
+            data-testid={`${testId}-birth`}
+            onBlur={(event) => {
+              const { value, validity } = event.target
+              if (value === stored || !validity.valid) return
+              onChange({ birthDate: value === '' ? null : value })
+            }}
+          />
+        )}
+        <Combobox
+          label={intl.formatMessage({ id: 'details.country' })}
+          value={details.country ?? ''}
+          data-testid={`${testId}-country`}
+          options={[
+            { value: '', label: intl.formatMessage({ id: 'details.country.none' }) },
+            ...countries.map(({ code, name }) => ({ value: code, label: name })),
+          ]}
+          onValueChange={(next) => {
+            const code = CountryCode.safeParse(next)
+            onChange({ country: code.success ? code.data : null })
           }}
         />
-      )}
-      <Combobox
-        label={intl.formatMessage({ id: 'details.country' })}
-        value={player.country ?? ''}
-        data-testid="details-country"
-        options={[
-          { value: '', label: intl.formatMessage({ id: 'details.country.none' }) },
-          ...countries.map(({ code, name }) => ({ value: code, label: name })),
-        ]}
-        onValueChange={(next) => {
-          const code = CountryCode.safeParse(next)
-          void updatePlayerDetails({
-            playerId: player.id,
-            country: code.success ? code.data : null,
-          })
-        }}
-      />
+      </div>
 
-      <div className="flex flex-col gap-2" data-testid="details-foot">
+      <div className="flex flex-col gap-2" data-testid={`${testId}-foot`}>
         <p className="text-sm font-semibold">
           <FormattedMessage id="details.foot" />
         </p>
         <Segmented<FootChoice>
           label={intl.formatMessage({ id: 'details.foot' })}
-          value={player.foot ?? 'none'}
+          value={details.foot ?? 'none'}
           onValueChange={(value) => {
-            if (value === 'none') return
-            void updatePlayerDetails({ playerId: player.id, foot: value })
+            if (value !== 'none') onChange({ foot: value })
           }}
           options={footOptions}
         />
       </div>
-      {/* Someone who uses both feet has no weak one. */}
-      {player.foot === 'both' ? null : (
-        <div className="flex flex-col gap-2" data-testid="details-weak-foot">
-          <p className="text-sm font-semibold">
-            <FormattedMessage id="details.weakFoot" />
-          </p>
-          <Segmented<WeakFootChoice>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {/* Someone who uses both feet has no weak one. */}
+        {details.foot === 'both' ? null : (
+          <Stars
             label={intl.formatMessage({ id: 'details.weakFoot' })}
-            value={weakFoot}
-            onValueChange={(value) => {
-              if (value === 'none') return
-              const stars: WeakFoot = Number(value)
-              void updatePlayerDetails({ playerId: player.id, weakFoot: stars })
+            value={details.weakFoot}
+            testId={`${testId}-weak-foot`}
+            onChange={(weakFoot) => {
+              onChange({ weakFoot })
             }}
-            options={weakFootOptions}
           />
-        </div>
-      )}
+        )}
+        <Stars
+          label={intl.formatMessage({ id: 'person.skillMoves' })}
+          value={details.skillMoves}
+          testId={`${testId}-skill-moves`}
+          onChange={(skillMoves) => {
+            onChange({ skillMoves })
+          }}
+        />
+      </div>
 
       {/* Body measurements of a minor are not asked for either. */}
       {teen ? null : (
         <div className="grid grid-cols-2 gap-3">
-          <MeasureField
+          <LeaveField
+            type="number"
             label={intl.formatMessage({ id: 'details.height' })}
-            stored={player.heightCm}
+            stored={details.heightCm}
             schema={HeightCm}
             min={HeightCm.minValue ?? 0}
             max={HeightCm.maxValue ?? 0}
-            testId="details-height"
+            testId={`${testId}-height`}
             onSave={(heightCm) => {
-              void updatePlayerDetails({ playerId: player.id, heightCm })
+              onChange({ heightCm })
             }}
           />
-          <MeasureField
+          <LeaveField
+            type="number"
             label={intl.formatMessage({ id: 'details.weight' })}
-            stored={player.weightKg}
+            stored={details.weightKg}
             schema={WeightKg}
             min={WeightKg.minValue ?? 0}
             max={WeightKg.maxValue ?? 0}
-            testId="details-weight"
+            testId={`${testId}-weight`}
             onSave={(weightKg) => {
-              void updatePlayerDetails({ playerId: player.id, weightKg })
+              onChange({ weightKg })
             }}
           />
         </div>
       )}
 
-      <fieldset className="flex flex-col gap-2" data-testid="details-other-positions">
+      <LeaveField
+        type="text"
+        label={intl.formatMessage({ id: 'person.club' })}
+        hint={intl.formatMessage({ id: 'person.club.hint' })}
+        stored={details.club}
+        schema={ClubName}
+        maxLength={40}
+        testId={`${testId}-club`}
+        onSave={(club) => {
+          onChange({ club })
+        }}
+      />
+
+      <fieldset className="flex flex-col gap-2" data-testid={`${testId}-other-positions`}>
         <legend className="mb-2 text-sm font-semibold">
           <FormattedMessage id="details.otherPositions" />
         </legend>
@@ -211,7 +295,7 @@ export function DetailsEditor({ player }: { player: Player }) {
             </p>
             <div className="flex flex-wrap gap-2">
               {Position.options
-                .filter((position) => lineOf(position) === line && position !== player.position)
+                .filter((position) => lineOf(position) === line && position !== details.position)
                 .map((position) => {
                   const on = others.has(position)
                   return (
@@ -219,14 +303,14 @@ export function DetailsEditor({ player }: { player: Player }) {
                       key={position}
                       active={on}
                       disabled={!on && full}
-                      data-testid={`details-position-${position}`}
+                      data-testid={`${testId}-position-${position}`}
                       onClick={() => {
                         const next = Position.options.filter(
                           (candidate) =>
-                            candidate !== player.position &&
+                            candidate !== details.position &&
                             (candidate === position ? !on : others.has(candidate)),
                         )
-                        void updatePlayerDetails({ playerId: player.id, otherPositions: next })
+                        onChange({ otherPositions: next })
                       }}
                     >
                       <FormattedMessage id={`position.${position}`} />
@@ -237,7 +321,61 @@ export function DetailsEditor({ player }: { player: Player }) {
           </div>
         ))}
       </fieldset>
+    </div>
+  )
+}
 
+/** The player's own facts, or the organizer's to fill in for a guest. Saved as they are edited. */
+export function DetailsEditor({ player }: { player: Player }) {
+  const intl = useIntl()
+  return (
+    <Card className="flex flex-col gap-4" data-testid="details-editor">
+      <p className="font-semibold">
+        <FormattedMessage id="details.title" />
+      </p>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <LeaveField
+          type="text"
+          label={intl.formatMessage({ id: 'person.firstName' })}
+          stored={player.firstName}
+          schema={PersonName}
+          maxLength={40}
+          testId="details-first-name"
+          onSave={(firstName) => {
+            /* A first name is never cleared: leaving it empty keeps the one there. */
+            if (firstName !== null) void updatePlayerDetails({ playerId: player.id, firstName })
+          }}
+        />
+        <LeaveField
+          type="text"
+          label={intl.formatMessage({ id: 'person.lastName' })}
+          stored={player.lastName}
+          schema={PersonName}
+          maxLength={40}
+          testId="details-last-name"
+          onSave={(lastName) => {
+            void updatePlayerDetails({ playerId: player.id, lastName })
+          }}
+        />
+      </div>
+      <LeaveField
+        type="text"
+        label={intl.formatMessage({ id: 'person.displayName' })}
+        hint={intl.formatMessage({ id: 'person.displayName.hint' })}
+        stored={player.nickname}
+        schema={DisplayName}
+        maxLength={24}
+        testId="details-display-name"
+        onSave={(nickname) => {
+          void updatePlayerDetails({ playerId: player.id, nickname })
+        }}
+      />
+      <DetailsFields
+        details={player}
+        onChange={(change) => {
+          void updatePlayerDetails({ playerId: player.id, ...change })
+        }}
+      />
       <p className="text-sm text-text-muted">
         <FormattedMessage id="details.hint" />
       </p>

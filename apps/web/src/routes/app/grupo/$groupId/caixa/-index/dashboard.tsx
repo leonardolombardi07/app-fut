@@ -12,12 +12,12 @@ import { Card } from '@/components/ui/card'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
 import { Section } from '../../../../-shared/screen'
-import { MonthlyCharge, SummaryTiles, type MonthlyAction } from './balances'
-import { Feed } from './feed'
-import { type Scope } from './filters'
-import { categoryLabel, type FeedItem } from './model'
-import { type NameOf } from './parties'
-import { Pending } from './pending'
+import { MonthlyCharge, SummaryTiles, type MonthlyAction } from '../../../../-shared/ledger/balances'
+import { Feed } from '../../../../-shared/ledger/feed'
+import { type Scope } from '../../../../-shared/ledger/filters'
+import { categoryLabel, type FeedItem } from '../../../../-shared/ledger/model'
+import { type NameOf } from '../../../../-shared/ledger/parties'
+import { Pending } from '../../../../-shared/ledger/pending'
 
 /** A pelada or championship in the summary's list: what it cost and what is still missing. */
 export type ScopeRow = { scope: Scope; label: string; spent: number; pending: number | undefined }

@@ -1,4 +1,5 @@
 import {
+  fullName,
   type Competition,
   type CompetitionId,
   type GameFormat,
@@ -6,11 +7,11 @@ import {
   type SeriesId,
   type VenueId,
 } from '@repo/domain'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button, buttonClass } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   useGroup,
@@ -22,6 +23,7 @@ import {
   useViewer,
 } from '@/lib/data'
 import { normalize } from '@/lib/search'
+import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { NotFound } from '../../../-shared/not-found'
 import { Screen, Section } from '../../../-shared/screen'
 import { CompetitionCard } from './-index/competition-card'
@@ -70,6 +72,15 @@ function Competitions({ groupId }: { groupId: GroupId }) {
   const competitions = useGroupCompetitions(groupId)
   const seriesList = useGroupSeries(groupId)
   const facts = useCompetitionFacts(competitions)
+  const [creating, setCreating] = useState(false)
+  /* What a new championship can start from: the latest first, by their first game. */
+  const newestFirst = useMemo(
+    () =>
+      [...competitions].sort((a, b) =>
+        (facts.get(b.id)?.span?.from ?? '').localeCompare(facts.get(a.id)?.span?.from ?? ''),
+      ),
+    [competitions, facts],
+  )
   const players = usePlayers()
   const venues = useVenues()
   const search = Route.useSearch()
@@ -106,7 +117,7 @@ function Competitions({ groupId }: { groupId: GroupId }) {
     for (const competition of competitions) {
       const people = [...(facts.get(competition.id)?.players ?? [])].flatMap((playerId) => {
         const player = players.get(playerId)
-        return player ? [player.name, player.nickname ?? ''] : []
+        return player ? [fullName(player), player.nickname ?? ''] : []
       })
       texts.set(
         competition.id,
@@ -165,14 +176,26 @@ function Competitions({ groupId }: { groupId: GroupId }) {
       title={intl.formatMessage({ id: 'competitions.title' })}
       actions={
         can('competition.manage') ? (
-          <Link
-            to="/app/campeonatos/novo"
-            data-testid="competition-new"
-            className={buttonClass({ size: 'sm' })}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            <FormattedMessage id="competitions.new" />
-          </Link>
+          <>
+            <Button
+              size="sm"
+              data-testid="competition-new"
+              onClick={() => {
+                setCreating(true)
+              }}
+            >
+              <Plus aria-hidden="true" className="size-4" />
+              <FormattedMessage id="competitions.new" />
+            </Button>
+            {group ? (
+              <NewChampionshipSheet
+                group={group}
+                past={newestFirst}
+                open={creating}
+                onOpenChange={setCreating}
+              />
+            ) : null}
+          </>
         ) : null
       }
     >

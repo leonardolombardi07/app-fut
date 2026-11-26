@@ -185,6 +185,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Outbox, background jobs and notification delivery.** Reminders are a button that changes its label.
 - **Real-time signals.** A `BroadcastChannel` stands in for the vendor: it reaches tabs and windows of one browser, not other devices, and has no reconnect, missed-message or access-token handling. The real adapter must read everything again when it reconnects.
 - **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
+- **Read scoping of contact.** A player's WhatsApp, phone and Instagram each carry their own audience (`nobody`, `groups`, `network`), but every client receives every player's contact and `visibleContact` is applied by the screen. The API must return a channel only to whom it reaches: "groups" means people in a group of the player's, and the people of a group the player is booked to play for (and the reverse), as `contactRelation` defines, counting only bookings at sessions still scheduled or live; the network card carries only `network` channels. A minor's contact is never stored (`setContact` refuses it) and never returned. A contact phone is what the player typed: it is not the verified phone of the account.
 
 Real in the mock, and covered by the contract tests: input validation, command authorization through `can()`, the entry policy with logged overrides, idempotency on the command id, and the append-only rules of the match log and the ledger.
 
@@ -373,14 +374,17 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Line` | The broad line of a position (goalkeeper, defender, midfielder, forward); derived with `lineOf`, never stored. Ratings, the balancer and lineups read it |
 | `Playstyle` | What the organizers say a player is known for in a group, at most three (habilidades); feeds nothing |
 | `Tie` | An organizer's "play together" or "keep apart" about two players (afinidade) |
-| `Court` | One court of a venue, with its usual team size |
+| `Court` | One court of a venue (a campo in the UI), with its format, usual team size, surface and roof |
 | `Team` | Persistent team, referenced when it adds meaning (championships) |
 | `EntryPolicy` | Composable trust requirements for a context |
 | `Invite` | A limited-use, expiring link carrying its own requirements |
 | `OpenCall` | A vaga: a group asks the network for a player for a session or a championship team, or for teams for a championship |
 | `PlayerAvailability` | "Livre para jogar": a player says when and where they can play; the only way an organizer outside their groups can invite them |
 | `NetworkCard` | What someone outside a player's groups may know of them; never a group's own numbers |
-| `Venue` | A place with courts |
+| `Venue` | A place with courts (a local in the UI), shared by every group that plays there |
+| `UsualSlot` | One of a group's usual days: weekday, time, venue and maybe a court (dia de jogo). The first is the main one |
+| `VenueChange` | One line of a venue's edit log: who changed which part, and when |
+| `Club` | The business that runs a venue, once it claims the venue's page (not built) |
 
 ## 14. Hosting and operations
 
@@ -498,9 +502,21 @@ Team size: court, else group. It is copied into the session when scheduled and e
 - **The rating** blends attributes, peers (1 to 5 stars, 3 being 70) and results. Results move a player around their attributes, up to 15 points each way before weighting, and winning half the games moves nothing.
 - **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together. The balancer treats "apart" as a constraint and closeness as a preference whose weight the organizer picks.
 
+### Who a player is (2026-11-26)
+
+- **A first name, an optional last name and an optional display name** (`nickname`, what the group calls them). Nothing stores a joined name: `fullName` joins first and last, `displayName` is the display name else the full name. A guest added by first name alone is complete.
+- The player's own facts, all optional: birth date, nationality, preferred foot, weak foot (1 to 5), **talent** (`skillMoves`, 1 to 5), height, weight, other positions and **club** (where they play outside the group, free text). Organizers of a group they are in may fill them in for a guest (`updatePlayerDetails`).
+- `addPlayers` takes all of it, attributes included, so adding someone with what is known of them is one write and one step of undo. Attributes there need `ratings.edit` as well as `roster.edit`.
+
+Rejected: one `name` field split on spaces (wrong for compound first names); a club as a link to a team in the app (most clubs are not in it).
+
 ### Cost
 
 Group insights read finished matches and finished sessions only, so a goal or a presence tap on the board does not recompute the group's history.
+
+### Statistics read peladas and championships (2026-11-26)
+
+`groupStats` counts a group's championship games beside its peladas. Its day is an **occasion**: one pelada, or one calendar day of one championship's games in the championship's time zone; records and days point at an occasion, never at a session alone. Only games whose goals count are read (no W.O., award or replayed game). What is pelada-only by nature stays so: tallies, presence, polls and "winner stays on". The caller picks what to read (`sessions`, `competitions`), so the group's screen (with a scope: peladas, championships or both), one pelada's page and one championship's page are the same projection, and their numbers agree. Group insights (ratings, reliability, bonds) still read peladas only.
 
 ## 19. Live editing: realtime, undo and redo
 
@@ -530,14 +546,16 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
 | Attributes, playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
-| Session and group settings (name, icon and colour included), entry policy, caixa rules | Creating a group, session or championship: no delete exists |
+| Session and group settings (name, icon and colour included), entry policy, caixa rules, usual days | Creating a group, session or championship: no delete exists |
 | Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, peer rating | Ending a championship match: the bracket moves on |
+| A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |
 | Championship games: add, move, postpone, re-pair, discard, restore, W.O., an auto-scheduled round | Changing a championship's format: confirmed with a preview, and the server generates games from it |
 | Championship settings: timing, time zone, discipline, registration, availability, referees (compare-and-set) | Abandoned games and their decisions: the teams act on them; a different decision is a new event |
 | Referees on games, one at a time or shared out on the agenda | Suspension and late-entry rulings: public, reversed by a void ruling |
 | | Marking notices read: it changes nothing shared |
+| Venue details, hours, amenities, contact and courts (each undo is one more line in the venue's log) | Creating a venue: another group may already have picked it, and there is no deleting one |
 | | Divisions: making a series and starting a season (the server creates championships and games) |
 
 Rejected: last write wins for teams (silent loss); CRDTs (heavy for a handful of organizers, and teams have rules such as one bib each); snapshot-based undo (erases other people's work); a history on the server.
@@ -575,4 +593,58 @@ A group's `ledger` settings, edited live with undo (they move no money):
 - `visibility`: `own`, `spending` (default: own entries plus what the pot spent) or `everything` (balances too).
 - Organizers always manage and see everything. Guests see their own position only.
 
+### One caixa, read in many places (2026-11-26)
+
+A pelada's, a championship's and a player's pages show the caixa narrowed to them, with the same entries, projections and sheets as the group's caixa and the same visibility rules: a player's money shows to them, to organizers, and to everyone only where `visibility` is `everything`. A player's view is their position in the whole caixa and the pairwise debts that involve them. Nothing is stored per view.
+
 Rejected: multiple payers per expense (two expenses do the same, and the form stays simple); editing rows in place; a stored balance; a server-side "simplified" debt graph.
+
+## 21. The group page and shared venues
+
+Decided 2026-11-26.
+
+### One place for the group itself
+
+- The group has its own page at `/app/grupo/$groupId`, on the rail as "Grupo" and under Mais on phones, for **everyone in the group**. Its tabs are in the address (`?aba=`): `geral` (when and where, how it plays and what it costs, who organizes, what it takes to join), `locais` (usual days and the venues they are at) and `ajustes` (identity, entry policy, team size, caixa rules, invites, overrides).
+- The settings tab shows only to someone allowed at least one of `group.edit`, `policy.edit`, `session.manage`, `ledger.edit`, and each block inside is gated by its own permission. The nav item is never gated: the tabs are. This replaces the old Ajustes screen and the Admin placeholder.
+
+### Usual days
+
+- `Group.slots` replaces `venueId`, `weekday` and `startTime`: a non-empty list typed as a tuple, so "a group with no usual day" cannot be represented. The first is the **main** one. A group that plays Thursday nights and some Saturday mornings, or at two venues, has two.
+- Scheduling a session starts from the usual day that comes round first, at its court if it names one, else the court last played on at its venue. A new championship starts at the main day's venue.
+- Commands: `setGroupSlot` (add or change in place), `removeGroupSlot` (refused for the last), `setMainSlot`, all `group.edit`, all undoable. `setGroupDefaults` keeps only the team size.
+
+### Venues are shared, so edits are accountable
+
+- **Words** (2026-11-26): a venue is a *local* in the UI and a court is a *campo*; the address stays `/app/campo/...`.
+- A venue has courts (format, team size, surface, roof), an address, a Google Maps place id when picked from Maps, a time zone, opening hours (one span per weekday; an empty list is "not known", never "closed"), amenities, contact and a **claim**: `unclaimed`, or `claimed` by a club.
+- **Who edits** (`mayEditVenue`, used by the UI and the API): nobody but its club once claimed; until then an admin of any group that has a usual day there. Anyone signed in may create a venue that is not in the app (`createVenue`, with its first court).
+- **Every edit appends a `VenueChange`** with who and what (`created`, `details`, `hours`, `amenities`, `contact`, `court`, `courtRemoved`), shown on the venue page. That log is the price of letting several groups keep one page.
+- `removeCourt` is refused for the last court and for a court a session, a usual day or a championship game points at.
+- The venue page never shows a group's members or money: groups and their days, plus upcoming sessions of the viewer's own groups and running championships there.
+
+Not built, and the model leaves room for it: claiming a venue and the `Club` itself, a club editing alone, a venue's free slots and booking, picking a venue from Google Maps (`placeId` is stored but nothing fills it yet), venue search by distance (PostGIS), and times shown in the venue's time zone (sessions still use the browser clock).
+
+Rejected: a group-owned copy of each venue (the B2B side needs one page per place); open editing by anyone (vandalism with no stake); a field-by-field revision history (the log says who and what; values are not kept).
+
+## 22. Hiring a goalkeeper and public contact
+
+Decided 2026-11-26.
+
+### The offer is a call
+
+- A goalkeeper offer is an `OpenCall` of kind `session` with role `goalkeeper` and an optional `pays`. Nothing new was modelled: a keeper accepting is an application (`pending`), the organizer approving is `decideApplication`, the group asking first is an invitation (`invited`).
+- **One counter-offer, fixed once sent.** A keeper may accept at the offer or name their own price (`PlayerApplication.asks`), when applying or when answering an invitation. A counter-offer never books anything: the move goes back to the organizer, who approves that number or declines. There is no haggling back and forth; they talk on WhatsApp if they want to. `agreedPrice` is `asks ?? pays`. Only a session's goalkeeper call takes a price (`takesPrice`); the server refuses one anywhere else.
+- **A booked place is outside the waiting line.** Approving writes the attendance with `booked: callId`. `rosterOf` confirms booked places on top of the capacity: a hired keeper never waits and never pushes a member out. The organizer's yes is the override, as before.
+- **Taking it back.** `withdrawApplication`: a player takes back their request, an organizer an invitation, and either side cancels a booking while the session is still scheduled. The application becomes `withdrawn`, a filled call opens again and the booked attendance becomes an "out". A booked member answering "out" does the same. Someone who withdrew may apply again; a declined answer stands.
+- **The organizer approves the price they saw.** `decideApplication` carries the price on screen for a call that pays, and the server refuses it if the person now asks something else (they withdrew and asked again).
+- **Money stays a separate, confirmed act.** Approving moves no money: the keeper may not show, and the caixa needs `ledger.edit`, not `call.manage`. On the pelada's goalkeeper page the organizer records the pay with one tap: an expense of category `goalkeeper` for the session, paid and shared by the pot, as the caixa's goalkeeper shortcut does. The keeper is not a party of the group's caixa, so they are named in the title. The page shows what the caixa already holds for goalkeepers that day, and a keeper it already covers shows as paid instead of offering the button again. The keeper sees only the agreed amount, never the group's ledger.
+- The network card gains `booked` (days played in a booked place: how often groups hired them) and `contact` (only `network` channels). The keeper sees the group's record as the network may know it: days played in the app and keepers hired before, never who plays.
+
+### Contact
+
+- `Player.contact` holds WhatsApp, phone and Instagram, each with its own audience: `nobody`, `groups` ("who plays with me": shared groups, and, while a booked session is still ahead or being played, the people of that group, both ways) or `network`. Values are stored normalized (phone digits with the country code, the Instagram handle in lowercase); links are built by `contactHref` (`wa.me/<digits>`, `tel:+<digits>`, `instagram.com/<handle>`).
+- Only the player sets it (`setContact`, one channel at a time, the actor's own profile): organizers never do, unlike other player details. Refused for a minor, and `visibleContact` returns nothing for a minor whatever is stored.
+- Read scoping is the screen's in the mock (section 10).
+
+Not built: a keeper's payout inside the app, ratings of a hired keeper by the group, notifications when an offer is answered, a keeper's own default price, and a payee outside the group named as a party on the expense.

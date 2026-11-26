@@ -1,4 +1,5 @@
 import {
+  fullName,
   detailValue,
   displayName,
   fieldGroups,
@@ -87,7 +88,7 @@ export function PlayerCard({
           )}
         </div>
         <div className="ml-auto">
-          <Avatar initials={initials(player.name)} size="lg" />
+          <Avatar initials={initials(fullName(player))} size="lg" />
         </div>
       </div>
       <figcaption className="mt-3 truncate border-b border-on-award/30 pb-1 text-center font-display text-xl uppercase">

@@ -42,7 +42,7 @@ export type Counts = {
   billing: ReadonlyMap<Billing, number>
 }
 
-function Choices<Value extends string>({
+export function Choices<Value extends string>({
   title,
   values,
   chosen,

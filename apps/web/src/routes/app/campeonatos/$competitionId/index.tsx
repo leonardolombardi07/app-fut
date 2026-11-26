@@ -1,4 +1,4 @@
-import { abandonmentOf, noticesFor, planOf, teamRoster } from '@repo/domain'
+import { fullName, abandonmentOf, noticesFor, planOf, teamRoster } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AlertTriangle, ChevronRight, Trophy } from 'lucide-react'
@@ -208,7 +208,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
           <Section title={intl.formatMessage({ id: 'championship.topScorer' })}>
             <StageCard>
               <p className="font-display text-3xl uppercase">
-                {players.get(topScorer.playerId)?.name}
+                {fullName(players.get(topScorer.playerId))}
               </p>
               <p className="text-on-stage-muted">
                 <FormattedMessage

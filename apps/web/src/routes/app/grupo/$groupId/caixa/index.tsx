@@ -1,4 +1,5 @@
 import {
+  fullName,
   balances as balancesOf,
   calendarDay,
   chargedPeriods,
@@ -49,10 +50,10 @@ import {
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { Screen, Section } from '../../../-shared/screen'
-import { Balances, type MonthlyAction, type Preset } from './-index/balances'
+import { Balances, type MonthlyAction, type Preset } from '../../../-shared/ledger/balances'
 import { Dashboard, recentShown, type ScopeRow } from './-index/dashboard'
-import { useDescribe, useMonthName } from './-index/describe'
-import { EntrySheet } from './-index/entry-sheet'
+import { useDescribe, useMonthName } from '../../../-shared/ledger/describe'
+import { EntrySheet } from '../../../-shared/ledger/entry-sheet'
 import {
   ExpenseSheet,
   draftOf,
@@ -60,8 +61,8 @@ import {
   type ExpenseDraft,
   type PoolChoice,
   type SessionChoice,
-} from './-index/expense-sheet'
-import { Feed } from './-index/feed'
+} from '../../../-shared/ledger/expense-sheet'
+import { Feed } from '../../../-shared/ledger/feed'
 import { FilterBar } from './-index/filter-bar'
 import {
   LedgerSearch,
@@ -71,13 +72,13 @@ import {
   searchOf,
   type Filters,
   type Scope,
-} from './-index/filters'
-import { Mine } from './-index/mine'
-import { feedOf, moneyText, type FeedItem } from './-index/model'
+} from '../../../-shared/ledger/filters'
+import { Mine } from '../../../-shared/ledger/mine'
+import { feedOf, moneyText, type FeedItem } from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
-import { Pending } from './-index/pending'
-import { usePartyNames } from './-index/parties'
-import { PaymentSheet, type PaymentTarget } from './-index/payment-sheet'
+import { Pending } from '../../../-shared/ledger/pending'
+import { usePartyNames } from '../../../-shared/ledger/parties'
+import { PaymentSheet, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
 import { PoolSheet } from './-index/pool-sheet'
 import { ViewsPanel, type ScopeChoice } from './-index/views-panel'
 
@@ -313,7 +314,7 @@ function LedgerScreen() {
         .sort((a, b) => {
           if (a === viewer) return -1
           if (b === viewer) return 1
-          return (players.get(a)?.name ?? '').localeCompare(players.get(b)?.name ?? '')
+          return (fullName(players.get(a)) ?? '').localeCompare(fullName(players.get(b)) ?? '')
         }),
     [memberships, players, viewer],
   )
@@ -633,41 +634,41 @@ function LedgerScreen() {
   const scopeDetails = (
     <>
       {home ? null : (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage
+            id="ledger.scope.summary"
+            values={{ count: inView.length, spent: format.money(spent) }}
+          />
+          {viewPending === undefined ? null : (
+            <>
+              {dot}
+              <Pending amount={viewPending} />
+            </>
+          )}
+        </p>
+      )}
+      {currentPool ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="pool-members">
           <p className="text-sm text-text-muted">
-            <FormattedMessage
-              id="ledger.scope.summary"
-              values={{ count: inView.length, spent: format.money(spent) }}
-            />
-            {viewPending === undefined ? null : (
-              <>
-                {dot}
-                <Pending amount={viewPending} />
-              </>
+            {intl.formatList(
+              currentPool.members.map((id) => nameOf(id)),
+              { type: 'conjunction' },
             )}
           </p>
-        )}
-        {currentPool ? (
-          <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="pool-members">
-            <p className="text-sm text-text-muted">
-              {intl.formatList(
-                currentPool.members.map((id) => nameOf(id)),
-                { type: 'conjunction' },
-              )}
-            </p>
-            {mayEditPool(access, viewer, currentPool) ? (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setPoolForm(currentPool)
-                }}
-                data-testid="pool-edit"
-              >
-                <FormattedMessage id="ledger.pool.edit" />
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+          {mayEditPool(access, viewer, currentPool) ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setPoolForm(currentPool)
+              }}
+              data-testid="pool-edit"
+            >
+              <FormattedMessage id="ledger.pool.edit" />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </>
   )
 
@@ -690,7 +691,7 @@ function LedgerScreen() {
    * so toggling a pane never moves the control under the pointer.
    */
   const bar = (
-    <div className="flex min-h-14 shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b border-border px-2 py-1.5">
+    <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b border-border px-2 py-1.5">
       {leftOpener}
       <h2
         className="flex min-h-11 min-w-0 flex-1 items-center px-2 text-lg font-semibold"

@@ -1,4 +1,4 @@
-import { displayName, initials } from '@repo/domain'
+import { fullName, displayName, initials } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -13,6 +13,7 @@ import { claimProfile, useHomeGroupId, usePlayer, useViewer, verifyIdentity } fr
 import { setAppTheme, useAppTheme } from '@/lib/theme'
 import { CompareLink } from '../-shared/compare-link'
 import { DetailsEditor } from '../-shared/details-editor'
+import { ContactEditor } from '../-shared/hiring/contact-editor'
 import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
 
@@ -47,7 +48,7 @@ function MeScreen() {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-10">
         <div className="flex min-w-0 flex-col gap-4">
           <header className="flex items-center gap-4">
-            <Avatar initials={initials(player.name)} size="lg" />
+            <Avatar initials={initials(fullName(player))} size="lg" />
             <div className="min-w-0">
               <h2 className="truncate text-2xl font-semibold">{displayName(player)}</h2>
               <p className="text-text-muted">
@@ -111,6 +112,7 @@ function MeScreen() {
           </Section>
 
           <DetailsEditor player={player} />
+          <ContactEditor player={player} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <Section title={intl.formatMessage({ id: 'me.notifications.title' })}>

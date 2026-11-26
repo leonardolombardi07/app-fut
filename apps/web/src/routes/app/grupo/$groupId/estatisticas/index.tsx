@@ -1,33 +1,54 @@
-import { PlayerId, suggestedMinGames, type GroupId } from '@repo/domain'
+import {
+  PlayerId,
+  capPlayers,
+  gamesRange,
+  statsScopes,
+  type GamesFilter,
+  type GroupId,
+  type StatsScope,
+} from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { CalendarRange } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Stepper } from '@/components/ui/stepper'
+import { Segmented } from '@/components/ui/segmented'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { now, useGroup, useGroupInsights, usePlayers, useViewer } from '@/lib/data'
+import { now, useGroup, useGroupInsights, useMemberships, usePlayers, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
-import { BestTeam } from './-index/best-team'
-import { Duel } from './-index/duel'
-import { Historic } from './-index/historic'
-import { type CardOrigin } from './-index/highlight-card'
-import { Highlights } from './-index/highlights'
-import { Leaderboards } from './-index/leaderboards'
-import { metricIds, type MetricId } from './-index/metrics'
-import { Overview } from './-index/overview'
-import { PeriodParam, paramOf, periodOf, rangeOf, samePeriod, type Period } from './-index/period'
-import { PeriodSheet } from './-index/period-sheet'
-import { Personal } from './-index/personal'
-import { RankingPanel, type OpenRanking } from './-index/ranking-panel'
-import { StatsTable } from './-index/stats-table'
-import { useBoards, useMetricBoard } from './-index/use-boards'
-import { useStats } from './-index/use-stats'
+import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../-shared/player-panel'
+import { BestTeam } from '../../../-shared/stats/best-team'
+import { Duel } from '../../../-shared/stats/duel'
+import { GamesControl } from '../../../-shared/stats/games-control'
+import { GamesParam, gamesOf, gamesParamOf } from '../../../-shared/stats/games-filter'
+import { Historic } from '../../../-shared/stats/historic'
+import { type CardOrigin } from '../../../-shared/stats/highlight-card'
+import { Highlights } from '../../../-shared/stats/highlights'
+import { Leaderboards } from '../../../-shared/stats/leaderboards'
+import { metricIds, type MetricId } from '../../../-shared/stats/metrics'
+import { Overview } from '../../../-shared/stats/overview'
+import {
+  PeriodParam,
+  paramOf,
+  periodOf,
+  rangeOf,
+  samePeriod,
+  searchOf,
+  type Period,
+} from '../../../-shared/stats/period'
+import { PeriodSheet } from '../../../-shared/stats/period-sheet'
+import { Personal } from '../../../-shared/stats/personal'
+import { RankingPanel, type OpenRanking } from '../../../-shared/stats/ranking-panel'
+import { ScopeParam, scopeOf, scopeParamOf } from '../../../-shared/stats/scope'
+import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
+import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
+import { useStats } from '../../../-shared/stats/use-stats'
 
 const Tab = z.enum(['geral', 'voce', 'duelo', 'destaques', 'rankings', 'tabela'])
 type Tab = z.infer<typeof Tab>
@@ -35,6 +56,10 @@ type Tab = z.infer<typeof Tab>
 const Search = z.object({
   aba: Tab.optional().catch(undefined),
   periodo: PeriodParam.optional().catch(undefined),
+  /** Peladas, championships or, without it, both. */
+  escopo: ScopeParam.optional().catch(undefined),
+  /** How many games a player needs; without it, the suggested minimum. */
+  jogos: GamesParam.optional().catch(undefined),
   /** The column the table is sorted by, when a ranking opened it. */
   ordem: z.enum(metricIds).optional().catch(undefined),
   /** The two sides of the mano a mano. Without the first, it is the viewer. */
@@ -52,45 +77,71 @@ function StatsScreen() {
   return <Stats groupId={groupId} />
 }
 
+/** What is open beside the screen: one at a time, so they never stack. */
+type Side = { kind: 'ranking'; ranking: OpenRanking } | { kind: 'player'; open: OpenPlayer }
+
 /**
- * The screen, and beside it on a wide window the ranking someone opened: a
- * column they can widen while the cards stay in view. On a phone it is a sheet.
+ * The screen, and beside it on a wide window the ranking someone opened, or
+ * the player pressed in the table: a column they can widen, or open to the
+ * whole screen, while the cards or the table stay in view. On a phone it
+ * opens over them.
  */
 function Stats({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
   const group = useGroup(groupId)
   const groupName = group?.name ?? ''
   const navigate = Route.useNavigate()
-  const { aba, periodo, ordem, a, b } = Route.useSearch()
+  const { aba, periodo, escopo, jogos, ordem, a, b } = Route.useSearch()
+  const scope = scopeOf(escopo)
   const tab: Tab = aba ?? 'geral'
   /* Stable while the address is, so the statistics are not recomputed on every render. */
-  const period = useMemo(() => periodOf(periodo), [periodo])
+  const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
   const viewer = useViewer()
   const format = useFormat()
   const players = usePlayers()
   /* Computed once here and passed down: every tab reads the same history. */
   const insights = useGroupInsights(groupId)
-  const { stats, allTime, years, everPlayed } = useStats(groupId, insights, period)
-  const [minOverride, setMinOverride] = useState<number>()
-  const [choosing, setChoosing] = useState(false)
-  const [opened, setOpened] = useState<OpenRanking>()
-
-  const mostGames = useMemo(
-    () => Math.max(0, ...[...stats.players.values()].map((row) => row.games)),
-    [stats.players],
+  const { stats, allTime, years, everPlayed, hasCompetitions } = useStats(
+    groupId,
+    insights,
+    period,
+    scope,
   )
-  const minGames = Math.min(minOverride ?? suggestedMinGames(mostGames), Math.max(1, mostGames))
+  const [choosing, setChoosing] = useState(false)
+  const memberships = useMemberships(groupId)
+  const [side, setSide] = useState<Side>()
+  /* The table full screen is kept here, so a player opened from it opens over it. */
+  const [tableFull, setTableFull] = useState(false)
+  const opened = side?.kind === 'ranking' ? side.ranking : undefined
+  const openPlayer = side?.kind === 'player' ? side.open : undefined
+  function setOpened(ranking: OpenRanking | undefined): void {
+    setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
+  }
+
+  const gamesFilter = useMemo(() => gamesOf(jogos), [jogos])
+  const needed = useMemo(() => gamesRange(gamesFilter, stats), [gamesFilter, stats])
+  const minGames = needed.min
+  /* The lists' statistics: without whoever the maximum leaves out. */
+  const listed = useMemo(() => capPlayers(stats, needed.max), [stats, needed.max])
   const range = useMemo(
-    () => rangeOf(period, new Date(now()), firstDayOf(stats.days[0]?.session.startsAt)),
+    () => rangeOf(period, new Date(now()), firstDayOf(stats.days[0]?.startsAt ?? undefined)),
     [period, stats.days],
   )
 
-  const boards = useBoards(stats, players, minGames)
+  const capNote =
+    needed.max === undefined
+      ? undefined
+      : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
+  const boards = useBoards(listed, players, minGames, capNote)
+  /* "Você" is about one player, whom a cap must not take out of their own page. */
+  const ownBoards =
+    useBoards(listed === stats ? undefined : stats, players, minGames, undefined) ?? boards
   const metricBoard = useMetricBoard(
     opened?.kind === 'metric' ? opened.id : undefined,
-    stats,
+    listed,
     players,
     minGames,
+    capNote,
   )
   const openBoard =
     opened?.kind === 'highlight' ? boards.find((board) => board.id === opened.id) : metricBoard
@@ -98,15 +149,24 @@ function Stats({ groupId }: { groupId: GroupId }) {
   function go(next: {
     aba?: Tab
     periodo?: Period
+    scope?: StatsScope
+    games?: GamesFilter
     ordem?: MetricId
     duel?: { a: PlayerId | undefined; b: PlayerId | undefined }
   }): void {
     const nextTab = next.aba ?? tab
+    /* A player opened from the table belongs to it. */
+    if (nextTab !== 'tabela') {
+      setTableFull(false)
+      if (side?.kind === 'player') setSide(undefined)
+    }
     const sides = next.duel ?? { a, b }
     void navigate({
       search: {
         aba: nextTab === 'geral' ? undefined : nextTab,
-        periodo: paramOf(next.periodo ?? period),
+        periodo: searchOf(next.periodo ?? period, new Date(now())),
+        escopo: scopeParamOf(next.scope ?? scope),
+        jogos: next.games === undefined ? jogos : gamesParamOf(next.games),
         ordem: next.ordem ?? (nextTab === 'tabela' ? ordem : undefined),
         a: nextTab === 'duelo' ? sides.a : undefined,
         b: nextTab === 'duelo' ? sides.b : undefined,
@@ -127,9 +187,14 @@ function Stats({ groupId }: { groupId: GroupId }) {
     )
   }
 
+  /* The current year first even before its first day is played: it is the default. */
+  const thisYear = new Date(now()).getFullYear()
   const periods: readonly { period: Period; label: string }[] = [
+    { period: { kind: 'year', year: thisYear }, label: String(thisYear) },
     { period: { kind: 'lastYear' }, label: intl.formatMessage({ id: 'stats.period.lastYear' }) },
-    ...years.map((year) => ({ period: { kind: 'year', year } as const, label: String(year) })),
+    ...years
+      .filter((year) => year < thisYear)
+      .map((year) => ({ period: { kind: 'year', year } as const, label: String(year) })),
     { period: { kind: 'all' }, label: intl.formatMessage({ id: 'stats.period.all' }) },
   ]
   const rangeLabel =
@@ -139,8 +204,20 @@ function Stats({ groupId }: { groupId: GroupId }) {
           { from: format.date(dayInstant(period.from)), to: format.date(dayInstant(period.to)) },
         )
       : undefined
-  const periodLabel =
+  const scopeLabels: Record<StatsScope, string> = {
+    all: intl.formatMessage({ id: 'stats.scope.all' }),
+    sessions: intl.formatMessage({ id: 'stats.scope.sessions' }),
+    competitions: intl.formatMessage({ id: 'stats.scope.competitions' }),
+  }
+  const onlyPeriod =
     rangeLabel ?? periods.find((option) => samePeriod(option.period, period))?.label ?? ''
+  /* A card shared from one scope says so, or it would pass for the whole group. */
+  const periodLabel = scope === 'all' ? onlyPeriod : `${onlyPeriod}${dot}${scopeLabels[scope]}`
+  /* What a list read with a cap says about itself, so a shared card does not pass for the whole group. */
+  const listsLabel =
+    needed.max === undefined
+      ? periodLabel
+      : `${periodLabel}${dot}${intl.formatMessage({ id: 'stats.games.capLabel' }, { count: needed.max })}`
   const items: readonly TabItem<Tab>[] = [
     {
       value: 'geral',
@@ -179,13 +256,30 @@ function Stats({ groupId }: { groupId: GroupId }) {
     const query = new URLSearchParams({
       aba: from,
       ...(periodo === undefined ? {} : { periodo }),
+      ...(escopo === undefined ? {} : { escopo }),
+      ...(jogos === undefined ? {} : { jogos }),
       ...more,
     })
     return {
       groupName,
-      periodLabel,
+      periodLabel: from === 'voce' || from === 'duelo' ? periodLabel : listsLabel,
       url: absoluteUrl(`/app/grupo/${groupId}/estatisticas?${query.toString()}`),
     }
+  }
+
+  /** One per tab that ranks, all bound to the same address. */
+  function gamesControl(capped: boolean) {
+    return (
+      <GamesControl
+        stats={stats}
+        filter={gamesFilter}
+        range={needed}
+        capped={capped}
+        onChange={(next) => {
+          go({ games: next })
+        }}
+      />
+    )
   }
 
   const first = a ?? viewer.playerId
@@ -196,6 +290,24 @@ function Stats({ groupId }: { groupId: GroupId }) {
       <div className="min-w-0 flex-1">
         <Screen group={group} title={intl.formatMessage({ id: 'stats.title' })}>
           <div className="flex flex-col gap-4">
+            {/* Only a group with championship games has something to choose. */}
+            {hasCompetitions ? (
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                <div className="sm:w-80" data-testid="stats-scope">
+                  <Segmented
+                    label={intl.formatMessage({ id: 'stats.scope' })}
+                    value={scope}
+                    onValueChange={(next) => {
+                      go({ scope: next })
+                    }}
+                    options={statsScopes.map((value) => ({ value, label: scopeLabels[value] }))}
+                  />
+                </div>
+                <p className="text-sm text-text-muted">
+                  <FormattedMessage id="stats.scope.hint" values={{ scope }} />
+                </p>
+              </div>
+            ) : null}
             <nav
               aria-label={intl.formatMessage({ id: 'stats.period' })}
               className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
@@ -204,10 +316,10 @@ function Stats({ groupId }: { groupId: GroupId }) {
                 const active = samePeriod(option.period, period)
                 return (
                   <button
-                    key={paramOf(option.period) ?? '12m'}
+                    key={paramOf(option.period)}
                     type="button"
                     aria-pressed={active}
-                    data-testid={`stats-period-${paramOf(option.period) ?? '12m'}`}
+                    data-testid={`stats-period-${paramOf(option.period)}`}
                     className={chipClass(active)}
                     onClick={() => {
                       go({ periodo: option.period })
@@ -271,27 +383,19 @@ function Stats({ groupId }: { groupId: GroupId }) {
                     <Overview stats={stats} players={players} range={range} />
                   </TabPanel>
                   <TabPanel value="voce" className="@container flex flex-col gap-4">
-                    <MinGames
-                      value={minGames}
-                      max={Math.max(1, mostGames)}
-                      onChange={setMinOverride}
-                    />
+                    {gamesControl(false)}
                     <Personal
                       stats={stats}
                       allTime={allTime}
                       players={players}
                       playerId={viewer.playerId}
                       minGames={minGames}
-                      boards={boards}
+                      boards={ownBoards}
                       origin={originOf('voce')}
                     />
                   </TabPanel>
                   <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                    <MinGames
-                      value={minGames}
-                      max={Math.max(1, mostGames)}
-                      onChange={setMinOverride}
-                    />
+                    {gamesControl(false)}
                     <Duel
                       stats={stats}
                       players={players}
@@ -306,11 +410,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                   </TabPanel>
                   {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
                   <TabPanel value="destaques" className="@container flex flex-col gap-4">
-                    <MinGames
-                      value={minGames}
-                      max={Math.max(1, mostGames)}
-                      onChange={setMinOverride}
-                    />
+                    {gamesControl(true)}
                     <Highlights
                       boards={boards}
                       onOpenRanking={setOpened}
@@ -318,7 +418,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                     >
                       {group === undefined ? null : (
                         <BestTeam
-                          stats={stats}
+                          stats={listed}
                           players={players}
                           size={group.playersPerTeam}
                           minGames={minGames}
@@ -329,13 +429,9 @@ function Stats({ groupId }: { groupId: GroupId }) {
                     <Historic stats={stats} players={players} origin={originOf('destaques')} />
                   </TabPanel>
                   <TabPanel value="rankings" className="@container flex flex-col gap-4">
-                    <MinGames
-                      value={minGames}
-                      max={Math.max(1, mostGames)}
-                      onChange={setMinOverride}
-                    />
+                    {gamesControl(true)}
                     <Leaderboards
-                      stats={stats}
+                      stats={listed}
                       players={players}
                       viewerId={viewer.playerId}
                       minGames={minGames}
@@ -343,17 +439,20 @@ function Stats({ groupId }: { groupId: GroupId }) {
                     />
                   </TabPanel>
                   <TabPanel value="tabela" className="flex flex-col gap-4">
-                    <MinGames
-                      value={minGames}
-                      max={Math.max(1, mostGames)}
-                      onChange={setMinOverride}
-                    />
+                    {gamesControl(true)}
                     <StatsTable
                       key={ordem ?? 'goals'}
-                      stats={stats.players}
+                      stats={listed.players}
                       players={players}
+                      memberships={memberships}
                       minGames={minGames}
                       initialSort={ordem ?? 'goals'}
+                      onOpenPlayer={(playerId) => {
+                        setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
+                      }}
+                      openId={openPlayer?.playerId}
+                      fullscreen={tableFull}
+                      onFullscreenChange={setTableFull}
                     />
                   </TabPanel>
                 </>
@@ -362,12 +461,29 @@ function Stats({ groupId }: { groupId: GroupId }) {
           </div>
         </Screen>
       </div>
+      {openPlayer === undefined ? null : (
+        <PlayerPanel
+          key={openPlayer.playerId}
+          groupId={groupId}
+          insights={insights}
+          playerId={openPlayer.playerId}
+          view={openPlayer.view}
+          onViewChange={(view) => {
+            setSide({ kind: 'player', open: { playerId: openPlayer.playerId, view } })
+          }}
+          onClose={() => {
+            setSide(undefined)
+          }}
+          initialTab="estatisticas"
+          forceFull={tableFull}
+        />
+      )}
       {openBoard === undefined ? null : (
         <RankingPanel
           key={openBoard.id}
           board={openBoard}
           viewerId={viewer.playerId}
-          periodLabel={periodLabel}
+          periodLabel={listsLabel}
           onClose={() => {
             setOpened(undefined)
           }}
@@ -393,31 +509,4 @@ function dayInstant(day: string): string {
 
 function firstDayOf(instant: string | undefined): Date | undefined {
   return instant === undefined ? undefined : new Date(instant)
-}
-
-/** The fewest games for a rate to rank; one per visit, shared by rankings and table. */
-function MinGames({
-  value,
-  max,
-  onChange,
-}: {
-  value: number
-  max: number
-  onChange: (value: number) => void
-}) {
-  const intl = useIntl()
-  return (
-    <div className="w-full sm:w-96" data-testid="stats-min-games">
-      <Stepper
-        label={intl.formatMessage({ id: 'stats.minGames' })}
-        decreaseLabel={intl.formatMessage({ id: 'stats.minGames.less' })}
-        increaseLabel={intl.formatMessage({ id: 'stats.minGames.more' })}
-        value={value}
-        min={1}
-        max={max}
-        onValueChange={onChange}
-        testId="stats-min-games-stepper"
-      />
-    </div>
-  )
 }

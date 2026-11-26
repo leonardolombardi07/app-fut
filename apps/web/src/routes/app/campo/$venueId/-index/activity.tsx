@@ -1,0 +1,191 @@
+import { displayName, playsAt, type Venue, type VenueChangeKind } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Card } from '@/components/ui/card'
+import {
+  now,
+  useAllSessions,
+  useCompetitions,
+  useGroups,
+  useMembershipsOf,
+  usePlayers,
+  useVenueChanges,
+  useViewer,
+} from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
+import { asWeekday } from '@/lib/weekday'
+import { GroupMark } from '../../../-shared/group-mark'
+import { Section } from '../../../-shared/screen'
+
+/**
+ * The groups that usually play here and when. Name and days only: a venue page
+ * never shows a group's members or money.
+ */
+export function WhoPlays({ venue }: { venue: Venue }) {
+  const intl = useIntl()
+  const groups = useGroups().filter((group) => playsAt(group, venue.id))
+
+  return (
+    <Section title={intl.formatMessage({ id: 'venue.groups' })}>
+      {groups.length === 0 ? (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="venue.groups.empty" />
+        </p>
+      ) : (
+        <Card className="py-1">
+          <ul className="divide-y divide-border" data-testid="venue-groups">
+            {groups.map((group) => (
+              <li key={group.id} className="flex min-h-14 items-center gap-3 py-2">
+                <GroupMark group={group} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{group.name}</p>
+                  <p className="text-sm text-text-muted">
+                    {intl.formatList(
+                      group.slots
+                        .filter((slot) => slot.venueId === venue.id)
+                        .map((slot) =>
+                          intl.formatMessage(
+                            { id: 'venue.groups.when' },
+                            {
+                              weekday: intl.formatMessage({
+                                id: `weekday.${asWeekday(slot.weekday)}`,
+                              }),
+                              time: slot.startTime,
+                            },
+                          ),
+                        ),
+                    )}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </Section>
+  )
+}
+
+/**
+ * What is coming up here that the viewer may see: their own groups' sessions,
+ * and the championships here, whose pages are public.
+ */
+export function ComingUp({ venue }: { venue: Venue }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const viewer = useViewer()
+  const memberships = useMembershipsOf(viewer.playerId)
+  const sessions = useAllSessions()
+  const competitions = useCompetitions()
+  const groups = useGroups()
+  const mine = new Set(memberships.map((membership) => membership.groupId))
+  const groupName = new Map(groups.map((group) => [group.id, group.name]))
+  const from = now()
+
+  const upcoming = sessions
+    .filter(
+      (session) =>
+        session.venueId === venue.id &&
+        mine.has(session.groupId) &&
+        session.status === 'scheduled' &&
+        session.startsAt >= from,
+    )
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
+    .slice(0, 5)
+  const running = competitions.filter(
+    (competition) => competition.venueId === venue.id && competition.status === 'running',
+  )
+
+  if (upcoming.length === 0 && running.length === 0) return null
+  const row = 'flex min-h-14 items-center gap-3 rounded-xl py-2 -mx-2 px-2 hover:bg-surface-muted'
+
+  return (
+    <Section title={intl.formatMessage({ id: 'venue.upcoming' })}>
+      <Card className="py-1">
+        <ul className="divide-y divide-border" data-testid="venue-upcoming">
+          {upcoming.map((session) => (
+            <li key={session.id}>
+              <Link to="/app/pelada/$sessionId" params={{ sessionId: session.id }} className={row}>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold first-letter:uppercase">
+                    {format.day(session.startsAt)}
+                    {dot}
+                    {format.time(session.startsAt)}
+                  </p>
+                  <p className="truncate text-sm text-text-muted">
+                    {session.name ?? groupName.get(session.groupId)}
+                  </p>
+                </div>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+              </Link>
+            </li>
+          ))}
+          {running.map((competition) => (
+            <li key={competition.id}>
+              <Link
+                to="/c/$competitionId"
+                params={{ competitionId: competition.id }}
+                className={row}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{competition.name}</p>
+                  <p className="truncate text-sm text-text-muted">
+                    <FormattedMessage id="venue.upcoming.championship" />
+                  </p>
+                </div>
+                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </Section>
+  )
+}
+
+const changeLabel: Record<VenueChangeKind, MessageKey> = {
+  created: 'venue.changes.created',
+  details: 'venue.changes.details',
+  hours: 'venue.changes.hours',
+  amenities: 'venue.changes.amenities',
+  contact: 'venue.changes.contact',
+  court: 'venue.changes.court',
+  courtRemoved: 'venue.changes.courtRemoved',
+}
+
+/** Who changed this shared page and when: the accountability for letting groups edit it. */
+export function Changes({ venue }: { venue: Venue }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const changes = useVenueChanges(venue.id).slice(0, 8)
+  const players = usePlayers()
+  if (changes.length === 0) return null
+
+  return (
+    <Section title={intl.formatMessage({ id: 'venue.changes' })}>
+      <ul className="flex flex-col gap-2 text-sm" data-testid="venue-changes">
+        {changes.map((change) => {
+          const by = players.get(change.by)
+          const court = venue.courts.find((row) => row.id === change.courtId)
+          return (
+            <li key={change.id} className="flex items-baseline justify-between gap-3">
+              <span className="min-w-0">
+                <FormattedMessage
+                  id={changeLabel[change.kind]}
+                  values={{
+                    who: by ? displayName(by) : intl.formatMessage({ id: 'venue.changes.someone' }),
+                    court: court?.name ?? '',
+                  }}
+                />
+              </span>
+              <span className="shrink-0 text-text-muted">{format.date(change.at)}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </Section>
+  )
+}

@@ -1,3 +1,4 @@
+import { visibleContact, type ContactLink } from './contact'
 import { type GroupId, type PlayerId, type SessionId } from './ids'
 import { otherPositionsOf, type Foot, type Player, type Position } from './player'
 import { type Attendance, type Session } from './session'
@@ -24,6 +25,10 @@ export type NetworkCard = {
   groups: number
   /** Show-up rate in percent across every group; `null` with no history. */
   reliability: number | null
+  /** Days played in a place booked through a call: how often groups hired them. */
+  booked: number
+  /** What they share with the whole network. Never "who plays with me" channels. */
+  contact: ContactLink[]
 }
 
 type NetworkData = {
@@ -58,6 +63,8 @@ export function networkCardOf(player: Player, data: NetworkData): NetworkCard | 
     days: played.length,
     groups: groups.size,
     reliability: reliabilityOf(said.map((row) => ({ showedUp: row.present !== false }))),
+    booked: played.filter((row) => row.booked !== undefined).length,
+    contact: visibleContact(player, 'network'),
   }
 }
 

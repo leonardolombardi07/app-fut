@@ -59,4 +59,7 @@ export const change = {
   'change.team.formation': 'formação do {team}',
   'change.team.balance': 'times montados',
   'change.team.gone': 'ausentes tirados dos times',
+  'change.usualDay': 'dia de jogo',
+  'change.venue': 'dados do local',
+  'change.court': 'campo do local',
 } as const

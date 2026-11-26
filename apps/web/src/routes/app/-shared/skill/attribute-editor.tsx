@@ -14,6 +14,7 @@ import {
   type Attributes,
   type Membership,
   type Player,
+  type Position,
 } from '@repo/domain'
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
@@ -101,8 +102,63 @@ function GroupEditor({
 }
 
 /**
- * Edit a player the simple way first: one overall number or the main groups.
- * The details of a group open only when asked. It saves as it is used.
+ * The attributes as controls: one overall number first, then the main groups,
+ * and the details of a group only when asked. Controlled: it shows `attributes`
+ * and hands every change to `onChange`.
+ */
+export function AttributeFields({
+  attributes,
+  position,
+  onChange,
+}: {
+  attributes: Attributes
+  position: Position
+  onChange: (next: Attributes) => void
+}) {
+  const intl = useIntl()
+  /*
+   * The control in hand and the attributes as it found them. Computing from
+   * there means sliding to an end and back does not flatten the profile.
+   */
+  const [held, setHeld] = useState<{ control: string; from: Attributes; to: Attributes }>()
+
+  function change(control: string, edit: (from: Attributes) => Attributes): void {
+    /* An undo or someone else's edit since then is where the hand starts now. */
+    const continues =
+      held?.control === control && JSON.stringify(held.to) === JSON.stringify(attributes)
+    const from = continues ? held.from : attributes
+    const to = edit(from)
+    setHeld({ control, from, to })
+    onChange(to)
+  }
+
+  return (
+    <div className="flex flex-col gap-2" data-testid="attribute-editor">
+      <div className="rounded-xl bg-surface-muted px-3 py-1">
+        <Slider
+          label={intl.formatMessage({ id: 'attribute.overall' })}
+          value={overallOf(attributes, position)}
+          restAt={neutralScore}
+          testId="attribute-overall"
+          onValueChange={(value) => {
+            change('overall', (from) => setOverall(from, position, skillScore(value)))
+          }}
+        />
+      </div>
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="attribute.hint" />
+      </p>
+      <ul className="divide-y divide-border">
+        {groupsFor(position).map((group) => (
+          <GroupEditor key={group} group={group} attributes={attributes} onChange={change} />
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Edit a member's attributes, saving as they are used.
  *
  * Remount it (a `key`) to edit someone else: it holds the edit in hand.
  */
@@ -113,54 +169,21 @@ export function AttributeEditor({
   membership: Membership
   player: Player
 }) {
-  const intl = useIntl()
   const [draft, setDraft] = useState<Attributes>()
-  /*
-   * The control in hand and the attributes as it found them. Computing from
-   * there means sliding to an end and back does not flatten the profile.
-   */
-  const [held, setHeld] = useState<{ control: string; from: Attributes; to: Attributes }>()
-  const attributes = draft ?? membership.attributes
   const settle = useSettled((next: Attributes) => {
     void setAttributes({ membershipId: membership.id, attributes: next })
     /* Optimistic, so the stored value is this one from here on. */
     setDraft(undefined)
   })
 
-  function change(control: string, edit: (from: Attributes) => Attributes): void {
-    /* An undo or someone else's edit since then is where the hand starts now. */
-    const continues =
-      held?.control === control &&
-      (draft !== undefined || JSON.stringify(held.to) === JSON.stringify(attributes))
-    const from = continues ? held.from : attributes
-    const to = edit(from)
-    setHeld({ control, from, to })
-    setDraft(to)
-    settle(to)
-  }
-  const groups = groupsFor(player.position)
-
   return (
-    <div className="flex flex-col gap-2" data-testid="attribute-editor">
-      <div className="rounded-xl bg-surface-muted px-3 py-1">
-        <Slider
-          label={intl.formatMessage({ id: 'attribute.overall' })}
-          value={overallOf(attributes, player.position)}
-          restAt={neutralScore}
-          testId="attribute-overall"
-          onValueChange={(value) => {
-            change('overall', (from) => setOverall(from, player.position, skillScore(value)))
-          }}
-        />
-      </div>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="attribute.hint" />
-      </p>
-      <ul className="divide-y divide-border">
-        {groups.map((group) => (
-          <GroupEditor key={group} group={group} attributes={attributes} onChange={change} />
-        ))}
-      </ul>
-    </div>
+    <AttributeFields
+      attributes={draft ?? membership.attributes}
+      position={player.position}
+      onChange={(next) => {
+        setDraft(next)
+        settle(next)
+      }}
+    />
   )
 }

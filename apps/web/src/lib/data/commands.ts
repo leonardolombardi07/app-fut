@@ -22,6 +22,7 @@ import {
   tieKey,
   type AttachmentId,
   type Attributes,
+  type Centavos,
   type ChargeReason,
   type ExpenseCategory,
   type LedgerSettings,
@@ -73,14 +74,19 @@ export async function createGroup(input: {
   colour?: GroupColour
   format: GameFormat
   playersPerTeam: number
-  weekday: number
-  startTime: string
   dropInFee: number
   monthlyFee: number
-  venueId: string
+  /** The first usual day; more are added on the group's page. */
+  slot: { weekday: number; startTime: string; venueId: string }
 }): Promise<GroupId | undefined> {
   const groupId = GroupId.parse(newId())
-  const applied = await send('createGroup', { ...input, groupId, membershipId: newId() })
+  const { slot, ...group } = input
+  const applied = await send('createGroup', {
+    ...group,
+    groupId,
+    membershipId: newId(),
+    slots: [{ ...slot, id: newId() }],
+  })
   return applied ? groupId : undefined
 }
 
@@ -104,7 +110,10 @@ async function restoreMembers(membershipIds: readonly MembershipId[]): Promise<b
  * their answer stays, so taking out the member alone would leave half of it.
  */
 export async function addPlayers(
-  input: { groupId: string; players: { name: string; position?: Position }[] },
+  input: {
+    groupId: string
+    players: { firstName: string; lastName?: string; position?: Position }[]
+  },
   options: { undoable?: boolean } = {},
 ): Promise<PlayerId[] | undefined> {
   const players = input.players.map((person) => ({
@@ -122,6 +131,44 @@ export async function addPlayers(
     })
   }
   return players.map((person) => person.playerId)
+}
+
+/** Someone to add, as far as they are known: everything but the ids, which are made here. */
+export type NewPerson = Omit<
+  CommandInput<'addPlayers'>['players'][number],
+  'playerId' | 'membershipId'
+>
+
+/**
+ * Add one person with what the organizer already knows of them: their names,
+ * where they play, their details and how good they are, in one write and one
+ * step of undo. Empty attributes are not sent: unknown is not rated.
+ */
+export async function addPlayer(input: {
+  groupId: string
+  person: NewPerson
+}): Promise<PlayerId | undefined> {
+  const playerId = PlayerId.parse(newId())
+  const membershipId = MembershipId.parse(newId())
+  const { attributes, ...person } = input.person
+  const added = await send('addPlayers', {
+    groupId: input.groupId,
+    players: [
+      {
+        ...person,
+        ...(attributes === undefined || Object.keys(attributes).length === 0 ? {} : { attributes }),
+        playerId,
+        membershipId,
+      },
+    ],
+  })
+  if (!added) return undefined
+  remember({
+    label: { id: 'change.playersAdded', values: { count: 1 } },
+    undo: () => removeMembers([membershipId]),
+    redo: () => restoreMembers([membershipId]),
+  })
+  return playerId
 }
 
 export function updateMember(input: {
@@ -167,6 +214,11 @@ export async function removeMember(input: { membershipId: string }): Promise<boo
 
 export function updatePlayerDetails(input: {
   playerId: string
+  firstName?: string
+  lastName?: string | null
+  nickname?: string | null
+  skillMoves?: number | null
+  club?: string | null
   birthDate?: string | null
   country?: CountryCode | null
   foot?: Foot | null
@@ -184,6 +236,11 @@ export function updatePlayerDetails(input: {
       const player = collections().players.get(id)
       if (!player) return undefined
       return {
+        ...(input.firstName === undefined ? {} : { firstName: player.firstName }),
+        ...(input.lastName === undefined ? {} : { lastName: player.lastName ?? null }),
+        ...(input.nickname === undefined ? {} : { nickname: player.nickname ?? null }),
+        ...(input.skillMoves === undefined ? {} : { skillMoves: player.skillMoves ?? null }),
+        ...(input.club === undefined ? {} : { club: player.club ?? null }),
         ...(input.birthDate === undefined ? {} : { birthDate: player.birthDate ?? null }),
         ...(input.country === undefined ? {} : { country: player.country ?? null }),
         ...(input.foot === undefined ? {} : { foot: player.foot ?? null }),
@@ -324,17 +381,13 @@ export function setGroupIdentity(input: {
 export function setGroupDefaults(input: {
   groupId: string
   playersPerTeam: number
-  venueId: string
 }): Promise<boolean> {
   const id = GroupId.parse(input.groupId)
-  return reversible<{ playersPerTeam: number; venueId: string }>({
+  return reversible<number>({
     label: { id: 'change.defaults' },
-    read() {
-      const group = collections().groups.get(id)
-      return group && { playersPerTeam: group.playersPerTeam, venueId: group.venueId }
-    },
-    write: (value) => send('setGroupDefaults', { groupId: id, ...value }),
-    next: { playersPerTeam: input.playersPerTeam, venueId: input.venueId },
+    read: () => collections().groups.get(id)?.playersPerTeam,
+    write: (playersPerTeam) => send('setGroupDefaults', { groupId: id, playersPerTeam }),
+    next: input.playersPerTeam,
   })
 }
 
@@ -355,7 +408,8 @@ export async function createInvite(input: {
  */
 export async function joinByInvite(input: {
   inviteId: string
-  name: string
+  firstName: string
+  lastName?: string
   goalkeeper: boolean
   answer: 'in' | 'out'
   sessionId?: string
@@ -925,8 +979,15 @@ export function closeCall(input: { callId: string }): Promise<boolean> {
   return send('closeCall', input)
 }
 
-/** A call for teams takes the team's name; a call for players takes nothing more. */
-export function applyToCall(input: { callId: string; teamName?: string }): Promise<boolean> {
+/**
+ * A call for teams takes the team's name; a call for players nothing more,
+ * but a session's goalkeeper may name their own price (`asks`).
+ */
+export function applyToCall(input: {
+  callId: string
+  teamName?: string
+  asks?: Centavos
+}): Promise<boolean> {
   return send('applyToCall', input)
 }
 
@@ -935,6 +996,8 @@ export function decideApplication(input: {
   callId: string
   playerId: string
   decision: 'accepted' | 'declined'
+  /** For a call that pays: the price on screen, refused by the server if it changed. */
+  price?: Centavos
 }): Promise<boolean> {
   return send('decideApplication', {
     ...input,
@@ -949,7 +1012,12 @@ export function inviteToCall(input: { callId: string; playerId: string }): Promi
   return send('inviteToCall', input)
 }
 
-export function answerInvitation(input: { callId: string; accept: boolean }): Promise<boolean> {
+/** Yes at another price (`asks`) books nothing: the group answers the counter-offer. */
+export function answerInvitation(input: {
+  callId: string
+  accept: boolean
+  asks?: Centavos
+}): Promise<boolean> {
   return send('answerInvitation', {
     ...input,
     attendanceId: AttendanceId.parse(newId()),

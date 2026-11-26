@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PlayerContact } from './contact'
 import { CountryCode } from './country'
 import { PlayerId, type Instant } from './ids'
 
@@ -65,6 +66,19 @@ export type Foot = z.infer<typeof Foot>
 export const WeakFoot = z.number().int().min(1).max(5)
 export type WeakFoot = z.infer<typeof WeakFoot>
 
+/** A first or last name as the person writes it. */
+export const PersonName = z.string().trim().min(1).max(40)
+
+/** The name the group calls someone by, e.g. "Rafa". Absent: their first name. */
+export const DisplayName = z.string().trim().min(1).max(24)
+
+/** How good a player is at tricks and moves, 1 to 5, as stars. */
+export const SkillMoves = z.number().int().min(1).max(5)
+export type SkillMoves = z.infer<typeof SkillMoves>
+
+/** The club or team someone plays for outside the group, as they write it. */
+export const ClubName = z.string().trim().min(1).max(40)
+
 /** Whole centimetres and kilograms, within what an adult or teen player can be. */
 export const HeightCm = z.number().int().min(120).max(230)
 export const WeightKg = z.number().int().min(30).max(200)
@@ -85,7 +99,10 @@ export type PlayerAccount = z.infer<typeof PlayerAccount>
 
 export const Player = z.object({
   id: PlayerId,
-  name: z.string().min(1),
+  firstName: PersonName,
+  /** Absent: not known, e.g. a guest added by their first name only. */
+  lastName: PersonName.optional(),
+  /** What the group calls them. Read through `displayName`. */
   nickname: z.string().min(1).optional(),
   position: Position,
   account: PlayerAccount,
@@ -103,6 +120,10 @@ export const Player = z.object({
   weightKg: WeightKg.optional(),
   /** Where else they play. Read through `otherPositionsOf`: never the main position. */
   otherPositions: z.array(Position).max(otherPositionLimit).optional(),
+  skillMoves: SkillMoves.optional(),
+  club: ClubName.optional(),
+  /** How to reach them, each channel shown to whom they chose. Read through `visibleContact`. */
+  contact: PlayerContact.optional(),
 })
 export type Player = z.infer<typeof Player>
 
@@ -133,8 +154,19 @@ export function shownAge(
   return age >= 18 ? age : null
 }
 
-export function displayName(player: Pick<Player, 'name' | 'nickname'>): string {
-  return player.nickname ?? player.name
+type Named = Pick<Player, 'firstName' | 'lastName'>
+
+/** First and last name together, as on a team sheet. Someone looked up and missing has none. */
+export function fullName(player: Named): string
+export function fullName(player: Named | undefined): string | undefined
+export function fullName(player: Named | undefined): string | undefined {
+  if (player === undefined) return undefined
+  return player.lastName === undefined ? player.firstName : `${player.firstName} ${player.lastName}`
+}
+
+/** The name to show: what the group calls them, else their full name. */
+export function displayName(player: Pick<Player, 'firstName' | 'lastName' | 'nickname'>): string {
+  return player.nickname ?? fullName(player)
 }
 
 /** Up to two initials, for generated avatars. */

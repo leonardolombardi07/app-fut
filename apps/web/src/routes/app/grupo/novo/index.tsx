@@ -9,6 +9,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { createGroup, useVenues } from '@/lib/data'
 import { Screen } from '../../-shared/screen'
 import { HeaderColourPicker, IconPicker } from '../-shared/look-pickers'
+import { weekdays, type Weekday } from '@/lib/weekday'
 
 export const Route = createFileRoute('/app/grupo/novo/')({
   component: NewGroupScreen,
@@ -16,8 +17,6 @@ export const Route = createFileRoute('/app/grupo/novo/')({
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
 const playersPerTeam: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
-const weekdays = [0, 1, 2, 3, 4, 5, 6] as const
-
 /* Target: from nothing to a group with a roster in under ten minutes. */
 function NewGroupScreen() {
   const intl = useIntl()
@@ -28,7 +27,7 @@ function NewGroupScreen() {
   const [icon, setIcon] = useState<GroupIcon | null>(null)
   const [colour, setColour] = useState<GroupColour | null>(null)
   const [format, setFormat] = useState<GameFormat>('society')
-  const [weekday, setWeekday] = useState<(typeof weekdays)[number]>(4)
+  const [weekday, setWeekday] = useState<Weekday>(4)
   const [time, setTime] = useState('21:00')
   const [dropIn, setDropIn] = useState('30')
   const [venue, setVenue] = useState<string>()
@@ -66,11 +65,9 @@ function NewGroupScreen() {
             ...(colour === null ? {} : { colour }),
             format,
             playersPerTeam: playersPerTeam[format],
-            weekday,
-            startTime: time,
             dropInFee: Math.round(Number(dropIn.replace(',', '.')) * 100) || 0,
             monthlyFee: 0,
-            venueId: selectedVenue,
+            slot: { weekday, startTime: time, venueId: selectedVenue },
           }).then((groupId) => {
             if (groupId === undefined) return
             void navigate({ to: '/app/grupo/$groupId/elenco', params: { groupId } })

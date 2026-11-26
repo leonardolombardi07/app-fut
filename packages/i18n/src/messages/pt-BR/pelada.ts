@@ -65,9 +65,8 @@ export const pelada = {
   'rules.minutes': 'Minutos',
 
   'settings.session.title': 'Pelada',
-  'settings.session.venue': 'Local de sempre',
   'settings.session.hint':
-    'Cada pelada pode ter outro local e outro tamanho. Se o campo tem um padrão, ele vale.',
+    'Tamanho dos times quando o campo não tem um padrão. Cada pelada pode ter outro.',
 
   'day.title': 'O dia em números',
   'day.goals': 'Gols',

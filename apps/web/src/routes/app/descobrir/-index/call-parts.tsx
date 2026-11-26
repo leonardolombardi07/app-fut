@@ -2,6 +2,7 @@ import {
   awaiting,
   leafRules,
   spotsLeft,
+  takesPrice,
   type EntryDecision,
   type LeafRule,
   type OpenCall,
@@ -14,6 +15,7 @@ import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { answerInvitation, applyToCall } from '@/lib/data'
+import { MyApplication, OfferAnswer } from '../../-shared/hiring/offer-answer'
 import { cn } from '@/lib/cn'
 import { useFormat, type Format } from '@/lib/format'
 
@@ -119,8 +121,12 @@ export function CallAction({
   onOpen?: () => void
   place: 'card' | 'panel'
 }) {
-  const mine = call.applications.find((row) => row.playerId === viewerId)
+  /* A request taken back leaves the viewer free to ask again. */
+  const mine = call.applications.find(
+    (row) => row.playerId === viewerId && row.status !== 'withdrawn',
+  )
   const left = spotsLeft(call)
+  const hires = call.kind === 'session' && takesPrice(call) ? call : undefined
 
   if (decision === 'minor') {
     return (
@@ -129,8 +135,14 @@ export function CallAction({
       </p>
     )
   }
+  if (mine !== undefined && awaiting(mine) === 'player' && hires !== undefined) {
+    return <OfferAnswer call={hires} invited disabled={left === 0} />
+  }
   if (mine !== undefined && awaiting(mine) === 'player' && call.kind !== 'competitionEntry') {
     return <InvitationAnswer callId={call.id} disabled={left === 0} />
+  }
+  if (mine !== undefined && hires !== undefined) {
+    return <MyApplication call={hires} application={mine} />
   }
   if (mine !== undefined) {
     return (
@@ -180,6 +192,7 @@ export function CallAction({
       </Button>
     )
   }
+  if (hires !== undefined) return <OfferAnswer call={hires} invited={false} />
   return <ApplyButton callId={call.id} />
 }
 

@@ -6,6 +6,7 @@ import {
   type Player,
   type PlayerId,
   type SessionId,
+  type VenueId,
 } from '@repo/domain'
 import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
@@ -33,6 +34,25 @@ export function usePlayer(playerId: PlayerId) {
 
 export function useVenues() {
   return useLiveQuery((q) => q.from({ row: collections().venues })).data
+}
+
+export function useVenue(venueId: VenueId) {
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().venues })
+      .where(({ row }) => eq(row.id, venueId))
+      .findOne(),
+  ).data
+}
+
+/** Who changed a shared venue, newest first. */
+export function useVenueChanges(venueId: VenueId) {
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().venueChanges })
+      .where(({ row }) => eq(row.venueId, venueId))
+      .orderBy(({ row }) => row.at, 'desc'),
+  ).data
 }
 
 export function useGroups() {

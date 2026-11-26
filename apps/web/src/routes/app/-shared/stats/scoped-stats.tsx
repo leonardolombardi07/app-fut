@@ -1,0 +1,232 @@
+import {
+  capPlayers,
+  gamesRange,
+  type GamesFilter,
+  type GroupStats,
+  type Membership,
+  type Player,
+  type PlayerId,
+} from '@repo/domain'
+import { useNavigate } from '@tanstack/react-router'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useIntl } from 'react-intl'
+import { z } from 'zod'
+import { EmptyState } from '@/components/ui/empty-state'
+import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
+import { dot } from '@/lib/punctuation'
+import { BestTeam } from './best-team'
+import { GamesControl } from './games-control'
+import { automaticGames } from './games-filter'
+import { type CardOrigin } from './highlight-card'
+import { Highlights } from './highlights'
+import { Historic } from './historic'
+import { Leaderboards } from './leaderboards'
+import { type MetricId } from './metrics'
+import { Overview, type DayRange } from './overview'
+import { RankingPanel, type OpenRanking } from './ranking-panel'
+import { StatsTable } from './stats-table/stats-table'
+import { useBoards, useMetricBoard } from './use-boards'
+
+/** The tabs of one pelada's or one championship's statistics, as in the address. */
+export const ScopedStatsTab = z.enum(['geral', 'destaques', 'rankings', 'tabela'])
+export type ScopedStatsTab = z.infer<typeof ScopedStatsTab>
+
+/**
+ * The statistics of one subject (a pelada, a championship) with the same
+ * pieces as the group's screen: totals and records, highlight cards, rankings
+ * and the full table. What makes no sense for one subject is left out: there
+ * is no period to pick, and one pelada has no calendar.
+ */
+export function ScopedStats({
+  stats,
+  players,
+  memberships,
+  viewerId,
+  teamSize,
+  range,
+  tab,
+  onTabChange,
+  origin,
+  empty,
+}: {
+  stats: GroupStats
+  players: ReadonlyMap<PlayerId, Player>
+  /** The group's people, so the table tells members from outsiders; none for an open championship. */
+  memberships: readonly Membership[]
+  viewerId: PlayerId
+  /** For the team of the period; without it the card is left out. */
+  teamSize: number | undefined
+  /** The days the subject spans; one pelada has none worth a calendar. */
+  range: DayRange | undefined
+  tab: ScopedStatsTab
+  onTabChange: (tab: ScopedStatsTab) => void
+  /** Where a shared card says it is from: the subject's name stands in for the period. */
+  origin: CardOrigin
+  /** What to say before anything was played. */
+  empty: ReactNode
+}) {
+  const intl = useIntl()
+  const navigate = useNavigate()
+  const [games, setGames] = useState<GamesFilter>(automaticGames)
+  const needed = useMemo(() => gamesRange(games, stats), [games, stats])
+  const listed = useMemo(() => capPlayers(stats, needed.max), [stats, needed.max])
+  const capNote =
+    needed.max === undefined
+      ? undefined
+      : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
+  const boards = useBoards(listed, players, needed.min, capNote)
+  const [opened, setOpened] = useState<OpenRanking>()
+  const [sort, setSort] = useState<MetricId>('goals')
+  const [tableFull, setTableFull] = useState(false)
+  const metricBoard = useMetricBoard(
+    opened?.kind === 'metric' ? opened.id : undefined,
+    listed,
+    players,
+    needed.min,
+    capNote,
+  )
+  const openBoard =
+    opened?.kind === 'highlight' ? boards.find((board) => board.id === opened.id) : metricBoard
+  const listsOrigin: CardOrigin =
+    needed.max === undefined
+      ? origin
+      : {
+          ...origin,
+          periodLabel: `${origin.periodLabel}${dot}${intl.formatMessage(
+            { id: 'stats.games.capLabel' },
+            { count: needed.max },
+          )}`,
+        }
+
+  const items: readonly TabItem<ScopedStatsTab>[] = [
+    {
+      value: 'geral',
+      label: intl.formatMessage({ id: 'stats.tab.overview' }),
+      testId: 'scoped-stats-tab-overview',
+    },
+    {
+      value: 'destaques',
+      label: intl.formatMessage({ id: 'stats.tab.highlights' }),
+      testId: 'scoped-stats-tab-highlights',
+    },
+    {
+      value: 'rankings',
+      label: intl.formatMessage({ id: 'stats.tab.rankings' }),
+      testId: 'scoped-stats-tab-rankings',
+    },
+    {
+      value: 'tabela',
+      label: intl.formatMessage({ id: 'stats.tab.table' }),
+      testId: 'scoped-stats-tab-table',
+    },
+  ]
+
+  function gamesControl(capped: boolean) {
+    return (
+      <GamesControl
+        stats={stats}
+        filter={games}
+        range={needed}
+        capped={capped}
+        onChange={setGames}
+      />
+    )
+  }
+
+  if (stats.totals.matches === 0 && stats.totals.goals === 0 && stats.players.size === 0) {
+    return <div data-testid="scoped-stats-empty">{empty}</div>
+  }
+
+  return (
+    <div className="lg:flex lg:items-start lg:gap-6" data-testid="scoped-stats">
+      <div className="min-w-0 flex-1">
+        <Tabs
+          label={intl.formatMessage({ id: 'stats.tabs' })}
+          value={tab}
+          onValueChange={(next) => {
+            /* A player opened from the table belongs to it. */
+            if (next !== 'tabela') setTableFull(false)
+            onTabChange(next)
+          }}
+          items={items}
+        >
+          <TabPanel value="geral">
+            <Overview stats={stats} players={players} range={range} />
+          </TabPanel>
+          {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
+          <TabPanel value="destaques" className="@container flex flex-col gap-4">
+            {gamesControl(true)}
+            <Highlights boards={boards} onOpenRanking={setOpened} origin={listsOrigin}>
+              {teamSize === undefined ? null : (
+                <BestTeam
+                  stats={listed}
+                  players={players}
+                  size={teamSize}
+                  minGames={needed.min}
+                  origin={listsOrigin}
+                />
+              )}
+            </Highlights>
+            <Historic stats={stats} players={players} origin={origin} />
+          </TabPanel>
+          <TabPanel value="rankings" className="@container flex flex-col gap-4">
+            {gamesControl(true)}
+            <Leaderboards
+              stats={listed}
+              players={players}
+              viewerId={viewerId}
+              minGames={needed.min}
+              onOpenRanking={setOpened}
+            />
+          </TabPanel>
+          <TabPanel value="tabela" className="flex flex-col gap-4">
+            {gamesControl(true)}
+            {listed.players.size === 0 ? (
+              <EmptyState title={intl.formatMessage({ id: 'stats.period.empty' })} />
+            ) : (
+              <StatsTable
+                key={sort}
+                stats={listed.players}
+                players={players}
+                memberships={memberships}
+                minGames={needed.min}
+                initialSort={sort}
+                onOpenPlayer={(playerId) => {
+                  void navigate({
+                    to: '/app/jogador/$playerId',
+                    params: { playerId },
+                    search: { aba: 'estatisticas' },
+                  })
+                }}
+                openId={undefined}
+                fullscreen={tableFull}
+                onFullscreenChange={setTableFull}
+              />
+            )}
+          </TabPanel>
+        </Tabs>
+      </div>
+      {openBoard === undefined ? null : (
+        <RankingPanel
+          key={openBoard.id}
+          board={openBoard}
+          viewerId={viewerId}
+          periodLabel={listsOrigin.periodLabel}
+          onClose={() => {
+            setOpened(undefined)
+          }}
+          {...(opened?.kind === 'metric'
+            ? {
+                onOpenTable: () => {
+                  const id = opened.id
+                  setOpened(undefined)
+                  setSort(id)
+                  onTabChange('tabela')
+                },
+              }
+            : {})}
+        />
+      )}
+    </div>
+  )
+}

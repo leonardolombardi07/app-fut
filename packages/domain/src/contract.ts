@@ -36,8 +36,11 @@ import {
   InviteRequirement,
   MemberRole,
   Membership,
-  Venue,
+  UsualSlot,
+  UsualSlots,
 } from './group'
+import { Amenity, Court, OpeningHours, Venue, VenueChange, VenueContact, VenueName } from './venue'
+import { PlayerContact } from './contact'
 import {
   AttendanceId,
   AvailabilityId,
@@ -59,8 +62,10 @@ import {
   SeriesId,
   StageId,
   SessionId,
+  SlotId,
   TallyId,
   TeamId,
+  VenueChangeId,
   VenueId,
   VouchId,
 } from './ids'
@@ -80,7 +85,19 @@ import {
 import { Lineup, TeamSize } from './lineup'
 import { AbandonDecision, LineupChange, Match, MatchEvent, MatchMinute } from './match'
 import { Centavos } from './money'
-import { Foot, HeightCm, Player, Position, WeakFoot, WeightKg, otherPositionLimit } from './player'
+import {
+  ClubName,
+  DisplayName,
+  Foot,
+  HeightCm,
+  PersonName,
+  Player,
+  Position,
+  SkillMoves,
+  WeakFoot,
+  WeightKg,
+  otherPositionLimit,
+} from './player'
 import { Playstyles } from './playstyle'
 import {
   Attendance,
@@ -117,6 +134,7 @@ import { EntryRule, PolicyOverride, Vouch } from './trust'
 export const resources = {
   players: Player,
   venues: Venue,
+  venueChanges: VenueChange,
   groups: Group,
   memberships: Membership,
   invites: Invite,
@@ -219,11 +237,9 @@ export const commands = {
       colour: GroupColour.optional(),
       format: GameFormat,
       playersPerTeam: TeamSize,
-      weekday: z.number().int().min(0).max(6),
-      startTime: z.string().regex(/^\d{2}:\d{2}$/),
       dropInFee: Centavos,
       monthlyFee: Centavos,
-      venueId: VenueId,
+      slots: UsualSlots,
     }),
     touches: ['groups', 'memberships'],
   }),
@@ -235,8 +251,22 @@ export const commands = {
           z.object({
             playerId: PlayerId,
             membershipId: MembershipId,
-            name,
+            firstName: PersonName,
+            lastName: PersonName.optional(),
+            nickname: DisplayName.optional(),
             position: Position.optional(),
+            /* What else is known when they are added. All of it can be set later too. */
+            otherPositions: z.array(Position).max(otherPositionLimit).optional(),
+            birthDate: z.iso.date().optional(),
+            country: CountryCode.optional(),
+            foot: Foot.optional(),
+            weakFoot: WeakFoot.optional(),
+            skillMoves: SkillMoves.optional(),
+            heightCm: HeightCm.optional(),
+            weightKg: WeightKg.optional(),
+            club: ClubName.optional(),
+            /** Ratings to start from. Needs `ratings.edit` as well as `roster.edit`. */
+            attributes: Attributes.optional(),
           }),
         )
         .min(1),
@@ -266,10 +296,15 @@ export const commands = {
   updatePlayerDetails: command({
     input: z.object({
       playerId: PlayerId,
+      firstName: PersonName.optional(),
+      lastName: PersonName.nullable().optional(),
+      nickname: DisplayName.nullable().optional(),
       birthDate: z.iso.date().nullable().optional(),
       country: CountryCode.nullable().optional(),
       foot: Foot.nullable().optional(),
       weakFoot: WeakFoot.nullable().optional(),
+      skillMoves: SkillMoves.nullable().optional(),
+      club: ClubName.nullable().optional(),
       heightCm: HeightCm.nullable().optional(),
       weightKg: WeightKg.nullable().optional(),
       /** Replaces the list; the main position is refused. */
@@ -315,8 +350,66 @@ export const commands = {
     touches: ['groups'],
   }),
   setGroupDefaults: command({
-    input: z.object({ groupId: GroupId, playersPerTeam: TeamSize, venueId: VenueId }),
+    input: z.object({ groupId: GroupId, playersPerTeam: TeamSize }),
     touches: ['groups'],
+  }),
+  /** Add a usual day, or change one in place. Its venue must exist; its court must be the venue's. */
+  setGroupSlot: command({
+    input: z.object({ groupId: GroupId, slot: UsualSlot }),
+    touches: ['groups'],
+  }),
+  /** Refused for the last one: a group always has a usual day. */
+  removeGroupSlot: command({
+    input: z.object({ groupId: GroupId, slotId: SlotId }),
+    touches: ['groups'],
+  }),
+  /** Make a usual day the main one: the first, which new sessions start from. */
+  setMainSlot: command({
+    input: z.object({ groupId: GroupId, slotId: SlotId }),
+    touches: ['groups'],
+  }),
+
+  /*
+   * Venues. Shared by every group that plays there: while unclaimed, an admin
+   * of such a group may edit one, and each edit appends to its change log.
+   */
+  /** Anyone signed in may add a venue that is not in the app yet. */
+  createVenue: command({
+    input: z.object({
+      venueId: VenueId,
+      changeId: VenueChangeId,
+      name: VenueName,
+      neighborhood: Venue.shape.neighborhood,
+      city: Venue.shape.city,
+      address: Venue.shape.address,
+      court: Court,
+    }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  /** Only the fields sent change. `null` clears the address. */
+  editVenue: command({
+    input: z.object({
+      venueId: VenueId,
+      changeId: VenueChangeId,
+      name: VenueName.optional(),
+      neighborhood: Venue.shape.neighborhood.optional(),
+      city: Venue.shape.city.optional(),
+      address: Venue.shape.address.unwrap().nullable().optional(),
+      hours: OpeningHours.optional(),
+      amenities: z.array(Amenity).optional(),
+      contact: VenueContact.optional(),
+    }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  /** Add a court or change one in place. */
+  setCourt: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, court: Court }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  /** Refused for the last court, and for one a session, a group or a championship game uses. */
+  removeCourt: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, courtId: CourtId }),
+    touches: ['venues', 'venueChanges'],
   }),
   createInvite: command({
     input: z.object({
@@ -333,7 +426,8 @@ export const commands = {
       playerId: PlayerId,
       membershipId: MembershipId,
       attendanceId: AttendanceId,
-      name,
+      firstName: PersonName,
+      lastName: PersonName.optional(),
       goalkeeper: z.boolean(),
       answer: z.enum(['in', 'out']),
       /** For a group-level invite: the session the person is answering for. */
@@ -756,6 +850,8 @@ export const commands = {
       callId: OpenCallId,
       /** Required by a call for teams, refused by a call for players. */
       teamName: TeamApplication.shape.teamName.optional(),
+      /** A goalkeeper's own price for a session, instead of the offer. Refused by other calls. */
+      asks: amount.optional(),
     }),
     touches: ['openCalls'],
   }),
@@ -775,6 +871,12 @@ export const commands = {
       membershipId: MembershipId,
       /** Used if accepting enters a new team. */
       teamId: TeamId,
+      /**
+       * For a call that pays: the price the organizer is approving. Refused if
+       * it is no longer what the person asks, so nobody is hired at a number
+       * the organizer never saw.
+       */
+      price: Centavos.optional(),
     }),
     touches: ['openCalls', 'attendances', 'memberships', 'competitions', 'matches'],
   }),
@@ -790,8 +892,44 @@ export const commands = {
       accept: z.boolean(),
       attendanceId: AttendanceId,
       membershipId: MembershipId,
+      /**
+       * Yes, at another price: a goalkeeper's counter-offer. Nothing is booked;
+       * the move goes back to the group, as if they had asked.
+       */
+      asks: amount.optional(),
     }),
     touches: ['openCalls', 'attendances', 'memberships', 'competitions'],
+  }),
+  /**
+   * Take back a request, or a booked place at a session: by the player, or
+   * by the organizers for a booking. The spot opens again and the booked
+   * place is given up. Money already recorded stays in the caixa.
+   */
+  withdrawApplication: command({
+    input: z.object({ callId: OpenCallId, playerId: PlayerId }),
+    touches: ['openCalls', 'attendances'],
+  }),
+  /**
+   * The actor's own contact, one channel at a time, with who may see it.
+   * Only the player sets it: organizers never do. `null` removes the channel.
+   * Refused for a minor.
+   */
+  setContact: command({
+    input: z.discriminatedUnion('channel', [
+      z.object({
+        channel: z.literal('whatsapp'),
+        entry: PlayerContact.shape.whatsapp.unwrap().nullable(),
+      }),
+      z.object({
+        channel: z.literal('phone'),
+        entry: PlayerContact.shape.phone.unwrap().nullable(),
+      }),
+      z.object({
+        channel: z.literal('instagram'),
+        entry: PlayerContact.shape.instagram.unwrap().nullable(),
+      }),
+    ]),
+    touches: ['players'],
   }),
   /** Tell the network you are free to play. Replaces the poster's earlier post. */
   postAvailability: command({

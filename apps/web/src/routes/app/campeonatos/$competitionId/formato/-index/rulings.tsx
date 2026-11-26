@@ -1,4 +1,5 @@
 import {
+  fullName,
   Instant,
   PlayerId,
   RulingId,
@@ -86,7 +87,7 @@ export function Rulings({ championship }: { championship: Championship }) {
                 <p className="font-semibold">{describe(ruling.body)}</p>
                 <p className="text-sm">{ruling.reason}</p>
                 <p className="text-xs text-text-muted">
-                  {players.get(ruling.by)?.name}
+                  {fullName(players.get(ruling.by))}
                   {dot}
                   {format.shortDay(ruling.at)}
                 </p>

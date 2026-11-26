@@ -7,11 +7,10 @@ import {
   Hand,
   LayoutGrid,
   PlusCircle,
-  Settings,
-  ShieldCheck,
   SlidersHorizontal,
   Trophy,
   UserRound,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -40,6 +39,13 @@ function MoreScreen() {
     ...(groupId === undefined
       ? []
       : [
+          {
+            icon: Users,
+            title: 'more.group',
+            hint: 'more.group.hint',
+            testId: 'more-group',
+            link: { to: '/app/grupo/$groupId', params: { groupId } },
+          } satisfies Entry,
           {
             icon: Trophy,
             title: 'more.competitions',
@@ -76,17 +82,6 @@ function MoreScreen() {
       testId: 'more-config',
       link: { to: '/app/configuracoes' },
     },
-    ...(groupId !== undefined
-      ? [
-          {
-            icon: ShieldCheck,
-            title: 'more.admin',
-            hint: 'more.admin.hint',
-            testId: 'more-admin',
-            link: { to: '/app/grupo/$groupId/admin', params: { groupId } },
-          } satisfies Entry,
-        ]
-      : []),
     ...(player?.position === 'goalkeeper'
       ? [
           {
@@ -98,17 +93,6 @@ function MoreScreen() {
           } satisfies Entry,
         ]
       : []),
-    ...(groupId === undefined
-      ? []
-      : [
-          {
-            icon: Settings,
-            title: 'more.settings',
-            hint: 'more.settings.hint',
-            testId: 'more-settings',
-            link: { to: '/app/grupo/$groupId/ajustes', params: { groupId } },
-          } satisfies Entry,
-        ]),
     {
       icon: PlusCircle,
       title: 'more.newGroup',

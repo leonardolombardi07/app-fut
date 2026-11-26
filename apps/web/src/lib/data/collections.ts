@@ -61,6 +61,17 @@ function createAll() {
         }),
       ),
     ),
+    venueChanges: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'venueChanges',
+          queryKey: ['venueChanges'],
+          queryFn: () => load('venueChanges'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     groups: createCollection(
       whole(
         queryCollectionOptions({

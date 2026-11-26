@@ -1,0 +1,150 @@
+import { VenueName, type CourtId, type GameFormat, type VenueId } from '@repo/domain'
+import { useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/ui/field'
+import { Segmented } from '@/components/ui/segmented'
+import { Sheet } from '@/components/ui/sheet'
+import { Stepper } from '@/components/ui/stepper'
+import { createVenue, useVenues } from '@/lib/data'
+
+const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
+const sizeOf: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
+
+/**
+ * Put a venue in the app that is not there yet, with its first court. Only the
+ * least needed to play there: the rest is filled in on its page, by anyone in
+ * a group that plays there.
+ */
+export function NewVenueSheet({
+  open,
+  onOpenChange,
+  near,
+  onCreated,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** A venue the group knows, to start the city from. */
+  near: VenueId | undefined
+  onCreated: (venueId: VenueId, courtId: CourtId | undefined) => void
+}) {
+  const intl = useIntl()
+  const nearby = useVenues().find((venue) => venue.id === near)
+  const [name, setName] = useState('')
+  const [neighborhood, setNeighborhood] = useState('')
+  const [city, setCity] = useState<string>()
+  const [address, setAddress] = useState('')
+  const [format, setFormat] = useState<GameFormat>('society')
+  const [size, setSize] = useState<number>()
+  const [showError, setShowError] = useState(false)
+  const [sending, setSending] = useState(false)
+
+  const shownCity = city ?? nearby?.city ?? ''
+  const named = VenueName.safeParse(name)
+  const valid = named.success && neighborhood.trim() !== '' && shownCity.trim() !== ''
+
+  function error(bad: boolean): { error?: string } {
+    return showError && bad ? { error: intl.formatMessage({ id: 'venue.new.required' }) } : {}
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={intl.formatMessage({ id: 'venue.new.title' })}
+      description={intl.formatMessage({ id: 'venue.new.description' })}
+    >
+      <form
+        className="flex flex-col gap-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!valid) {
+            setShowError(true)
+            return
+          }
+          setSending(true)
+          const courtSize = size ?? sizeOf[format]
+          void createVenue({
+            name: named.data,
+            neighborhood: neighborhood.trim(),
+            city: shownCity.trim(),
+            ...(address.trim() === '' ? {} : { address: address.trim() }),
+            court: {
+              name: intl.formatMessage({ id: 'venue.new.courtName' }),
+              format,
+              playersPerTeam: courtSize,
+            },
+          }).then((venueId) => {
+            setSending(false)
+            if (venueId !== undefined) onCreated(venueId, undefined)
+          })
+        }}
+      >
+        <TextField
+          label={intl.formatMessage({ id: 'venue.field.name' })}
+          value={name}
+          maxLength={60}
+          autoFocus
+          data-testid="venue-new-name"
+          onChange={(event) => {
+            setName(event.target.value)
+          }}
+          {...error(!named.success)}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label={intl.formatMessage({ id: 'venue.field.neighborhood' })}
+            value={neighborhood}
+            maxLength={60}
+            onChange={(event) => {
+              setNeighborhood(event.target.value)
+            }}
+            {...error(neighborhood.trim() === '')}
+          />
+          <TextField
+            label={intl.formatMessage({ id: 'venue.field.city' })}
+            value={shownCity}
+            maxLength={60}
+            onChange={(event) => {
+              setCity(event.target.value)
+            }}
+            {...error(shownCity.trim() === '')}
+          />
+        </div>
+        <TextField
+          label={intl.formatMessage({ id: 'venue.field.address' })}
+          hint={intl.formatMessage({ id: 'venue.field.optional' })}
+          value={address}
+          maxLength={120}
+          onChange={(event) => {
+            setAddress(event.target.value)
+          }}
+        />
+        <Segmented
+          label={intl.formatMessage({ id: 'venue.court.format' })}
+          value={format}
+          onValueChange={(next) => {
+            setFormat(next)
+            setSize(undefined)
+          }}
+          options={formats.map((value) => ({
+            value,
+            label: intl.formatMessage({ id: `format.${value}` }),
+          }))}
+        />
+        <Stepper
+          label={intl.formatMessage({ id: 'rules.size' })}
+          decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
+          increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
+          min={2}
+          max={11}
+          value={size ?? sizeOf[format]}
+          onValueChange={setSize}
+        />
+        <Button type="submit" disabled={sending} data-testid="venue-new-submit">
+          <FormattedMessage id="venue.new.submit" />
+        </Button>
+      </form>
+    </Sheet>
+  )
+}

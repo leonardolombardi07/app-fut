@@ -16,6 +16,7 @@ import { now } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
+import { AttributeHelp } from '../skill/attribute-info'
 
 export type Contender = {
   player: Player
@@ -136,18 +137,21 @@ function GroupRows({ group, pair }: { group: AttributeGroup; pair: Pair<Contende
         bars
         values={[groupValue(a.attributes, group), groupValue(b.attributes, group)]}
         label={
-          <button
-            type="button"
-            aria-expanded={open}
-            data-testid={`compare-${group}`}
-            className="inline-flex min-h-9 items-center gap-0.5"
-            onClick={() => {
-              setOpen(!open)
-            }}
-          >
-            <FormattedMessage id={`attribute.group.${group}`} />
-            <ChevronDown aria-hidden="true" className={cn('size-3.5', open && 'rotate-180')} />
-          </button>
+          <span className="inline-flex items-center gap-1.5">
+            <button
+              type="button"
+              aria-expanded={open}
+              data-testid={`compare-${group}`}
+              className="inline-flex min-h-9 items-center gap-0.5"
+              onClick={() => {
+                setOpen(!open)
+              }}
+            >
+              <FormattedMessage id={`attribute.group.${group}`} />
+              <ChevronDown aria-hidden="true" className={cn('size-3.5', open && 'rotate-180')} />
+            </button>
+            <AttributeHelp attribute={{ kind: 'group', group }} />
+          </span>
         }
       />
       {open
@@ -160,7 +164,12 @@ function GroupRows({ group, pair }: { group: AttributeGroup; pair: Pair<Contende
                 detailValue(a.attributes, group, detail.name),
                 detailValue(b.attributes, group, detail.name),
               ]}
-              label={<FormattedMessage id={`attribute.${detail.name}`} />}
+              label={
+                <span className="inline-flex items-center gap-1.5">
+                  <FormattedMessage id={`attribute.${detail.name}`} />
+                  <AttributeHelp attribute={{ kind: 'detail', group, name: detail.name }} />
+                </span>
+              }
             />
           ))
         : null}

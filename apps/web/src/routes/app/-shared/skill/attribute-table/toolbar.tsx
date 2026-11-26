@@ -1,12 +1,12 @@
 import { Position } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Columns3, ListFilter, Maximize2, Minimize2, Search, X } from 'lucide-react'
-import { useId, type ReactNode } from 'react'
+import { Columns3, ListFilter, Maximize2, Minimize2 } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
+import { ActiveFilter, ChipDivider, SmallChip } from '../../data-table/chips'
+import { SearchBox } from '../../data-table/search-box'
 import { scoreLabel } from './filter-sheet'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
 
@@ -17,68 +17,6 @@ const standingShort: Record<Standing, MessageKey> = {
   hired: 'attribute.table.who.hired',
   guests: 'attribute.table.who.guests',
   outside: 'attribute.table.who.outside',
-}
-
-/** A small chip: 44px tall on a phone, compact where there is a mouse. */
-function SmallChip({
-  active,
-  testId,
-  onClick,
-  children,
-}: {
-  active: boolean
-  testId: string
-  onClick: () => void
-  children: ReactNode
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      data-testid={testId}
-      onClick={onClick}
-      className={cn(
-        'relative inline-flex min-h-11 shrink-0 items-center rounded-full border px-3 text-xs font-semibold whitespace-nowrap md:min-h-8',
-        active
-          ? 'border-action bg-action text-on-action'
-          : 'border-border text-text hover:bg-surface-muted',
-      )}
-    >
-      {children}
-    </button>
-  )
-}
-
-function Divider() {
-  return <span aria-hidden="true" className="my-2 w-px shrink-0 bg-border md:my-1.5" />
-}
-
-/** A filter that is on, said in words, that takes itself off when pressed. */
-function ActiveFilter({
-  children,
-  testId,
-  onRemove,
-}: {
-  children: ReactNode
-  testId: string
-  onRemove: () => void
-}) {
-  const intl = useIntl()
-  return (
-    <button
-      type="button"
-      data-testid={testId}
-      onClick={onRemove}
-      className="relative inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-surface-muted pr-2 pl-3 text-xs font-semibold md:min-h-7"
-    >
-      {children}
-      <span className="sr-only">
-        {space}
-        {intl.formatMessage({ id: 'attribute.table.filter.remove' })}
-      </span>
-      <X aria-hidden="true" className="size-3" />
-    </button>
-  )
 }
 
 const iconClass = 'size-11 md:size-9'
@@ -124,51 +62,13 @@ export function Toolbar({
   total: number
 }) {
   const intl = useIntl()
-  const searchId = useId()
-  const clearLabel = intl.formatMessage({ id: 'attribute.table.search.clear' })
   const filtered = activeCount > 0 || query.trim() !== ''
 
   return (
     <div className="@container flex flex-col gap-2" data-testid="attribute-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
         <div className="relative order-1 min-w-0 flex-1 @2xl:max-w-sm @7xl:w-64 @7xl:flex-none">
-          <label htmlFor={searchId} className="sr-only">
-            {intl.formatMessage({ id: 'roster.search' })}
-          </label>
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-muted"
-          />
-          <input
-            id={searchId}
-            /* Not type="search": its own clear button is too small to tap. */
-            type="text"
-            role="searchbox"
-            enterKeyHint="search"
-            autoComplete="off"
-            value={query}
-            placeholder={intl.formatMessage({ id: 'roster.searchPlaceholder' })}
-            data-testid="attribute-search"
-            className="min-h-11 w-full rounded-full border border-border bg-surface pr-10 pl-9 text-base text-text placeholder:text-text-muted md:min-h-9 md:text-sm"
-            onChange={(event) => {
-              onQueryChange(event.target.value)
-            }}
-          />
-          {query === '' ? null : (
-            <Tooltip label={clearLabel}>
-              <button
-                type="button"
-                aria-label={clearLabel}
-                data-testid="attribute-search-clear"
-                className="absolute top-1/2 right-0.5 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:bg-surface-muted md:size-8"
-                onClick={() => {
-                  onQueryChange('')
-                }}
-              >
-                <X aria-hidden="true" className="size-3.5" />
-              </button>
-            </Tooltip>
-          )}
+          <SearchBox query={query} onQueryChange={onQueryChange} testId="attribute-search" />
         </div>
 
         <div className="order-2 ml-auto flex shrink-0 items-center @7xl:order-3">
@@ -234,7 +134,7 @@ export function Toolbar({
                   <FormattedMessage id={standingShort[standing]} />
                 </SmallChip>
               ))}
-              <Divider />
+              <ChipDivider />
             </>
           ) : null}
           {Position.options

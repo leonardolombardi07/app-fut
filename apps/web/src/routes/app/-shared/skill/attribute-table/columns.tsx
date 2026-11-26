@@ -240,9 +240,11 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
       {edits ? (
         <Menu
           align="start"
+          openOnHover
           trigger={
             <IconButton
               label={intl.formatMessage({ id: 'attribute.table.openEditor' }, { player: name })}
+              tooltip={false}
               data-testid={`edit-menu-${player.id}`}
               className="size-11 text-text-muted md:size-8"
             >

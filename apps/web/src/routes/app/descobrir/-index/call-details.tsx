@@ -1,6 +1,7 @@
 import {
   initials,
   spotsLeft,
+  takesPrice,
   teamRoster,
   type Competition,
   type CompetitionId,
@@ -17,6 +18,7 @@ import { closeCall, useMatches, useRoster } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, versus } from '@/lib/punctuation'
 import { sessionWhen } from '../../-shared/session-panel'
+import { OfferFacts, OrganizerContact } from '../../-shared/hiring/offer-facts'
 import { CallAction, Requirements } from './call-parts'
 import { Facts } from './post-card'
 import { ago, callWhere } from './words'
@@ -44,6 +46,10 @@ export function CallDetails({
   const intl = useIntl()
   const format = useFormat()
   const decision = decisionFor(call, viewer)
+  /* Once booked, the player needs to reach who runs the day. */
+  const booked = call.applications.some(
+    (row) => row.playerId === viewer.playerId && row.status === 'accepted',
+  )
 
   return (
     <div className="flex flex-col gap-5" data-testid="call-details">
@@ -68,6 +74,12 @@ export function CallDetails({
       <Facts call={call} subject={subject} />
 
       {subject.kind === 'session' ? <SessionFacts session={subject.session} /> : null}
+      {call.kind === 'session' && subject.kind === 'session' && takesPrice(call) ? (
+        <Block title={intl.formatMessage({ id: 'hire.facts.title' })}>
+          <OfferFacts call={call} session={subject.session} />
+        </Block>
+      ) : null}
+      {booked ? <OrganizerContact groupId={call.groupId} /> : null}
       {subject.kind === 'competitionTeam' ? (
         <TeamFacts competition={subject.competition} teamId={subject.team.id} now={now} />
       ) : null}
@@ -284,6 +296,16 @@ function ManageCall({ call }: { call: OpenCall }) {
           values={{ waiting, left: spotsLeft(call) }}
         />
       </p>
+      {call.kind === 'session' && takesPrice(call) ? (
+        <Link
+          to="/app/pelada/$sessionId/goleiro"
+          params={{ sessionId: call.sessionId }}
+          className={buttonClass({ variant: 'secondary' })}
+          data-testid={`keeper-page-${call.id}`}
+        >
+          <FormattedMessage id="hire.manage.compare" />
+        </Link>
+      ) : null}
       {call.status === 'open' ? (
         <Button
           variant="secondary"

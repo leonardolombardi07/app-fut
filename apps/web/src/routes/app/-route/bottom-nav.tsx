@@ -10,9 +10,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
-  ShieldCheck,
   Trophy,
   User,
+  Users,
   type LucideIcon,
 } from 'lucide-react'
 import { useIntl } from 'react-intl'
@@ -47,7 +47,7 @@ const placeClass: Record<Place, string> = {
   bar: 'flex md:hidden',
 }
 
-function sectionsFor(groupId: GroupId | undefined, manages: boolean): Sections {
+function sectionsFor(groupId: GroupId | undefined): Sections {
   const home: Item = {
     label: 'nav.home',
     icon: Home,
@@ -88,12 +88,14 @@ function sectionsFor(groupId: GroupId | undefined, manages: boolean): Sections {
     return { main: [home, discover], foot: [profile, config], more }
   }
   const params = { groupId }
-  const admin: Item = {
-    label: 'nav.admin',
-    icon: ShieldCheck,
-    testId: 'nav-admin',
-    link: { to: '/app/grupo/$groupId/admin', params },
+  const group: Item = {
+    label: 'nav.group',
+    icon: Users,
+    testId: 'nav-group',
+    link: { to: '/app/grupo/$groupId', params },
     place: 'rail',
+    /* Only the group page itself: its areas have items of their own. */
+    exact: true,
   }
   return {
     main: [
@@ -133,9 +135,10 @@ function sectionsFor(groupId: GroupId | undefined, manages: boolean): Sections {
         link: { to: '/app/grupo/$groupId/estatisticas', params },
         place: 'rail',
       },
+      group,
       discover,
     ],
-    foot: [...(manages ? [admin] : []), profile, config],
+    foot: [profile, config],
     more,
   }
 }
@@ -145,17 +148,11 @@ function sectionsFor(groupId: GroupId | undefined, manages: boolean): Sections {
  * at the bottom on phones, and a side rail from tablets up that opens to show
  * labels or closes to icons, as each person prefers on each device.
  */
-export function BottomNav({
-  groupId,
-  manages,
-}: {
-  groupId: GroupId | undefined
-  manages: boolean
-}) {
+export function BottomNav({ groupId }: { groupId: GroupId | undefined }) {
   const intl = useIntl()
   const rail = useRail()
   const toggleLabel = intl.formatMessage({ id: rail.open ? 'nav.rail.close' : 'nav.rail.open' })
-  const { main, foot, more } = sectionsFor(groupId, manages)
+  const { main, foot, more } = sectionsFor(groupId)
 
   function renderItem(item: Item, className?: string) {
     const label = intl.formatMessage({ id: item.label })
@@ -163,7 +160,7 @@ export function BottomNav({
       <Link
         key={item.label}
         {...item.link}
-        activeOptions={{ exact: item.exact ?? false }}
+        activeOptions={{ exact: item.exact ?? false, includeSearch: false }}
         activeProps={{ className: 'text-text md:bg-surface-muted' }}
         inactiveProps={{ className: 'text-text-muted' }}
         data-testid={item.testId}

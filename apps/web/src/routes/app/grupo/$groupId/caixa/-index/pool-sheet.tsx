@@ -6,7 +6,7 @@ import { Chip } from '@/components/ui/chip'
 import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { createPool, editPool } from '@/lib/data'
-import { type NameOf } from './parties'
+import { type NameOf } from '../../../../-shared/ledger/parties'
 
 /**
  * Create a rateio or change it: its name and who takes part. Whoever is in a

@@ -13,6 +13,7 @@ import {
   StageId,
   TeamId,
   VenueId,
+  ClockTime,
 } from './ids'
 import { TeamSize, squadOf } from './lineup'
 import { tallyPlayers, type Match, type MatchEvent } from './match'
@@ -339,10 +340,6 @@ export const Registration = z.object({
   minPlayers: z.number().int().min(1).max(60).nullable(),
 })
 export type Registration = z.infer<typeof Registration>
-
-/** A wall-clock time of day, "HH:mm". */
-export const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-export type ClockTime = z.infer<typeof ClockTime>
 
 const period = {
   id: BlackoutId,

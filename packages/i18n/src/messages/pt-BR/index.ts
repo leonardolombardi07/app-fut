@@ -1,8 +1,13 @@
+import { attributeInfo } from './attribute-info'
 import { board } from './board'
 import { change } from './change'
 import { championship } from './championship'
 import { common } from './common'
+import { create } from './create'
+import { embedded } from './embedded'
 import { group } from './group'
+import { home } from './home'
+import { hiring } from './hiring'
 import { league } from './league'
 import { network } from './network'
 import { pelada } from './pelada'
@@ -13,11 +18,16 @@ import { teams } from './teams'
 
 /* ICU messages. Keys are stable identifiers; never hard-code user-facing text in components. */
 export const ptBR = {
+  ...attributeInfo,
   ...change,
   ...championship,
   ...common,
+  ...create,
+  ...embedded,
   ...session,
   ...group,
+  ...home,
+  ...hiring,
   ...league,
   ...board,
   ...network,

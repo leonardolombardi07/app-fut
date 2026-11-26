@@ -1,26 +1,34 @@
 import {
   SessionName,
   defaultTeamSize,
+  parseCentavos,
   type Group,
   type MatchLength,
   type Session,
+  type UsualSlot,
+  type Venue,
 } from '@repo/domain'
-import { useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { Drawer, useOpenKey } from '@/components/ui/drawer'
 import { TextField } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
+import { Switch } from '@/components/ui/switch'
+import { cn } from '@/lib/cn'
 import { createSession, useSessions, useVenues } from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { fromLocal, localDay, localTime } from '@/lib/local-time'
+import { dot, space } from '@/lib/punctuation'
+import { asWeekday } from '@/lib/weekday'
 import { PlaceSelect, courtOf, type Place } from './place-select'
-import { toLocalInput } from '@/lib/local-time'
 
-/** The group's next usual day and time that has not passed yet. */
-function nextUsualStart(group: Pick<Group, 'weekday' | 'startTime'>): Date {
-  const [hours = 21, minutes = 0] = group.startTime.split(':').map(Number)
+/** When a weekday and time next come round, not counting one that has started. */
+function nextStartOf(slot: Pick<UsualSlot, 'weekday' | 'startTime'>): Date {
+  const [hours = 21, minutes = 0] = slot.startTime.split(':').map(Number)
   const start = new Date()
   start.setHours(hours, minutes, 0, 0)
-  let daysAhead = (group.weekday - start.getDay() + 7) % 7
+  let daysAhead = (slot.weekday - start.getDay() + 7) % 7
   if (daysAhead === 0 && start.getTime() <= Date.now()) daysAhead = 7
   start.setDate(start.getDate() + daysAhead)
   return start
@@ -29,16 +37,118 @@ function nextUsualStart(group: Pick<Group, 'weekday' | 'startTime'>): Date {
 /** The match length most recent sessions used, else ten minutes. */
 function usualMinutes(sessions: readonly Session[]): MatchLength {
   const counts = new Map<MatchLength, number>()
-  for (const session of [...sessions]
-    .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-    .slice(0, 6)) {
+  for (const session of sessions.slice(0, 6)) {
     counts.set(session.matchMinutes, (counts.get(session.matchMinutes) ?? 0) + 1)
   }
   const [usual] = [...counts].sort((a, b) => b[1] - a[1])
   return usual === undefined ? 10 : usual[0]
 }
 
-/** Schedule the next session: pre-filled with the group's usual day, time and size. */
+/** Centavos as the organizer types them: "150,00". */
+function moneyText(amount: number): string {
+  return `${String(Math.floor(amount / 100))},${String(amount % 100).padStart(2, '0')}`
+}
+
+/** What a new pelada can start from: one of the group's usual days, or one already played. */
+type Source = { kind: 'usual'; slot: UsualSlot } | { kind: 'past'; session: Session }
+
+function sourceKey(source: Source): string {
+  return source.kind === 'usual' ? `usual:${source.slot.id}` : `past:${source.session.id}`
+}
+
+/** The pelada as it is being filled in. Size and capacity follow the court until set. */
+type Draft = {
+  day: string
+  time: string
+  place: Place
+  size: number | undefined
+  matchMinutes: MatchLength
+  capacity: number | undefined
+  cost: string
+  name: string
+}
+
+/** Past sessions worth starting from: newest first, one per distinct way of playing. */
+function pastSources(sessions: readonly Session[]): Session[] {
+  const seen = new Set<string>()
+  const sources: Session[] = []
+  for (const session of sessions) {
+    if (session.status === 'cancelled') continue
+    const start = new Date(session.startsAt)
+    const signature = [
+      start.getDay(),
+      localTime(start),
+      session.venueId,
+      session.courtId ?? '',
+      session.playersPerTeam,
+      session.matchMinutes ?? '',
+      session.capacity,
+      session.courtCost,
+    ].join('|')
+    if (seen.has(signature)) continue
+    seen.add(signature)
+    sources.push(session)
+    if (sources.length === 3) break
+  }
+  return sources
+}
+
+/**
+ * The draft a source gives. A usual day takes its court, else the court last
+ * played on at its venue, else one of the group's format there. A past pelada
+ * gives everything but its name and its date: the date is the next time its
+ * weekday and hour come round.
+ */
+function draftFrom(
+  source: Source,
+  context: { group: Group; sessions: readonly Session[]; venues: readonly Venue[] },
+  name: string,
+): Draft {
+  if (source.kind === 'past') {
+    const { session } = source
+    const was = new Date(session.startsAt)
+    const start = nextStartOf({ weekday: was.getDay(), startTime: localTime(was) })
+    return {
+      day: localDay(start),
+      time: localTime(start),
+      place: {
+        venueId: session.venueId,
+        ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
+      },
+      size: session.playersPerTeam,
+      matchMinutes: session.matchMinutes,
+      capacity: session.capacity,
+      cost: session.courtCost > 0 ? moneyText(session.courtCost) : '',
+      name,
+    }
+  }
+  const { slot } = source
+  const start = nextStartOf(slot)
+  const last = context.sessions.find(
+    (session) => session.venueId === slot.venueId && session.courtId !== undefined,
+  )
+  const venue = context.venues.find((row) => row.id === slot.venueId)
+  const courtId =
+    slot.courtId ??
+    last?.courtId ??
+    venue?.courts.find((court) => court.format === context.group.format)?.id
+  return {
+    day: localDay(start),
+    time: localTime(start),
+    place: { venueId: slot.venueId, ...(courtId === undefined ? {} : { courtId }) },
+    size: undefined,
+    matchMinutes: usualMinutes(context.sessions),
+    capacity: undefined,
+    cost: '',
+    name,
+  }
+}
+
+/**
+ * Schedule a pelada: a drawer that opens filled in with the group's usual day
+ * that comes round first. Starting from another usual day or from a past
+ * pelada copies its place, its hour and how it was played.
+ */
 export function ScheduleSheet({
   group,
   open,
@@ -48,120 +158,308 @@ export function ScheduleSheet({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const intl = useIntl()
-  const [when, setWhen] = useState(() => toLocalInput(nextUsualStart(group)))
-  const [name, setName] = useState('')
-  const venues = useVenues()
-  const sessions = useSessions(group.id)
-  /* The usual place: the court last played on at the group's venue, else one of its format. */
-  const [place, setPlace] = useState<Place>(() => {
-    const last = [...sessions]
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-      .find((session) => session.venueId === group.venueId && session.courtId !== undefined)
-    const venue = venues.find((row) => row.id === group.venueId)
-    const courtId =
-      last?.courtId ?? venue?.courts.find((court) => court.format === group.format)?.id
-    return { venueId: group.venueId, ...(courtId === undefined ? {} : { courtId }) }
-  })
-  const [chosenSize, setChosenSize] = useState<number>()
-  const size = chosenSize ?? defaultTeamSize(group, courtOf(venues, place))
-  const [chosenCapacity, setCapacity] = useState<string>()
-  /* Two reserves over two full teams, following the size until typed over. */
-  const capacity = chosenCapacity ?? String(size * 2 + 2)
-  const [showError, setShowError] = useState(false)
+  const key = useOpenKey(open)
+  return <ScheduleDrawer key={key} group={group} open={open} onOpenChange={onOpenChange} />
+}
 
-  const start = new Date(when)
-  const places = Number(capacity)
-  const valid =
-    !Number.isNaN(start.getTime()) &&
-    start.getTime() > Date.now() &&
-    Number.isInteger(places) &&
-    places >= 2
+function ScheduleDrawer({
+  group,
+  open,
+  onOpenChange,
+}: {
+  group: Group
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const formId = useId()
+  const venues = useVenues()
+  const stored = useSessions(group.id)
+  /* Newest first, as every default here reads them. */
+  const sessions = useMemo(
+    () => [...stored].sort((a, b) => b.startsAt.localeCompare(a.startsAt)),
+    [stored],
+  )
+  /* The usual days in the order they come round, then what was played lately. */
+  const sources = useMemo((): Source[] => {
+    const usual = [...group.slots]
+      .map((slot) => ({ slot, at: nextStartOf(slot).getTime() }))
+      .sort((a, b) => a.at - b.at)
+      .map(({ slot }): Source => ({ kind: 'usual', slot }))
+    const past = pastSources(
+      sessions.filter((session) => session.startsAt <= new Date().toISOString()),
+    )
+    return [...usual, ...past.map((session): Source => ({ kind: 'past', session }))]
+  }, [group.slots, sessions])
+  const context = { group, sessions, venues }
+  const [first] = sources
+  /* Fixed when the drawer opens: the day it starts from does not move while filling it in. */
+  const [chosen, setChosen] = useState(() => (first === undefined ? '' : sourceKey(first)))
+  const [draft, setDraft] = useState<Draft>(() =>
+    draftFrom(first ?? { kind: 'usual', slot: group.slots[0] }, context, ''),
+  )
+  const [showErrors, setShowErrors] = useState(false)
+  const [saving, setSaving] = useState(false)
+
+  const size = draft.size ?? defaultTeamSize(group, courtOf(venues, draft.place))
+  /* Two reserves over two full teams, following the size until set. */
+  const capacity = draft.capacity ?? size * 2 + 2
+  const startsAt = fromLocal(draft.day, draft.time)
+  const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.now()
+  const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
+  const costValid = cost !== undefined
+
+  function change(next: Partial<Draft>): void {
+    setDraft((current) => ({ ...current, ...next }))
+  }
+
+  async function submit(): Promise<void> {
+    if (!whenValid || cost === undefined) {
+      setShowErrors(true)
+      return
+    }
+    const named = SessionName.safeParse(draft.name)
+    setSaving(true)
+    const created = await createSession({
+      groupId: group.id,
+      ...(named.success ? { name: named.data } : {}),
+      ...draft.place,
+      playersPerTeam: size,
+      matchMinutes: draft.matchMinutes,
+      startsAt,
+      capacity,
+      courtCost: cost,
+    })
+    setSaving(false)
+    if (created) onOpenChange(false)
+  }
+
+  function sourceLabel(source: Source): { title: string; place: string } {
+    function venueOf(venueId: Venue['id']): string {
+      return venues.find((venue) => venue.id === venueId)?.name ?? ''
+    }
+    if (source.kind === 'usual') {
+      return {
+        title: intl.formatMessage(
+          { id: 'create.session.from.usual' },
+          {
+            weekday: intl.formatMessage({ id: `weekday.short.${asWeekday(source.slot.weekday)}` }),
+            time: source.slot.startTime,
+          },
+        ),
+        place: venueOf(source.slot.venueId),
+      }
+    }
+    const { session } = source
+    return {
+      title:
+        session.name === undefined
+          ? intl.formatMessage(
+              { id: 'create.session.from.past' },
+              { date: format.date(session.startsAt) },
+            )
+          : intl.formatMessage({ id: 'create.session.from.pastNamed' }, { name: session.name }),
+      place: [
+        `${format.weekday(session.startsAt)}${space}${format.time(session.startsAt)}`,
+        venueOf(session.venueId),
+      ].join(dot),
+    }
+  }
 
   return (
-    <Sheet
+    <Drawer
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'schedule.title' })}
-      description={intl.formatMessage({ id: 'schedule.description' })}
-    >
-      <form
-        className="flex flex-col gap-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!valid) {
-            setShowError(true)
-            return
-          }
-          const named = SessionName.safeParse(name)
-          void createSession({
-            groupId: group.id,
-            ...(named.success ? { name: named.data } : {}),
-            ...place,
-            playersPerTeam: size,
-            matchMinutes: usualMinutes(sessions),
-            startsAt: start.toISOString(),
-            capacity: places,
-            courtCost: 0,
-          })
-          setShowError(false)
-          setName('')
-          onOpenChange(false)
-        }}
-      >
-        <TextField
-          label={intl.formatMessage({ id: 'schedule.when' })}
-          type="datetime-local"
-          value={when}
-          onChange={(event) => {
-            setWhen(event.target.value)
-          }}
-          data-testid="schedule-when"
-          {...(showError && !valid ? { error: intl.formatMessage({ id: 'schedule.error' }) } : {})}
-        />
-        <TextField
-          label={intl.formatMessage({ id: 'schedule.name' })}
-          hint={intl.formatMessage({ id: 'schedule.nameHint' })}
-          value={name}
-          maxLength={60}
-          onChange={(event) => {
-            setName(event.target.value)
-          }}
-          data-testid="schedule-name"
-        />
-        <PlaceSelect
-          venues={venues}
-          value={place}
-          onValueChange={(next) => {
-            setPlace(next)
-            /* Another court, another usual size. */
-            setChosenSize(undefined)
-          }}
-        />
-        <Stepper
-          label={intl.formatMessage({ id: 'rules.size' })}
-          decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-          increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-          min={2}
-          max={11}
-          value={size}
-          testId="schedule-size"
-          onValueChange={setChosenSize}
-        />
-        <TextField
-          label={intl.formatMessage({ id: 'schedule.capacity' })}
-          hint={intl.formatMessage({ id: 'schedule.capacityHint' })}
-          inputMode="numeric"
-          value={capacity}
-          onChange={(event) => {
-            setCapacity(event.target.value)
-          }}
-          data-testid="schedule-capacity"
-        />
-        <Button type="submit" fullWidth data-testid="schedule-submit">
+      description={intl.formatMessage({ id: 'create.session.description' })}
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+      testId="schedule-sheet"
+      footer={
+        <Button
+          type="submit"
+          form={formId}
+          fullWidth
+          pending={saving}
+          data-testid="schedule-submit"
+        >
           <FormattedMessage id="schedule.submit" />
         </Button>
+      }
+    >
+      <form
+        id={formId}
+        className="flex flex-col gap-5"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault()
+          void submit()
+        }}
+      >
+        {sources.length > 1 ? (
+          <div className="flex flex-col gap-3">
+            {(['usual', 'past'] as const).map((kind) => {
+              const row = sources.filter((source) => source.kind === kind)
+              if (row.length === 0) return null
+              return (
+                <fieldset key={kind} className="flex min-w-0 flex-col">
+                  <legend className="mb-2 text-sm font-semibold">
+                    <FormattedMessage id={`create.session.from.${kind}Title`} />
+                  </legend>
+                  <div className="scroll-thin -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1">
+                    {row.map((source) => {
+                      const id = sourceKey(source)
+                      const label = sourceLabel(source)
+                      const active = id === chosen
+                      return (
+                        <button
+                          key={id}
+                          type="button"
+                          aria-pressed={active}
+                          data-testid={`schedule-from-${kind}`}
+                          onClick={() => {
+                            setChosen(id)
+                            setDraft(draftFrom(source, context, draft.name))
+                          }}
+                          className={cn(
+                            'flex min-h-11 max-w-60 shrink-0 snap-start flex-col rounded-xl border-2 px-3 py-1.5 text-left transition-colors',
+                            active ? 'border-text' : 'border-border hover:border-text-muted',
+                          )}
+                        >
+                          <span className="truncate text-sm font-semibold first-letter:uppercase">
+                            {label.title}
+                          </span>
+                          <span className="truncate text-xs text-text-muted first-letter:uppercase">
+                            {label.place}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </fieldset>
+              )
+            })}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-3">
+          <TextField
+            label={intl.formatMessage({ id: 'create.session.day' })}
+            type="date"
+            value={draft.day}
+            onChange={(event) => {
+              change({ day: event.target.value })
+            }}
+            data-testid="schedule-day"
+          />
+          <TextField
+            label={intl.formatMessage({ id: 'create.session.time' })}
+            type="time"
+            value={draft.time}
+            onChange={(event) => {
+              change({ time: event.target.value })
+            }}
+            data-testid="schedule-time"
+          />
+        </div>
+        {showErrors && !whenValid ? (
+          <p role="alert" className="-mt-3 text-sm text-danger">
+            <FormattedMessage id="schedule.error" />
+          </p>
+        ) : null}
+        <PlaceSelect
+          venues={venues}
+          value={draft.place}
+          onValueChange={(place) => {
+            /* Another court, another usual size. */
+            change({ place, size: undefined })
+          }}
+        />
+
+        <section className="flex flex-col gap-3 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">
+            <FormattedMessage id="create.session.rules" />
+          </h3>
+          <Stepper
+            label={intl.formatMessage({ id: 'rules.size' })}
+            decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
+            increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
+            min={2}
+            max={11}
+            value={size}
+            testId="schedule-size"
+            onValueChange={(next) => {
+              change({ size: next })
+            }}
+          />
+          <Switch
+            label={intl.formatMessage({ id: 'rules.timed' })}
+            checked={draft.matchMinutes !== null}
+            onCheckedChange={(timed) => {
+              change({ matchMinutes: timed ? (usualMinutes(sessions) ?? 10) : null })
+            }}
+          />
+          {draft.matchMinutes === null ? null : (
+            <Stepper
+              label={intl.formatMessage({ id: 'rules.minutes' })}
+              decreaseLabel={intl.formatMessage({ id: 'create.session.minutes.less' })}
+              increaseLabel={intl.formatMessage({ id: 'create.session.minutes.more' })}
+              min={1}
+              max={90}
+              value={draft.matchMinutes}
+              testId="schedule-minutes"
+              onValueChange={(next) => {
+                change({ matchMinutes: next })
+              }}
+            />
+          )}
+        </section>
+
+        <section className="flex flex-col gap-3 border-t border-border pt-4">
+          <h3 className="text-sm font-semibold">
+            <FormattedMessage id="create.session.details" />
+          </h3>
+          <Stepper
+            label={intl.formatMessage({ id: 'schedule.capacity' })}
+            decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
+            increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
+            min={2}
+            max={99}
+            value={capacity}
+            testId="schedule-capacity"
+            onValueChange={(next) => {
+              change({ capacity: next })
+            }}
+          />
+          <p className="-mt-2 text-sm text-text-muted">
+            <FormattedMessage id="schedule.capacityHint" />
+          </p>
+          <TextField
+            label={intl.formatMessage({ id: 'create.session.cost' })}
+            hint={intl.formatMessage({ id: 'create.session.cost.hint' })}
+            inputMode="decimal"
+            placeholder="0,00"
+            value={draft.cost}
+            onChange={(event) => {
+              change({ cost: event.target.value })
+            }}
+            data-testid="schedule-cost"
+            {...(showErrors && !costValid
+              ? { error: intl.formatMessage({ id: 'create.session.cost.error' }) }
+              : {})}
+          />
+          <TextField
+            label={intl.formatMessage({ id: 'schedule.name' })}
+            hint={intl.formatMessage({ id: 'schedule.nameHint' })}
+            value={draft.name}
+            maxLength={60}
+            onChange={(event) => {
+              change({ name: event.target.value })
+            }}
+            data-testid="schedule-name"
+          />
+        </section>
       </form>
-    </Sheet>
+    </Drawer>
   )
 }

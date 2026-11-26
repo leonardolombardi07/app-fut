@@ -1,4 +1,5 @@
 import {
+  fullName,
   type GroupId,
   type Player,
   type PlayerId,
@@ -111,7 +112,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
             venueNames.get(session.venueId) ?? '',
             format.day(session.startsAt),
             format.date(session.startsAt),
-            mvpPlayer ? `${mvpPlayer.name} ${mvpPlayer.nickname ?? ''}` : '',
+            mvpPlayer ? `${fullName(mvpPlayer)} ${mvpPlayer.nickname ?? ''}` : '',
           ].join(' '),
         ),
       )
