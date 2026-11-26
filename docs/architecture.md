@@ -69,7 +69,7 @@ Rejected: API mounted inside the web app; TanStack Start server functions as the
 
 - **One typed command bus for every write.** Each mutation is a Zod-validated command with an actor, a permission check and an idempotency key. UI, AI and offline sync send the same commands.
 - **Selective event sourcing.**
-  - **Match**: append-only event log with source and status. Each event has a timestamp and a per-match sequence number; the sequence breaks ties between events logged in the same instant. Edits are stored as new events that refer to earlier ones; the user-facing experience is ordinary editing. The event types today are `goal`, `card`, `substitution`, `lineup` (a fix to who started), `void` (undo), `claim`, `confirm`, `reject` (who scored a score-only goal) and `decider` (who goes through after a knockout draw). Scores, stats, standings and who was on the pitch are projections.
+  - **Match**: append-only event log with source and status. Each event has a timestamp and a per-match sequence number; the sequence breaks ties between events logged in the same instant. Edits are stored as new events that refer to earlier ones; the user-facing experience is ordinary editing. The event types today are `goal` (optionally from the spot), `ownGoal`, `card` (of any colour a group uses), `substitution`, `moment` (commentary: a save, a miss, an injury, a comment), `lineup` (a fix to who started), `void` (undo), `claim`, `confirm`, `reject` (who scored a score-only goal), `decider` (who goes through after a knockout draw), `walkover` and `abandoned` (section 11). Lines of play carry a Markdown description (section 23). Scores, stats, standings and who was on the pitch are projections.
   - **Session tally**: the day's goals for a day logged without matches. Append-only; the latest stands (section 18).
   - **Ledger**: append-only double-entry rows, corrected by reversal entries (section 20).
   - **Everything else** (groups, memberships, sessions, policies): normal relational rows updated in place, with an audit log for sensitive changes such as policy overrides.
@@ -362,6 +362,10 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Stage` | One part of a championship: a league, groups or a knockout, with where its teams come from |
 | `Ruling` | A decision about a championship that others act on: a withdrawal, points taken, a draw of lots, a void |
 | `Walkover` (W.O.) | A match event: who did not come; the stage's rule gives the score |
+| `OwnGoal` | A match event: a goal into one's own net (gol contra). Stored on the team of whoever put it in; counts for the other side; credited to nobody |
+| `CardColour` | Yellow, red, and a group's own colours (blue, green, white). Only yellow and red feed suspensions and tiebreakers |
+| `Moment` | A match event that tells without counting: a chance, a save, the woodwork, a missed penalty, a foul, an injury, a piece of skill, a highlight, a comment |
+| `Markdown` | Text people write with a reduced Markdown syntax, stored as its source (section 23) |
 | `Abandoned` | A match event: the game stopped before its end, and what it is worth (pending, resume, replay, stands, awarded) |
 | `Suspension` | Games a player sits out after cards or a ruling; derived, never stored |
 | `Referee` | Someone who referees a championship's games, optionally tied to a team |
@@ -542,7 +546,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | In the history | Not in it, and why |
 | --- | --- |
 | Teams: moves, order, names, bibs, formations, add, delete, balance | Money: corrected by an appended reversal |
-| Match events, lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
+| Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
 | Attributes, playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
@@ -648,3 +652,28 @@ Decided 2026-11-26.
 - Read scoping is the screen's in the mock (section 10).
 
 Not built: a keeper's payout inside the app, ratings of a hired keeper by the group, notifications when an offer is answered, a keeper's own default price, and a payee outside the group named as a party on the expense.
+
+## 23. Match lines and the app's Markdown
+
+Decided 2026-11-26, when match events were completed.
+
+### Own goals, card colours and moments
+
+- **An own goal is an event of its own** (`ownGoal`), not a flag on `goal`. `teamId` is the team of whoever put it in, as on every line about a player, so "who was on the pitch" and lineups read it like a card. It counts for the other side through `scoringTeamOf` and `scoringSideOf`; every reader of the score goes through `scoreOf` or `scoringEvents` (the comeback record, the day's goal count, data quality). It is outside `creditedGoals`, so scorers, assists, claims and ratings never credit it; `tallyPlayers` and `matchPerformance` count it apart (`ownGoals`, a small rating penalty). A goal someone claimed cannot be edited into an own goal.
+- **Cards are `CardColour`**: yellow, red, and a group's own colours (blue for minutes off, green for fair play, white). Suspensions and a championship's discipline and tiebreakers count only yellow and red; the other colours show in the match and its numbers and count in a performance by their own rule. A card is painted in its colour by fixed tokens (`card-*`), always with its colour in words.
+- **A moment tells without counting** (`moment`, `MomentKind`): a chance, a save, the woodwork, a missed penalty, a foul, an injury, skill, a highlight, a comment. It names up to six players, the protagonist first (who saved, who missed, who was fouled), and `teamId` is the protagonist's team, absent for a line about the game. It needs a player or a description. A moment's protagonist on a side counts as having been on the pitch, as a scorer does; the others named do not. Moments feed no score, ranking or rating yet.
+- **Editing any line is one command** (`amendEvent`): a void of the line and its whole new version (`PlayContent`) in the same place, which may change its kind (a goal that was an own goal). Substitutions are taken out and logged again instead. `amendGoal` is gone from the contract; the board's quick scorer and assist use `amendEvent`.
+- **Logging is weighted by how often it happens**: goal, card and substitution are one tap from the match; an own goal, a card of another colour and every moment are one step deeper. From the list of matches an organizer logs a line without opening the match.
+- Every line is optimistic, never refetches on success and is in the undo history (section 19).
+
+Rejected: own goal as `goal` with a flag (every reader of `scorerId` would need to remember it); one event type per moment kind (nine members that differ only in words); card colours as free text (no tokens, no rules).
+
+### Markdown
+
+- **What is stored is the Markdown source**, trimmed, at most 2,000 characters (`Markdown`, `maxMarkdownLength` in `@repo/domain/markdown.ts`). Never HTML, never a rendered form. `plainTextOf` gives a one-line text for previews, notices and accessible names.
+- **The syntax is reduced**: paragraphs, line breaks, bold, italic, strike-through, links (and bare web addresses), bulleted and numbered lists, quotes and inline code. Headings, images, tables and code blocks render as their plain text. Raw HTML is never rendered.
+- **One renderer for the whole app**: `MarkdownText` (`components/ui/markdown.tsx`), on `react-markdown` with `remark-gfm`, an allow-list of elements, `skipHtml`, and links kept only for `http`, `https` and `mailto`, opened in a new tab with `noopener noreferrer nofollow ugc`. It builds React elements from a syntax tree, so there is no `dangerouslySetInnerHTML` and nothing to sanitise after the fact. `MarkdownEditor` writes it: a text area with bold, italic, list and link buttons, a preview tab that is the same renderer, and a counter near the limit.
+- **The server validates length only**; rendering is each client's, with the same rules. The native app will need a renderer with the same allow-list.
+- **Media come later as attachments**, by id (`Attachment`, section 20), never as Markdown images or links to uploaded files. A line of play will gain `attachments: AttachmentList` in the command and the row; the description stays text. Not built.
+
+Rejected: storing HTML; a WYSIWYG editor (heavy on phones, and stores HTML); rendering through `marked` plus DOMPurify (a sanitiser to keep up to date instead of never producing HTML); allowing images in the text (they would bypass the attachment store, its limits and its scanning).

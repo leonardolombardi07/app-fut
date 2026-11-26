@@ -1414,18 +1414,32 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     /* No start time: nobody ran a clock, so nothing here can invent minutes. */
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
     input.goals.forEach(({ eventId, ...goal }, seq) => {
-      ctx.db.put('matchEvents', {
+      const base = {
         id: eventId,
         matchId: match.id,
         at: input.at,
         seq,
         recordedBy,
-        source: 'admin',
-        status: 'official',
+        source: 'admin' as const,
+        status: 'official' as const,
+        ...(goal.minute === undefined ? {} : { minute: goal.minute }),
+      }
+      if (goal.ownGoal) {
+        /* Stored on the team of whoever put it in: the other one. */
+        const conceding = goal.teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId
+        ctx.db.put('matchEvents', {
+          ...base,
+          type: 'ownGoal',
+          teamId: conceding,
+          ...(goal.scorerId === undefined ? {} : { playerId: goal.scorerId }),
+        })
+        return
+      }
+      ctx.db.put('matchEvents', {
+        ...base,
         type: 'goal',
         teamId: goal.teamId,
         ...(goal.scorerId === undefined ? {} : { scorerId: goal.scorerId }),
-        ...(goal.minute === undefined ? {} : { minute: goal.minute }),
       })
     })
     if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
@@ -1618,8 +1632,36 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       teamId: input.teamId,
       ...(input.scorerId === undefined ? {} : { scorerId: input.scorerId }),
       ...(input.assistId === undefined ? {} : { assistId: input.assistId }),
+      ...(input.penalty === undefined ? {} : { penalty: input.penalty }),
       ...(input.minute === undefined ? {} : { minute: input.minute }),
-      ...(input.note === undefined ? {} : { note: input.note }),
+      ...(input.description === undefined ? {} : { description: input.description }),
+    })
+  },
+
+  recordOwnGoal(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    inMatch(match, input.teamId)
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'ownGoal',
+      teamId: input.teamId,
+      ...(input.playerId === undefined ? {} : { playerId: input.playerId }),
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
+      ...(input.description === undefined ? {} : { description: input.description }),
+    })
+  },
+
+  recordMoment(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    if (input.teamId !== undefined) inMatch(match, input.teamId)
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'moment',
+      kind: input.kind,
+      players: input.players,
+      ...(input.teamId === undefined ? {} : { teamId: input.teamId }),
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
+      ...(input.description === undefined ? {} : { description: input.description }),
     })
   },
 
@@ -1633,6 +1675,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       playerId: input.playerId,
       card: input.card,
       ...(input.minute === undefined ? {} : { minute: input.minute }),
+      ...(input.description === undefined ? {} : { description: input.description }),
     })
   },
 
@@ -1647,31 +1690,38 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: input.targetId })
   },
 
-  amendGoal(ctx, input) {
+  amendEvent(ctx, input) {
     const { match, base } = eventBase(ctx, input)
-    inMatch(match, input.teamId)
+    const { content } = input
+    if (content.teamId !== undefined) inMatch(match, content.teamId)
     const original = found(ctx.db.get('matchEvents', input.targetId), 'Event')
-    if (original.type !== 'goal' || original.matchId !== match.id) {
-      refuse('conflict', 'Only a goal of this match can be amended')
+    if (
+      original.matchId !== match.id ||
+      !isPlayEvent(original) ||
+      original.type === 'substitution' ||
+      original.status !== 'official'
+    ) {
+      refuse('conflict', 'Only a line of play of this match can be amended')
     }
+    if (ctx.db.get('matchEvents', input.replacementId)) refuse('conflict', 'This event id is taken')
     const replaced = ctx.db
       .rows('matchEvents')
       .some((event) => event.type === 'void' && event.targetId === original.id)
-    /* Two edits of one goal must not become two goals. */
-    if (replaced) refuse('conflict', 'This goal was already changed')
-    /* Append-only: void the goal and append its new version in the same place. */
+    /* Two edits of one line must not become two lines. */
+    if (replaced) refuse('conflict', 'This line was already changed')
+    /* A goal someone claimed stays a goal: turning it into something else would orphan the claim. */
+    const claimed = ctx.db
+      .rows('matchEvents')
+      .some((event) => event.type === 'claim' && event.targetId === original.id)
+    if (claimed && content.type !== 'goal') refuse('conflict', 'This goal has a claim on it')
+    /* Append-only: void the line and append its new version in the same place. */
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: original.id })
     ctx.db.put('matchEvents', {
       ...base,
-      id: input.goalId,
+      ...content,
+      id: input.replacementId,
       at: original.at,
       seq: original.seq,
-      type: 'goal',
-      teamId: input.teamId,
-      ...(input.scorerId === undefined ? {} : { scorerId: input.scorerId }),
-      ...(input.assistId === undefined ? {} : { assistId: input.assistId }),
-      ...(input.minute === undefined ? {} : { minute: input.minute }),
-      ...(input.note === undefined ? {} : { note: input.note }),
     })
   },
 

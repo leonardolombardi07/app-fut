@@ -270,7 +270,7 @@ export function simulateChampionship(start: Competition, options: SimulationOpti
       const [id] = [...played.keys()]
       const match = id === undefined ? undefined : matches.get(id)
       const goal = (id === undefined ? [] : (events.get(id) ?? [])).find(
-        (entry) => entry.type === 'goal',
+        (entry) => entry.type === 'goal' || entry.type === 'ownGoal',
       )
       if (goal && match) {
         log(match, { type: 'void', targetId: goal.id })

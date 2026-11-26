@@ -9,6 +9,7 @@ import { group } from './group'
 import { home } from './home'
 import { hiring } from './hiring'
 import { league } from './league'
+import { matchEvents } from './match-events'
 import { network } from './network'
 import { pelada } from './pelada'
 import { session } from './session'
@@ -29,6 +30,7 @@ export const ptBR = {
   ...home,
   ...hiring,
   ...league,
+  ...matchEvents,
   ...board,
   ...network,
   ...pelada,

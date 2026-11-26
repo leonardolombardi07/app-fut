@@ -889,8 +889,9 @@ function cardsOf(games: readonly Match[], events: EventsByMatch) {
     for (const event of events.get(match.id) ?? noEvents) {
       if (event.type !== 'card' || event.status !== 'official') continue
       const row = cards.get(event.teamId) ?? { reds: 0, yellows: 0 }
+      /* Only the game's own colours count; a group's blue or green card is not a yellow. */
       if (event.card === 'red') row.reds += 1
-      else row.yellows += 1
+      else if (event.card === 'yellow') row.yellows += 1
       cards.set(event.teamId, row)
     }
   }

@@ -4,10 +4,11 @@ import { type Competition } from './competition'
 import { type CompetitionId, type MatchId, type PlayerId, type SessionId } from './ids'
 import {
   creditedGoals,
-  effectiveEvents,
   outcomeOf,
   participantsOf,
   scoreOf,
+  scoringEvents,
+  scoringSideOf,
   sideStart,
   sides,
   tallyPlayers,
@@ -455,14 +456,8 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       /* How far behind the winner ever was, goal by goal. */
       let ahead = 0
       let deficit = 0
-      for (const event of effectiveEvents(events)) {
-        if (event.type !== 'goal') continue
-        const scoring: Side | undefined =
-          event.teamId === match.homeTeamId
-            ? 'home'
-            : event.teamId === match.awayTeamId
-              ? 'away'
-              : undefined
+      for (const event of scoringEvents(events)) {
+        const scoring = scoringSideOf(match, event)
         if (scoring === undefined) continue
         ahead += scoring === outcome ? 1 : -1
         deficit = Math.max(deficit, -ahead)
@@ -559,16 +554,16 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       const row = playerOf(playerId)
       row.occasions.add(key)
       row.assists += tally.assists
-      row.yellow += tally.yellow
-      row.red += tally.red
+      row.yellow += tally.cards.yellow
+      row.red += tally.cards.red
       if (inGame.has(playerId)) row.goalsInGames += tally.goals
       if (tally.goals >= 3) row.hatTricks += 1
       if (tally.goals >= 2 && tally.goals > (records.bestMatch?.goals ?? 0)) {
         records.bestMatch = { ...moment, playerId, goals: tally.goals }
       }
       assists += tally.assists
-      yellow += tally.yellow
-      red += tally.red
+      yellow += tally.cards.yellow
+      red += tally.cards.red
     }
   }
 

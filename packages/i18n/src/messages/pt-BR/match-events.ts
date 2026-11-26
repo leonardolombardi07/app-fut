@@ -1,0 +1,72 @@
+/* Lines of a match (lances): own goals, card colours, moments, and the Markdown they are told in. */
+export const matchEvents = {
+  'event.penaltyGoal': 'Gol de pênalti',
+  'event.penaltyGoal.by': 'Gol de pênalti de {name}',
+  'event.ownGoal': 'Gol contra',
+  'event.ownGoal.by': 'Gol contra de {name}',
+  'event.ownGoal.for': 'Vale para o {team}',
+  'event.ownGoal.player': 'Quem fez contra (opcional)',
+  'event.goalKind': 'Tipo de gol',
+  'event.penalty': 'De pênalti',
+  'card.colour':
+    '{card, select, yellow {Amarelo} red {Vermelho} blue {Azul} green {Verde} other {Branco}}',
+  'event.card.named':
+    '{card, select, yellow {Cartão amarelo} red {Cartão vermelho} blue {Cartão azul} green {Cartão verde} other {Cartão branco}}',
+  'event.card.to':
+    '{card, select, yellow {Amarelo} red {Vermelho} blue {Azul} green {Verde} other {Branco}} para {name}',
+  'event.sub.way': '{way, select, in {Entrou} out {Saiu} other {Substituição}}',
+  'event.moment.kind':
+    '{kind, select, chance {Chance perdida} save {Defesa} woodwork {Bola na trave} penaltyMissed {Pênalti perdido} foul {Falta} injury {Lesão} skill {Lance de efeito} highlight {Destaque} other {Comentário}}',
+  'event.moment.by':
+    '{kind, select, chance {Chance perdida por {name}} save {Defesa de {name}} woodwork {Bola na trave de {name}} penaltyMissed {Pênalti perdido por {name}} foul {Falta de {name}} injury {{name} se machucou} skill {Lance de efeito de {name}} highlight {Destaque: {name}} other {Sobre {name}}}',
+  'event.moment.with':
+    '{kind, select, save {Chute de {names}} foul {Em {names}} penaltyMissed {Defendido por {names}} other {Com {names}}}',
+  'event.moment.what': 'O que aconteceu',
+  'event.moment.player': 'Quem (opcional)',
+  'event.moment.others':
+    '{kind, select, save {Quem chutou} foul {Quem sofreu a falta} penaltyMissed {Quem defendeu} other {Quem mais participou}}',
+  'event.moment.add': 'Adicionar jogador',
+  'event.moment.remove': 'Tirar {name}',
+  'event.moment.empty': 'Diga quem foi ou escreva o que aconteceu.',
+  'event.more': 'Mais',
+  'event.edit.title': 'Editar lance',
+  'event.team.goalFor': 'Gol para',
+  'event.team.card': 'Time de quem levou',
+  'event.team.moment': 'De que time',
+  'event.team.none': 'Nenhum',
+  'event.group.onPitch': '{team} em campo',
+  'event.group.bench': '{team} no banco',
+  'event.group.present': 'Na pelada',
+  'event.group.named': 'Já escolhido',
+  'event.player.placeholder': 'Escolha quem',
+  'event.minute.range': 'Do minuto 1 ao {max}.',
+  'event.minute.clear': 'Tirar o minuto',
+  'event.description': 'Descrição (opcional)',
+  'event.description.placeholder': 'Uma bicicleta de fora da área...',
+  'event.description.add': 'Adicionar descrição',
+  'event.pick.title': 'Registrar lance',
+  'event.pick.more': 'Mais lances',
+  'event.pick.otherCard': 'Outro cartão',
+  'matches.logEvent': 'Registrar lance na partida {number}',
+  'match.numbers.ownGoals': 'Gols contra',
+  'match.numbers.cards':
+    '{card, select, yellow {Amarelos} red {Vermelhos} blue {Azuis} green {Verdes} other {Brancos}}',
+  'match.numbers.moments':
+    '{kind, select, chance {Chances perdidas} save {Defesas} woodwork {Bolas na trave} penaltyMissed {Pênaltis perdidos} foul {Faltas} injury {Lesões} skill {Lances de efeito} highlight {Destaques} other {Comentários}}',
+  'record.ownGoals': 'Gol contra de alguém do {team}',
+  'change.ownGoal': 'gol contra',
+  'change.moment': 'lance',
+  'change.eventEdited': 'lance editado',
+
+  'markdown.write': 'Escrever',
+  'markdown.preview': 'Visualizar',
+  'markdown.nothing': 'Nada para visualizar ainda.',
+  'markdown.tools': 'Formatação',
+  'markdown.bold': 'Negrito',
+  'markdown.italic': 'Itálico',
+  'markdown.list': 'Lista',
+  'markdown.link': 'Link',
+  'markdown.sample': 'texto',
+  'markdown.help': 'Aceita **negrito**, _itálico_, listas e links.',
+  'markdown.left': '{count, plural, one {# caractere restante} other {# caracteres restantes}}',
+} as const

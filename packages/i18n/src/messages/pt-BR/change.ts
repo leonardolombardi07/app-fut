@@ -12,7 +12,6 @@ export const change = {
   'change.card': 'cartão',
   'change.substitution': 'substituição',
   'change.eventRemoved': 'lance apagado',
-  'change.goalEdited': 'gol editado',
   'change.lineups': 'escalação corrigida',
   'change.playersAdded': '{count, plural, one {# pessoa adicionada} other {# pessoas adicionadas}}',
   'change.member': 'membro editado',

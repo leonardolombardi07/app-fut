@@ -1,9 +1,16 @@
-import { initials, type Kit, type Performance, type PerformanceBand } from '@repo/domain'
+import {
+  initials,
+  type CardColour,
+  type Kit,
+  type Performance,
+  type PerformanceBand,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { ArrowDown, ArrowUp, Footprints, RectangleVertical, Volleyball } from 'lucide-react'
+import { ArrowDown, ArrowUp, Footprints, Volleyball } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
+import { CardMark } from '@/components/ui/card-mark'
 import { kitClass } from '@/components/ui/kit-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
@@ -78,12 +85,16 @@ function ValuePill({ lens, value }: { lens: Lens; value: LensValue }) {
   )
 }
 
+const cardSeverity: readonly CardColour[] = ['red', 'blue', 'yellow', 'green', 'white']
+
 const badgeClass =
   'flex h-4 min-w-4 items-center justify-center rounded-full bg-kit-white px-0.5 text-xs leading-none font-bold text-on-kit-white'
 
 /** What happened to someone in the match, around their avatar. */
 function MatchBadges({ performance }: { performance: Performance }) {
-  const { goals, assists, yellow, red, cameIn, wentOut } = performance
+  const { goals, assists, ownGoals, cards, cameIn, wentOut } = performance
+  /* The card that says most: a red over a group's blue, over a yellow. */
+  const shownCard = cardSeverity.find((colour) => cards[colour] > 0)
   return (
     <>
       <span className="absolute -top-1.5 -right-3 flex flex-col items-start gap-0.5">
@@ -93,6 +104,15 @@ function MatchBadges({ performance }: { performance: Performance }) {
             {goals > 1 ? <span aria-hidden="true">{goals}</span> : null}
             <span className="sr-only">
               <FormattedMessage id="marker.goals" values={{ count: goals }} />
+            </span>
+          </span>
+        )}
+        {ownGoals === 0 ? null : (
+          <span className={badgeClass}>
+            <Volleyball aria-hidden="true" className="size-3 text-danger" />
+            {ownGoals > 1 ? <span aria-hidden="true">{ownGoals}</span> : null}
+            <span className="sr-only">
+              <FormattedMessage id="event.ownGoal" />
             </span>
           </span>
         )}
@@ -107,18 +127,11 @@ function MatchBadges({ performance }: { performance: Performance }) {
         )}
       </span>
       <span className="absolute -top-1.5 -left-3 flex flex-col items-end gap-0.5">
-        {yellow + red === 0 ? null : (
-          <span
-            className={cn(
-              'flex h-4 w-3 items-center justify-center rounded-xs',
-              red > 0 ? 'bg-kit-red text-on-kit-red' : 'bg-kit-yellow text-on-kit-yellow',
-            )}
-          >
-            {yellow > 1 && red === 0 ? (
-              <RectangleVertical aria-hidden="true" className="size-2.5" />
-            ) : null}
+        {shownCard === undefined ? null : (
+          <span className="flex">
+            <CardMark colour={shownCard} />
             <span className="sr-only">
-              <FormattedMessage id={red > 0 ? 'marker.red' : 'marker.yellow'} />
+              <FormattedMessage id="event.card.named" values={{ card: shownCard }} />
             </span>
           </span>
         )}

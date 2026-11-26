@@ -934,6 +934,65 @@ export function createSeed(now: Date): Seed {
           })
         }
 
+        /* One match of the latest night tells the whole story: an own goal, cards of three colours, moments. */
+        if (week === 1 && number === 2) {
+          const homeOut = startersOf(home.lineup).filter((id) => !keepers.map(pid).includes(id))
+          const awayOut = startersOf(away.lineup).filter((id) => !keepers.map(pid).includes(id))
+          const homeKeeper = home.lineup.slots[0]
+          const [first, second] = homeOut
+          const [rival] = awayOut
+          if (first !== undefined && second !== undefined && rival !== undefined) {
+            log.push(
+              {
+                ...stamp('own-goal', 4),
+                type: 'ownGoal',
+                teamId: home.id,
+                playerId: second,
+                minute: 4,
+                description: 'Desvio no **primeiro pau**, sem chance para o goleiro.',
+              },
+              {
+                ...stamp('yellow', 6),
+                type: 'card',
+                teamId: away.id,
+                playerId: rival,
+                card: 'yellow',
+                minute: 6,
+              },
+              {
+                ...stamp('blue', 7),
+                type: 'card',
+                teamId: home.id,
+                playerId: first,
+                card: 'blue',
+                minute: 7,
+                description: 'Dois minutos fora por reclamação.',
+              },
+              ...(homeKeeper === undefined || homeKeeper === null
+                ? []
+                : [
+                    {
+                      ...stamp('save', 8),
+                      type: 'moment' as const,
+                      kind: 'save' as const,
+                      teamId: home.id,
+                      players: [homeKeeper, rival],
+                      minute: 8,
+                      description: 'Defesa _à queima-roupa_, com o pé.',
+                    },
+                  ]),
+              {
+                ...stamp('comment', 10),
+                type: 'moment',
+                kind: 'comment',
+                players: [],
+                description:
+                  'Jogo pegado do começo ao fim.\n\n- Chuva forte no segundo tempo\n- Bola trocada aos 9',
+              },
+            )
+          }
+        }
+
         const events = MatchEvent.array().parse(log)
         matches.push(match)
         matchEvents.push(...log)

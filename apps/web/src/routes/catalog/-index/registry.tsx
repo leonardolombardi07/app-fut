@@ -1,10 +1,11 @@
-import { kitColour, kitNames, namedColour } from '@repo/design-tokens'
+import { cardNames, kitColour, kitNames, namedColour } from '@repo/design-tokens'
 import { BarChart3, List, Share2, Undo2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, StageCard } from '@/components/ui/card'
+import { CardMark } from '@/components/ui/card-mark'
 import { Chip, chipClass } from '@/components/ui/chip'
 import { ColourPicker } from '@/components/ui/colour-picker'
 import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
@@ -13,6 +14,8 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge } from '@/components/ui/kit-badge'
+import { MarkdownText } from '@/components/ui/markdown'
+import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import {
   Menu,
   MenuGroup,
@@ -159,6 +162,31 @@ function ComboboxDemo({
     </div>
   )
 }
+
+function MarkdownEditorDemo({ initial, error }: { initial: string; error?: string }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <div className="w-96 max-w-full">
+      <MarkdownEditor
+        label="Descrição"
+        value={value}
+        onValueChange={setValue}
+        maxLength={2000}
+        placeholder="Uma bicicleta de fora da área..."
+        {...(error === undefined ? {} : { error })}
+      />
+    </div>
+  )
+}
+
+const lineBreak = '\n'
+
+const sampleMarkdown = [
+  'Bola **no ângulo**, de _primeira_.',
+  ['- Passe de calcanhar', '- Goleiro nem viu'].join(lineBreak),
+  '> Golaço da noite',
+  'Vídeo em [instagram.com](https://instagram.com).',
+].join(lineBreak + lineBreak)
 
 export type CatalogEntry = {
   /** The component's file name in `src/components/ui`, without extension. */
@@ -469,6 +497,18 @@ export const catalog: CatalogEntry[] = [
     ],
   },
   {
+    id: 'card-mark',
+    title: 'Card mark',
+    states: [
+      ...cardNames.map((colour) => ({
+        name: colour,
+        render: () => <CardMark colour={colour} />,
+      })),
+      { name: 'small', render: () => <CardMark colour="yellow" size="sm" /> },
+      { name: 'large', render: () => <CardMark colour="red" size="lg" /> },
+    ],
+  },
+  {
     id: 'chip',
     title: 'Chip',
     states: [
@@ -529,6 +569,28 @@ export const catalog: CatalogEntry[] = [
         ),
       },
       { name: 'grouped', render: () => <ComboboxDemo options={venues} initial="aterro-2" /> },
+      {
+        name: 'with avatars',
+        render: () => (
+          <ComboboxDemo
+            options={players.map((option) => ({
+              ...option,
+              group: 'Azul em campo',
+              media: (
+                <Avatar
+                  initials={option.label
+                    .split(' ')
+                    .map((part) => part.charAt(0))
+                    .join('')}
+                  size="sm"
+                />
+              ),
+            }))}
+            initial={players[0]?.value}
+            label="Quem fez"
+          />
+        ),
+      },
       {
         name: 'none option',
         render: () => (
@@ -655,6 +717,44 @@ export const catalog: CatalogEntry[] = [
       name: kit,
       render: () => <KitBadge kit={kit} name={kit} />,
     })),
+  },
+  {
+    id: 'markdown',
+    title: 'Markdown',
+    states: [
+      { name: 'base', render: () => <MarkdownText source={sampleMarkdown} className="w-96" /> },
+      {
+        name: 'small muted',
+        render: () => (
+          <MarkdownText source={sampleMarkdown} size="sm" tone="muted" className="w-96" />
+        ),
+      },
+      {
+        name: 'unsafe input stays text',
+        render: () => (
+          <MarkdownText
+            source={
+              '<script>alert(1)</script> [link](javascript:alert(1)) ![foto](https://x.test/a.png) # Título'
+            }
+            className="w-96"
+          />
+        ),
+      },
+    ],
+  },
+  {
+    id: 'markdown-editor',
+    title: 'Markdown editor',
+    states: [
+      { name: 'empty', render: () => <MarkdownEditorDemo initial="" /> },
+      { name: 'filled', render: () => <MarkdownEditorDemo initial={sampleMarkdown} /> },
+      {
+        name: 'error',
+        render: () => (
+          <MarkdownEditorDemo initial="" error="Diga quem foi ou escreva o que aconteceu." />
+        ),
+      },
+    ],
   },
   {
     id: 'menu',

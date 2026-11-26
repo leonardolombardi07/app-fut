@@ -1,4 +1,5 @@
 import { squadOf, sides, type PlayerId, type Side } from '@repo/domain'
+import { Volleyball } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -47,7 +48,14 @@ export function RecordMatchSheet({
   )
 }
 
-const noScorers: Record<Side, PlayerId[]> = { home: [], away: [] }
+/** One named goal: who scored it, or with `own` who put it in their own net from the other side. */
+type Named = { playerId: PlayerId; own: boolean }
+
+const noScorers: Record<Side, Named[]> = { home: [], away: [] }
+
+function otherSide(side: Side): Side {
+  return side === 'home' ? 'away' : 'home'
+}
 
 function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) => void }) {
   const intl = useIntl()
@@ -66,9 +74,12 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
     return members.length > 0 ? members : squad.poolIds
   }
   /* Changing the lineup forgets scorers who are no longer on that side. */
-  function namedFor(side: Side): PlayerId[] {
+  function namedFor(side: Side): Named[] {
     const allowed = new Set(candidates(side))
-    return scorers[side].filter((id) => allowed.has(id))
+    const against = new Set(candidates(otherSide(side)))
+    return scorers[side].filter((goal) =>
+      goal.own ? against.has(goal.playerId) : allowed.has(goal.playerId),
+    )
   }
 
   function save(another: boolean): void {
@@ -76,8 +87,12 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
     const goals = sides.flatMap((side) => {
       const named = namedFor(side)
       return Array.from({ length: Math.max(score[side], named.length) }, (_, index) => {
-        const scorerId = named[index]
-        return { teamId: pair[side].id, ...(scorerId === undefined ? {} : { scorerId }) }
+        const goal = named[index]
+        return {
+          teamId: pair[side].id,
+          ...(goal === undefined ? {} : { scorerId: goal.playerId }),
+          ...(goal?.own === true ? { ownGoal: true as const } : {}),
+        }
       })
     })
     void recordMatch({ sessionId: session.id, ...pair, goals }).then((saved) => {
@@ -139,7 +154,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
                 </div>
                 <ul className="flex flex-wrap gap-1.5">
                   {candidates(side).map((id) => {
-                    const count = named.filter((scorer) => scorer === id).length
+                    const count = named.filter((goal) => !goal.own && goal.playerId === id).length
                     return (
                       <li key={id}>
                         <Button
@@ -148,7 +163,10 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
                           className="min-h-11"
                           data-testid={`record-scorer-${side}-${id}`}
                           onClick={() => {
-                            setScorers({ ...scorers, [side]: [...named, id] })
+                            setScorers({
+                              ...scorers,
+                              [side]: [...named, { playerId: id, own: false }],
+                            })
                           }}
                         >
                           {nameOf(squad, id)}
@@ -158,6 +176,39 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
                     )
                   })}
                 </ul>
+                <details className="text-sm">
+                  <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 text-text-muted">
+                    <Volleyball aria-hidden="true" className="size-4 text-danger" />
+                    <FormattedMessage
+                      id="record.ownGoals"
+                      values={{ team: pair[otherSide(side)].name }}
+                    />
+                  </summary>
+                  <ul className="flex flex-wrap gap-1.5 pt-1">
+                    {candidates(otherSide(side)).map((id) => {
+                      const count = named.filter((goal) => goal.own && goal.playerId === id).length
+                      return (
+                        <li key={id}>
+                          <Button
+                            size="sm"
+                            variant={count > 0 ? 'danger' : 'secondary'}
+                            className="min-h-11"
+                            data-testid={`record-own-goal-${side}-${id}`}
+                            onClick={() => {
+                              setScorers({
+                                ...scorers,
+                                [side]: [...named, { playerId: id, own: true }],
+                              })
+                            }}
+                          >
+                            {nameOf(squad, id)}
+                            {count > 0 ? <span>{count}</span> : null}
+                          </Button>
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </details>
               </section>
             )
           })

@@ -635,7 +635,7 @@ export function startSessionMatch(input: MatchUp): Promise<MatchId | undefined> 
 
 /** A match entered after it happened. Confirmed first: there is no rush. */
 export function recordMatch(
-  input: MatchUp & { goals: { teamId: string; scorerId?: string }[] },
+  input: MatchUp & { goals: { teamId: string; scorerId?: string; ownGoal?: true }[] },
 ): Promise<MatchId | undefined> {
   const goals = input.goals.map((goal) => ({ ...goal, eventId: newId() }))
   return matchMade(input, 'change.matchRecorded', (matchId) =>

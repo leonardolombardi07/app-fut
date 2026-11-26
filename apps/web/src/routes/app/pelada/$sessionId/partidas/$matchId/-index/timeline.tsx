@@ -5,23 +5,28 @@ import {
   type GoalEvent,
   type Match,
   type MatchEvent,
-  type PlayEvent,
 } from '@repo/domain'
-import { ArrowLeftRight, Pencil, Plus, RectangleVertical, Trash2, Volleyball } from 'lucide-react'
-import { useState } from 'react'
+import {
+  ArrowLeftRight,
+  Ellipsis,
+  Pencil,
+  RectangleVertical,
+  Trash2,
+  Volleyball,
+} from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge } from '@/components/ui/kit-badge'
-import { removeEvent } from '@/lib/data'
+import { MarkdownText } from '@/components/ui/markdown'
+import { isEditable, removeEvent } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
-import { SubstitutionSheet } from '../../../-shared/substitution-sheet'
 import { type SessionDay } from '../../../-shared/use-session-day'
-import { nameOf } from '../../../../../-shared/use-squad'
-import { EventSheet, type EventDraft } from './event-sheet'
-
-const icons = { goal: Volleyball, card: RectangleVertical, substitution: ArrowLeftRight }
+import { describe, LookIcon, lookOf } from '../../-shared/event-look'
+import { startOf } from '../../-shared/event-sheet'
+import { LogEvent, type LogDraft } from '../../-shared/log-event'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
@@ -36,9 +41,8 @@ export function Timeline({
   editable: boolean
 }) {
   const intl = useIntl()
-  const { squad } = day
-  const [draft, setDraft] = useState<EventDraft>()
-  const [substituting, setSubstituting] = useState(false)
+  const { squad, session } = day
+  const [draft, setDraft] = useState<LogDraft>()
 
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
@@ -47,101 +51,52 @@ export function Timeline({
   const lines = timelineOf(events)
   /* Shows who a confirmed claim credited. */
   const credited = new Map<string, GoalEvent>(creditedGoals(events).map((goal) => [goal.id, goal]))
-
-  function describe(event: PlayEvent): { title: string; detail: string | undefined } {
-    if (event.type === 'goal') {
-      const scorerId = credited.get(event.id)?.scorerId
-      return {
-        title:
-          scorerId === undefined
-            ? intl.formatMessage({ id: 'event.goal.unknown' })
-            : intl.formatMessage({ id: 'event.goal.by' }, { name: nameOf(squad, scorerId) }),
-        detail:
-          event.assistId === undefined
-            ? undefined
-            : intl.formatMessage(
-                { id: 'event.assist.by' },
-                { name: nameOf(squad, event.assistId) },
-              ),
-      }
-    }
-    if (event.type === 'card') {
-      return {
-        title: intl.formatMessage(
-          { id: `play.card.done.${event.card}` },
-          { name: nameOf(squad, event.playerId) },
-        ),
-        detail: undefined,
-      }
-    }
-    const { change } = event
-    switch (change.kind) {
-      case 'swap':
-        return {
-          title: intl.formatMessage({ id: 'event.sub.in' }, { name: nameOf(squad, change.inId) }),
-          detail: intl.formatMessage(
-            { id: 'event.sub.out' },
-            { name: nameOf(squad, change.outId) },
-          ),
-        }
-      case 'in':
-        return {
-          title: intl.formatMessage({ id: 'event.sub.in' }, { name: nameOf(squad, change.inId) }),
-          detail: undefined,
-        }
-      case 'out':
-        return {
-          title: intl.formatMessage({ id: 'event.sub.out' }, { name: nameOf(squad, change.outId) }),
-          detail: undefined,
-        }
-      case 'position':
-        return {
-          title: intl.formatMessage(
-            { id: 'event.sub.position' },
-            { a: nameOf(squad, change.playerId), b: nameOf(squad, change.withId) },
-          ),
-          detail: undefined,
-        }
-    }
-  }
+  const context = { squad, match, home, away, credited }
 
   return (
     <div className="flex flex-col gap-3">
       {editable ? (
-        <div className="grid grid-cols-3 gap-2">
-          <Button
-            variant="secondary"
-            className="px-2"
-            data-testid="add-goal"
+        <div
+          className="grid grid-cols-4 gap-2"
+          role="group"
+          aria-label={intl.formatMessage({ id: 'event.pick.title' })}
+        >
+          <Quick
+            testId="add-goal"
+            icon={<Volleyball aria-hidden="true" className="size-5" />}
             onClick={() => {
-              setDraft({ type: 'goal' })
+              setDraft({ step: 'form', draft: { start: { type: 'goal' } } })
             }}
           >
-            <Plus aria-hidden="true" className="size-4" />
             <FormattedMessage id="event.goal" />
-          </Button>
-          <Button
-            variant="secondary"
-            className="px-2"
-            data-testid="add-card"
+          </Quick>
+          <Quick
+            testId="add-card"
+            icon={<RectangleVertical aria-hidden="true" className="size-5" />}
             onClick={() => {
-              setDraft({ type: 'card' })
+              setDraft({ step: 'form', draft: { start: { type: 'card', card: 'yellow' } } })
             }}
           >
-            <Plus aria-hidden="true" className="size-4" />
             <FormattedMessage id="event.card" />
-          </Button>
-          <Button
-            variant="secondary"
-            className="px-2"
-            data-testid="add-sub"
+          </Quick>
+          <Quick
+            testId="add-sub"
+            icon={<ArrowLeftRight aria-hidden="true" className="size-5" />}
             onClick={() => {
-              setSubstituting(true)
+              setDraft({ step: 'substitution' })
             }}
           >
-            <Plus aria-hidden="true" className="size-4" />
             <FormattedMessage id="event.sub" />
-          </Button>
+          </Quick>
+          <Quick
+            testId="add-more"
+            icon={<Ellipsis aria-hidden="true" className="size-5" />}
+            onClick={() => {
+              setDraft({ step: 'pick' })
+            }}
+          >
+            <FormattedMessage id="event.more" />
+          </Quick>
         </div>
       ) : null}
 
@@ -150,12 +105,16 @@ export function Timeline({
       ) : (
         <ol className="divide-y divide-border" data-testid="timeline">
           {lines.map((event) => {
-            const team = event.teamId === home.id ? home : away
-            const { title, detail } = describe(event)
-            const Icon = icons[event.type]
+            const team =
+              event.teamId === undefined ? undefined : event.teamId === home.id ? home : away
+            const { title, detail } = describe(intl, context, event)
             return (
-              <li key={event.id} className="flex items-center gap-2 py-2">
-                <span className="w-9 shrink-0 text-right text-sm font-semibold">
+              <li
+                key={event.id}
+                className="flex items-start gap-2 py-3"
+                data-testid={`line-${event.type}`}
+              >
+                <span className="flex min-h-8 w-9 shrink-0 items-center justify-end text-sm font-semibold tabular-nums">
                   {event.minute === undefined ? (
                     <>
                       <span aria-hidden="true">{unknownValue}</span>
@@ -167,24 +126,51 @@ export function Timeline({
                     minuteText(event.minute)
                   )}
                 </span>
-                <Icon aria-hidden="true" className="size-5 shrink-0" />
-                <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
-                <span className="sr-only">{team.name}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold break-words">{title}</p>
+                <span className="flex min-h-8 items-center">
+                  <LookIcon look={lookOf(event)} />
+                </span>
+                <span className="flex min-h-8 w-6 shrink-0 items-center">
+                  {team === undefined ? null : (
+                    <>
+                      <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+                      <span className="sr-only">{team.name}</span>
+                    </>
+                  )}
+                </span>
+                <div className="flex min-h-8 min-w-0 flex-1 flex-col justify-center">
+                  <p
+                    className={
+                      event.type === 'ownGoal'
+                        ? 'font-semibold break-words text-danger'
+                        : 'font-semibold break-words'
+                    }
+                  >
+                    {title}
+                  </p>
                   {detail === undefined ? null : (
                     <p className="text-sm break-words text-text-muted">{detail}</p>
                   )}
-                  {event.type === 'goal' && event.note !== undefined ? (
-                    <p className="text-sm break-words text-text-muted italic">{event.note}</p>
+                  {event.type !== 'substitution' && event.description !== undefined ? (
+                    <MarkdownText
+                      source={event.description}
+                      size="sm"
+                      tone="muted"
+                      className="mt-1"
+                      data-testid="event-description-text"
+                    />
                   ) : null}
                 </div>
-                {editable && event.type === 'goal' ? (
+                {editable && isEditable(event) ? (
                   <IconButton
                     label={intl.formatMessage({ id: 'event.edit' })}
                     data-testid="event-edit"
                     onClick={() => {
-                      setDraft({ type: 'goal', editing: credited.get(event.id) ?? event })
+                      const current =
+                        event.type === 'goal' ? (credited.get(event.id) ?? event) : event
+                      setDraft({
+                        step: 'form',
+                        draft: { start: startOf(current), editing: current },
+                      })
                     }}
                   >
                     <Pencil aria-hidden="true" className="size-4" />
@@ -207,22 +193,41 @@ export function Timeline({
         </ol>
       )}
 
-      <EventSheet
-        draft={draft}
-        match={match}
-        events={events}
-        squad={squad}
-        onClose={() => {
-          setDraft(undefined)
-        }}
-      />
-      <SubstitutionSheet
-        open={substituting}
-        onOpenChange={setSubstituting}
-        match={match}
-        events={events}
-        squad={squad}
-      />
+      {editable ? (
+        <LogEvent
+          draft={draft}
+          onDraftChange={setDraft}
+          match={match}
+          events={events}
+          squad={squad}
+          session={session}
+        />
+      ) : null}
     </div>
+  )
+}
+
+/** One of the common lines, a tap away: the icon over its name on a phone, beside it from tablet up. */
+function Quick({
+  icon,
+  testId,
+  onClick,
+  children,
+}: {
+  icon: ReactNode
+  testId: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <Button
+      variant="secondary"
+      className="min-h-14 flex-col gap-1 rounded-2xl px-1 text-sm sm:min-h-11 sm:flex-row sm:gap-2 sm:rounded-full sm:text-base"
+      data-testid={testId}
+      onClick={onClick}
+    >
+      {icon}
+      {children}
+    </Button>
   )
 }

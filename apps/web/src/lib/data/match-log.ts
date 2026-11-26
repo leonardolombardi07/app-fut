@@ -1,18 +1,24 @@
 import {
+  Markdown,
   MatchEventId,
   MatchId,
+  PlayContent,
   PlayerId,
   TeamId,
   effectiveEvents,
   lastUndoable,
   minuteAt,
   sideStart,
+  type CardColour,
   type CardEvent,
   type GoalEvent,
   type Lineup,
   type LineupChange,
   type MatchEvent,
   type MatchMinute,
+  type MomentEvent,
+  type MomentKind,
+  type OwnGoalEvent,
   type PlayEvent,
   type SubstitutionEvent,
 } from '@repo/domain'
@@ -24,7 +30,8 @@ import { reportStale, send, sendOptimistic } from './send'
 
 /*
  * The match log, append-only: every function here appends. Undoing a line
- * appends a `void`; redoing appends the line again, under a new id.
+ * appends a `void`; redoing appends the line again, under a new id. Every line
+ * of play is optimistic and in the undo history (architecture.md, section 19).
  */
 
 function eventsOf(matchId: MatchId): MatchEvent[] {
@@ -74,34 +81,74 @@ function minuteFor(
   return { minute: minuteAt(match.startedAt, now()) }
 }
 
+/** A description as typed: blank is none. */
+export function descriptionOf(text: string | undefined): { description?: Markdown } {
+  const trimmed = text?.trim() ?? ''
+  return trimmed === '' ? {} : { description: Markdown.parse(trimmed) }
+}
+
 /** Put a line in the log. */
 function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boolean> } {
   function write() {
     return collections().matchEvents.utils.writeInsert(event)
   }
-  const { id: eventId, matchId, at, seq, teamId } = event
-  const minute = event.minute === undefined ? {} : { minute: event.minute }
-  const base = { eventId, matchId, at, seq, teamId, ...minute }
+  const { id: eventId, matchId, at, seq } = event
+  const base = {
+    eventId,
+    matchId,
+    at,
+    seq,
+    ...(event.minute === undefined ? {} : { minute: event.minute }),
+    ...(event.type !== 'substitution' && event.description !== undefined
+      ? { description: event.description }
+      : {}),
+  }
   switch (event.type) {
     case 'goal':
       return sendOptimistic(
         'recordGoal',
         {
           ...base,
+          teamId: event.teamId,
           ...(event.scorerId === undefined ? {} : { scorerId: event.scorerId }),
           ...(event.assistId === undefined ? {} : { assistId: event.assistId }),
-          ...(event.note === undefined ? {} : { note: event.note }),
+          ...(event.penalty === undefined ? {} : { penalty: event.penalty }),
+        },
+        write,
+      )
+    case 'ownGoal':
+      return sendOptimistic(
+        'recordOwnGoal',
+        {
+          ...base,
+          teamId: event.teamId,
+          ...(event.playerId === undefined ? {} : { playerId: event.playerId }),
         },
         write,
       )
     case 'card':
       return sendOptimistic(
         'recordCard',
-        { ...base, playerId: event.playerId, card: event.card },
+        { ...base, teamId: event.teamId, playerId: event.playerId, card: event.card },
         write,
       )
     case 'substitution':
-      return sendOptimistic('recordSubstitution', { ...base, change: event.change }, write)
+      return sendOptimistic(
+        'recordSubstitution',
+        { ...base, teamId: event.teamId, change: event.change },
+        write,
+      )
+    case 'moment':
+      return sendOptimistic(
+        'recordMoment',
+        {
+          ...base,
+          kind: event.kind,
+          players: event.players,
+          ...(event.teamId === undefined ? {} : { teamId: event.teamId }),
+        },
+        write,
+      )
   }
 }
 
@@ -139,8 +186,10 @@ export async function recordGoal(input: {
   teamId: string
   scorerId?: string
   assistId?: string
+  penalty?: boolean
   minute?: MatchMinute | null
-  note?: string
+  /** Markdown as typed; blank is none. */
+  description?: string
 }): Promise<MatchEventId> {
   const base = stamp(MatchId.parse(input.matchId))
   const event: GoalEvent = {
@@ -149,11 +198,35 @@ export async function recordGoal(input: {
     teamId: TeamId.parse(input.teamId),
     ...(input.scorerId === undefined ? {} : { scorerId: PlayerId.parse(input.scorerId) }),
     ...(input.assistId === undefined ? {} : { assistId: PlayerId.parse(input.assistId) }),
+    ...(input.penalty === true ? { penalty: true as const } : {}),
     ...minuteFor(base.matchId, input.minute),
-    ...(input.note === undefined ? {} : { note: input.note }),
+    ...descriptionOf(input.description),
   }
   await logged(event, { id: 'change.goal' })
   return event.id
+}
+
+/**
+ * Optimistic. A goal into one's own net: `teamId` is the team of whoever put it
+ * in, and the goal counts for the other side.
+ */
+export async function recordOwnGoal(input: {
+  matchId: string
+  teamId: string
+  playerId?: string
+  minute?: MatchMinute | null
+  description?: string
+}): Promise<void> {
+  const base = stamp(MatchId.parse(input.matchId))
+  const event: OwnGoalEvent = {
+    ...base,
+    type: 'ownGoal',
+    teamId: TeamId.parse(input.teamId),
+    ...(input.playerId === undefined ? {} : { playerId: PlayerId.parse(input.playerId) }),
+    ...minuteFor(base.matchId, input.minute),
+    ...descriptionOf(input.description),
+  }
+  await logged(event, { id: 'change.ownGoal' })
 }
 
 /** Optimistic. */
@@ -161,8 +234,9 @@ export async function recordCard(input: {
   matchId: string
   teamId: string
   playerId: string
-  card: 'yellow' | 'red'
+  card: CardColour
   minute?: MatchMinute | null
+  description?: string
 }): Promise<void> {
   const base = stamp(MatchId.parse(input.matchId))
   const event: CardEvent = {
@@ -172,8 +246,32 @@ export async function recordCard(input: {
     playerId: PlayerId.parse(input.playerId),
     card: input.card,
     ...minuteFor(base.matchId, input.minute),
+    ...descriptionOf(input.description),
   }
   await logged(event, { id: 'change.card' })
+}
+
+/** Optimistic. A moment of the match: a save, a miss, a foul, a comment. */
+export async function recordMoment(input: {
+  matchId: string
+  kind: MomentKind
+  teamId?: string
+  /** The protagonist first. */
+  players: readonly string[]
+  minute?: MatchMinute | null
+  description?: string
+}): Promise<void> {
+  const base = stamp(MatchId.parse(input.matchId))
+  const event: MomentEvent = {
+    ...base,
+    type: 'moment',
+    kind: input.kind,
+    players: input.players.map((id) => PlayerId.parse(id)),
+    ...(input.teamId === undefined ? {} : { teamId: TeamId.parse(input.teamId) }),
+    ...minuteFor(base.matchId, input.minute),
+    ...descriptionOf(input.description),
+  }
+  await logged(event, { id: 'change.moment' })
 }
 
 /** Optimistic. Someone comes in, goes out, or two trade places. */
@@ -225,20 +323,29 @@ export function undoLastEvent(input: { matchId: string }): boolean {
   return true
 }
 
-type GoalContent = Pick<GoalEvent, 'teamId' | 'scorerId' | 'assistId' | 'minute' | 'note'>
+/** A line that is edited in place: everything but a substitution, which is taken out and logged again. */
+export type EditableEvent = Exclude<PlayEvent, SubstitutionEvent>
 
-/** Replace a goal by a new version of it in the same position of the log. */
-function replaceGoal(original: GoalEvent, content: GoalContent) {
+export function isEditable(event: MatchEvent | undefined): event is EditableEvent {
+  return (
+    event?.type === 'goal' ||
+    event?.type === 'ownGoal' ||
+    event?.type === 'card' ||
+    event?.type === 'moment'
+  )
+}
+
+/** What a line says, without its identity and place in the log. */
+export function contentOf(event: EditableEvent): PlayContent {
+  /* The schema keeps only what a line says, and drops its identity and place. */
+  return PlayContent.parse(event)
+}
+
+/** Replace a line by a new version of it in the same position of the log. */
+function replaceLine(original: EditableEvent, content: PlayContent) {
   const base = stamp(original.matchId)
-  const { teamId, scorerId, assistId, minute, note } = content
-  const fields = {
-    teamId,
-    ...(scorerId === undefined ? {} : { scorerId }),
-    ...(assistId === undefined ? {} : { assistId }),
-    ...(minute === undefined ? {} : { minute }),
-    ...(note === undefined ? {} : { note }),
-  }
-  const goal: GoalEvent = {
+  const line: PlayEvent = {
+    ...content,
     id: MatchEventId.parse(newId()),
     matchId: original.matchId,
     at: original.at,
@@ -246,75 +353,88 @@ function replaceGoal(original: GoalEvent, content: GoalContent) {
     recordedBy: base.recordedBy,
     source: original.source,
     status: original.status,
-    type: 'goal',
-    ...fields,
   }
-  replacedBy.set(original.id, goal.id)
+  replacedBy.set(original.id, line.id)
   const { shown, saved } = sendOptimistic(
-    'amendGoal',
+    'amendEvent',
     {
       eventId: base.id,
       matchId: original.matchId,
       at: base.at,
       seq: base.seq,
       targetId: original.id,
-      goalId: goal.id,
-      ...fields,
+      replacementId: line.id,
+      content,
     },
     () =>
       collections().matchEvents.utils.writeInsert([
         { ...base, type: 'void', targetId: original.id },
-        goal,
+        line,
       ]),
   )
-  return { goal, shown, saved }
+  return { line, shown, saved }
 }
 
-function rewriteGoal(id: MatchEventId, content: GoalContent): Promise<boolean> {
+function rewrite(id: MatchEventId, content: PlayContent): Promise<boolean> {
   const current = collections().matchEvents.get(standing(id))
   const stands =
-    current?.type === 'goal' &&
+    isEditable(current) &&
     effectiveEvents(eventsOf(current.matchId)).some((event) => event.id === current.id)
-  return stands ? replaceGoal(current, content).saved : Promise.resolve(reportStale())
+  return stands ? replaceLine(current, content).saved : Promise.resolve(reportStale())
 }
 
 /**
- * Optimistic. Edit a goal. Give only what changes; `null` clears a field.
- * Resolves to the new version's id.
+ * Optimistic. Edit a line with the whole new version of it, which may be of
+ * another kind (a goal that was an own goal). Resolves to the new version's id.
  */
-export async function amendGoal(input: {
+export async function amendEvent(input: {
   eventId: string
-  teamId?: string
-  scorerId?: string | null
-  assistId?: string | null
-  minute?: MatchMinute | null
-  note?: string | null
+  content: PlayContent
 }): Promise<MatchEventId | undefined> {
   const original = collections().matchEvents.get(standing(MatchEventId.parse(input.eventId)))
-  if (original?.type !== 'goal') return undefined
-  function next<T>(given: T | null | undefined, current: T | undefined): T | undefined {
-    return given === undefined ? current : (given ?? undefined)
-  }
-  const scorerId = next(input.scorerId, original.scorerId)
-  const assistId = next(input.assistId, original.assistId)
-  const content: GoalContent = {
-    teamId: input.teamId === undefined ? original.teamId : TeamId.parse(input.teamId),
-    scorerId: scorerId === undefined ? undefined : PlayerId.parse(scorerId),
-    assistId: assistId === undefined ? undefined : PlayerId.parse(assistId),
-    minute: next(input.minute, original.minute),
-    note: next(input.note, original.note),
-  }
-  const { goal, shown, saved } = replaceGoal(original, content)
+  if (!isEditable(original)) return undefined
+  const before = contentOf(original)
+  const { line, shown, saved } = replaceLine(original, input.content)
   rememberUntilRefused(
     {
-      label: { id: 'change.goalEdited' },
-      undo: () => rewriteGoal(goal.id, original),
-      redo: () => rewriteGoal(goal.id, content),
+      label: { id: 'change.eventEdited' },
+      undo: () => rewrite(line.id, before),
+      redo: () => rewrite(line.id, input.content),
     },
     saved,
   )
   await shown
-  return goal.id
+  return line.id
+}
+
+/**
+ * Optimistic. Name who scored or passed, after the board's tap. Give only what
+ * changes; `null` clears it. Resolves to the new version's id.
+ */
+export async function amendGoal(input: {
+  eventId: string
+  scorerId?: string | null
+  assistId?: string | null
+}): Promise<MatchEventId | undefined> {
+  const original = collections().matchEvents.get(standing(MatchEventId.parse(input.eventId)))
+  if (original?.type !== 'goal') return undefined
+  function next(given: string | null | undefined, current: PlayerId | undefined) {
+    if (given === undefined) return current
+    return given === null ? undefined : PlayerId.parse(given)
+  }
+  const content = contentOf(original)
+  if (content.type !== 'goal') return undefined
+  const { scorerId, assistId, ...rest } = content
+  const scorer = next(input.scorerId, scorerId)
+  const assist = next(input.assistId, assistId)
+  return amendEvent({
+    eventId: original.id,
+    content: {
+      ...rest,
+      ...(scorer === undefined ? {} : { scorerId: scorer }),
+      ...(assist === undefined ? {} : { assistId: assist }),
+    },
+  })
 }
 
 /** Fix who started. Confirmed first: it changes who gets credit for the match. */

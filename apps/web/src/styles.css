@@ -75,6 +75,12 @@
   --color-kit-purple: var(--token-kit-purple);
   --color-on-kit-purple: var(--token-on-kit-purple);
 
+  --color-card-yellow: var(--token-card-yellow);
+  --color-card-red: var(--token-card-red);
+  --color-card-blue: var(--token-card-blue);
+  --color-card-green: var(--token-card-green);
+  --color-card-white: var(--token-card-white);
+
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-stencil: 'Big Shoulders Stencil', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-teletext: 'VT323', ui-monospace, monospace;

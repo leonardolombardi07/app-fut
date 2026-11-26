@@ -1,10 +1,11 @@
-import { type Session } from '@repo/domain'
+import { type MatchId, type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { ChevronRight, ClipboardList, Hash, Timer, type LucideIcon } from 'lucide-react'
+import { ChevronRight, ClipboardList, Hash, Plus, Timer, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
 import { useSession } from '@/lib/data'
 import { NotFound } from '../../../-shared/not-found'
 import { Section } from '../../../-shared/screen'
@@ -16,6 +17,7 @@ import { TallySheet } from '../-shared/tally-sheet'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
 import { RecordMatchSheet } from './-index/record-match-sheet'
+import { LogEvent, type LogDraft } from './-shared/log-event'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/')({
   component: MatchesScreen,
@@ -70,6 +72,8 @@ function Matches({ session }: { session: Session }) {
   const { can, play, squad } = day
   const [recording, setRecording] = useState(false)
   const [tallying, setTallying] = useState(false)
+  const [logging, setLogging] = useState<{ matchId: MatchId; number: number; draft: LogDraft }>()
+  const loggingMatch = play.matches.find((match) => match.id === logging?.matchId)
   const records = can('board.operate') && session.status !== 'cancelled'
   const runsLive = records && session.status !== 'finished'
 
@@ -90,12 +94,12 @@ function Matches({ session }: { session: Session }) {
                 {/* Two columns once a card has room for full names, like a fixtures board. */}
                 <ol className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2" data-testid="matches">
                   {play.matches.map((match, index) => (
-                    <li key={match.id} className="border-b border-border">
+                    <li key={match.id} className="flex items-center gap-1 border-b border-border">
                       <Link
                         to="/app/pelada/$sessionId/partidas/$matchId"
                         params={{ sessionId: session.id, matchId: match.id }}
                         data-testid={`open-match-${index + 1}`}
-                        className="-mx-2 flex rounded-xl px-2 hover:bg-surface-muted"
+                        className="-mx-2 flex min-w-0 flex-1 rounded-xl px-2 hover:bg-surface-muted"
                       >
                         <MatchRow
                           match={match}
@@ -103,6 +107,25 @@ function Matches({ session }: { session: Session }) {
                           events={play.eventsByMatch.get(match.id) ?? []}
                         />
                       </Link>
+                      {/* A sibling of the link, never inside it: logging does not open the match. */}
+                      {records && match.status !== 'discarded' ? (
+                        <IconButton
+                          label={intl.formatMessage(
+                            { id: 'matches.logEvent' },
+                            { number: index + 1 },
+                          )}
+                          data-testid={`log-match-${index + 1}`}
+                          onClick={() => {
+                            setLogging({
+                              matchId: match.id,
+                              number: index + 1,
+                              draft: { step: 'pick' },
+                            })
+                          }}
+                        >
+                          <Plus aria-hidden="true" className="size-5" />
+                        </IconButton>
+                      ) : null}
                     </li>
                   ))}
                 </ol>
@@ -161,6 +184,19 @@ function Matches({ session }: { session: Session }) {
       {records ? (
         <>
           <RecordMatchSheet open={recording} onOpenChange={setRecording} day={day} />
+          {loggingMatch && logging ? (
+            <LogEvent
+              draft={logging.draft}
+              onDraftChange={(draft) => {
+                setLogging(draft === undefined ? undefined : { ...logging, draft })
+              }}
+              match={loggingMatch}
+              events={play.eventsByMatch.get(loggingMatch.id) ?? []}
+              squad={squad}
+              session={session}
+              subject={intl.formatMessage({ id: 'match.title' }, { number: logging.number })}
+            />
+          ) : null}
           <TallySheet
             open={tallying}
             onOpenChange={setTallying}

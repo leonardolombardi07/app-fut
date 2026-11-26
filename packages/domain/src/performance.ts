@@ -1,12 +1,15 @@
 import { type PlayerId } from './ids'
 import {
+  cardColours,
   creditedGoals,
   effectiveEvents,
   outcomeOf,
   participantsOf,
   scoreOf,
   sideStart,
+  noCards,
   sides,
+  type CardCounts,
   type Match,
   type MatchEvent,
 } from './match'
@@ -28,8 +31,9 @@ export const performanceRules = {
   cleanSheet: 1,
   /** For whoever started in goal, per goal against after the first. */
   conceded: -0.25,
-  yellow: -0.5,
-  red: -2,
+  /** Per card. A green card is a group's fair-play card; white only marks. */
+  cards: { yellow: -0.5, red: -2, blue: -1, green: 0.3, white: 0 } satisfies CardCounts,
+  ownGoal: -0.5,
   lowest: 3,
   highest: 10,
 } as const
@@ -38,8 +42,8 @@ export type Performance = {
   score: number
   goals: number
   assists: number
-  yellow: number
-  red: number
+  ownGoals: number
+  cards: CardCounts
   cameIn: boolean
   wentOut: boolean
 }
@@ -67,8 +71,8 @@ export function matchPerformances(
       score: rules.base,
       goals: 0,
       assists: 0,
-      yellow: 0,
-      red: 0,
+      ownGoals: 0,
+      cards: noCards(),
       cameIn: false,
       wentOut: false,
     })
@@ -83,7 +87,10 @@ export function matchPerformances(
   for (const event of effectiveEvents(events)) {
     if (event.type === 'card') {
       const carded = result.get(event.playerId)
-      if (carded) carded[event.card] += 1
+      if (carded) carded.cards[event.card] += 1
+    } else if (event.type === 'ownGoal') {
+      const unlucky = event.playerId === undefined ? undefined : result.get(event.playerId)
+      if (unlucky) unlucky.ownGoals += 1
     } else if (event.type === 'substitution') {
       const { change } = event
       if (change.kind === 'swap' || change.kind === 'in') {
@@ -109,8 +116,8 @@ export function matchPerformances(
         rules.base +
         row.goals * rules.goal +
         row.assists * rules.assist +
-        row.yellow * rules.yellow +
-        row.red * rules.red
+        row.ownGoals * rules.ownGoal +
+        cardColours.reduce((sum, colour) => sum + row.cards[colour] * rules.cards[colour], 0)
       /* Only a finished match has a winner or a clean sheet. */
       if (finished && outcome !== 'draw') value += outcome === side ? rules.win : rules.loss
       if (id === keeperId) {

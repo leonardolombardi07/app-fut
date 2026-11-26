@@ -12,6 +12,7 @@ import {
   TeamId,
 } from './ids'
 import { Lineup, squadOf, startersOf } from './lineup'
+import { Markdown } from './markdown'
 import { TeamSheet } from './session'
 
 /** A team as it lined up for one match. Its id is the match's home or away team id. */
@@ -137,28 +138,124 @@ export const LineupChange = z.discriminatedUnion('kind', [
 export type LineupChange = z.infer<typeof LineupChange>
 
 /**
+ * Card colours. Yellow and red are the game's; groups add their own, such as a
+ * blue card for a few minutes off. Only yellow and red feed suspensions and a
+ * championship's discipline (`suspensionsOf`, tiebreakers).
+ */
+export const CardColour = z.enum(['yellow', 'red', 'blue', 'green', 'white'])
+export type CardColour = z.infer<typeof CardColour>
+export const cardColours: readonly CardColour[] = CardColour.options
+
+/**
+ * What else happened, worth a line in the match: told for the story, counted
+ * in no score, scorer list or rating.
+ * - `chance`: a clear chance missed; `woodwork`: hit the post or the bar.
+ * - `save`: a keeper's save; `penaltyMissed`: missed or saved from the spot.
+ * - `foul`, `injury`, `skill` (a caneta, a chapeu), `highlight` (a moment to
+ *   remember) and `comment` (anything, with no team needed).
+ */
+export const MomentKind = z.enum([
+  'chance',
+  'save',
+  'woodwork',
+  'penaltyMissed',
+  'foul',
+  'injury',
+  'skill',
+  'highlight',
+  'comment',
+])
+export type MomentKind = z.infer<typeof MomentKind>
+export const momentKinds: readonly MomentKind[] = MomentKind.options
+
+/** The most players one moment names. */
+export const maxMomentPlayers = 6
+
+/**
+ * Who a moment is about, the protagonist first: who saved, who missed, who was
+ * fouled or hurt. The rest took part (the shooter whose shot was saved).
+ */
+export const MomentPlayers = z
+  .array(PlayerId)
+  .max(maxMomentPlayers)
+  .refine((ids) => new Set(ids).size === ids.length, 'A player is named once')
+
+/** Markdown that tells the line (architecture.md, section 23). Media come later, by attachment id. */
+const description = Markdown.optional()
+
+/*
+ * What each line of play says, apart from its identity and order. The log's
+ * rows and the commands that write or edit them share these shapes.
+ */
+const goalContent = {
+  type: z.literal('goal'),
+  /** The team that scored. */
+  teamId: TeamId,
+  scorerId: PlayerId.optional(),
+  assistId: PlayerId.optional(),
+  /** Scored from the spot. */
+  penalty: z.literal(true).optional(),
+  minute,
+  description,
+}
+
+/*
+ * A goal into one's own net. `teamId` is the team of whoever put it in, as on
+ * every line about a player; the goal counts for the other side
+ * (`scoringTeamOf`). Nobody is credited with it, so it is never claimed.
+ */
+const ownGoalContent = {
+  type: z.literal('ownGoal'),
+  teamId: TeamId,
+  playerId: PlayerId.optional(),
+  minute,
+  description,
+}
+
+const cardContent = {
+  type: z.literal('card'),
+  teamId: TeamId,
+  playerId: PlayerId,
+  card: CardColour,
+  minute,
+  description,
+}
+
+/*
+ * Commentary. `teamId` is the protagonist's team, absent for a line about the
+ * game itself (a comment); `players` may cross both sides.
+ */
+const momentContent = {
+  type: z.literal('moment'),
+  kind: MomentKind,
+  teamId: TeamId.optional(),
+  players: MomentPlayers,
+  minute,
+  description,
+}
+
+/**
+ * A line of play as it can be written again: an edit appends a new version,
+ * which may change its kind (a goal that was an own goal after all).
+ * Substitutions are taken out and logged again instead: they move people.
+ */
+export const PlayContent = z.discriminatedUnion('type', [
+  z.object(goalContent),
+  z.object(ownGoalContent),
+  z.object(cardContent),
+  z.object(momentContent),
+])
+export type PlayContent = z.infer<typeof PlayContent>
+
+/**
  * The match log is append-only. An edit is a new event: `void` cancels an
  * earlier one. Scores and stats are projections over the log, never stored.
  * A new stat type is a new member of this union.
  */
 export const MatchEvent = z.discriminatedUnion('type', [
-  z.object({
-    ...eventBase,
-    type: z.literal('goal'),
-    teamId: TeamId,
-    scorerId: PlayerId.optional(),
-    assistId: PlayerId.optional(),
-    minute,
-    note: z.string().trim().min(1).max(140).optional(),
-  }),
-  z.object({
-    ...eventBase,
-    type: z.literal('card'),
-    teamId: TeamId,
-    playerId: PlayerId,
-    card: z.enum(['yellow', 'red']),
-    minute,
-  }),
+  z.object({ ...eventBase, ...goalContent }),
+  z.object({ ...eventBase, ...ownGoalContent }),
+  z.object({ ...eventBase, ...cardContent }),
   z.object({
     ...eventBase,
     type: z.literal('substitution'),
@@ -166,6 +263,7 @@ export const MatchEvent = z.discriminatedUnion('type', [
     change: LineupChange,
     minute,
   }),
+  z.object({ ...eventBase, ...momentContent }),
   /* A fix to who started. The latest stands; substitutions apply on top of it. */
   z.object({ ...eventBase, type: z.literal('lineup'), teamId: TeamId, lineup: Lineup }),
   z.object({ ...eventBase, type: z.literal('void'), targetId: MatchEventId }),
@@ -198,14 +296,79 @@ export const MatchEvent = z.discriminatedUnion('type', [
 ])
 export type MatchEvent = z.infer<typeof MatchEvent>
 export type GoalEvent = Extract<MatchEvent, { type: 'goal' }>
+export type OwnGoalEvent = Extract<MatchEvent, { type: 'ownGoal' }>
 export type CardEvent = Extract<MatchEvent, { type: 'card' }>
 export type SubstitutionEvent = Extract<MatchEvent, { type: 'substitution' }>
+export type MomentEvent = Extract<MatchEvent, { type: 'moment' }>
 export type ClaimEvent = Extract<MatchEvent, { type: 'claim' }>
 /** What happens in play, as opposed to events about other events. */
-export type PlayEvent = GoalEvent | CardEvent | SubstitutionEvent
+export type PlayEvent = GoalEvent | OwnGoalEvent | CardEvent | SubstitutionEvent | MomentEvent
+export type PlayType = PlayEvent['type']
+
+const playTypes: ReadonlySet<MatchEvent['type']> = new Set<PlayType>([
+  'goal',
+  'ownGoal',
+  'card',
+  'substitution',
+  'moment',
+])
 
 export function isPlayEvent(event: MatchEvent): event is PlayEvent {
-  return event.type === 'goal' || event.type === 'card' || event.type === 'substitution'
+  return playTypes.has(event.type)
+}
+
+/** Either kind of goal: what moves the score. */
+export type ScoringEvent = GoalEvent | OwnGoalEvent
+
+export function isScoring(event: MatchEvent): event is ScoringEvent {
+  return event.type === 'goal' || event.type === 'ownGoal'
+}
+
+/**
+ * The team a goal counts for: the scorer's, or for an own goal the other
+ * side. `undefined` when the team is not in this match.
+ */
+export function scoringTeamOf(
+  match: Pick<Match, 'homeTeamId' | 'awayTeamId'>,
+  event: ScoringEvent,
+): TeamId | undefined {
+  if (event.teamId !== match.homeTeamId && event.teamId !== match.awayTeamId) return undefined
+  if (event.type === 'goal') return event.teamId
+  return event.teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId
+}
+
+/** The side a goal counts for. */
+export function scoringSideOf(
+  match: Pick<Match, 'homeTeamId' | 'awayTeamId'>,
+  event: ScoringEvent,
+): Side | undefined {
+  const teamId = scoringTeamOf(match, event)
+  if (teamId === undefined) return undefined
+  return teamId === match.homeTeamId ? 'home' : 'away'
+}
+
+/** Every goal that stands, own goals included, in the order they went in. */
+export function scoringEvents(events: readonly MatchEvent[]): ScoringEvent[] {
+  return effectiveEvents(events).filter(isScoring)
+}
+
+/**
+ * Who a line is about on its own team's side: the scorer, whoever put it in
+ * their own net, the carded player, a moment's protagonist. A substitution
+ * answers nobody: it says who came and went itself.
+ */
+export function protagonistOf(event: PlayEvent): PlayerId | undefined {
+  switch (event.type) {
+    case 'goal':
+      return event.scorerId
+    case 'ownGoal':
+    case 'card':
+      return event.playerId
+    case 'moment':
+      return event.teamId === undefined ? undefined : event.players[0]
+    case 'substitution':
+      return undefined
+  }
 }
 
 function inOrder<Event extends MatchEvent>(events: Event[]): Event[] {
@@ -344,10 +507,10 @@ export function participantsOf(
       }
     }
     if (!tracked) return squad
-    /* A reserve who scored was on the pitch, whatever the substitutions say. */
+    /* A reserve who scored, was carded or saved a shot was on the pitch, whatever the substitutions say. */
     for (const event of play) {
-      if (event.teamId !== teamId || event.type === 'substitution') continue
-      const who = event.type === 'goal' ? event.scorerId : event.playerId
+      if (event.teamId !== teamId) continue
+      const who = protagonistOf(event)
       if (who !== undefined && squad.includes(who)) entered.push(who)
     }
     return [...new Set([...startersOf(start.lineup), ...entered])]
@@ -446,15 +609,15 @@ export function claimPermissions(input: {
 
 export type Score = { home: number; away: number }
 
+/** The score: every goal for the side it counts for, own goals included. */
 export function scoreOf(
   match: Pick<Match, 'homeTeamId' | 'awayTeamId'>,
   events: readonly MatchEvent[],
 ): Score {
   const score: Score = { home: 0, away: 0 }
-  for (const event of effectiveEvents(events)) {
-    if (event.type !== 'goal') continue
-    if (event.teamId === match.homeTeamId) score.home += 1
-    else if (event.teamId === match.awayTeamId) score.away += 1
+  for (const event of scoringEvents(events)) {
+    const side = scoringSideOf(match, event)
+    if (side !== undefined) score[side] += 1
   }
   return score
 }
@@ -472,15 +635,22 @@ export function lastUndoable(events: readonly MatchEvent[]): MatchEvent | undefi
   return effectiveEvents(events).at(-1)
 }
 
-export type PlayerTally = { goals: number; assists: number; yellow: number; red: number }
+export type CardCounts = Record<CardColour, number>
 
-/** Goals, assists and cards per player over any set of events. */
+export function noCards(): CardCounts {
+  return { yellow: 0, red: 0, blue: 0, green: 0, white: 0 }
+}
+
+/** An own goal is counted apart and never as a goal: nobody is credited with it. */
+export type PlayerTally = { goals: number; assists: number; ownGoals: number; cards: CardCounts }
+
+/** Goals, assists, own goals and cards per player over any set of events. */
 export function tallyPlayers(events: readonly MatchEvent[]): Map<PlayerId, PlayerTally> {
   const tallies = new Map<PlayerId, PlayerTally>()
   function tallyFor(playerId: PlayerId): PlayerTally {
     let tally = tallies.get(playerId)
     if (!tally) {
-      tally = { goals: 0, assists: 0, yellow: 0, red: 0 }
+      tally = { goals: 0, assists: 0, ownGoals: 0, cards: noCards() }
       tallies.set(playerId, tally)
     }
     return tally
@@ -490,7 +660,8 @@ export function tallyPlayers(events: readonly MatchEvent[]): Map<PlayerId, Playe
     if (goal.assistId) tallyFor(goal.assistId).assists += 1
   }
   for (const event of effectiveEvents(events)) {
-    if (event.type === 'card') tallyFor(event.playerId)[event.card] += 1
+    if (event.type === 'card') tallyFor(event.playerId).cards[event.card] += 1
+    if (event.type === 'ownGoal' && event.playerId) tallyFor(event.playerId).ownGoals += 1
   }
   return tallies
 }
@@ -498,10 +669,17 @@ export function tallyPlayers(events: readonly MatchEvent[]): Map<PlayerId, Playe
 /** How much detail a match carries, so rankings can weigh by data quality. */
 export type DataQuality = 'none' | 'resultOnly' | 'partial' | 'full'
 
+/** An own goal is known in full: what happened is the detail, with or without a name. */
 export function dataQualityOf(events: readonly MatchEvent[]): DataQuality {
   const goals = creditedGoals(events)
-  if (goals.length === 0) return 'none'
-  const withScorer = goals.filter((goal) => goal.scorerId !== undefined).length
-  if (withScorer === 0) return 'resultOnly'
-  return withScorer === goals.length ? 'full' : 'partial'
+  const own = scoringEvents(events).length - goals.length
+  if (goals.length + own === 0) return 'none'
+  const known = goals.filter((goal) => goal.scorerId !== undefined).length + own
+  if (known === 0) return 'resultOnly'
+  return known === goals.length + own ? 'full' : 'partial'
+}
+
+/** A moment that names nobody and says nothing tells nothing: it needs one or the other. */
+export function momentIsEmpty(content: Pick<MomentEvent, 'players' | 'description'>): boolean {
+  return content.players.length === 0 && content.description === undefined
 }
