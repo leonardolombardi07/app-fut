@@ -4,6 +4,7 @@ import {
   outcomeOf,
   participantsOf,
   scoreOf,
+  scoringEvents,
   tallyPlayers,
   type Match,
   type MatchEvent,
@@ -177,7 +178,8 @@ export function summarizeDay(
 ): DaySummary {
   const counted = matches.filter((match) => match.status === 'live' || match.status === 'finished')
   const events = counted.flatMap((match) => eventsByMatch.get(match.id) ?? [])
-  const goals = creditedGoals(events)
+  /* Own goals are goals of the day too, credited to nobody. */
+  const goals = scoringEvents(events)
   const inMatches = new Map<PlayerId, number>()
   const rows = new Map<PlayerId, ScorerRow>()
   for (const [playerId, stats] of tallyPlayers(events)) {
@@ -204,7 +206,10 @@ export function summarizeDay(
     return (
       played.home.length > 0 &&
       played.away.length > 0 &&
-      creditedGoals(log).every((goal) => goal.scorerId !== undefined && goal.minute !== undefined)
+      creditedGoals(log).every(
+        (goal) => goal.scorerId !== undefined && goal.minute !== undefined,
+      ) &&
+      scoringEvents(log).every((goal) => goal.minute !== undefined)
     )
   })
   return {
@@ -279,8 +284,8 @@ export function dayLeaders(
     const row = rowOf(playerId)
     row.goals = stats.goals
     row.assists = stats.assists
-    row.yellow = stats.yellow
-    row.red = stats.red
+    row.yellow = stats.cards.yellow
+    row.red = stats.cards.red
   }
   for (const { playerId, goals } of tally?.scorers ?? []) {
     const row = rowOf(playerId)

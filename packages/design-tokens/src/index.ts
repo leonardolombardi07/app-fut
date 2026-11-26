@@ -35,6 +35,10 @@ export const kitNames = [
 ] as const
 export type KitName = (typeof kitNames)[number]
 
+/** The colours a card can be (a match event's `CardColour`): painted on the card itself. */
+export const cardNames = ['yellow', 'red', 'blue', 'green', 'white'] as const
+export type CardName = (typeof cardNames)[number]
+
 /** Tokens that do not change with the theme: the pitch, team kits and the celebration register. */
 export const fixedNames = [
   'pitch',
@@ -62,6 +66,7 @@ export const fixedNames = [
   'volt',
   'on-volt',
   ...kitNames.flatMap((kit) => [`kit-${kit}`, `on-kit-${kit}`] as const),
+  ...cardNames.map((card) => `card-${card}` as const),
 ] as const
 export type FixedName = (typeof fixedNames)[number]
 

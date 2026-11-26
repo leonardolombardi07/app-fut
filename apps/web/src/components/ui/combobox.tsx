@@ -12,6 +12,8 @@ export type ComboboxOption<Value extends string> = {
   group?: string
   /** Drawn before the label; decorative, so the label must say it all. */
   icon?: ReactNode
+  /** A larger picture before the label, such as an avatar; shown on the field too once chosen. Decorative. */
+  media?: ReactNode
   /** Short facts after the label, such as a position and a score. Searched like the label. */
   detail?: string
   disabled?: boolean
@@ -189,6 +191,11 @@ function Item<Value extends string>({
           {option.icon}
         </span>
       )}
+      {option.media === undefined ? null : (
+        <span aria-hidden="true" className="flex shrink-0 items-center justify-center">
+          {option.media}
+        </span>
+      )}
       <span className="min-w-0 flex-1">{option.label}</span>
       {option.detail === undefined ? null : (
         <span className="shrink-0 text-sm text-text-muted tabular-nums">{option.detail}</span>
@@ -265,11 +272,18 @@ export function Combobox<Value extends string>({
               className,
             )}
           >
-            <span
-              id={valueId}
-              className={cn('min-w-0 truncate', selected === undefined && 'text-text-muted')}
-            >
-              {selected?.label ?? placeholder}
+            <span className="flex min-w-0 items-center gap-2">
+              {selected?.media === undefined ? null : (
+                <span aria-hidden="true" className="flex shrink-0 items-center">
+                  {selected.media}
+                </span>
+              )}
+              <span
+                id={valueId}
+                className={cn('min-w-0 truncate', selected === undefined && 'text-text-muted')}
+              >
+                {selected?.label ?? placeholder}
+              </span>
             </span>
             <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
           </BaseCombobox.Trigger>

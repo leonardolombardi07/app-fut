@@ -41,6 +41,11 @@
   --token-on-kit-red: #ffffff;
   --token-kit-purple: #6b2fb5;
   --token-on-kit-purple: #ffffff;
+  --token-card-yellow: #f8d000;
+  --token-card-red: #d7141a;
+  --token-card-blue: #1565d8;
+  --token-card-green: #16a34a;
+  --token-card-white: #ffffff;
 }
 
 :root,

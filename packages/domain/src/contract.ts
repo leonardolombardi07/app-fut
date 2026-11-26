@@ -83,7 +83,19 @@ import {
   SplitInput,
 } from './ledger'
 import { Lineup, TeamSize } from './lineup'
-import { AbandonDecision, LineupChange, Match, MatchEvent, MatchMinute } from './match'
+import {
+  AbandonDecision,
+  CardColour,
+  LineupChange,
+  Match,
+  MatchEvent,
+  MatchMinute,
+  MomentKind,
+  MomentPlayers,
+  PlayContent,
+  momentIsEmpty,
+} from './match'
+import { Markdown } from './markdown'
 import { Centavos } from './money'
 import {
   ClubName,
@@ -198,8 +210,6 @@ const eventStamp = {
   at: Instant,
   seq: z.number().int().nonnegative(),
 }
-
-const note = z.string().trim().min(1).max(140)
 
 /** The two sides of a session match, snapshot into it. */
 const matchUp = {
@@ -560,8 +570,11 @@ export const commands = {
         .array(
           z.object({
             eventId: MatchEventId,
+            /** The team the goal counts for. */
             teamId: TeamId,
+            /** Who scored, or with `ownGoal` who put it in their own net, of the other team. */
             scorerId: PlayerId.optional(),
+            ownGoal: z.literal(true).optional(),
             minute: MatchMinute.optional(),
           }),
         )
@@ -612,9 +625,35 @@ export const commands = {
       teamId: TeamId,
       scorerId: PlayerId.optional(),
       assistId: PlayerId.optional(),
+      penalty: z.literal(true).optional(),
       minute: MatchMinute.optional(),
-      note: note.optional(),
+      description: Markdown.optional(),
     }),
+    touches: ['matchEvents'],
+  }),
+  /** `teamId` is the team of whoever put it in; it counts for the other side. */
+  recordOwnGoal: command({
+    input: z.object({
+      ...eventStamp,
+      teamId: TeamId,
+      playerId: PlayerId.optional(),
+      minute: MatchMinute.optional(),
+      description: Markdown.optional(),
+    }),
+    touches: ['matchEvents'],
+  }),
+  /** Commentary: a save, a miss, a foul, a comment. Counts in no score or rating. */
+  recordMoment: command({
+    input: z
+      .object({
+        ...eventStamp,
+        kind: MomentKind,
+        teamId: TeamId.optional(),
+        players: MomentPlayers,
+        minute: MatchMinute.optional(),
+        description: Markdown.optional(),
+      })
+      .refine((input) => !momentIsEmpty(input), 'A moment names a player or says something'),
     touches: ['matchEvents'],
   }),
   recordSubstitution: command({
@@ -631,8 +670,9 @@ export const commands = {
       ...eventStamp,
       teamId: TeamId,
       playerId: PlayerId,
-      card: z.enum(['yellow', 'red']),
+      card: CardColour,
       minute: MatchMinute.optional(),
+      description: Markdown.optional(),
     }),
     touches: ['matchEvents'],
   }),
@@ -640,20 +680,24 @@ export const commands = {
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
     touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
-  /** Edit a goal: the whole new version of it. Adding a scorer, a minute, or fixing either. */
-  amendGoal: command({
-    input: z.object({
-      /** The void that cancels the goal as it was. */
-      ...eventStamp,
-      targetId: MatchEventId,
-      /** The goal that replaces it, in the same position of the log. */
-      goalId: MatchEventId,
-      teamId: TeamId,
-      scorerId: PlayerId.optional(),
-      assistId: PlayerId.optional(),
-      minute: MatchMinute.optional(),
-      note: note.optional(),
-    }),
+  /**
+   * Edit a line of play: the whole new version of it, which may be of another
+   * kind (a goal that was an own goal). Adding a scorer, a minute, or fixing either.
+   */
+  amendEvent: command({
+    input: z
+      .object({
+        /** The void that cancels the line as it was. */
+        ...eventStamp,
+        targetId: MatchEventId,
+        /** The line that replaces it, in the same position of the log. */
+        replacementId: MatchEventId,
+        content: PlayContent,
+      })
+      .refine(
+        (input) => input.content.type !== 'moment' || !momentIsEmpty(input.content),
+        'A moment names a player or says something',
+      ),
     touches: ['matchEvents', 'matches', 'competitions'],
   }),
 

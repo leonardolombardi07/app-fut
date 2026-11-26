@@ -1,13 +1,4 @@
-import {
-  MatchId,
-  creditedGoals,
-  scoreOf,
-  sideStart,
-  type Match,
-  type MatchEvent,
-  type Session,
-  type TeamId,
-} from '@repo/domain'
+import { MatchId, scoreOf, sideStart, type Match, type Session } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -18,12 +9,14 @@ import { Segmented } from '@/components/ui/segmented'
 import { discardMatch, useGroup, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
-import { minuteText, scoreText, space } from '@/lib/punctuation'
+import { minuteText, scoreText } from '@/lib/punctuation'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
+import { LookIcon, lookLabel } from '../-shared/event-look'
+import { marksBySide, type PlayerMarks } from '../-shared/marks'
 import { Lineups } from './-index/lineups'
 import { MatchNumbers } from './-index/match-numbers'
 import { Timeline } from './-index/timeline'
@@ -52,44 +45,44 @@ function GuardedMatch({ session, matchId }: { session: Session; matchId: Match['
   )
 }
 
-/** Who scored for one side, each with the minutes that are known. */
-function Scorers({
-  teamId,
-  events,
+/**
+ * What each player of one side did, as icons with their minutes: goals, own
+ * goals (under the side they counted for), cards in their colours, who came
+ * on and off, and the moments they led.
+ */
+function SideSummary({
+  marks,
   squad,
   align = 'start',
 }: {
-  teamId: TeamId
-  events: readonly MatchEvent[]
+  marks: readonly PlayerMarks[]
   squad: Squad
   align?: 'start' | 'end'
 }) {
   const intl = useIntl()
-  const byPlayer = new Map<string, { name: string; minutes: string[]; goals: number }>()
-  for (const goal of creditedGoals(events)) {
-    if (goal.teamId !== teamId || goal.scorerId === undefined) continue
-    const row = byPlayer.get(goal.scorerId) ?? {
-      name: nameOf(squad, goal.scorerId),
-      minutes: [],
-      goals: 0,
-    }
-    row.goals += 1
-    if (goal.minute !== undefined) row.minutes.push(minuteText(goal.minute))
-    byPlayer.set(goal.scorerId, row)
-  }
   return (
-    <ul className={cn('min-w-0 flex-1 text-sm', align === 'end' && 'text-right')}>
-      {[...byPlayer].map(([id, row]) => (
-        <li key={id} className="break-words">
-          {row.name}
-          {space}
-          <span className="text-text-muted">
-            {row.minutes.length === row.goals
-              ? intl.formatList(row.minutes, { type: 'unit' })
-              : row.goals > 1
-                ? intl.formatMessage({ id: 'common.goals' }, { count: row.goals })
-                : null}
-          </span>
+    <ul
+      className={cn('flex min-w-0 flex-1 flex-col gap-1 text-sm', align === 'end' && 'items-end')}
+      data-testid="side-summary"
+    >
+      {marks.map(({ playerId, marks: done }) => (
+        <li
+          key={playerId}
+          className={cn(
+            'flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5',
+            align === 'end' && 'flex-row-reverse',
+          )}
+        >
+          <span className="font-semibold break-words">{nameOf(squad, playerId)}</span>
+          {done.map((mark) => (
+            <span key={mark.key} className="inline-flex items-center gap-0.5 text-text-muted">
+              <LookIcon look={mark.look} size="sm" />
+              <span className="sr-only">{lookLabel(intl, mark.look)}</span>
+              {mark.minute === undefined ? null : (
+                <span className="text-xs tabular-nums">{minuteText(mark.minute)}</span>
+              )}
+            </span>
+          ))}
         </li>
       ))}
     </ul>
@@ -120,6 +113,7 @@ function MatchDetail({
   const away = sideStart(match, events, 'away')
   if (!home || !away) return <NotFound />
   const editable = day.can('board.operate')
+  const marks = marksBySide(match, events)
 
   return (
     <Screen
@@ -175,8 +169,8 @@ function MatchDetail({
           </span>
         </div>
         <div className="flex justify-between gap-4">
-          <Scorers teamId={home.id} events={events} squad={day.squad} />
-          <Scorers teamId={away.id} events={events} squad={day.squad} align="end" />
+          <SideSummary marks={marks.home} squad={day.squad} />
+          <SideSummary marks={marks.away} squad={day.squad} align="end" />
         </div>
         {match.status === 'live' ? (
           <p className="text-center text-sm font-semibold text-positive">
