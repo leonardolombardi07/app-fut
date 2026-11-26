@@ -1,0 +1,97 @@
+import { scoreOf, sideStart, type Session } from '@repo/domain'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { X } from 'lucide-react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { KitBadge } from '@/components/ui/kit-badge'
+import { Tooltip } from '@/components/ui/tooltip'
+import { useGroup, useSession } from '@/lib/data'
+import { scoreText } from '@/lib/punctuation'
+import { NotFound } from '../../../-shared/not-found'
+import { useMatchClock } from '../-shared/match-clock'
+import { useSessionPlay } from '../-shared/use-session-play'
+
+/*
+ * Scoreboard mode: the live match, as large as the screen allows, for a tablet
+ * or a TV at the side of the court. Read-only; the board on someone's phone
+ * drives it. Celebration register: this is the broadcast.
+ */
+export const Route = createFileRoute('/app/pelada/$sessionId/placar/')({
+  component: ScoreboardScreen,
+})
+
+function ScoreboardScreen() {
+  const { sessionId } = Route.useParams()
+  const session = useSession(sessionId)
+  if (!session) return <NotFound />
+  return <Scoreboard session={session} />
+}
+
+function Scoreboard({ session }: { session: Session }) {
+  const { id: sessionId, groupId } = session
+  const intl = useIntl()
+  const group = useGroup(groupId)
+  const { matches, eventsByMatch } = useSessionPlay(sessionId)
+  const live = matches.find((match) => match.status === 'live')
+  const shown = live ?? matches.filter((match) => match.status === 'finished').at(-1)
+  const clock = useMatchClock(live?.startedAt, session.matchMinutes)
+  const events = shown ? (eventsByMatch.get(shown.id) ?? []) : []
+  const home = shown && sideStart(shown, events, 'home')
+  const away = shown && sideStart(shown, events, 'away')
+  const exitLabel = intl.formatMessage({ id: 'scoreboard.exit' })
+
+  return (
+    <main className="scanlines flex min-h-dvh flex-col bg-stage p-6 text-on-stage" data-testid="tv">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="font-teletext text-2xl tracking-widest text-volt uppercase">
+          {live ? (
+            <FormattedMessage id="play.live" />
+          ) : (
+            <FormattedMessage id="scoreboard.waiting" />
+          )}
+          {group ? <span className="ml-4 text-on-stage-muted">{group.name}</span> : null}
+        </h1>
+        <Tooltip label={exitLabel}>
+          <Link
+            to="/app/pelada/$sessionId/campo"
+            params={{ sessionId }}
+            aria-label={exitLabel}
+            className="inline-flex size-11 items-center justify-center rounded-full"
+          >
+            <X aria-hidden="true" />
+          </Link>
+        </Tooltip>
+      </header>
+
+      {shown && home && away ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-6">
+          {live ? (
+            <p role="timer" className="font-teletext text-8xl leading-none text-volt">
+              {clock.label}
+            </p>
+          ) : null}
+          <p className="font-display text-9xl leading-none" data-testid="tv-score">
+            {scoreText(scoreOf(shown, events))}
+          </p>
+          <div className="flex w-full max-w-3xl flex-col items-center gap-4 md:flex-row md:justify-between md:gap-6">
+            <span className="flex min-w-0 items-center gap-3">
+              <KitBadge kit={home.kit} colour={home.colour} name={home.name} size="lg" />
+              <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
+                {home.name}
+              </span>
+            </span>
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
+                {away.name}
+              </span>
+              <KitBadge kit={away.kit} colour={away.colour} name={away.name} size="lg" />
+            </span>
+          </div>
+        </div>
+      ) : (
+        <p className="flex flex-1 items-center justify-center font-stencil text-5xl uppercase">
+          <FormattedMessage id="scoreboard.empty" />
+        </p>
+      )}
+    </main>
+  )
+}

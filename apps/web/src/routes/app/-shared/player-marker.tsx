@@ -1,0 +1,189 @@
+import { initials, type Kit, type Performance, type PerformanceBand } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { ArrowDown, ArrowUp, Footprints, RectangleVertical, Volleyball } from 'lucide-react'
+import { type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Avatar } from '@/components/ui/avatar'
+import { kitClass } from '@/components/ui/kit-badge'
+import { TeamPaint } from '@/components/ui/team-paint'
+import { cn } from '@/lib/cn'
+import { useFormat } from '@/lib/format'
+import { space, unknownValue } from '@/lib/punctuation'
+import { Flag } from './country'
+import { type Lens, type LensValue, isAttributeLens } from './lens/lens'
+import { type SquadPlayer } from './use-squad'
+
+const bands: Record<PerformanceBand, string> = {
+  high: 'bg-band-high text-on-band',
+  middle: 'bg-band-middle text-on-band',
+  low: 'bg-band-low text-on-band',
+}
+
+function lensName(lens: Lens): MessageKey {
+  return isAttributeLens(lens) ? `attribute.group.${lens}` : `lens.${lens}`
+}
+
+/** The pill under an avatar: the lens's value, and for a screen reader also what it is. */
+function ValuePill({ lens, value }: { lens: Lens; value: LensValue }) {
+  const intl = useIntl()
+  const format = useFormat()
+  let shown: ReactNode
+  let spoken: string | undefined
+  switch (value.kind) {
+    case 'performance':
+      shown = format.average(value.value)
+      break
+    case 'number':
+      shown = format.score(value.value)
+      if (value.value === null) spoken = intl.formatMessage({ id: 'lens.unknown' })
+      break
+    case 'country':
+      if (value.code === null) {
+        shown = unknownValue
+        spoken = intl.formatMessage({ id: 'lens.unknown' })
+      } else {
+        shown = (
+          <>
+            <Flag code={value.code} />
+            {value.code}
+          </>
+        )
+        spoken = intl.formatDisplayName(value.code, { type: 'region' }) ?? value.code
+      }
+      break
+    case 'position':
+      shown = <FormattedMessage id={`position.short.${value.position}`} />
+      spoken = intl.formatMessage({ id: `position.${value.position}` })
+  }
+  return (
+    <span
+      data-testid="marker-value"
+      className={cn(
+        'absolute -bottom-2 left-1/2 flex min-w-8 -translate-x-1/2 items-center justify-center gap-1 rounded-full px-1.5 text-xs font-bold whitespace-nowrap',
+        value.kind === 'performance' ? bands[value.band] : 'bg-kit-white text-on-kit-white',
+      )}
+    >
+      <span className="sr-only">
+        <FormattedMessage id={lensName(lens)} />
+        {space}
+        {spoken}
+      </span>
+      <span
+        aria-hidden={spoken === undefined ? undefined : true}
+        className="flex items-center gap-1"
+      >
+        {shown}
+      </span>
+    </span>
+  )
+}
+
+const badgeClass =
+  'flex h-4 min-w-4 items-center justify-center rounded-full bg-kit-white px-0.5 text-xs leading-none font-bold text-on-kit-white'
+
+/** What happened to someone in the match, around their avatar. */
+function MatchBadges({ performance }: { performance: Performance }) {
+  const { goals, assists, yellow, red, cameIn, wentOut } = performance
+  return (
+    <>
+      <span className="absolute -top-1.5 -right-3 flex flex-col items-start gap-0.5">
+        {goals === 0 ? null : (
+          <span className={badgeClass}>
+            <Volleyball aria-hidden="true" className="size-3" />
+            {goals > 1 ? <span aria-hidden="true">{goals}</span> : null}
+            <span className="sr-only">
+              <FormattedMessage id="marker.goals" values={{ count: goals }} />
+            </span>
+          </span>
+        )}
+        {assists === 0 ? null : (
+          <span className={badgeClass}>
+            <Footprints aria-hidden="true" className="size-3" />
+            {assists > 1 ? <span aria-hidden="true">{assists}</span> : null}
+            <span className="sr-only">
+              <FormattedMessage id="marker.assists" values={{ count: assists }} />
+            </span>
+          </span>
+        )}
+      </span>
+      <span className="absolute -top-1.5 -left-3 flex flex-col items-end gap-0.5">
+        {yellow + red === 0 ? null : (
+          <span
+            className={cn(
+              'flex h-4 w-3 items-center justify-center rounded-xs',
+              red > 0 ? 'bg-kit-red text-on-kit-red' : 'bg-kit-yellow text-on-kit-yellow',
+            )}
+          >
+            {yellow > 1 && red === 0 ? (
+              <RectangleVertical aria-hidden="true" className="size-2.5" />
+            ) : null}
+            <span className="sr-only">
+              <FormattedMessage id={red > 0 ? 'marker.red' : 'marker.yellow'} />
+            </span>
+          </span>
+        )}
+        {cameIn ? (
+          <span className={cn(badgeClass, 'bg-kit-green text-on-kit-green')}>
+            <ArrowUp aria-hidden="true" className="size-3" />
+            <span className="sr-only">
+              <FormattedMessage id="marker.in" />
+            </span>
+          </span>
+        ) : null}
+        {wentOut ? (
+          <span className={cn(badgeClass, 'bg-kit-red text-on-kit-red')}>
+            <ArrowDown aria-hidden="true" className="size-3" />
+            <span className="sr-only">
+              <FormattedMessage id="marker.out" />
+            </span>
+          </span>
+        ) : null}
+      </span>
+    </>
+  )
+}
+
+/**
+ * A player as drawn on a pitch or a bench: their avatar in the team's colours,
+ * the lens's value over its edge and the name below. It takes the text colour
+ * of what it stands on.
+ */
+export function PlayerMarker({
+  person,
+  kit,
+  colour,
+  lens,
+  value,
+  performance,
+  mark,
+}: {
+  person: SquadPlayer
+  /** Absent while they wait for a team. */
+  kit: Kit | undefined
+  /** A colour picked for the team, over the kit's. */
+  colour?: string | undefined
+  lens: Lens
+  value: LensValue
+  performance?: Performance | undefined
+  /** Beside the name, e.g. how they relate to who is selected. */
+  mark?: ReactNode
+}) {
+  return (
+    <span className="flex w-full max-w-24 min-w-0 flex-col items-center gap-2.5">
+      <span className="relative">
+        <TeamPaint colour={colour}>
+          <Avatar
+            initials={initials(person.name)}
+            className={cn('size-11 border-2', kit && kitClass(kit))}
+          />
+        </TeamPaint>
+        {performance ? <MatchBadges performance={performance} /> : null}
+        <ValuePill lens={lens} value={value} />
+      </span>
+      <span className="flex max-w-full items-center gap-1">
+        <span className="truncate text-xs font-semibold">{person.name}</span>
+        {mark}
+      </span>
+    </span>
+  )
+}

@@ -1,0 +1,511 @@
+import { Dialog } from '@base-ui/react/dialog'
+import {
+  displayName,
+  setDetail,
+  setOverall,
+  setGroup,
+  skillScore,
+  type Attributes,
+  type Billing,
+  type Player,
+  Position,
+  otherPositionsOf,
+  type Rating,
+} from '@repo/domain'
+import { useTable, type SortingState } from '@tanstack/react-table'
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Sheet } from '@/components/ui/sheet'
+import { setAttributes } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { normalize } from '@/lib/search'
+import { sectionOf } from '../../roster-section'
+import { AttributeEditor } from '../attribute-editor'
+import { AttributeList } from '../attribute-list'
+import { shownScore } from '../score-chip'
+import {
+  columns,
+  features,
+  personSearch,
+  type AttributeRow,
+  type EditableInfo,
+  type TableMeta,
+  type TableRow,
+} from './columns'
+import { ColumnsSheet } from './columns-sheet'
+import { FilterSheet, type Counts } from './filter-sheet'
+import {
+  columnFiltersOf,
+  defaultSorting,
+  filterCount,
+  newRange,
+  noFilters,
+  scoreColumnOf,
+  standings as allStandings,
+  toggled,
+  visibilityOf,
+  defaultLayout,
+  type Filters,
+  type Layout,
+  type Standing,
+} from './filters'
+import { PlayerSheet } from './player-sheet'
+import { Toolbar } from './toolbar'
+
+export type { AttributeRow } from './columns'
+
+const unrated: Attributes = {}
+
+/** The order to fall back to when the columns it used are gone. */
+function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
+  const visibility = visibilityOf(layout)
+  const kept = sorting.filter(({ id }) => visibility[id] !== false)
+  if (kept.length > 0) return kept
+  return visibility.overall === false ? [{ id: 'player', desc: false }] : defaultSorting
+}
+
+/**
+ * Everyone side by side: the overall, the groups and, opened, their details.
+ * It searches, filters by who, position, payment and score ranges, sorts by
+ * any column either way (and by several), hides columns and goes full screen.
+ * An organizer types scores straight into it. No virtualization: a group is a
+ * few dozen people.
+ */
+export function AttributeTable({
+  rows,
+  ratings,
+  editable,
+  caption,
+  search,
+  onSearchChange,
+  onOpenPlayer,
+  openId,
+}: {
+  /** Keep it stable between renders: a new array rebuilds the table's rows. */
+  rows: readonly AttributeRow[]
+  ratings: ReadonlyMap<Player['id'], Rating>
+  editable: boolean
+  /** Names the table. */
+  caption: string
+  /** When the screen keeps the search, so it survives switching views. */
+  search?: string
+  onSearchChange?: (search: string) => void
+  /** Shows a player beside the table when their name is pressed; without it the name goes to the profile. */
+  onOpenPlayer?: (playerId: Player['id']) => void
+  /** The player shown beside the table, marked in its row. */
+  openId?: Player['id'] | undefined
+}) {
+  const intl = useIntl()
+  const [ownSearch, setOwnSearch] = useState('')
+  const query = search ?? ownSearch
+  const [filters, setFilters] = useState<Filters>(noFilters)
+  const [layout, setLayout] = useState<Layout>(defaultLayout)
+  const [sorting, setSorting] = useState<SortingState>(defaultSorting)
+  const [sheet, setSheet] = useState<'filters' | 'columns'>()
+  const [fullscreen, setFullscreen] = useState(false)
+  /* Which sheet is open, for whom: the scores, or what an organizer edits about the player. */
+  const [editing, setEditing] = useState<{
+    playerId: Player['id']
+    what: 'attributes' | 'player'
+  }>()
+  /*
+   * While the organizer types scores, rows stay where they are: a row that
+   * jumped away on every save would lose their place. Any new order, filter
+   * or search lets them move again.
+   */
+  const [frozen, setFrozen] = useState<readonly string[]>()
+
+  function changeQuery(next: string): void {
+    setFrozen(undefined)
+    if (onSearchChange) onSearchChange(next)
+    else setOwnSearch(next)
+  }
+  function changeFilters(next: Filters): void {
+    setFrozen(undefined)
+    setFilters(next)
+  }
+  function changeLayout(next: Layout): void {
+    setLayout(next)
+    setSorting((current) => prunedSorting(current, next))
+  }
+
+  /* By name first: equal and unknown scores keep the order of the data. */
+  const data = useMemo(
+    () =>
+      rows
+        .map((row): TableRow => ({
+          ...row,
+          attributes: row.membership?.attributes ?? unrated,
+          rating: shownScore(ratings.get(row.player.id)),
+          standing: row.membership ? sectionOf(row.membership) : 'outside',
+          haystack: normalize(`${row.player.name} ${row.player.nickname ?? ''}`),
+        }))
+        .sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR')),
+    [rows, ratings],
+  )
+  const columnFilters = useMemo(() => columnFiltersOf(filters), [filters])
+  const columnVisibility = useMemo(() => visibilityOf(layout), [layout])
+  const present = useMemo(() => {
+    const standing = new Set(data.map((row) => row.standing))
+    const billing = new Set(data.flatMap((row) => (row.membership ? [row.membership.billing] : [])))
+    const position = new Set(
+      data.flatMap((row) => [row.player.position, ...otherPositionsOf(row.player)]),
+    )
+    return {
+      standings: allStandings.filter((value) => standing.has(value)),
+      billings: [...billing],
+      positions: Position.options.filter((value) => position.has(value)),
+    }
+  }, [data])
+
+  /* Filled in below, once the rows are known; cells read them while rendering. */
+  const ranks = new Map<string, number>()
+  const shownIndex = new Map<string, number>()
+  const meta: TableMeta = {
+    editable,
+    wrap: layout.wrap,
+    ranks,
+    shownIndex,
+    sortCount: sorting.length,
+    podium: sorting[0]?.desc === true && scoreColumnOf(sorting[0].id) !== undefined,
+    positions: filters.position,
+    togglePosition: (position) => {
+      changeFilters({ ...filters, position: toggled(filters.position, position) })
+    },
+    editAttributes: (playerId) => {
+      setEditing({ playerId, what: 'attributes' })
+    },
+    editPlayer: (playerId) => {
+      setEditing({ playerId, what: 'player' })
+    },
+    openPlayer: onOpenPlayer,
+    openId,
+    isOpen: (group) => layout.open.has(group),
+    toggleDetails: (group) => {
+      changeLayout({ ...layout, open: toggled(layout.open, group) })
+    },
+    hide: (id) => {
+      changeLayout({ ...layout, hidden: new Set([...layout.hidden, id]) })
+    },
+    filter: (id) => {
+      if (id !== 'position' && !filters.scores.has(id)) {
+        changeFilters({ ...filters, scores: new Map([...filters.scores, [id, newRange]]) })
+      }
+      setSheet('filters')
+    },
+    commit: (row: TableRow, info: EditableInfo, value: number) => {
+      if (!row.membership) return
+      const from = row.membership.attributes
+      const score = skillScore(value)
+      const attributes =
+        info.kind === 'general'
+          ? setOverall(from, row.player.position, score)
+          : info.kind === 'group'
+            ? setGroup(from, info.group, score)
+            : setDetail(from, info.group, info.name, score)
+      setFrozen((current) => current ?? shown.map((each) => each.id))
+      void setAttributes({ membershipId: row.membership.id, attributes })
+    },
+  }
+
+  const table = useTable({
+    features,
+    columns,
+    data,
+    state: { sorting, columnFilters, columnVisibility, globalFilter: query },
+    onSortingChange: (updater) => {
+      setFrozen(undefined)
+      setSorting(updater)
+    },
+    enableSortingRemoval: false,
+    columnResizeMode: 'onChange',
+    globalFilterFn: personSearch,
+    getColumnCanGlobalFilter: (column) => column.id === 'player',
+    getRowId: (row) => row.player.id,
+    meta,
+  })
+
+  const sorted = table.getRowModel().rows
+
+  /*
+   * Column widths are what the person drags, not design values, so they are
+   * set on the elements here rather than as classes; TanStack's fast path for
+   * resizing. With a fixed layout the columns take exactly these widths.
+   */
+  const tableRef = useRef<HTMLTableElement>(null)
+  useLayoutEffect(() => {
+    const element = tableRef.current
+    if (!element) return
+    element.style.width = `${String(table.getTotalSize())}px`
+    for (const col of element.querySelectorAll<HTMLTableColElement>('col[data-column]')) {
+      const size = table.getColumn(col.dataset.column ?? '')?.getSize()
+      if (size !== undefined) col.style.width = `${String(size)}px`
+    }
+  })
+  const shown = useMemo(() => {
+    if (!frozen) return sorted
+    const place = new Map(frozen.map((id, index) => [id, index]))
+    return [...sorted].sort((a, b) => (place.get(a.id) ?? Infinity) - (place.get(b.id) ?? Infinity))
+  }, [sorted, frozen])
+
+  /* Equal scores share a place; an unknown score has none. Names just count. */
+  const primary = sorting[0]
+  const primaryKind = primary ? table.getColumn(primary.id)?.columnDef.meta?.info.kind : undefined
+  const byScore =
+    primaryKind === 'overall' ||
+    primaryKind === 'general' ||
+    primaryKind === 'group' ||
+    primaryKind === 'detail'
+  let previous: { value: unknown; rank: number } | undefined
+  shown.forEach((row, index) => {
+    shownIndex.set(row.id, index)
+    if (!byScore || !primary) {
+      ranks.set(row.id, index + 1)
+      return
+    }
+    const value = row.getValue(primary.id)
+    if (value === undefined) return
+    const rank = previous?.value === value ? previous.rank : index + 1
+    ranks.set(row.id, rank)
+    previous = { value, rank }
+  })
+
+  function facet<Value>(id: string, values: readonly Value[]): ReadonlyMap<Value, number> {
+    const counts = table.getColumn(id)?.getFacetedUniqueValues()
+    return new Map(values.map((value) => [value, counts?.get(value) ?? 0]))
+  }
+  const counts: Counts = {
+    standing: facet<Standing>('standing', present.standings),
+    position: facet<Position>('positions', Position.options),
+    billing: facet<Billing>('billing', present.billings),
+  }
+  const activeCount = filterCount(filters)
+  const selected = rows.find((row) => row.player.id === editing?.playerId)
+
+  const body: ReactNode = (
+    <>
+      <div className="flex shrink-0 flex-col gap-2">
+        <Toolbar
+          query={query}
+          onQueryChange={changeQuery}
+          filters={filters}
+          onFiltersChange={changeFilters}
+          standings={present.standings}
+          positions={present.positions}
+          activeCount={activeCount}
+          onOpenFilters={() => {
+            setSheet('filters')
+          }}
+          onOpenColumns={() => {
+            setSheet('columns')
+          }}
+          fullscreen={fullscreen}
+          onFullscreenChange={setFullscreen}
+          shown={shown.length}
+          total={data.length}
+        />
+        {frozen ? (
+          <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
+            <FormattedMessage id="attribute.table.frozen" />
+            <button
+              type="button"
+              data-testid="attribute-resort"
+              className="inline-flex min-h-11 items-center font-semibold text-text underline underline-offset-4 md:min-h-8"
+              onClick={() => {
+                setFrozen(undefined)
+              }}
+            >
+              <FormattedMessage id="attribute.table.resort" />
+            </button>
+          </p>
+        ) : null}
+      </div>
+      {/* Focusable, so the columns off screen can be reached with the keyboard. */}
+      <div
+        className={cn(
+          'scroll-thin relative min-h-0 flex-1 overflow-auto',
+          !fullscreen && '-mx-4 md:mx-0',
+        )}
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+      >
+        <table
+          ref={tableRef}
+          className="table-fixed border-collapse text-sm"
+          data-testid="attribute-table"
+        >
+          <caption className="sr-only">{caption}</caption>
+          <colgroup>
+            {table.getVisibleLeafColumns().map((column) => (
+              <col key={column.id} data-column={column.id} />
+            ))}
+          </colgroup>
+          <thead>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <tr key={headerGroup.id} className="border-b border-border">
+                {headerGroup.headers.map((header) => {
+                  const { column } = header
+                  const direction = column.getIsSorted()
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      className={column.columnDef.meta?.headClass}
+                      aria-sort={
+                        column.getCanSort()
+                          ? direction === false
+                            ? 'none'
+                            : direction === 'desc'
+                              ? 'descending'
+                              : 'ascending'
+                          : undefined
+                      }
+                    >
+                      <table.FlexRender header={header} />
+                    </th>
+                  )
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {shown.map((row) => (
+              <tr
+                key={row.id}
+                className={cn(
+                  'border-b border-border hover:bg-surface-muted',
+                  openId === row.id && 'bg-surface-muted',
+                )}
+              >
+                {row.getVisibleCells().map((cell) => {
+                  const cellMeta = cell.column.columnDef.meta
+                  return cellMeta?.info.kind === 'player' ? (
+                    <th key={cell.id} scope="row" className={cellMeta.cellClass}>
+                      <table.FlexRender cell={cell} />
+                    </th>
+                  ) : (
+                    <td key={cell.id} className={cellMeta?.cellClass} data-column={cell.column.id}>
+                      <table.FlexRender cell={cell} />
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {shown.length === 0 ? (
+        <EmptyState
+          title={intl.formatMessage({ id: 'attribute.table.empty' })}
+          action={
+            <Button
+              variant="secondary"
+              data-testid="attribute-empty-clear"
+              onClick={() => {
+                changeFilters(noFilters)
+                changeQuery('')
+              }}
+            >
+              <FormattedMessage id="attribute.table.clear" />
+            </Button>
+          }
+        />
+      ) : null}
+
+      <FilterSheet
+        open={sheet === 'filters'}
+        onOpenChange={(open) => {
+          if (!open) setSheet(undefined)
+        }}
+        filters={filters}
+        onChange={changeFilters}
+        standings={present.standings}
+        billings={present.billings}
+        counts={counts}
+        shown={shown.length}
+      />
+      <ColumnsSheet
+        open={sheet === 'columns'}
+        onOpenChange={(open) => {
+          if (!open) setSheet(undefined)
+        }}
+        layout={layout}
+        onChange={changeLayout}
+      />
+      <PlayerSheet
+        open={editing?.what === 'player' && selected?.membership !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditing(undefined)
+        }}
+        player={selected?.player}
+        membership={selected?.membership}
+      />
+      <Sheet
+        open={editing?.what === 'attributes' && selected !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditing(undefined)
+        }}
+        title={selected ? displayName(selected.player) : ''}
+        description={intl.formatMessage({ id: 'attribute.sheet' })}
+      >
+        {selected ? (
+          editable && selected.membership ? (
+            <AttributeEditor
+              key={selected.player.id}
+              membership={selected.membership}
+              player={selected.player}
+            />
+          ) : (
+            <>
+              <AttributeList
+                attributes={selected.membership?.attributes ?? unrated}
+                position={selected.player.position}
+              />
+              <Button
+                variant="ghost"
+                fullWidth
+                onClick={() => {
+                  setEditing(undefined)
+                }}
+              >
+                <FormattedMessage id="common.close" />
+              </Button>
+            </>
+          )
+        ) : null}
+      </Sheet>
+    </>
+  )
+
+  /*
+   * Full screen is a dialog over the page, not the browser's full screen API:
+   * menus and sheets mount on the page body and would vanish behind an
+   * element in full screen, and iPhones do not offer it. Sheets render inside
+   * it, so they stack on top and Escape closes the top one first.
+   */
+  return fullscreen ? (
+    <Dialog.Root open onOpenChange={setFullscreen}>
+      <Dialog.Portal>
+        <Dialog.Popup
+          className="pt-safe pb-safe fixed inset-0 z-30 flex flex-col gap-3 bg-surface px-4 pt-4 text-text md:px-6"
+          data-testid="attribute-fullscreen-view"
+        >
+          <Dialog.Title className="sr-only">{caption}</Dialog.Title>
+          {body}
+        </Dialog.Popup>
+      </Dialog.Portal>
+    </Dialog.Root>
+  ) : (
+    /*
+     * One pane as tall as the room below the screen header: the toolbar stays
+     * on top and the rows scroll under the column headers. A table that scrolls
+     * sideways is its own scroller, so its headers cannot stick to the page.
+     */
+    <div className="max-h-pane flex flex-col gap-3" data-testid="attribute-pane">
+      {body}
+    </div>
+  )
+}

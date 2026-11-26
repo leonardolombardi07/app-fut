@@ -1,0 +1,137 @@
+import { scoreOf, sideStart } from '@repo/domain'
+import { useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { Segmented } from '@/components/ui/segmented'
+import { setSessionRules, startSessionMatch } from '@/lib/data'
+import { MatchUpPicker } from '../../-shared/match-up/match-up-picker'
+import { useMatchUp } from '../../-shared/match-up/use-match-up'
+import { type SessionDay } from '../../-shared/use-session-day'
+import { buzz } from './buzz'
+import { LiveMatch } from './live-match'
+
+const usualLengths = [7, 10, 15]
+
+/** How long the next match lasts. The session's setting, so every device agrees. */
+function LengthPicker({ day }: { day: SessionDay }) {
+  const intl = useIntl()
+  const { id, matchMinutes } = day.session
+  const lengths =
+    matchMinutes === null || usualLengths.includes(matchMinutes)
+      ? usualLengths
+      : [...usualLengths, matchMinutes].sort((a, b) => a - b)
+  return (
+    <Segmented
+      label={intl.formatMessage({ id: 'play.length' })}
+      value={matchMinutes === null ? 'free' : String(matchMinutes)}
+      onValueChange={(value) => {
+        void setSessionRules({
+          sessionId: id,
+          matchMinutes: value === 'free' ? null : Number(value),
+        })
+      }}
+      options={[
+        ...lengths.map((minutes) => ({
+          value: String(minutes),
+          label: intl.formatMessage({ id: 'play.length.minutes' }, { minutes }),
+        })),
+        { value: 'free', label: intl.formatMessage({ id: 'play.length.free' }) },
+      ]}
+    />
+  )
+}
+
+function NextMatchSetup({ day }: { day: SessionDay }) {
+  const { session, play, squad, bonds } = day
+  const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'live' })
+  const [starting, setStarting] = useState(false)
+
+  return (
+    <div className="flex flex-col gap-4">
+      <h2 className="font-display text-4xl leading-none uppercase">
+        <FormattedMessage id="play.pick" />
+      </h2>
+      {/* Above the lineups, so starting the obvious match never needs a scroll. */}
+      <LengthPicker day={day} />
+      <Button
+        size="court"
+        fullWidth
+        pending={starting}
+        data-testid="play-start"
+        onClick={() => {
+          buzz([30, 50, 30])
+          setStarting(true)
+          void startSessionMatch({ sessionId: session.id, ...matchUp.pair }).then((started) => {
+            if (started === undefined) setStarting(false)
+          })
+        }}
+      >
+        <FormattedMessage id="play.start" />
+      </Button>
+      <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="chips" />
+    </div>
+  )
+}
+
+/**
+ * Step 3: the live match, or setting up the next one from those already played.
+ * The rules of a pelada are proposals: nothing starts by itself.
+ */
+export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void }) {
+  const { session, play, squad } = day
+  const live = play.matches.find((match) => match.status === 'live')
+  const finished = play.matches.filter((match) => match.status === 'finished')
+
+  if (live) {
+    return (
+      <LiveMatch
+        key={live.id}
+        session={session}
+        match={live}
+        number={finished.length + 1}
+        events={play.eventsByMatch.get(live.id) ?? []}
+        squad={squad}
+      />
+    )
+  }
+
+  const last = finished.at(-1)
+  const lastEvents = last ? (play.eventsByMatch.get(last.id) ?? []) : []
+  const lastHome = last && sideStart(last, lastEvents, 'home')
+  const lastAway = last && sideStart(last, lastEvents, 'away')
+  const lastScore = last && scoreOf(last, lastEvents)
+
+  return (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
+      {lastHome && lastAway && lastScore ? (
+        <p
+          role="status"
+          className="rounded-2xl border-2 border-text p-4 text-center text-xl font-semibold"
+          data-testid="last-result"
+        >
+          <FormattedMessage
+            id="play.ended"
+            values={{
+              home: lastHome.name,
+              homeScore: lastScore.home,
+              awayScore: lastScore.away,
+              away: lastAway.name,
+            }}
+          />
+        </p>
+      ) : null}
+      {session.status === 'finished' ? (
+        <p className="rounded-2xl border-2 border-text p-4 text-center font-semibold">
+          <FormattedMessage id="play.over" />
+        </p>
+      ) : (
+        <NextMatchSetup key={last?.id ?? 'first'} day={day} />
+      )}
+      {last ? (
+        <Button variant="secondary" size="court" fullWidth onClick={onWrap} data-testid="play-wrap">
+          <FormattedMessage id="play.finishSession" />
+        </Button>
+      ) : null}
+    </div>
+  )
+}

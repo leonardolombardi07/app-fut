@@ -3,14 +3,49 @@
  * commands to write. The collections and the API client are not exported.
  */
 export * from './commands'
+export {
+  attachmentAccept,
+  attachmentUrl,
+  uploadAttachment,
+  useAttachments,
+  type UploadProblem,
+} from './attachments'
+export * from './match-log'
+export {
+  dismissHistoryNotice,
+  redo,
+  undo,
+  useHistoryState,
+  type ChangeLabel,
+  type HistoryNotice,
+} from './history'
+export { boardTeam, editTeams, newTeamId } from './team-commands'
 export { setCurrentGroup } from './current-group'
 export { DataGate } from './data-gate'
 export { FailureNotice } from './failure-notice'
 export * from './errors'
 export * from './insights'
+export * from './network'
 export * from './persona'
 export * from './queries'
 export * from './ready'
 export { resetMockData } from './backend'
-export { now } from './clock'
+export { newId, now } from './clock'
 export { prototypeEnabled } from './prototype'
+export {
+  abandonGame,
+  addGame,
+  changeSettings,
+  changeStages,
+  competitionTeams,
+  createChampionship,
+  createSeries,
+  editCompetitionTeams,
+  issueRuling,
+  markNoticesSeen,
+  planGames,
+  recordWalkover,
+  recordResult,
+  restoreGame,
+  startSeason,
+} from './competition-commands'

@@ -1,7 +1,7 @@
 import {
+  currentTallies,
   displayName,
-  scoreOf,
-  topScorers,
+  summarizeDay,
   type Player,
   type PlayerId,
   type Session,
@@ -11,7 +11,7 @@ import { useMemo } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
-import { groupEventsByMatch, useMatchEvents, useMatches, usePolls } from '@/lib/data'
+import { groupEventsByMatch, useMatchEvents, useMatches, usePolls, useTallies } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 
@@ -39,14 +39,16 @@ export function RecapCard({
   const events = useMatchEvents(matchIds)
   const polls = usePolls(session.id)
 
+  const sessionIds = useMemo(() => [session.id], [session.id])
+  const tallies = useTallies(sessionIds)
   const { goals, scorer } = useMemo(() => {
-    const byMatch = groupEventsByMatch(events)
-    const total = matches.reduce((sum, match) => {
-      const score = scoreOf(match, byMatch.get(match.id) ?? [])
-      return sum + score.home + score.away
-    }, 0)
-    return { goals: total, scorer: topScorers(events)[0] }
-  }, [matches, events])
+    const day = summarizeDay(
+      matches,
+      groupEventsByMatch(events),
+      currentTallies(tallies).get(session.id),
+    )
+    return { goals: day.goals, scorer: day.scorers[0] }
+  }, [matches, events, tallies, session.id])
 
   const scorerPlayer = scorer ? players.get(scorer.playerId) : undefined
   const pollOpen = polls.some((poll) => poll.status === 'open')
@@ -60,7 +62,11 @@ export function RecapCard({
         <FormattedMessage id="home.recap.title" />
       </h2>
       <p className="mt-2 text-on-stage-muted">
-        <FormattedMessage id="home.recap.summary" values={{ matches: matches.length, goals }} />
+        {matches.length === 0 ? (
+          <FormattedMessage id="common.goals" values={{ count: goals }} />
+        ) : (
+          <FormattedMessage id="home.recap.summary" values={{ matches: matches.length, goals }} />
+        )}
       </p>
       {scorer && scorerPlayer ? (
         <p className="mt-3 flex items-baseline justify-between gap-4 border-t border-stage-line pt-3">
@@ -75,7 +81,7 @@ export function RecapCard({
         </p>
       ) : null}
       <Link
-        to="/app/jogo/$sessionId/resenha"
+        to="/app/pelada/$sessionId/resenha"
         params={{ sessionId: session.id }}
         data-testid="recap-open"
         className={buttonClass({ fullWidth: true }) + ' mt-4 bg-volt text-on-volt'}

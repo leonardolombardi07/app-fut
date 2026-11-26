@@ -1,6 +1,7 @@
 import { PlayerId } from '@repo/domain'
 import { personas, type Persona } from '@repo/mocks'
 import { useSyncExternalStore } from 'react'
+import { clearHistory } from './history'
 
 /*
  * Mock-phase stand-in for authentication: the dev screen picks which seeded
@@ -29,6 +30,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 export function setPersona(persona: Persona): void {
+  if (read() !== persona) clearHistory()
   window.localStorage.setItem(storageKey, persona)
   window.dispatchEvent(new Event(changeEvent))
 }

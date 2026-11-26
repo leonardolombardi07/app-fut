@@ -1,10 +1,37 @@
 import { z } from 'zod'
-import { OpenCall, PeerRating, Poll } from './community'
-import { Competition } from './competition'
+import { Tie, tieKey } from './affinity'
+import { Attachment, AttachmentList } from './attachment'
+import { Attributes } from './attributes'
+import {
+  PlayerAvailability,
+  CallRole,
+  OpenCall,
+  PeerRating,
+  Poll,
+  PostNote,
+  TeamApplication,
+} from './community'
+import { CountryCode } from './country'
+import {
+  Competition,
+  CompetitionSettings,
+  Discipline,
+  MatchPlan,
+  Ruling,
+  RulingBody,
+  Stage,
+  maxCompetitionTeams,
+  stagesProblem,
+} from './competition'
+import { LogEntry, NoticesSeen, noticesSeenKey } from './competition-log'
+import { Series } from './series'
 import {
   Billing,
   GameFormat,
   Group,
+  GroupColour,
+  GroupIcon,
+  GroupName,
   Invite,
   InviteRequirement,
   MemberRole,
@@ -13,27 +40,62 @@ import {
 } from './group'
 import {
   AttendanceId,
+  AvailabilityId,
   CompetitionId,
+  CourtId,
   GroupId,
   Instant,
   InviteId,
   LedgerEntryId,
+  LocalDate,
   MatchEventId,
   MatchId,
   MembershipId,
   OpenCallId,
   PlayerId,
   PollId,
+  PoolId,
+  RulingId,
+  SeriesId,
+  StageId,
   SessionId,
+  TallyId,
   TeamId,
   VenueId,
   VouchId,
 } from './ids'
-import { ChargeReason, LedgerEntry } from './ledger'
-import { Match, MatchEvent } from './match'
+import {
+  BillingPeriod,
+  ChargeReason,
+  EntryNote,
+  ExpenseCategory,
+  LedgerEntry,
+  LedgerSettings,
+  Party,
+  Pool,
+  PoolMembers,
+  PaymentMethod,
+  SplitInput,
+} from './ledger'
+import { Lineup, TeamSize } from './lineup'
+import { AbandonDecision, LineupChange, Match, MatchEvent, MatchMinute } from './match'
 import { Centavos } from './money'
-import { Player, Position } from './player'
-import { Attendance, Kit, Session, SessionTeam } from './session'
+import { Foot, HeightCm, Player, Position, WeakFoot, WeightKg, otherPositionLimit } from './player'
+import { Playstyles } from './playstyle'
+import {
+  Attendance,
+  Kit,
+  MatchLength,
+  Session,
+  SessionName,
+  SessionTally,
+  SessionTeam,
+  TallyBody,
+  TeamChange,
+  TeamColour,
+  TeamSheet,
+  tallyProblem,
+} from './session'
 import { EntryRule, PolicyOverride, Vouch } from './trust'
 
 /*
@@ -61,13 +123,22 @@ export const resources = {
   sessions: Session,
   attendances: Attendance,
   teams: SessionTeam,
+  tallies: SessionTally,
+  ties: Tie,
   matches: Match,
   matchEvents: MatchEvent,
   ledger: LedgerEntry,
+  attachments: Attachment,
+  pools: Pool,
   competitions: Competition,
+  rulings: Ruling,
+  competitionLog: LogEntry,
+  noticesSeen: NoticesSeen,
+  series: Series,
   polls: Poll,
   vouches: Vouch,
   openCalls: OpenCall,
+  availabilities: PlayerAvailability,
   peerRatings: PeerRating,
   overrides: PolicyOverride,
 } as const
@@ -76,11 +147,16 @@ export type ResourceName = keyof typeof resources
 export const resourceNames = Object.keys(resources) as ResourceName[]
 export type Row<Name extends ResourceName> = z.output<(typeof resources)[Name]>
 
-/** The key of a row. Every resource has an `id` except peer ratings, keyed by who rated whom. */
+/** The key of a row. Every resource has an `id` except the two that are about a pair of people. */
 export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): string {
   if (name === 'peerRatings') {
     const rating = row as Row<'peerRatings'>
     return peerRatingKey(rating)
+  }
+  if (name === 'ties') return tieKey(row as Row<'ties'>)
+  if (name === 'noticesSeen') {
+    const seen = row as Row<'noticesSeen'>
+    return noticesSeenKey(seen.competitionId, seen.playerId)
   }
   return (row as { id: string }).id
 }
@@ -105,6 +181,19 @@ const eventStamp = {
   seq: z.number().int().nonnegative(),
 }
 
+const note = z.string().trim().min(1).max(140)
+
+/** The two sides of a session match, snapshot into it. */
+const matchUp = {
+  matchId: MatchId,
+  sessionId: SessionId,
+  home: TeamSheet,
+  away: TeamSheet,
+  at: Instant,
+  /** The teams themselves changed, as in a mix: the session's teams follow the lineups. */
+  keepAsTeams: z.boolean(),
+}
+
 type CommandSpec<Input extends z.ZodType> = {
   input: Input
   /** Resources this command can change, so a client knows what to refresh. */
@@ -123,9 +212,13 @@ export const commands = {
     input: z.object({
       groupId: GroupId,
       membershipId: MembershipId,
-      name,
+      name: GroupName,
+      /** Absent: the group's initial. */
+      icon: GroupIcon.optional(),
+      /** Absent: no colour of its own. */
+      colour: GroupColour.optional(),
       format: GameFormat,
-      playersPerTeam: z.number().int().min(2).max(11),
+      playersPerTeam: TeamSize,
       weekday: z.number().int().min(0).max(6),
       startTime: z.string().regex(/^\d{2}:\d{2}$/),
       dropInFee: Centavos,
@@ -164,13 +257,66 @@ export const commands = {
     input: z.object({ membershipId: MembershipId }),
     touches: ['memberships'],
   }),
+  /** Put back a membership that was removed, exactly as it was. The undo of removing. */
+  restoreMember: command({
+    input: z.object({ membershipId: MembershipId }),
+    touches: ['memberships'],
+  }),
+  /** By the player, or by an organizer of a group they are in. `null` clears. */
+  updatePlayerDetails: command({
+    input: z.object({
+      playerId: PlayerId,
+      birthDate: z.iso.date().nullable().optional(),
+      country: CountryCode.nullable().optional(),
+      foot: Foot.nullable().optional(),
+      weakFoot: WeakFoot.nullable().optional(),
+      heightCm: HeightCm.nullable().optional(),
+      weightKg: WeightKg.nullable().optional(),
+      /** Replaces the list; the main position is refused. */
+      otherPositions: z.array(Position).max(otherPositionLimit).nullable().optional(),
+    }),
+    touches: ['players'],
+  }),
   setEntryPolicy: command({
     input: z.object({ groupId: GroupId, policy: EntryRule }),
     touches: ['groups'],
   }),
-  setAdminRating: command({
-    input: z.object({ membershipId: MembershipId, rating }),
+  setAttributes: command({
+    input: z.object({ membershipId: MembershipId, attributes: Attributes }),
     touches: ['memberships'],
+  }),
+  /** The organizers' word on what a player is known for in the group. Replaces the list. */
+  setPlaystyles: command({
+    input: z.object({ membershipId: MembershipId, playstyles: Playstyles }),
+    touches: ['memberships'],
+  }),
+  setTie: command({
+    input: z.object({
+      groupId: GroupId,
+      a: PlayerId,
+      b: PlayerId,
+      kind: z.enum(['together', 'apart', 'none']),
+    }),
+    touches: ['ties'],
+  }),
+  /**
+   * How the group shows itself: its name, its icon and the colour of its header.
+   * Only the fields sent change, so two quick edits never undo each other.
+   */
+  setGroupIdentity: command({
+    input: z.object({
+      groupId: GroupId,
+      name: GroupName.optional(),
+      /** `null`: the group's initial. */
+      icon: GroupIcon.nullable().optional(),
+      /** `null`: no colour of its own. */
+      colour: GroupColour.nullable().optional(),
+    }),
+    touches: ['groups'],
+  }),
+  setGroupDefaults: command({
+    input: z.object({ groupId: GroupId, playersPerTeam: TeamSize, venueId: VenueId }),
+    touches: ['groups'],
   }),
   createInvite: command({
     input: z.object({
@@ -204,7 +350,11 @@ export const commands = {
     input: z.object({
       sessionId: SessionId,
       groupId: GroupId,
+      name: SessionName.optional(),
       venueId: VenueId,
+      courtId: CourtId.optional(),
+      playersPerTeam: TeamSize,
+      matchMinutes: MatchLength,
       startsAt: Instant,
       capacity: z.number().int().min(2),
       courtCost: Centavos,
@@ -216,8 +366,41 @@ export const commands = {
       sessionId: SessionId,
       startsAt: Instant.optional(),
       capacity: z.number().int().min(2).optional(),
+      /** Where, as one value: a court always belongs to the venue. */
+      place: z.object({ venueId: VenueId, courtId: CourtId.optional() }).optional(),
     }),
     touches: ['sessions'],
+  }),
+  /** A name is a label: it can change at any time but after the day is called off. `null` clears it. */
+  renameSession: command({
+    input: z.object({ sessionId: SessionId, name: SessionName.nullable() }),
+    touches: ['sessions'],
+  }),
+  /** How the day is played. Unlike when and where, it can change while it is happening. */
+  setSessionRules: command({
+    input: z.object({
+      sessionId: SessionId,
+      playersPerTeam: TeamSize.optional(),
+      matchMinutes: MatchLength.optional(),
+    }),
+    touches: ['sessions'],
+  }),
+  saveTally: command({
+    input: TallyBody.extend({
+      tallyId: TallyId,
+      sessionId: SessionId,
+      at: Instant,
+      seq: z.number().int().nonnegative(),
+      /** Takes the day's tally back. It then says no goals and no scorers. */
+      retracted: z.literal(true).optional(),
+    }).superRefine((body, context) => {
+      const problem =
+        body.retracted === true && body.totalGoals > 0
+          ? 'A retracted tally has no goals'
+          : tallyProblem(body)
+      if (problem !== undefined) context.addIssue({ code: 'custom', message: problem })
+    }),
+    touches: ['tallies'],
   }),
   cancelSession: command({
     input: z.object({ sessionId: SessionId }),
@@ -236,7 +419,8 @@ export const commands = {
     anonymous: true,
   }),
   markPresence: command({
-    input: z.object({ attendanceId: AttendanceId, present: z.boolean() }),
+    /** `null` is "not checked yet". */
+    input: z.object({ attendanceId: AttendanceId, present: z.boolean().nullable() }),
     touches: ['attendances'],
   }),
   startSession: command({
@@ -247,33 +431,77 @@ export const commands = {
     input: z.object({ sessionId: SessionId, pollId: PollId }),
     touches: ['sessions', 'polls'],
   }),
-  saveTeams: command({
+  /**
+   * Edit the session's teams, compare-and-set: each change says what the team
+   * was, and all are refused if any is no longer that. So two organizers never
+   * overwrite each other, and undoing is the same command backwards.
+   */
+  changeTeams: command({
     input: z.object({
       sessionId: SessionId,
-      teams: z
-        .array(
-          z.object({
-            teamId: TeamId,
-            name: z.string().min(1),
-            kit: Kit,
-            playerIds: z.array(PlayerId),
-          }),
-        )
-        .min(2),
+      changes: z
+        .array(TeamChange)
+        .min(1)
+        .max(Kit.options.length * 2)
+        .refine(
+          (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
+          {
+            message: 'A team changes once',
+          },
+        ),
     }),
     touches: ['teams'],
   }),
 
   /* Matches and their append-only log */
   startSessionMatch: command({
+    input: z.object(matchUp),
+    touches: ['matches', 'teams', 'sessions'],
+  }),
+  /** A match entered after it happened: the result, and as much more as is known. */
+  recordMatch: command({
+    input: z.object({
+      ...matchUp,
+      goals: z
+        .array(
+          z.object({
+            eventId: MatchEventId,
+            teamId: TeamId,
+            scorerId: PlayerId.optional(),
+            minute: MatchMinute.optional(),
+          }),
+        )
+        .max(100),
+    }),
+    touches: ['matches', 'matchEvents', 'teams'],
+  }),
+  /** Undo of discarding. */
+  restoreMatch: command({
+    input: z.object({ matchId: MatchId }),
+    touches: ['matches', 'competitions', 'competitionLog'],
+  }),
+  /** Undo of ending a match: it is being played again. Session matches with a clock only. */
+  reopenMatch: command({
+    input: z.object({ matchId: MatchId }),
+    touches: ['matches'],
+  }),
+  discardMatch: command({
+    input: z.object({ matchId: MatchId }),
+    touches: ['matches', 'competitions', 'competitionLog'],
+  }),
+  /** One command for both sides, so moving someone across can never half-apply. */
+  correctLineups: command({
     input: z.object({
       matchId: MatchId,
-      sessionId: SessionId,
-      homeTeamId: TeamId,
-      awayTeamId: TeamId,
       at: Instant,
+      /** Of the first change; each next one is one higher. */
+      seq: z.number().int().nonnegative(),
+      changes: z
+        .array(z.object({ eventId: MatchEventId, teamId: TeamId, lineup: Lineup }))
+        .min(1)
+        .max(2),
     }),
-    touches: ['matches'],
+    touches: ['matchEvents'],
   }),
   startMatch: command({
     input: z.object({ matchId: MatchId, at: Instant }),
@@ -282,7 +510,7 @@ export const commands = {
   finishMatch: command({
     input: z.object({ matchId: MatchId, at: Instant }),
     /* Finishing a knockout match can schedule the next round and end the competition. */
-    touches: ['matches', 'competitions'],
+    touches: ['matches', 'competitions', 'competitionLog'],
   }),
   recordGoal: command({
     input: z.object({
@@ -290,6 +518,17 @@ export const commands = {
       teamId: TeamId,
       scorerId: PlayerId.optional(),
       assistId: PlayerId.optional(),
+      minute: MatchMinute.optional(),
+      note: note.optional(),
+    }),
+    touches: ['matchEvents'],
+  }),
+  recordSubstitution: command({
+    input: z.object({
+      ...eventStamp,
+      teamId: TeamId,
+      change: LineupChange,
+      minute: MatchMinute.optional(),
     }),
     touches: ['matchEvents'],
   }),
@@ -299,29 +538,34 @@ export const commands = {
       teamId: TeamId,
       playerId: PlayerId,
       card: z.enum(['yellow', 'red']),
+      minute: MatchMinute.optional(),
     }),
     touches: ['matchEvents'],
   }),
   voidEvent: command({
     input: z.object({ ...eventStamp, targetId: MatchEventId }),
-    touches: ['matchEvents'],
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
-  attributeGoal: command({
+  /** Edit a goal: the whole new version of it. Adding a scorer, a minute, or fixing either. */
+  amendGoal: command({
     input: z.object({
-      /** The void that cancels the score-only goal. */
+      /** The void that cancels the goal as it was. */
       ...eventStamp,
       targetId: MatchEventId,
       /** The goal that replaces it, in the same position of the log. */
       goalId: MatchEventId,
-      scorerId: PlayerId,
+      teamId: TeamId,
+      scorerId: PlayerId.optional(),
       assistId: PlayerId.optional(),
+      minute: MatchMinute.optional(),
+      note: note.optional(),
     }),
-    touches: ['matchEvents'],
+    touches: ['matchEvents', 'matches', 'competitions'],
   }),
 
   recordDecider: command({
     input: z.object({ ...eventStamp, teamId: TeamId }),
-    touches: ['matchEvents'],
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   claimGoal: command({
     /** The claimant is the actor: nobody claims a goal for someone else. */
@@ -337,15 +581,30 @@ export const commands = {
     touches: ['matchEvents'],
   }),
 
-  /* Ledger */
+  /* Ledger: confirmed first, never optimistic, never in the undo history. */
+  setLedgerSettings: command({
+    input: z.object({ groupId: GroupId, settings: LedgerSettings }),
+    touches: ['groups'],
+  }),
   registerPayment: command({
-    input: z.object({
-      entryId: LedgerEntryId,
-      groupId: GroupId,
-      playerId: PlayerId,
-      amount,
-      method: z.enum(['pix', 'cash']),
-    }),
+    input: z
+      .object({
+        entryId: LedgerEntryId,
+        groupId: GroupId,
+        from: Party,
+        to: Party,
+        amount,
+        method: PaymentMethod.optional(),
+        /** Mark this charge as paid: the payment goes from its player to the pot, for its amount. */
+        settles: LedgerEntryId.optional(),
+        poolId: PoolId.optional(),
+        /** Settling up for a pelada or a championship, so it counts in its balances. */
+        sessionId: SessionId.optional(),
+        competitionId: CompetitionId.optional(),
+        note: EntryNote.optional(),
+        attachments: AttachmentList.optional(),
+      })
+      .refine((input) => input.from !== input.to, 'A payment goes from one party to another'),
     touches: ['ledger'],
   }),
   addCharge: command({
@@ -356,8 +615,55 @@ export const commands = {
       amount,
       reason: ChargeReason,
       sessionId: SessionId.optional(),
+      competitionId: CompetitionId.optional(),
+      note: EntryNote.optional(),
+      attachments: AttachmentList.optional(),
     }),
     touches: ['ledger'],
+  }),
+  /**
+   * Money spent and how it is divided. The server resolves the split to
+   * centavos with `resolveSplit`, so the client cannot send shares that do
+   * not add up. With `replacesId` it is an edit of an earlier expense.
+   */
+  recordExpense: command({
+    input: z.object({
+      entryId: LedgerEntryId,
+      groupId: GroupId,
+      title: z.string().trim().min(1).max(80).optional(),
+      category: ExpenseCategory,
+      amount,
+      paidBy: Party,
+      date: LocalDate,
+      split: SplitInput,
+      sessionId: SessionId.optional(),
+      competitionId: CompetitionId.optional(),
+      poolId: PoolId.optional(),
+      period: BillingPeriod.optional(),
+      note: EntryNote.optional(),
+      attachments: AttachmentList.optional(),
+      replacesId: LedgerEntryId.optional(),
+    }),
+    touches: ['ledger'],
+  }),
+  /** A rateio: who shares its expenses. Organizers, or members when the group lets them record. */
+  createPool: command({
+    input: z.object({
+      poolId: PoolId,
+      groupId: GroupId,
+      name: z.string().trim().min(1).max(60),
+      members: PoolMembers,
+    }),
+    touches: ['pools'],
+  }),
+  /** Rename or change who is in. Someone with entries in it can be taken out: what they spent stays. */
+  editPool: command({
+    input: z.object({
+      poolId: PoolId,
+      name: z.string().trim().min(1).max(60),
+      members: PoolMembers,
+    }),
+    touches: ['pools'],
   }),
   reverseEntry: command({
     input: z.object({ entryId: LedgerEntryId, targetId: LedgerEntryId }),
@@ -367,23 +673,25 @@ export const commands = {
     input: z.object({ sessionId: SessionId }),
     touches: ['ledger'],
   }),
-
   chargeMonthly: command({
-    input: z.object({ groupId: GroupId, period: z.string().regex(/^\d{4}-\d{2}$/) }),
+    input: z.object({ groupId: GroupId, period: BillingPeriod }),
     touches: ['ledger'],
   }),
+  /** The session's court cost, paid from the pot and divided evenly among those present. */
   splitCourt: command({
-    input: z.object({ sessionId: SessionId }),
+    input: z.object({ entryId: LedgerEntryId, sessionId: SessionId }),
     touches: ['ledger'],
   }),
 
   /* Polls and trust */
   castVote: command({
-    input: z.object({ pollId: PollId, choiceId: PlayerId }),
+    /** `null` takes the vote back. */
+    input: z.object({ pollId: PollId, choiceId: PlayerId.nullable() }),
     touches: ['polls'],
   }),
   ratePeer: command({
-    input: z.object({ groupId: GroupId, playerId: PlayerId, value: rating }),
+    /** `null` takes the rating back. */
+    input: z.object({ groupId: GroupId, playerId: PlayerId, value: rating.nullable() }),
     touches: ['peerRatings'],
   }),
   vouchFor: command({
@@ -402,22 +710,60 @@ export const commands = {
   }),
 
   /* Discovery */
+  /** Ask the network for a player for a session or a championship team, or for teams. */
   openCall: command({
-    input: z.object({
-      callId: OpenCallId,
-      groupId: GroupId,
-      sessionId: SessionId,
-      role: z.enum(['goalkeeper', 'outfield']),
-      spots: z.number().int().positive(),
-      pays: Centavos.optional(),
-      policy: EntryRule,
-    }),
+    input: z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('session'),
+        callId: OpenCallId,
+        groupId: GroupId,
+        sessionId: SessionId,
+        role: CallRole,
+        spots: z.number().int().positive(),
+        pays: Centavos.optional(),
+        policy: EntryRule,
+        note: PostNote.optional(),
+      }),
+      z.object({
+        kind: z.literal('competitionTeam'),
+        callId: OpenCallId,
+        groupId: GroupId,
+        competitionId: CompetitionId,
+        teamId: TeamId,
+        role: CallRole,
+        spots: z.number().int().positive(),
+        policy: EntryRule,
+        note: PostNote.optional(),
+      }),
+      z.object({
+        kind: z.literal('competitionEntry'),
+        callId: OpenCallId,
+        groupId: GroupId,
+        competitionId: CompetitionId,
+        spots: z.number().int().positive(),
+        policy: EntryRule,
+        note: PostNote.optional(),
+      }),
+    ]),
     touches: ['openCalls'],
   }),
-  applyToCall: command({
+  closeCall: command({
     input: z.object({ callId: OpenCallId }),
     touches: ['openCalls'],
   }),
+  applyToCall: command({
+    input: z.object({
+      callId: OpenCallId,
+      /** Required by a call for teams, refused by a call for players. */
+      teamName: TeamApplication.shape.teamName.optional(),
+    }),
+    touches: ['openCalls'],
+  }),
+  /**
+   * The organizer answers someone who asked. Accepting brings them in: an
+   * attendance for a session, a place on the team's bench, or a new team with
+   * its captain. Joining a championship makes them a guest of the group.
+   */
   decideApplication: command({
     input: z.object({
       callId: OpenCallId,
@@ -425,8 +771,43 @@ export const commands = {
       decision: z.enum(['accepted', 'declined']),
       /** Used if accepting creates the applicant's attendance. */
       attendanceId: AttendanceId,
+      /** Used if accepting makes them a guest of the group. */
+      membershipId: MembershipId,
+      /** Used if accepting enters a new team. */
+      teamId: TeamId,
     }),
-    touches: ['openCalls', 'attendances'],
+    touches: ['openCalls', 'attendances', 'memberships', 'competitions', 'matches'],
+  }),
+  /** The organizer asks someone who said they are free. Only players who posted can be asked. */
+  inviteToCall: command({
+    input: z.object({ callId: OpenCallId, playerId: PlayerId }),
+    touches: ['openCalls'],
+  }),
+  /** The player answers the group. Accepting has the effect of an accepted application. */
+  answerInvitation: command({
+    input: z.object({
+      callId: OpenCallId,
+      accept: z.boolean(),
+      attendanceId: AttendanceId,
+      membershipId: MembershipId,
+    }),
+    touches: ['openCalls', 'attendances', 'memberships', 'competitions'],
+  }),
+  /** Tell the network you are free to play. Replaces the poster's earlier post. */
+  postAvailability: command({
+    input: z.object({
+      availabilityId: AvailabilityId,
+      role: PlayerAvailability.shape.role,
+      weekdays: PlayerAvailability.shape.weekdays,
+      periods: PlayerAvailability.shape.periods,
+      area: PlayerAvailability.shape.area,
+      note: PostNote.optional(),
+    }),
+    touches: ['availabilities'],
+  }),
+  withdrawAvailability: command({
+    input: z.object({ availabilityId: AvailabilityId }),
+    touches: ['availabilities'],
   }),
 
   /* Competitions */
@@ -436,11 +817,178 @@ export const commands = {
       name,
       format: GameFormat,
       groupId: GroupId.optional(),
-      template: z.enum(['league', 'cup']),
-      /** In seed order, best first: in a cup the best seeds get the byes. */
-      teams: z.array(z.object({ teamId: TeamId, name, kit: Kit })).min(2),
+      venueId: VenueId.optional(),
+      /** Defaults to the format's usual size. */
+      playersPerTeam: TeamSize.optional(),
+      /** Defaults to 40. */
+      matchMinutes: z.number().int().min(5).max(180).optional(),
+      /** Least rest between two games of a team. Defaults to none. */
+      restMinutes: z.number().int().min(0).max(600).optional(),
+      /** The preset it was made from, for the screens. */
+      preset: z.string().min(1).max(40).optional(),
+      /** IANA name. Defaults to America/Sao_Paulo. */
+      timeZone: z.string().min(3).max(60).optional(),
+      /** Defaults to three yellows or a red for one game. */
+      discipline: Discipline.optional(),
+      stages: z
+        .array(Stage)
+        .min(1)
+        .max(6)
+        .refine((stages) => stagesProblem(stages) === undefined, 'Stages that cannot run'),
+      /** In seed order, best first: in a knockout the best seeds get the byes. */
+      teams: z
+        .array(z.object({ teamId: TeamId, name, kit: Kit, colour: TeamColour.optional() }))
+        .min(2)
+        .max(maxCompetitionTeams),
     }),
-    touches: ['competitions', 'matches'],
+    touches: ['competitions', 'matches', 'competitionLog'],
+  }),
+  /**
+   * Edit a competition's teams and rosters, compare-and-set like `changeTeams`.
+   * A team joins while the first stage allows it, and leaves only before it has
+   * a game; afterwards it withdraws by a ruling.
+   */
+  changeCompetitionTeams: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      changes: z
+        .array(TeamChange)
+        .min(1)
+        .max(maxCompetitionTeams * 2)
+        .refine(
+          (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
+          { message: 'A team changes once' },
+        ),
+    }),
+    touches: ['competitions', 'matches', 'competitionLog'],
+  }),
+  /** Add a game to a table stage by hand. Its undo is discarding it. */
+  scheduleCompetitionMatch: command({
+    input: z
+      .object({
+        matchId: MatchId,
+        competitionId: CompetitionId,
+        stageId: StageId,
+        plan: MatchPlan,
+      })
+      .refine(({ plan }) => plan.homeTeamId !== plan.awayTeamId, 'A team does not play itself'),
+    touches: ['matches', 'competitionLog'],
+  }),
+  /**
+   * Change when, where or between whom games are played: one game, or a whole
+   * round postponed for rain, or an auto-scheduled round. Compare-and-set and
+   * all or nothing: refused if any game is no longer as `before` says.
+   */
+  planMatches: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      changes: z
+        .array(z.object({ matchId: MatchId, before: MatchPlan, after: MatchPlan }))
+        .min(1)
+        .max(200)
+        .refine(
+          (changes) => changes.every(({ after }) => after.homeTeamId !== after.awayTeamId),
+          'A team does not play itself',
+        )
+        .refine(
+          (changes) => new Set(changes.map((change) => change.matchId)).size === changes.length,
+          'A game changes once',
+        ),
+    }),
+    touches: ['matches', 'competitionLog'],
+  }),
+  /** A W.O.: who did not come. The stage's rule gives the score. Undone by voiding it. */
+  recordWalkover: command({
+    input: z.object({ ...eventStamp, absent: z.enum(['home', 'away', 'both']) }),
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
+  }),
+  /**
+   * A game that stopped before its end, and what it is worth: undecided,
+   * resumed, replayed, its score standing, or awarded. A later one replaces
+   * the decision. Confirmed, never undone by undo.
+   */
+  abandonMatch: command({
+    input: z.object({ ...eventStamp, decision: AbandonDecision, minute: MatchMinute.optional() }),
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
+  }),
+  /**
+   * A decision others act on: a withdrawal, points taken, a draw of lots, or
+   * the void of an earlier ruling. Confirmed first, never undone by undo.
+   */
+  issueRuling: command({
+    input: z.object({
+      rulingId: RulingId,
+      competitionId: CompetitionId,
+      reason: z.string().trim().min(1).max(280),
+      body: RulingBody,
+    }),
+    touches: ['rulings', 'matches', 'competitions', 'competitionLog'],
+  }),
+  /**
+   * Change the format, compare-and-set on the whole list of stages. Played
+   * games never change; unplayed ones that no longer fit are set aside.
+   */
+  changeStages: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      before: z.array(Stage).min(1).max(6),
+      after: z
+        .array(Stage)
+        .min(1)
+        .max(6)
+        .refine((stages) => stagesProblem(stages) === undefined, 'Stages that cannot run'),
+    }),
+    touches: ['competitions', 'matches', 'competitionLog'],
+  }),
+  /**
+   * Timing, time zone, discipline, registration, availability and referees,
+   * compare-and-set on all of them at once. Undone by setting them back.
+   */
+  changeCompetitionSettings: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      before: CompetitionSettings,
+      after: CompetitionSettings,
+    }),
+    touches: ['competitions', 'competitionLog'],
+  }),
+  /** The actor has read a competition's notices, up to now. */
+  markNoticesSeen: command({
+    input: z.object({ competitionId: CompetitionId }),
+    touches: ['noticesSeen'],
+  }),
+  /**
+   * Links competitions as the divisions of a series' first season, best
+   * division first. A competition is in one series.
+   */
+  createSeries: command({
+    input: z.object({
+      seriesId: SeriesId,
+      name: z.string().trim().min(2).max(60),
+      movement: z.number().int().min(0).max(8),
+      divisions: z
+        .array(CompetitionId)
+        .min(1)
+        .max(10)
+        .refine((ids) => new Set(ids).size === ids.length, 'A competition is one division'),
+    }),
+    touches: ['series', 'competitions'],
+  }),
+  /**
+   * The next season of a series: one new competition per division, with the
+   * teams the last season's rankings send there and the stages and settings
+   * of that division. Refused until every division of the last season is over.
+   */
+  startSeason: command({
+    input: z.object({
+      seriesId: SeriesId,
+      season: z.number().int().min(2).max(999),
+      divisions: z
+        .array(z.object({ competitionId: CompetitionId, name }))
+        .min(1)
+        .max(10),
+    }),
+    touches: ['competitions', 'matches', 'competitionLog'],
   }),
 } as const
 
@@ -469,7 +1017,17 @@ export type ApiErrorCode = ApiError['error']['code']
 export const apiPaths = {
   resource: (resource: ResourceName) => `/api/v1/${resource}`,
   command: (command: CommandName) => `/api/v1/commands/${command}`,
+  /**
+   * A file's bytes. `PUT` uploads them (body: the bytes; `content-type`; the
+   * file name in `x-file-name`, URI-encoded; `groupId` as a query parameter)
+   * and creates the `attachments` row; `GET` reads them back. The real API
+   * will hand out a signed upload URL instead; the row stays the same.
+   */
+  file: (id: string) => `/api/v1/files/${encodeURIComponent(id)}`,
 } as const
+
+/** The request header that carries an uploaded file's name, URI-encoded. */
+export const fileNameHeader = 'x-file-name'
 
 /** The request header that carries the actor in the mock phase; a session cookie replaces it. */
 export const actorHeader = 'x-actor-id'

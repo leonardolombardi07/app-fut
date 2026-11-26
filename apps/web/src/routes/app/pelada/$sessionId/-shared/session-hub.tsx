@@ -1,0 +1,190 @@
+import { type Session } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { Link } from '@tanstack/react-router'
+import { ArrowLeft, Settings } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { chipClass } from '@/components/ui/chip'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
+import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
+import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
+import { HistoryControls } from '../../../-shared/history-controls'
+import { courtOf } from '../../../-shared/place-select'
+import { SessionRulesSheet } from './session-rules'
+import { useSessionAccess, type SessionAccess } from './use-session-access'
+
+export type HubTab = 'overview' | 'matches' | 'teams' | 'players'
+
+const tabs = [
+  { tab: 'overview', label: 'hub.overview', to: '/app/pelada/$sessionId' },
+  { tab: 'matches', label: 'hub.matches', to: '/app/pelada/$sessionId/partidas' },
+  { tab: 'teams', label: 'hub.teams', to: '/app/pelada/$sessionId/times' },
+  { tab: 'players', label: 'hub.players', to: '/app/pelada/$sessionId/jogadores' },
+] as const satisfies readonly { tab: HubTab; label: MessageKey; to: string }[]
+
+const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
+  member: ['overview', 'matches', 'teams', 'players'],
+  participant: ['overview', 'matches', 'teams'],
+  visitor: ['overview'],
+}
+
+/**
+ * The frame of one session (a pelada): when, where and how it is played, and
+ * its four areas as chips at the side, wrapping under the title where there is
+ * no room. Each area is its own URL, so it can be shared and reloaded.
+ */
+export function SessionHub({
+  session,
+  tab,
+  actions,
+  fill = false,
+  children,
+}: {
+  session: Session
+  tab: HubTab
+  actions?: ReactNode
+  /** The area takes exactly the screen's height on wide screens, as a board does. */
+  fill?: boolean
+  children: ReactNode
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const viewer = useViewer()
+  const venues = useVenues()
+  const group = useGroup(session.groupId)
+  const { can } = useStanding(session.groupId, viewer.playerId)
+  const [editing, setEditing] = useState(false)
+  const access = useSessionAccess(session)
+  const shownTabs = tabs.filter((item) => areasSeen[access].includes(item.tab))
+
+  const venue = venues.find((row) => row.id === session.venueId)
+  const court = courtOf(venues, session)
+  const back = intl.formatMessage({ id: 'common.back' })
+
+  return (
+    <div className={cn(fill && 'md:flex md:h-dvh md:flex-col')}>
+      {/* On a phone it scrolls away: with its chips it is too tall to keep. */}
+      <GroupPaint
+        colour={group?.colour}
+        className="z-20 shrink-0 border-b border-border bg-surface md:sticky md:top-0"
+      >
+        <header>
+          <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
+              <Tooltip label={back}>
+                <Link
+                  {...(access === 'member'
+                    ? {
+                        to: '/app/grupo/$groupId/peladas' as const,
+                        params: { groupId: session.groupId },
+                      }
+                    : { to: '/app' as const })}
+                  aria-label={back}
+                  data-testid="screen-back"
+                  className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+                >
+                  <ArrowLeft aria-hidden="true" />
+                </Link>
+              </Tooltip>
+              {/* A phone keeps the room for the title: the colour already says whose it is. */}
+              {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
+              <div className="min-w-0 flex-1">
+                <h1
+                  className="truncate font-display text-2xl leading-tight uppercase"
+                  data-testid="hub-title"
+                >
+                  {session.name ?? (
+                    <FormattedMessage
+                      id="hub.title"
+                      values={{
+                        date: format.date(session.startsAt),
+                        time: format.time(session.startsAt),
+                      }}
+                    />
+                  )}
+                </h1>
+                <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
+                  {/* A named day still says when it is. */}
+                  {session.name === undefined ? null : (
+                    <>
+                      <FormattedMessage
+                        id="hub.title"
+                        values={{
+                          date: format.date(session.startsAt),
+                          time: format.time(session.startsAt),
+                        }}
+                      />
+                      {dot}
+                    </>
+                  )}
+                  <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
+                  {dot}
+                  {session.matchMinutes === null ? (
+                    <FormattedMessage id="hub.untimed" />
+                  ) : (
+                    <FormattedMessage id="hub.minutes" values={{ minutes: session.matchMinutes }} />
+                  )}
+                  {venue ? (
+                    <>
+                      {dot}
+                      {venue.name}
+                    </>
+                  ) : null}
+                  {court ? (
+                    <>
+                      {dot}
+                      {court.name}
+                    </>
+                  ) : null}
+                </p>
+              </div>
+              <HistoryControls />
+              {can('session.manage') && session.status !== 'cancelled' ? (
+                <IconButton
+                  label={intl.formatMessage({ id: 'rules.title' })}
+                  data-testid="session-rules"
+                  onClick={() => {
+                    setEditing(true)
+                  }}
+                >
+                  <Settings aria-hidden="true" />
+                </IconButton>
+              ) : null}
+              {actions}
+            </div>
+            <nav
+              aria-label={intl.formatMessage({ id: 'hub.areas' })}
+              className="flex flex-wrap gap-1.5 px-4 md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+            >
+              {shownTabs.map((item) => (
+                <Link
+                  key={item.tab}
+                  to={item.to}
+                  params={{ sessionId: session.id }}
+                  aria-current={item.tab === tab ? 'page' : undefined}
+                  data-testid={`tab-${item.tab}`}
+                  className={cn(chipClass(item.tab === tab), 'max-md:px-3')}
+                >
+                  <FormattedMessage id={item.label} />
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </header>
+      </GroupPaint>
+      <main
+        className={cn(
+          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 md:px-8 md:pb-10',
+          fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
+        )}
+      >
+        {children}
+      </main>
+      <SessionRulesSheet open={editing} onOpenChange={setEditing} session={session} />
+    </div>
+  )
+}

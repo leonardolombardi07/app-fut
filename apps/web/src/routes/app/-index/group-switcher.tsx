@@ -1,11 +1,12 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
-import { Check } from 'lucide-react'
+import { Check, ChevronsUpDown } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { setCurrentGroup, useGroups, useMembershipsOf } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { GroupMark } from '../-shared/group-mark'
 
 /** Lets someone who is in several groups pick which one the app shows. Hidden with one group. */
 export function GroupSwitcher({ viewerId, currentId }: { viewerId: PlayerId; currentId: GroupId }) {
@@ -26,11 +27,16 @@ export function GroupSwitcher({ viewerId, currentId }: { viewerId: PlayerId; cur
         variant="secondary"
         size="sm"
         data-testid="group-switch"
+        className="max-md:size-11 max-md:rounded-full max-md:border-0 max-md:px-0"
         onClick={() => {
           setOpen(true)
         }}
       >
-        <FormattedMessage id="groups.switch" />
+        <ChevronsUpDown aria-hidden="true" className="size-5 md:hidden" />
+        {/* A phone keeps the header's room for the name: the label is there for screen readers. */}
+        <span className="max-md:sr-only">
+          <FormattedMessage id="groups.switch" />
+        </span>
       </Button>
       <Sheet open={open} onOpenChange={setOpen} title={intl.formatMessage({ id: 'groups.title' })}>
         <ul className="flex flex-col gap-2">
@@ -47,11 +53,12 @@ export function GroupSwitcher({ viewerId, currentId }: { viewerId: PlayerId; cur
                     setOpen(false)
                   }}
                   className={cn(
-                    'flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border px-4 text-left',
+                    'flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left',
                     current ? 'border-text' : 'border-border',
                   )}
                 >
-                  <span className="min-w-0">
+                  <GroupMark group={group} />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{group.name}</span>
                     <span className="block text-sm text-text-muted">
                       <FormattedMessage id={`member.role.${role}`} />

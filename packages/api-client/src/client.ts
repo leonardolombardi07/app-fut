@@ -2,8 +2,12 @@ import {
   ApiError,
   actorHeader,
   apiPaths,
+  fileNameHeader,
   resources,
   type ApiErrorCode,
+  type AttachmentId,
+  type AttachmentType,
+  type GroupId,
   type CommandInput,
   type CommandName,
   type ResourceName,
@@ -48,6 +52,16 @@ export type ApiClient = {
     input: CommandInput<Name>,
     options?: CommandOptions,
   ) => Promise<void>
+  /** Send a file's bytes; the `attachments` row appears under `id`, ready to attach to a command. */
+  upload: (input: {
+    id: AttachmentId
+    groupId: GroupId
+    name: string
+    contentType: AttachmentType
+    bytes: Blob | ArrayBuffer
+  }) => Promise<void>
+  /** Where a file's bytes are read, for an `<img>` or a link. */
+  fileUrl: (id: AttachmentId) => string
 }
 
 async function failure(response: Response): Promise<ApiRequestError> {
@@ -102,5 +116,22 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       })
       if (!response.ok) throw await failure(response)
     },
+
+    async upload(input) {
+      const actor = options.actor()
+      const query = new URLSearchParams({ groupId: input.groupId })
+      const response = await send(`${apiPaths.file(input.id)}?${query.toString()}`, {
+        method: 'PUT',
+        headers: {
+          'content-type': input.contentType,
+          [fileNameHeader]: encodeURIComponent(input.name),
+          ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        },
+        body: input.bytes,
+      })
+      if (!response.ok) throw await failure(response)
+    },
+
+    fileUrl: (id) => baseUrl + apiPaths.file(id),
   }
 }

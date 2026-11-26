@@ -14,12 +14,19 @@ export type ScreenEntry = {
   persona: Persona
   /** Public screens need no persona and are reachable by link alone. */
   public?: boolean
+  /**
+   * Walked at desktop width only: the address opens a side panel, which on a
+   * phone is a sheet covering the screen. Flow tests cover the sheet.
+   */
+  wideOnly?: boolean
 }
 
 export type ScreenGroup = { slice: string; screens: ScreenEntry[] }
 
 const group = `/app/grupo/${seedIds.group}`
-const nextSession = `/app/jogo/${seedIds.nextSession}`
+const nextSession = `/app/pelada/${seedIds.nextSession}`
+const lastSession = `/app/pelada/${seedIds.lastSession}`
+const unrecorded = `/app/pelada/${seedIds.unrecordedSession}`
 
 export const screenGroups: ScreenGroup[] = [
   {
@@ -42,19 +49,57 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Home (organizer)', path: '/app', persona: 'organizer' },
       { title: 'Home (player)', path: '/app', persona: 'player' },
       { title: 'Home (guest)', path: '/app', persona: 'guest' },
+      { title: 'Sessions of the group', path: `${group}/peladas`, persona: 'organizer' },
       { title: 'Session detail', path: nextSession, persona: 'organizer' },
+      { title: 'Session detail (player)', path: nextSession, persona: 'player' },
       { title: 'Roster', path: `${group}/elenco`, persona: 'organizer' },
-      { title: 'Paste list (AI import)', path: `${group}/importar`, persona: 'organizer' },
       { title: 'Group settings and entry policy', path: `${group}/ajustes`, persona: 'organizer' },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
       { title: 'More menu', path: '/app/mais', persona: 'organizer' },
-      { title: 'Venue page', path: '/app/quadra/venue-aterro', persona: 'player' },
+      { title: 'Statistics', path: `${group}/estatisticas`, persona: 'organizer' },
+      { title: 'Admin (placeholder)', path: `${group}/admin`, persona: 'organizer' },
+      { title: 'App settings (placeholder)', path: '/app/configuracoes', persona: 'player' },
+      { title: 'Venue page', path: '/app/campo/venue-aterro', persona: 'player' },
     ],
   },
   {
     slice: '2. Session-day board and ledger',
     screens: [
-      { title: 'Session-day board', path: `${nextSession}/quadra`, persona: 'organizer' },
+      { title: 'Session-day board', path: `${nextSession}/campo`, persona: 'organizer' },
+      { title: 'Teams (suggestion)', path: `${nextSession}/times`, persona: 'organizer' },
+      { title: 'Teams (read-only)', path: `${lastSession}/times`, persona: 'player' },
+      { title: 'Teams (rotation)', path: `${unrecorded}/times`, persona: 'organizer' },
+      { title: 'Team page', path: `${lastSession}/times/team-1-blue`, persona: 'organizer' },
+      { title: 'Team page (player)', path: `${lastSession}/times/team-1-blue`, persona: 'player' },
+      {
+        title: 'Compare two players',
+        path: `${group}/comparar?a=player-rafa&b=player-gabriel&sessao=${seedIds.nextSession}`,
+        persona: 'organizer',
+      },
+      { title: 'Compare (nobody chosen)', path: `${group}/comparar`, persona: 'player' },
+      {
+        title: 'Session players and attributes',
+        path: `${nextSession}/jogadores`,
+        persona: 'organizer',
+      },
+      { title: 'Session players (player)', path: `${nextSession}/jogadores`, persona: 'player' },
+      { title: 'Matches (detailed)', path: `${lastSession}/partidas`, persona: 'organizer' },
+      { title: 'Matches (nothing recorded)', path: `${unrecorded}/partidas`, persona: 'organizer' },
+      {
+        title: 'Matches (day total only)',
+        path: `/app/pelada/${seedIds.tallySession}/partidas`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Match (events and substitution)',
+        path: `${lastSession}/partidas/${seedIds.detailedMatch}`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Match (player)',
+        path: `${lastSession}/partidas/${seedIds.detailedMatch}`,
+        persona: 'player',
+      },
       { title: 'Scoreboard mode (TV)', path: `${nextSession}/placar`, persona: 'organizer' },
       { title: 'Ledger (organizer)', path: `${group}/caixa`, persona: 'organizer' },
     ],
@@ -64,13 +109,48 @@ export const screenGroups: ScreenGroup[] = [
     screens: [
       { title: 'Ranking', path: `${group}/ranking`, persona: 'player' },
       {
+        title: 'Player profile with attribute editor',
+        path: '/app/jogador/player-gabriel',
+        persona: 'organizer',
+      },
+      {
+        title: 'Recap of a day logged as a total',
+        path: `/app/pelada/${seedIds.tallySession}/resenha`,
+        persona: 'player',
+      },
+      {
         title: 'Player profile and rating breakdown',
         path: '/app/jogador/player-gabriel',
         persona: 'player',
       },
       {
+        title: 'Player profile: playstyles',
+        path: '/app/jogador/player-rafa?aba=habilidades',
+        persona: 'player',
+      },
+      {
+        title: 'Player profile: playstyles (organizer)',
+        path: '/app/jogador/player-rafa?aba=habilidades',
+        persona: 'organizer',
+      },
+      {
+        title: 'Player profile: attributes',
+        path: '/app/jogador/player-gabriel?aba=atributos',
+        persona: 'player',
+      },
+      {
+        title: 'Player profile: stats and days played',
+        path: '/app/jogador/player-gabriel?aba=estatisticas',
+        persona: 'player',
+      },
+      {
+        title: 'Player profile: similar players',
+        path: '/app/jogador/player-gabriel?aba=parecidos',
+        persona: 'player',
+      },
+      {
         title: 'Recap and best-player poll',
-        path: `/app/jogo/${seedIds.lastSession}/resenha`,
+        path: `/app/pelada/${seedIds.lastSession}/resenha`,
         persona: 'player',
       },
     ],
@@ -82,15 +162,72 @@ export const screenGroups: ScreenGroup[] = [
   {
     slice: '5. Championships',
     screens: [
-      { title: 'Championships', path: '/app/campeonatos', persona: 'organizer' },
+      { title: 'Championships', path: `${group}/campeonatos`, persona: 'organizer' },
       {
         title: 'Championship (organizer)',
         path: `/app/campeonatos/${seedIds.competition}`,
         persona: 'organizer',
       },
       {
+        title: 'New championship (format gallery)',
+        path: '/app/campeonatos/novo',
+        persona: 'organizer',
+      },
+      ...(
+        [
+          ['Table', 'tabela'],
+          ['Games', 'jogos'],
+          ['Schedule (Gantt)', 'agenda'],
+          ['Teams board', 'times'],
+          ['Scorers', 'artilharia'],
+          ['Discipline and suspensions', 'disciplina'],
+          ['History', 'historico'],
+          ['Rules: timing, registration, availability, referees', 'regras'],
+          ['Format builder and rulings', 'formato'],
+        ] as const
+      ).map(([title, area]) => ({
+        title: `League: ${title}`,
+        path: `/app/campeonatos/${seedIds.competition}/${area}`,
+        persona: 'organizer' as const,
+      })),
+      {
         title: 'Knockout bracket (organizer)',
-        path: `/app/campeonatos/${seedIds.knockout}`,
+        path: `/app/campeonatos/${seedIds.knockout}/chave`,
+        persona: 'organizer',
+      },
+      {
+        title: 'World Cup style: groups',
+        path: `/app/campeonatos/${seedIds.worldCup}/tabela`,
+        persona: 'organizer',
+      },
+      {
+        title: 'World Cup style: overview (player)',
+        path: `/app/campeonatos/${seedIds.worldCup}`,
+        persona: 'player',
+      },
+      {
+        title: 'League overview with notices (player)',
+        path: `/app/campeonatos/${seedIds.competition}`,
+        persona: 'player',
+      },
+      {
+        title: 'Swiss system: table and pairing',
+        path: `/app/campeonatos/${seedIds.swiss}/tabela`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Double elimination: upper and lower brackets',
+        path: `/app/campeonatos/${seedIds.doubleElimination}/chave`,
+        persona: 'organizer',
+      },
+      {
+        title: 'League of divisions: seasons and the next one',
+        path: `/app/ligas/${seedIds.series}`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Division table with promotion and relegation',
+        path: `/app/campeonatos/${seedIds.seriesSecond}/tabela`,
         persona: 'organizer',
       },
       {
@@ -110,8 +247,34 @@ export const screenGroups: ScreenGroup[] = [
   {
     slice: '6. Trust layer and cross-group discovery',
     screens: [
-      { title: 'Discover (organizer)', path: '/app/descobrir', persona: 'organizer' },
-      { title: 'Discover (goalkeeper)', path: '/app/descobrir', persona: 'goalkeeper' },
+      { title: 'Discover feed (organizer)', path: '/app/descobrir', persona: 'organizer' },
+      { title: 'Discover feed (player)', path: '/app/descobrir', persona: 'player' },
+      { title: 'Discover feed (goalkeeper)', path: '/app/descobrir', persona: 'goalkeeper' },
+      {
+        title: 'Discover, a call in the panel',
+        wideOnly: true,
+        path: '/app/descobrir?ver=call-domingo-goleiro',
+        persona: 'goalkeeper',
+      },
+      {
+        title: 'Discover, a championship call in the panel',
+        wideOnly: true,
+        path: '/app/descobrir?ver=call-verao-times',
+        persona: 'player',
+      },
+      {
+        title: 'Reforcos: applicants and players free to play',
+        path: '/app/descobrir?aba=reforcos',
+        persona: 'organizer',
+      },
+      {
+        title: 'Reforcos, comparing applicants',
+        wideOnly: true,
+        path: `/app/descobrir?aba=reforcos&jogador=${encodeURIComponent(
+          JSON.stringify(['player-renan', 'player-davi', 'player-yuri']),
+        )}`,
+        persona: 'organizer',
+      },
       { title: 'My profile and verifications', path: '/app/perfil', persona: 'guest' },
       { title: 'Goalkeeper agenda', path: '/app/goleiro', persona: 'goalkeeper' },
     ],

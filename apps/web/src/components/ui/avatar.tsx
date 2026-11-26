@@ -13,17 +13,21 @@ const sizes = {
 export function Avatar({
   initials,
   size = 'base',
+  shape = 'round',
   className,
 }: {
   initials: string
   size?: keyof typeof sizes
+  /** `square` on cards, where it lines up with their corners. */
+  shape?: 'round' | 'square'
   className?: string
 }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted font-semibold text-text',
+        'inline-flex shrink-0 items-center justify-center border border-border bg-surface-muted font-semibold text-text',
+        shape === 'round' ? 'rounded-full' : 'rounded-lg',
         sizes[size],
         className,
       )}

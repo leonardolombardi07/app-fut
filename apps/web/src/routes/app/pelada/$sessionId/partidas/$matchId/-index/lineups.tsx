@@ -1,0 +1,291 @@
+import {
+  matchPerformances,
+  sideNow,
+  sideStart,
+  squadOf,
+  type Match,
+  type MatchEvent,
+  type PlayerId,
+  type TeamSheet,
+} from '@repo/domain'
+import { Pencil, RectangleHorizontal, RectangleVertical } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
+import { Segmented } from '@/components/ui/segmented'
+import { correctLineups } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { LineupEditor } from '../../../../../-shared/lineup-editor/lineup-editor'
+import { PitchHeading } from '../../../../../-shared/lineup-editor/pitch-heading'
+import { factLenses, outsiderLenses, useLens, type Lens } from '../../../../../-shared/lens/lens'
+import { LensMenu } from '../../../../../-shared/lens/lens-menu'
+import { Pitch } from '../../../../../-shared/pitch'
+import { PlayerMarker } from '../../../../../-shared/player-marker'
+import { type SessionDay } from '../../../-shared/use-session-day'
+
+type Moment = 'start' | 'end'
+
+/** Lying down where there is room, standing up on a phone, until someone turns it. */
+function useOrientation(): [boolean, () => void] {
+  const [chosen, setChosen] = useState<boolean>()
+  const flat = chosen ?? window.matchMedia('(min-width: 64rem)').matches
+  return [
+    flat,
+    () => {
+      setChosen(!flat)
+    },
+  ]
+}
+
+/**
+ * Both sides on one pitch, facing each other, standing up or lying down. The
+ * lens says what each player shows.
+ */
+export function Lineups({
+  match,
+  events,
+  day,
+  editable,
+  member,
+}: {
+  match: Match
+  events: readonly MatchEvent[]
+  day: SessionDay
+  editable: boolean
+  /** Outsiders see what happened in the match, never the group's numbers. */
+  member: boolean
+}) {
+  const intl = useIntl()
+  const { squad, bonds, insights } = day
+  const [moment, setMoment] = useState<Moment>('start')
+  const [lens, setLens] = useState<Lens>('performance')
+  const [draft, setDraft] = useState<TeamSheet[]>()
+  const [flat, turn] = useOrientation()
+  const [saving, setSaving] = useState(false)
+  const performances = useMemo(() => matchPerformances(match, events), [match, events])
+  const read = useLens(lens, squad, insights, performances)
+
+  const startHome = sideStart(match, events, 'home')
+  const startAway = sideStart(match, events, 'away')
+  const sideAt = moment === 'start' ? sideStart : sideNow
+  const home = sideAt(match, events, 'home')
+  const away = sideAt(match, events, 'away')
+  if (!startHome || !startAway || !home || !away) return null
+  const substituted = events.some((event) => event.type === 'substitution')
+  const original = [startHome, startAway]
+
+  if (draft) {
+    return (
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="match.lineups.editing" />
+        </p>
+        {/* A draft on purpose: both sides become one correction. Names and bibs are history. */}
+        <LineupEditor
+          teams={draft}
+          squad={squad}
+          bonds={bonds}
+          insights={insights}
+          shapes
+          onEdit={(edit) => {
+            setDraft(edit.teams)
+          }}
+        />
+        <div className="flex gap-2">
+          <Button
+            fullWidth
+            pending={saving}
+            data-testid="lineups-save"
+            onClick={() => {
+              setSaving(true)
+              void saveLineups(match, original, draft).then((saved) => {
+                setSaving(false)
+                if (saved) setDraft(undefined)
+              })
+            }}
+          >
+            <FormattedMessage id="match.lineups.save" />
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setDraft(undefined)
+            }}
+          >
+            <FormattedMessage id="match.lineups.cancel" />
+          </Button>
+        </div>
+      </div>
+    )
+  }
+
+  const recorded = squadOf(home.lineup).length + squadOf(away.lineup).length > 0
+
+  function marker(team: TeamSheet, playerId: PlayerId) {
+    const person = squad.byId.get(playerId)
+    if (!person) return null
+    return (
+      <PlayerMarker
+        person={person}
+        kit={team.kit}
+        colour={team.colour}
+        lens={lens}
+        value={read(playerId)}
+        performance={performances.get(playerId)}
+      />
+    )
+  }
+
+  function half(team: TeamSheet, flipped: boolean) {
+    return (
+      <Pitch
+        lineup={team.lineup}
+        flipped={flipped}
+        landscape={flat}
+        renderPlace={({ playerId, role }) =>
+          playerId === null ? (
+            <span className="flex size-11 items-center justify-center rounded-full border-2 border-dashed border-pitch-line text-xs font-bold">
+              <FormattedMessage id={`slot.${role}`} />
+            </span>
+          ) : (
+            marker(team, playerId)
+          )
+        }
+      />
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="lineups">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {recorded ? (
+          <LensMenu
+            value={lens}
+            onValueChange={setLens}
+            options={member ? factLenses : outsiderLenses}
+            attributes={member}
+          />
+        ) : null}
+        {recorded ? (
+          <IconButton
+            label={intl.formatMessage({
+              id: flat ? 'match.lineups.upright' : 'match.lineups.flat',
+            })}
+            data-testid="lineups-orientation"
+            className="ml-auto"
+            onClick={turn}
+          >
+            {flat ? (
+              <RectangleVertical aria-hidden="true" />
+            ) : (
+              <RectangleHorizontal aria-hidden="true" />
+            )}
+          </IconButton>
+        ) : null}
+        {substituted ? (
+          <div className="w-full sm:w-80">
+            <Segmented
+              label={intl.formatMessage({ id: 'match.lineups.moment' })}
+              value={moment}
+              onValueChange={setMoment}
+              options={[
+                { value: 'start', label: intl.formatMessage({ id: 'match.lineups.start' }) },
+                {
+                  value: 'end',
+                  label: intl.formatMessage({
+                    id: match.status === 'live' ? 'match.lineups.now' : 'match.lineups.end',
+                  }),
+                },
+              ]}
+            />
+          </div>
+        ) : null}
+      </div>
+
+      {recorded ? (
+        <>
+          {/* Home, its half, away's half, away: so standing up; lying down, two headings side by side. */}
+          <div
+            data-flat={flat ? '' : undefined}
+            data-testid="lineups-pitch"
+            className="flex flex-col overflow-hidden rounded-2xl flat:grid flat:grid-cols-2"
+          >
+            <PitchHeading team={home} className="flat:order-1" />
+            <div
+              className="flex flex-col flat:order-3 flat:col-span-2 flat:flex-row"
+              data-testid="field"
+            >
+              {half(home, true)}
+              {half(away, false)}
+            </div>
+            <PitchHeading team={away} className="flat:order-2" />
+          </div>
+
+          {home.lineup.bench.length + away.lineup.bench.length === 0 ? null : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[home, away].map((team) => (
+                <section key={team.id} className="min-w-0 rounded-2xl bg-surface-muted p-3">
+                  <h3 className="text-sm font-semibold">
+                    <FormattedMessage id="match.lineups.bench" values={{ team: team.name }} />
+                  </h3>
+                  <ul className={cn('mt-3 grid grid-cols-4 gap-2')}>
+                    {team.lineup.bench.map((id) => (
+                      <li key={id} className="flex min-w-0 justify-center">
+                        {marker(team, id)}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+
+          {lens === 'performance' ? (
+            <details className="text-sm text-text-muted">
+              <summary className="min-h-11 cursor-pointer py-2 font-semibold">
+                <FormattedMessage id="performance.how" />
+              </summary>
+              <p>
+                <FormattedMessage id="performance.explain" />
+              </p>
+            </details>
+          ) : null}
+        </>
+      ) : (
+        <p className="rounded-2xl border border-dashed border-border p-6 text-center text-text-muted">
+          <FormattedMessage id="match.lineups.none" />
+        </p>
+      )}
+
+      {editable ? (
+        <Button
+          variant="secondary"
+          data-testid="lineups-edit"
+          onClick={() => {
+            setMoment('start')
+            setDraft(original)
+          }}
+        >
+          <Pencil aria-hidden="true" className="size-4" />
+          <FormattedMessage id="match.lineups.edit" />
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
+/** Only the sides that changed, in one command. */
+function saveLineups(
+  match: Match,
+  original: readonly TeamSheet[],
+  next: readonly TeamSheet[],
+): Promise<boolean> {
+  const changes = next.flatMap(({ id, lineup }) => {
+    const before = original.find((side) => side.id === id)?.lineup
+    return JSON.stringify(before) === JSON.stringify(lineup) ? [] : [{ teamId: id, lineup }]
+  })
+  return changes.length === 0
+    ? Promise.resolve(true)
+    : correctLineups({ matchId: match.id, changes })
+}

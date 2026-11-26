@@ -1,5 +1,15 @@
 import { z } from 'zod'
-import { GroupId, Instant, OpenCallId, PlayerId, PollId, SessionId } from './ids'
+import {
+  AvailabilityId,
+  CompetitionId,
+  GroupId,
+  Instant,
+  OpenCallId,
+  PlayerId,
+  PollId,
+  SessionId,
+  TeamId,
+} from './ids'
 import { Centavos } from './money'
 import { EntryRule } from './trust'
 
@@ -27,32 +37,148 @@ export function tallyPoll(poll: Pick<Poll, 'votes'>): PollTally[] {
 }
 
 /**
- * A group asks the network to fill a gap in one session. Applicants are checked
- * against the call's own entry policy; outsiders see only this session.
+ * Who a closed poll crowned. A tie at the top or no votes crowns nobody: a
+ * winner is never picked by an arbitrary order.
  */
-export const OpenCall = z.object({
+export function pollWinner(poll: Pick<Poll, 'status' | 'votes'>): PlayerId | null {
+  if (poll.status !== 'closed') return null
+  const [first, second] = tallyPoll(poll)
+  if (first === undefined) return null
+  return second?.votes === first.votes ? null : first.choiceId
+}
+
+/** What a player call asks for. */
+export const CallRole = z.enum(['goalkeeper', 'outfield'])
+export type CallRole = z.infer<typeof CallRole>
+
+/**
+ * Someone on a call for players. `pending` is a player asking, which the
+ * organizer answers; `invited` is the group asking, which the player answers.
+ */
+export const PlayerApplication = z.object({
+  playerId: PlayerId,
+  status: z.enum(['pending', 'invited', 'accepted', 'declined']),
+  at: Instant,
+  /** The organizer who asked, when the group asked first. */
+  invitedBy: PlayerId.optional(),
+})
+export type PlayerApplication = z.infer<typeof PlayerApplication>
+
+/** A captain entering a team of their own into a championship. */
+export const TeamApplication = z.object({
+  /** The captain, who answers for the team and is checked against the policy. */
+  playerId: PlayerId,
+  /** As long as a team's name may be, since accepting makes it one. */
+  teamName: z.string().trim().min(1).max(24),
+  status: z.enum(['pending', 'accepted', 'declined']),
+  at: Instant,
+})
+export type TeamApplication = z.infer<typeof TeamApplication>
+
+/** A short word from the organizer or the player: the level, what to bring. */
+export const PostNote = z.string().trim().min(1).max(280)
+
+const callBase = {
   id: OpenCallId,
+  /** The group whose organizers answer the call. */
   groupId: GroupId,
-  sessionId: SessionId,
-  role: z.enum(['goalkeeper', 'outfield']),
-  spots: z.number().int().positive(),
-  /** What the group pays a hired goalkeeper, when it does. */
-  pays: Centavos.optional(),
   policy: EntryRule,
   status: z.enum(['open', 'filled', 'closed']),
-  applications: z.array(
-    z.object({
-      playerId: PlayerId,
-      status: z.enum(['pending', 'accepted', 'declined']),
-      at: Instant,
-    }),
-  ),
-})
-export type OpenCall = z.infer<typeof OpenCall>
+  openedAt: Instant,
+  note: PostNote.optional(),
+  spots: z.number().int().positive(),
+}
 
-export function spotsLeft(call: Pick<OpenCall, 'spots' | 'applications'>): number {
+/**
+ * A group asks the network to fill a gap: a player for one session, a player
+ * for one of its championship teams, or whole teams for a championship.
+ * Applicants are checked against the call's own entry policy. Outsiders see
+ * only what the call is about, never the group behind it.
+ */
+export const OpenCall = z.discriminatedUnion('kind', [
+  z.object({
+    ...callBase,
+    kind: z.literal('session'),
+    sessionId: SessionId,
+    role: CallRole,
+    /** What the group pays a hired goalkeeper, when it does. */
+    pays: Centavos.optional(),
+    applications: z.array(PlayerApplication),
+  }),
+  z.object({
+    ...callBase,
+    kind: z.literal('competitionTeam'),
+    competitionId: CompetitionId,
+    teamId: TeamId,
+    role: CallRole,
+    applications: z.array(PlayerApplication),
+  }),
+  z.object({
+    ...callBase,
+    kind: z.literal('competitionEntry'),
+    competitionId: CompetitionId,
+    applications: z.array(TeamApplication),
+  }),
+])
+export type OpenCall = z.infer<typeof OpenCall>
+export type PlayerCall = Extract<OpenCall, { kind: 'session' | 'competitionTeam' }>
+export type CallKind = OpenCall['kind']
+
+export function isPlayerCall(call: OpenCall): call is PlayerCall {
+  return call.kind !== 'competitionEntry'
+}
+
+export function spotsLeft(call: {
+  spots: number
+  applications: readonly { status: string }[]
+}): number {
   const accepted = call.applications.filter((application) => application.status === 'accepted')
   return Math.max(0, call.spots - accepted.length)
+}
+
+/** Whose move it is on one application: the organizer's, the player's, or nobody's. */
+export function awaiting(application: { status: string }): 'group' | 'player' | null {
+  if (application.status === 'pending') return 'group'
+  if (application.status === 'invited') return 'player'
+  return null
+}
+
+/** A part of the day someone is free to play. */
+export const DayPeriod = z.enum(['morning', 'afternoon', 'evening'])
+export type DayPeriod = z.infer<typeof DayPeriod>
+
+/**
+ * A player tells the network they are free to play. It is the only way an
+ * organizer finds someone outside their groups, so being invited is opt-in.
+ * Minors never post one.
+ */
+export const PlayerAvailability = z.object({
+  id: AvailabilityId,
+  playerId: PlayerId,
+  role: z.enum(['goalkeeper', 'outfield', 'either']),
+  /** 0 is Sunday, as `Date.getDay`. */
+  weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  periods: z.array(DayPeriod).min(1).max(3),
+  /** Where they can get to, in their words: a neighbourhood, a zone. */
+  area: z.string().trim().min(1).max(60),
+  note: PostNote.optional(),
+  postedAt: Instant,
+  /** Posts lapse on their own, so the list never fills with people long gone. */
+  until: Instant,
+  status: z.enum(['open', 'withdrawn']),
+})
+export type PlayerAvailability = z.infer<typeof PlayerAvailability>
+
+/** How long a post stays up unless withdrawn. */
+export const availabilityDays = 14
+
+export function availabilityOpen(availability: PlayerAvailability, now: string): boolean {
+  return availability.status === 'open' && now < availability.until
+}
+
+/** Whether someone free in this role can fill a call for that role. */
+export function fitsRole(available: PlayerAvailability['role'], role: CallRole): boolean {
+  return available === 'either' || available === role
 }
 
 /** One teammate's anonymous rating of another within a group, 1 to 5. */

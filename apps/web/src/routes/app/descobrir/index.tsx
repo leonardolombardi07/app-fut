@@ -1,389 +1,423 @@
 import {
+  OpenCallId,
+  PlayerId,
+  availabilityOpen,
+  awaiting,
   displayName,
-  evaluateEntry,
-  leafRules,
-  spotsLeft,
   type GroupId,
   type OpenCall,
-  type PlayerId,
+  type Standing,
   type TrustProfile,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Badge } from '@/components/ui/badge'
+import { z } from 'zod'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
-import { EmptyState } from '@/components/ui/empty-state'
-import { Segmented } from '@/components/ui/segmented'
+import { SidePanel, useSplitView } from '@/components/ui/side-panel'
+import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
-  applyToCall,
-  decideApplication,
-  now,
-  openCall,
-  useAllSessions,
+  now as clockNow,
+  useAttendancesOfSessions,
+  useAvailabilities,
   useGroupInsights,
-  useGroups,
   useHomeGroupId,
+  useMembershipsIn,
+  useNetworkCards,
   useOpenCalls,
   usePlayer,
-  usePlayers,
-  useStanding,
   useTrustProfile,
-  useVenues,
   useViewer,
 } from '@/lib/data'
-import { useFormat } from '@/lib/format'
-import { Screen, Section } from '../-shared/screen'
-import { ruleLabel, sessionWhen } from '../-shared/session-panel'
-
-export const Route = createFileRoute('/app/descobrir/')({
-  component: DiscoverScreen,
-})
+import { CompareIcon } from '../-shared/compare-icon'
+import { Screen } from '../-shared/screen'
+import { CallDetails } from './-index/call-details'
+import { Feed, type FeedItem } from './-index/feed'
+import { Inbox, type InboxCall } from './-index/inbox'
+import { PlayerDetails, type Person } from './-index/player-details'
+import { callTitle } from './-index/words'
+import { isAhead, subjectOf, useViewerStanding, useWorld, type Viewer } from './-index/world'
 
 /*
- * Cross-group play under policies. Trust is the base register: plain, exact,
- * never playful. An outsider sees one session, never the group behind it.
+ * Discovery across groups: a feed of what other groups need, and for
+ * organizers the people asking to play. What is open in the panel lives in
+ * the address, so it survives a reload and the back button closes it.
+ * Trust is the base register: plain, exact, never playful.
  */
 
-function CallCard({
-  call,
-  viewerId,
-  profile,
-  own,
-}: {
-  call: OpenCall
-  viewerId: PlayerId
-  profile: TrustProfile | undefined
-  /** The viewer administers the group that opened this call. */
-  own: boolean
-}) {
-  const intl = useIntl()
-  const format = useFormat()
-  const groups = useGroups()
-  const sessions = useAllSessions()
-  const venues = useVenues()
-  const players = usePlayers()
+const Tab = z.enum(['vagas', 'reforcos'])
+type Tab = z.infer<typeof Tab>
 
-  const group = groups.find((row) => row.id === call.groupId)
-  const session = sessions.find((row) => row.id === call.sessionId)
-  if (!group || !session) return null
-  const venue = venues.find((row) => row.id === session.venueId)
-  const rules = leafRules(call.policy).filter((rule) => rule.kind !== 'open')
-  const decision = profile ? evaluateEntry(call.policy, profile) : undefined
-  const unmet = new Set(
-    decision && !decision.allowed ? decision.unmet.map((rule) => JSON.stringify(rule)) : [],
-  )
-  const mine = call.applications.find((application) => application.playerId === viewerId)
-  const left = spotsLeft(call)
+const Search = z.object({
+  aba: Tab.optional().catch(undefined),
+  tipo: z.enum(['peladas', 'campeonatos']).optional().catch(undefined),
+  papel: z.enum(['goleiro', 'linha']).optional().catch(undefined),
+  /** A call in the panel. */
+  ver: OpenCallId.optional().catch(undefined),
+  /** People in the panel: one to read, several to compare. */
+  jogador: z.array(PlayerId).min(1).max(4).optional().catch(undefined),
+})
 
-  return (
-    <Card className="flex flex-col gap-3" data-testid={`call-${call.id}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold">
-            <FormattedMessage id={`discover.role.${call.role}`} />
-          </p>
-          <p className="text-sm text-text-muted first-letter:uppercase">
-            {sessionWhen(intl, format, session)}
-          </p>
-          {venue ? (
-            <p className="text-sm text-text-muted">
-              <FormattedMessage
-                id="session.venue"
-                values={{ venue: venue.name, neighborhood: venue.neighborhood }}
-              />
-            </p>
-          ) : null}
-        </div>
-        <Badge tone={left > 0 ? 'positive' : 'neutral'}>
-          {left > 0 ? (
-            <FormattedMessage id="discover.spots" values={{ count: left }} />
-          ) : (
-            <FormattedMessage id="discover.filled" />
-          )}
-        </Badge>
-      </div>
-
-      {call.pays === undefined ? null : (
-        <p className="font-semibold">
-          <FormattedMessage id="discover.pays" values={{ amount: format.money(call.pays) }} />
-        </p>
-      )}
-
-      <div>
-        <p className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-          <FormattedMessage id="discover.requires" />
-        </p>
-        {rules.length === 0 ? (
-          <p className="text-sm">
-            <FormattedMessage id="discover.requires.open" />
-          </p>
-        ) : (
-          <ul className="mt-1 flex flex-col gap-1">
-            {rules.map((rule) => {
-              const failed = unmet.has(JSON.stringify(rule))
-              return (
-                <li key={JSON.stringify(rule)} className="flex items-center gap-2 text-sm">
-                  {own ? null : failed ? (
-                    <X aria-hidden="true" className="size-4 shrink-0 text-danger" />
-                  ) : (
-                    <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />
-                  )}
-                  <span>{ruleLabel(intl, format, rule)}</span>
-                  {own ? null : (
-                    <span className="sr-only">
-                      <FormattedMessage id={failed ? 'discover.unmet' : 'discover.met'} />
-                    </span>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </div>
-
-      {own ? (
-        <div className="border-t border-border pt-3">
-          <p className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-            <FormattedMessage id="discover.applicants" />
-          </p>
-          {call.applications.length === 0 ? (
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="discover.applicants.empty" />
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {call.applications.map((application) => {
-                const applicant = players.get(application.playerId)
-                if (!applicant) return null
-                return (
-                  <li key={application.playerId} className="flex min-h-14 items-center gap-2 py-2">
-                    {/* Plain text: an outsider's profile is not linked from here. */}
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {displayName(applicant)}
-                    </span>
-                    {application.status === 'pending' ? (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            void decideApplication({
-                              callId: call.id,
-                              playerId: application.playerId,
-                              decision: 'declined',
-                            })
-                          }}
-                        >
-                          <FormattedMessage id="discover.decline" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          data-testid={`accept-${application.playerId}`}
-                          onClick={() => {
-                            void decideApplication({
-                              callId: call.id,
-                              playerId: application.playerId,
-                              decision: 'accepted',
-                            })
-                          }}
-                        >
-                          <FormattedMessage id="discover.accept" />
-                        </Button>
-                      </>
-                    ) : (
-                      <Badge tone={application.status === 'accepted' ? 'positive' : 'neutral'}>
-                        <FormattedMessage id={`discover.${application.status}`} />
-                      </Badge>
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      ) : mine ? (
-        <p role="status" className="font-semibold">
-          <FormattedMessage
-            id={
-              mine.status === 'pending'
-                ? 'discover.applied'
-                : mine.status === 'accepted'
-                  ? 'discover.accepted'
-                  : 'discover.declined'
-            }
-          />
-        </p>
-      ) : decision?.allowed === false ? (
-        <p className="rounded-xl border border-border bg-surface-muted p-3 text-sm">
-          <FormattedMessage id="discover.blocked" />
-        </p>
-      ) : (
-        <Button
-          fullWidth
-          disabled={left === 0}
-          data-testid={`apply-${call.id}`}
-          onClick={() => {
-            void applyToCall({ callId: call.id })
-          }}
-        >
-          <FormattedMessage id="discover.apply" />
-        </Button>
-      )}
-    </Card>
-  )
-}
-
-function OpenCallForm({ groupId }: { groupId: GroupId }) {
-  const intl = useIntl()
-  const sessions = useAllSessions()
-  const [role, setRole] = useState<'outfield' | 'goalkeeper'>('outfield')
-  const next = useMemo(
-    () =>
-      sessions
-        .filter(
-          (session) =>
-            session.groupId === groupId &&
-            session.status === 'scheduled' &&
-            session.startsAt > now(),
-        )
-        .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0],
-    [sessions, groupId],
-  )
-
-  return (
-    <Card className="flex flex-col gap-3">
-      <div>
-        <p className="font-semibold">
-          <FormattedMessage id="discover.open.title" />
-        </p>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="discover.open.description" />
-        </p>
-      </div>
-      {next ? (
-        <>
-          <Segmented
-            label={intl.formatMessage({ id: 'discover.open.role' })}
-            value={role}
-            onValueChange={setRole}
-            options={[
-              {
-                value: 'outfield',
-                label: intl.formatMessage({ id: 'discover.open.role.outfield' }),
-              },
-              {
-                value: 'goalkeeper',
-                label: intl.formatMessage({ id: 'discover.open.role.goalkeeper' }),
-              },
-            ]}
-          />
-          <Button
-            variant="secondary"
-            data-testid="call-open"
-            onClick={() => {
-              void openCall({
-                groupId,
-                sessionId: next.id,
-                role,
-                spots: 1,
-                policy: {
-                  kind: 'all',
-                  rules: [
-                    { kind: 'signal', signal: 'phone' },
-                    { kind: 'minReliability', percent: 85 },
-                  ],
-                },
-              })
-            }}
-          >
-            <FormattedMessage id="discover.open.submit" />
-          </Button>
-        </>
-      ) : (
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="discover.open.none" />
-        </p>
-      )}
-    </Card>
-  )
-}
+export const Route = createFileRoute('/app/descobrir/')({
+  validateSearch: Search,
+  component: DiscoverScreen,
+})
 
 function DiscoverScreen() {
   const viewer = useViewer()
   const groupId = useHomeGroupId(viewer.playerId)
   return groupId === undefined ? (
-    <Discover viewerId={viewer.playerId} groupId={undefined} profile={undefined} manage={false} />
+    <Discover viewerId={viewer.playerId} groupId={undefined} profile={undefined} />
   ) : (
-    <WithGroup viewerId={viewer.playerId} groupId={groupId} />
+    <WithHome viewerId={viewer.playerId} groupId={groupId} />
   )
 }
 
-function WithGroup({ viewerId, groupId }: { viewerId: PlayerId; groupId: GroupId }) {
+/** The screen computes the home group's insights once, for the viewer's own facts there. */
+function WithHome({ viewerId, groupId }: { viewerId: PlayerId; groupId: GroupId }) {
   const player = usePlayer(viewerId)
   const insights = useGroupInsights(groupId)
   const profile = useTrustProfile(groupId, player, insights)
-  const { can } = useStanding(groupId, viewerId)
-  return (
-    <Discover viewerId={viewerId} groupId={groupId} profile={profile} manage={can('call.manage')} />
-  )
+  return <Discover viewerId={viewerId} groupId={groupId} profile={profile} />
 }
 
 function Discover({
   viewerId,
   groupId,
   profile,
-  manage,
 }: {
   viewerId: PlayerId
   groupId: GroupId | undefined
   profile: TrustProfile | undefined
-  manage: boolean
 }) {
   const intl = useIntl()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const world = useWorld()
+  const standing = useViewerStanding(viewerId)
   const calls = useOpenCalls()
-  const own = calls.filter((call) => manage && call.groupId === groupId)
-  const others = calls.filter((call) => call.groupId !== groupId && call.status === 'open')
+  const availabilities = useAvailabilities()
+  const now = clockNow()
+
+  const posts = useMemo(
+    () =>
+      availabilities
+        .filter((post) => availabilityOpen(post, now))
+        .sort((a, b) => b.postedAt.localeCompare(a.postedAt)),
+    [availabilities, now],
+  )
+  const managed = useMemo(
+    () => calls.filter((call) => standing.manages.has(call.groupId)),
+    [calls, standing.manages],
+  )
+  /* How the viewer's groups see the people asking: a guest there is held to the policy too. */
+  const managedGroups = useMemo(() => [...standing.manages], [standing.manages])
+  const groupMembers = useMembershipsIn(managedGroups)
+  const standingOf = useMemo(() => {
+    const roles = new Map(groupMembers.map((row) => [`${row.groupId}/${row.playerId}`, row.role]))
+    return function standingOf(groupId: GroupId, playerId: PlayerId): Standing {
+      return roles.get(`${groupId}/${playerId}`) ?? 'outsider'
+    }
+  }, [groupMembers])
+  /* One read of everyone the screen may show a card for. */
+  const people = useMemo(
+    () => [
+      viewerId,
+      ...managed.flatMap((call) => call.applications.map((row) => row.playerId)),
+      ...posts.map((post) => post.playerId),
+      ...(search.jogador ?? []),
+    ],
+    [viewerId, managed, posts, search.jogador],
+  )
+  const cards = useNetworkCards(people)
+
+  const viewer: Viewer = useMemo(
+    () => ({
+      playerId: viewerId,
+      card: cards.get(viewerId),
+      standingIn: standing.standingIn,
+      manages: standing.manages,
+      home: groupId !== undefined && profile !== undefined ? { groupId, profile } : undefined,
+    }),
+    [viewerId, cards, standing, groupId, profile],
+  )
+
+  /* Sessions the viewer already plays in are not offered to them again. */
+  const sessionIds = useMemo(
+    () => calls.flatMap((call) => (call.kind === 'session' ? [call.sessionId] : [])),
+    [calls],
+  )
+  const attendances = useAttendancesOfSessions(sessionIds)
+
+  const { feed, invitations } = useMemo(() => {
+    const playing = new Set(
+      attendances
+        .filter((row) => row.playerId === viewerId && row.answer === 'in')
+        .map((row) => row.sessionId),
+    )
+    const items: FeedItem[] = []
+    for (const call of calls) {
+      if (standing.manages.has(call.groupId)) continue
+      const subject = subjectOf(call, world)
+      if (!subject || !isAhead(subject, now)) continue
+      const mine = call.applications.some((row) => row.playerId === viewerId)
+      if (call.status !== 'open' && !mine) continue
+      /* A member answers their own group's session there, not through the network. */
+      if (
+        subject.kind === 'session' &&
+        !mine &&
+        (playing.has(subject.session.id) || standing.standingIn(call.groupId) !== 'outsider')
+      ) {
+        continue
+      }
+      if (
+        subject.kind !== 'session' &&
+        !mine &&
+        subject.competition.teams.some((team) => teamHas(team.lineup, viewerId))
+      ) {
+        continue
+      }
+      items.push({ call, subject })
+    }
+    items.sort((a, b) => b.call.openedAt.localeCompare(a.call.openedAt))
+    function invited(call: OpenCall) {
+      return call.applications.some(
+        (row) => row.playerId === viewerId && awaiting(row) === 'player',
+      )
+    }
+    return {
+      feed: items.filter((item) => !invited(item.call)),
+      invitations: items.filter((item) => invited(item.call)),
+    }
+  }, [calls, standing, world, now, attendances, viewerId])
+
+  const inbox: InboxCall[] = useMemo(
+    () =>
+      managed.flatMap((call) => {
+        const subject = subjectOf(call, world)
+        if (!subject || !isAhead(subject, now) || call.status === 'closed') return []
+        return [{ call, subject, title: callTitle(intl, call, subject) }]
+      }),
+    [managed, world, now, intl],
+  )
+  const waiting = inbox.reduce(
+    (sum, { call }) => sum + call.applications.filter((row) => awaiting(row) === 'group').length,
+    0,
+  )
+
+  const canManage = standing.manages.size > 0
+  const tab: Tab = canManage ? (search.aba ?? 'vagas') : 'vagas'
+  /* New calls are opened for the home group when the viewer runs it, else the first they run. */
+  const callGroup =
+    groupId !== undefined && standing.manages.has(groupId) ? groupId : [...standing.manages][0]
+
+  /*
+   * Beside the list, the panel shows whatever is picked. Over it, as a sheet,
+   * picking people to compare only gathers them: the sheet opens when asked,
+   * or it would cover the list at every tap.
+   */
+  const split = useSplitView()
+  const [sheetShown, setSheetShown] = useState(true)
+  const gathered = search.jogador ?? []
+
+  /** `replace` for what only narrows the view, so Back does not step through every chip. */
+  function setSearch(next: Partial<z.infer<typeof Search>>, replace = false) {
+    void navigate({ search: (previous) => ({ ...previous, ...next }), replace })
+  }
+  function openCall(callId: string) {
+    setSheetShown(true)
+    setSearch({ ver: OpenCallId.parse(callId), jogador: undefined })
+  }
+  function openPlayer(playerId: PlayerId) {
+    setSheetShown(true)
+    setSearch({ jogador: [playerId], ver: undefined })
+  }
+  function togglePlayer(playerId: PlayerId) {
+    const next = gathered.includes(playerId)
+      ? gathered.filter((id) => id !== playerId)
+      : [...gathered, playerId].slice(-4)
+    if (!split) setSheetShown(false)
+    setSearch({ jogador: next.length === 0 ? undefined : next, ver: undefined })
+  }
+  /** Taking someone out of the comparison, from inside it: the panel stays. */
+  function removePlayer(playerId: PlayerId) {
+    const next = gathered.filter((id) => id !== playerId)
+    setSearch({ jogador: next.length === 0 ? undefined : next })
+  }
+  function closePanel() {
+    setSearch({ ver: undefined, jogador: undefined })
+  }
+
+  const feedTab = (
+    <Feed
+      items={feed}
+      invitations={invitations}
+      viewer={viewer}
+      myPost={posts.find((post) => post.playerId === viewerId)}
+      now={now}
+      filter={{ kind: search.tipo, role: search.papel }}
+      onFilter={(next) => {
+        setSearch({ tipo: next.kind, papel: next.role }, true)
+      }}
+      selectedId={search.ver}
+      onOpen={openCall}
+    />
+  )
+
+  const panel = usePanel({
+    search,
+    calls,
+    world,
+    cards,
+    posts,
+    inbox,
+    viewer,
+    now,
+    onRemove: removePlayer,
+  })
 
   return (
-    <Screen title={intl.formatMessage({ id: 'discover.title' })} back={{ to: '/app/mais' }}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="discover.intro" />
-      </p>
-
-      {others.length === 0 ? (
-        <EmptyState
-          title={intl.formatMessage({ id: 'discover.empty.title' })}
-          description={intl.formatMessage({ id: 'discover.empty.description' })}
-        />
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {others.map((call) => (
-            <li key={call.id}>
-              <CallCard call={call} viewerId={viewerId} profile={profile} own={false} />
-            </li>
-          ))}
-        </ul>
+    <div className="lg:flex lg:items-start">
+      <div className="min-w-0 flex-1">
+        <Screen title={intl.formatMessage({ id: 'discover.title' })} back={{ to: '/app/mais' }}>
+          {canManage ? (
+            <Tabs
+              label={intl.formatMessage({ id: 'discover.tabs' })}
+              value={tab}
+              onValueChange={(next) => {
+                setSearch({ aba: next === 'vagas' ? undefined : next })
+              }}
+              items={[
+                {
+                  value: 'vagas',
+                  label: intl.formatMessage({ id: 'discover.tab.feed' }),
+                  testId: 'tab-vagas',
+                },
+                {
+                  value: 'reforcos',
+                  label: intl.formatMessage({ id: 'discover.tab.inbox' }, { count: waiting }),
+                  testId: 'tab-reforcos',
+                },
+              ]}
+            >
+              <TabPanel value="vagas">{feedTab}</TabPanel>
+              <TabPanel value="reforcos">
+                <Inbox
+                  calls={inbox}
+                  posts={posts.filter((post) => post.playerId !== viewerId)}
+                  cards={cards}
+                  players={world.players}
+                  standingOf={standingOf}
+                  groupId={callGroup}
+                  now={now}
+                  selected={search.jogador ?? []}
+                  onOpenPlayer={openPlayer}
+                  onTogglePlayer={togglePlayer}
+                  onOpenCall={openCall}
+                />
+              </TabPanel>
+            </Tabs>
+          ) : (
+            feedTab
+          )}
+        </Screen>
+      </div>
+      <SidePanel
+        open={panel !== undefined && (split || sheetShown)}
+        onClose={closePanel}
+        title={panel?.title ?? ''}
+        {...(panel?.kicker === undefined ? {} : { kicker: panel.kicker })}
+        labels={{
+          close: intl.formatMessage({ id: 'discover.panel.close' }),
+          resize: intl.formatMessage({ id: 'discover.panel.resize' }),
+        }}
+        testId="discover-panel"
+      >
+        {panel?.content}
+      </SidePanel>
+      {split || sheetShown || gathered.length === 0 ? null : (
+        <div className="fixed inset-x-4 bottom-20 z-30 md:bottom-6">
+          <Button
+            fullWidth
+            data-testid="compare-open"
+            onClick={() => {
+              setSheetShown(true)
+            }}
+          >
+            <CompareIcon className="size-5" />
+            <FormattedMessage id="discover.compare.open" values={{ count: gathered.length }} />
+          </Button>
+        </div>
       )}
-
-      {manage && groupId !== undefined ? (
-        <Section title={intl.formatMessage({ id: 'discover.mine' })}>
-          <ul className="flex flex-col gap-3">
-            {own.map((call) => (
-              <li key={call.id}>
-                <CallCard call={call} viewerId={viewerId} profile={profile} own />
-              </li>
-            ))}
-          </ul>
-          <OpenCallForm groupId={groupId} />
-        </Section>
-      ) : null}
-
-      <p className="text-center text-xs text-text-muted">
-        <FormattedMessage id="discover.minors" />
-      </p>
-    </Screen>
+    </div>
   )
+}
+
+function teamHas(
+  lineup: { slots: readonly (string | null)[]; bench: readonly string[] },
+  id: string,
+) {
+  return lineup.slots.includes(id) || lineup.bench.includes(id)
+}
+
+/** What the panel shows for the address: a call, or one or more people. */
+function usePanel({
+  search,
+  calls,
+  world,
+  cards,
+  posts,
+  inbox,
+  viewer,
+  now,
+  onRemove,
+}: {
+  search: z.infer<typeof Search>
+  calls: readonly OpenCall[]
+  world: ReturnType<typeof useWorld>
+  cards: ReturnType<typeof useNetworkCards>
+  posts: ReturnType<typeof useAvailabilities>
+  inbox: readonly InboxCall[]
+  viewer: Viewer
+  now: string
+  onRemove: (playerId: PlayerId) => void
+}) {
+  const intl = useIntl()
+  if (search.ver !== undefined) {
+    const call = calls.find((row) => row.id === search.ver)
+    const subject = call === undefined ? undefined : subjectOf(call, world)
+    if (!call || !subject) return undefined
+    return {
+      title: callTitle(intl, call, subject),
+      kicker: intl.formatMessage({ id: `discover.kind.${call.kind}` }),
+      content: (
+        <CallDetails
+          call={call}
+          subject={subject}
+          viewer={viewer}
+          now={now}
+          manage={viewer.manages.has(call.groupId)}
+        />
+      ),
+    }
+  }
+  if (search.jogador !== undefined) {
+    const people: Person[] = search.jogador.flatMap((id) => {
+      const player = world.players.get(id)
+      const card = cards.get(id)
+      if (!player || !card) return []
+      return [{ player, card, post: posts.find((post) => post.playerId === id) }]
+    })
+    const [first] = people
+    if (first === undefined) return undefined
+    return {
+      title:
+        people.length === 1
+          ? displayName(first.player)
+          : intl.formatMessage({ id: 'discover.compare.title' }, { count: people.length }),
+      kicker: intl.formatMessage({ id: 'discover.panel.player' }),
+      content: <PlayerDetails people={people} calls={inbox} now={now} onRemove={onRemove} />,
+    }
+  }
+  return undefined
 }

@@ -1,41 +1,748 @@
 import { z } from 'zod'
 import { GameFormat } from './group'
-import { CompetitionId, GroupId, PlayerId, TeamId, VenueId } from './ids'
-import { type Match, type MatchEvent, outcomeOf, scoreOf, tallyPlayers } from './match'
+import {
+  BlackoutId,
+  CompetitionId,
+  CourtId,
+  GroupId,
+  Instant,
+  PlayerId,
+  RefereeId,
+  RulingId,
+  SeriesId,
+  StageId,
+  TeamId,
+  VenueId,
+} from './ids'
+import { TeamSize, squadOf } from './lineup'
+import { tallyPlayers, type Match, type MatchEvent } from './match'
 import { Centavos } from './money'
-import { Kit } from './session'
+import { BoardTeam } from './session'
 
-/** A persistent team, as opposed to a throwaway session team. */
-export const CompetitionTeam = z.object({
-  id: TeamId,
-  name: z.string().min(1),
-  kit: Kit,
-  playerIds: z.array(PlayerId),
-})
-export type CompetitionTeam = z.infer<typeof CompetitionTeam>
+/*
+ * A championship: its teams, an ordered list of stages, and the rulings made
+ * about it. Tables, brackets, who enters each stage and which games are due
+ * are projections (see championship.ts); only these rows and the games are
+ * stored. docs/architecture.md section 11 has the reasoning.
+ */
+
+/**
+ * A team that lasts the whole competition. It has the shape of a session's
+ * team, so it is managed on the same board; its matches snapshot it when they
+ * start, so moving someone later never rewrites who played.
+ */
+export const CompetitionTeam = BoardTeam
+export type CompetitionTeam = BoardTeam
+
+/** Everyone registered for a team. */
+export function teamRoster(team: CompetitionTeam): PlayerId[] {
+  return squadOf(team.lineup)
+}
+
+/** How many play per side when nobody says otherwise. */
+export const formatTeamSize: Record<GameFormat, TeamSize> = { futsal: 5, society: 7, campo: 11 }
+
+/** At most this many teams: one board, readable on a phone. */
+export const maxCompetitionTeams = 32
+
+/* --------------------------------- Rules ---------------------------------- */
 
 export const PointsRule = z.object({
-  win: z.number().int(),
-  draw: z.number().int(),
-  loss: z.number().int(),
+  win: z.number().int().min(0).max(10),
+  draw: z.number().int().min(0).max(10),
+  loss: z.number().int().min(-5).max(10),
 })
 export type PointsRule = z.infer<typeof PointsRule>
 
-export const Competition = z.object({
-  id: CompetitionId,
-  name: z.string().min(1),
-  /** Present for an internal competition run by one group. */
-  groupId: GroupId.optional(),
-  venueId: VenueId.optional(),
-  format: GameFormat,
-  /** `league` is a single round-robin; `cup` is a single-elimination knockout. */
-  template: z.enum(['league', 'cup']),
-  status: z.enum(['draft', 'registration', 'running', 'finished']),
-  points: PointsRule,
-  teams: z.array(CompetitionTeam),
-  entryFee: Centavos.optional(),
+/**
+ * What separates teams level on points, in order. Head-to-head is a table of
+ * the games among the tied teams only. What is still level after the chain is
+ * reported as a tie, never broken by chance.
+ */
+export const Tiebreaker = z.enum([
+  'wins',
+  'goalDifference',
+  'goalsFor',
+  'headToHead',
+  'fewerReds',
+  'fewerYellows',
+  'goalsAgainst',
+  /** The points of everyone a team played (Buchholz): what a Swiss table is read by. */
+  'opponentsPoints',
+])
+export type Tiebreaker = z.infer<typeof Tiebreaker>
+
+/** The Brazilian default. */
+export const defaultTiebreakers: readonly Tiebreaker[] = [
+  'wins',
+  'goalDifference',
+  'goalsFor',
+  'headToHead',
+  'fewerReds',
+  'fewerYellows',
+]
+
+/** The score a W.O. counts as, for the team that came. */
+export const WalkoverRule = z.object({
+  goals: z.number().int().min(0).max(20),
 })
+export type WalkoverRule = z.infer<typeof WalkoverRule>
+
+/** How a knockout tie is played and settled when the aggregate is level. */
+export const TieRule = z.object({
+  legs: z.union([z.literal(1), z.literal(2)]),
+  /** `betterPlaced`: the higher seed goes through, as in Brazilian state finals. */
+  level: z.enum(['penalties', 'betterPlaced']),
+})
+export type TieRule = z.infer<typeof TieRule>
+
+/* --------------------------------- Stages --------------------------------- */
+
+/** Where a stage's teams come from, in order. Concatenated when there are several. */
+export const Entry = z.discriminatedUnion('kind', [
+  /** The competition's teams, in registration order. */
+  z.object({ kind: z.literal('registered') }),
+  /** Places `from` to `to` of a league stage's table. */
+  z.object({
+    kind: z.literal('table'),
+    stageId: StageId,
+    from: z.number().int().min(1),
+    to: z.number().int().min(1),
+  }),
+  /** These places of every group, place by place: all the 1sts, then all the 2nds. */
+  z.object({
+    kind: z.literal('groupPlaces'),
+    stageId: StageId,
+    places: z.array(z.number().int().min(1)).min(1).max(8),
+  }),
+  /** The best `count` teams that finished at `place` in their group. */
+  z.object({
+    kind: z.literal('bestOfPlace'),
+    stageId: StageId,
+    place: z.number().int().min(1),
+    count: z.number().int().min(1),
+  }),
+  /** Who went through the last round of a knockout stage, in tie order. */
+  z.object({ kind: z.literal('winners'), stageId: StageId }),
+])
+export type Entry = z.infer<typeof Entry>
+
+/**
+ * The order teams are placed in: as they enter, or shuffled within their pot
+ * by a stored number, so a draw is derived again the same way every time.
+ */
+export const Seeding = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('order') }),
+  z.object({ kind: z.literal('draw'), seed: z.number().int().min(0) }),
+])
+export type Seeding = z.infer<typeof Seeding>
+
+const stageBase = {
+  id: StageId,
+  name: z.string().trim().min(1).max(40),
+  entries: z.array(Entry).min(1).max(4),
+  seeding: Seeding,
+  walkover: WalkoverRule,
+}
+
+const tableRules = {
+  points: PointsRule,
+  tiebreakers: z.array(Tiebreaker).max(Tiebreaker.options.length),
+}
+
+/** How a group stage pairs: each group alone, or group A against group B, C against D. */
+export const GroupOpponents = z.enum(['own', 'paired'])
+export type GroupOpponents = z.infer<typeof GroupOpponents>
+
+export const LeagueStage = z.object({
+  ...stageBase,
+  ...tableRules,
+  kind: z.literal('league'),
+  /** 1 is a single round-robin; 2 adds the return games. */
+  legs: z.union([z.literal(1), z.literal(2)]),
+  /** A league phase: each team plays only this many rounds, as in the Champions League. */
+  gamesEach: z.number().int().min(1).max(40).optional(),
+})
+
+export const GroupsStage = z.object({
+  ...stageBase,
+  ...tableRules,
+  kind: z.literal('groups'),
+  groupCount: z.number().int().min(1).max(16),
+  legs: z.union([z.literal(1), z.literal(2)]),
+  /** Absent: `own`, each group plays itself. */
+  opponents: GroupOpponents.optional(),
+})
+
+/**
+ * A table whose rounds are paired as they go: teams of similar points who
+ * have not met. Round n+1 exists once round n is complete.
+ */
+export const SwissStage = z.object({
+  ...stageBase,
+  ...tableRules,
+  kind: z.literal('swiss'),
+  rounds: z.number().int().min(1).max(31),
+})
+
+export const KnockoutStage = z.object({
+  ...stageBase,
+  kind: z.literal('knockout'),
+  tie: TieRule,
+  /** The final's own rule, when it differs (a single final after two-leg ties). */
+  final: TieRule,
+  thirdPlace: z.boolean(),
+  /** Play only this many rounds, as a play-off into a later stage does. Absent: to a winner. */
+  rounds: z.number().int().min(1).max(6).optional(),
+})
+
+/**
+ * An upper and a lower bracket: a team is out after its second defeat. The
+ * winners of both meet in a grand final, played again when `reset` is on and
+ * the lower-bracket team wins the first.
+ */
+export const DoubleEliminationStage = z.object({
+  ...stageBase,
+  kind: z.literal('doubleElimination'),
+  tie: TieRule,
+  final: TieRule,
+  reset: z.boolean(),
+})
+
+export const Stage = z.discriminatedUnion('kind', [
+  LeagueStage,
+  GroupsStage,
+  SwissStage,
+  KnockoutStage,
+  DoubleEliminationStage,
+])
+export type Stage = z.infer<typeof Stage>
+export type StageKind = Stage['kind']
+export type LeagueStage = z.infer<typeof LeagueStage>
+export type GroupsStage = z.infer<typeof GroupsStage>
+export type SwissStage = z.infer<typeof SwissStage>
+export type KnockoutStage = z.infer<typeof KnockoutStage>
+export type DoubleEliminationStage = z.infer<typeof DoubleEliminationStage>
+/** Stages read as tables. */
+export type TableStage = LeagueStage | GroupsStage | SwissStage
+/** Stages read as brackets. */
+export type BracketStage = KnockoutStage | DoubleEliminationStage
+/** Stages whose games an organizer may add and re-pair by hand. */
+export type ManualStage = LeagueStage | GroupsStage
+
+export const stageKinds: readonly StageKind[] = [
+  'league',
+  'groups',
+  'swiss',
+  'knockout',
+  'doubleElimination',
+]
+
+/** Whether a stage is read as a table or as a bracket. */
+export function stageShape(stage: Stage): 'table' | 'bracket' {
+  switch (stage.kind) {
+    case 'league':
+    case 'groups':
+    case 'swiss':
+      return 'table'
+    case 'knockout':
+    case 'doubleElimination':
+      return 'bracket'
+  }
+}
+
+export function isTableStage(stage: Stage): stage is TableStage {
+  return stageShape(stage) === 'table'
+}
+
+export function isBracketStage(stage: Stage): stage is BracketStage {
+  return stageShape(stage) === 'bracket'
+}
+
+/** Whether the engine pairs a stage's games (and may re-pair them), or the organizer may. */
+export function isManualStage(stage: Stage): stage is ManualStage {
+  switch (stage.kind) {
+    case 'league':
+    case 'groups':
+      return true
+    case 'swiss':
+    case 'knockout':
+    case 'doubleElimination':
+      return false
+  }
+}
+
+/** Why a list of stages cannot run. The screens word each one. */
+export type StageProblem =
+  | 'empty'
+  | 'duplicate'
+  | 'laterSource'
+  | 'tableSource'
+  | 'groupSource'
+  | 'winnersSource'
+  | 'finalOnly'
+  | 'pairedOdd'
+
+/** Why a list of stages cannot run, or `undefined`. */
+export function stagesProblem(stages: readonly Stage[]): StageProblem | undefined {
+  if (stages.length === 0) return 'empty'
+  const ids = new Set<string>()
+  for (const stage of stages) {
+    if (ids.has(stage.id)) return 'duplicate'
+    if (stage.kind === 'groups' && stage.opponents === 'paired' && stage.groupCount % 2 === 1) {
+      return 'pairedOdd'
+    }
+    for (const entry of stage.entries) {
+      if (entry.kind === 'registered') continue
+      const source = stages.find((row) => row.id === entry.stageId)
+      if (!source || !ids.has(source.id)) return 'laterSource'
+      if (source.kind === 'doubleElimination') return 'finalOnly'
+      switch (entry.kind) {
+        case 'table':
+          if ((source.kind !== 'league' && source.kind !== 'swiss') || entry.to < entry.from) {
+            return 'tableSource'
+          }
+          break
+        case 'groupPlaces':
+        case 'bestOfPlace':
+          if (source.kind !== 'groups') return 'groupSource'
+          break
+        case 'winners':
+          if (source.kind !== 'knockout') return 'winnersSource'
+          break
+      }
+    }
+    ids.add(stage.id)
+  }
+  return undefined
+}
+
+/* -------------------------------- Settings -------------------------------- */
+
+/** When cards keep a player out. `yellows: 0` means yellows never suspend. */
+export const Discipline = z.object({
+  yellows: z.number().int().min(0).max(10),
+  yellowGames: z.number().int().min(1).max(10),
+  redGames: z.number().int().min(1).max(10),
+})
+export type Discipline = z.infer<typeof Discipline>
+
+/** The amateur Brazilian default: three yellows or a red sit out one game. */
+export const defaultDiscipline: Discipline = { yellows: 3, yellowGames: 1, redGames: 1 }
+
+export const Registration = z.object({
+  /** After it nobody new joins a roster, unless a `lateEntry` ruling lets them. */
+  closesAt: Instant.nullable(),
+  /** The most players a roster may have: refused above it. */
+  maxPlayers: z.number().int().min(1).max(60).nullable(),
+  /** The fewest a roster should have: a warning below it. */
+  minPlayers: z.number().int().min(1).max(60).nullable(),
+})
+export type Registration = z.infer<typeof Registration>
+
+/** A wall-clock time of day, "HH:mm". */
+export const ClockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+export type ClockTime = z.infer<typeof ClockTime>
+
+const period = {
+  id: BlackoutId,
+  from: Instant,
+  to: Instant,
+}
+
+export const Blackout = z
+  .object({
+    ...period,
+    /** `null`: every court. */
+    courtId: CourtId.nullable(),
+    reason: z.string().trim().min(1).max(80).nullable(),
+  })
+  .refine((row) => row.from < row.to, 'A period ends after it starts')
+export type Blackout = z.infer<typeof Blackout>
+
+/** A period one team cannot play. */
+export const TeamAbsence = z
+  .object({ ...period, teamId: TeamId })
+  .refine((row) => row.from < row.to, 'A period ends after it starts')
+export type TeamAbsence = z.infer<typeof TeamAbsence>
+
+/** The earliest and latest kick-off a team accepts, in the competition's time zone. */
+export const TeamHours = z
+  .object({ teamId: TeamId, earliest: ClockTime, latest: ClockTime })
+  .refine((row) => row.earliest <= row.latest, 'The earliest comes first')
+export type TeamHours = z.infer<typeof TeamHours>
+
+export const Availability = z.object({
+  blackouts: z.array(Blackout).max(100),
+  absences: z.array(TeamAbsence).max(200),
+  hours: z.array(TeamHours).max(maxCompetitionTeams),
+})
+export type Availability = z.infer<typeof Availability>
+
+export const Referee = z.object({
+  id: RefereeId,
+  name: z.string().trim().min(1).max(60),
+  /** A team the referee belongs to: refereeing it is a clash. */
+  teamId: TeamId.nullable(),
+})
+export type Referee = z.infer<typeof Referee>
+
+/** What an organizer tunes about a competition apart from its teams and stages. */
+export const CompetitionSettings = z.object({
+  /** How long a game takes on the schedule, breaks included. */
+  matchMinutes: z.number().int().min(5).max(180),
+  /** Least rest between two games of one team; less is a warning on the schedule. */
+  restMinutes: z.number().int().min(0).max(600),
+  /** IANA name, for team hours and the wall-clock times of auto-scheduling. */
+  timeZone: z.string().min(3).max(60),
+  discipline: Discipline,
+  registration: Registration,
+  availability: Availability,
+  referees: z.array(Referee).max(60),
+})
+export type CompetitionSettings = z.infer<typeof CompetitionSettings>
+
+export const defaultSettings: CompetitionSettings = {
+  matchMinutes: 40,
+  restMinutes: 0,
+  timeZone: 'America/Sao_Paulo',
+  discipline: defaultDiscipline,
+  registration: { closesAt: null, maxPlayers: null, minPlayers: null },
+  availability: { blackouts: [], absences: [], hours: [] },
+  referees: [],
+}
+
+/** A competition's place in a series: its season and division (1 is the top). */
+export const SeriesPlace = z.object({
+  seriesId: SeriesId,
+  season: z.number().int().min(1).max(999),
+  division: z.number().int().min(1).max(10),
+})
+export type SeriesPlace = z.infer<typeof SeriesPlace>
+
+export const Competition = z
+  .object({
+    id: CompetitionId,
+    name: z.string().min(1),
+    /** Present for an internal competition run by one group. */
+    groupId: GroupId.optional(),
+    venueId: VenueId.optional(),
+    format: GameFormat,
+    /** `finished` once a champion is known; kept in step by the server. */
+    status: z.enum(['running', 'finished']),
+    /** The preset it was made from, for the screens only. */
+    preset: z.string().min(1).max(40).optional(),
+    stages: z.array(Stage).min(1).max(6),
+    /** In registration order, which is also the first seeding: never re-ordered. */
+    teams: z.array(CompetitionTeam).max(maxCompetitionTeams),
+    /** Players on the pitch per team, goalkeeper included. */
+    playersPerTeam: TeamSize,
+    ...CompetitionSettings.shape,
+    entryFee: Centavos.optional(),
+    series: SeriesPlace.optional(),
+  })
+  .refine(
+    (competition) => stagesProblem(competition.stages) === undefined,
+    'Stages that cannot run',
+  )
 export type Competition = z.infer<typeof Competition>
+
+/** The settings as one value, for compare-and-set. */
+export function settingsOf(competition: Competition): CompetitionSettings {
+  return {
+    matchMinutes: competition.matchMinutes,
+    restMinutes: competition.restMinutes,
+    timeZone: competition.timeZone,
+    discipline: competition.discipline,
+    registration: competition.registration,
+    availability: competition.availability,
+    referees: competition.referees,
+  }
+}
+
+/** Equal settings. Both sides are parsed, so their keys come in the schema's order. */
+export function sameSettings(a: CompetitionSettings, b: CompetitionSettings): boolean {
+  return (
+    JSON.stringify(CompetitionSettings.parse(a)) === JSON.stringify(CompetitionSettings.parse(b))
+  )
+}
+
+/* --------------------------------- Rulings -------------------------------- */
+
+/**
+ * A team leaving. `byHalf` annuls its games if it played fewer than half of
+ * them and otherwise counts the rest as W.O., as Brazilian regulations do.
+ */
+export const WithdrawalRule = z.enum(['annul', 'walkover', 'byHalf'])
+export type WithdrawalRule = z.infer<typeof WithdrawalRule>
+
+export const RulingBody = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('withdrawal'), teamId: TeamId, rule: WithdrawalRule }),
+  /** Points taken (negative) or given back, in one stage's table. */
+  z.object({
+    kind: z.literal('points'),
+    stageId: StageId,
+    teamId: TeamId,
+    points: z.number().int().min(-99).max(99),
+  }),
+  /**
+   * A draw of lots, or the organizer's call, for teams nothing else separates:
+   * their order in one table (a group is 0-based).
+   */
+  z.object({
+    kind: z.literal('lots'),
+    stageId: StageId,
+    group: z.number().int().nonnegative().optional(),
+    order: z.array(TeamId).min(2).max(maxCompetitionTeams),
+  }),
+  /** Games added to (positive) or taken off (negative) a player's suspension. */
+  z.object({
+    kind: z.literal('suspension'),
+    teamId: TeamId,
+    playerId: PlayerId,
+    games: z
+      .number()
+      .int()
+      .min(-10)
+      .max(10)
+      .refine((games) => games !== 0, 'A change of at least one game'),
+  }),
+  /** Lets one player join a roster after registration closed. */
+  z.object({ kind: z.literal('lateEntry'), teamId: TeamId, playerId: PlayerId }),
+  /** Takes back an earlier ruling. */
+  z.object({ kind: z.literal('void'), targetId: RulingId }),
+])
+export type RulingBody = z.infer<typeof RulingBody>
+
+/**
+ * A decision about a competition that others act on. Append-only: it is
+ * taken back by a `void` ruling, never edited, and it always says why.
+ */
+export const Ruling = z.object({
+  id: RulingId,
+  competitionId: CompetitionId,
+  at: Instant,
+  by: PlayerId,
+  reason: z.string().trim().min(1).max(280),
+  body: RulingBody,
+})
+export type Ruling = z.infer<typeof Ruling>
+
+/** The rulings that stand: not voided by a later one. */
+export function standingRulings(rulings: readonly Ruling[]): Ruling[] {
+  const voided = new Set(
+    rulings.flatMap((ruling) => (ruling.body.kind === 'void' ? [ruling.body.targetId] : [])),
+  )
+  return rulings.filter((ruling) => ruling.body.kind !== 'void' && !voided.has(ruling.id))
+}
+
+/** Each withdrawn team and its rule. */
+export function withdrawalsOf(rulings: readonly Ruling[]): ReadonlyMap<TeamId, WithdrawalRule> {
+  return new Map(
+    standingRulings(rulings).flatMap((ruling) =>
+      ruling.body.kind === 'withdrawal' ? [[ruling.body.teamId, ruling.body.rule] as const] : [],
+    ),
+  )
+}
+
+/* ------------------------------- Game plans ------------------------------- */
+
+export const PostponeReason = z.enum(['rain', 'court', 'team', 'other'])
+export type PostponeReason = z.infer<typeof PostponeReason>
+
+/** What an organizer decides about a competition game before it is played. */
+export const MatchPlan = z.object({
+  homeTeamId: TeamId,
+  awayTeamId: TeamId,
+  round: z.number().int().min(1).max(99),
+  scheduledAt: Instant.nullable(),
+  courtId: CourtId.nullable(),
+  /** Taken off the schedule, and why. A new time clears it. */
+  postponed: PostponeReason.nullable(),
+  refereeId: RefereeId.nullable(),
+})
+export type MatchPlan = z.infer<typeof MatchPlan>
+
+/** A competition game's plan as it stands. */
+export function planOf(match: Match): MatchPlan {
+  const context = match.context.kind === 'competition' ? match.context : undefined
+  return {
+    homeTeamId: match.homeTeamId,
+    awayTeamId: match.awayTeamId,
+    round: context?.round ?? 1,
+    scheduledAt: match.scheduledAt ?? null,
+    courtId: context?.courtId ?? null,
+    postponed: context?.postponed ?? null,
+    refereeId: context?.refereeId ?? null,
+  }
+}
+
+export function samePlan(a: MatchPlan, b: MatchPlan): boolean {
+  return (
+    a.homeTeamId === b.homeTeamId &&
+    a.awayTeamId === b.awayTeamId &&
+    a.round === b.round &&
+    a.scheduledAt === b.scheduledAt &&
+    a.courtId === b.courtId &&
+    a.postponed === b.postponed &&
+    a.refereeId === b.refereeId
+  )
+}
+
+/* ------------------------- What an organizer may do ------------------------ */
+
+export type MatchEdit = 'schedule' | 'pairing' | 'discard' | 'restore' | 'walkover'
+
+/** The stage a game belongs to. */
+export function stageOfMatch(competition: Competition, match: Match): Stage | undefined {
+  if (match.context.kind !== 'competition') return undefined
+  const { stageId } = match.context
+  return competition.stages.find((stage) => stage.id === stageId)
+}
+
+/** Stages that take games added by hand: leagues and groups, which the engine does not pair. */
+export function manualStages(competition: Competition): ManualStage[] {
+  if (competition.status === 'finished') return []
+  return competition.stages.filter(isManualStage)
+}
+
+/**
+ * What may be changed about one game. The games of a bracket or a Swiss
+ * stage come from the engine, so only when and where they are played can
+ * change.
+ */
+export function matchEdits(
+  competition: Competition,
+  match: Match,
+  played: boolean,
+): ReadonlySet<MatchEdit> {
+  const edits = new Set<MatchEdit>()
+  const stage = stageOfMatch(competition, match)
+  if (competition.status === 'finished' || !stage) return edits
+  if (match.status === 'discarded') {
+    if (isManualStage(stage)) edits.add('restore')
+    return edits
+  }
+  if (!played) {
+    if (match.status === 'scheduled') edits.add('schedule')
+    edits.add('walkover')
+  }
+  if (!isManualStage(stage)) return edits
+  if (!played && match.status === 'scheduled') edits.add('pairing')
+  edits.add('discard')
+  return edits
+}
+
+/** Whether registration is still open at `now`. */
+export function registrationOpen(competition: Competition, now: Instant): boolean {
+  const { closesAt } = competition.registration
+  return closesAt === null || now < closesAt
+}
+
+/**
+ * Whether teams can join. A bracket or a Swiss draw is made from the teams
+ * it starts with, and a newcomer would reopen a first stage already complete.
+ */
+export function mayAddTeams(
+  competition: Competition,
+  state: { firstStageComplete: boolean; now: Instant },
+): boolean {
+  const first = competition.stages[0]
+  return (
+    competition.status !== 'finished' &&
+    competition.teams.length < maxCompetitionTeams &&
+    first !== undefined &&
+    isManualStage(first) &&
+    !state.firstStageComplete &&
+    registrationOpen(competition, state.now)
+  )
+}
+
+/**
+ * A team leaves only before it has played: its games still to play go aside
+ * with it. Afterwards it withdraws. Groups are drawn from the teams, so once a
+ * group game is played nobody leaves: everyone else would move group.
+ */
+export function mayRemoveTeam(
+  competition: Competition,
+  matches: readonly Match[],
+  teamId: TeamId,
+  played: (match: Match) => boolean,
+  state: { firstStageComplete: boolean; now: Instant },
+): boolean {
+  const counted = matches.filter((match) => match.status !== 'discarded' && played(match))
+  const first = competition.stages[0]
+  const drawn =
+    first?.kind === 'groups' &&
+    counted.some(
+      (match) => match.context.kind === 'competition' && match.context.stageId === first.id,
+    )
+  return (
+    competition.status !== 'finished' &&
+    first !== undefined &&
+    isManualStage(first) &&
+    !state.firstStageComplete &&
+    !drawn &&
+    !counted.some((match) => match.homeTeamId === teamId || match.awayTeamId === teamId)
+  )
+}
+
+export type TeamsProblem = 'duplicateTeam' | 'duplicatePlayer' | 'tooManyPlayers' | 'closed'
+
+/**
+ * Why a set of teams cannot stand, or `undefined`. A roster may change at any
+ * time, except that nobody new joins once registration closed (unless a
+ * `lateEntry` ruling lets them) and a roster stays within `maxPlayers`.
+ */
+export function competitionTeamsProblem(
+  teams: readonly CompetitionTeam[],
+  rules?: {
+    competition: Competition
+    before: readonly CompetitionTeam[]
+    rulings: readonly Ruling[]
+    now: Instant
+  },
+): TeamsProblem | undefined {
+  if (new Set(teams.map((team) => team.id)).size !== teams.length) return 'duplicateTeam'
+  const everyone = teams.flatMap(teamRoster)
+  if (new Set(everyone).size !== everyone.length) return 'duplicatePlayer'
+  if (!rules) return undefined
+  const { maxPlayers } = rules.competition.registration
+  const was = new Map(rules.before.map((team) => [team.id, new Set(teamRoster(team))]))
+  for (const team of teams) {
+    const roster = teamRoster(team)
+    const before = was.get(team.id)
+    /* A roster already over a limit set later may shrink, never grow. */
+    if (maxPlayers !== null && roster.length > Math.max(maxPlayers, before?.size ?? 0)) {
+      return 'tooManyPlayers'
+    }
+  }
+  if (registrationOpen(rules.competition, rules.now)) return undefined
+  const allowed = new Set(
+    standingRulings(rules.rulings).flatMap((ruling) =>
+      ruling.body.kind === 'lateEntry' ? [`${ruling.body.teamId}/${ruling.body.playerId}`] : [],
+    ),
+  )
+  for (const team of teams) {
+    const before = was.get(team.id)
+    for (const playerId of teamRoster(team)) {
+      if (before?.has(playerId)) continue
+      if (!allowed.has(`${team.id}/${playerId}`)) return 'closed'
+    }
+  }
+  return undefined
+}
+
+/** Rosters below the competition's least: a warning, never a refusal. */
+export function shortRosters(competition: Competition): TeamId[] {
+  const { minPlayers } = competition.registration
+  if (minPlayers === null) return []
+  return competition.teams
+    .filter((team) => teamRoster(team).length < minPlayers)
+    .map((team) => team.id)
+}
+
+/* ------------------------------ Round-robins ------------------------------ */
 
 export type Pairing = { home: TeamId; away: TeamId }
 
@@ -65,81 +772,13 @@ export function generateRoundRobin(teamIds: readonly TeamId[]): Pairing[][] {
   return rounds
 }
 
-export type StandingRow = {
-  teamId: TeamId
-  played: number
-  won: number
-  drawn: number
-  lost: number
-  goalsFor: number
-  goalsAgainst: number
-  goalDifference: number
-  points: number
+/** Who rests in a round of an odd round-robin. */
+export function restingIn(teamIds: readonly TeamId[], round: readonly Pairing[]): TeamId[] {
+  const playing = new Set(round.flatMap((pairing) => [pairing.home, pairing.away]))
+  return teamIds.filter((id) => !playing.has(id))
 }
 
-/**
- * League table from finished matches. Ordered by points, then goal difference,
- * then goals scored; remaining ties keep the registration order of the teams.
- */
-export function computeStandings(
-  teams: readonly Pick<CompetitionTeam, 'id'>[],
-  matches: readonly Match[],
-  eventsByMatch: ReadonlyMap<Match['id'], readonly MatchEvent[]>,
-  points: PointsRule,
-): StandingRow[] {
-  const rows = new Map<TeamId, StandingRow>(
-    teams.map((team) => [
-      team.id,
-      {
-        teamId: team.id,
-        played: 0,
-        won: 0,
-        drawn: 0,
-        lost: 0,
-        goalsFor: 0,
-        goalsAgainst: 0,
-        goalDifference: 0,
-        points: 0,
-      },
-    ]),
-  )
-  for (const match of matches) {
-    if (match.status !== 'finished') continue
-    const home = rows.get(match.homeTeamId)
-    const away = rows.get(match.awayTeamId)
-    if (!home || !away) continue
-    const score = scoreOf(match, eventsByMatch.get(match.id) ?? [])
-    const outcome = outcomeOf(score)
-    home.played += 1
-    away.played += 1
-    home.goalsFor += score.home
-    home.goalsAgainst += score.away
-    away.goalsFor += score.away
-    away.goalsAgainst += score.home
-    if (outcome === 'draw') {
-      home.drawn += 1
-      away.drawn += 1
-      home.points += points.draw
-      away.points += points.draw
-    } else {
-      const [winner, loser] = outcome === 'home' ? [home, away] : [away, home]
-      winner.won += 1
-      loser.lost += 1
-      winner.points += points.win
-      loser.points += points.loss
-    }
-  }
-  const order = new Map(teams.map((team, index) => [team.id, index]))
-  return [...rows.values()]
-    .map((row) => ({ ...row, goalDifference: row.goalsFor - row.goalsAgainst }))
-    .sort(
-      (a, b) =>
-        b.points - a.points ||
-        b.goalDifference - a.goalDifference ||
-        b.goalsFor - a.goalsFor ||
-        (order.get(a.teamId) ?? 0) - (order.get(b.teamId) ?? 0),
-    )
-}
+/* --------------------------------- Scorers -------------------------------- */
 
 export type ScorerRow = { playerId: PlayerId; goals: number; assists: number }
 

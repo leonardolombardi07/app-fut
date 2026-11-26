@@ -1,0 +1,292 @@
+import {
+  abandonmentOf,
+  PostponeReason,
+  clashesOf,
+  manualStages,
+  planOf,
+  slotsOf,
+  type Match,
+  type TeamId,
+} from '@repo/domain'
+import { createFileRoute } from '@tanstack/react-router'
+import { CalendarX2, Ellipsis, ListChecks, ListX, Plus, Rows3, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { chipClass } from '@/components/ui/chip'
+import { ComboboxMenu } from '@/components/ui/combobox'
+import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
+import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
+import { planGames } from '@/lib/data'
+import { FixtureRow } from '@/lib/competition/fixture-row'
+import { type Championship } from '@/lib/competition/use-championship'
+import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
+import { useCourts } from '../-shared/championship-hub'
+import { ChampionshipScreen } from '../-shared/championship-screen'
+import { GameSheet } from '../-shared/game-sheet'
+import { groupLetter } from '../-shared/group-letter'
+import { AddGameSheet } from './-index/add-game-sheet'
+
+export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
+  component: GamesScreen,
+})
+
+type GamesView = 'all' | 'pending' | 'discarded'
+
+const views: readonly ViewOption<GamesView>[] = [
+  { value: 'all', label: 'games.view.all', icon: Rows3 },
+  { value: 'pending', label: 'games.view.pending', icon: ListChecks },
+  { value: 'discarded', label: 'games.view.discarded', icon: ListX },
+]
+
+function GamesScreen() {
+  const { competitionId } = Route.useParams()
+  return (
+    <ChampionshipScreen competitionId={competitionId} area="games">
+      {(championship, manages) => <Games championship={championship} manages={manages} />}
+    </ChampionshipScreen>
+  )
+}
+
+function Games({ championship, manages }: { championship: Championship; manages: boolean }) {
+  const intl = useIntl()
+  const { competition, matches, view, teams } = championship
+  const courts = useCourts(competition)
+  const [shown, setShown] = useState<GamesView>('all')
+  const [stageId, setStageId] = useState<string>('all')
+  const [teamId, setTeamId] = useState<string>('all')
+  const [openId, setOpenId] = useState<string>()
+  const [adding, setAdding] = useState(false)
+  const clashes = useMemo(
+    () => clashesOf(slotsOf(matches, competition.matchMinutes), competition),
+    [matches, competition.matchMinutes, competition.restMinutes],
+  )
+
+  function pending(match: Match): boolean {
+    if (match.status === 'discarded' || championship.played(match)) return false
+    return (
+      match.scheduledAt === undefined ||
+      clashes.has(match.id) ||
+      Date.parse(match.scheduledAt) + competition.matchMinutes * 60_000 < Date.now()
+    )
+  }
+
+  const filtered = matches.filter(
+    (match) =>
+      match.context.kind === 'competition' &&
+      (shown === 'discarded' ? match.status === 'discarded' : match.status !== 'discarded') &&
+      (shown !== 'pending' || pending(match)) &&
+      (stageId === 'all' || match.context.stageId === stageId) &&
+      (teamId === 'all' || match.homeTeamId === teamId || match.awayTeamId === teamId),
+  )
+  /* Stage, then group, then round: the way an organizer reads a fixture list. */
+  const sections = new Map<
+    string,
+    { title: string; stageId: string; round: number; games: Match[] }
+  >()
+  for (const match of filtered) {
+    if (match.context.kind !== 'competition') continue
+    const { stageId: stage, round } = match.context
+    const name = competition.stages.find((row) => row.id === stage)?.name ?? ''
+    const key = `${stage}/${String(round)}`
+    const title = [
+      competition.stages.length > 1 ? name : undefined,
+      intl.formatMessage({ id: 'competition.round' }, { round }),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const section = sections.get(key) ?? { title, stageId: stage, round, games: [] }
+    section.games.push(match)
+    sections.set(key, section)
+  }
+  const canAdd = manages && manualStages(competition).length > 0
+
+  function postponeRound(games: readonly Match[], reason: PostponeReason): void {
+    const open = games.filter(
+      (match) => match.status === 'scheduled' && !championship.played(match),
+    )
+    void planGames({
+      competitionId: competition.id,
+      plans: open.map((match) => ({
+        matchId: match.id,
+        after: { ...planOf(match), scheduledAt: null, postponed: reason },
+      })),
+      label: { id: 'change.round.postponed', values: { count: open.length } },
+      announce: true,
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2" data-testid="games-toolbar">
+        <ViewMenu
+          value={shown}
+          onValueChange={setShown}
+          options={views}
+          about="games.view"
+          testId="games-view"
+        />
+        {competition.stages.length > 1 ? (
+          <ComboboxMenu
+            label={intl.formatMessage({ id: 'games.stage' })}
+            testId="games-stage"
+            value={stageId}
+            options={[
+              { value: 'all', label: intl.formatMessage({ id: 'games.stage.all' }) },
+              ...competition.stages.map((stage) => ({ value: stage.id, label: stage.name })),
+            ]}
+            onValueChange={setStageId}
+            trigger={
+              <button
+                type="button"
+                className={chipClass(stageId !== 'all')}
+                data-testid="games-stage"
+              >
+                {stageId === 'all'
+                  ? intl.formatMessage({ id: 'games.stage.all' })
+                  : competition.stages.find((stage) => stage.id === stageId)?.name}
+              </button>
+            }
+          />
+        ) : null}
+        <ComboboxMenu
+          label={intl.formatMessage({ id: 'games.team' })}
+          testId="games-team"
+          value={teamId}
+          options={[
+            { value: 'all', label: intl.formatMessage({ id: 'games.team.all' }) },
+            ...competition.teams.map((team) => ({ value: team.id, label: team.name })),
+          ]}
+          onValueChange={setTeamId}
+          trigger={
+            <button type="button" className={chipClass(teamId !== 'all')} data-testid="games-team">
+              <Users aria-hidden="true" className="size-4" />
+              {teamId === 'all'
+                ? intl.formatMessage({ id: 'games.team.all' })
+                : teams.get(teamId as TeamId)?.name}
+            </button>
+          }
+        />
+        {canAdd ? (
+          <Button
+            size="sm"
+            className="ml-auto"
+            data-testid="games-add"
+            onClick={() => {
+              setAdding(true)
+            }}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            <FormattedMessage id="games.add" />
+          </Button>
+        ) : null}
+      </div>
+
+      {sections.size === 0 ? (
+        <EmptyState
+          title={intl.formatMessage({
+            id: shown === 'pending' ? 'games.none.pending' : 'games.none',
+          })}
+        />
+      ) : (
+        [...sections.values()].map((section) => (
+          <section
+            key={`${section.stageId}/${String(section.round)}`}
+            className="flex flex-col gap-2"
+          >
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+                {section.title}
+              </h2>
+              {manages && shown !== 'discarded' ? (
+                <Menu
+                  trigger={
+                    <IconButton
+                      label={intl.formatMessage(
+                        { id: 'games.round.menu' },
+                        { round: section.title },
+                      )}
+                      className="ml-auto"
+                    >
+                      <Ellipsis aria-hidden="true" />
+                    </IconButton>
+                  }
+                >
+                  <MenuGroup heading={<FormattedMessage id="games.round.postpone" />}>
+                    {PostponeReason.options.map((reason) => (
+                      <MenuItem
+                        key={reason}
+                        icon={<CalendarX2 className="size-4" />}
+                        onSelect={() => {
+                          postponeRound(section.games, reason)
+                        }}
+                      >
+                        <FormattedMessage id={`postpone.${reason}`} />
+                      </MenuItem>
+                    ))}
+                  </MenuGroup>
+                </Menu>
+              ) : null}
+            </div>
+            <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-3">
+              {section.games.map((match) => (
+                <li key={match.id} className="min-w-0">
+                  {match.context.kind === 'competition' && match.context.group !== undefined ? (
+                    <p className="sr-only">
+                      <FormattedMessage
+                        id="championship.group"
+                        values={{ letter: groupLetter(match.context.group) }}
+                      />
+                    </p>
+                  ) : null}
+                  <FixtureRow
+                    match={match}
+                    home={teams.get(match.homeTeamId)}
+                    away={teams.get(match.awayTeamId)}
+                    outcome={view.outcomes.get(match.id)}
+                    abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+                    courtName={
+                      courts.find(
+                        (court) =>
+                          match.context.kind === 'competition' &&
+                          court.id === match.context.courtId,
+                      )?.name
+                    }
+                    clashes={clashes.get(match.id)?.length ?? 0}
+                    {...(manages
+                      ? {
+                          onOpen: () => {
+                            setOpenId(match.id)
+                          },
+                        }
+                      : {})}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+
+      {manages ? (
+        <>
+          <GameSheet
+            championship={championship}
+            matchId={matches.find((match) => match.id === openId)?.id}
+            courts={courts}
+            onClose={() => {
+              setOpenId(undefined)
+            }}
+          />
+          <AddGameSheet
+            open={adding}
+            onOpenChange={setAdding}
+            championship={championship}
+            courts={courts}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+}

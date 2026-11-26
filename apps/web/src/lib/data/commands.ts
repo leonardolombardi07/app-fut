@@ -1,99 +1,76 @@
-import { ApiRequestError, type CommandOptions } from '@repo/api-client'
 import {
   AttendanceId,
-  CompetitionId,
+  AvailabilityId,
+  TeamId,
+  type CommandInput,
   GroupId,
   InviteId,
   LedgerEntryId,
-  MatchEventId,
   MatchId,
   MembershipId,
   OpenCallId,
   PlayerId,
   PollId,
+  PoolId,
   SessionId,
-  TeamId,
+  TallyId,
   VouchId,
-  commands,
-  lastUndoable,
-  resourceNames,
+  currentTallies,
+  peerRatingKey,
+  reverseChanges,
+  teamChanges,
+  tieKey,
+  type AttachmentId,
+  type Attributes,
+  type ChargeReason,
+  type ExpenseCategory,
+  type LedgerSettings,
+  type Party,
+  type PaymentMethod,
+  type SplitInput,
   type Billing,
-  type CardEvent,
-  type CommandInput,
-  type CommandName,
+  type CountryCode,
   type EntryRule,
+  type Foot,
   type GameFormat,
-  type GoalEvent,
+  type GroupColour,
+  type GroupIcon,
   type InviteRequirement,
-  type Kit,
-  type MatchEvent,
+  type MatchLength,
   type MemberRole,
+  type Playstyle,
   type Position,
+  type TeamSheet,
+  type Tie,
+  type WeakFoot,
 } from '@repo/domain'
-import { api, ensureBackend } from './backend'
 import { newId, now } from './clock'
-import { collections, refresh } from './collections'
-import { reportFailure } from './errors'
+import { collections } from './collections'
+import { remember, rememberUntilRefused, sameValue } from './history'
+import { stamp } from './match-log'
 import { currentPlayerId } from './persona'
+import { reportStale, reversible, send, sendOptimistic } from './send'
+import { applyTeamChanges, currentTeams, teamsStandAt } from './team-commands'
 
 /*
- * Write side. Every mutation in the app is one of these named commands, sent to
- * the API through the typed client. Components never touch a collection.
+ * Write side. Every mutation in the app is one of these named commands (the
+ * match log and the teams have files of their own), sent to the API through
+ * the typed client. Components never touch a collection.
  *
  * Commands never throw into event handlers. They resolve to a value on success
- * and to `undefined` on failure, after reporting the failure to the shell.
+ * and to `undefined` or `false` on failure, after reporting it to the shell.
  *
- * Two write styles, on purpose:
- * - Confirmed first (default): wait for the API, then refresh. Money, trust and
- *   anything with rules behave this way; nothing is shown before it is true.
- * - Optimistic (session-day events only): the event row is written locally at
- *   once, then sent. The row the client writes is the row the server stores,
- *   because events carry the client's own id, time and sequence.
+ * What can be undone is remembered here, next to the command, as the command
+ * that reverses it. What cannot be says why.
  */
-
-type SendOptions = CommandOptions & {
-  /**
-   * The rows were already written locally, identical to what the API stores.
-   * Skip the refresh on success: under latency, reloading after one command
-   * would drop the local rows of the commands still in flight behind it.
-   */
-  optimistic?: boolean
-}
-
-/** Send a command, then refresh what it touches. Resolves to whether it was applied. */
-async function send<Name extends CommandName>(
-  name: Name,
-  input: CommandInput<Name>,
-  options: SendOptions = {},
-): Promise<boolean> {
-  const { optimistic = false, ...commandOptions } = options
-  try {
-    await ensureBackend()
-    await api.command(name, input, commandOptions)
-    if (!optimistic) await refresh(commands[name].touches)
-    return true
-  } catch (error) {
-    reportFailure(error)
-    /*
-     * Replace whatever is on screen with what the API really has. A conflict or
-     * a missing row means this client's picture is stale, so everything reloads.
-     */
-    const stale =
-      error instanceof ApiRequestError && (error.code === 'conflict' || error.code === 'notFound')
-    await refresh(stale ? resourceNames : commands[name].touches).catch(() => undefined)
-    return false
-  }
-}
-
-/** Fire an optimistic command in the background; a failure is reported and rolls the rows back. */
-function sendOptimistic<Name extends CommandName>(name: Name, input: CommandInput<Name>): void {
-  void send(name, input, { optimistic: true })
-}
 
 /* ---------------------------- Groups and members --------------------------- */
 
+/** Not undoable: there is no deleting a group. */
 export async function createGroup(input: {
   name: string
+  icon?: GroupIcon
+  colour?: GroupColour
   format: GameFormat
   playersPerTeam: number
   weekday: number
@@ -107,18 +84,44 @@ export async function createGroup(input: {
   return applied ? groupId : undefined
 }
 
-/** Add people to a group as guests without accounts; they claim their profile later. */
-export async function addPlayers(input: {
-  groupId: string
-  players: { name: string; position?: Position }[]
-}): Promise<PlayerId[] | undefined> {
+async function removeMembers(membershipIds: readonly MembershipId[]): Promise<boolean> {
+  for (const membershipId of membershipIds) {
+    if (!(await send('removeMember', { membershipId }))) return false
+  }
+  return true
+}
+
+async function restoreMembers(membershipIds: readonly MembershipId[]): Promise<boolean> {
+  for (const membershipId of membershipIds) {
+    if (!(await send('restoreMember', { membershipId }))) return false
+  }
+  return true
+}
+
+/**
+ * Add people to a group as guests without accounts; they claim their profile
+ * later. Not undoable when it is the first half of adding a guest to a session:
+ * their answer stays, so taking out the member alone would leave half of it.
+ */
+export async function addPlayers(
+  input: { groupId: string; players: { name: string; position?: Position }[] },
+  options: { undoable?: boolean } = {},
+): Promise<PlayerId[] | undefined> {
   const players = input.players.map((person) => ({
     ...person,
     playerId: PlayerId.parse(newId()),
     membershipId: MembershipId.parse(newId()),
   }))
-  const applied = await send('addPlayers', { groupId: input.groupId, players })
-  return applied ? players.map((person) => person.playerId) : undefined
+  if (!(await send('addPlayers', { groupId: input.groupId, players }))) return undefined
+  if (options.undoable !== false) {
+    const membershipIds = players.map((person) => person.membershipId)
+    remember({
+      label: { id: 'change.playersAdded', values: { count: players.length } },
+      undo: () => removeMembers(membershipIds),
+      redo: () => restoreMembers(membershipIds),
+    })
+  }
+  return players.map((person) => person.playerId)
 }
 
 export function updateMember(input: {
@@ -128,21 +131,214 @@ export function updateMember(input: {
   position?: Position
   nickname?: string | null
 }): Promise<boolean> {
-  return send('updateMember', input)
+  const id = MembershipId.parse(input.membershipId)
+  function read() {
+    const membership = collections().memberships.get(id)
+    const player = membership && collections().players.get(membership.playerId)
+    if (!membership || !player) return undefined
+    /* Only the fields this change is about. */
+    return {
+      ...(input.role === undefined ? {} : { role: membership.role }),
+      ...(input.billing === undefined ? {} : { billing: membership.billing }),
+      ...(input.position === undefined ? {} : { position: player.position }),
+      ...(input.nickname === undefined ? {} : { nickname: player.nickname ?? null }),
+    }
+  }
+  const { membershipId, ...next } = input
+  return reversible({
+    label: { id: 'change.member' },
+    read,
+    write: (value) => send('updateMember', { membershipId, ...value }),
+    next,
+  })
 }
 
-export function removeMember(input: { membershipId: string }): Promise<boolean> {
-  return send('removeMember', input)
+export async function removeMember(input: { membershipId: string }): Promise<boolean> {
+  const ids = [MembershipId.parse(input.membershipId)]
+  if (!(await removeMembers(ids))) return false
+  remember({
+    label: { id: 'change.memberRemoved' },
+    announce: true,
+    undo: () => restoreMembers(ids),
+    redo: () => removeMembers(ids),
+  })
+  return true
 }
 
+export function updatePlayerDetails(input: {
+  playerId: string
+  birthDate?: string | null
+  country?: CountryCode | null
+  foot?: Foot | null
+  weakFoot?: WeakFoot | null
+  heightCm?: number | null
+  weightKg?: number | null
+  otherPositions?: Position[] | null
+}): Promise<boolean> {
+  const { playerId, ...next } = input
+  const id = PlayerId.parse(playerId)
+  return reversible({
+    label: { id: 'change.details' },
+    /* The undo puts back only what this edit changed, so a later edit of another field stands. */
+    read() {
+      const player = collections().players.get(id)
+      if (!player) return undefined
+      return {
+        ...(input.birthDate === undefined ? {} : { birthDate: player.birthDate ?? null }),
+        ...(input.country === undefined ? {} : { country: player.country ?? null }),
+        ...(input.foot === undefined ? {} : { foot: player.foot ?? null }),
+        ...(input.weakFoot === undefined ? {} : { weakFoot: player.weakFoot ?? null }),
+        ...(input.heightCm === undefined ? {} : { heightCm: player.heightCm ?? null }),
+        ...(input.weightKg === undefined ? {} : { weightKg: player.weightKg ?? null }),
+        ...(input.otherPositions === undefined
+          ? {}
+          : { otherPositions: player.otherPositions ?? null }),
+      }
+    },
+    write: (value) => send('updatePlayerDetails', { playerId, ...value }),
+    next,
+  })
+}
+
+/** A policy change is a command like any other, so its undo is logged the same way. */
 export function setEntryPolicy(input: { groupId: string; policy: EntryRule }): Promise<boolean> {
-  return send('setEntryPolicy', input)
+  const id = GroupId.parse(input.groupId)
+  return reversible({
+    label: { id: 'change.policy' },
+    read: () => collections().groups.get(id)?.entryPolicy,
+    write: (policy) => send('setEntryPolicy', { groupId: id, policy }),
+    next: input.policy,
+  })
 }
 
-export function setAdminRating(input: { membershipId: string; rating: number }): Promise<boolean> {
-  return send('setAdminRating', input)
+/** Optimistic: the editor saves as it is used. */
+export function setAttributes(input: {
+  membershipId: string
+  attributes: Attributes
+}): Promise<boolean> {
+  const membershipId = MembershipId.parse(input.membershipId)
+  function read(): Attributes | undefined {
+    return collections().memberships.get(membershipId)?.attributes
+  }
+  function write(attributes: Attributes): Promise<boolean> {
+    return sendOptimistic('setAttributes', { membershipId, attributes }, () => {
+      const row = collections().memberships.get(membershipId)
+      return row && collections().memberships.utils.writeUpsert({ ...row, attributes })
+    }).saved
+  }
+  const before = read()
+  if (before === undefined || sameValue(before, input.attributes)) return Promise.resolve(true)
+  const saved = write(input.attributes)
+  rememberUntilRefused(
+    {
+      label: { id: 'change.attributes' },
+      undo: () =>
+        sameValue(read(), input.attributes) ? write(before) : Promise.resolve(reportStale()),
+      redo: () =>
+        sameValue(read(), before) ? write(input.attributes) : Promise.resolve(reportStale()),
+    },
+    saved,
+  )
+  return saved
 }
 
+/** Optimistic like the attributes beside it: a tap on a playstyle shows at once. */
+export function setPlaystyles(input: {
+  membershipId: string
+  playstyles: readonly Playstyle[]
+}): Promise<boolean> {
+  const membershipId = MembershipId.parse(input.membershipId)
+  const next = [...input.playstyles]
+  function read(): Playstyle[] | undefined {
+    const row = collections().memberships.get(membershipId)
+    return row && (row.playstyles ?? [])
+  }
+  function write(playstyles: Playstyle[]): Promise<boolean> {
+    return sendOptimistic('setPlaystyles', { membershipId, playstyles }, () => {
+      const row = collections().memberships.get(membershipId)
+      return row && collections().memberships.utils.writeUpsert({ ...row, playstyles })
+    }).saved
+  }
+  const before = read()
+  if (before === undefined || sameValue(before, next)) return Promise.resolve(true)
+  const saved = write(next)
+  rememberUntilRefused(
+    {
+      label: { id: 'change.playstyles' },
+      undo: () => (sameValue(read(), next) ? write(before) : Promise.resolve(reportStale())),
+      redo: () => (sameValue(read(), before) ? write(next) : Promise.resolve(reportStale())),
+    },
+    saved,
+  )
+  return saved
+}
+
+/** Say two people should play together or apart, or forget it. */
+export function setTie(input: {
+  groupId: string
+  a: string
+  b: string
+  kind: Tie['kind'] | 'none'
+}): Promise<boolean> {
+  const key = tieKey({
+    groupId: GroupId.parse(input.groupId),
+    a: PlayerId.parse(input.a),
+    b: PlayerId.parse(input.b),
+  })
+  return reversible<Tie['kind'] | 'none'>({
+    label: { id: 'change.tie' },
+    read: () => collections().ties.get(key)?.kind ?? 'none',
+    write: (kind) => send('setTie', { ...input, kind }),
+    next: input.kind,
+  })
+}
+
+/**
+ * How a group shows itself. Only the fields given are sent and remembered, so
+ * an undo puts back that field alone and never someone else's later change.
+ */
+export function setGroupIdentity(input: {
+  groupId: string
+  name?: string
+  icon?: GroupIcon | null
+  colour?: GroupColour | null
+}): Promise<boolean> {
+  const { groupId, ...next } = input
+  const id = GroupId.parse(groupId)
+  return reversible<typeof next>({
+    label: { id: 'change.groupIdentity' },
+    read() {
+      const group = collections().groups.get(id)
+      if (!group) return undefined
+      return {
+        ...(input.name === undefined ? {} : { name: group.name }),
+        ...(input.icon === undefined ? {} : { icon: group.icon ?? null }),
+        ...(input.colour === undefined ? {} : { colour: group.colour ?? null }),
+      }
+    },
+    write: (value) => send('setGroupIdentity', { groupId: id, ...value }),
+    next,
+  })
+}
+
+export function setGroupDefaults(input: {
+  groupId: string
+  playersPerTeam: number
+  venueId: string
+}): Promise<boolean> {
+  const id = GroupId.parse(input.groupId)
+  return reversible<{ playersPerTeam: number; venueId: string }>({
+    label: { id: 'change.defaults' },
+    read() {
+      const group = collections().groups.get(id)
+      return group && { playersPerTeam: group.playersPerTeam, venueId: group.venueId }
+    },
+    write: (value) => send('setGroupDefaults', { groupId: id, ...value }),
+    next: { playersPerTeam: input.playersPerTeam, venueId: input.venueId },
+  })
+}
+
+/** Not undoable: the link may already be in someone's hands. */
 export async function createInvite(input: {
   groupId: string
   sessionId?: string
@@ -176,10 +372,15 @@ export async function joinByInvite(input: {
 
 /* --------------------------------- Sessions -------------------------------- */
 
+/** Not undoable: calling a session off is the explicit, announced way. */
 export async function createSession(input: {
   groupId: string
+  name?: string
   venueId: string
+  courtId?: string
   startsAt: string
+  playersPerTeam: number
+  matchMinutes: MatchLength
   capacity: number
   courtCost: number
 }): Promise<SessionId | undefined> {
@@ -192,17 +393,100 @@ export function updateSession(input: {
   sessionId: string
   startsAt?: string
   capacity?: number
+  place?: { venueId: string; courtId?: string }
 }): Promise<boolean> {
-  return send('updateSession', input)
+  const { sessionId, ...next } = input
+  const id = SessionId.parse(sessionId)
+  return reversible<typeof next>({
+    label: { id: 'change.session' },
+    read() {
+      const session = collections().sessions.get(id)
+      if (!session) return undefined
+      const { venueId, courtId } = session
+      return {
+        ...(input.startsAt === undefined ? {} : { startsAt: session.startsAt }),
+        ...(input.capacity === undefined ? {} : { capacity: session.capacity }),
+        ...(input.place === undefined
+          ? {}
+          : { place: { venueId, ...(courtId === undefined ? {} : { courtId }) } }),
+      }
+    },
+    write: (value) => send('updateSession', { sessionId, ...value }),
+    next,
+  })
 }
 
+/** Name a day, or take its name away with `null`. */
+export function renameSession(input: { sessionId: string; name: string | null }): Promise<boolean> {
+  const id = SessionId.parse(input.sessionId)
+  return reversible<string | null>({
+    label: { id: 'change.sessionName' },
+    read() {
+      const session = collections().sessions.get(id)
+      return session ? (session.name ?? null) : undefined
+    },
+    write: (name) => send('renameSession', { sessionId: id, name }),
+    next: input.name,
+  })
+}
+
+export function setSessionRules(input: {
+  sessionId: string
+  playersPerTeam?: number
+  matchMinutes?: MatchLength
+}): Promise<boolean> {
+  const { sessionId, ...next } = input
+  const id = SessionId.parse(sessionId)
+  return reversible<typeof next>({
+    label: { id: 'change.rules' },
+    read() {
+      const session = collections().sessions.get(id)
+      if (!session) return undefined
+      return {
+        ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: session.playersPerTeam }),
+        ...(input.matchMinutes === undefined ? {} : { matchMinutes: session.matchMinutes }),
+      }
+    },
+    write: (value) => send('setSessionRules', { sessionId, ...value }),
+    next,
+  })
+}
+
+type TallyValue = { totalGoals: number; scorers: { playerId: string; goals: number }[] }
+
+/** The day's goals without matches. Each save appends: the latest stands. */
+export function saveTally(input: { sessionId: string } & TallyValue): Promise<boolean> {
+  const id = SessionId.parse(input.sessionId)
+  function rows() {
+    return collections().tallies.toArray.filter((tally) => tally.sessionId === id)
+  }
+  return reversible<TallyValue | 'none'>({
+    label: { id: 'change.tally' },
+    read() {
+      const tally = currentTallies(rows()).get(id)
+      return tally ? { totalGoals: tally.totalGoals, scorers: tally.scorers } : 'none'
+    },
+    write: (value) =>
+      send('saveTally', {
+        ...(value === 'none' ? { totalGoals: 0, scorers: [], retracted: true as const } : value),
+        sessionId: id,
+        tallyId: TallyId.parse(newId()),
+        at: now(),
+        seq: rows().reduce((max, tally) => Math.max(max, tally.seq + 1), 0),
+      }),
+    next: { totalGoals: input.totalGoals, scorers: input.scorers },
+  })
+}
+
+/** Not undoable: everyone who confirmed is told, so it asks first. */
 export function cancelSession(input: { sessionId: string }): Promise<boolean> {
   return send('cancelSession', input)
 }
 
 /**
  * Record a player's answer. Changing an answer re-stamps the time, so someone
- * who drops out and comes back goes to the end of the line.
+ * who drops out and comes back goes to the end of the line. That is also why
+ * it is not in the undo history: undo would be a way around the line.
  */
 export function answerSession(
   input: { sessionId: string; playerId: string; answer: 'in' | 'out' },
@@ -217,171 +501,123 @@ export function answerSession(
 }
 
 /** Optimistic: on court, the tap has to answer at once. */
-export async function markPresence(input: {
-  attendanceId: string
-  present: boolean
-}): Promise<boolean> {
+export function markPresence(input: { attendanceId: string; present: boolean }): void {
   const attendanceId = AttendanceId.parse(input.attendanceId)
-  const current = collections().attendances.get(attendanceId)
-  if (current)
-    await collections().attendances.utils.writeUpdate({ ...current, present: input.present })
-  return send('markPresence', { attendanceId, present: input.present }, { optimistic: true })
+  function write(present: boolean | null): Promise<boolean> {
+    return sendOptimistic('markPresence', { attendanceId, present }, () => {
+      const row = collections().attendances.get(attendanceId)
+      return row && collections().attendances.utils.writeUpsert({ ...row, present })
+    }).saved
+  }
+  function read(): boolean | null {
+    return collections().attendances.get(attendanceId)?.present ?? null
+  }
+  const before = read()
+  rememberUntilRefused(
+    {
+      label: { id: 'change.presence' },
+      undo: () => (read() === input.present ? write(before) : Promise.resolve(reportStale())),
+      redo: () => (read() === before ? write(input.present) : Promise.resolve(reportStale())),
+    },
+    write(input.present),
+  )
 }
 
 export function startSession(input: { sessionId: string }): Promise<boolean> {
   return send('startSession', input)
 }
 
-/** Close the session and open the best-player poll for everyone who was there. */
+/**
+ * Close the session and open the best-player poll for everyone who was there.
+ * Not undoable: the poll and the recap reach the whole group.
+ */
 export function finishSession(input: { sessionId: string }): Promise<boolean> {
   return send('finishSession', { sessionId: input.sessionId, pollId: PollId.parse(newId()) })
 }
 
-/** Replace the session's teams. Teams within a session are throwaway. */
-export function saveTeams(input: {
-  sessionId: string
-  teams: { name: string; kit: Kit; playerIds: string[] }[]
-}): Promise<boolean> {
-  return send('saveTeams', {
-    sessionId: input.sessionId,
-    teams: input.teams.map((team) => ({ ...team, teamId: TeamId.parse(newId()) })),
-  })
-}
-
 /* --------------------------------- Matches --------------------------------- */
 
-export async function startSessionMatch(input: {
+type MatchUp = {
   sessionId: string
-  homeTeamId: string
-  awayTeamId: string
-}): Promise<MatchId | undefined> {
+  home: TeamSheet
+  away: TeamSheet
+  /** The teams themselves changed, as in a mix. */
+  keepAsTeams: boolean
+}
+
+/** Undoing a match also takes back what its mix did to the teams. */
+async function matchMade(
+  matchUp: MatchUp,
+  command: 'change.matchStarted' | 'change.matchRecorded',
+  make: (matchId: MatchId) => Promise<boolean>,
+): Promise<MatchId | undefined> {
   const matchId = MatchId.parse(newId())
-  const applied = await send('startSessionMatch', { ...input, matchId, at: now() })
-  return applied ? matchId : undefined
+  const sessionId = SessionId.parse(matchUp.sessionId)
+  const before = currentTeams(sessionId)
+  if (!(await make(matchId))) return undefined
+  const moved = matchUp.keepAsTeams ? teamChanges(before, currentTeams(sessionId)) : []
+  remember({
+    label: { id: command },
+    async undo() {
+      /* Checked first, so a refusal does not leave the match gone and its mix standing. */
+      if (!teamsStandAt(sessionId, moved, 'after')) return reportStale()
+      if (!(await send('discardMatch', { matchId }))) return false
+      return applyTeamChanges(sessionId, reverseChanges(moved))
+    },
+    async redo() {
+      if (!teamsStandAt(sessionId, moved, 'before')) return reportStale()
+      if (!(await send('restoreMatch', { matchId }))) return false
+      return applyTeamChanges(sessionId, moved)
+    },
+  })
+  return matchId
+}
+
+export function startSessionMatch(input: MatchUp): Promise<MatchId | undefined> {
+  return matchMade(input, 'change.matchStarted', (matchId) =>
+    send('startSessionMatch', { ...input, matchId, at: now() }),
+  )
+}
+
+/** A match entered after it happened. Confirmed first: there is no rush. */
+export function recordMatch(
+  input: MatchUp & { goals: { teamId: string; scorerId?: string }[] },
+): Promise<MatchId | undefined> {
+  const goals = input.goals.map((goal) => ({ ...goal, eventId: newId() }))
+  return matchMade(input, 'change.matchRecorded', (matchId) =>
+    send('recordMatch', { ...input, goals, matchId, at: now() }),
+  )
+}
+
+export async function discardMatch(input: { matchId: string }): Promise<boolean> {
+  if (!(await send('discardMatch', input))) return false
+  remember({
+    label: { id: 'change.matchDiscarded' },
+    announce: true,
+    undo: () => send('restoreMatch', input),
+    redo: () => send('discardMatch', input),
+  })
+  return true
 }
 
 export function startMatch(input: { matchId: string }): Promise<boolean> {
   return send('startMatch', { matchId: input.matchId, at: now() })
 }
 
-export function finishMatch(input: { matchId: string }): Promise<boolean> {
-  return send('finishMatch', { matchId: input.matchId, at: now() })
-}
-
-function eventsOf(matchId: MatchId): MatchEvent[] {
-  return collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
-}
-
-/** Identity and ordering for a new event logged on this device. */
-function stamp(matchId: MatchId) {
-  const seq = eventsOf(matchId).reduce((max, event) => Math.max(max, event.seq), -1) + 1
-  return {
-    id: MatchEventId.parse(newId()),
-    matchId,
-    at: now(),
-    seq,
-    recordedBy: currentPlayerId(),
-    source: 'admin' as const,
-    status: 'official' as const,
+/** Undoable for a session match; a championship's result moves the bracket on. */
+export async function finishMatch(input: { matchId: string }): Promise<boolean> {
+  const match = collections().matches.get(MatchId.parse(input.matchId))
+  const at = now()
+  if (!(await send('finishMatch', { matchId: input.matchId, at }))) return false
+  if (match?.context.kind === 'session' && match.startedAt !== undefined) {
+    remember({
+      label: { id: 'change.matchEnded' },
+      announce: true,
+      undo: () => send('reopenMatch', { matchId: input.matchId }),
+      redo: () => send('finishMatch', { matchId: input.matchId, at }),
+    })
   }
-}
-
-/** Optimistic. Resolves to the new event's id as soon as it is on screen. */
-export async function recordGoal(input: {
-  matchId: string
-  teamId: string
-  scorerId?: string
-  assistId?: string
-}): Promise<MatchEventId> {
-  const base = stamp(MatchId.parse(input.matchId))
-  const event: GoalEvent = {
-    ...base,
-    type: 'goal',
-    teamId: TeamId.parse(input.teamId),
-    ...(input.scorerId === undefined ? {} : { scorerId: PlayerId.parse(input.scorerId) }),
-    ...(input.assistId === undefined ? {} : { assistId: PlayerId.parse(input.assistId) }),
-  }
-  await collections().matchEvents.utils.writeInsert(event)
-  sendOptimistic('recordGoal', {
-    eventId: event.id,
-    matchId: event.matchId,
-    at: event.at,
-    seq: event.seq,
-    teamId: event.teamId,
-    ...(event.scorerId === undefined ? {} : { scorerId: event.scorerId }),
-    ...(event.assistId === undefined ? {} : { assistId: event.assistId }),
-  })
-  return event.id
-}
-
-/** Optimistic. */
-export async function recordCard(input: {
-  matchId: string
-  teamId: string
-  playerId: string
-  card: 'yellow' | 'red'
-}): Promise<void> {
-  const base = stamp(MatchId.parse(input.matchId))
-  const event: CardEvent = {
-    ...base,
-    type: 'card',
-    teamId: TeamId.parse(input.teamId),
-    playerId: PlayerId.parse(input.playerId),
-    card: input.card,
-  }
-  await collections().matchEvents.utils.writeInsert(event)
-  sendOptimistic('recordCard', {
-    eventId: event.id,
-    matchId: event.matchId,
-    at: event.at,
-    seq: event.seq,
-    teamId: event.teamId,
-    playerId: event.playerId,
-    card: event.card,
-  })
-}
-
-/** Optimistic. Cancels the latest event of a match by appending a `void`. Resolves to false if nothing to undo. */
-export async function undoLastEvent(input: { matchId: string }): Promise<boolean> {
-  const matchId = MatchId.parse(input.matchId)
-  const target = lastUndoable(eventsOf(matchId))
-  if (!target) return false
-  const base = stamp(matchId)
-  await collections().matchEvents.utils.writeInsert({ ...base, type: 'void', targetId: target.id })
-  sendOptimistic('voidEvent', {
-    eventId: base.id,
-    matchId,
-    at: base.at,
-    seq: base.seq,
-    targetId: target.id,
-  })
   return true
-}
-
-/**
- * Optimistic. Say who scored a goal that was logged as score only. The log is
- * append-only, so this voids the original and appends a goal with the scorer in
- * the same position.
- */
-export async function attributeGoal(input: { eventId: string; scorerId: string }): Promise<void> {
-  const original = collections().matchEvents.get(MatchEventId.parse(input.eventId))
-  if (original?.type !== 'goal') return
-  const base = stamp(original.matchId)
-  const goalId = MatchEventId.parse(newId())
-  const scorerId = PlayerId.parse(input.scorerId)
-  await collections().matchEvents.utils.writeInsert([
-    { ...base, type: 'void', targetId: original.id },
-    { ...original, id: goalId, recordedBy: base.recordedBy, scorerId },
-  ])
-  sendOptimistic('attributeGoal', {
-    eventId: base.id,
-    matchId: original.matchId,
-    at: base.at,
-    seq: base.seq,
-    targetId: original.id,
-    goalId,
-    scorerId,
-  })
 }
 
 /** Knockout only: say who goes through after a draw. The score does not change. */
@@ -408,7 +644,10 @@ export function claimGoal(input: { matchId: string; goalId: string }): Promise<b
   })
 }
 
-/** Confirm or reject someone's claim. Confirmed first: stats change only when the API agrees. */
+/**
+ * Confirm or reject someone's claim. Confirmed first: stats change only when
+ * the API agrees. Trust, so it is settled once and not undone.
+ */
 export function settleClaim(input: {
   matchId: string
   claimId: string
@@ -425,24 +664,157 @@ export function settleClaim(input: {
 }
 
 /* ---------------------------------- Ledger --------------------------------- */
+/*
+ * Money is never optimistic and never in the undo history: a wrong entry is
+ * corrected by a reversal, or an expense by a newer version of it, both in the log.
+ */
 
-export function registerPayment(input: {
-  groupId: string
-  playerId: string
-  amount: number
-  method: 'pix' | 'cash'
-}): Promise<boolean> {
-  return send('registerPayment', { ...input, entryId: LedgerEntryId.parse(newId()) })
+type EntryExtras = { note?: string; attachments?: readonly AttachmentId[] }
+
+function extras(input: EntryExtras): { note?: string; attachments?: AttachmentId[] } {
+  const note = input.note?.trim()
+  return {
+    ...(note ? { note } : {}),
+    ...(input.attachments && input.attachments.length > 0
+      ? { attachments: [...input.attachments] }
+      : {}),
+  }
 }
 
-export function addCharge(input: {
+/** Money handed from one party to another: a player paying the pot, the pot paying someone back. */
+export function registerPayment(
+  input: {
+    groupId: string
+    from: Party
+    to: Party
+    amount: number
+    method?: PaymentMethod
+    poolId?: string
+    sessionId?: string
+    competitionId?: string
+  } & EntryExtras,
+): Promise<boolean> {
+  return send('registerPayment', {
+    groupId: input.groupId,
+    from: input.from,
+    to: input.to,
+    amount: input.amount,
+    ...(input.method === undefined ? {} : { method: input.method }),
+    ...(input.poolId === undefined ? {} : { poolId: input.poolId }),
+    ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+    ...(input.competitionId === undefined ? {} : { competitionId: input.competitionId }),
+    ...extras(input),
+    entryId: LedgerEntryId.parse(newId()),
+  })
+}
+
+export function addCharge(
+  input: {
+    groupId: string
+    playerId: string
+    amount: number
+    reason: ChargeReason
+    sessionId?: string
+  } & EntryExtras,
+): Promise<boolean> {
+  return send('addCharge', {
+    groupId: input.groupId,
+    playerId: input.playerId,
+    amount: input.amount,
+    reason: input.reason,
+    ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+    ...extras(input),
+    entryId: LedgerEntryId.parse(newId()),
+  })
+}
+
+/**
+ * Record what was spent and how it is divided. With `replacesId` it is an edit:
+ * the new version takes the place of the old, which stays in the log. The
+ * server resolves the split to centavos, as `resolveSplit` previews it.
+ */
+export function recordExpense(
+  input: {
+    groupId: string
+    title?: string
+    category: ExpenseCategory
+    amount: number
+    paidBy: Party
+    date: string
+    split: SplitInput
+    sessionId?: string
+    competitionId?: string
+    poolId?: string
+    period?: string
+    replacesId?: string
+  } & EntryExtras,
+): Promise<boolean> {
+  const title = input.title?.trim()
+  return send('recordExpense', {
+    groupId: input.groupId,
+    ...(title ? { title } : {}),
+    category: input.category,
+    amount: input.amount,
+    paidBy: input.paidBy,
+    date: input.date,
+    split: input.split,
+    ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+    ...(input.competitionId === undefined ? {} : { competitionId: input.competitionId }),
+    ...(input.poolId === undefined ? {} : { poolId: input.poolId }),
+    ...(input.period === undefined ? {} : { period: input.period }),
+    ...(input.replacesId === undefined ? {} : { replacesId: input.replacesId }),
+    ...extras(input),
+    entryId: LedgerEntryId.parse(newId()),
+  })
+}
+
+/**
+ * A rateio: a name and the people who share its expenses. Not in the undo
+ * history: it lives on the caixa, where undo is hidden next to money.
+ */
+export async function createPool(input: {
   groupId: string
-  playerId: string
-  amount: number
-  reason: 'monthly' | 'dropIn' | 'courtSplit' | 'other'
-  sessionId?: string
+  name: string
+  members: readonly PlayerId[]
+}): Promise<PoolId | undefined> {
+  const poolId = PoolId.parse(newId())
+  const applied = await send('createPool', {
+    poolId,
+    groupId: input.groupId,
+    name: input.name.trim(),
+    members: [...input.members],
+  })
+  return applied ? poolId : undefined
+}
+
+/** Rename a rateio or change who is in it. What anyone already spent there stays. */
+export function editPool(input: {
+  poolId: string
+  name: string
+  members: readonly PlayerId[]
 }): Promise<boolean> {
-  return send('addCharge', { ...input, entryId: LedgerEntryId.parse(newId()) })
+  return send('editPool', {
+    poolId: input.poolId,
+    name: input.name.trim(),
+    members: [...input.members],
+  })
+}
+
+/** Mark a fee as paid: a payment from its player to the pot, for its amount, that names it. */
+export function markPaid(input: {
+  groupId: string
+  chargeId: string
+  playerId: PlayerId
+  amount: number
+}): Promise<boolean> {
+  return send('registerPayment', {
+    groupId: input.groupId,
+    from: input.playerId,
+    to: 'pot',
+    amount: input.amount,
+    settles: input.chargeId,
+    entryId: LedgerEntryId.parse(newId()),
+  })
 }
 
 /** Correct a wrong entry by appending its reversal. The original stays in the log. */
@@ -460,15 +832,43 @@ export function chargeMonthly(input: { groupId: string; period: string }): Promi
   return send('chargeMonthly', input)
 }
 
-/** Split the court cost evenly among everyone present, once per session. */
+/** The court cost, paid from the pot and split evenly among everyone present, once per session. */
 export function splitCourt(input: { sessionId: string }): Promise<boolean> {
-  return send('splitCourt', input)
+  return send('splitCourt', { ...input, entryId: LedgerEntryId.parse(newId()) })
 }
 
-/* ------------------------------ Polls and trust ---------------------------- */
+/**
+ * What members may do and see in the caixa. Undoable like the group's other
+ * settings: it changes no money.
+ */
+export function setLedgerSettings(input: {
+  groupId: string
+  settings: LedgerSettings
+}): Promise<boolean> {
+  const id = GroupId.parse(input.groupId)
+  return reversible({
+    label: { id: 'change.ledgerSettings' },
+    read: () => collections().groups.get(id)?.ledger,
+    write: (settings) => send('setLedgerSettings', { groupId: id, settings }),
+    next: input.settings,
+  })
+}
+
+/* ---------------------------------- Polls ---------------------------------- */
 
 export function castVote(input: { pollId: string; choiceId: string }): Promise<boolean> {
-  return send('castVote', input)
+  const id = PollId.parse(input.pollId)
+  const voter = currentPlayerId()
+  return reversible<string | null>({
+    label: { id: 'change.vote' },
+    read() {
+      const poll = collections().polls.get(id)
+      if (!poll) return undefined
+      return poll.votes.find((vote) => vote.voterId === voter)?.choiceId ?? null
+    },
+    write: (choiceId) => send('castVote', { pollId: id, choiceId }),
+    next: input.choiceId,
+  })
 }
 
 /** One anonymous rating per rater and player; rating again replaces the earlier one. */
@@ -477,8 +877,21 @@ export function ratePeer(input: {
   playerId: string
   value: number
 }): Promise<boolean> {
-  return send('ratePeer', input)
+  const key = peerRatingKey({
+    groupId: GroupId.parse(input.groupId),
+    raterId: currentPlayerId(),
+    playerId: PlayerId.parse(input.playerId),
+  })
+  return reversible<number | null>({
+    label: { id: 'change.peerRating' },
+    read: () => collections().peerRatings.get(key)?.value ?? null,
+    write: (value) => send('ratePeer', { groupId: input.groupId, playerId: input.playerId, value }),
+    next: input.value,
+  })
 }
+
+/* ---------------------------------- Trust ---------------------------------- */
+/* Trust is never in the undo history: a vouch or a verification is a statement others act on. */
 
 export function vouchFor(input: { groupId: string; playerId: string }): Promise<boolean> {
   return send('vouchFor', { ...input, vouchId: VouchId.parse(newId()) })
@@ -498,46 +911,61 @@ export function verifyIdentity(input: { playerId: string }): Promise<boolean> {
 }
 
 /* -------------------------------- Discovery -------------------------------- */
+/* Not undoable: applicants and other groups act on these. */
 
-export function openCall(input: {
-  groupId: string
-  sessionId: string
-  role: 'goalkeeper' | 'outfield'
-  spots: number
-  pays?: number
-  policy: EntryRule
-}): Promise<boolean> {
+/** A command's input without its caller-made ids, one kind at a time. */
+type WithoutIds<Input, Ids extends PropertyKey> = Input extends unknown ? Omit<Input, Ids> : never
+
+/** Ask the network to fill a gap. The kind says what for: a session, a team, or teams. */
+export function openCall(input: WithoutIds<CommandInput<'openCall'>, 'callId'>): Promise<boolean> {
   return send('openCall', { ...input, callId: OpenCallId.parse(newId()) })
 }
 
-export function applyToCall(input: { callId: string }): Promise<boolean> {
+export function closeCall(input: { callId: string }): Promise<boolean> {
+  return send('closeCall', input)
+}
+
+/** A call for teams takes the team's name; a call for players takes nothing more. */
+export function applyToCall(input: { callId: string; teamName?: string }): Promise<boolean> {
   return send('applyToCall', input)
 }
 
-/** Accepting an applicant also confirms them in the session, and closes a full call. */
+/** Accepting brings them in (session, team bench or a new team) and closes a full call. */
 export function decideApplication(input: {
   callId: string
   playerId: string
   decision: 'accepted' | 'declined'
 }): Promise<boolean> {
-  return send('decideApplication', { ...input, attendanceId: AttendanceId.parse(newId()) })
+  return send('decideApplication', {
+    ...input,
+    attendanceId: AttendanceId.parse(newId()),
+    membershipId: MembershipId.parse(newId()),
+    teamId: TeamId.parse(newId()),
+  })
+}
+
+/** Only someone who posted that they are free can be invited. */
+export function inviteToCall(input: { callId: string; playerId: string }): Promise<boolean> {
+  return send('inviteToCall', input)
+}
+
+export function answerInvitation(input: { callId: string; accept: boolean }): Promise<boolean> {
+  return send('answerInvitation', {
+    ...input,
+    attendanceId: AttendanceId.parse(newId()),
+    membershipId: MembershipId.parse(newId()),
+  })
+}
+
+/** Replaces the viewer's earlier post, if any. */
+export function postAvailability(
+  input: WithoutIds<CommandInput<'postAvailability'>, 'availabilityId'>,
+): Promise<boolean> {
+  return send('postAvailability', { ...input, availabilityId: AvailabilityId.parse(newId()) })
+}
+
+export function withdrawAvailability(input: { availabilityId: string }): Promise<boolean> {
+  return send('withdrawAvailability', input)
 }
 
 /* ------------------------------- Competitions ------------------------------ */
-
-/** Create a league (round-robin) or a cup (knockout); the API schedules the matches. */
-export async function createCompetition(input: {
-  name: string
-  format: GameFormat
-  template: 'league' | 'cup'
-  groupId?: string
-  teams: { name: string; kit: Kit }[]
-}): Promise<CompetitionId | undefined> {
-  const competitionId = CompetitionId.parse(newId())
-  const applied = await send('createCompetition', {
-    ...input,
-    competitionId,
-    teams: input.teams.map((team) => ({ ...team, teamId: TeamId.parse(newId()) })),
-  })
-  return applied ? competitionId : undefined
-}

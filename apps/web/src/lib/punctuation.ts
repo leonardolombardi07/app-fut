@@ -14,3 +14,20 @@ export const versus = 'x'
 export function scoreText(score: { home: number; away: number }): string {
   return `${score.home}-${score.away}`
 }
+
+/** A value nobody knows yet. */
+export const unknownValue = '-'
+
+/** "34'": the minute of a match. */
+export function minuteText(minute: number): string {
+  return `${minute}'`
+}
+
+/** Between visible text and the hidden or styled text that completes it. */
+export const space = ' '
+
+/** Between a hidden label and the value shown after it: "Ver como: Quadro". */
+export const colon = ': '
+
+/** Beside a place that is shared with another team: "3=". */
+export const sharedPlace = '='

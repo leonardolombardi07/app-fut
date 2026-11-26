@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
+import { unknownValue } from './punctuation'
 
 /**
  * Locale-aware formatters for the values the app shows everywhere. Dates are
@@ -16,6 +17,10 @@ export function useFormat() {
       /** "quinta-feira, 20 de nov." */
       day(instant: string): string {
         return intl.formatDate(instant, { weekday: 'long', day: 'numeric', month: 'short' })
+      },
+      /** "qui., 20 de nov.": for lists. */
+      shortDay(instant: string): string {
+        return intl.formatDate(instant, { weekday: 'short', day: 'numeric', month: 'short' })
       },
       /** "quinta": the weekday without the "-feira" suffix. */
       weekday(instant: string): string {
@@ -36,8 +41,14 @@ export function useFormat() {
       time(instant: string): string {
         return intl.formatTime(instant, { hour: '2-digit', minute: '2-digit' })
       },
-      /** A 1 to 5 rating with one decimal: "4,5". */
-      rating(value: number): string {
+      /** A 0 to 100 score: "87". An unknown one is a dash, never a zero. */
+      score(value: number | null): string {
+        return value === null
+          ? unknownValue
+          : intl.formatNumber(value, { maximumFractionDigits: 0 })
+      },
+      /** An average of scores, with one decimal: "87,7". */
+      average(value: number): string {
         return intl.formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
       },
       /** A 0 to 100 value as "85%". */

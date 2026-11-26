@@ -1,0 +1,289 @@
+import {
+  GroupId,
+  SeriesId,
+  championshipOf,
+  nextSeason,
+  type ChampionshipView,
+  type Competition,
+  type Series,
+} from '@repo/domain'
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
+import { ArrowDown, ArrowUp, ChevronRight, Trophy } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/ui/field'
+import {
+  groupEventsByMatch,
+  startSeason,
+  useCompetitions,
+  useGroups,
+  useMatchEvents,
+  useMatches,
+  useMemberships,
+  useRulingsIn,
+  useSeriesList,
+  useViewer,
+} from '@/lib/data'
+import { NotFound } from '../../-shared/not-found'
+import { Screen, Section } from '../../-shared/screen'
+
+export const Route = createFileRoute('/app/ligas/$seriesId/')({
+  params: { parse: (raw) => ({ seriesId: SeriesId.parse(raw.seriesId) }) },
+  component: SeriesScreen,
+})
+
+function SeriesScreen() {
+  const { seriesId } = Route.useParams()
+  const series = useSeriesList().find((row) => row.id === seriesId)
+  if (!series) return <NotFound />
+  return <SeriesView series={series} />
+}
+
+type Season = { season: number; divisions: { competition: Competition; view: ChampionshipView }[] }
+
+/** Every competition of a series with its championship view, season by season. */
+function useSeasons(series: Series): Season[] {
+  const competitions = useCompetitions()
+  const own = useMemo(
+    () => competitions.filter((row) => row.series?.seriesId === series.id),
+    [competitions, series.id],
+  )
+  const ids = useMemo(() => own.map((row) => row.id), [own])
+  const all = useMatches()
+  const matches = useMemo(
+    () =>
+      all.filter(
+        (match) =>
+          match.context.kind === 'competition' && ids.includes(match.context.competitionId),
+      ),
+    [all, ids],
+  )
+  const log = useMatchEvents(useMemo(() => matches.map((match) => match.id), [matches]))
+  const rulings = useRulingsIn(ids)
+  return useMemo(() => {
+    const events = groupEventsByMatch(log)
+    const seasons = new Map<number, Season['divisions']>()
+    for (const competition of own) {
+      const season = competition.series?.season ?? 1
+      const view = championshipOf(competition, matches, events, rulings)
+      seasons.set(season, [...(seasons.get(season) ?? []), { competition, view }])
+    }
+    return [...seasons]
+      .map(([season, divisions]) => ({
+        season,
+        divisions: divisions.sort(
+          (a, b) => (a.competition.series?.division ?? 0) - (b.competition.series?.division ?? 0),
+        ),
+      }))
+      .sort((a, b) => b.season - a.season)
+  }, [own, matches, log, rulings])
+}
+
+/**
+ * A league of divisions: each season's divisions with their champions, and
+ * the next season proposed from the last one's tables, promotion and
+ * relegation shown before it starts.
+ */
+function SeriesView({ series }: { series: Series }) {
+  const intl = useIntl()
+  const seasons = useSeasons(series)
+  const viewer = useViewer()
+  const groups = useGroups()
+  const memberships = useMemberships(series.groupId ?? GroupId.parse('none'))
+  const manages = memberships.some(
+    (row) => row.playerId === viewer.playerId && row.role === 'admin',
+  )
+  const latest = seasons[0]
+  const proposal = latest ? nextSeason(series, latest.divisions) : undefined
+  return (
+    <Screen
+      /* A league of one group wears it; an open league is nobody's. */
+      group={series.groupId === undefined ? null : groups.find((row) => row.id === series.groupId)}
+      title={series.name}
+      back={
+        series.groupId === undefined
+          ? { to: '/app' }
+          : { to: '/app/grupo/$groupId/campeonatos', params: { groupId: series.groupId } }
+      }
+    >
+      <p className="text-sm text-text-muted" data-testid="series-movement">
+        <FormattedMessage id="series.movement" values={{ count: series.movement }} />
+      </p>
+      {latest ? (
+        <Section title={intl.formatMessage({ id: 'series.next' })}>
+          {proposal ? (
+            <NextSeason
+              series={series}
+              season={latest.season + 1}
+              proposal={proposal}
+              latest={latest}
+              manages={manages}
+            />
+          ) : (
+            <p className="text-sm text-text-muted" data-testid="series-waiting">
+              <FormattedMessage id="series.next.waiting" />
+            </p>
+          )}
+        </Section>
+      ) : null}
+      {seasons.map(({ season, divisions }) => (
+        <Section key={season} title={intl.formatMessage({ id: 'series.season' }, { season })}>
+          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {divisions.map(({ competition, view }) => {
+              const champion = view.champion
+                ? competition.teams.find((team) => team.id === view.champion)
+                : undefined
+              return (
+                <li key={competition.id}>
+                  <Link
+                    to="/app/campeonatos/$competitionId"
+                    params={{ competitionId: competition.id }}
+                    className="flex min-h-20 items-center gap-3 rounded-2xl border border-border p-4 hover:bg-surface-muted"
+                  >
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="text-sm text-text-muted">
+                        <FormattedMessage
+                          id="series.division"
+                          values={{ division: competition.series?.division ?? 1 }}
+                        />
+                      </span>
+                      <span className="truncate font-semibold">{competition.name}</span>
+                      {champion ? (
+                        <span className="flex items-center gap-1 text-sm">
+                          <Trophy aria-hidden="true" className="size-4" />
+                          <FormattedMessage id="series.champion" values={{ team: champion.name }} />
+                        </span>
+                      ) : null}
+                    </span>
+                    <Badge tone={competition.status === 'running' ? 'positive' : 'neutral'}>
+                      <FormattedMessage id={`competitions.status.${competition.status}`} />
+                    </Badge>
+                    <ChevronRight aria-hidden="true" className="size-5 text-text-muted" />
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </Section>
+      ))}
+    </Screen>
+  )
+}
+
+function NextSeason({
+  series,
+  season,
+  proposal,
+  latest,
+  manages,
+}: {
+  series: Series
+  season: number
+  proposal: NonNullable<ReturnType<typeof nextSeason>>
+  latest: Season
+  manages: boolean
+}) {
+  const intl = useIntl()
+  const navigate = useNavigate()
+  const teamName = new Map(
+    latest.divisions.flatMap(({ competition }) =>
+      competition.teams.map((team) => [team.id, team.name] as const),
+    ),
+  )
+  const [names, setNames] = useState(() =>
+    proposal.map((row) =>
+      intl.formatMessage(
+        { id: 'series.next.defaultName' },
+        { series: series.name, division: row.division, season },
+      ),
+    ),
+  )
+  const [saving, setSaving] = useState(false)
+  return (
+    <div className="flex flex-col gap-4" data-testid="next-season">
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {proposal.map((division, index) => (
+          <div
+            key={division.division}
+            className="flex flex-col gap-2 rounded-2xl border border-border p-4"
+            data-testid={`next-division-${String(division.division)}`}
+          >
+            <h3 className="font-semibold">
+              <FormattedMessage id="series.division" values={{ division: division.division }} />
+            </h3>
+            {manages ? (
+              <TextField
+                label={intl.formatMessage(
+                  { id: 'series.next.name' },
+                  { division: division.division },
+                )}
+                value={names[index] ?? ''}
+                maxLength={60}
+                onChange={(event) => {
+                  setNames(names.map((name, at) => (at === index ? event.target.value : name)))
+                }}
+              />
+            ) : null}
+            <ol className="flex flex-col gap-1 text-sm">
+              {division.teamIds.map((teamId) => {
+                const up = division.promoted.includes(teamId)
+                const down = division.relegated.includes(teamId)
+                return (
+                  <li key={teamId} className="flex min-h-8 items-center gap-2">
+                    <span className="flex-1">{teamName.get(teamId)}</span>
+                    {up ? (
+                      <Badge tone="positive">
+                        <ArrowUp aria-hidden="true" className="size-3" />
+                        <FormattedMessage id="series.next.promoted" />
+                      </Badge>
+                    ) : null}
+                    {down ? (
+                      <Badge tone="warning">
+                        <ArrowDown aria-hidden="true" className="size-3" />
+                        <FormattedMessage id="series.next.relegated" />
+                      </Badge>
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ol>
+          </div>
+        ))}
+      </div>
+      {manages ? (
+        <>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="series.next.explain" />
+          </p>
+          <Button
+            className="self-start"
+            pending={saving}
+            disabled={names.some((name) => name.trim().length < 2)}
+            data-testid="season-start"
+            onClick={() => {
+              setSaving(true)
+              void startSeason({
+                seriesId: series.id,
+                season,
+                names: names.map((name) => name.trim()),
+              }).then((ids) => {
+                setSaving(false)
+                const [first] = ids ?? []
+                if (first) {
+                  void navigate({
+                    to: '/app/campeonatos/$competitionId',
+                    params: { competitionId: first },
+                  })
+                }
+              })
+            }}
+          >
+            <FormattedMessage id="series.next.start" values={{ season }} />
+          </Button>
+        </>
+      ) : null}
+    </div>
+  )
+}

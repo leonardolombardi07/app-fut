@@ -1,13 +1,38 @@
 import { z } from 'zod'
-import { AttendanceId, GroupId, Instant, PlayerId, SessionId, TeamId, VenueId } from './ids'
+import {
+  AttendanceId,
+  CourtId,
+  GroupId,
+  Instant,
+  PlayerId,
+  SessionId,
+  TallyId,
+  TeamId,
+  VenueId,
+} from './ids'
+import { Lineup, TeamSize } from './lineup'
 import { Centavos } from './money'
+
+/** How long a match is meant to last. `null` is no time limit. */
+export const MatchLength = z.number().int().min(1).max(180).nullable()
+export type MatchLength = z.infer<typeof MatchLength>
+
+/** What a group calls one day, e.g. "Final do ano". Most days have none. */
+export const SessionName = z.string().trim().min(1).max(60)
+export type SessionName = z.infer<typeof SessionName>
 
 /** One match day: a pool of players, many teams formed and re-formed, many matches. */
 export const Session = z.object({
   id: SessionId,
   groupId: GroupId,
+  /** Absent: the day is known by its date. */
+  name: SessionName.optional(),
   venueId: VenueId,
+  courtId: CourtId.optional(),
   startsAt: Instant,
+  /** A default for this day's teams and matches. Any one team may play with more or fewer. */
+  playersPerTeam: TeamSize,
+  matchMinutes: MatchLength,
   /** Confirmed places. Answers beyond it wait in line. */
   capacity: z.number().int().positive(),
   courtCost: Centavos,
@@ -63,15 +88,143 @@ export function placeOf(roster: Roster, playerId: PlayerId): RosterPlace {
   return { status: 'unanswered' }
 }
 
-export const Kit = z.enum(['blue', 'orange', 'green', 'yellow', 'white', 'black'])
+export const Kit = z.enum(['blue', 'orange', 'green', 'yellow', 'white', 'black', 'red', 'purple'])
 export type Kit = z.infer<typeof Kit>
 
-/** A throwaway team within a session. */
-export const SessionTeam = z.object({
+/**
+ * A colour someone picked for a team, as `#rrggbb` in lower case. The kit stays
+ * the team's key (one bib each, default names); this only changes how it looks.
+ */
+export const TeamColour = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/, 'A colour is #rrggbb')
+  .brand<'TeamColour'>()
+export type TeamColour = z.infer<typeof TeamColour>
+
+/** A team as put on a pitch: who it is and how it lines up. */
+export const TeamSheet = z.object({
   id: TeamId,
-  sessionId: SessionId,
-  name: z.string().min(1),
+  name: z.string().trim().min(1).max(24),
   kit: Kit,
-  playerIds: z.array(PlayerId),
+  /** Absent: the kit's own colour. */
+  colour: TeamColour.optional(),
+  lineup: Lineup,
 })
+export type TeamSheet = z.infer<typeof TeamSheet>
+
+/**
+ * A team within a session as it is right now: a bib and whoever wears it. It
+ * changes all evening. Matches never read it: each keeps its own lineups.
+ */
+export const BoardTeam = TeamSheet.extend({
+  /** The column's place on the board. */
+  order: z.number().int().min(0).max(99),
+  /**
+   * The order of the cards, for reading only: where someone plays is the
+   * lineup's. It never decides who is in the team, and an id of someone who
+   * left is ignored.
+   */
+  cardOrder: z.array(PlayerId).max(99),
+})
+export type BoardTeam = z.infer<typeof BoardTeam>
+
+export const SessionTeam = BoardTeam.extend({ sessionId: SessionId })
 export type SessionTeam = z.infer<typeof SessionTeam>
+
+function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
+  return a.length === b.length && a.every((value, index) => value === b[index])
+}
+
+/** Whether two versions of a team are the same: what compare-and-set compares. */
+export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean {
+  if (a === null || b === null) return a === b
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.kit === b.kit &&
+    a.colour === b.colour &&
+    a.order === b.order &&
+    sameList(a.cardOrder, b.cardOrder) &&
+    sameList(a.lineup.formation, b.lineup.formation) &&
+    sameList(a.lineup.slots, b.lineup.slots) &&
+    sameList(a.lineup.bench, b.lineup.bench)
+  )
+}
+
+/** One team's edit: what it was and what it becomes. `null` is a team that does not exist. */
+export const TeamChange = z
+  .object({ teamId: TeamId, before: BoardTeam.nullable(), after: BoardTeam.nullable() })
+  .refine(
+    ({ teamId, before, after }) =>
+      (before !== null || after !== null) &&
+      (before?.id ?? teamId) === teamId &&
+      (after?.id ?? teamId) === teamId,
+    'A change is about one team',
+  )
+export type TeamChange = z.infer<typeof TeamChange>
+
+/** The smallest set of changes between two boards: untouched teams are left out. */
+export function teamChanges(
+  before: readonly BoardTeam[],
+  after: readonly BoardTeam[],
+): TeamChange[] {
+  const ids = new Set([...before, ...after].map((team) => team.id))
+  return [...ids].flatMap((teamId) => {
+    const was = before.find((team) => team.id === teamId) ?? null
+    const becomes = after.find((team) => team.id === teamId) ?? null
+    return sameBoardTeam(was, becomes) ? [] : [{ teamId, before: was, after: becomes }]
+  })
+}
+
+/** The changes that take a board back. */
+export function reverseChanges(changes: readonly TeamChange[]): TeamChange[] {
+  return changes.map(({ teamId, before, after }) => ({ teamId, before: after, after: before }))
+}
+
+/** What the simplest record of a day says: how many goals and, maybe, whose. */
+export const TallyBody = z.object({
+  totalGoals: z.number().int().min(0).max(500),
+  scorers: z.array(z.object({ playerId: PlayerId, goals: z.number().int().min(1).max(100) })),
+})
+export type TallyBody = z.infer<typeof TallyBody>
+
+export function tallyProblem(body: TallyBody): string | undefined {
+  if (new Set(body.scorers.map((row) => row.playerId)).size !== body.scorers.length) {
+    return 'A scorer appears once'
+  }
+  const named = body.scorers.reduce((sum, row) => sum + row.goals, 0)
+  return named > body.totalGoals ? 'Scorers have more goals than the total' : undefined
+}
+
+/**
+ * The day's goals without matches. Append-only like the match log: an edit is
+ * a new tally and the latest stands. It is about the whole day, matches
+ * included, so it is never added to what the matches recorded.
+ */
+export const SessionTally = TallyBody.extend({
+  id: TallyId,
+  sessionId: SessionId,
+  at: Instant,
+  seq: z.number().int().nonnegative(),
+  recordedBy: PlayerId,
+  /** Takes back what was said before: the day has no tally. Not the same as a day of no goals. */
+  retracted: z.literal(true).optional(),
+})
+export type SessionTally = z.infer<typeof SessionTally>
+
+/** The tally that stands for each session. */
+export function currentTallies(tallies: readonly SessionTally[]): Map<SessionId, SessionTally> {
+  const current = new Map<SessionId, SessionTally>()
+  for (const tally of tallies) {
+    const best = current.get(tally.sessionId)
+    const newer =
+      !best ||
+      (tally.seq - best.seq || tally.at.localeCompare(best.at) || tally.id.localeCompare(best.id)) >
+        0
+    if (newer) current.set(tally.sessionId, tally)
+  }
+  for (const [sessionId, tally] of current) {
+    if (tally.retracted === true) current.delete(sessionId)
+  }
+  return current
+}

@@ -1,4 +1,4 @@
-import { balances, rosterOf, scoreOf } from '@repo/domain'
+import { balances, championshipOf, nextSeason, rosterOf, scoreOf } from '@repo/domain'
 import { describe, expect, it } from 'vitest'
 import { createSeed, fixedNow, personas, seedIds } from './seed'
 
@@ -54,5 +54,29 @@ describe('createSeed', () => {
     expect(totalGoals).toBeGreaterThan(20)
     const owing = [...balances(seed.ledger).values()].filter((balance) => balance > 0)
     expect(owing.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('has a series whose first season is over, ready for the next', () => {
+    const [series] = seed.series
+    if (!series) throw new Error('series')
+    const season = seed.competitions
+      .filter((row) => row.series?.seriesId === series.id)
+      .map((competition) => {
+        const games = seed.matches.filter(
+          (match) =>
+            match.context.kind === 'competition' && match.context.competitionId === competition.id,
+        )
+        const events = new Map(
+          games.map((match) => [
+            match.id,
+            seed.matchEvents.filter((event) => event.matchId === match.id),
+          ]),
+        )
+        return { competition, view: championshipOf(competition, games, events, []) }
+      })
+    expect(season.map(({ competition }) => competition.status)).toEqual(['finished', 'finished'])
+    const next = nextSeason(series, season)
+    expect(next?.[0]?.promoted).toHaveLength(1)
+    expect(next?.[1]?.relegated).toHaveLength(1)
   })
 })

@@ -1,19 +1,163 @@
-import { kitNames } from '@repo/design-tokens'
-import { Share2, Undo2 } from 'lucide-react'
+import { kitColour, kitNames, namedColour } from '@repo/design-tokens'
+import { BarChart3, List, Share2, Undo2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, StageCard } from '@/components/ui/card'
+import { Chip, chipClass } from '@/components/ui/chip'
+import { ColourPicker } from '@/components/ui/colour-picker'
+import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge } from '@/components/ui/kit-badge'
+import {
+  Menu,
+  MenuGroup,
+  MenuItem,
+  MenuLink,
+  MenuRadioGroup,
+  MenuRadioItem,
+} from '@/components/ui/menu'
 import { Meter } from '@/components/ui/meter'
+import { Popover } from '@/components/ui/popover'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
+import { SidePanel } from '@/components/ui/side-panel'
+import { Slider } from '@/components/ui/slider'
+import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
+import { TabPanel, Tabs } from '@/components/ui/tabs'
+import { TeamPaint } from '@/components/ui/team-paint'
 import { Tooltip } from '@/components/ui/tooltip'
+
+/* Colours come from the token package: the catalog holds no raw colour either. */
+const wine = namedColour('vinho') ?? kitColour('red')
+const sky = namedColour('celeste') ?? kitColour('blue')
+const navy = namedColour('azul marinho') ?? kitColour('black')
+
+function ColourPickerDemo() {
+  const [value, setValue] = useState(wine)
+  return (
+    <div className="w-80">
+      <ColourPicker
+        value={value}
+        onChange={setValue}
+        presets={[
+          { label: 'Vinho', hex: wine },
+          { label: 'Celeste', hex: sky },
+        ]}
+        readName={(name) => (name === 'vinho' ? wine : undefined)}
+        labels={{
+          area: 'Tom da cor',
+          areaValue: (s, v) => `Saturação ${String(s)}%, brilho ${String(v)}%`,
+          hue: 'Matiz',
+          hex: 'Código (hex)',
+          name: 'Ou escreva o nome de uma cor',
+          unknownName: 'Não conhecemos essa cor.',
+          presets: 'Cores comuns',
+        }}
+      />
+    </div>
+  )
+}
+
+function ViewMenuDemo() {
+  const [view, setView] = useState<'board' | 'pitch'>('board')
+  return (
+    <Menu align="start" trigger={<Button variant="secondary">Visualização</Button>}>
+      <MenuRadioGroup value={view} onValueChange={setView} heading="Ver como">
+        <MenuRadioItem value="board">Quadro</MenuRadioItem>
+        <MenuRadioItem value="pitch">Campo</MenuRadioItem>
+      </MenuRadioGroup>
+    </Menu>
+  )
+}
+
+const venues: ComboboxOption<string>[] = [
+  { value: 'aterro-1', label: 'Quadra 1', group: 'Campo do Aterro' },
+  { value: 'aterro-2', label: 'Quadra 2', group: 'Campo do Aterro' },
+  { value: 'aterro', label: 'Qualquer quadra', group: 'Campo do Aterro' },
+  { value: 'sao-januario', label: 'Quadra coberta', group: 'São Januário' },
+]
+
+const players: ComboboxOption<string>[] = [
+  'Ana Souza',
+  'Bruno Lima',
+  'Caio Mendes',
+  'Diego Rocha',
+  'Eduardo Pires',
+  'Fábio Nunes',
+  'Gabriel Costa',
+  'Henrique Alves',
+  'Igor Santos',
+  'João Pedro',
+  'Lucas Ferreira',
+  'Marcos Vinícius',
+  'Nathan Ribeiro',
+  'Otávio Dias',
+  'Paulo Henrique',
+  'Rafael Gomes',
+].map((name) => ({ value: name, label: name }))
+
+function ComboboxMenuDemo() {
+  const [value, setValue] = useState('')
+  return (
+    <ComboboxMenu
+      label="Jogador"
+      value={value}
+      options={[{ value: '', label: 'Todo mundo' }, ...players]}
+      onValueChange={setValue}
+      trigger={
+        <button type="button" className={chipClass(value !== '')}>
+          {value === '' ? 'Jogador' : value}
+        </button>
+      }
+    />
+  )
+}
+
+function ComboboxActionsDemo() {
+  const [last, setLast] = useState('nada')
+  return (
+    <div className="flex items-center gap-3">
+      <ComboboxMenu
+        label="Atalhos"
+        value={undefined}
+        options={[
+          { value: 'quadra', label: 'Aluguel da quadra' },
+          { value: 'goleiro', label: 'Goleiro de aluguel', disabled: true },
+          { value: 'bolas', label: 'Bolas e coletes' },
+        ]}
+        onValueChange={setLast}
+        trigger={<Button variant="ghost">Atalhos</Button>}
+      />
+      <span className="text-sm text-text-muted">{last}</span>
+    </div>
+  )
+}
+
+function ComboboxDemo({
+  options,
+  initial,
+  ...props
+}: {
+  options: ComboboxOption<string>[]
+  initial: string | undefined
+  label?: string
+  hint?: string
+  error?: string
+  disabled?: boolean
+  placeholder?: string
+}) {
+  const [value, setValue] = useState(initial)
+  return (
+    <div className="w-80">
+      <Combobox label="Local" {...props} options={options} value={value} onValueChange={setValue} />
+    </div>
+  )
+}
 
 export type CatalogEntry = {
   /** The component's file name in `src/components/ui`, without extension. */
@@ -51,7 +195,135 @@ function SwitchDemo({ initial, disabled }: { initial: boolean; disabled?: boolea
   )
 }
 
-function SheetDemo() {
+function StepperDemo({ initial, disabled }: { initial: number; disabled?: boolean }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <div className="w-64">
+      <Stepper
+        label="Gols do Azul"
+        decreaseLabel="Um gol a menos"
+        increaseLabel="Um gol a mais"
+        value={value}
+        onValueChange={setValue}
+        min={0}
+        max={9}
+        {...(disabled === undefined ? {} : { disabled })}
+      />
+    </div>
+  )
+}
+
+function SliderDemo({
+  initial,
+  size,
+  disabled,
+}: {
+  initial: number | null
+  size?: 'sm' | 'base'
+  disabled?: boolean
+}) {
+  const [value, setValue] = useState(initial)
+  return (
+    <div className="w-80">
+      <Slider
+        label="Ritmo"
+        value={value}
+        onValueChange={setValue}
+        {...(size === undefined ? {} : { size })}
+        {...(disabled === undefined ? {} : { disabled })}
+      />
+    </div>
+  )
+}
+
+function TabsDemo({ width = 'w-96' }: { width?: 'w-96' | 'w-60' }) {
+  const [value, setValue] = useState<'overview' | 'stats' | 'similar'>('overview')
+  return (
+    <div className={width}>
+      <Tabs
+        label="Perfil"
+        value={value}
+        onValueChange={setValue}
+        items={[
+          { value: 'overview', label: 'Visão geral', icon: <List /> },
+          { value: 'stats', label: 'Estatísticas', icon: <BarChart3 /> },
+          { value: 'similar', label: 'Parecidos' },
+        ]}
+      >
+        <TabPanel value="overview">Posição, país e idade.</TabPanel>
+        <TabPanel value="stats">Jogos, gols e assistências.</TabPanel>
+        <TabPanel value="similar">Quem joga parecido.</TabPanel>
+      </Tabs>
+    </div>
+  )
+}
+
+function SidePanelDemo({
+  initiallyOpen,
+  stacked = false,
+}: {
+  initiallyOpen: boolean
+  /** Opens on a view stacked over the first one, with the way back. */
+  stacked?: boolean
+}) {
+  const [open, setOpen] = useState(initiallyOpen)
+  const [over, setOver] = useState(stacked)
+  return (
+    <div className="flex h-96 w-full overflow-hidden rounded-xl border border-border">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-4">
+        {['Renan Albuquerque', 'Davi Nogueira', 'Otávio Prates'].map((name) => (
+          <Button
+            key={name}
+            variant="secondary"
+            onClick={() => {
+              setOpen(true)
+            }}
+          >
+            {name}
+          </Button>
+        ))}
+      </div>
+      <SidePanel
+        open={open}
+        fill="parent"
+        onClose={() => {
+          setOpen(false)
+        }}
+        kicker={over ? 'Comparar jogadores' : 'Jogador'}
+        title="Renan Albuquerque"
+        labels={{ close: 'Fechar painel', resize: 'Largura do painel' }}
+        {...(over
+          ? {
+              back: {
+                label: 'Voltar',
+                onBack: () => {
+                  setOver(false)
+                },
+              },
+            }
+          : {})}
+      >
+        {over ? (
+          <p>Renan Albuquerque contra Davi Nogueira</p>
+        ) : (
+          <>
+            <p>Atacante · 6 peladas · 100% de presença</p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOver(true)
+              }}
+            >
+              Comparar
+            </Button>
+          </>
+        )}
+      </SidePanel>
+    </div>
+  )
+}
+
+function SheetDemo({ size = 'base' }: { size?: 'base' | 'wide' }) {
   const [open, setOpen] = useState(false)
   return (
     <>
@@ -65,10 +337,14 @@ function SheetDemo() {
       </Button>
       <Sheet
         open={open}
+        size={size}
         onOpenChange={setOpen}
         title="Registrar pagamento"
         description="Pedro Henrique"
       >
+        <div className="mb-4">
+          <ComboboxDemo options={players} initial="Rafael Gomes" label="De" />
+        </div>
         <Button
           fullWidth
           onClick={() => {
@@ -91,6 +367,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'small', render: () => <Avatar initials="LL" size="sm" /> },
       { name: 'base', render: () => <Avatar initials="PH" /> },
       { name: 'large', render: () => <Avatar initials="JB" size="lg" /> },
+      { name: 'square', render: () => <Avatar initials="AG" shape="square" /> },
     ],
   },
   {
@@ -142,6 +419,92 @@ export const catalog: CatalogEntry[] = [
     ],
   },
   {
+    id: 'chip',
+    title: 'Chip',
+    states: [
+      { name: 'active', render: () => <Chip active>Times</Chip> },
+      { name: 'inactive', render: () => <Chip active={false}>Partidas</Chip> },
+      {
+        name: 'disabled',
+        render: () => (
+          <Chip active={false} disabled>
+            Jogadores
+          </Chip>
+        ),
+      },
+      {
+        name: 'wrapping',
+        render: () => (
+          <div className="flex w-64 flex-wrap gap-1.5">
+            <Chip active>Visão geral</Chip>
+            <Chip active={false}>Partidas</Chip>
+            <Chip active={false}>Times</Chip>
+          </div>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'combobox',
+    title: 'Combobox',
+    states: [
+      {
+        name: 'default',
+        render: () => <ComboboxDemo options={players} initial="Caio Mendes" label="Jogador" />,
+      },
+      {
+        name: 'placeholder and hint',
+        render: () => (
+          <ComboboxDemo
+            options={players}
+            initial={undefined}
+            label="Jogador"
+            placeholder="Escolha um jogador"
+            hint="Digite para buscar."
+          />
+        ),
+      },
+      { name: 'grouped', render: () => <ComboboxDemo options={venues} initial="aterro-2" /> },
+      {
+        name: 'none option',
+        render: () => (
+          <ComboboxDemo
+            options={[{ value: '', label: 'Sem árbitro' }, ...players]}
+            initial=""
+            label="Árbitro"
+          />
+        ),
+      },
+      {
+        name: 'with error',
+        render: () => (
+          <ComboboxDemo
+            options={players}
+            initial="Ana Souza"
+            label="Para"
+            error="Escolha outra pessoa."
+          />
+        ),
+      },
+      {
+        name: 'disabled',
+        render: () => <ComboboxDemo options={venues} initial="aterro" disabled />,
+      },
+      {
+        name: 'disabled option',
+        render: () => (
+          <ComboboxDemo
+            options={players.map((option, index) => ({ ...option, disabled: index % 3 === 0 }))}
+            initial="Bruno Lima"
+            label="Jogador"
+          />
+        ),
+      },
+      { name: 'menu from a filter chip', render: () => <ComboboxMenuDemo /> },
+      { name: 'menu of actions', render: () => <ComboboxActionsDemo /> },
+    ],
+  },
+  {
     id: 'empty-state',
     title: 'Empty state',
     states: [
@@ -149,9 +512,9 @@ export const catalog: CatalogEntry[] = [
         name: 'with action',
         render: () => (
           <EmptyState
-            title="Nenhum jogo marcado"
+            title="Nenhuma pelada marcada"
             description="Marque o próximo e mande o link no grupo."
-            action={<Button>Marcar jogo</Button>}
+            action={<Button>Marcar pelada</Button>}
           />
         ),
       },
@@ -221,6 +584,79 @@ export const catalog: CatalogEntry[] = [
     })),
   },
   {
+    id: 'menu',
+    title: 'Menu',
+    states: [
+      {
+        name: 'trigger, with items, a group, a link, disabled and danger',
+        render: () => (
+          <Menu trigger={<Button variant="secondary">Opções</Button>}>
+            <MenuItem onSelect={() => undefined}>Comparar</MenuItem>
+            <MenuLink link={<a href="/catalog" />}>Ver perfil</MenuLink>
+            <MenuGroup heading="Mover para">
+              <MenuItem onSelect={() => undefined}>Azul</MenuItem>
+              <MenuItem disabled onSelect={() => undefined}>
+                Laranja
+              </MenuItem>
+            </MenuGroup>
+            <MenuItem tone="danger" onSelect={() => undefined}>
+              Remover
+            </MenuItem>
+          </Menu>
+        ),
+      },
+      {
+        name: 'a choice of one',
+        render: () => <ViewMenuDemo />,
+      },
+    ],
+  },
+  {
+    id: 'colour-picker',
+    title: 'Colour picker',
+    states: [{ name: 'a picked colour', render: () => <ColourPickerDemo /> }],
+  },
+  {
+    id: 'tabs',
+    title: 'Tabs',
+    states: [
+      { name: 'first active', render: () => <TabsDemo /> },
+      { name: 'narrow, scrolls', render: () => <TabsDemo width="w-60" /> },
+    ],
+  },
+  {
+    id: 'team-paint',
+    title: 'Team paint',
+    states: [
+      {
+        name: 'a kit, and the same kit with a picked colour',
+        render: () => (
+          <div className="flex gap-2">
+            <KitBadge kit="blue" name="Azul" />
+            <TeamPaint colour={wine}>
+              <KitBadge kit="blue" name="Vinho" />
+            </TeamPaint>
+            <KitBadge kit="yellow" colour={navy} name="Marinho" />
+          </div>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'popover',
+    title: 'Popover',
+    states: [
+      {
+        name: 'closed trigger',
+        render: () => (
+          <Popover title="Nível por grupo" trigger={<Button variant="secondary">Detalhes</Button>}>
+            <p className="text-sm">Ataque 70, defesa 64.</p>
+          </Popover>
+        ),
+      },
+    ],
+  },
+  {
     id: 'meter',
     title: 'Meter',
     states: [
@@ -258,7 +694,39 @@ export const catalog: CatalogEntry[] = [
   {
     id: 'sheet',
     title: 'Sheet',
-    states: [{ name: 'closed, with trigger', render: () => <SheetDemo /> }],
+    states: [
+      { name: 'closed, with trigger', render: () => <SheetDemo /> },
+      { name: 'closed, wide', render: () => <SheetDemo size="wide" /> },
+    ],
+  },
+  {
+    id: 'side-panel',
+    title: 'SidePanel',
+    states: [
+      { name: 'closed', render: () => <SidePanelDemo initiallyOpen={false} /> },
+      { name: 'open beside a list', render: () => <SidePanelDemo initiallyOpen /> },
+      { name: 'stacked, with back', render: () => <SidePanelDemo initiallyOpen stacked /> },
+    ],
+  },
+  {
+    id: 'slider',
+    title: 'Slider',
+    states: [
+      { name: 'set', render: () => <SliderDemo initial={87} /> },
+      { name: 'unset', render: () => <SliderDemo initial={null} /> },
+      { name: 'small', render: () => <SliderDemo initial={92} size="sm" /> },
+      { name: 'disabled', render: () => <SliderDemo initial={70} disabled /> },
+    ],
+  },
+  {
+    id: 'stepper',
+    title: 'Stepper',
+    states: [
+      { name: 'in range', render: () => <StepperDemo initial={3} /> },
+      { name: 'at minimum', render: () => <StepperDemo initial={0} /> },
+      { name: 'at maximum', render: () => <StepperDemo initial={9} /> },
+      { name: 'disabled', render: () => <StepperDemo initial={3} disabled /> },
+    ],
   },
   {
     id: 'switch',
@@ -278,6 +746,29 @@ export const catalog: CatalogEntry[] = [
         render: () => (
           <Tooltip label="Desfaz o último lance">
             <Button variant="secondary">Desfazer</Button>
+          </Tooltip>
+        ),
+      },
+      {
+        name: 'beside a rail icon',
+        render: () => (
+          <Tooltip label="Recolher menu lateral" side="right">
+            <Button variant="ghost">Menu</Button>
+          </Tooltip>
+        ),
+      },
+      {
+        name: 'as a card',
+        render: () => (
+          <Tooltip
+            card={
+              <div className="flex flex-col gap-1">
+                <p className="font-semibold">Meia</p>
+                <p className="text-xs text-text-muted">Também joga de zagueiro e atacante</p>
+              </div>
+            }
+          >
+            <Button variant="secondary">MEI +2</Button>
           </Tooltip>
         ),
       },

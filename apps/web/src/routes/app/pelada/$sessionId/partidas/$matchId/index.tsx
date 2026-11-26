@@ -1,0 +1,207 @@
+import {
+  MatchId,
+  creditedGoals,
+  scoreOf,
+  sideStart,
+  type Match,
+  type MatchEvent,
+  type Session,
+  type TeamId,
+} from '@repo/domain'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { IconButton } from '@/components/ui/icon-button'
+import { KitBadge } from '@/components/ui/kit-badge'
+import { Segmented } from '@/components/ui/segmented'
+import { discardMatch, useGroup, useSession } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { useFormat } from '@/lib/format'
+import { minuteText, scoreText, space } from '@/lib/punctuation'
+import { NotFound } from '../../../../-shared/not-found'
+import { Screen } from '../../../../-shared/screen'
+import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { useSessionAccess } from '../../-shared/use-session-access'
+import { useSessionDay } from '../../-shared/use-session-day'
+import { Lineups } from './-index/lineups'
+import { MatchNumbers } from './-index/match-numbers'
+import { Timeline } from './-index/timeline'
+
+export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({
+  params: { parse: (raw) => ({ matchId: MatchId.parse(raw.matchId) }) },
+  component: MatchScreen,
+})
+
+const views = ['timeline', 'lineups', 'numbers'] as const
+type View = (typeof views)[number]
+
+function MatchScreen() {
+  const { sessionId, matchId } = Route.useParams()
+  const session = useSession(sessionId)
+  if (!session) return <NotFound />
+  return <GuardedMatch session={session} matchId={matchId} />
+}
+
+function GuardedMatch({ session, matchId }: { session: Session; matchId: Match['id'] }) {
+  const access = useSessionAccess(session)
+  return access === 'visitor' ? (
+    <NotFound />
+  ) : (
+    <MatchDetail session={session} matchId={matchId} member={access === 'member'} />
+  )
+}
+
+/** Who scored for one side, each with the minutes that are known. */
+function Scorers({
+  teamId,
+  events,
+  squad,
+  align = 'start',
+}: {
+  teamId: TeamId
+  events: readonly MatchEvent[]
+  squad: Squad
+  align?: 'start' | 'end'
+}) {
+  const intl = useIntl()
+  const byPlayer = new Map<string, { name: string; minutes: string[]; goals: number }>()
+  for (const goal of creditedGoals(events)) {
+    if (goal.teamId !== teamId || goal.scorerId === undefined) continue
+    const row = byPlayer.get(goal.scorerId) ?? {
+      name: nameOf(squad, goal.scorerId),
+      minutes: [],
+      goals: 0,
+    }
+    row.goals += 1
+    if (goal.minute !== undefined) row.minutes.push(minuteText(goal.minute))
+    byPlayer.set(goal.scorerId, row)
+  }
+  return (
+    <ul className={cn('min-w-0 flex-1 text-sm', align === 'end' && 'text-right')}>
+      {[...byPlayer].map(([id, row]) => (
+        <li key={id} className="break-words">
+          {row.name}
+          {space}
+          <span className="text-text-muted">
+            {row.minutes.length === row.goals
+              ? intl.formatList(row.minutes, { type: 'unit' })
+              : row.goals > 1
+                ? intl.formatMessage({ id: 'common.goals' }, { count: row.goals })
+                : null}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function MatchDetail({
+  session,
+  matchId,
+  member,
+}: {
+  session: Session
+  matchId: Match['id']
+  member: boolean
+}) {
+  const intl = useIntl()
+  const group = useGroup(session.groupId)
+  const format = useFormat()
+  const navigate = useNavigate()
+  const day = useSessionDay(session)
+  const [view, setView] = useState<View>('timeline')
+
+  const index = day.play.matches.findIndex((row) => row.id === matchId)
+  const match = day.play.matches[index]
+  if (!match) return <NotFound />
+  const events = day.play.eventsByMatch.get(match.id) ?? []
+  const home = sideStart(match, events, 'home')
+  const away = sideStart(match, events, 'away')
+  if (!home || !away) return <NotFound />
+  const editable = day.can('board.operate')
+
+  return (
+    <Screen
+      group={group}
+      title={intl.formatMessage({ id: 'match.title' }, { number: index + 1 })}
+      kicker={
+        match.startedAt === undefined
+          ? format.date(session.startsAt)
+          : intl.formatMessage(
+              { id: 'session.when' },
+              { day: format.date(match.startedAt), time: format.time(match.startedAt) },
+            )
+      }
+      back={{ to: '/app/pelada/$sessionId/partidas', params: { sessionId: session.id } }}
+      {...(editable
+        ? {
+            actions: (
+              <IconButton
+                label={intl.formatMessage({ id: 'match.discard' })}
+                data-testid="match-discard"
+                onClick={() => {
+                  /* No question first: it is undone from the notice, or any time after. */
+                  void discardMatch({ matchId: match.id }).then((discarded) => {
+                    if (!discarded) return
+                    void navigate({
+                      to: '/app/pelada/$sessionId/partidas',
+                      params: { sessionId: session.id },
+                    })
+                  })
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+              </IconButton>
+            ),
+          }
+        : {})}
+    >
+      <section
+        aria-label={intl.formatMessage({ id: 'match.score' })}
+        className="flex flex-col gap-3 rounded-2xl border border-border p-4"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
+            <KitBadge kit={home.kit} colour={home.colour} name={home.name} size="lg" />
+            <span className="w-full truncate text-center font-semibold">{home.name}</span>
+          </span>
+          <span className="font-display text-6xl leading-none" data-testid="match-score">
+            {scoreText(scoreOf(match, events))}
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col items-center gap-1">
+            <KitBadge kit={away.kit} colour={away.colour} name={away.name} size="lg" />
+            <span className="w-full truncate text-center font-semibold">{away.name}</span>
+          </span>
+        </div>
+        <div className="flex justify-between gap-4">
+          <Scorers teamId={home.id} events={events} squad={day.squad} />
+          <Scorers teamId={away.id} events={events} squad={day.squad} align="end" />
+        </div>
+        {match.status === 'live' ? (
+          <p className="text-center text-sm font-semibold text-positive">
+            <FormattedMessage id="matches.live" />
+          </p>
+        ) : null}
+      </section>
+
+      <Segmented
+        label={intl.formatMessage({ id: 'match.view' })}
+        value={view}
+        onValueChange={setView}
+        options={views.map((value) => ({
+          value,
+          label: intl.formatMessage({ id: `match.view.${value}` }),
+        }))}
+      />
+
+      {view === 'timeline' ? (
+        <Timeline match={match} events={events} day={day} editable={editable} />
+      ) : null}
+      {view === 'lineups' ? (
+        <Lineups match={match} events={events} day={day} editable={editable} member={member} />
+      ) : null}
+      {view === 'numbers' ? <MatchNumbers match={match} events={events} /> : null}
+    </Screen>
+  )
+}

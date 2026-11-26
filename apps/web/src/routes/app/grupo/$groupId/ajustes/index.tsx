@@ -17,6 +17,9 @@ import {
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Screen, Section } from '../../../-shared/screen'
+import { Identity } from './-index/identity'
+import { LedgerSettings } from './-index/ledger-settings'
+import { SessionDefaults } from './-index/session-defaults'
 import { OverridesLog } from './-index/overrides-log'
 
 export const Route = createFileRoute('/app/grupo/$groupId/ajustes/')({
@@ -93,15 +96,20 @@ function SettingsScreen() {
 
   return (
     <Screen
-      kicker={group.name}
+      group={group}
       title={intl.formatMessage({ id: 'settings.title' })}
       back={{ to: '/app/mais' }}
+      className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10"
     >
       {editable ? null : (
-        <p className="rounded-xl border border-border bg-surface-muted p-3 text-sm">
+        <p className="rounded-xl border border-border bg-surface-muted p-3 text-sm lg:col-span-2">
           <FormattedMessage id="settings.onlyAdmin" />
         </p>
       )}
+
+      <Section title={intl.formatMessage({ id: 'settings.identity.title' })}>
+        <Identity group={group} editable={can('group.edit')} />
+      </Section>
 
       <Section title={intl.formatMessage({ id: 'settings.entry.title' })}>
         <p className="text-sm text-text-muted">
@@ -133,6 +141,10 @@ function SettingsScreen() {
         </p>
       </Section>
 
+      <Section title={intl.formatMessage({ id: 'settings.session.title' })}>
+        <SessionDefaults group={group} editable={can('session.manage')} />
+      </Section>
+
       <Section title={intl.formatMessage({ id: 'settings.fees.title' })}>
         <Card className="flex flex-col gap-2">
           <p className="text-sm text-text-muted">
@@ -153,6 +165,10 @@ function SettingsScreen() {
             <span className="font-semibold">{format.money(group.dropInFee)}</span>
           </p>
         </Card>
+      </Section>
+
+      <Section title={intl.formatMessage({ id: 'ledger.settings.title' })}>
+        <LedgerSettings group={group} editable={can('ledger.edit')} />
       </Section>
 
       <Section title={intl.formatMessage({ id: 'settings.invites.title' })}>

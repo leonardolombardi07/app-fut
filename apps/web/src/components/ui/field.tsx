@@ -1,7 +1,7 @@
 import { type ComponentProps, useId } from 'react'
 import { cn } from '@/lib/cn'
 
-type FieldChrome = {
+export type FieldChrome = {
   label: string
   /** Help shown under the field while there is no error. */
   hint?: string
@@ -9,20 +9,22 @@ type FieldChrome = {
   error?: string
 }
 
-const control =
+export const control =
   'w-full rounded-xl border border-border bg-surface px-4 text-base text-text placeholder:text-text-muted aria-invalid:border-danger'
 
-function Chrome({
+/** Label above, hint or error below. `labelId` lets a control that is not labelable by `for` point at it. */
+export function Chrome({
   id,
   label,
   hint,
   error,
+  labelId,
   children,
-}: FieldChrome & { id: string; children: React.ReactNode }) {
+}: FieldChrome & { id: string; labelId?: string; children: React.ReactNode }) {
   const message = error ?? hint
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-sm font-semibold">
+      <label id={labelId} htmlFor={id} className="text-sm font-semibold">
         {label}
       </label>
       {children}

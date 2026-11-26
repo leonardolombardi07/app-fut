@@ -1,0 +1,212 @@
+import { type VenueId } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import {
+  ArrowDownUp,
+  CalendarDays,
+  ChevronDown,
+  Gauge,
+  Goal,
+  MapPin,
+  Search,
+  Users,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
+import { useId } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Chip, chipClass } from '@/components/ui/chip'
+import { ComboboxMenu } from '@/components/ui/combobox'
+import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/cn'
+import { colon } from '@/lib/punctuation'
+import { type Filters, type Show, type Sort } from './filters'
+
+const sorts: readonly { value: Sort; label: MessageKey; icon: LucideIcon }[] = [
+  { value: 'date', label: 'sessions.sort.date', icon: CalendarDays },
+  { value: 'level', label: 'sessions.sort.level', icon: Gauge },
+  { value: 'goals', label: 'sessions.sort.goals', icon: Goal },
+  { value: 'players', label: 'sessions.sort.players', icon: Users },
+]
+
+const shows: readonly { value: Show; label: MessageKey }[] = [
+  { value: 'all', label: 'sessions.show.all' },
+  { value: 'upcoming', label: 'sessions.upcoming' },
+  { value: 'open', label: 'sessions.open' },
+  { value: 'past', label: 'sessions.past' },
+]
+
+const anyVenue = 'any'
+
+/**
+ * Search, filters and order for the list of days. On a phone the search
+ * takes the width and the filters are a row of chips that scrolls sideways,
+ * as phone apps do; from tablet width up everything sits in one toolbar.
+ */
+export function Toolbar({
+  filters,
+  onChange,
+  venues,
+  count,
+}: {
+  filters: Filters
+  onChange: (next: Partial<Filters>) => void
+  /** The places this group has played at. A choice only when there is more than one. */
+  venues: readonly { id: VenueId; name: string }[]
+  /** How many days match, said as it changes. */
+  count: number
+}) {
+  const intl = useIntl()
+  const searchId = useId()
+  const sort = sorts.find((option) => option.value === filters.sort) ?? sorts[0]
+  const venue = venues.find((option) => option.id === filters.venue)
+  const clearLabel = intl.formatMessage({ id: 'sessions.search.clear' })
+
+  return (
+    <div
+      className="grid grid-cols-1 gap-3 md:flex md:flex-wrap md:items-center"
+      data-testid="sessions-toolbar"
+    >
+      <div className="relative md:w-72 lg:w-80">
+        <label htmlFor={searchId} className="sr-only">
+          {intl.formatMessage({ id: 'sessions.search' })}
+        </label>
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-text-muted"
+        />
+        <input
+          id={searchId}
+          /* Not type="search": its own clear button is too small to tap. */
+          type="text"
+          role="searchbox"
+          enterKeyHint="search"
+          autoComplete="off"
+          value={filters.query}
+          placeholder={intl.formatMessage({ id: 'sessions.search.placeholder' })}
+          data-testid="sessions-search"
+          className="min-h-12 w-full rounded-full border border-border bg-surface pr-12 pl-10 text-base text-text placeholder:text-text-muted md:min-h-10 md:text-sm"
+          onChange={(event) => {
+            onChange({ query: event.target.value })
+          }}
+        />
+        {filters.query === '' ? null : (
+          <Tooltip label={clearLabel}>
+            <button
+              type="button"
+              aria-label={clearLabel}
+              data-testid="sessions-search-clear"
+              className="absolute top-1/2 right-1 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full text-text-muted hover:bg-surface-muted md:size-8"
+              onClick={() => {
+                onChange({ query: '' })
+              }}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </button>
+          </Tooltip>
+        )}
+      </div>
+
+      <div
+        role="group"
+        aria-label={intl.formatMessage({ id: 'sessions.filters' })}
+        className="scroll-thin -mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:p-0"
+      >
+        {sort ? (
+          <ComboboxMenu
+            label={intl.formatMessage({ id: 'sessions.sort' })}
+            testId="sessions-sort"
+            value={filters.sort}
+            options={sorts.map((option) => ({
+              value: option.value,
+              label: intl.formatMessage({ id: option.label }),
+              icon: <option.icon className="size-4" />,
+            }))}
+            onValueChange={(value) => {
+              onChange({ sort: value })
+            }}
+            trigger={
+              <button
+                type="button"
+                className={cn(chipClass(false), 'shrink-0')}
+                data-testid="sessions-sort"
+              >
+                <ArrowDownUp aria-hidden="true" className="size-4" />
+                <span className="sr-only">
+                  {intl.formatMessage({ id: 'sessions.sort' })}
+                  {colon}
+                </span>
+                <FormattedMessage id={sort.label} />
+                <ChevronDown aria-hidden="true" className="size-4" />
+              </button>
+            }
+          />
+        ) : null}
+
+        <span aria-hidden="true" className="my-2 w-px shrink-0 bg-border" />
+
+        {shows.map((option) => (
+          <Chip
+            key={option.value}
+            active={filters.show === option.value}
+            className="shrink-0"
+            data-testid={`sessions-show-${option.value}`}
+            onClick={() => {
+              onChange({ show: option.value })
+            }}
+          >
+            <FormattedMessage id={option.label} />
+          </Chip>
+        ))}
+
+        <Chip
+          active={filters.mine}
+          className="shrink-0"
+          data-testid="sessions-mine"
+          onClick={() => {
+            onChange({ mine: !filters.mine })
+          }}
+        >
+          <FormattedMessage id="sessions.mine" />
+        </Chip>
+
+        {venues.length > 1 ? (
+          <ComboboxMenu
+            label={intl.formatMessage({ id: 'sessions.venue' })}
+            testId="sessions-venue"
+            value={filters.venue ?? anyVenue}
+            options={[
+              { value: anyVenue, label: intl.formatMessage({ id: 'sessions.venue.any' }) },
+              ...venues.map((option) => ({ value: option.id, label: option.name })),
+            ]}
+            onValueChange={(value) => {
+              onChange({ venue: venues.find((option) => option.id === value)?.id })
+            }}
+            trigger={
+              <button
+                type="button"
+                className={cn(chipClass(venue !== undefined), 'shrink-0')}
+                data-testid="sessions-venue"
+              >
+                <MapPin aria-hidden="true" className="size-4" />
+                <span className="sr-only">
+                  {intl.formatMessage({ id: 'sessions.venue' })}
+                  {colon}
+                </span>
+                {venue ? venue.name : <FormattedMessage id="sessions.venue.any" />}
+                <ChevronDown aria-hidden="true" className="size-4" />
+              </button>
+            }
+          />
+        ) : null}
+      </div>
+
+      <p
+        className="text-sm text-text-muted md:ml-auto"
+        aria-live="polite"
+        data-testid="sessions-count"
+      >
+        <FormattedMessage id="sessions.count" values={{ count }} />
+      </p>
+    </div>
+  )
+}

@@ -1,8 +1,19 @@
 import { type MatchId, type PlayerId, type SessionId, type TeamId } from './ids'
-import { type Match, type MatchEvent, outcomeOf, scoreOf, tallyPlayers } from './match'
+import {
+  creditedGoals,
+  outcomeOf,
+  participantsOf,
+  scoreOf,
+  tallyPlayers,
+  type Match,
+  type MatchEvent,
+  type MatchSide,
+} from './match'
 import { type Player } from './player'
-import { type Attendance } from './session'
+import { type Attendance, type SessionTally } from './session'
 import { reliabilityOf, type TrustProfile } from './trust'
+import { type ScorerRow, type Tiebreaker } from './competition'
+import { tableOf, type TableRow } from './championship'
 
 /** What one player did across a set of matches. */
 export type PlayerRecord = {
@@ -13,23 +24,42 @@ export type PlayerRecord = {
   lost: number
   goals: number
   assists: number
-  /** Distinct sessions with at least one match played. */
+  /** Distinct sessions with a match played or a goal in the day's tally. */
   sessions: number
+  /** Which sessions those are: what a calendar of the player's days reads. */
+  sessionIds: ReadonlySet<SessionId>
 }
 
 function emptyRecord(playerId: PlayerId): PlayerRecord {
-  return { playerId, games: 0, won: 0, drawn: 0, lost: 0, goals: 0, assists: 0, sessions: 0 }
+  return {
+    playerId,
+    games: 0,
+    won: 0,
+    drawn: 0,
+    lost: 0,
+    goals: 0,
+    assists: 0,
+    sessions: 0,
+    sessionIds: new Set(),
+  }
 }
 
 /**
- * Results and stats per player from finished matches. `lineups` says who played
- * for each team; events without a scorer still count for the result.
+ * Results and stats per player from finished matches and from the tallies of
+ * days logged without them. A tally counts only what the matches of that day
+ * do not already show. Events without a scorer still count for the result.
  */
 export function computeRecords(
   matches: readonly Match[],
-  lineups: ReadonlyMap<TeamId, readonly PlayerId[]>,
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+  options: {
+    /** The tally that stands for each session. */
+    tallies?: ReadonlyMap<SessionId, SessionTally>
+    /** Who is in each competition team; session matches carry their own lineups. */
+    rosters?: ReadonlyMap<TeamId, readonly PlayerId[]>
+  } = {},
 ): Map<PlayerId, PlayerRecord> {
+  const goalsInSession = new Map<SessionId, Map<PlayerId, number>>()
   const records = new Map<PlayerId, PlayerRecord>()
   const sessionsOf = new Map<PlayerId, Set<SessionId>>()
   function recordOf(playerId: PlayerId): PlayerRecord {
@@ -45,12 +75,13 @@ export function computeRecords(
     if (match.status !== 'finished') continue
     const events = eventsByMatch.get(match.id) ?? []
     const outcome = outcomeOf(scoreOf(match, events))
-    const sides = [
-      { teamId: match.homeTeamId, won: outcome === 'home' },
-      { teamId: match.awayTeamId, won: outcome === 'away' },
+    const played = participantsOf(match, events, options.rosters)
+    const results = [
+      { players: played.home, won: outcome === 'home' },
+      { players: played.away, won: outcome === 'away' },
     ]
-    for (const side of sides) {
-      for (const playerId of lineups.get(side.teamId) ?? []) {
+    for (const side of results) {
+      for (const playerId of new Set(side.players)) {
         const record = recordOf(playerId)
         record.games += 1
         if (outcome === 'draw') record.drawn += 1
@@ -70,10 +101,327 @@ export function computeRecords(
       const record = recordOf(playerId)
       record.goals += tally.goals
       record.assists += tally.assists
+      if (match.context.kind === 'session' && tally.goals > 0) {
+        let scored = goalsInSession.get(match.context.sessionId)
+        if (!scored) {
+          scored = new Map()
+          goalsInSession.set(match.context.sessionId, scored)
+        }
+        scored.set(playerId, (scored.get(playerId) ?? 0) + tally.goals)
+      }
     }
   }
-  for (const [playerId, sessions] of sessionsOf) recordOf(playerId).sessions = sessions.size
+  for (const [sessionId, tally] of options.tallies ?? []) {
+    for (const { playerId, goals } of tally.scorers) {
+      recordOf(playerId).goals += Math.max(
+        0,
+        goals - (goalsInSession.get(sessionId)?.get(playerId) ?? 0),
+      )
+      let seen = sessionsOf.get(playerId)
+      if (!seen) {
+        seen = new Set()
+        sessionsOf.set(playerId, seen)
+      }
+      seen.add(sessionId)
+    }
+  }
+  for (const [playerId, sessions] of sessionsOf) {
+    const record = recordOf(playerId)
+    record.sessions = sessions.size
+    record.sessionIds = sessions
+  }
   return records
+}
+
+/**
+ * Days whose matches say who played: every finished match of the day has a
+ * lineup on both sides. On any other day only the scorers are known, so not
+ * appearing is no evidence of not playing.
+ */
+export function sessionsWithLineups(
+  matches: readonly Match[],
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+): Set<SessionId> {
+  const complete = new Map<SessionId, boolean>()
+  for (const match of matches) {
+    if (match.status !== 'finished' || match.context.kind !== 'session') continue
+    const played = participantsOf(match, eventsByMatch.get(match.id) ?? [])
+    const known = played.home.length > 0 && played.away.length > 0
+    const { sessionId } = match.context
+    complete.set(sessionId, (complete.get(sessionId) ?? true) && known)
+  }
+  return new Set([...complete].flatMap(([sessionId, known]) => (known ? [sessionId] : [])))
+}
+
+/*
+ * How much a day was logged. It is never a mode anyone picks: it is read off
+ * the data, and any day can move up later.
+ */
+export type DayDetail = 'none' | 'total' | 'scorers' | 'matches' | 'full'
+
+export type DaySummary = {
+  matches: number
+  goals: number
+  /** What the matches alone say: a tally cannot go below it. */
+  goalsInMatches: number
+  scorersInMatches: ReadonlyMap<PlayerId, number>
+  scorers: ScorerRow[]
+  detail: DayDetail
+}
+
+/** One session day, from whatever was recorded about it. */
+export function summarizeDay(
+  matches: readonly Match[],
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+  tally: SessionTally | undefined,
+): DaySummary {
+  const counted = matches.filter((match) => match.status === 'live' || match.status === 'finished')
+  const events = counted.flatMap((match) => eventsByMatch.get(match.id) ?? [])
+  const goals = creditedGoals(events)
+  const inMatches = new Map<PlayerId, number>()
+  const rows = new Map<PlayerId, ScorerRow>()
+  for (const [playerId, stats] of tallyPlayers(events)) {
+    if (stats.goals > 0) inMatches.set(playerId, stats.goals)
+    rows.set(playerId, { playerId, goals: stats.goals, assists: stats.assists })
+  }
+  for (const { playerId, goals: told } of tally?.scorers ?? []) {
+    const row = rows.get(playerId)
+    rows.set(playerId, {
+      playerId,
+      goals: Math.max(told, row?.goals ?? 0),
+      assists: row?.assists ?? 0,
+    })
+  }
+  const scorers = [...rows.values()]
+    .filter((row) => row.goals > 0)
+    .sort(
+      (a, b) => b.goals - a.goals || b.assists - a.assists || a.playerId.localeCompare(b.playerId),
+    )
+  const named = scorers.reduce((sum, row) => sum + row.goals, 0)
+  const full = counted.every((match) => {
+    const log = eventsByMatch.get(match.id) ?? []
+    const played = participantsOf(match, log)
+    return (
+      played.home.length > 0 &&
+      played.away.length > 0 &&
+      creditedGoals(log).every((goal) => goal.scorerId !== undefined && goal.minute !== undefined)
+    )
+  })
+  return {
+    matches: counted.length,
+    goals: Math.max(goals.length, tally?.totalGoals ?? 0, named),
+    goalsInMatches: goals.length,
+    scorersInMatches: inMatches,
+    scorers,
+    detail:
+      counted.length > 0
+        ? full && (tally?.totalGoals ?? 0) <= goals.length
+          ? 'full'
+          : 'matches'
+        : !tally
+          ? 'none'
+          : named > 0
+            ? 'scorers'
+            : 'total',
+  }
+}
+
+/** What one player did on one day. */
+export type DayPlayerRow = {
+  playerId: PlayerId
+  /** The larger of the tally and the matches, never their sum. */
+  goals: number
+  assists: number
+  yellow: number
+  red: number
+  /** Finished matches only, and only meaningful when `DayLeaders.lineupsKnown`. */
+  games: number
+  won: number
+}
+
+/**
+ * The day per player, for a card that ranks it by any stat. Kept apart from
+ * `summarizeDay` because lists of sessions summarize every row and do not need it.
+ */
+export type DayLeaders = {
+  rows: readonly DayPlayerRow[]
+  assists: number
+  cards: number
+  /*
+   * Every finished match has both lineups, so games and wins are true. With one
+   * score-only match a ranking by wins would be wrong, not merely incomplete.
+   */
+  lineupsKnown: boolean
+}
+
+/** A stat the day can be ranked by. */
+export type DayStat = 'goals' | 'assists' | 'wins' | 'cards'
+
+/** One session day per player, from whatever was recorded about it. */
+export function dayLeaders(
+  matches: readonly Match[],
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+  tally: SessionTally | undefined,
+): DayLeaders {
+  const rows = new Map<PlayerId, DayPlayerRow>()
+  function rowOf(playerId: PlayerId): DayPlayerRow {
+    let row = rows.get(playerId)
+    if (!row) {
+      row = { playerId, goals: 0, assists: 0, yellow: 0, red: 0, games: 0, won: 0 }
+      rows.set(playerId, row)
+    }
+    return row
+  }
+  const counted = matches.filter((match) => match.status === 'live' || match.status === 'finished')
+  for (const [playerId, stats] of tallyPlayers(
+    counted.flatMap((match) => eventsByMatch.get(match.id) ?? []),
+  )) {
+    const row = rowOf(playerId)
+    row.goals = stats.goals
+    row.assists = stats.assists
+    row.yellow = stats.yellow
+    row.red = stats.red
+  }
+  for (const { playerId, goals } of tally?.scorers ?? []) {
+    const row = rowOf(playerId)
+    row.goals = Math.max(row.goals, goals)
+  }
+  /* A live score is not a result yet: games and wins read finished matches only. */
+  const finished = counted.filter((match) => match.status === 'finished')
+  let lineupsKnown = finished.length > 0
+  for (const match of finished) {
+    const events = eventsByMatch.get(match.id) ?? []
+    const played = participantsOf(match, events)
+    if (played.home.length === 0 || played.away.length === 0) lineupsKnown = false
+    const outcome = outcomeOf(scoreOf(match, events))
+    for (const [side, players] of [
+      ['home', played.home],
+      ['away', played.away],
+    ] as const) {
+      for (const playerId of new Set(players)) {
+        const row = rowOf(playerId)
+        row.games += 1
+        if (outcome === side) row.won += 1
+      }
+    }
+  }
+  const all = [...rows.values()]
+  return {
+    rows: all,
+    assists: all.reduce((sum, row) => sum + row.assists, 0),
+    cards: all.reduce((sum, row) => sum + row.yellow + row.red, 0),
+    lineupsKnown,
+  }
+}
+
+/** The stats a day can honestly be ranked by: those with something to show. */
+export function dayStats(leaders: DayLeaders, goals: number): DayStat[] {
+  const stats: DayStat[] = []
+  if (goals > 0) stats.push('goals')
+  if (leaders.assists > 0) stats.push('assists')
+  if (leaders.lineupsKnown) stats.push('wins')
+  if (leaders.cards > 0) stats.push('cards')
+  return stats
+}
+
+function statValue(row: DayPlayerRow, stat: DayStat): number {
+  switch (stat) {
+    case 'goals':
+      return row.goals
+    case 'assists':
+      return row.assists
+    case 'wins':
+      return row.won
+    case 'cards':
+      return row.red * 2 + row.yellow
+  }
+}
+
+/*
+ * Players with something in the stat, best first. Wins break ties by fewer
+ * games (a better record), the rest by goals and assists, then a stable id.
+ */
+export function rankDay(leaders: DayLeaders, stat: DayStat): DayPlayerRow[] {
+  return leaders.rows
+    .filter((row) => (stat === 'wins' ? row.games > 0 : statValue(row, stat) > 0))
+    .sort(
+      (a, b) =>
+        statValue(b, stat) - statValue(a, stat) ||
+        (stat === 'wins' ? a.games - b.games : 0) ||
+        b.goals - a.goals ||
+        b.assists - a.assists ||
+        a.playerId.localeCompare(b.playerId),
+    )
+}
+
+/** A pelada counts like a league: three for a win, one for a draw. */
+const dayPoints = { win: 3, draw: 1, loss: 0 }
+
+/* No cards: a pelada does not settle places by discipline. */
+const dayTiebreakers: Tiebreaker[] = ['wins', 'goalDifference', 'goalsFor', 'headToHead']
+
+/** The day's teams as a league table. */
+export type DayTable = {
+  rows: TableRow[]
+  /** Each team as its latest match remembers it, never as the session's teams are now. */
+  teams: ReadonlyMap<TeamId, MatchSide>
+  /** Finished matches the table counts. */
+  games: number
+}
+
+/*
+ * A team of the day is the id a match gives a side: the bib, kept across
+ * matches even when who wears it changes. Live matches are left out, because
+ * a score in progress is not a result.
+ */
+export function dayTable(
+  matches: readonly Match[],
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+): DayTable {
+  const teams = new Map<TeamId, MatchSide>()
+  const games: { match: Match; result: { home: number; away: number } }[] = []
+  for (const match of matches) {
+    if (match.status !== 'finished' || match.context.kind !== 'session') continue
+    /* Insertion order is first appearance, which orders teams nothing separates. */
+    teams.set(match.homeTeamId, match.context.sides.home)
+    teams.set(match.awayTeamId, match.context.sides.away)
+    games.push({ match, result: scoreOf(match, eventsByMatch.get(match.id) ?? []) })
+  }
+  return {
+    rows: tableOf([...teams.keys()], games, {
+      points: dayPoints,
+      tiebreakers: dayTiebreakers,
+    }),
+    teams,
+    games: games.length,
+  }
+}
+
+/**
+ * Games of experience from days nobody logged match by match: turning up to a
+ * finished session with no recorded matches is one game. Without this a group
+ * that keeps it simple could never meet a "games played" entry rule.
+ */
+export function untrackedGames(
+  playerId: PlayerId,
+  attendances: readonly Attendance[],
+  finishedSessionIds: ReadonlySet<SessionId>,
+  matches: readonly Match[],
+): number {
+  const logged = new Set<SessionId>()
+  for (const match of matches) {
+    if (match.context.kind === 'session' && match.status === 'finished') {
+      logged.add(match.context.sessionId)
+    }
+  }
+  return attendances.filter(
+    (row) =>
+      row.playerId === playerId &&
+      row.answer === 'in' &&
+      row.present !== false &&
+      finishedSessionIds.has(row.sessionId) &&
+      !logged.has(row.sessionId),
+  ).length
 }
 
 /** Show-up history of one player over finished sessions they said they would attend. */

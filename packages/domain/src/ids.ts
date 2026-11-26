@@ -56,6 +56,47 @@ export type OverrideId = z.infer<typeof OverrideId>
 export const OpenCallId = z.string().min(1).brand<'OpenCallId'>()
 export type OpenCallId = z.infer<typeof OpenCallId>
 
+export const AvailabilityId = z.string().min(1).brand<'AvailabilityId'>()
+export type AvailabilityId = z.infer<typeof AvailabilityId>
+
+export const CourtId = z.string().min(1).brand<'CourtId'>()
+export type CourtId = z.infer<typeof CourtId>
+
+export const StageId = z.string().min(1).max(40).brand<'StageId'>()
+export type StageId = z.infer<typeof StageId>
+
+export const RulingId = z.string().min(1).brand<'RulingId'>()
+export type RulingId = z.infer<typeof RulingId>
+
+export const RefereeId = z.string().min(1).brand<'RefereeId'>()
+export type RefereeId = z.infer<typeof RefereeId>
+
+/** A court blackout or a period a team cannot play. */
+export const BlackoutId = z.string().min(1).brand<'BlackoutId'>()
+export type BlackoutId = z.infer<typeof BlackoutId>
+
+/** A league of divisions played season after season. */
+export const SeriesId = z.string().min(1).brand<'SeriesId'>()
+export type SeriesId = z.infer<typeof SeriesId>
+
+export const LogEntryId = z.string().min(1).brand<'LogEntryId'>()
+export type LogEntryId = z.infer<typeof LogEntryId>
+
+export const TallyId = z.string().min(1).brand<'TallyId'>()
+export type TallyId = z.infer<typeof TallyId>
+
 /** An instant in UTC, ISO 8601. Displayed in the user's timezone by the UI. */
 export const Instant = z.iso.datetime().brand<'Instant'>()
 export type Instant = z.infer<typeof Instant>
+
+/** A calendar day with no time or timezone, ISO 8601: "2026-11-25". */
+export const LocalDate = z.iso.date().brand<'LocalDate'>()
+export type LocalDate = z.infer<typeof LocalDate>
+
+/** A file someone uploaded: a receipt, a Pix comprovante, a photo of the bill. */
+export const AttachmentId = z.string().min(1).brand<'AttachmentId'>()
+export type AttachmentId = z.infer<typeof AttachmentId>
+
+/** A rateio: people who share expenses apart from the pot, such as a churrasco. */
+export const PoolId = z.string().min(1).brand<'PoolId'>()
+export type PoolId = z.infer<typeof PoolId>

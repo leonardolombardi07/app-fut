@@ -1,15 +1,32 @@
-import { CompetitionId } from '@repo/domain'
+import {
+  abandonmentOf,
+  CompetitionId,
+  displayName,
+  planOf,
+  presetIds,
+  type Competition,
+  isTableStage,
+  isBracketStage,
+} from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { CompetitionView } from '@/lib/competition/competition-view'
-import { DataGate, useCompetition } from '@/lib/data'
-import { absoluteUrl, shareOrCopy } from '@/lib/share'
+import { Segmented } from '@/components/ui/segmented'
+import { StageBracket } from '@/lib/competition/stage-bracket'
+import { FixtureRow } from '@/lib/competition/fixture-row'
+import { StandingsTable } from '@/lib/competition/standings-table'
+import { useChampionship, type Championship } from '@/lib/competition/use-championship'
+import { useZonesFor } from '@/lib/competition/zones'
+import { DataGate, useCompetition, usePlayers, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
+import { absoluteUrl, shareOrCopy } from '@/lib/share'
 
 /*
- * Public championship page: table, fixtures and scorers, shareable by link.
+ * Public championship page: tables, brackets, games and scorers, shareable
+ * by link and read-only. No ratings, ties or ages ever reach it.
  * Client-rendered in the mock phase; server-rendered and indexed once the API exists.
  */
 export const Route = createFileRoute('/c/$competitionId/')({
@@ -30,35 +47,10 @@ function PublicCompetition() {
   const intl = useIntl()
   const { competitionId } = Route.useParams()
   const competition = useCompetition(competitionId)
-
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 py-8">
+    <main className="flex min-h-dvh w-full flex-col gap-5 px-4 py-8 md:px-8">
       {competition ? (
-        <>
-          <header>
-            <p className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-              <FormattedMessage id="competition.public.kicker" />
-              {dot}
-              <FormattedMessage id={`competitions.template.${competition.template}`} />
-            </p>
-            <h1 className="mt-1 font-display text-6xl leading-none uppercase">
-              {competition.name}
-            </h1>
-          </header>
-          <CompetitionView competition={competition} manage={false} />
-          <Button
-            variant="secondary"
-            data-testid="public-share"
-            onClick={() => {
-              void shareOrCopy({
-                url: absoluteUrl(`/c/${competition.id}`),
-                text: competition.name,
-              })
-            }}
-          >
-            <FormattedMessage id="competition.public.share" />
-          </Button>
-        </>
+        <Loaded competition={competition} />
       ) : (
         <EmptyState title={intl.formatMessage({ id: 'competition.missing' })} />
       )}
@@ -66,5 +58,160 @@ function PublicCompetition() {
         <FormattedMessage id="competition.public.footer" />
       </p>
     </main>
+  )
+}
+
+type Tab = 'table' | 'bracket' | 'games' | 'scorers'
+
+function Loaded({ competition }: { competition: Competition }) {
+  const intl = useIntl()
+  const championship = useChampionship(competition)
+  const preset = presetIds.find((id) => id === competition.preset)
+  const champion = championship.view.champion
+    ? championship.teams.get(championship.view.champion)
+    : undefined
+  const tabs: Tab[] = [
+    ...(competition.stages.some(isTableStage) ? (['table'] as const) : []),
+    ...(competition.stages.some(isBracketStage) ? (['bracket'] as const) : []),
+    'games',
+    'scorers',
+  ]
+  const [tab, setTab] = useState<Tab>(tabs[0] ?? 'games')
+  return (
+    <>
+      <StageCard>
+        <p className="text-sm font-semibold tracking-wide text-on-stage-muted uppercase">
+          <FormattedMessage id="competition.public.kicker" />
+          {preset ? (
+            <>
+              {dot}
+              <FormattedMessage id={`preset.${preset}.name`} />
+            </>
+          ) : null}
+        </p>
+        <h1 className="mt-1 font-display text-6xl leading-none uppercase">{competition.name}</h1>
+        {champion ? (
+          <p className="mt-3 font-display text-3xl text-volt uppercase" data-testid="champion">
+            <FormattedMessage id="competition.champion" values={{ team: champion.name }} />
+          </p>
+        ) : null}
+      </StageCard>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-full md:w-auto md:min-w-96">
+          <Segmented
+            label={intl.formatMessage({ id: 'competition.tab' })}
+            value={tab}
+            onValueChange={setTab}
+            options={tabs.map((value) => ({
+              value,
+              label: intl.formatMessage({ id: `public.tab.${value}` }),
+            }))}
+          />
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="md:ml-auto"
+          data-testid="public-share"
+          onClick={() => {
+            void shareOrCopy({ url: absoluteUrl(`/c/${competition.id}`), text: competition.name })
+          }}
+        >
+          <FormattedMessage id="competition.public.share" />
+        </Button>
+      </div>
+      <h2 className="sr-only">
+        <FormattedMessage id={`public.tab.${tab}`} />
+      </h2>
+      <PublicTab championship={championship} tab={tab} />
+    </>
+  )
+}
+
+function PublicTab({ championship, tab }: { championship: Championship; tab: Tab }) {
+  const intl = useIntl()
+  const players = usePlayers()
+  const venues = useVenues()
+  const { competition, view, teams, matches, events } = championship
+  const zonesFor = useZonesFor(competition)
+  const courts = venues.find((venue) => venue.id === competition.venueId)?.courts ?? []
+  if (tab === 'table') {
+    return (
+      <div className="flex flex-col gap-6">
+        {view.stages.map((state) =>
+          isBracketStage(state.stage) || !state.entrants ? null : (
+            <section key={state.stage.id} className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {state.tables.map(({ rows }, group) => (
+                <StandingsTable
+                  complete={state.complete}
+                  key={group}
+                  rows={rows}
+                  teams={teams}
+                  zones={zonesFor(state.stage.id)}
+                  caption={state.stage.name}
+                  testId={`public-standings-${String(group)}`}
+                />
+              ))}
+            </section>
+          ),
+        )}
+      </div>
+    )
+  }
+  if (tab === 'bracket') {
+    return (
+      <div className="flex flex-col gap-6">
+        {view.stages.map((state) =>
+          isBracketStage(state.stage) && state.entrants ? (
+            <StageBracket
+              key={state.stage.id}
+              state={{ ...state, entrants: state.entrants }}
+              teams={teams}
+              events={events}
+            />
+          ) : null,
+        )}
+      </div>
+    )
+  }
+  if (tab === 'games') {
+    return (
+      <ol className="grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-3">
+        {matches
+          .filter((match) => match.status !== 'discarded')
+          .map((match) => (
+            <li key={match.id} className="min-w-0">
+              <FixtureRow
+                match={match}
+                home={teams.get(match.homeTeamId)}
+                away={teams.get(match.awayTeamId)}
+                outcome={view.outcomes.get(match.id)}
+                abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+                courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
+              />
+            </li>
+          ))}
+      </ol>
+    )
+  }
+  return championship.scorers.length === 0 ? (
+    <EmptyState title={intl.formatMessage({ id: 'competition.scorers.empty' })} />
+  ) : (
+    <ol className="divide-y divide-border rounded-2xl border border-border" data-testid="scorers">
+      {championship.scorers.slice(0, 20).map((row, index) => {
+        const player = players.get(row.playerId)
+        return (
+          <li key={row.playerId} className="flex min-h-12 items-center gap-3 px-3 py-2">
+            <span className="w-6 text-center font-display text-xl text-text-muted">
+              {index + 1}
+            </span>
+            <span className="min-w-0 flex-1 truncate font-semibold">
+              {player ? displayName(player) : null}
+            </span>
+            <FormattedMessage id="competition.scorers.goals" values={{ count: row.goals }} />
+          </li>
+        )
+      })}
+    </ol>
   )
 }

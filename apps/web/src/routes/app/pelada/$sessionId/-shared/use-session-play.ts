@@ -1,0 +1,69 @@
+import {
+  currentTallies,
+  dayLeaders,
+  dayTable,
+  summarizeDay,
+  type MatchEvent,
+  type MatchId,
+  type SessionId,
+} from '@repo/domain'
+import { useMemo } from 'react'
+import {
+  groupEventsByMatch,
+  useMatchEvents,
+  useMatches,
+  useSessionTeams,
+  useTallies,
+} from '@/lib/data'
+
+/**
+ * Everything recorded about one session: its teams now, its matches oldest
+ * first (without the discarded), their logs, the day's summary, its leaders and its table.
+ */
+export function useSessionPlay(sessionId: SessionId) {
+  const unsortedTeams = useSessionTeams(sessionId)
+  /* The board's order, everywhere teams are listed. */
+  const teams = useMemo(
+    () => [...unsortedTeams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id)),
+    [unsortedTeams],
+  )
+  const allMatches = useMatches()
+  const matches = useMemo(
+    () =>
+      allMatches
+        .filter(
+          (match) =>
+            match.context.kind === 'session' &&
+            match.context.sessionId === sessionId &&
+            match.status !== 'discarded',
+        )
+        /* When it was played; for one entered later, when it was entered. */
+        .sort(
+          (a, b) =>
+            (a.startedAt ?? a.endedAt ?? '').localeCompare(b.startedAt ?? b.endedAt ?? '') ||
+            a.id.localeCompare(b.id),
+        ),
+    [allMatches, sessionId],
+  )
+  const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
+  const events = useMatchEvents(matchIds)
+  const eventsByMatch = useMemo<Map<MatchId, MatchEvent[]>>(
+    () => groupEventsByMatch(events),
+    [events],
+  )
+  const sessionIds = useMemo(() => [sessionId], [sessionId])
+  const allTallies = useTallies(sessionIds)
+  const tally = useMemo(() => currentTallies(allTallies).get(sessionId), [allTallies, sessionId])
+  const day = useMemo(
+    () => summarizeDay(matches, eventsByMatch, tally),
+    [matches, eventsByMatch, tally],
+  )
+  const leaders = useMemo(
+    () => dayLeaders(matches, eventsByMatch, tally),
+    [matches, eventsByMatch, tally],
+  )
+  const table = useMemo(() => dayTable(matches, eventsByMatch), [matches, eventsByMatch])
+  return { teams, matches, eventsByMatch, tally, day, leaders, table }
+}
+
+export type SessionPlay = ReturnType<typeof useSessionPlay>

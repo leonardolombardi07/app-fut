@@ -1,0 +1,173 @@
+import {
+  displayName,
+  type GroupStats,
+  type MatchMoment,
+  type Player,
+  type PlayerId,
+} from '@repo/domain'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
+import { HighlightCard, type CardFact, type CardOrigin } from './highlight-card'
+
+/*
+ * The period's games worth retelling: the comeback, the thrashing, the one
+ * with the most goals, the team nobody took off the court and the best night
+ * one player had. Each is a card that leads to its day. Equal ones: the first
+ * stands until beaten, as records do.
+ */
+
+/** A match's sides and score, read from the winner when there is one. */
+function told(moment: MatchMoment): {
+  home: string
+  away: string
+  winner: string
+  loser: string
+  /** The winner's goals first. */
+  won: number
+  lost: number
+} {
+  const names =
+    moment.match.context.kind === 'session'
+      ? {
+          home: moment.match.context.sides.home.name,
+          away: moment.match.context.sides.away.name,
+        }
+      : { home: '', away: '' }
+  const homeWon = moment.home >= moment.away
+  return {
+    ...names,
+    winner: homeWon ? names.home : names.away,
+    loser: homeWon ? names.away : names.home,
+    won: Math.max(moment.home, moment.away),
+    lost: Math.min(moment.home, moment.away),
+  }
+}
+
+export function Historic({
+  stats,
+  players,
+  origin,
+}: {
+  stats: GroupStats
+  players: ReadonlyMap<PlayerId, Player>
+  origin: CardOrigin
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const { records } = stats
+  function when(moment: Pick<MatchMoment, 'sessionId'>): string {
+    const startsAt = stats.days.find((day) => day.session.id === moment.sessionId)?.session.startsAt
+    return startsAt === undefined ? '' : format.date(startsAt)
+  }
+  function score(won: number, lost: number): string {
+    return intl.formatMessage({ id: 'stats.highlight.score' }, { won, lost })
+  }
+  function line(...parts: string[]): string {
+    return parts.filter((part) => part !== '').join(dot)
+  }
+
+  const facts: CardFact[] = []
+  const comeback = records.biggestComeback
+  if (comeback) {
+    const game = told(comeback)
+    facts.push({
+      id: 'comeback',
+      title: intl.formatMessage({ id: 'stats.historic.comeback' }),
+      names: [game.winner],
+      value: score(game.won, game.lost),
+      detail: line(
+        intl.formatMessage(
+          { id: 'stats.historic.comeback.detail' },
+          { deficit: comeback.deficit, loser: game.loser },
+        ),
+        when(comeback),
+      ),
+      tied: 0,
+      sessionId: comeback.sessionId,
+    })
+  }
+  const thrashing = records.biggestWin
+  if (thrashing) {
+    const game = told(thrashing)
+    facts.push({
+      id: 'thrashing',
+      title: intl.formatMessage({ id: 'stats.record.biggestWin' }),
+      names: [game.winner],
+      value: score(game.won, game.lost),
+      detail: line(
+        intl.formatMessage({ id: 'stats.historic.against' }, { loser: game.loser }),
+        when(thrashing),
+      ),
+      tied: 0,
+      sessionId: thrashing.sessionId,
+    })
+  }
+  const goals = records.mostGoalsMatch
+  if (goals) {
+    const game = told(goals)
+    facts.push({
+      id: 'most-goals',
+      title: intl.formatMessage({ id: 'stats.record.mostGoalsMatch' }),
+      names: [game.home, game.away],
+      value: score(goals.home, goals.away),
+      detail: line(
+        intl.formatMessage({ id: 'stats.record.goals' }, { count: goals.home + goals.away }),
+        when(goals),
+      ),
+      tied: 0,
+      sessionId: goals.sessionId,
+    })
+  }
+  const stay = records.longestStay
+  if (stay) {
+    facts.push({
+      id: 'stay',
+      title: intl.formatMessage({ id: 'stats.historic.stay' }),
+      names: [stay.team],
+      value: intl.formatMessage({ id: 'stats.record.wins' }, { count: stay.wins }),
+      detail: line(intl.formatMessage({ id: 'stats.historic.stay.detail' }), when(stay)),
+      tied: 0,
+      sessionId: stay.sessionId,
+    })
+  }
+  const show = records.bestMatch
+  const star = show === undefined ? undefined : players.get(show.playerId)
+  if (show && star) {
+    const game = told(show)
+    facts.push({
+      id: 'show',
+      title: intl.formatMessage({ id: 'stats.historic.show' }),
+      names: [displayName(star)],
+      value: intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: show.goals }),
+      detail: line(
+        intl.formatMessage(
+          { id: 'stats.historic.show.detail' },
+          { home: game.home, away: game.away, score: score(show.home, show.away) },
+        ),
+        when(show),
+      ),
+      tied: 0,
+      sessionId: show.sessionId,
+    })
+  }
+
+  if (facts.length === 0) return null
+  return (
+    <section className="flex flex-col gap-4" data-testid="stats-historic">
+      <div>
+        <h3 className="text-lg font-semibold">
+          <FormattedMessage id="stats.historic.title" />
+        </h3>
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="stats.historic.hint" />
+        </p>
+      </div>
+      <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:gap-6 @4xl:grid-cols-3 @7xl:grid-cols-4">
+        {facts.map((fact, index) => (
+          <HighlightCard key={fact.id} fact={fact} index={index} origin={origin} />
+        ))}
+      </ul>
+    </section>
+  )
+}

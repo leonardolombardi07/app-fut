@@ -1,7 +1,10 @@
 import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
-import { DataGate, useHomeGroupId, useViewer } from '@/lib/data'
+import { DataGate, useHomeGroupId, useStanding, useViewer } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { useAppTheme } from '@/lib/theme'
 import { BottomNav } from './-route/bottom-nav'
+import { HistoryNoticeBar } from './-route/history-notice'
+import { useHistoryKeys } from './-route/use-history-keys'
 
 /* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
 export const Route = createFileRoute('/app')({
@@ -19,19 +22,38 @@ function AppLayout() {
 }
 
 function Shell() {
+  useHistoryKeys()
   const viewer = useViewer()
   const groupId = useHomeGroupId(viewer.playerId)
   const { pathname } = useLocation()
-  /* The session-day board is used one-handed on court: it owns the whole screen. */
-  const immersive = pathname.endsWith('/quadra') || pathname.endsWith('/placar')
+  /* The session-day board and the scoreboard own the whole screen. */
+  const immersive = pathname.endsWith('/campo') || pathname.endsWith('/placar')
 
   return (
-    <div className="mx-auto min-h-dvh w-full max-w-md bg-surface md:flex md:max-w-4xl">
-      {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
-      {immersive ? null : <BottomNav groupId={groupId} />}
-      <div className={immersive ? 'min-w-0 flex-1' : 'min-w-0 flex-1 md:max-w-2xl'}>
-        <Outlet />
+    <>
+      <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
+        {immersive ? null : groupId === undefined ? (
+          <BottomNav groupId={undefined} manages={false} />
+        ) : (
+          /* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */
+          <GroupNav groupId={groupId} playerId={viewer.playerId} />
+        )}
+        <div className="min-w-0 flex-1">
+          <Outlet />
+        </div>
       </div>
-    </div>
+      {pathname.endsWith('/placar') ? null : <HistoryNoticeBar />}
+    </>
   )
+}
+
+function GroupNav({
+  groupId,
+  playerId,
+}: {
+  groupId: NonNullable<ReturnType<typeof useHomeGroupId>>
+  playerId: ReturnType<typeof useViewer>['playerId']
+}) {
+  const { standing } = useStanding(groupId, playerId)
+  return <BottomNav groupId={groupId} manages={standing === 'admin'} />
 }

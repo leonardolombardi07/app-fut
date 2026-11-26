@@ -7,7 +7,7 @@ import {
   type PlayerId,
   type SessionId,
 } from '@repo/domain'
-import { eq, inArray, useLiveQuery } from '@tanstack/react-db'
+import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
 
@@ -115,9 +115,16 @@ export function useSessionTeams(sessionId: SessionId) {
   ).data
 }
 
-export function useTeamsOfSessions(sessionIds: SessionId[]) {
+export function useTallies(sessionIds: SessionId[]) {
   return useLiveQuery((q) =>
-    q.from({ row: collections().teams }).where(({ row }) => inArray(row.sessionId, sessionIds)),
+    q.from({ row: collections().tallies }).where(({ row }) => inArray(row.sessionId, sessionIds)),
+  ).data
+}
+
+/** Who to keep together or apart. For organizers: gate the caller on `ties.view`. */
+export function useTies(groupId: GroupId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().ties }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 
@@ -138,8 +145,22 @@ export function useLedger(groupId: GroupId) {
   ).data
 }
 
+/** The group's rateios: people who share expenses apart from the pot. */
+export function usePools(groupId: GroupId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().pools }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+}
+
 export function useCompetitions() {
   return useLiveQuery((q) => q.from({ row: collections().competitions })).data
+}
+
+/** The championships one group runs. */
+export function useGroupCompetitions(groupId: GroupId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
 }
 
 export function useCompetition(competitionId: CompetitionId) {
@@ -151,9 +172,61 @@ export function useCompetition(competitionId: CompetitionId) {
   ).data
 }
 
+export function useRulings(competitionId: CompetitionId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().rulings }).where(({ row }) => eq(row.competitionId, competitionId)),
+  ).data
+}
+
+/** The rulings of several championships, e.g. the divisions of a season. */
+export function useRulingsIn(competitionIds: CompetitionId[]) {
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().rulings })
+      .where(({ row }) => inArray(row.competitionId, competitionIds)),
+  ).data
+}
+
+/** A championship's history, oldest first. */
+export function useCompetitionLog(competitionId: CompetitionId) {
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().competitionLog })
+      .where(({ row }) => eq(row.competitionId, competitionId))
+      .orderBy(({ row }) => row.at, 'asc'),
+  ).data
+}
+
+/** When the viewer last read a championship's notices. */
+export function useNoticesSeen(competitionId: CompetitionId, playerId: PlayerId) {
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().noticesSeen })
+      .where(({ row }) => and(eq(row.competitionId, competitionId), eq(row.playerId, playerId))),
+  ).data.at(0)
+}
+
+export function useSeriesList() {
+  return useLiveQuery((q) => q.from({ row: collections().series })).data
+}
+
+/** The seasons-and-divisions leagues one group runs. */
+export function useGroupSeries(groupId: GroupId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().series }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+}
+
 export function usePolls(sessionId: SessionId) {
   return useLiveQuery((q) =>
     q.from({ row: collections().polls }).where(({ row }) => eq(row.sessionId, sessionId)),
+  ).data
+}
+
+/** The polls of many sessions at once, e.g. a list of days with their winners. */
+export function usePollsOfSessions(sessionIds: SessionId[]) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().polls }).where(({ row }) => inArray(row.sessionId, sessionIds)),
   ).data
 }
 

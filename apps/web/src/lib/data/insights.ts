@@ -1,15 +1,23 @@
 import {
   balances,
   can,
+  computeBonds,
   computeRating,
   computeRecords,
+  currentTallies,
+  defaultPosition,
+  overallOf,
   reliabilityOf,
   rosterOf,
   showUpHistory,
   trustProfileOf,
+  untrackedGames,
   type Action,
+  type Attendance,
+  type Bonds,
   type Centavos,
   type GroupId,
+  type Match,
   type MatchEvent,
   type MatchId,
   type Player,
@@ -18,8 +26,8 @@ import {
   type Rating,
   type Roster,
   type SessionId,
+  type SessionTally,
   type Standing,
-  type TeamId,
   type TrustProfile,
 } from '@repo/domain'
 import { useMemo } from 'react'
@@ -33,8 +41,10 @@ import {
   useMemberships,
   useMembershipsOf,
   usePeerRatings,
+  usePlayers,
   useSessions,
-  useTeamsOfSessions,
+  useTallies,
+  useTies,
   useVouches,
 } from './queries'
 
@@ -54,8 +64,19 @@ export type GroupInsights = {
   ratings: Map<PlayerId, Rating>
   /** Show-up rate in percent; absent when a player has no history. */
   reliability: Map<PlayerId, number>
-  /** Positive is owed to the group. */
+  /** What each player owes (positive) or is owed (negative), to the pot and to each other. */
   balances: Map<PlayerId, Centavos>
+  /** The logs all of it came from, so a screen that needs more does not query them again. */
+  history: GroupHistory
+}
+
+export type GroupHistory = {
+  matches: Match[]
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
+  /** The tally that stands for each session. */
+  tallies: ReadonlyMap<SessionId, SessionTally>
+  attendances: Attendance[]
+  finished: ReadonlySet<SessionId>
 }
 
 /**
@@ -65,26 +86,38 @@ export type GroupInsights = {
 export function useGroupInsights(groupId: GroupId): GroupInsights {
   const sessions = useSessions(groupId)
   const sessionIds = useMemo(() => sessions.map((session) => session.id), [sessions])
-  const teams = useTeamsOfSessions(sessionIds)
+  const allTallies = useTallies(sessionIds)
+  const finishedSessionIds = useMemo(
+    () => sessions.flatMap((session) => (session.status === 'finished' ? [session.id] : [])),
+    [sessions],
+  )
+  const players = usePlayers()
   const allMatches = useMatches()
   const matches = useMemo(() => {
     const ids = new Set(sessionIds)
     return allMatches.filter(
-      (match) => match.context.kind === 'session' && ids.has(match.context.sessionId),
+      (match) =>
+        /*
+         * Finished only: nothing here counts a match being played, and reading
+         * its log would recompute the whole history on every tap of the board.
+         */
+        match.status === 'finished' &&
+        match.context.kind === 'session' &&
+        ids.has(match.context.sessionId),
     )
   }, [allMatches, sessionIds])
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])
   const events = useMatchEvents(matchIds)
-  const attendances = useAttendancesOfSessions(sessionIds)
+  /* For the same reason, presence taps of tonight are not in here. */
+  const attendances = useAttendancesOfSessions(finishedSessionIds)
   const memberships = useMemberships(groupId)
   const peerRatings = usePeerRatings(groupId)
   const ledger = useLedger(groupId)
 
   return useMemo(() => {
-    const lineups = new Map<TeamId, readonly PlayerId[]>(
-      teams.map((team) => [team.id, team.playerIds]),
-    )
-    const records = computeRecords(matches, lineups, groupEventsByMatch(events))
+    const eventsByMatch = groupEventsByMatch(events)
+    const tallies = currentTallies(allTallies)
+    const records = computeRecords(matches, eventsByMatch, { tallies })
     const finished = new Set(
       sessions.filter((session) => session.status === 'finished').map((session) => session.id),
     )
@@ -95,7 +128,10 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
       ratings.set(
         membership.playerId,
         computeRating({
-          adminRating: membership.adminRating,
+          overall: overallOf(
+            membership.attributes,
+            players.get(membership.playerId)?.position ?? defaultPosition(false),
+          ),
           peerRatings: peerRatings
             .filter((rating) => rating.playerId === membership.playerId)
             .map((rating) => rating.value),
@@ -109,8 +145,48 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
       const rate = reliabilityOf(showUpHistory(membership.playerId, attendances, finished))
       if (rate !== null) reliability.set(membership.playerId, rate)
     }
-    return { records, ratings, reliability, balances: balances(ledger) }
-  }, [teams, matches, events, sessions, memberships, peerRatings, attendances, ledger])
+    return {
+      records,
+      ratings,
+      reliability,
+      balances: balances(ledger),
+      history: { matches, eventsByMatch, tallies, attendances, finished },
+    }
+  }, [
+    allTallies,
+    players,
+    matches,
+    events,
+    sessions,
+    memberships,
+    peerRatings,
+    attendances,
+    ledger,
+  ])
+}
+
+/**
+ * Who knows and likes whom in a group. What organizers declared is left out
+ * for anyone who may not see it.
+ */
+export function useBonds(groupId: GroupId, insights: GroupInsights, seesTies: boolean): Bonds {
+  const ties = useTies(groupId)
+  const memberships = useMemberships(groupId)
+  const vouches = useVouches()
+  const { history } = insights
+  return useMemo(
+    () =>
+      computeBonds({
+        ties: seesTies ? ties : [],
+        memberships,
+        vouches: vouches.filter((vouch) => vouch.groupId === groupId),
+        matches: history.matches,
+        eventsByMatch: history.eventsByMatch,
+        attendances: history.attendances,
+        finishedSessionIds: history.finished,
+      }),
+    [groupId, seesTies, ties, memberships, vouches, history],
+  )
 }
 
 /**
@@ -169,7 +245,14 @@ export function useTrustProfile(
       ...trustProfileOf({
         player,
         vouched: vouches.some((vouch) => vouch.groupId === groupId && vouch.playerId === player.id),
-        games: insights.records.get(player.id)?.games ?? 0,
+        games:
+          (insights.records.get(player.id)?.games ?? 0) +
+          untrackedGames(
+            player.id,
+            insights.history.attendances,
+            insights.history.finished,
+            insights.history.matches,
+          ),
         history: [],
         balance: insights.balances.get(player.id) ?? 0,
       }),

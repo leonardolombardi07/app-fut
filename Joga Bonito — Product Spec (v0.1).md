@@ -35,7 +35,7 @@ The Group is the root; the Match is the shared atom that sessions and championsh
 - **Player** is a global identity with a career across groups; a guest can exist without an account and claim the profile later.
 - **Membership** carries the role (admin, regular, guest) and the group-specific rating. One user can admin several groups.
 - **Session** is one match day: a pool of players, many teams formed and re-formed, many matches.
-- **Lineup** is who actually played a match; teams within a session are throwaway. A persistent **Team** (with staff roles such as coach) is referenced only when it adds meaning, as in championships.
+- **Lineup** is who actually played a match, and each match keeps its own: teams within a session are throwaway and change all night without changing history. A persistent **Team** (with staff roles such as coach) is referenced only when it adds meaning, as in championships.
 - **Entry policy** is set per context (session, championship, open call): who can join and which trust signals they need.
 - **Access is context-scoped**: an outside player or team sees the session or competition they are in, never the group's members, history, ledger or ratings.
 - A player may sit on several teams in one competition when the organizer allows it.
@@ -66,7 +66,9 @@ Every match is an append-only event log that starts as a single score and can gr
 
 **Progressive enhancement of data**
 
+- Minimum per day: how many goals there were, optionally whose, with no teams and no matches. It is the whole day's number, never added on top of the matches.
 - Minimum per match: the result. One tap, by anyone with the role. It drives rotation and win-rate stats.
+- Levels are never a mode to choose: they mix within a day and any of them can be completed later, with or without the minute.
 - Optional detail: goals, assists, cards, fouls, goalkeeper saves, possession — any new stat type is a new event type, no schema change.
 - Every event records its **source** (admin, scorekeeper, player claim, peer confirmation) and **status** (official, pending, rejected). The admin chooses which sources a context accepts and which need approval.
 - Post-session claims: players claim goals; a claim becomes official when the admin approves it or a co-present player confirms it.
@@ -81,7 +83,9 @@ Every match is an append-only event log that starts as a single score and can gr
 3. **Play.** Huge timer and score, one tap to end a match, optional detail logging that adapts to how the group logs (simple scoring vs. detailed). Offline-first, high contrast, one-handed, multi-device sync, optional scoreboard mode on a tablet or TV.
 4. **Wrap-up.** Summary, polls, claim prompts, who still owes, and a shareable recap card.
 
-Live rotation dynamics — teams withdrawing, random reshuffles, rules changing mid-session — are deliberately **parked for a dedicated deep dive** with prototypes tested at a real pelada.
+**A session (pelada)** has four areas: overview, matches, teams and players. Its venue, court, team size and match length start from defaults (the court's size, else the group's) and can differ every time.
+
+**Rotation** (designed 2026-11-22, still to be tested at a real pelada): the app never enforces a rule. After each match it proposes the next from the previous ones — winner stays, both out, remix, rematch, repeat an older match — showing who enters and who leaves, and the organizer picks or edits. With an exact head count and one match, none of this appears: two teams and a start button.
 
 ## Ratings and team balancing
 
@@ -89,7 +93,7 @@ All four rating sources are used and blended by confidence, and the result is fu
 
 | Source | Weight early on | Weight with data |
 | --- | --- | --- |
-| Admin rating | High (seeds newcomers) | Low |
+| Admin rating (attributes, 0–100) | High (seeds newcomers) | Low |
 | Peer rating (aggregated, anonymous, outliers trimmed) | High | Medium |
 | Results-based skill (OpenSkill-style, mean + uncertainty) | Low | High |
 | Stat-based (goals, assists, saves) | Low | Low to medium |
@@ -97,6 +101,13 @@ All four rating sources are used and blended by confidence, and the result is fu
 - Weights come from the model's confidence, not a fixed date. Ratings are per group.
 - Every player can open "How is my rating calculated?" and see the breakdown and trend. Admin overrides for a session ("injured today") are visible.
 - Goalkeepers have a separate goalkeeper rating; outfield and goalkeeper level do not translate.
+- **Attributes follow the EA Sports structure**: six main groups (pace, shooting, passing, dribbling, defending, physical) plus goalkeeping. Seeing and editing the groups is the normal case; the details are one tap deeper and optional.
+
+**The organizer decides the teams; the app assists.** Level and friendship are hard to put into numbers, so both are shown while deciding: every team side by side (lists or pitches, drag or tap between them), each average and its groups, and who knows or likes whom.
+
+**Managing teams is live.** The board works like Trello: cards and columns drag, every change is saved and seen by the other organizers at once, and undo and redo cover it, as they do most of the app. Each team has a page with its lineup. Any two players can be compared, also from the board.
+
+**A lineup is drawn on a real pitch** (green, marked), and a menu chooses what each player shows: performance in that match, rating, age, country, position, goals, games or an attribute group. Performance is explained from what was logged and never feeds the rating. A minor's age is never shown.
 
 **The balancer is a constraint solver**, not "sort by rating":
 
@@ -243,6 +254,8 @@ One identity with two registers — a calm, clear base for operating and an expr
 | Team colors | Free color picker with bib presets; persistent teams get primary and secondary kits. A deterministic color engine adapts each color per theme, detects clashes per match (perceptual distance + color-blindness simulation) and switches to the away kit or nudges the shade. Team identity never relies on color alone |
 | Typography | System fonts for the base register; one licensed condensed display face for scoreboards and celebrations; tabular numerals; Intl formats (R$ 30,00, 21h30); semantic scale mapped to native text styles with full Dynamic Type; raised floor in Court themes |
 | Space and ergonomics | 4-point semantic scale; targets 44 pt / 48 dp base, 64 pt+ on the court, 80 pt+ for primary game actions; thumb-zone layout; comfortable, compact and court density by screen type; flat surfaces, minimal elevation; tablet and desktop layouts |
+| Pitch and player markers | A pitch is always green with white markings, in every theme. Position pills and rating boxes on team cards are green; performance uses three bands and always shows the number |
+| Screen sizes | Designed for phones and for large screens alike: a rail with every area on desktops, boards at full height, two and three columns where content allows |
 | Feedback | Motion, haptic and sound tokens per event; quiet motion in the base register; haptics on every session-day action; end-of-time horn; undo instead of confirmations except for money and irreversible actions; reduced-motion fallbacks |
 | States | Skeletons, actionable empty states, non-blocking offline with a queue indicator, pending markers, quiet conflict notes, inline recoverable errors, one status badge, disabled-with-reason. Every component ships with all states. No optimism for money or trust |
 | Voice | Native pt-BR with ICU message keys; national football slang by default, regional terms by user region; never shame players; AI-generated content follows the same guide |
@@ -275,7 +288,7 @@ Six checks come before any production code; one legal consultation covers most o
 
 **Open items**
 
-- Live rotation dynamics on session day — dedicated deep dive with prototypes at a real pelada.
+- Rotation on session day — designed and prototyped; test at a real pelada.
 - Payment provider selection (sub-accounts for individuals, splits, Pix Automático).
 - KYC provider selection and gov.br login as a cheaper alternative.
 - Co-founder search in Rio's organizer community.

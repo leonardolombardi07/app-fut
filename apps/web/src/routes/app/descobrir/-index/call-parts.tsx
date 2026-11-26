@@ -1,0 +1,282 @@
+import {
+  awaiting,
+  leafRules,
+  spotsLeft,
+  type EntryDecision,
+  type LeafRule,
+  type OpenCall,
+  type PlayerId,
+} from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { Check, X } from 'lucide-react'
+import { useState } from 'react'
+import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
+import { Button, buttonClass } from '@/components/ui/button'
+import { TextField } from '@/components/ui/field'
+import { answerInvitation, applyToCall } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { useFormat, type Format } from '@/lib/format'
+
+/** A rule as a fact someone has, not a step to take: it is read next to a tick. */
+function requirementLabel(intl: IntlShape, format: Format, rule: LeafRule): string {
+  switch (rule.kind) {
+    case 'open':
+      return intl.formatMessage({ id: 'discover.requires.open' })
+    case 'signal':
+      return intl.formatMessage({ id: `discover.rule.${rule.signal}` })
+    case 'minGames':
+      return intl.formatMessage({ id: 'discover.rule.minGames' }, { games: rule.games })
+    case 'minReliability':
+      return intl.formatMessage(
+        { id: 'discover.rule.minReliability' },
+        { percent: format.percent(rule.percent) },
+      )
+    case 'noDebt':
+      return intl.formatMessage({ id: 'discover.rule.noDebt' })
+  }
+}
+
+/** What a call asks, ticked against the viewer. Organizers see it without ticks. */
+export function Requirements({
+  call,
+  decision,
+  compact = false,
+}: {
+  call: OpenCall
+  /** `undefined` for the call's own organizers. */
+  decision: EntryDecision | 'minor' | undefined
+  /** One wrapping line of chips, for a card. */
+  compact?: boolean
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const rules = leafRules(call.policy).filter((rule) => rule.kind !== 'open')
+  const unmet = new Set(
+    decision !== undefined && decision !== 'minor' && !decision.allowed
+      ? decision.unmet.map((rule) => JSON.stringify(rule))
+      : [],
+  )
+  const ticked = decision !== undefined && decision !== 'minor'
+  if (rules.length === 0) {
+    return (
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="discover.requires.open" />
+      </p>
+    )
+  }
+  return (
+    <ul
+      aria-label={intl.formatMessage({ id: 'discover.requires' })}
+      className={cn(compact ? 'flex flex-wrap gap-1.5' : 'flex flex-col gap-2')}
+    >
+      {rules.map((rule) => {
+        const key = JSON.stringify(rule)
+        const failed = unmet.has(key)
+        return (
+          <li
+            key={key}
+            className={cn(
+              'flex items-center gap-1.5 text-sm',
+              compact && 'rounded-full border border-border px-2.5 py-1',
+              compact && failed && 'border-danger',
+            )}
+          >
+            {ticked ? (
+              failed ? (
+                <X aria-hidden="true" className="size-4 shrink-0 text-danger" />
+              ) : (
+                <Check aria-hidden="true" className="size-4 shrink-0 text-positive" />
+              )
+            ) : null}
+            <span>{requirementLabel(intl, format, rule)}</span>
+            {ticked ? (
+              <span className="sr-only">
+                <FormattedMessage id={failed ? 'discover.unmet' : 'discover.met'} />
+              </span>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/**
+ * The one thing the viewer can do about a call, wherever it is shown: ask,
+ * answer the group's invitation, or read where they stand.
+ */
+export function CallAction({
+  call,
+  viewerId,
+  decision,
+  onOpen,
+  place,
+}: {
+  call: OpenCall
+  viewerId: PlayerId
+  decision: EntryDecision | 'minor'
+  /** On a card, a call for teams opens its details, where the team is named. */
+  onOpen?: () => void
+  place: 'card' | 'panel'
+}) {
+  const mine = call.applications.find((row) => row.playerId === viewerId)
+  const left = spotsLeft(call)
+
+  if (decision === 'minor') {
+    return (
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="discover.minor" />
+      </p>
+    )
+  }
+  if (mine !== undefined && awaiting(mine) === 'player' && call.kind !== 'competitionEntry') {
+    return <InvitationAnswer callId={call.id} disabled={left === 0} />
+  }
+  if (mine !== undefined) {
+    return (
+      <p role="status" className="font-semibold" data-testid={`call-status-${call.id}`}>
+        <FormattedMessage
+          id={
+            mine.status === 'accepted'
+              ? 'discover.accepted'
+              : mine.status === 'declined'
+                ? 'discover.declined'
+                : call.kind === 'competitionEntry'
+                  ? 'discover.applied.team'
+                  : 'discover.applied'
+          }
+        />
+      </p>
+    )
+  }
+  if (!decision.allowed) {
+    return (
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-surface-muted p-3 text-sm sm:flex-row sm:items-center">
+        <p className="flex-1">
+          <FormattedMessage id="discover.blocked" />
+        </p>
+        <Link
+          to="/app/perfil"
+          className={cn(buttonClass({ variant: 'secondary', size: 'sm' }), 'relative z-10')}
+        >
+          <FormattedMessage id="discover.blocked.fix" />
+        </Link>
+      </div>
+    )
+  }
+  if (left === 0) {
+    return (
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="discover.filled" />
+      </p>
+    )
+  }
+  if (call.kind === 'competitionEntry') {
+    return place === 'panel' ? (
+      <TeamEntryForm callId={call.id} />
+    ) : (
+      <Button fullWidth className="relative z-10" data-testid={`apply-${call.id}`} onClick={onOpen}>
+        <FormattedMessage id="discover.apply.team" />
+      </Button>
+    )
+  }
+  return <ApplyButton callId={call.id} />
+}
+
+function ApplyButton({ callId }: { callId: string }) {
+  const [pending, setPending] = useState(false)
+  return (
+    <Button
+      fullWidth
+      pending={pending}
+      className="relative z-10"
+      data-testid={`apply-${callId}`}
+      onClick={() => {
+        setPending(true)
+        void applyToCall({ callId }).finally(() => {
+          setPending(false)
+        })
+      }}
+    >
+      <FormattedMessage id="discover.apply" />
+    </Button>
+  )
+}
+
+function InvitationAnswer({ callId, disabled }: { callId: string; disabled: boolean }) {
+  const [pending, setPending] = useState<'yes' | 'no' | null>(null)
+  function answer(accept: boolean) {
+    setPending(accept ? 'yes' : 'no')
+    void answerInvitation({ callId, accept }).finally(() => {
+      setPending(null)
+    })
+  }
+  return (
+    <div className="relative z-10 flex flex-col gap-2">
+      <p className="text-sm font-semibold">
+        <FormattedMessage id="discover.invited.you" />
+      </p>
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          className="flex-1"
+          pending={pending === 'no'}
+          disabled={pending !== null}
+          data-testid={`invitation-decline-${callId}`}
+          onClick={() => {
+            answer(false)
+          }}
+        >
+          <FormattedMessage id="discover.invited.decline" />
+        </Button>
+        <Button
+          className="flex-1"
+          pending={pending === 'yes'}
+          disabled={disabled || pending !== null}
+          data-testid={`invitation-accept-${callId}`}
+          onClick={() => {
+            answer(true)
+          }}
+        >
+          <FormattedMessage id="discover.invited.accept" />
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+/** A captain names the team they bring; accepting makes it a team of the championship. */
+function TeamEntryForm({ callId }: { callId: string }) {
+  const intl = useIntl()
+  const [name, setName] = useState('')
+  const [pending, setPending] = useState(false)
+  const trimmed = name.trim()
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (trimmed === '') return
+        setPending(true)
+        void applyToCall({ callId, teamName: trimmed }).finally(() => {
+          setPending(false)
+        })
+      }}
+    >
+      <TextField
+        label={intl.formatMessage({ id: 'discover.team.name' })}
+        hint={intl.formatMessage({ id: 'discover.team.hint' })}
+        value={name}
+        maxLength={24}
+        required
+        data-testid="team-name"
+        onChange={(event) => {
+          setName(event.target.value)
+        }}
+      />
+      <Button type="submit" pending={pending} disabled={trimmed === ''} data-testid="apply-team">
+        <FormattedMessage id="discover.apply.team" />
+      </Button>
+    </form>
+  )
+}

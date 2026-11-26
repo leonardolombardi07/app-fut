@@ -19,9 +19,16 @@
   --color-text: var(--token-text);
   --color-text-muted: var(--token-text-muted);
   --color-border: var(--token-border);
+  --color-drop: var(--token-drop);
+  /* A colour picked for a team, set by TeamPaint. Only meaningful under `painted:`. */
+  --color-team: var(--team-colour);
+  --color-on-team: var(--on-team-colour);
   --color-action: var(--token-action);
   --color-on-action: var(--token-on-action);
   --color-positive: var(--token-positive);
+  --color-medal-gold: var(--token-medal-gold);
+  --color-medal-silver: var(--token-medal-silver);
+  --color-medal-bronze: var(--token-medal-bronze);
   --color-warning: var(--token-warning);
   --color-danger: var(--token-danger);
 
@@ -32,6 +39,24 @@
   --color-on-stage-muted: var(--token-on-stage-muted);
   --color-volt: var(--token-volt);
   --color-on-volt: var(--token-on-volt);
+
+  --color-pitch: var(--token-pitch);
+  --color-pitch-stripe: var(--token-pitch-stripe);
+  --color-pitch-line: var(--token-pitch-line);
+  --color-on-pitch: var(--token-on-pitch);
+  --color-position: var(--token-position);
+  --color-on-position: var(--token-on-position);
+  --color-rating-from: var(--token-rating-from);
+  --color-rating-to: var(--token-rating-to);
+  --color-on-rating: var(--token-on-rating);
+  --color-award-edge: var(--token-award-edge);
+  --color-award-shine: var(--token-award-shine);
+  --color-on-award: var(--token-on-award);
+  --color-band-high: var(--token-band-high);
+  --color-band-middle: var(--token-band-middle);
+  --color-band-low: var(--token-band-low);
+  --color-on-band: var(--token-on-band);
+  --color-flag-sky: var(--token-flag-sky);
 
   --color-kit-blue: var(--token-kit-blue);
   --color-on-kit-blue: var(--token-on-kit-blue);
@@ -45,10 +70,81 @@
   --color-on-kit-white: var(--token-on-kit-white);
   --color-kit-black: var(--token-kit-black);
   --color-on-kit-black: var(--token-on-kit-black);
+  --color-kit-red: var(--token-kit-red);
+  --color-on-kit-red: var(--token-on-kit-red);
+  --color-kit-purple: var(--token-kit-purple);
+  --color-on-kit-purple: var(--token-on-kit-purple);
 
   --font-display: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
   --font-stencil: 'Big Shoulders Stencil', 'Barlow Condensed', 'Arial Narrow', sans-serif;
   --font-teletext: 'VT323', ui-monospace, monospace;
+}
+
+/* Mown grass: bands across the way the teams play, which turns with the pitch. */
+@utility pitch-grass {
+  background-color: var(--token-pitch);
+  background-image: repeating-linear-gradient(
+    var(--pitch-direction, to bottom),
+    var(--token-pitch) 0 12.5%,
+    var(--token-pitch-stripe) 12.5% 25%
+  );
+}
+
+/* Inside a team that has a picked colour: kit classes yield to it. */
+@custom-variant painted (&:where([data-painted], [data-painted] *));
+
+/*
+ * The schedule places games on a grid of 5-minute columns from 06:00 to 24:00.
+ * Its classes are built from times, so the source cannot show them to Tailwind.
+ */
+@source inline("grid-cols-216 col-start-{1..216} col-span-{1..72}");
+
+/* The colour picker: a field of shades for one hue, and every hue in a row. Colour data, not tokens. */
+@utility colour-area {
+  background:
+    linear-gradient(to top, #000, transparent),
+    linear-gradient(to right, #fff, hsl(var(--picker-hue, 0) 100% 50%));
+}
+
+@utility hue-track {
+  background: linear-gradient(
+    to right,
+    #f00 0%,
+    #ff0 17%,
+    #0f0 33%,
+    #0ff 50%,
+    #00f 67%,
+    #f0f 83%,
+    #f00 100%
+  );
+}
+
+/*
+ * A header in the colour a group picked, set by GroupPaint. It re-points the
+ * base tokens rather than restyling each control, so the back link, undo,
+ * buttons and the focus ring all follow the picked colour and its readable ink.
+ */
+@utility group-paint {
+  --token-surface: var(--group-colour);
+  --token-surface-muted: color-mix(in srgb, var(--on-group-colour) 14%, var(--group-colour));
+  --token-text: var(--on-group-colour);
+  /* Full ink: readableOn guarantees contrast only at full strength. */
+  --token-text-muted: var(--on-group-colour);
+  --token-border: color-mix(in srgb, var(--on-group-colour) 24%, var(--group-colour));
+  --token-action: var(--on-group-colour);
+  --token-on-action: var(--group-colour);
+  /* A status always has words; on a picked colour its hue could vanish, so it takes the ink. */
+  --token-positive: var(--on-group-colour);
+  --token-warning: var(--on-group-colour);
+  --token-danger: var(--on-group-colour);
+  color: var(--on-group-colour);
+}
+
+/* A pitch lying down: set by the orientation someone chose, not by the screen's width. */
+@custom-variant flat (&:where([data-flat], [data-flat] *));
+
+@utility pitch-sideways {
+  --pitch-direction: to right;
 }
 
 /* Celebration register: hard offset shadow in volt, and faint broadcast scanlines. */
@@ -66,9 +162,60 @@
   );
 }
 
+/* What can be picked up: pressing it neither selects text nor opens a callout. */
+@utility drag-source {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* A bar out of 100, in the colour of its text. */
+@utility compare-bar {
+  appearance: none;
+  border: 0;
+  background: var(--token-surface-muted);
+
+  &::-webkit-progress-bar {
+    background: var(--token-surface-muted);
+  }
+  &::-webkit-progress-value {
+    background: currentColor;
+  }
+  &::-moz-progress-bar {
+    background: currentColor;
+  }
+}
+
+/*
+ * Cards as wide as they read well, as many columns as fit: the room decides,
+ * not the viewport, so an open or closed side rail is handled too.
+ */
+@utility grid-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+}
+
+/* A scrollbar inside a surface, as quiet as its borders. */
+@utility scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--token-border) transparent;
+}
+
 /* Room for the fixed bottom navigation plus the phone's home indicator. */
 @utility pb-nav {
   padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
+/*
+ * The room a screen's main column has without scrolling the page: the
+ * viewport less the screen header (4rem and its 1px border), the column's
+ * top padding and, on a phone, the bottom navigation (pb-nav); from md up
+ * its bottom padding.
+ */
+@utility max-h-pane {
+  max-height: calc(100svh - 4rem - 1px - 1rem - 5rem - env(safe-area-inset-bottom));
+  @media (width >= 48rem) {
+    max-height: calc(100svh - 4rem - 1px - 1.5rem - 2.5rem);
+  }
 }
 
 @utility pb-safe {
@@ -89,6 +236,30 @@
       Roboto,
       sans-serif;
     font-variant-numeric: tabular-nums;
+  }
+
+  /*
+   * Tailwind 4 leaves buttons on the default cursor. Everything that acts on a
+   * click shows the hand, so components need no cursor-pointer of their own;
+   * a disabled control keeps the arrow.
+   */
+  :is(
+    button,
+    summary,
+    select,
+    label[for],
+    input:is([type='checkbox'], [type='radio'], [type='color'], [type='file']),
+    [role='button'],
+    [role='tab'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio'],
+    [role='checkbox'],
+    [role='radio'],
+    [role='switch']
+  ):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: pointer;
   }
 
   /* One visible focus style everywhere; components do not restyle it. */

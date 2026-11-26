@@ -1,10 +1,12 @@
 import {
   ApiError,
+  AttachmentType,
   CommandEnvelope,
   actorHeader,
   apiPaths,
   commandNames,
   commands,
+  fileNameHeader,
   resourceNames,
   resources,
 } from '@repo/domain'
@@ -88,6 +90,58 @@ export function buildOpenApi(): JsonSchema {
         },
       },
     }
+  }
+
+  paths[apiPaths.file('{id}')] = {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    put: {
+      operationId: 'uploadFile',
+      tags: ['files'],
+      description:
+        'Stores the bytes and creates the attachments row. Idempotent on the id. Mock-phase stand-in for a signed upload URL.',
+      parameters: [
+        { name: 'groupId', in: 'query', required: true, schema: { type: 'string' } },
+        {
+          name: fileNameHeader,
+          in: 'header',
+          required: true,
+          description: 'The file name, URI-encoded.',
+          schema: { type: 'string' },
+        },
+        {
+          name: actorHeader,
+          in: 'header',
+          required: true,
+          description: 'Mock-phase stand-in for the authenticated session.',
+          schema: { type: 'string' },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: Object.fromEntries(
+          AttachmentType.options.map((type) => [
+            type,
+            { schema: { type: 'string', contentMediaType: type } },
+          ]),
+        ),
+      },
+      responses: {
+        204: { description: 'Stored, or already stored under the same id' },
+        400: errorResponse,
+        401: errorResponse,
+        403: errorResponse,
+        404: errorResponse,
+        409: errorResponse,
+      },
+    },
+    get: {
+      operationId: 'readFile',
+      tags: ['files'],
+      responses: {
+        200: { description: 'The bytes, with their content type' },
+        404: errorResponse,
+      },
+    },
   }
 
   return {

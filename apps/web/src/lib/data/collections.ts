@@ -1,8 +1,9 @@
-import { peerRatingKey, type ResourceName } from '@repo/domain'
+import { noticesSeenKey, peerRatingKey, tieKey, type ResourceName } from '@repo/domain'
 import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { QueryClient } from '@tanstack/react-query'
 import { api, ensureBackend } from './backend'
+import { readSettled } from './write-queue'
 
 /*
  * One API-backed collection per resource. Each loads its rows through the typed
@@ -21,167 +22,308 @@ const queryClient = new QueryClient({
 
 async function load<Name extends ResourceName>(resource: Name) {
   await ensureBackend()
-  return api.list(resource)
+  return readSettled(resource, () => api.list(resource))
 }
 
 /*
  * Written out one by one on purpose: a generic helper loses the row types that
  * the query builder infers for each collection.
  */
+/**
+ * Rows arrive whole from the API. Merged into the old one, a field the server
+ * removed (a postponed game's time) would stay on screen.
+ */
+function whole<Options extends { sync: object }>(options: Options): Options {
+  return { ...options, sync: { ...options.sync, rowUpdateMode: 'full' as const } }
+}
+
 function createAll() {
   return {
     players: createCollection(
-      queryCollectionOptions({
-        id: 'players',
-        queryKey: ['players'],
-        queryFn: () => load('players'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'players',
+          queryKey: ['players'],
+          queryFn: () => load('players'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     venues: createCollection(
-      queryCollectionOptions({
-        id: 'venues',
-        queryKey: ['venues'],
-        queryFn: () => load('venues'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'venues',
+          queryKey: ['venues'],
+          queryFn: () => load('venues'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     groups: createCollection(
-      queryCollectionOptions({
-        id: 'groups',
-        queryKey: ['groups'],
-        queryFn: () => load('groups'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'groups',
+          queryKey: ['groups'],
+          queryFn: () => load('groups'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     memberships: createCollection(
-      queryCollectionOptions({
-        id: 'memberships',
-        queryKey: ['memberships'],
-        queryFn: () => load('memberships'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'memberships',
+          queryKey: ['memberships'],
+          queryFn: () => load('memberships'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     invites: createCollection(
-      queryCollectionOptions({
-        id: 'invites',
-        queryKey: ['invites'],
-        queryFn: () => load('invites'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'invites',
+          queryKey: ['invites'],
+          queryFn: () => load('invites'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     sessions: createCollection(
-      queryCollectionOptions({
-        id: 'sessions',
-        queryKey: ['sessions'],
-        queryFn: () => load('sessions'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'sessions',
+          queryKey: ['sessions'],
+          queryFn: () => load('sessions'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     attendances: createCollection(
-      queryCollectionOptions({
-        id: 'attendances',
-        queryKey: ['attendances'],
-        queryFn: () => load('attendances'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'attendances',
+          queryKey: ['attendances'],
+          queryFn: () => load('attendances'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     teams: createCollection(
-      queryCollectionOptions({
-        id: 'teams',
-        queryKey: ['teams'],
-        queryFn: () => load('teams'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'teams',
+          queryKey: ['teams'],
+          queryFn: () => load('teams'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    tallies: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'tallies',
+          queryKey: ['tallies'],
+          queryFn: () => load('tallies'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    ties: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'ties',
+          queryKey: ['ties'],
+          queryFn: () => load('ties'),
+          queryClient,
+          getKey: (row) => tieKey(row),
+        }),
+      ),
     ),
     matches: createCollection(
-      queryCollectionOptions({
-        id: 'matches',
-        queryKey: ['matches'],
-        queryFn: () => load('matches'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'matches',
+          queryKey: ['matches'],
+          queryFn: () => load('matches'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     matchEvents: createCollection(
-      queryCollectionOptions({
-        id: 'matchEvents',
-        queryKey: ['matchEvents'],
-        queryFn: () => load('matchEvents'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'matchEvents',
+          queryKey: ['matchEvents'],
+          queryFn: () => load('matchEvents'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     ledger: createCollection(
-      queryCollectionOptions({
-        id: 'ledger',
-        queryKey: ['ledger'],
-        queryFn: () => load('ledger'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'ledger',
+          queryKey: ['ledger'],
+          queryFn: () => load('ledger'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    pools: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'pools',
+          queryKey: ['pools'],
+          queryFn: () => load('pools'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    attachments: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'attachments',
+          queryKey: ['attachments'],
+          queryFn: () => load('attachments'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     competitions: createCollection(
-      queryCollectionOptions({
-        id: 'competitions',
-        queryKey: ['competitions'],
-        queryFn: () => load('competitions'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'competitions',
+          queryKey: ['competitions'],
+          queryFn: () => load('competitions'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    rulings: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'rulings',
+          queryKey: ['rulings'],
+          queryFn: () => load('rulings'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     polls: createCollection(
-      queryCollectionOptions({
-        id: 'polls',
-        queryKey: ['polls'],
-        queryFn: () => load('polls'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'polls',
+          queryKey: ['polls'],
+          queryFn: () => load('polls'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     vouches: createCollection(
-      queryCollectionOptions({
-        id: 'vouches',
-        queryKey: ['vouches'],
-        queryFn: () => load('vouches'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'vouches',
+          queryKey: ['vouches'],
+          queryFn: () => load('vouches'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     openCalls: createCollection(
-      queryCollectionOptions({
-        id: 'openCalls',
-        queryKey: ['openCalls'],
-        queryFn: () => load('openCalls'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'openCalls',
+          queryKey: ['openCalls'],
+          queryFn: () => load('openCalls'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    availabilities: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'availabilities',
+          queryKey: ['availabilities'],
+          queryFn: () => load('availabilities'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     peerRatings: createCollection(
-      queryCollectionOptions({
-        id: 'peerRatings',
-        queryKey: ['peerRatings'],
-        queryFn: () => load('peerRatings'),
-        queryClient,
-        getKey: (row) => peerRatingKey(row),
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'peerRatings',
+          queryKey: ['peerRatings'],
+          queryFn: () => load('peerRatings'),
+          queryClient,
+          getKey: (row) => peerRatingKey(row),
+        }),
+      ),
+    ),
+    competitionLog: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'competitionLog',
+          queryKey: ['competitionLog'],
+          queryFn: () => load('competitionLog'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    noticesSeen: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'noticesSeen',
+          queryKey: ['noticesSeen'],
+          queryFn: () => load('noticesSeen'),
+          queryClient,
+          getKey: (row) => noticesSeenKey(row.competitionId, row.playerId),
+        }),
+      ),
+    ),
+    series: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'series',
+          queryKey: ['series'],
+          queryFn: () => load('series'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
     overrides: createCollection(
-      queryCollectionOptions({
-        id: 'overrides',
-        queryKey: ['overrides'],
-        queryFn: () => load('overrides'),
-        queryClient,
-        getKey: (row) => row.id,
-      }),
+      whole(
+        queryCollectionOptions({
+          id: 'overrides',
+          queryKey: ['overrides'],
+          queryFn: () => load('overrides'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
     ),
   } satisfies Record<ResourceName, unknown>
 }

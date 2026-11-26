@@ -3,6 +3,7 @@ import {
   AttendanceId,
   Instant,
   LedgerEntryId,
+  LocalDate,
   MatchEventId,
   MatchId,
   PlayerId,
@@ -14,29 +15,49 @@ import {
   computeRecords,
   balances,
   centavos,
+  parseCentavos,
+  chargedPeriods,
+  defaultLedgerSettings,
+  effectOn,
+  effectiveEntries,
+  ledgerAccess,
+  mayAmend,
+  mayRecordExpense,
+  mayRecordPayment,
+  positions,
+  mayEditPool,
+  pairwiseDebts,
+  poolProblem,
+  seesPool,
+  postings,
+  potCash,
+  resolveSplit,
+  settlePlan,
   claimPermissions,
   claimsOf,
   creditedGoals,
   computeRating,
-  computeStandings,
+  tableOf,
   dataQualityOf,
   evaluateEntry,
   generateRoundRobin,
   inviteState,
   lastUndoable,
-  parseRosterText,
+  skillScore,
   placeOf,
   reliabilityOf,
   rosterOf,
   ruleForStanding,
   scoreOf,
   summarize,
+  pollWinner,
   tallyPoll,
   topScorers,
   type Attendance,
   type BalancerPlayer,
   type EntryRule,
   type LedgerEntry,
+  type Lineup,
   type Match,
   type MatchEvent,
   type TrustProfile,
@@ -52,6 +73,14 @@ function team(name: string): TeamId {
   return TeamId.parse(name)
 }
 const admin = player('admin')
+function side(name: string, ...names: string[]) {
+  const lineup: Lineup = {
+    formation: [1],
+    slots: [null, null],
+    bench: names.map(player),
+  }
+  return { name, kit: 'blue' as const, lineup }
+}
 
 describe('rosterOf', () => {
   const sessionId = SessionId.parse('s1')
@@ -158,7 +187,8 @@ describe('match projections', () => {
 })
 
 describe('ledger', () => {
-  const base = { groupId: GroupId.parse('g'), recordedBy: admin }
+  const base = { groupId: GroupId.parse('g'), recordedBy: admin, attachments: [] }
+  const day = LocalDate.parse('2026-11-20')
   const entries: LedgerEntry[] = [
     {
       ...base,
@@ -181,7 +211,8 @@ describe('ledger', () => {
     {
       ...base,
       id: LedgerEntryId.parse('p1'),
-      playerId: player('leo'),
+      from: player('leo'),
+      to: 'pot',
       at: at(3),
       kind: 'payment',
       amount: centavos(3000),
@@ -199,21 +230,215 @@ describe('ledger', () => {
     {
       ...base,
       id: LedgerEntryId.parse('r1'),
-      playerId: player('pedro'),
       at: at(5),
       kind: 'reversal',
       reversesId: LedgerEntryId.parse('c3'),
     },
   ]
 
+  /* Pedro bought a ball for himself, Leo and Ana; the pot paid the court and kept it. */
+  const ball: LedgerEntry = {
+    ...base,
+    id: LedgerEntryId.parse('e1'),
+    at: at(6),
+    kind: 'expense',
+    category: 'equipment',
+    amount: centavos(10000),
+    paidBy: player('pedro'),
+    date: day,
+    method: 'equal',
+    shares: [
+      { party: player('pedro'), amount: centavos(3334) },
+      { party: player('leo'), amount: centavos(3333) },
+      { party: player('ana'), amount: centavos(3333) },
+    ],
+  }
+  const court: LedgerEntry = {
+    ...base,
+    id: LedgerEntryId.parse('e2'),
+    at: at(7),
+    kind: 'expense',
+    category: 'court',
+    amount: centavos(80000),
+    paidBy: 'pot',
+    date: day,
+    method: 'equal',
+    shares: [{ party: 'pot', amount: centavos(80000) }],
+  }
+
   it('computes balances, ignoring reversed entries', () => {
     const result = balances(entries)
-    expect(result.get(player('leo'))).toBe(0)
+    expect(result.get(player('leo'))).toBeUndefined()
     expect(result.get(player('pedro'))).toBe(3000)
   })
 
-  it('summarizes what is outstanding and received', () => {
-    expect(summarize(entries)).toEqual({ outstanding: 3000, received: 3000, debtors: 1 })
+  it('summarizes what is outstanding, received, spent and in the pot', () => {
+    expect(summarize([...entries, court])).toEqual({
+      outstanding: 3000,
+      received: 3000,
+      spent: 80000,
+      cash: -77000,
+      debtors: 1,
+    })
+  })
+
+  it('keeps every entry zero-sum, so positions always add up to nothing', () => {
+    const all = [...entries, ball, court]
+    for (const entry of effectiveEntries(all)) {
+      expect(postings(entry).reduce((sum, posting) => sum + posting.amount, 0)).toBe(0)
+    }
+    expect([...positions(all).values()].reduce((sum, amount) => sum + amount, 0)).toBe(0)
+  })
+
+  it('makes the payer of a shared expense owed by the others', () => {
+    const result = positions([ball])
+    expect(result.get(player('pedro'))).toBe(-6666)
+    expect(result.get(player('leo'))).toBe(3333)
+    expect(result.get(player('ana'))).toBe(3333)
+    expect(effectOn(ball, player('ana'))).toBe(3333)
+  })
+
+  it('lets the pot absorb what it paid, moving only its cash', () => {
+    expect(positions([court]).size).toBe(0)
+    expect(potCash([court])).toBe(-80000)
+  })
+
+  it('takes an edited expense in place of the one it replaces', () => {
+    const edited: LedgerEntry = {
+      ...ball,
+      id: LedgerEntryId.parse('e1b'),
+      at: at(8),
+      amount: centavos(9000),
+      shares: [
+        { party: player('leo'), amount: centavos(4500) },
+        { party: player('ana'), amount: centavos(4500) },
+      ],
+      replacesId: LedgerEntryId.parse('e1'),
+    }
+    const result = positions([ball, edited])
+    expect(result.get(player('pedro'))).toBe(-9000)
+    expect(result.get(player('leo'))).toBe(4500)
+    expect(effectiveEntries([ball, edited]).map((entry) => entry.id)).toEqual(['e1b'])
+  })
+
+  it('resolves splits to the centavo, with leftovers to the first listed', () => {
+    const among = [player('a'), player('b'), player('c')]
+    expect(resolveSplit(centavos(100), { method: 'equal', among })).toEqual({
+      shares: [
+        { party: player('a'), amount: 34 },
+        { party: player('b'), amount: 33 },
+        { party: player('c'), amount: 33 },
+      ],
+    })
+    const weighted = resolveSplit(centavos(1000), {
+      method: 'units',
+      shares: [
+        { party: player('a'), units: 1 },
+        { party: player('b'), units: 2 },
+        { party: player('c'), units: 3 },
+      ],
+    })
+    expect('shares' in weighted && weighted.shares.map((share) => share.amount)).toEqual([
+      167, 333, 500,
+    ])
+    expect(
+      resolveSplit(centavos(100), {
+        method: 'amounts',
+        shares: [
+          { party: player('a'), amount: centavos(60) },
+          { party: 'pot', amount: centavos(30) },
+        ],
+      }),
+    ).toEqual({ problem: 'mismatch' })
+    expect(
+      resolveSplit(centavos(100), { method: 'equal', among: [player('a'), player('a')] }),
+    ).toEqual({
+      problem: 'duplicate',
+    })
+  })
+
+  it('always adds weighted shares back up to the total', () => {
+    for (let total = 1; total < 400; total += 7) {
+      const result = resolveSplit(centavos(total), {
+        method: 'units',
+        shares: [
+          { party: player('a'), units: 3 },
+          { party: player('b'), units: 7 },
+          { party: 'pot', units: 1 },
+        ],
+      })
+      expect(
+        'shares' in result && result.shares.reduce((sum, share) => sum + share.amount, 0),
+      ).toBe(total)
+    }
+  })
+
+  it('plans few payments that leave everyone even', () => {
+    const current = positions([...entries, ball, court])
+    const plan = settlePlan(current)
+    const after = new Map<string, number>(current)
+    for (const transfer of plan) {
+      after.set(transfer.from, (after.get(transfer.from) ?? 0) - transfer.amount)
+      after.set(transfer.to, (after.get(transfer.to) ?? 0) + transfer.amount)
+    }
+    expect([...after.values()].every((amount) => amount === 0)).toBe(true)
+    expect(plan.length).toBeLessThan(current.size)
+  })
+
+  it('keeps debts pair by pair, netting a payment only against its own pair', () => {
+    const all = [...entries, ball]
+    const debts = pairwiseDebts(all)
+    expect(debts).toContainEqual({ from: player('pedro'), to: 'pot', amount: 3000 })
+    expect(debts).toContainEqual({ from: player('leo'), to: player('pedro'), amount: 3333 })
+    expect(debts).toContainEqual({ from: player('ana'), to: player('pedro'), amount: 3333 })
+    const after = new Map<string, number>()
+    for (const debt of debts) {
+      after.set(debt.from, (after.get(debt.from) ?? 0) + debt.amount)
+      after.set(debt.to, (after.get(debt.to) ?? 0) - debt.amount)
+    }
+    for (const [party, amount] of positions(all)) expect(after.get(party)).toBe(amount)
+  })
+
+  it('knows which months were charged, until a fee is reversed', () => {
+    const fee: LedgerEntry = {
+      ...base,
+      id: LedgerEntryId.parse('m1'),
+      playerId: player('leo'),
+      at: at(1),
+      kind: 'charge',
+      amount: centavos(12000),
+      reason: 'monthly',
+      period: '2026-11',
+    }
+    expect(chargedPeriods([fee]).has('2026-11')).toBe(true)
+    const undone: LedgerEntry = {
+      ...base,
+      id: LedgerEntryId.parse('m1r'),
+      at: at(2),
+      kind: 'reversal',
+      reversesId: LedgerEntryId.parse('m1'),
+    }
+    expect(chargedPeriods([fee, undone]).size).toBe(0)
+  })
+
+  it('lets members record only what came out of their own pocket, when the group allows it', () => {
+    const closed = ledgerAccess('member', defaultLedgerSettings)
+    const open = ledgerAccess('member', { recording: 'members', visibility: 'own' })
+    const own = { paidBy: player('leo'), shares: [{ party: player('ana') }] }
+    expect(mayRecordExpense(closed, player('leo'), own)).toBe(false)
+    expect(mayRecordExpense(open, player('leo'), own)).toBe(true)
+    expect(mayRecordExpense(open, player('ana'), own)).toBe(false)
+    expect(mayRecordExpense(open, player('leo'), { ...own, shares: [{ party: 'pot' }] })).toBe(
+      false,
+    )
+    expect(mayRecordPayment(open, player('leo'), { from: player('leo'), to: 'pot' })).toBe(false)
+    expect(mayRecordPayment(open, player('leo'), { from: player('leo'), to: player('ana') })).toBe(
+      true,
+    )
+    expect(ledgerAccess('admin', defaultLedgerSettings).sees).toBe('everything')
+    expect(ledgerAccess('outsider', defaultLedgerSettings).sees).toBe('none')
+    expect(mayAmend(open, player('leo'), { ...ball, recordedBy: player('leo') })).toBe(true)
+    expect(mayAmend(open, player('leo'), ball)).toBe(false)
   })
 })
 
@@ -235,11 +460,15 @@ describe('competition', () => {
     expect(generateRoundRobin([team('solo')])).toEqual([])
   })
 
-  it('orders the table by points, goal difference, then goals scored', () => {
+  it('orders the table by points, then its tiebreakers', () => {
     function finished(id: string, home: string, away: string): Match {
       return {
         id: MatchId.parse(id),
-        context: { kind: 'session', sessionId: SessionId.parse('s') },
+        context: {
+          kind: 'session',
+          sessionId: SessionId.parse('s'),
+          sides: { home: side(home), away: side(away) },
+        },
         homeTeamId: team(home),
         awayTeamId: team(away),
         status: 'finished',
@@ -264,11 +493,13 @@ describe('competition', () => {
       [MatchId.parse('m2'), [...goals('m2', 'c', 2), ...goals('m2', 'd', 2)]],
       [MatchId.parse('m3'), [...goals('m3', 'a', 0), ...goals('m3', 'c', 1)]],
     ])
-    const table = computeStandings(
-      ids.map((id) => ({ id })),
-      matches,
-      events,
-      { win: 3, draw: 1, loss: 0 },
+    const table = tableOf(
+      ids,
+      matches.map((match) => ({ match, result: scoreOf(match, events.get(match.id) ?? []) })),
+      {
+        points: { win: 3, draw: 1, loss: 0 },
+        tiebreakers: ['goalDifference', 'goalsFor'],
+      },
     )
     expect(table.map((row) => [row.teamId, row.points, row.goalDifference])).toEqual([
       ['c', 4, 1],
@@ -378,59 +609,42 @@ describe('balanceTeams', () => {
   })
 })
 
-describe('parseRosterText', () => {
-  it('reads a typical WhatsApp list', () => {
-    const text = [
-      '⚽ PELADA DE QUINTA 21h - Quadra do Aterro',
-      'Valor: R$ 30',
-      '',
-      '1. Léo ✅',
-      '2) pedro henrique',
-      '3 - João (goleiro)',
-      '4. Marcos "Sombra" (convidado do Léo)',
-      '5. léo',
-      '',
-      'Goleiros:',
-      '1. Tiago',
-      '',
-      'Espera:',
-      '1. Rafa',
-    ].join('\n')
-    expect(parseRosterText(text)).toEqual([
-      { name: 'Léo', position: undefined, note: undefined },
-      { name: 'Pedro Henrique', position: undefined, note: undefined },
-      { name: 'João', position: 'goalkeeper', note: undefined },
-      { name: 'Marcos "sombra"', position: undefined, note: 'convidado do Léo' },
-      { name: 'Tiago', position: 'goalkeeper', note: undefined },
-    ])
-  })
-
-  it('returns nothing for empty or header-only text', () => {
-    expect(parseRosterText('')).toEqual([])
-    expect(parseRosterText('Lista da pelada\nQuinta 21h')).toEqual([])
-  })
-})
-
 describe('rating', () => {
-  it('starts as the admin rating and shifts toward results with more games', () => {
-    const fresh = computeRating({
-      adminRating: 3,
-      peerRatings: [],
-      results: { won: 0, drawn: 0, lost: 0 },
-    })
-    expect(fresh.value).toBe(3)
-    expect(fresh.confidence).toBe(0)
+  it('starts as the attributes and shifts with peers and results', () => {
+    const overall = skillScore(70)
+    const none = { won: 0, drawn: 0, lost: 0 }
+    const fresh = computeRating({ overall, peerRatings: [], results: none })
+    expect(fresh).toMatchObject({ value: 70, confidence: 0, provisional: false })
 
     const veteran = computeRating({
-      adminRating: 3,
+      overall,
       peerRatings: [4, 4, 5, 4, 1],
       results: { won: 30, drawn: 5, lost: 5 },
     })
-    expect(veteran.value).toBeGreaterThan(3.5)
+    expect(veteran.value).toBeGreaterThan(75)
     expect(veteran.parts.reduce((sum, part) => sum + part.weight, 0)).toBeCloseTo(1, 10)
     const results = veteran.parts.find((part) => part.source === 'results')
     const adminPart = veteran.parts.find((part) => part.source === 'admin')
     expect(results?.weight).toBeGreaterThan(adminPart?.weight ?? 1)
+  })
+
+  it('leaves a star where they are for winning half the games', () => {
+    const even = computeRating({
+      overall: skillScore(92),
+      peerRatings: [],
+      results: { won: 20, drawn: 0, lost: 20 },
+    })
+    expect(even.value).toBe(92)
+  })
+
+  it('says when it knows nothing, and never shows that as zero', () => {
+    const unknown = computeRating({
+      overall: null,
+      peerRatings: [],
+      results: { won: 0, drawn: 0, lost: 0 },
+    })
+    expect(unknown).toMatchObject({ value: 70, provisional: true })
+    expect(unknown.parts.find((part) => part.source === 'admin')?.value).toBeNull()
   })
 })
 
@@ -451,6 +665,18 @@ describe('invites and polls', () => {
     ]
     expect(tallyPoll({ votes })).toEqual([{ choiceId: 'y', votes: 2 }])
   })
+
+  it('crowns the clear leader of a closed poll, and nobody on a tie', () => {
+    const votes = [
+      { voterId: player('a'), choiceId: player('x') },
+      { voterId: player('b'), choiceId: player('x') },
+      { voterId: player('c'), choiceId: player('y') },
+    ]
+    expect(pollWinner({ status: 'closed', votes })).toBe('x')
+    expect(pollWinner({ status: 'open', votes })).toBeNull()
+    expect(pollWinner({ status: 'closed', votes: votes.slice(1) })).toBeNull()
+    expect(pollWinner({ status: 'closed', votes: [] })).toBeNull()
+  })
 })
 
 describe('records and permissions', () => {
@@ -459,7 +685,11 @@ describe('records and permissions', () => {
     const matchId = MatchId.parse('m1')
     const match: Match = {
       id: matchId,
-      context: { kind: 'session', sessionId },
+      context: {
+        kind: 'session',
+        sessionId,
+        sides: { home: side('Azul', 'leo', 'pedro'), away: side('Laranja', 'caio') },
+      },
       homeTeamId: team('blue'),
       awayTeamId: team('orange'),
       status: 'finished',
@@ -478,10 +708,6 @@ describe('records and permissions', () => {
     }
     const records = computeRecords(
       [match, { ...match, id: MatchId.parse('m2'), status: 'scheduled' }],
-      new Map([
-        [team('blue'), [player('leo'), player('pedro')]],
-        [team('orange'), [player('caio')]],
-      ]),
       new Map([[matchId, [goal]]]),
     )
     expect(records.get(player('leo'))).toMatchObject({ games: 1, won: 1, goals: 1, sessions: 1 })
@@ -580,5 +806,40 @@ describe('goal claims', () => {
       confirm: false,
       reject: true,
     })
+  })
+})
+
+describe('parseCentavos', () => {
+  it('reads reais as people type them, without floating point', () => {
+    expect(parseCentavos('30')).toBe(3000)
+    expect(parseCentavos('R$ 1.234,56')).toBe(123456)
+    expect(parseCentavos('12,5')).toBe(1250)
+    expect(parseCentavos('12.5')).toBe(1250)
+    expect(parseCentavos('1.200')).toBe(120000)
+    expect(parseCentavos('0,1')).toBe(10)
+    expect(parseCentavos('19,99')).toBe(1999)
+  })
+
+  it('refuses what is not an amount', () => {
+    for (const text of ['', 'abc', '1,234', '-5', '1,2,3', '12.345,6x']) {
+      expect(parseCentavos(text)).toBeUndefined()
+    }
+  })
+})
+
+describe('rateios', () => {
+  const pool = { members: [player('leo'), player('ana')], createdBy: player('leo') }
+
+  it('keeps everyone but its members and the pot out', () => {
+    expect(poolProblem(pool, [player('leo'), 'pot'])).toBeUndefined()
+    expect(poolProblem(pool, [player('leo'), player('bia')])).toBe('outsider')
+  })
+
+  it('is edited by organizers, or by whoever made it when members may record', () => {
+    const open = ledgerAccess('member', { recording: 'members', visibility: 'own' })
+    expect(mayEditPool(open, player('leo'), pool)).toBe(true)
+    expect(mayEditPool(open, player('ana'), pool)).toBe(false)
+    expect(seesPool(open, player('ana'), pool)).toBe(true)
+    expect(seesPool(open, player('bia'), pool)).toBe(false)
   })
 })

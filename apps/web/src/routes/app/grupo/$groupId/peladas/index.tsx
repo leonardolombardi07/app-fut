@@ -1,0 +1,319 @@
+import {
+  type GroupId,
+  type Player,
+  type PlayerId,
+  type Session,
+  type SessionId,
+  type VenueId,
+} from '@repo/domain'
+import { createFileRoute } from '@tanstack/react-router'
+import { Plus } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import {
+  now,
+  useGroup,
+  useGroupInsights,
+  usePlayers,
+  useSessions,
+  useStanding,
+  useVenues,
+  useViewer,
+  type GroupInsights,
+} from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { normalize } from '@/lib/search'
+import { NotFound } from '../../../-shared/not-found'
+import { ScheduleSheet } from '../../../-shared/schedule-sheet'
+import { Screen, Section } from '../../../-shared/screen'
+import { shownScore } from '../../../-shared/skill/score-chip'
+import {
+  SessionsSearch,
+  filtersOf,
+  isFiltered,
+  phaseOf,
+  searchOf,
+  type Filters,
+  type Phase,
+} from './-index/filters'
+import { SessionCard } from './-index/session-card'
+import { Toolbar } from './-index/toolbar'
+import { useSessionFacts, type SessionFacts } from './-index/use-session-facts'
+
+export const Route = createFileRoute('/app/grupo/$groupId/peladas/')({
+  validateSearch: SessionsSearch,
+  component: SessionsScreen,
+})
+
+const pageSize = 24
+
+const sectionTitle = {
+  upcoming: 'sessions.upcoming',
+  open: 'sessions.open',
+  past: 'sessions.past',
+} as const satisfies Record<Phase, string>
+
+type Row = { session: Session; facts: SessionFacts; phase: Phase }
+
+/** Every session of the group: what is coming, what waits to be written up, and the history. */
+function SessionsScreen() {
+  const { groupId } = Route.useParams()
+  const viewer = useViewer()
+  const group = useGroup(groupId)
+  const { standing } = useStanding(groupId, viewer.playerId)
+  /* A group's history is for the group. */
+  if (!group || standing === 'outsider') return <NotFound />
+  return <Sessions groupId={group.id} />
+}
+
+function Sessions({ groupId }: { groupId: GroupId }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const viewer = useViewer()
+  const group = useGroup(groupId)
+  const { can } = useStanding(groupId, viewer.playerId)
+  const sessions = useSessions(groupId)
+  const insights = useGroupInsights(groupId)
+  const facts = useSessionFacts(sessions, insights)
+  const players = usePlayers()
+  const venues = useVenues()
+  const search = Route.useSearch()
+  const navigate = Route.useNavigate()
+  const filters = filtersOf(search)
+  const [scheduling, setScheduling] = useState(false)
+
+  const venueNames = useMemo(() => new Map(venues.map((venue) => [venue.id, venue.name])), [venues])
+  /* Only the places this group has played at, most used first. */
+  const playedAt = useMemo(() => {
+    const uses = new Map<VenueId, number>()
+    for (const session of sessions) uses.set(session.venueId, (uses.get(session.venueId) ?? 0) + 1)
+    return [...uses]
+      .sort((a, b) => b[1] - a[1])
+      .flatMap(([id]) => {
+        const name = venueNames.get(id)
+        return name === undefined ? [] : [{ id, name }]
+      })
+  }, [sessions, venueNames])
+
+  /* What a search reads for each day: its name, place, date and who was crowned. */
+  const haystacks = useMemo(() => {
+    const texts = new Map<SessionId, string>()
+    for (const session of sessions) {
+      const mvp = facts.get(session.id)?.mvp
+      const mvpPlayer = mvp === null || mvp === undefined ? undefined : players.get(mvp)
+      texts.set(
+        session.id,
+        normalize(
+          [
+            session.name ?? '',
+            venueNames.get(session.venueId) ?? '',
+            format.day(session.startsAt),
+            format.date(session.startsAt),
+            mvpPlayer ? `${mvpPlayer.name} ${mvpPlayer.nickname ?? ''}` : '',
+          ].join(' '),
+        ),
+      )
+    }
+    return texts
+  }, [sessions, facts, players, venueNames, format])
+
+  const rows = useMemo(() => {
+    const at = now()
+    const needles = normalize(filters.query).split(/\s+/).filter(Boolean)
+    const matching: Row[] = []
+    for (const session of sessions) {
+      const sessionFacts = facts.get(session.id)
+      if (!sessionFacts) continue
+      const phase = phaseOf(session, at)
+      if (filters.show !== 'all' && phase !== filters.show) continue
+      if (filters.venue !== undefined && session.venueId !== filters.venue) continue
+      if (filters.mine && !sessionFacts.players.includes(viewer.playerId)) continue
+      const haystack = haystacks.get(session.id) ?? ''
+      if (!needles.every((needle) => haystack.includes(needle))) continue
+      matching.push({ session, facts: sessionFacts, phase })
+    }
+    return sortRows(matching, filters.sort)
+  }, [
+    sessions,
+    facts,
+    haystacks,
+    filters.query,
+    filters.show,
+    filters.venue,
+    filters.mine,
+    filters.sort,
+    viewer.playerId,
+  ])
+
+  function change(next: Partial<Filters>): void {
+    void navigate({ search: searchOf({ ...filters, ...next }), replace: true })
+  }
+
+  return (
+    <Screen
+      group={group}
+      title={intl.formatMessage({ id: 'sessions.title' })}
+      actions={
+        can('session.manage') ? (
+          <Button
+            size="sm"
+            data-testid="sessions-schedule"
+            onClick={() => {
+              setScheduling(true)
+            }}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            <FormattedMessage id="home.schedule" />
+          </Button>
+        ) : null
+      }
+    >
+      {sessions.length === 0 ? (
+        <EmptyState
+          title={intl.formatMessage({ id: 'sessions.empty' })}
+          description={intl.formatMessage({ id: 'home.noSession.description' })}
+        />
+      ) : (
+        <>
+          <Toolbar filters={filters} onChange={change} venues={playedAt} count={rows.length} />
+          {rows.length === 0 ? (
+            <EmptyState
+              title={intl.formatMessage({ id: 'sessions.noResults' })}
+              description={intl.formatMessage({ id: 'sessions.noResults.description' })}
+              {...(isFiltered(filters)
+                ? {
+                    action: (
+                      <Button
+                        variant="secondary"
+                        data-testid="sessions-clear"
+                        onClick={() => {
+                          void navigate({ search: {}, replace: true })
+                        }}
+                      >
+                        <FormattedMessage id="sessions.clear" />
+                      </Button>
+                    ),
+                  }
+                : {})}
+            />
+          ) : (
+            /* A new search starts again from the first page. */
+            <Results
+              key={JSON.stringify(searchOf(filters))}
+              rows={rows}
+              sectioned={filters.sort === 'date'}
+              players={players}
+              venueNames={venueNames}
+              insights={insights}
+            />
+          )}
+        </>
+      )}
+      {group ? (
+        <ScheduleSheet group={group} open={scheduling} onOpenChange={setScheduling} />
+      ) : null}
+    </Screen>
+  )
+}
+
+function latestFirst(a: Row, b: Row): number {
+  return b.session.startsAt.localeCompare(a.session.startsAt)
+}
+
+/** Highest first; a day with nothing to compare goes last; then the latest day first. */
+function sortRows(rows: Row[], sort: Filters['sort']): Row[] {
+  if (sort === 'date') {
+    /* By section: the next session first, then the latest of the rest. */
+    const order: Record<Phase, number> = { upcoming: 0, open: 1, past: 2 }
+    return rows.sort(
+      (a, b) =>
+        order[a.phase] - order[b.phase] ||
+        (a.phase === 'upcoming'
+          ? a.session.startsAt.localeCompare(b.session.startsAt)
+          : latestFirst(a, b)),
+    )
+  }
+  function value(row: Row): number | null {
+    if (sort === 'level') return row.facts.level
+    if (sort === 'goals') return row.phase === 'upcoming' ? null : row.facts.day.goals
+    return row.facts.players.length
+  }
+  return rows.sort((a, b) => {
+    const left = value(a)
+    const right = value(b)
+    if (left === null || right === null) {
+      return left === right ? latestFirst(a, b) : left === null ? 1 : -1
+    }
+    return right - left || latestFirst(a, b)
+  })
+}
+
+const gridClass = 'grid grid-cards gap-3 md:gap-4'
+
+function Results({
+  rows,
+  sectioned,
+  players,
+  venueNames,
+  insights,
+}: {
+  rows: readonly Row[]
+  sectioned: boolean
+  players: ReadonlyMap<PlayerId, Player>
+  venueNames: ReadonlyMap<VenueId, string>
+  insights: GroupInsights
+}) {
+  const intl = useIntl()
+  const [shown, setShown] = useState(pageSize)
+  const visible = rows.slice(0, shown)
+
+  function cards(list: readonly Row[]) {
+    return (
+      <ul className={gridClass}>
+        {list.map(({ session, facts }) => {
+          const mvp = facts.mvp === null ? undefined : players.get(facts.mvp)
+          return (
+            <SessionCard
+              key={session.id}
+              session={session}
+              facts={facts}
+              venueName={venueNames.get(session.venueId)}
+              mvp={
+                mvp ? { player: mvp, score: shownScore(insights.ratings.get(mvp.id)) } : undefined
+              }
+            />
+          )
+        })}
+      </ul>
+    )
+  }
+
+  return (
+    <>
+      {sectioned
+        ? (['upcoming', 'open', 'past'] as const).map((phase) => {
+            const list = visible.filter((row) => row.phase === phase)
+            return list.length === 0 ? null : (
+              <Section key={phase} title={intl.formatMessage({ id: sectionTitle[phase] })}>
+                {cards(list)}
+              </Section>
+            )
+          })
+        : cards(visible)}
+      {rows.length > shown ? (
+        <Button
+          variant="secondary"
+          className="self-center"
+          data-testid="sessions-more"
+          onClick={() => {
+            setShown(shown + pageSize)
+          }}
+        >
+          <FormattedMessage id="sessions.more" />
+        </Button>
+      ) : null}
+    </>
+  )
+}

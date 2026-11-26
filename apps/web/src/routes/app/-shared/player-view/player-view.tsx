@@ -1,0 +1,184 @@
+import { displayName, type GroupId, type Player } from '@repo/domain'
+import { BarChart3, Gamepad2, List, SlidersHorizontal, Users } from 'lucide-react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { z } from 'zod'
+import { Badge } from '@/components/ui/badge'
+import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
+import { useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
+import { shownScore } from '../skill/score-chip'
+import { AttributesTab } from './attributes-tab'
+import { OverviewTab } from './overview-tab'
+import { PlayerCard } from './player-card'
+import { PlaystylesTab } from './playstyles-tab'
+import { SimilarTab } from './similar-tab'
+import { StatsTab } from './stats-tab'
+
+/** A profile's tabs, named as they appear in the address. */
+export const ProfileTab = z.enum(['geral', 'habilidades', 'atributos', 'estatisticas', 'parecidos'])
+export type ProfileTab = z.infer<typeof ProfileTab>
+
+/** Name, how they are known here, and the four numbers people ask about first. */
+function Heading({
+  player,
+  groupId,
+  insights,
+}: {
+  player: Player
+  groupId: GroupId
+  insights: GroupInsights
+}) {
+  const intl = useIntl()
+  const { membership } = useStanding(groupId, player.id)
+  const record = insights.records.get(player.id)
+  const stats = [
+    { id: 'games', label: 'profile.stats.games', value: record?.games ?? 0 },
+    { id: 'wins', label: 'profile.stats.wins', value: record?.won ?? 0 },
+    { id: 'goals', label: 'profile.stats.goals', value: record?.goals ?? 0 },
+    { id: 'assists', label: 'profile.stats.assists', value: record?.assists ?? 0 },
+  ] as const
+  return (
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
+        <h2 className="truncate text-3xl font-semibold" data-testid="profile-name">
+          {displayName(player)}
+        </h2>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position">
+            <FormattedMessage id={`position.${player.position}`} />
+          </span>
+          {membership ? (
+            <Badge>
+              <FormattedMessage id={`member.role.${membership.role}`} />
+            </Badge>
+          ) : null}
+          {player.account.kind === 'guest' ? (
+            <Badge>
+              <FormattedMessage id="profile.guest" />
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+      <dl className="grid max-w-md grid-cols-4 gap-2" data-testid="profile-stats">
+        {stats.map((stat) => (
+          <div
+            key={stat.id}
+            className="flex flex-col-reverse rounded-2xl border border-border p-3 text-center"
+          >
+            <dt className="mt-1 text-xs font-semibold tracking-wide text-text-muted uppercase">
+              <FormattedMessage id={stat.label} />
+            </dt>
+            <dd className="font-display text-4xl leading-none">{intl.formatNumber(stat.value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
+/**
+ * A player as the group sees them: card, heading and tabs. The same view is
+ * the profile page, the side panel beside the roster and its full screen; it
+ * lays itself out by the room it gets, not by the window, so a narrow panel
+ * stacks what a wide page puts side by side.
+ */
+export function PlayerView({
+  player,
+  groupId,
+  tab,
+  onTabChange,
+}: {
+  player: Player
+  groupId: GroupId
+  tab: ProfileTab
+  onTabChange: (tab: ProfileTab) => void
+}) {
+  const intl = useIntl()
+  const viewer = useViewer()
+  /* Computed once here and passed down: every tab reads the same history. */
+  const insights = useGroupInsights(groupId)
+  const viewerStanding = useStanding(groupId, viewer.playerId)
+  const { membership } = useStanding(groupId, player.id)
+  const rating = insights.ratings.get(player.id)
+
+  const items: readonly TabItem<ProfileTab>[] = [
+    {
+      value: 'geral',
+      label: intl.formatMessage({ id: 'profile.tab.overview' }),
+      icon: <List />,
+      testId: 'profile-tab-overview',
+    },
+    {
+      value: 'habilidades',
+      label: intl.formatMessage({ id: 'profile.tab.playstyles' }),
+      icon: <Gamepad2 />,
+      testId: 'profile-tab-playstyles',
+    },
+    {
+      value: 'atributos',
+      label: intl.formatMessage({ id: 'profile.tab.attributes' }),
+      icon: <SlidersHorizontal />,
+      testId: 'profile-tab-attributes',
+    },
+    {
+      value: 'estatisticas',
+      label: intl.formatMessage({ id: 'profile.tab.stats' }),
+      icon: <BarChart3 />,
+      testId: 'profile-tab-stats',
+    },
+    {
+      value: 'parecidos',
+      label: intl.formatMessage({ id: 'profile.tab.similar' }),
+      icon: <Users />,
+      testId: 'profile-tab-similar',
+    },
+  ]
+
+  return (
+    <div className="@container flex flex-col gap-6" data-testid="player-view">
+      <header className="flex flex-col items-center gap-6 @xl:flex-row @xl:items-start">
+        <PlayerCard
+          player={player}
+          score={shownScore(rating)}
+          attributes={membership?.attributes ?? {}}
+        />
+        <Heading player={player} groupId={groupId} insights={insights} />
+      </header>
+
+      <Tabs
+        label={intl.formatMessage({ id: 'profile.tabs' })}
+        value={tab}
+        onValueChange={onTabChange}
+        items={items}
+      >
+        <TabPanel value="geral">
+          <OverviewTab player={player} groupId={groupId} insights={insights} />
+        </TabPanel>
+        <TabPanel value="habilidades">
+          <PlaystylesTab
+            membership={membership}
+            player={player}
+            canEdit={viewerStanding.can('ratings.edit')}
+          />
+        </TabPanel>
+        <TabPanel value="atributos">
+          <AttributesTab
+            membership={membership}
+            player={player}
+            canEdit={viewerStanding.can('ratings.edit')}
+          />
+        </TabPanel>
+        <TabPanel value="estatisticas">
+          <StatsTab playerId={player.id} groupId={groupId} insights={insights} />
+        </TabPanel>
+        <TabPanel value="parecidos">
+          <SimilarTab
+            player={player}
+            membership={membership}
+            groupId={groupId}
+            insights={insights}
+          />
+        </TabPanel>
+      </Tabs>
+    </div>
+  )
+}

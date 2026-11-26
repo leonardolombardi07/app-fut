@@ -2,13 +2,14 @@ import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { useDataState } from './ready'
+import { useRealtime } from './signals'
 
 function Skeleton() {
   return (
     <div
       role="status"
       aria-busy="true"
-      className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-6"
+      className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pt-6 md:max-w-5xl md:px-8"
       data-testid="data-loading"
     >
       <span className="sr-only">
@@ -28,6 +29,8 @@ function Skeleton() {
  * a way out if the data cannot be loaded.
  */
 export function DataGate({ children }: { children: ReactNode }) {
+  /* Before the first read: what changes while it loads must not be missed. */
+  useRealtime()
   const state = useDataState()
   if (state === 'ready') return children
   if (state === 'loading') return <Skeleton />

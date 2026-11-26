@@ -1,4 +1,4 @@
-import { type GroupId, type PlayerId } from '@repo/domain'
+import { isPlayerCall, type GroupId, type PlayerId } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -19,6 +19,7 @@ import {
 import { useFormat } from '@/lib/format'
 import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
+import { shownScore } from '../-shared/skill/score-chip'
 import { sessionWhen } from '../-shared/session-panel'
 
 export const Route = createFileRoute('/app/goleiro/')({
@@ -76,18 +77,24 @@ function Keeper({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId })
         attendance.answer === 'in',
     ),
   )
-  const keeperCalls = calls.filter((call) => call.role === 'goalkeeper' && call.status === 'open')
+  const keeperCalls = calls.filter(
+    (call) => isPlayerCall(call) && call.role === 'goalkeeper' && call.status === 'open',
+  )
   const rating = insights.ratings.get(playerId)
   const reliability = insights.reliability.get(playerId)
   const record = insights.records.get(playerId)
 
   return (
-    <Screen title={intl.formatMessage({ id: 'keeper.title' })} back={{ to: '/app/mais' }}>
+    <Screen
+      title={intl.formatMessage({ id: 'keeper.title' })}
+      back={{ to: '/app/mais' }}
+      className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10"
+    >
       <Section title={intl.formatMessage({ id: 'keeper.reputation' })}>
         <div className="grid grid-cols-3 gap-2" data-testid="keeper-reputation">
           <Tile
             label={intl.formatMessage({ id: 'keeper.rating' })}
-            value={rating ? format.rating(rating.value) : '-'}
+            value={format.score(shownScore(rating))}
           />
           <Tile
             label={intl.formatMessage({ id: 'keeper.reliability' })}
@@ -108,7 +115,7 @@ function Keeper({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId })
             {booked.map((session) => (
               <li key={session.id}>
                 <Link
-                  to="/app/jogo/$sessionId"
+                  to="/app/pelada/$sessionId"
                   params={{ sessionId: session.id }}
                   className="block rounded-2xl border border-border p-4"
                 >
@@ -131,7 +138,11 @@ function Keeper({ playerId, groupId }: { playerId: PlayerId; groupId: GroupId })
             <FormattedMessage id="keeper.calls.empty" />
           </p>
         ) : (
-          <Link to="/app/descobrir" className={buttonClass({ variant: 'secondary' })}>
+          <Link
+            to="/app/descobrir"
+            search={{ papel: 'goleiro' }}
+            className={buttonClass({ variant: 'secondary' })}
+          >
             <FormattedMessage id="keeper.calls.open" />
           </Link>
         )}

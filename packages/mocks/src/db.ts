@@ -1,4 +1,11 @@
-import { resourceNames, resources, rowKey, type ResourceName, type Row } from '@repo/domain'
+import {
+  Membership,
+  resourceNames,
+  resources,
+  rowKey,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
 import { z } from 'zod'
 import { type Seed } from './seed'
 
@@ -24,6 +31,8 @@ const Snapshot = z.object({
   ),
   /** Ids of commands already applied, so a retried request changes nothing. */
   processed: z.array(z.string()),
+  /** Removed memberships, for putting back. Stands in for soft deletion. */
+  removed: z.array(Membership).default([]),
 })
 
 export type Db = {
@@ -33,6 +42,10 @@ export type Db = {
   remove: (name: ResourceName, key: string) => void
   wasProcessed: (commandId: string) => boolean
   markProcessed: (commandId: string) => void
+  archiveMembership: (membership: Membership) => void
+  archivedMembership: (id: string) => Membership | undefined
+  /** Take in what another tab saved. Every request starts here: the tabs share one storage. */
+  sync: () => void
   /** Persist the current state. Called once per successful command. */
   commit: () => void
 }
@@ -49,32 +62,49 @@ function fill<Name extends ResourceName>(tables: Tables, name: Name, rows: Row<N
 export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): Db {
   const tables = emptyTables()
   const processed = new Set<string>()
+  const removed = new Map<string, Membership>()
+  /** The blob as this tab last saw it. */
+  let seen: string | null = null
 
-  /* Stored data from an older schema fails validation and is replaced by a fresh seed. */
-  const stored = options.storage?.load() ?? null
-  let snapshot: z.infer<typeof Snapshot> | undefined
-  if (stored !== null) {
+  /** Replace what is in memory with a blob. False if it is from another schema, or broken. */
+  function read(blob: string): boolean {
+    let snapshot: z.infer<typeof Snapshot>
     try {
-      const parsed = Snapshot.safeParse(JSON.parse(stored))
-      if (parsed.success) snapshot = parsed.data
+      snapshot = Snapshot.parse(JSON.parse(blob))
     } catch {
-      snapshot = undefined
+      return false
     }
+    for (const name of resourceNames) {
+      tables[name].clear()
+      fill(tables, name, snapshot.tables[name])
+    }
+    processed.clear()
+    for (const id of snapshot.processed) processed.add(id)
+    removed.clear()
+    for (const membership of snapshot.removed) removed.set(membership.id, membership)
+    return true
   }
-  const source = snapshot?.tables ?? options.seed()
-  for (const name of resourceNames) fill(tables, name, source[name])
-  for (const id of snapshot?.processed ?? []) processed.add(id)
 
   function commit(): void {
     if (!options.storage) return
-    options.storage.save(
-      JSON.stringify({
-        tables: Object.fromEntries(resourceNames.map((name) => [name, [...tables[name].values()]])),
-        processed: [...processed],
-      }),
-    )
+    const blob = JSON.stringify({
+      tables: Object.fromEntries(resourceNames.map((name) => [name, [...tables[name].values()]])),
+      processed: [...processed],
+      removed: [...removed.values()],
+    })
+    options.storage.save(blob)
+    seen = blob
   }
-  if (!snapshot) commit()
+
+  /* Stored data from an older schema fails validation and is replaced by a fresh seed. */
+  const stored = options.storage?.load() ?? null
+  if (stored !== null && read(stored)) {
+    seen = stored
+  } else {
+    const seed = options.seed()
+    for (const name of resourceNames) fill(tables, name, seed[name])
+    commit()
+  }
 
   return {
     rows: (name) => [...tables[name].values()],
@@ -88,6 +118,15 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
     wasProcessed: (commandId) => processed.has(commandId),
     markProcessed(commandId) {
       processed.add(commandId)
+    },
+    archiveMembership(membership) {
+      removed.set(membership.id, membership)
+    },
+    archivedMembership: (id) => removed.get(id),
+    sync() {
+      const current = options.storage?.load() ?? null
+      if (current === null || current === seen) return
+      if (read(current)) seen = current
     },
     commit,
   }

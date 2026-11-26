@@ -1,0 +1,37 @@
+import { formationText, type TeamSheet } from '@repo/domain'
+import { type ReactNode } from 'react'
+import { KitBadge } from '@/components/ui/kit-badge'
+import { cn } from '@/lib/cn'
+
+/** The bar over a pitch: whose it is and how they line up. */
+export function PitchHeading({
+  team,
+  className,
+  children,
+}: {
+  team: TeamSheet
+  className?: string
+  children?: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        'flex min-h-12 items-center gap-2 bg-pitch-stripe px-3 text-on-pitch',
+        className,
+      )}
+    >
+      <KitBadge
+        kit={team.kit}
+        colour={team.colour}
+        name={team.name}
+        size="sm"
+        className="rounded-full"
+      />
+      <h3 className="min-w-0 flex-1 truncate font-semibold">{team.name}</h3>
+      {children}
+      <span className="rounded-full bg-position px-2.5 py-0.5 text-xs font-bold text-on-position">
+        {formationText(team.lineup.formation)}
+      </span>
+    </div>
+  )
+}

@@ -1,9 +1,9 @@
-import { displayName, type Membership, type Player } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { displayName, type Membership, type Player, type Rating } from '@repo/domain'
+import { createFileRoute } from '@tanstack/react-router'
+import { UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button, buttonClass } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TextField } from '@/components/ui/field'
 import {
@@ -14,147 +14,211 @@ import {
   useStanding,
   useViewer,
 } from '@/lib/data'
-import { useFormat } from '@/lib/format'
-import { PlayerRow } from '../../../-shared/player-row'
-import { Screen, Section } from '../../../-shared/screen'
-import { AddPersonSheet } from './-index/add-person-sheet'
 import { dot } from '@/lib/punctuation'
+import { needlesOf, normalize } from '@/lib/search'
+import { PlayerRow } from '../../../-shared/player-row'
+import {
+  rosterSectionTitle,
+  rosterSections,
+  sectionOf,
+  type RosterSection,
+} from '../../../-shared/roster-section'
+import { Screen, Section } from '../../../-shared/screen'
+import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
+import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
+import { AddPersonSheet } from './-index/add-person-sheet'
+import { PlayerPanel, type PanelView } from './-index/player-panel'
 
 export const Route = createFileRoute('/app/grupo/$groupId/elenco/')({
   component: RosterScreen,
 })
 
 type Row = { membership: Membership; player: Player }
-type SectionKey = 'admins' | 'members' | 'hired' | 'guests'
 
-const sectionOrder: readonly SectionKey[] = ['admins', 'members', 'hired', 'guests']
-const sectionTitle: Record<SectionKey, MessageKey> = {
-  admins: 'roster.section.admins',
-  members: 'roster.section.members',
-  hired: 'roster.section.hired',
-  guests: 'roster.section.guests',
-}
+/** The player shown beside the table, and what of them. */
+type Open = { playerId: Player['id']; view: PanelView }
 
-function sectionOf(membership: Membership): SectionKey {
-  if (membership.role === 'admin') return 'admins'
-  if (membership.role === 'guest') return 'guests'
-  return membership.billing === 'hired' ? 'hired' : 'members'
-}
-
+/**
+ * The group's people, as the attribute table: search, filters, sorting and,
+ * for organizers, scores typed in place. Someone from outside keeps the
+ * plain list it always had.
+ */
 function RosterScreen() {
   const intl = useIntl()
-  const format = useFormat()
   const { groupId } = Route.useParams()
   const viewer = useViewer()
   const group = useGroup(groupId)
   const memberships = useMemberships(groupId)
   const players = usePlayers()
   const insights = useGroupInsights(groupId)
-  const { can } = useStanding(groupId, viewer.playerId)
+  const { can, standing } = useStanding(groupId, viewer.playerId)
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
+  const [open, setOpen] = useState<Open>()
 
-  const sections = useMemo(() => {
-    const needle = search.trim().toLowerCase()
-    const grouped = new Map<SectionKey, Row[]>()
-    for (const membership of memberships) {
-      const player = players.get(membership.playerId)
-      if (!player) continue
-      const haystack = `${player.name} ${player.nickname ?? ''}`.toLowerCase()
-      if (needle !== '' && !haystack.includes(needle)) continue
-      const key = sectionOf(membership)
-      grouped.set(key, [...(grouped.get(key) ?? []), { membership, player }])
-    }
-    for (const rows of grouped.values()) {
-      rows.sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR'))
-    }
-    return grouped
-  }, [memberships, players, search])
+  /* Stable between renders, so the table rebuilds only when the people change. */
+  const everyone = useMemo(
+    () =>
+      memberships.flatMap((membership): Row[] => {
+        const player = players.get(membership.playerId)
+        return player ? [{ membership, player }] : []
+      }),
+    [memberships, players],
+  )
 
-  const visible = [...sections.values()].reduce((sum, rows) => sum + rows.length, 0)
+  const actions = can('roster.edit') ? (
+    <>
+      <Button
+        size="sm"
+        data-testid="roster-add"
+        onClick={() => {
+          setAdding(true)
+        }}
+      >
+        <UserPlus aria-hidden="true" className="size-4" />
+        <FormattedMessage id="roster.add.title" />
+      </Button>
+      <AddPersonSheet groupId={groupId} open={adding} onOpenChange={setAdding} />
+    </>
+  ) : undefined
 
   return (
-    <Screen kicker={group?.name ?? ''} title={intl.formatMessage({ id: 'roster.title' })}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="roster.count" values={{ count: memberships.length }} />
-      </p>
-      {can('roster.edit') ? (
-        <Link
-          to="/app/grupo/$groupId/importar"
-          params={{ groupId }}
-          data-testid="roster-import"
-          className={buttonClass({ fullWidth: true })}
+    <div className="lg:flex lg:items-start">
+      <div className="min-w-0 flex-1">
+        <Screen
+          group={group}
+          title={intl.formatMessage({ id: 'roster.title' })}
+          {...(actions === undefined ? {} : { actions })}
         >
-          <FormattedMessage id="roster.import" />
-        </Link>
-      ) : null}
-      {can('roster.edit') ? (
-        <Button
-          variant="secondary"
-          data-testid="roster-add"
-          onClick={() => {
-            setAdding(true)
+          {standing === 'outsider' ? (
+            <OutsiderRoster
+              rows={everyone}
+              ratings={insights.ratings}
+              search={search}
+              onSearchChange={setSearch}
+            />
+          ) : (
+            <AttributeTable
+              rows={everyone}
+              ratings={insights.ratings}
+              editable={can('ratings.edit')}
+              caption={intl.formatMessage({ id: 'roster.title' })}
+              search={search}
+              onSearchChange={setSearch}
+              onOpenPlayer={(playerId) => {
+                setOpen(opened(open, playerId))
+              }}
+              openId={open?.playerId}
+            />
+          )}
+        </Screen>
+      </div>
+      {standing === 'outsider' || open === undefined ? null : (
+        <PlayerPanel
+          key={open.playerId}
+          groupId={groupId}
+          insights={insights}
+          playerId={open.playerId}
+          view={open.view}
+          onViewChange={(view) => {
+            setOpen({ playerId: open.playerId, view })
           }}
-        >
-          <FormattedMessage id="roster.add" />
-        </Button>
-      ) : null}
-      <AddPersonSheet groupId={groupId} open={adding} onOpenChange={setAdding} />
-      <TextField
-        label={intl.formatMessage({ id: 'roster.search' })}
-        placeholder={intl.formatMessage({ id: 'roster.searchPlaceholder' })}
-        type="search"
-        value={search}
-        onChange={(event) => {
-          setSearch(event.target.value)
-        }}
-        data-testid="roster-search"
-      />
+          onClose={() => {
+            setOpen(undefined)
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/**
+ * A row pressed while the panel compares puts that player on the other side,
+ * so people can be held up against one after another without leaving the
+ * table. Otherwise it opens the player.
+ */
+function opened(current: Open | undefined, playerId: Player['id']): Open {
+  if (current?.view.kind !== 'compare') return { playerId, view: { kind: 'player' } }
+  if (playerId === current.playerId) return current
+  return { playerId: current.playerId, view: { kind: 'compare', other: playerId } }
+}
+
+/** Names by section, as the roster always showed someone from outside the group. */
+function OutsiderRoster({
+  rows,
+  ratings,
+  search,
+  onSearchChange,
+}: {
+  rows: readonly Row[]
+  ratings: ReadonlyMap<Player['id'], Rating>
+  search: string
+  onSearchChange: (search: string) => void
+}) {
+  const intl = useIntl()
+  const sections = useMemo(() => {
+    const needles = needlesOf(search)
+    const grouped = new Map<RosterSection, Row[]>()
+    for (const row of rows) {
+      const haystack = normalize(`${row.player.name} ${row.player.nickname ?? ''}`)
+      if (!needles.every((needle) => haystack.includes(needle))) continue
+      const key = sectionOf(row.membership)
+      grouped.set(key, [...(grouped.get(key) ?? []), row])
+    }
+    for (const list of grouped.values()) {
+      list.sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR'))
+    }
+    return grouped
+  }, [rows, search])
+  const visible = [...sections.values()].reduce((total, list) => total + list.length, 0)
+
+  return (
+    <>
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="roster.count" values={{ count: rows.length }} />
+      </p>
+      <div className="md:w-80">
+        <TextField
+          label={intl.formatMessage({ id: 'roster.search' })}
+          placeholder={intl.formatMessage({ id: 'roster.searchPlaceholder' })}
+          type="search"
+          value={search}
+          onChange={(event) => {
+            onSearchChange(event.target.value)
+          }}
+          data-testid="roster-search"
+        />
+      </div>
       {visible === 0 ? (
         <EmptyState title={intl.formatMessage({ id: 'roster.empty' })} />
       ) : (
-        sectionOrder.map((key) => {
-          const rows = sections.get(key)
-          if (!rows || rows.length === 0) return null
+        rosterSections.map((key) => {
+          const list = sections.get(key)
+          if (!list || list.length === 0) return null
           return (
-            <Section key={key} title={intl.formatMessage({ id: sectionTitle[key] })}>
-              <ul className="divide-y divide-border">
-                {rows.map(({ membership, player }) => {
-                  const rating = insights.ratings.get(player.id)
-                  return (
-                    <PlayerRow
-                      key={membership.id}
-                      player={player}
-                      detail={
-                        <>
-                          <FormattedMessage id={`position.${player.position}`} />
-                          {dot}
-                          <FormattedMessage id={`billing.${membership.billing}`} />
-                        </>
-                      }
-                      {...(rating
-                        ? {
-                            trailing: (
-                              <span
-                                className="font-display text-2xl"
-                                aria-label={intl.formatMessage(
-                                  { id: 'roster.rating' },
-                                  { value: format.rating(rating.value) },
-                                )}
-                              >
-                                {format.rating(rating.value)}
-                              </span>
-                            ),
-                          }
-                        : {})}
-                    />
-                  )
-                })}
+            <Section key={key} title={intl.formatMessage({ id: rosterSectionTitle[key] })}>
+              <ul className="*:border-b *:border-border md:grid md:grid-cols-2 md:gap-x-8 xl:grid-cols-3">
+                {list.map(({ membership, player }) => (
+                  <PlayerRow
+                    key={membership.id}
+                    player={player}
+                    detail={
+                      <>
+                        <FormattedMessage id={`position.${player.position}`} />
+                        {dot}
+                        <FormattedMessage id={`billing.${membership.billing}`} />
+                      </>
+                    }
+                    {...(ratings.has(player.id)
+                      ? { trailing: <ScoreChip value={shownScore(ratings.get(player.id))} /> }
+                      : {})}
+                  />
+                ))}
               </ul>
             </Section>
           )
         })
       )}
-    </Screen>
+    </>
   )
 }

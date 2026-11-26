@@ -1,0 +1,190 @@
+import { displayName, type LogEntry, type MatchId, type StageId, type TeamId } from '@repo/domain'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { usePlayers } from '@/lib/data'
+import { useDescribeRuling } from '@/lib/competition/describe-ruling'
+import { type Championship } from '@/lib/competition/use-championship'
+import { useFormat } from '@/lib/format'
+import { space, versus } from '@/lib/punctuation'
+
+/** Words for each kind of entry, read from its data: the screen, not the server, writes them. */
+export function useDescribeEntry(championship: Championship) {
+  const intl = useIntl()
+  const describeRuling = useDescribeRuling(championship.competition)
+  const { matches, teams, competition } = championship
+  function game(matchId: MatchId): string {
+    const match = matches.find((row) => row.id === matchId)
+    if (!match) return intl.formatMessage({ id: 'log.unknownGame' })
+    return `${teams.get(match.homeTeamId)?.name ?? ''} ${versus} ${teams.get(match.awayTeamId)?.name ?? ''}`
+  }
+  function teamList(ids: readonly TeamId[]): string {
+    return intl.formatList(ids.map((id) => teams.get(id)?.name ?? ''))
+  }
+  function stageList(ids: readonly StageId[]): string {
+    return intl.formatList(
+      ids.map(
+        (id) =>
+          competition.stages.find((stage) => stage.id === id)?.name ??
+          intl.formatMessage({ id: 'log.unknownStage' }),
+      ),
+    )
+  }
+  return function describe(entry: LogEntry): { title: string; details: string[] } {
+    const { body } = entry
+    switch (body.kind) {
+      case 'created':
+        return { title: intl.formatMessage({ id: 'log.created' }), details: [] }
+      case 'teams':
+        return {
+          title: intl.formatMessage({ id: 'log.teams' }),
+          details: [
+            ...(body.added.length > 0
+              ? [intl.formatMessage({ id: 'log.teams.added' }, { teams: teamList(body.added) })]
+              : []),
+            ...(body.removed.length > 0
+              ? [intl.formatMessage({ id: 'log.teams.removed' }, { teams: teamList(body.removed) })]
+              : []),
+            ...(body.edited.length > 0
+              ? [intl.formatMessage({ id: 'log.teams.edited' }, { teams: teamList(body.edited) })]
+              : []),
+          ],
+        }
+      case 'planned':
+        return {
+          title: intl.formatMessage({ id: 'log.planned' }, { count: body.changes.length }),
+          details: body.changes.map((change) =>
+            intl.formatMessage(
+              { id: 'log.planned.row' },
+              {
+                game: game(change.matchId),
+                parts: intl.formatList(
+                  change.parts.map((part) => intl.formatMessage({ id: `log.part.${part}` })),
+                ),
+              },
+            ),
+          ),
+        }
+      case 'gameAdded':
+        return {
+          title: intl.formatMessage({ id: 'log.gameAdded' }, { game: game(body.matchId) }),
+          details: [],
+        }
+      case 'result':
+        return {
+          title: intl.formatMessage({ id: 'log.result' }, { game: game(body.matchId) }),
+          details: [],
+        }
+      case 'walkover':
+        return {
+          title: intl.formatMessage(
+            { id: 'log.walkover' },
+            { game: game(body.matchId), absent: body.absent },
+          ),
+          details: [],
+        }
+      case 'abandoned':
+        return {
+          title: intl.formatMessage(
+            { id: 'log.abandoned' },
+            { game: game(body.matchId), decision: body.decision },
+          ),
+          details: [],
+        }
+      case 'voided':
+        return {
+          title: intl.formatMessage({ id: 'log.voided' }, { game: game(body.matchId) }),
+          details: [],
+        }
+      case 'discarded':
+        return {
+          title: intl.formatMessage({ id: 'log.discarded' }, { game: game(body.matchId) }),
+          details: [],
+        }
+      case 'restored':
+        return {
+          title: intl.formatMessage({ id: 'log.restored' }, { game: game(body.matchId) }),
+          details: [],
+        }
+      case 'ruling':
+        return {
+          title: intl.formatMessage({ id: 'log.ruling' }, { ruling: describeRuling(body.body) }),
+          details: [],
+        }
+      case 'stages':
+        return {
+          title: intl.formatMessage({ id: 'log.stages' }),
+          details: [
+            ...(body.added.length > 0
+              ? [intl.formatMessage({ id: 'log.stages.added' }, { stages: stageList(body.added) })]
+              : []),
+            ...(body.removed.length > 0
+              ? [
+                  intl.formatMessage(
+                    { id: 'log.stages.removed' },
+                    { stages: stageList(body.removed) },
+                  ),
+                ]
+              : []),
+            ...(body.edited.length > 0
+              ? [
+                  intl.formatMessage(
+                    { id: 'log.stages.edited' },
+                    { stages: stageList(body.edited) },
+                  ),
+                ]
+              : []),
+          ],
+        }
+      case 'settings':
+        return {
+          title: intl.formatMessage(
+            { id: 'log.settings' },
+            {
+              parts: intl.formatList(
+                body.parts.map((part) => intl.formatMessage({ id: 'change.settings' }, { part })),
+              ),
+            },
+          ),
+          details: [],
+        }
+      case 'season':
+        return {
+          title: intl.formatMessage({ id: 'log.season' }, { season: body.season }),
+          details: [],
+        }
+    }
+  }
+}
+
+/** One entry: what was done, by whom and when. */
+export function LogLine({
+  entry,
+  describe,
+}: {
+  entry: LogEntry
+  describe: ReturnType<typeof useDescribeEntry>
+}) {
+  const players = usePlayers()
+  const format = useFormat()
+  const intl = useIntl()
+  const author = players.get(entry.by)
+  const { title, details } = describe(entry)
+  return (
+    <li className="flex flex-col gap-0.5 px-3 py-3" data-testid={`log-${entry.body.kind}`}>
+      <span className="font-semibold">{title}</span>
+      {details.map((line) => (
+        <span key={line} className="text-sm">
+          {line}
+        </span>
+      ))}
+      <span className="text-xs text-text-muted">
+        <FormattedMessage
+          id="history.by"
+          values={{
+            who: author ? displayName(author) : '',
+            when: `${format.shortDay(entry.at)}${space}${intl.formatTime(entry.at)}`,
+          }}
+        />
+      </span>
+    </li>
+  )
+}

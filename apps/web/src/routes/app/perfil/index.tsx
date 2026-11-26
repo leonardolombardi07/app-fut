@@ -9,8 +9,10 @@ import { Card } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { claimProfile, usePlayer, useViewer, verifyIdentity } from '@/lib/data'
+import { claimProfile, useHomeGroupId, usePlayer, useViewer, verifyIdentity } from '@/lib/data'
 import { setAppTheme, useAppTheme } from '@/lib/theme'
+import { CompareLink } from '../-shared/compare-link'
+import { DetailsEditor } from '../-shared/details-editor'
 import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
 
@@ -22,6 +24,7 @@ function MeScreen() {
   const intl = useIntl()
   const viewer = useViewer()
   const player = usePlayer(viewer.playerId)
+  const groupId = useHomeGroupId(viewer.playerId)
   const theme = useAppTheme()
   const [verifying, setVerifying] = useState(false)
   /* Channel preferences are local for now; the notification router comes with the backend. */
@@ -34,108 +37,121 @@ function MeScreen() {
   const verified = player.account.kind === 'claimed' && player.account.identityVerified
 
   return (
-    <Screen title={intl.formatMessage({ id: 'me.title' })} back={{ to: '/app/mais' }}>
-      <header className="flex items-center gap-4">
-        <Avatar initials={initials(player.name)} size="lg" />
-        <div className="min-w-0">
-          <h2 className="truncate text-2xl font-semibold">{displayName(player)}</h2>
-          <p className="text-text-muted">
-            <FormattedMessage id={`position.${player.position}`} />
-          </p>
+    <Screen
+      title={intl.formatMessage({ id: 'me.title' })}
+      back={{ to: '/app/mais' }}
+      actions={
+        groupId === undefined ? undefined : <CompareLink groupId={groupId} playerId={player.id} />
+      }
+    >
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-10">
+        <div className="flex min-w-0 flex-col gap-4">
+          <header className="flex items-center gap-4">
+            <Avatar initials={initials(player.name)} size="lg" />
+            <div className="min-w-0">
+              <h2 className="truncate text-2xl font-semibold">{displayName(player)}</h2>
+              <p className="text-text-muted">
+                <FormattedMessage id={`position.${player.position}`} />
+              </p>
+            </div>
+          </header>
+          <Link
+            to="/app/jogador/$playerId"
+            params={{ playerId: player.id }}
+            className={buttonClass({ variant: 'secondary' })}
+          >
+            <FormattedMessage id="me.view" />
+          </Link>
+
+          {/* Trust is the base register: plain statuses, no celebration. */}
+          <Section title={intl.formatMessage({ id: 'me.verify.title' })}>
+            <Card className="divide-y divide-border py-1">
+              <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+                <span className="font-semibold">
+                  <FormattedMessage id="me.verify.phone" />
+                </span>
+                {claimed ? (
+                  <Badge tone="positive">
+                    <FormattedMessage id="me.verify.phone.done" />
+                  </Badge>
+                ) : (
+                  <Button
+                    size="sm"
+                    data-testid="me-claim"
+                    onClick={() => {
+                      void claimProfile({ playerId: player.id })
+                    }}
+                  >
+                    <FormattedMessage id="me.verify.phone.action" />
+                  </Button>
+                )}
+              </div>
+              <div className="flex min-h-14 items-center justify-between gap-3 py-2">
+                <span className="font-semibold">
+                  <FormattedMessage id="me.verify.identity" />
+                </span>
+                {verified ? (
+                  <Badge tone="positive">
+                    <FormattedMessage id="me.verify.identity.done" />
+                  </Badge>
+                ) : (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    data-testid="me-verify"
+                    onClick={() => {
+                      setVerifying(true)
+                    }}
+                  >
+                    <FormattedMessage id="me.verify.identity.action" />
+                  </Button>
+                )}
+              </div>
+            </Card>
+          </Section>
+
+          <DetailsEditor player={player} />
         </div>
-      </header>
-      <Link
-        to="/app/jogador/$playerId"
-        params={{ playerId: player.id }}
-        className={buttonClass({ variant: 'secondary' })}
-      >
-        <FormattedMessage id="me.view" />
-      </Link>
+        <div className="flex min-w-0 flex-col gap-4">
+          <Section title={intl.formatMessage({ id: 'me.notifications.title' })}>
+            <Card className="divide-y divide-border py-1">
+              <Switch
+                label={intl.formatMessage({ id: 'me.notifications.push' })}
+                description={intl.formatMessage({ id: 'me.notifications.push.hint' })}
+                checked={push}
+                onCheckedChange={setPush}
+              />
+              <Switch
+                label={intl.formatMessage({ id: 'me.notifications.whatsapp' })}
+                description={intl.formatMessage({ id: 'me.notifications.whatsapp.hint' })}
+                checked={whatsapp}
+                onCheckedChange={setWhatsapp}
+              />
+              <Switch
+                label={intl.formatMessage({ id: 'me.notifications.sms' })}
+                description={intl.formatMessage({ id: 'me.notifications.sms.hint' })}
+                checked={sms}
+                onCheckedChange={setSms}
+              />
+            </Card>
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="me.notifications.note" />
+            </p>
+          </Section>
 
-      {/* Trust is the base register: plain statuses, no celebration. */}
-      <Section title={intl.formatMessage({ id: 'me.verify.title' })}>
-        <Card className="divide-y divide-border py-1">
-          <div className="flex min-h-14 items-center justify-between gap-3 py-2">
-            <span className="font-semibold">
-              <FormattedMessage id="me.verify.phone" />
-            </span>
-            {claimed ? (
-              <Badge tone="positive">
-                <FormattedMessage id="me.verify.phone.done" />
-              </Badge>
-            ) : (
-              <Button
-                size="sm"
-                data-testid="me-claim"
-                onClick={() => {
-                  void claimProfile({ playerId: player.id })
-                }}
-              >
-                <FormattedMessage id="me.verify.phone.action" />
-              </Button>
-            )}
-          </div>
-          <div className="flex min-h-14 items-center justify-between gap-3 py-2">
-            <span className="font-semibold">
-              <FormattedMessage id="me.verify.identity" />
-            </span>
-            {verified ? (
-              <Badge tone="positive">
-                <FormattedMessage id="me.verify.identity.done" />
-              </Badge>
-            ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                data-testid="me-verify"
-                onClick={() => {
-                  setVerifying(true)
-                }}
-              >
-                <FormattedMessage id="me.verify.identity.action" />
-              </Button>
-            )}
-          </div>
-        </Card>
-      </Section>
-
-      <Section title={intl.formatMessage({ id: 'me.notifications.title' })}>
-        <Card className="divide-y divide-border py-1">
-          <Switch
-            label={intl.formatMessage({ id: 'me.notifications.push' })}
-            description={intl.formatMessage({ id: 'me.notifications.push.hint' })}
-            checked={push}
-            onCheckedChange={setPush}
-          />
-          <Switch
-            label={intl.formatMessage({ id: 'me.notifications.whatsapp' })}
-            description={intl.formatMessage({ id: 'me.notifications.whatsapp.hint' })}
-            checked={whatsapp}
-            onCheckedChange={setWhatsapp}
-          />
-          <Switch
-            label={intl.formatMessage({ id: 'me.notifications.sms' })}
-            description={intl.formatMessage({ id: 'me.notifications.sms.hint' })}
-            checked={sms}
-            onCheckedChange={setSms}
-          />
-        </Card>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="me.notifications.note" />
-        </p>
-      </Section>
-
-      <Section title={intl.formatMessage({ id: 'me.appearance.title' })}>
-        <Segmented
-          label={intl.formatMessage({ id: 'me.appearance.title' })}
-          value={theme}
-          onValueChange={setAppTheme}
-          options={[
-            { value: 'light', label: intl.formatMessage({ id: 'me.appearance.light' }) },
-            { value: 'dark', label: intl.formatMessage({ id: 'me.appearance.dark' }) },
-          ]}
-        />
-      </Section>
+          <Section title={intl.formatMessage({ id: 'me.appearance.title' })}>
+            <Segmented
+              label={intl.formatMessage({ id: 'me.appearance.title' })}
+              value={theme}
+              onValueChange={setAppTheme}
+              options={[
+                { value: 'light', label: intl.formatMessage({ id: 'me.appearance.light' }) },
+                { value: 'dark', label: intl.formatMessage({ id: 'me.appearance.dark' }) },
+              ]}
+            />
+          </Section>
+        </div>
+      </div>
 
       <Sheet
         open={verifying}

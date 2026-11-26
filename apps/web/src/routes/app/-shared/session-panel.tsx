@@ -62,7 +62,7 @@ export function SessionSummary({
             <>
               {dot}
               <Link
-                to="/app/quadra/$venueId"
+                to="/app/campo/$venueId"
                 params={{ venueId: venue.id }}
                 data-testid="venue-link"
                 className="underline underline-offset-4"

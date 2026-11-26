@@ -1,0 +1,116 @@
+import { TeamId, type Session } from '@repo/domain'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { chipClass } from '@/components/ui/chip'
+import { KitBadge } from '@/components/ui/kit-badge'
+import { editTeams, useGroup, useSession } from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { NotFound } from '../../../../-shared/not-found'
+import { Screen } from '../../../../-shared/screen'
+import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
+import { type Edit } from '../../../../-shared/team-board/team-actions'
+import { useSessionAccess } from '../../-shared/use-session-access'
+import { useSessionDay } from '../../-shared/use-session-day'
+import { TeamSettings, TeamSummary } from './-index/team-details'
+
+export const Route = createFileRoute('/app/pelada/$sessionId/times/$teamId/')({
+  params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },
+  component: TeamScreen,
+})
+
+function TeamScreen() {
+  const { sessionId, teamId } = Route.useParams()
+  const session = useSession(sessionId)
+  if (!session) return <NotFound />
+  return <GuardedTeam session={session} teamId={teamId} />
+}
+
+/* A team page is levels, attributes and who knows whom: the group's only. */
+function GuardedTeam({ session, teamId }: { session: Session; teamId: TeamId }) {
+  return useSessionAccess(session) === 'member' ? (
+    <Team session={session} teamId={teamId} />
+  ) : (
+    <NotFound />
+  )
+}
+
+function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
+  const intl = useIntl()
+  const group = useGroup(session.groupId)
+  const format = useFormat()
+  const day = useSessionDay(session)
+  const teams = day.play.teams
+  const team = teams.find((row) => row.id === teamId)
+  if (!team) return <NotFound />
+
+  const editable = day.can('board.operate') && session.status !== 'cancelled'
+  function commit(edit: Edit): void {
+    void editTeams({
+      sessionId: session.id,
+      before: teams,
+      after: edit.teams,
+      label: edit.label,
+    })
+  }
+
+  return (
+    <Screen
+      group={group}
+      title={team.name}
+      kicker={intl.formatMessage(
+        { id: 'session.when' },
+        { day: format.date(session.startsAt), time: format.time(session.startsAt) },
+      )}
+      back={{ to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }}
+    >
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-4 lg:gap-6" data-testid="team-page">
+        <aside className="contents lg:flex lg:flex-col lg:gap-4">
+          <nav
+            aria-label={intl.formatMessage({ id: 'team.switch' })}
+            className="flex flex-wrap gap-1.5"
+          >
+            {teams.map((row) => (
+              <Link
+                key={row.id}
+                to="/app/pelada/$sessionId/times/$teamId"
+                params={{ sessionId: session.id, teamId: row.id }}
+                aria-current={row.id === team.id ? 'page' : undefined}
+                data-testid={`team-switch-${row.kit}`}
+                className={chipClass(row.id === team.id)}
+              >
+                <KitBadge
+                  kit={row.kit}
+                  colour={row.colour}
+                  name={row.name}
+                  size="sm"
+                  className="size-4 rounded-full"
+                />
+                {row.name}
+              </Link>
+            ))}
+          </nav>
+          {editable ? (
+            <div className="order-last lg:order-none">
+              <TeamSettings key={team.id} team={team} teams={teams} onEdit={commit} />
+            </div>
+          ) : null}
+        </aside>
+        <div className="min-w-0 lg:col-span-3">
+          <h2 className="sr-only">
+            <FormattedMessage id="team.lineup" />
+          </h2>
+          <LineupEditor
+            key={team.id}
+            teams={teams}
+            focusId={team.id}
+            squad={day.squad}
+            bonds={day.bonds}
+            insights={day.insights}
+            onEdit={editable ? commit : undefined}
+          />
+        </div>
+      </div>
+      <TeamSummary team={team} day={day} />
+    </Screen>
+  )
+}

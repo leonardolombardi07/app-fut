@@ -1,0 +1,233 @@
+import {
+  displayName,
+  type Membership,
+  type Player,
+  type PlayerId,
+  type Roster,
+  type Session,
+} from '@repo/domain'
+import { useNavigate } from '@tanstack/react-router'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { TextField } from '@/components/ui/field'
+import { Sheet } from '@/components/ui/sheet'
+import { answerSession, cancelSession, setSessionRules, updateSession, useVenues } from '@/lib/data'
+import { PlaceSelect, type Place } from '../../../-shared/place-select'
+import { PlayerRow } from '../../../-shared/player-row'
+import { Section } from '../../../-shared/screen'
+import { toLocalInput } from '@/lib/local-time'
+
+/** Change when a scheduled session happens or how many play, or call it off. */
+export function SessionEditor({ session }: { session: Session }) {
+  const intl = useIntl()
+  const navigate = useNavigate()
+  const [editing, setEditing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [when, setWhen] = useState(() => toLocalInput(new Date(session.startsAt)))
+  const [capacity, setCapacity] = useState(String(session.capacity))
+  const [showError, setShowError] = useState(false)
+  const venues = useVenues()
+  const [place, setPlace] = useState<Place>({
+    venueId: session.venueId,
+    ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
+  })
+  /* Another court brings its usual team size along. */
+  const [courtSize, setCourtSize] = useState<number>()
+
+  const start = new Date(when)
+  const places = Number(capacity)
+  const valid =
+    !Number.isNaN(start.getTime()) &&
+    start.getTime() > Date.now() &&
+    Number.isInteger(places) &&
+    places >= 2
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-2">
+        <Button
+          variant="secondary"
+          data-testid="session-edit"
+          onClick={() => {
+            setEditing(true)
+          }}
+        >
+          <FormattedMessage id="session.edit" />
+        </Button>
+        <Button
+          variant="danger"
+          data-testid="session-cancel"
+          onClick={() => {
+            setCancelling(true)
+          }}
+        >
+          <FormattedMessage id="session.cancel" />
+        </Button>
+      </div>
+
+      <Sheet
+        open={editing}
+        onOpenChange={setEditing}
+        title={intl.formatMessage({ id: 'session.edit' })}
+      >
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!valid) {
+              setShowError(true)
+              return
+            }
+            void updateSession({
+              sessionId: session.id,
+              startsAt: start.toISOString(),
+              capacity: places,
+              place,
+            }).then(async (saved) => {
+              if (!saved) return
+              if (courtSize !== undefined && courtSize !== session.playersPerTeam) {
+                const sized = await setSessionRules({
+                  sessionId: session.id,
+                  playersPerTeam: courtSize,
+                })
+                if (!sized) return
+              }
+              setEditing(false)
+            })
+          }}
+        >
+          <TextField
+            label={intl.formatMessage({ id: 'schedule.when' })}
+            type="datetime-local"
+            value={when}
+            onChange={(event) => {
+              setWhen(event.target.value)
+            }}
+            {...(showError && !valid
+              ? { error: intl.formatMessage({ id: 'schedule.error' }) }
+              : {})}
+          />
+          <TextField
+            label={intl.formatMessage({ id: 'schedule.capacity' })}
+            hint={intl.formatMessage({ id: 'schedule.capacityHint' })}
+            inputMode="numeric"
+            value={capacity}
+            data-testid="session-capacity"
+            onChange={(event) => {
+              setCapacity(event.target.value)
+            }}
+          />
+          <PlaceSelect
+            venues={venues}
+            value={place}
+            onValueChange={(next, court) => {
+              setPlace(next)
+              setCourtSize(court?.playersPerTeam)
+            }}
+          />
+          <Button type="submit" fullWidth data-testid="session-save">
+            <FormattedMessage id="session.edit.save" />
+          </Button>
+        </form>
+      </Sheet>
+
+      {/* Calling a session off reaches everyone who confirmed, so it asks first. */}
+      <Sheet
+        open={cancelling}
+        onOpenChange={setCancelling}
+        title={intl.formatMessage({ id: 'session.cancel.title' })}
+        description={intl.formatMessage({ id: 'session.cancel.description' })}
+      >
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="danger"
+            fullWidth
+            data-testid="session-cancel-confirm"
+            onClick={() => {
+              void cancelSession({ sessionId: session.id }).then((cancelled) => {
+                setCancelling(false)
+                if (cancelled) void navigate({ to: '/app' })
+              })
+            }}
+          >
+            <FormattedMessage id="session.cancel.confirm" />
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setCancelling(false)
+            }}
+          >
+            <FormattedMessage id="session.cancel.keep" />
+          </Button>
+        </div>
+      </Sheet>
+    </>
+  )
+}
+
+/**
+ * Members who have not answered. An organizer can confirm any of them; doing so
+ * skips the entry policy for that person, and the app keeps a record of it.
+ */
+export function Unanswered({
+  session,
+  roster,
+  memberships,
+  players,
+}: {
+  session: Session
+  roster: Roster
+  memberships: Membership[]
+  players: Map<PlayerId, Player>
+}) {
+  const intl = useIntl()
+  const waiting = useMemo(() => {
+    const answered = new Set(
+      [...roster.confirmed, ...roster.waitlist, ...roster.out].map((row) => row.playerId),
+    )
+    return memberships
+      .filter((membership) => !answered.has(membership.playerId))
+      .flatMap((membership) => {
+        const player = players.get(membership.playerId)
+        return player ? [player] : []
+      })
+      .sort((a, b) => displayName(a).localeCompare(displayName(b), 'pt-BR'))
+  }, [roster, memberships, players])
+
+  if (waiting.length === 0) return null
+  return (
+    <Section
+      title={intl.formatMessage(
+        { id: 'session.roster.titleCount' },
+        { title: intl.formatMessage({ id: 'session.unanswered' }), count: waiting.length },
+      )}
+    >
+      <p className="text-sm text-text-muted">
+        <FormattedMessage id="session.unanswered.hint" />
+      </p>
+      <ul className="divide-y divide-border" data-testid="unanswered">
+        {waiting.map((player) => (
+          <PlayerRow
+            key={player.id}
+            player={player}
+            detail={<FormattedMessage id={`position.${player.position}`} />}
+            trailing={
+              <Button
+                variant="secondary"
+                size="sm"
+                data-testid={`confirm-${player.id}`}
+                onClick={() => {
+                  void answerSession({ sessionId: session.id, playerId: player.id, answer: 'in' })
+                }}
+              >
+                <FormattedMessage id="session.unanswered.confirm" />
+              </Button>
+            }
+          />
+        ))}
+      </ul>
+    </Section>
+  )
+}

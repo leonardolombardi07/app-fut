@@ -1,0 +1,80 @@
+import { type GroupId, type PlayerId, type SessionId } from './ids'
+import { otherPositionsOf, type Foot, type Player, type Position } from './player'
+import { type Attendance, type Session } from './session'
+import { reliabilityOf, type TrustProfile, type Vouch } from './trust'
+
+/*
+ * What someone outside a player's groups may learn about them: the facts an
+ * entry policy asks about, and how they play. Never a group's attributes,
+ * ratings, ties or money, and nothing at all about a minor.
+ */
+
+export type NetworkCard = {
+  playerId: PlayerId
+  position: Position
+  otherPositions: readonly Position[]
+  foot: Foot | undefined
+  phone: boolean
+  identity: boolean
+  /** Groups whose members answer for them. */
+  vouches: number
+  /** Days played at finished sessions, in any group. */
+  days: number
+  /** How many groups they have played with. */
+  groups: number
+  /** Show-up rate in percent across every group; `null` with no history. */
+  reliability: number | null
+}
+
+type NetworkData = {
+  attendances: readonly Attendance[]
+  sessions: readonly Pick<Session, 'id' | 'groupId' | 'status'>[]
+  vouches: readonly Pick<Vouch, 'playerId' | 'groupId'>[]
+}
+
+/** The card, or `undefined` for a minor, who is never shown to the network. */
+export function networkCardOf(player: Player, data: NetworkData): NetworkCard | undefined {
+  if (player.ageBand === 'teen') return undefined
+  const finished = new Map<SessionId, GroupId>()
+  for (const session of data.sessions) {
+    if (session.status === 'finished') finished.set(session.id, session.groupId)
+  }
+  const said = data.attendances.filter(
+    (row) => row.playerId === player.id && row.answer === 'in' && finished.has(row.sessionId),
+  )
+  const played = said.filter((row) => row.present !== false)
+  const groups = new Set(played.flatMap((row) => finished.get(row.sessionId) ?? []))
+  const vouchers = new Set(
+    data.vouches.filter((vouch) => vouch.playerId === player.id).map((vouch) => vouch.groupId),
+  )
+  return {
+    playerId: player.id,
+    position: player.position,
+    otherPositions: otherPositionsOf(player),
+    foot: player.foot,
+    phone: player.account.kind === 'claimed',
+    identity: player.account.kind === 'claimed' && player.account.identityVerified,
+    vouches: vouchers.size,
+    days: played.length,
+    groups: groups.size,
+    reliability: reliabilityOf(said.map((row) => ({ showedUp: row.present !== false }))),
+  }
+}
+
+/**
+ * The facts a call's policy reads about an outsider. Games are days played:
+ * a day may hold several games, so this never overstates experience.
+ */
+export function outsiderProfile(
+  card: NetworkCard,
+  here: { vouched: boolean; hasDebt: boolean },
+): TrustProfile {
+  return {
+    phone: card.phone,
+    identity: card.identity,
+    vouched: here.vouched,
+    games: card.days,
+    reliability: card.reliability,
+    hasDebt: here.hasDebt,
+  }
+}

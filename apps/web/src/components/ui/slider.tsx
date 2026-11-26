@@ -1,0 +1,90 @@
+import { useId, useState } from 'react'
+import { cn } from '@/lib/cn'
+
+/** An unset value is a dash, never a zero. */
+const unsetMark = '-'
+
+type SliderProps = {
+  label: string
+  /** `null` is unset: shown as a dash and never as zero. */
+  value: number | null
+  onValueChange: (value: number) => void
+  min?: number
+  max?: number
+  /** Where the thumb rests while the value is unset. */
+  restAt?: number
+  size?: 'sm' | 'base'
+  disabled?: boolean
+  testId?: string
+}
+
+/**
+ * A value on a range: drag it, or type it. The typed number applies as soon as
+ * it is valid, and falls back to the real value when left invalid.
+ */
+export function Slider({
+  label,
+  value,
+  onValueChange,
+  min = 0,
+  max = 100,
+  restAt = Math.round((min + max) / 2),
+  size = 'base',
+  disabled = false,
+  testId,
+}: SliderProps) {
+  const id = useId()
+  /* What is being typed, while it is being typed. */
+  const [draft, setDraft] = useState<string>()
+  return (
+    <div
+      className={cn(
+        'grid grid-cols-5 items-center gap-x-3',
+        size === 'sm' ? 'min-h-11' : 'min-h-12',
+      )}
+    >
+      <label
+        htmlFor={id}
+        className={cn('col-span-2 break-words', size === 'sm' ? 'text-sm' : 'font-semibold')}
+      >
+        {label}
+      </label>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        value={value ?? restAt}
+        disabled={disabled}
+        onChange={(event) => {
+          setDraft(undefined)
+          onValueChange(Number(event.target.value))
+        }}
+        className={cn('col-span-2 h-11 w-full accent-action', value === null && 'opacity-50')}
+      />
+      <input
+        type="number"
+        inputMode="numeric"
+        aria-label={label}
+        min={min}
+        max={max}
+        value={draft ?? value ?? ''}
+        placeholder={unsetMark}
+        disabled={disabled}
+        data-testid={testId}
+        onChange={(event) => {
+          const text = event.target.value
+          setDraft(text)
+          const typed = Number(text)
+          if (text !== '' && Number.isInteger(typed) && typed >= min && typed <= max) {
+            onValueChange(typed)
+          }
+        }}
+        onBlur={() => {
+          setDraft(undefined)
+        }}
+        className="min-h-11 w-full rounded-lg border border-border bg-surface text-center font-semibold text-text"
+      />
+    </div>
+  )
+}

@@ -1,31 +1,37 @@
 import {
-  roundsFromFinal,
-  scoreOf,
-  type BracketSlot,
+  ownResult,
+  type BracketStage,
   type CompetitionTeam,
+  type KnockoutTie,
   type Match,
   type MatchEvent,
+  type MatchId,
   type TeamId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { FormattedMessage } from 'react-intl'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { cn } from '@/lib/cn'
-import { scoreText } from '@/lib/punctuation'
+import { dot, scoreText, space } from '@/lib/punctuation'
 
-const namedRounds: Record<number, MessageKey> = {
+const fromFinal: Record<number, MessageKey> = {
   0: 'bracket.round.final',
   1: 'bracket.round.semi',
   2: 'bracket.round.quarter',
   3: 'bracket.round.sixteen',
 }
 
+const noEvents: readonly MatchEvent[] = []
+
 function TeamLine({
   team,
+  slot,
   won,
   goals,
 }: {
   team: CompetitionTeam | undefined
+  /** `null`: nobody; `undefined`: not known yet. */
+  slot: TeamId | null | undefined
   won: boolean
   goals: number | undefined
 }) {
@@ -33,17 +39,20 @@ function TeamLine({
     <div className={cn('flex min-h-10 items-center gap-2', won && 'font-semibold')}>
       {team ? (
         <>
-          <KitBadge kit={team.kit} name={team.name} size="sm" />
+          <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
           <span className="min-w-0 flex-1 truncate">{team.name}</span>
         </>
       ) : (
         <span className="min-w-0 flex-1 text-text-muted">
-          <FormattedMessage id="bracket.tbd" />
+          <FormattedMessage id={slot === null ? 'bracket.nobody' : 'bracket.tbd'} />
         </span>
       )}
-      {goals === undefined ? null : <span className="font-display text-2xl">{goals}</span>}
+      {goals === undefined ? null : (
+        <span className="font-display text-2xl tabular-nums">{goals}</span>
+      )}
       {won ? (
         <span className="sr-only">
+          {space}
           <FormattedMessage id="bracket.advances" />
         </span>
       ) : null}
@@ -51,90 +60,165 @@ function TeamLine({
   )
 }
 
+/** Which part of a stage a bracket is: a knockout, or a part of a double elimination. */
+export type BracketPart = 'knockout' | 'upper' | 'lower' | 'final'
+
+function roundName(
+  stage: BracketStage,
+  part: BracketPart,
+  round: number,
+  total: number,
+  third: boolean,
+): MessageKey {
+  switch (part) {
+    case 'lower':
+      return 'bracket.lower.round'
+    case 'final':
+      return round === 1 ? 'bracket.grandFinal' : 'bracket.grandFinal.reset'
+    case 'upper':
+      return 'bracket.round.number'
+    case 'knockout': {
+      if (third) return 'bracket.round.third'
+      const playing = Math.min(stage.kind === 'knockout' ? (stage.rounds ?? total) : total, total)
+      if (playing < total) return 'bracket.round.playoff'
+      return fromFinal[total - round] ?? 'bracket.round.number'
+    }
+  }
+}
+
+/** "Ida 2-1 · Volta 0-0": each leg from the better seed's side. */
+function LegScores({
+  tie,
+  events,
+  stage,
+}: {
+  tie: KnockoutTie
+  events: ReadonlyMap<MatchId, readonly MatchEvent[]>
+  stage: BracketStage
+}) {
+  if (tie.rule.legs === 1) return null
+  const parts = tie.legs.flatMap((leg, index) => {
+    if (!leg) return []
+    const result = ownResult(leg, events.get(leg.id) ?? noEvents, stage.walkover)
+    if (!result) return []
+    const homeSide = leg.homeTeamId === tie.home
+    const score = homeSide ? result : { home: result.away, away: result.home }
+    return [{ index, score }]
+  })
+  if (parts.length === 0) return null
+  return (
+    <p className="text-xs text-text-muted">
+      {parts.map(({ index, score }, position) => (
+        <span key={index}>
+          {position > 0 ? dot : null}
+          <FormattedMessage
+            id={index === 0 ? 'bracket.leg.first' : 'bracket.leg.second'}
+            values={{ score: scoreText(score) }}
+          />
+        </span>
+      ))}
+    </p>
+  )
+}
+
 /**
- * The knockout bracket as a list of rounds, each a list of ties. A list, not a
- * drawing with lines: it reads the same on a phone and to a screen reader.
+ * A knockout stage as rounds of ties, each a card. A list, not a drawing with
+ * lines: it reads the same to a screen reader, and scrolls sideways in its box.
  */
 export function BracketView({
+  stage,
+  part = 'knockout',
+  label,
   bracket,
   teams,
-  eventsByMatch,
-  onOpenMatch,
+  events,
+  entrants,
+  onOpenGame,
 }: {
-  bracket: BracketSlot[][]
+  stage: BracketStage
+  part?: BracketPart
+  /** The region's name, when it is one part of a stage. */
+  label?: string
+  bracket: readonly KnockoutTie[][]
   teams: ReadonlyMap<TeamId, CompetitionTeam>
-  eventsByMatch: ReadonlyMap<Match['id'], readonly MatchEvent[]>
-  /** When set, a tie with a match opens its sheet. */
-  onOpenMatch?: (matchId: Match['id']) => void
+  events: ReadonlyMap<MatchId, readonly MatchEvent[]>
+  entrants: number
+  /** For an organizer: open the next game of a tie. */
+  onOpenGame?: (match: Match) => void
 }) {
-  const intl = useIntl()
+  let size = 2
+  while (size < entrants) size *= 2
+  const total = Math.log2(size)
   return (
-    <div className="flex flex-col gap-5" data-testid="bracket">
-      {bracket.map((slots, index) => {
-        const fromFinal = roundsFromFinal(bracket, index + 1)
-        const named = namedRounds[fromFinal]
+    <div
+      role="region"
+      aria-label={label ?? stage.name}
+      tabIndex={0}
+      className="scroll-thin flex snap-x gap-3 overflow-x-auto pb-2"
+      data-testid={part === 'knockout' ? 'bracket' : `bracket-${part}`}
+    >
+      {bracket.map((ties) => {
+        const round = ties[0]?.round ?? 0
         return (
-          <section key={index} className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-              {named ? (
-                <FormattedMessage id={named} />
-              ) : (
-                <FormattedMessage id="competition.round" values={{ round: index + 1 }} />
-              )}
-            </h2>
-            <ol className="flex flex-col gap-2">
-              {slots.map((slot) => {
-                const home = slot.home ? teams.get(slot.home) : undefined
-                const away = slot.away ? teams.get(slot.away) : undefined
-                const score =
-                  slot.match && slot.match.status !== 'scheduled'
-                    ? scoreOf(slot.match, eventsByMatch.get(slot.match.id) ?? [])
-                    : undefined
-                const body = (
-                  <>
-                    <TeamLine
-                      team={home}
-                      won={slot.winner !== undefined && slot.winner === slot.home}
-                      goals={score?.home}
+          <section key={round} className="flex w-64 shrink-0 snap-start flex-col gap-3">
+            {[false, true].map((third) => {
+              const shown = ties.filter((tie) => tie.third === third)
+              if (shown.length === 0) return null
+              return (
+                <div key={String(third)} className="flex flex-col gap-2">
+                  <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+                    <FormattedMessage
+                      id={roundName(stage, part, round, total, third)}
+                      values={{ round }}
                     />
-                    {slot.bye ? (
-                      <p className="text-sm text-text-muted">
-                        <FormattedMessage id="bracket.bye" />
-                      </p>
-                    ) : (
-                      <TeamLine
-                        team={away}
-                        won={slot.winner !== undefined && slot.winner === slot.away}
-                        goals={score?.away}
-                      />
-                    )}
-                  </>
-                )
-                const match = slot.match
-                return (
-                  <li key={slot.slot}>
-                    {match && onOpenMatch ? (
-                      <button
-                        type="button"
-                        data-testid={`tie-${slot.round}-${slot.slot}`}
-                        onClick={() => {
-                          onOpenMatch(match.id)
-                        }}
-                        className="block w-full rounded-2xl border border-border px-3 py-1 text-left"
-                      >
-                        <span className="sr-only">
-                          {intl.formatMessage({ id: 'competition.match.sheet' })}
-                          {score ? scoreText(score) : null}
-                        </span>
-                        {body}
-                      </button>
-                    ) : (
-                      <div className="rounded-2xl border border-border px-3 py-1">{body}</div>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
+                  </h3>
+                  <ul className="flex flex-col justify-around gap-2">
+                    {shown.map((tie) => {
+                      const next =
+                        tie.legs.find(
+                          (leg) =>
+                            leg && !ownResult(leg, events.get(leg.id) ?? noEvents, stage.walkover),
+                        ) ?? tie.legs.at(-1)
+                      const body = (
+                        <>
+                          <TeamLine
+                            team={tie.home ? teams.get(tie.home) : undefined}
+                            slot={tie.home}
+                            won={tie.winner !== undefined && tie.winner === tie.home}
+                            goals={tie.aggregate?.home}
+                          />
+                          <TeamLine
+                            team={tie.away ? teams.get(tie.away) : undefined}
+                            slot={tie.away}
+                            won={tie.winner !== undefined && tie.winner === tie.away}
+                            goals={tie.aggregate?.away}
+                          />
+                          <LegScores tie={tie} events={events} stage={stage} />
+                        </>
+                      )
+                      const key = `${part === 'knockout' ? '' : `${part}-`}${String(tie.round)}-${String(tie.index)}`
+                      return (
+                        <li key={key} data-testid={`tie-${key}`}>
+                          {onOpenGame && next ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onOpenGame(next)
+                              }}
+                              className="w-full rounded-2xl border border-border p-3 text-left hover:bg-surface-muted"
+                            >
+                              {body}
+                            </button>
+                          ) : (
+                            <div className="rounded-2xl border border-border p-3">{body}</div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )
+            })}
           </section>
         )
       })}

@@ -1,0 +1,227 @@
+import {
+  GroupId,
+  presetIds,
+  type Competition,
+  type Court,
+  isTableStage,
+  isBracketStage,
+} from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { Link } from '@tanstack/react-router'
+import { ArrowLeft, Globe } from 'lucide-react'
+import { type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge } from '@/components/ui/badge'
+import { chipClass } from '@/components/ui/chip'
+import { Tooltip } from '@/components/ui/tooltip'
+import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
+import { dot } from '@/lib/punctuation'
+import { HistoryControls } from '../../../-shared/history-controls'
+
+export type ChampionshipArea =
+  | 'overview'
+  | 'table'
+  | 'bracket'
+  | 'games'
+  | 'schedule'
+  | 'teams'
+  | 'scorers'
+  | 'discipline'
+  | 'history'
+  | 'rules'
+  | 'format'
+
+const areas = [
+  { area: 'overview', label: 'championship.area.overview', to: '/app/campeonatos/$competitionId' },
+  { area: 'table', label: 'championship.area.table', to: '/app/campeonatos/$competitionId/tabela' },
+  {
+    area: 'bracket',
+    label: 'championship.area.bracket',
+    to: '/app/campeonatos/$competitionId/chave',
+  },
+  { area: 'games', label: 'championship.area.games', to: '/app/campeonatos/$competitionId/jogos' },
+  {
+    area: 'schedule',
+    label: 'championship.area.schedule',
+    to: '/app/campeonatos/$competitionId/agenda',
+  },
+  { area: 'teams', label: 'championship.area.teams', to: '/app/campeonatos/$competitionId/times' },
+  {
+    area: 'scorers',
+    label: 'championship.area.scorers',
+    to: '/app/campeonatos/$competitionId/artilharia',
+  },
+  {
+    area: 'discipline',
+    label: 'championship.area.discipline',
+    to: '/app/campeonatos/$competitionId/disciplina',
+  },
+  {
+    area: 'history',
+    label: 'championship.area.history',
+    to: '/app/campeonatos/$competitionId/historico',
+  },
+  {
+    area: 'rules',
+    label: 'championship.area.rules',
+    to: '/app/campeonatos/$competitionId/regras',
+  },
+  {
+    area: 'format',
+    label: 'championship.area.format',
+    to: '/app/campeonatos/$competitionId/formato',
+  },
+] as const satisfies readonly { area: ChampionshipArea; label: MessageKey; to: string }[]
+
+/** Whether this person organizes the championship: an admin of its group. */
+export function useManages(competition: Competition): boolean {
+  const viewer = useViewer()
+  /* A competition without a group has no organizer here: nobody matches. */
+  const memberships = useMemberships(competition.groupId ?? GroupId.parse('none'))
+  return (
+    competition.groupId !== undefined &&
+    memberships.some((row) => row.playerId === viewer.playerId && row.role === 'admin')
+  )
+}
+
+/** The courts games can be put on: the venue's. */
+export function useCourts(competition: Competition): readonly Court[] {
+  const venues = useVenues()
+  return venues.find((venue) => venue.id === competition.venueId)?.courts ?? []
+}
+
+/**
+ * The frame of one championship: its name, facts and status, with its areas
+ * as chips at the side. Only the areas its format has are shown: no bracket
+ * for a league, no table for a knockout. Each area is its own URL.
+ */
+export function ChampionshipHub({
+  competition,
+  area,
+  fill = false,
+  children,
+}: {
+  competition: Competition
+  area: ChampionshipArea
+  /** The area takes exactly the screen's height on wide screens, as a board does. */
+  fill?: boolean
+  children: ReactNode
+}) {
+  const intl = useIntl()
+  const venues = useVenues()
+  const manages = useManages(competition)
+  /* An open championship belongs to no group, and wears none. */
+  const group = useGroups().find((row) => row.id === competition.groupId)
+  const venue = venues.find((row) => row.id === competition.venueId)
+  const hasTable = competition.stages.some(isTableStage)
+  const hasBracket = competition.stages.some(isBracketStage)
+  const shown = areas.filter(
+    (item) =>
+      (item.area !== 'table' || hasTable) &&
+      (item.area !== 'bracket' || hasBracket) &&
+      ((item.area !== 'format' && item.area !== 'rules') || manages),
+  )
+  const back = intl.formatMessage({ id: 'common.back' })
+  const publicLabel = intl.formatMessage({ id: 'competition.public.open' })
+  const preset = presetIds.find((id) => id === competition.preset)
+
+  return (
+    <div className={cn(fill && 'md:flex md:h-dvh md:flex-col')}>
+      <GroupPaint
+        colour={group?.colour}
+        className="z-20 shrink-0 border-b border-border bg-surface md:sticky md:top-0"
+      >
+        <header>
+          <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
+              <Tooltip label={back}>
+                <Link
+                  {...(competition.groupId === undefined
+                    ? { to: '/app' }
+                    : {
+                        to: '/app/grupo/$groupId/campeonatos',
+                        params: { groupId: competition.groupId },
+                      })}
+                  aria-label={back}
+                  data-testid="screen-back"
+                  className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+                >
+                  <ArrowLeft aria-hidden="true" />
+                </Link>
+              </Tooltip>
+              {/* A phone keeps the room for the title: the colour already says whose it is. */}
+              {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
+              <div className="min-w-0 flex-1">
+                <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
+                  <span className="truncate">{competition.name}</span>
+                  <Badge tone={competition.status === 'finished' ? 'neutral' : 'positive'}>
+                    <FormattedMessage id={`competitions.status.${competition.status}`} />
+                  </Badge>
+                </h1>
+                <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
+                  {preset ? (
+                    <>
+                      <FormattedMessage id={`preset.${preset}.name`} />
+                      {dot}
+                    </>
+                  ) : null}
+                  <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
+                  {dot}
+                  <FormattedMessage
+                    id="hub.minutes"
+                    values={{ minutes: competition.matchMinutes }}
+                  />
+                  {venue ? (
+                    <>
+                      {dot}
+                      {venue.name}
+                    </>
+                  ) : null}
+                </p>
+              </div>
+              <HistoryControls />
+              <Tooltip label={publicLabel}>
+                <Link
+                  to="/c/$competitionId"
+                  params={{ competitionId: competition.id }}
+                  aria-label={publicLabel}
+                  data-testid="competition-public"
+                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+                >
+                  <Globe aria-hidden="true" />
+                </Link>
+              </Tooltip>
+            </div>
+            <nav
+              aria-label={intl.formatMessage({ id: 'championship.areas' })}
+              className="flex flex-wrap gap-1.5 px-4 md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+            >
+              {shown.map((item) => (
+                <Link
+                  key={item.area}
+                  to={item.to}
+                  params={{ competitionId: competition.id }}
+                  aria-current={item.area === area ? 'page' : undefined}
+                  data-testid={`area-${item.area}`}
+                  className={cn(chipClass(item.area === area), 'max-md:px-3')}
+                >
+                  <FormattedMessage id={item.label} />
+                </Link>
+              ))}
+            </nav>
+          </div>
+        </header>
+      </GroupPaint>
+      <main
+        className={cn(
+          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 md:px-8 md:pb-10',
+          fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
+        )}
+      >
+        {children}
+      </main>
+    </div>
+  )
+}

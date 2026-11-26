@@ -13,7 +13,12 @@ export const actions = [
   'ledger.view',
   'ledger.edit',
   'policy.edit',
+  /* Name, icon and colour: how the group shows itself to everyone in it. */
+  'group.edit',
   'ratings.edit',
+  /* Who to keep together or apart is sensitive: organizers only. */
+  'ties.view',
+  'ties.edit',
   'competition.manage',
   'call.manage',
 ] as const

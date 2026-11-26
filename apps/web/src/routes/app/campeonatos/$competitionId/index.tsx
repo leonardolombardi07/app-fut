@@ -1,67 +1,300 @@
-import { CompetitionId, type Competition } from '@repo/domain'
+import { abandonmentOf, noticesFor, planOf, teamRoster } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
+import { AlertTriangle, ChevronRight, Trophy } from 'lucide-react'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Badge } from '@/components/ui/badge'
-import { buttonClass } from '@/components/ui/button'
-import { CompetitionView } from '@/lib/competition/competition-view'
-import { useCompetition, useMemberships, useViewer } from '@/lib/data'
-import { NotFound } from '../../-shared/not-found'
-import { Screen } from '../../-shared/screen'
+import { Button } from '@/components/ui/button'
+import { StageCard } from '@/components/ui/card'
+import {
+  markNoticesSeen,
+  now,
+  useCompetitionLog,
+  useNoticesSeen,
+  usePlayers,
+  useViewer,
+} from '@/lib/data'
+import { FixtureRow } from '@/lib/competition/fixture-row'
+import { StandingsTable } from '@/lib/competition/standings-table'
+import { type Championship } from '@/lib/competition/use-championship'
+import { useZonesFor } from '@/lib/competition/zones'
+import { Section } from '../../-shared/screen'
+import { attentionOf, type Attention } from './-shared/attention'
+import { ChampionshipScreen } from './-shared/championship-screen'
+import { GameSheet } from './-shared/game-sheet'
+import { useCourts } from './-shared/championship-hub'
+import { LogLine, useDescribeEntry } from './-shared/log-entry'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/')({
-  params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },
-  component: CompetitionScreen,
+  component: OverviewScreen,
 })
 
-function CompetitionScreen() {
+function OverviewScreen() {
   const { competitionId } = Route.useParams()
-  const competition = useCompetition(competitionId)
-  if (!competition) return <NotFound />
-  return competition.groupId === undefined ? (
-    <Detail competition={competition} manage={false} />
-  ) : (
-    <GroupCompetition competition={competition} groupId={competition.groupId} />
-  )
-}
-
-/** A competition run by a group is managed by that group's admins. */
-function GroupCompetition({
-  competition,
-  groupId,
-}: {
-  competition: Competition
-  groupId: NonNullable<Competition['groupId']>
-}) {
-  const viewer = useViewer()
-  const memberships = useMemberships(groupId)
-  const manage = memberships.some(
-    (membership) => membership.playerId === viewer.playerId && membership.role === 'admin',
-  )
-  return <Detail competition={competition} manage={manage} />
-}
-
-function Detail({ competition, manage }: { competition: Competition; manage: boolean }) {
-  const intl = useIntl()
   return (
-    <Screen
-      kicker={intl.formatMessage({ id: `competitions.template.${competition.template}` })}
-      title={competition.name}
-      back={{ to: '/app/campeonatos' }}
-      actions={
-        <Badge tone={competition.status === 'running' ? 'positive' : 'neutral'}>
-          <FormattedMessage id={`competitions.status.${competition.status}`} />
-        </Badge>
+    <ChampionshipScreen competitionId={competitionId} area="overview">
+      {(championship, manages) => <Overview championship={championship} manages={manages} />}
+    </ChampionshipScreen>
+  )
+}
+
+const attentionText: Record<Attention['kind'], MessageKey> = {
+  overdue: 'attention.overdue',
+  tie: 'attention.tie',
+  decider: 'attention.decider',
+  clashes: 'attention.clashes',
+  postponed: 'attention.postponed',
+  noDate: 'attention.noDate',
+  abandoned: 'attention.abandoned',
+  suspended: 'attention.suspended',
+  shortRosters: 'attention.shortRosters',
+}
+
+/** Where an attention item is dealt with. */
+function attentionArea(kind: Attention['kind']) {
+  switch (kind) {
+    case 'tie':
+      return '/app/campeonatos/$competitionId/tabela' as const
+    case 'clashes':
+      return '/app/campeonatos/$competitionId/agenda' as const
+    case 'suspended':
+      return '/app/campeonatos/$competitionId/disciplina' as const
+    case 'shortRosters':
+      return '/app/campeonatos/$competitionId/times' as const
+    case 'overdue':
+    case 'decider':
+    case 'postponed':
+    case 'noDate':
+    case 'abandoned':
+      return '/app/campeonatos/$competitionId/jogos' as const
+  }
+}
+
+function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
+  const intl = useIntl()
+  const players = usePlayers()
+  const courts = useCourts(championship.competition)
+  const [openId, setOpenId] = useState<string>()
+  const { competition, matches, view, teams } = championship
+  const zonesFor = useZonesFor(competition)
+  const attention = manages ? attentionOf(championship, Date.parse(now())) : []
+  const champion = view.champion ? teams.get(view.champion) : undefined
+  const upcoming = matches
+    .filter((match) => match.status !== 'discarded' && !championship.played(match))
+    .sort((a, b) => (a.scheduledAt ?? '~').localeCompare(b.scheduledAt ?? '~'))
+    .slice(0, 4)
+  const latest = matches
+    .filter((match) => match.status !== 'discarded' && championship.played(match))
+    .sort((a, b) =>
+      (b.endedAt ?? b.scheduledAt ?? '').localeCompare(a.endedAt ?? a.scheduledAt ?? ''),
+    )
+    .slice(0, 4)
+  const table = view.stages.find((state) => state.tables.length === 1 && state.entrants)
+  const topScorer = championship.scorers[0]
+  function courtName(match: (typeof matches)[number]): string | undefined {
+    return courts.find((court) => court.id === planOf(match).courtId)?.name
+  }
+
+  function row(match: (typeof matches)[number]) {
+    return (
+      <li key={match.id}>
+        <FixtureRow
+          match={match}
+          home={teams.get(match.homeTeamId)}
+          away={teams.get(match.awayTeamId)}
+          outcome={view.outcomes.get(match.id)}
+          abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+          courtName={courtName(match)}
+          {...(manages
+            ? {
+                onOpen: () => {
+                  setOpenId(match.id)
+                },
+              }
+            : {})}
+        />
+      </li>
+    )
+  }
+
+  return (
+    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+        {champion ? (
+          <StageCard>
+            <p
+              className="flex items-center gap-3 font-display text-4xl uppercase"
+              data-testid="champion"
+              role="status"
+            >
+              <Trophy aria-hidden="true" className="size-9 text-volt" />
+              <FormattedMessage id="competition.champion" values={{ team: champion.name }} />
+            </p>
+          </StageCard>
+        ) : null}
+
+        <Notices championship={championship} />
+
+        {attention.length > 0 ? (
+          <Section title={intl.formatMessage({ id: 'attention.title' })}>
+            <ul
+              className="flex flex-col divide-y divide-border rounded-2xl border border-warning"
+              data-testid="attention"
+            >
+              {attention.map((item) => (
+                <li key={item.kind}>
+                  <Link
+                    to={attentionArea(item.kind)}
+                    params={{ competitionId: competition.id }}
+                    className="flex min-h-12 items-center gap-3 px-3 py-2 hover:bg-surface-muted"
+                  >
+                    <AlertTriangle aria-hidden="true" className="size-5 shrink-0 text-warning" />
+                    <span className="min-w-0 flex-1">
+                      <FormattedMessage
+                        id={attentionText[item.kind]}
+                        values={
+                          item.kind === 'tie'
+                            ? { stage: item.stageName }
+                            : item.kind === 'suspended' || item.kind === 'shortRosters'
+                              ? { count: item.count }
+                              : { count: item.games.length }
+                        }
+                      />
+                    </span>
+                    <ChevronRight aria-hidden="true" className="size-4 text-text-muted" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <Section title={intl.formatMessage({ id: 'championship.upcoming' })}>
+            {upcoming.length === 0 ? (
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="championship.upcoming.none" />
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">{upcoming.map(row)}</ul>
+            )}
+          </Section>
+          <Section title={intl.formatMessage({ id: 'championship.latest' })}>
+            {latest.length === 0 ? (
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="championship.latest.none" />
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">{latest.map(row)}</ul>
+            )}
+          </Section>
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-6">
+        {table ? (
+          <Section title={table.stage.name}>
+            <StandingsTable
+              complete={table.complete}
+              rows={table.tables[0]?.rows ?? []}
+              teams={teams}
+              zones={zonesFor(table.stage.id)}
+              caption={table.stage.name}
+              testId="overview-standings"
+            />
+          </Section>
+        ) : null}
+        {topScorer ? (
+          <Section title={intl.formatMessage({ id: 'championship.topScorer' })}>
+            <StageCard>
+              <p className="font-display text-3xl uppercase">
+                {players.get(topScorer.playerId)?.name}
+              </p>
+              <p className="text-on-stage-muted">
+                <FormattedMessage
+                  id="competition.scorers.goals"
+                  values={{ count: topScorer.goals }}
+                />
+              </p>
+            </StageCard>
+          </Section>
+        ) : null}
+      </div>
+
+      {manages ? (
+        <GameSheet
+          championship={championship}
+          matchId={matches.find((match) => match.id === openId)?.id}
+          courts={courts}
+          onClose={() => {
+            setOpenId(undefined)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+/**
+ * What changed for the viewer's team since they last looked: games moved, a
+ * W.O., a decision about the team, a format change. Read here; delivery to
+ * phones waits for the real backend.
+ */
+function Notices({ championship }: { championship: Championship }) {
+  const intl = useIntl()
+  const viewer = useViewer()
+  const { competition } = championship
+  const log = useCompetitionLog(competition.id)
+  const seen = useNoticesSeen(competition.id, viewer.playerId)
+  const describe = useDescribeEntry(championship)
+  const unread = noticesFor({
+    playerId: viewer.playerId,
+    teams: competition.teams,
+    log,
+    seenAt: seen?.seenAt,
+  })
+  const onTeam = competition.teams.some((team) => teamRoster(team).includes(viewer.playerId))
+  if (!onTeam) return null
+  return (
+    <Section
+      title={intl.formatMessage({ id: 'notices.title' })}
+      action={
+        unread.length > 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            data-testid="notices-read"
+            onClick={() => {
+              void markNoticesSeen({ competitionId: competition.id })
+            }}
+          >
+            <FormattedMessage id="notices.markRead" />
+          </Button>
+        ) : null
       }
     >
-      <CompetitionView competition={competition} manage={manage} />
+      {unread.length === 0 ? (
+        <p className="text-sm text-text-muted" data-testid="notices-none">
+          <FormattedMessage id="notices.none" />
+        </p>
+      ) : (
+        <ol
+          className="divide-y divide-border rounded-2xl border border-action"
+          data-testid="notices"
+          aria-label={intl.formatMessage({ id: 'notices.count' }, { count: unread.length })}
+        >
+          {unread.slice(0, 6).map((entry) => (
+            <LogLine key={entry.id} entry={entry} describe={describe} />
+          ))}
+        </ol>
+      )}
       <Link
-        to="/c/$competitionId"
+        to="/app/campeonatos/$competitionId/historico"
         params={{ competitionId: competition.id }}
-        data-testid="competition-public"
-        className={buttonClass({ variant: 'secondary' })}
+        className="self-start text-sm font-semibold underline"
       >
-        <FormattedMessage id="competition.public.open" />
+        <FormattedMessage id="notices.all" />
       </Link>
-    </Screen>
+    </Section>
   )
 }

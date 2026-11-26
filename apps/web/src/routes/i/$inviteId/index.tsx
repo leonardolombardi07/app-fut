@@ -67,7 +67,7 @@ function useGuestId(inviteId: InviteId) {
 
 function Frame({ children }: { children: React.ReactNode }) {
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 py-8">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-5 px-5 py-8 md:max-w-xl md:justify-center">
       {children}
       <p className="mt-auto pt-6 text-center text-xs text-text-muted">
         <FormattedMessage id="invite.footer" />
@@ -117,7 +117,7 @@ function InviteScreen() {
   )
 }
 
-/** A standing link to the group: it leads to the group's next game. */
+/** A standing link to the group: it leads to the group's next session. */
 function GroupInvite({ invite }: { invite: Invite }) {
   const intl = useIntl()
   const sessions = useSessions(invite.groupId)

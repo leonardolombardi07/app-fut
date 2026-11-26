@@ -1,0 +1,251 @@
+import { abandonmentOf, clashesOf, matchEdits, planOf, slotsOf, type Match } from '@repo/domain'
+import { createFileRoute } from '@tanstack/react-router'
+import { CalendarClock, GanttChart, List, UserCheck, Wand2 } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { chipClass } from '@/components/ui/chip'
+import { planGames } from '@/lib/data'
+import { FixtureRow } from '@/lib/competition/fixture-row'
+import { type Championship } from '@/lib/competition/use-championship'
+import { useFormat } from '@/lib/format'
+import { localDay } from '@/lib/local-time'
+import { versus } from '@/lib/punctuation'
+import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
+import { useCourts } from '../-shared/championship-hub'
+import { ChampionshipScreen } from '../-shared/championship-screen'
+import { GameSheet } from '../-shared/game-sheet'
+import { AutoScheduleSheet } from './-index/auto-schedule-sheet'
+import { RefereeSheet } from './-index/referee-sheet'
+import { ScheduleGantt, type Placement } from './-index/schedule-gantt'
+
+export const Route = createFileRoute('/app/campeonatos/$competitionId/agenda/')({
+  component: ScheduleScreen,
+})
+
+type ScheduleView = 'courts' | 'list'
+
+const views: readonly ViewOption<ScheduleView>[] = [
+  { value: 'courts', label: 'schedule.view.courts', icon: GanttChart },
+  { value: 'list', label: 'schedule.view.list', icon: List },
+]
+
+function ScheduleScreen() {
+  const { competitionId } = Route.useParams()
+  return (
+    <ChampionshipScreen competitionId={competitionId} area="schedule">
+      {(championship, manages) => <Schedule championship={championship} manages={manages} />}
+    </ChampionshipScreen>
+  )
+}
+
+function midnight(instant: string | number): Date {
+  const date = new Date(instant)
+  date.setHours(0, 0, 0, 0)
+  return date
+}
+
+function Schedule({ championship, manages }: { championship: Championship; manages: boolean }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const { competition, matches, teams, view } = championship
+  const courts = useCourts(competition)
+  const [shown, setShown] = useState<ScheduleView>(() =>
+    window.matchMedia('(min-width: 30rem)').matches ? 'courts' : 'list',
+  )
+  const [openId, setOpenId] = useState<string>()
+  const [auto, setAuto] = useState(false)
+  const [referees, setReferees] = useState(false)
+
+  const live = matches.filter((match) => match.status !== 'discarded')
+  const clashes = useMemo(
+    () => clashesOf(slotsOf(live, competition.matchMinutes), competition),
+    [live, competition.matchMinutes, competition.restMinutes],
+  )
+  /* Days that have games, and today: each a chip with how many. */
+  const days = useMemo(() => {
+    const counts = new Map<string, { day: Date; count: number }>()
+    for (const match of live) {
+      if (!match.scheduledAt) continue
+      const day = midnight(match.scheduledAt)
+      const key = localDay(day)
+      counts.set(key, { day, count: (counts.get(key)?.count ?? 0) + 1 })
+    }
+    return [...counts.values()].sort((a, b) => a.day.getTime() - b.day.getTime())
+  }, [live])
+  const today = midnight(Date.now())
+  const firstUpcoming = days.find((entry) => entry.day.getTime() >= today.getTime()) ?? days.at(-1)
+  const [chosenDay, setChosenDay] = useState<string>()
+  const day =
+    days.find((entry) => localDay(entry.day) === chosenDay)?.day ?? firstUpcoming?.day ?? today
+  const ofDay = live.filter(
+    (match) => match.scheduledAt && localDay(midnight(match.scheduledAt)) === localDay(day),
+  )
+  const tray = live.filter(
+    (match) => !match.scheduledAt && match.status === 'scheduled' && !championship.played(match),
+  )
+
+  function place(placement: Placement): void {
+    const match = matches.find((row) => row.id === placement.matchId)
+    if (!match) return
+    void planGames({
+      competitionId: competition.id,
+      plans: [
+        {
+          matchId: match.id,
+          after: {
+            ...planOf(match),
+            scheduledAt: placement.at,
+            courtId: placement.courtId,
+            postponed: null,
+          },
+        },
+      ],
+      label: {
+        id: 'change.game.moved',
+        values: {
+          game: [teams.get(match.homeTeamId)?.name, teams.get(match.awayTeamId)?.name].join(
+            ` ${versus} `,
+          ),
+        },
+      },
+      announce: true,
+    })
+  }
+
+  function editable(match: Match): boolean {
+    return manages && matchEdits(competition, match, championship.played(match)).has('schedule')
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2" data-testid="schedule-toolbar">
+        <ViewMenu
+          value={shown}
+          onValueChange={setShown}
+          options={views}
+          about="schedule.view"
+          testId="schedule-view"
+        />
+        {manages && competition.referees.length > 0 ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="ml-auto"
+            data-testid="schedule-referees"
+            onClick={() => {
+              setReferees(true)
+            }}
+          >
+            <UserCheck aria-hidden="true" className="size-4" />
+            <FormattedMessage id="schedule.referees" />
+          </Button>
+        ) : null}
+        {manages && tray.length > 0 ? (
+          <Button
+            size="sm"
+            className={competition.referees.length > 0 ? undefined : 'ml-auto'}
+            data-testid="schedule-auto"
+            onClick={() => {
+              setAuto(true)
+            }}
+          >
+            <Wand2 aria-hidden="true" className="size-4" />
+            <FormattedMessage id="schedule.auto.open" />
+          </Button>
+        ) : null}
+      </div>
+
+      {shown === 'courts' ? (
+        <>
+          <nav
+            aria-label={intl.formatMessage({ id: 'schedule.days' })}
+            className="scroll-thin flex gap-1.5 overflow-x-auto pb-1"
+          >
+            {days.map((entry) => (
+              <button
+                key={localDay(entry.day)}
+                type="button"
+                aria-pressed={localDay(entry.day) === localDay(day)}
+                className={chipClass(localDay(entry.day) === localDay(day))}
+                onClick={() => {
+                  setChosenDay(localDay(entry.day))
+                }}
+              >
+                <CalendarClock aria-hidden="true" className="size-4" />
+                {format.shortDay(entry.day.toISOString())}
+                <span className="text-xs opacity-70">
+                  <FormattedMessage id="schedule.day.count" values={{ count: entry.count }} />
+                </span>
+              </button>
+            ))}
+          </nav>
+          <ScheduleGantt
+            day={day}
+            games={ofDay}
+            courts={courts}
+            teams={teams}
+            clashes={clashes}
+            minutes={competition.matchMinutes}
+            editable={editable}
+            tray={manages ? tray : []}
+            onOpen={(match) => {
+              if (manages) setOpenId(match.id)
+            }}
+            onPlace={place}
+          />
+        </>
+      ) : (
+        <ol
+          className="grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-3"
+          data-testid="schedule-list"
+        >
+          {[...live]
+            .sort((a, b) => (a.scheduledAt ?? '~').localeCompare(b.scheduledAt ?? '~'))
+            .map((match) => (
+              <li key={match.id} className="min-w-0">
+                <FixtureRow
+                  match={match}
+                  home={teams.get(match.homeTeamId)}
+                  away={teams.get(match.awayTeamId)}
+                  outcome={view.outcomes.get(match.id)}
+                  abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+                  courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
+                  clashes={clashes.get(match.id)?.length ?? 0}
+                  {...(manages
+                    ? {
+                        onOpen: () => {
+                          setOpenId(match.id)
+                        },
+                      }
+                    : {})}
+                />
+              </li>
+            ))}
+        </ol>
+      )}
+
+      {manages ? (
+        <>
+          <GameSheet
+            championship={championship}
+            matchId={matches.find((match) => match.id === openId)?.id}
+            courts={courts}
+            onClose={() => {
+              setOpenId(undefined)
+            }}
+          />
+          <RefereeSheet open={referees} onOpenChange={setReferees} championship={championship} />
+          <AutoScheduleSheet
+            open={auto}
+            onOpenChange={setAuto}
+            championship={championship}
+            courts={courts}
+            waiting={tray}
+            day={day}
+          />
+        </>
+      ) : null}
+    </div>
+  )
+}

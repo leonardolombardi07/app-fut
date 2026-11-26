@@ -8,6 +8,7 @@ import { useGroup, useGroupInsights, useMemberships, usePlayers } from '@/lib/da
 import { useFormat } from '@/lib/format'
 import { PlayerRow } from '../../../-shared/player-row'
 import { Screen } from '../../../-shared/screen'
+import { shownScore } from '../../../-shared/skill/score-chip'
 import { dot } from '@/lib/punctuation'
 
 export const Route = createFileRoute('/app/grupo/$groupId/ranking/')({
@@ -42,7 +43,7 @@ function RankingScreen() {
       return [
         {
           player,
-          rating: rating.value,
+          rating: shownScore(rating) ?? -1,
           goals: record?.goals ?? 0,
           wins: record?.won ?? 0,
           games: record?.games ?? 0,
@@ -54,14 +55,15 @@ function RankingScreen() {
     return all.sort((a, b) => b[sort] - a[sort] || b.rating - a.rating)
   }, [memberships, players, insights, sort])
 
-  const hasGames = rows.some((row) => row.games > 0)
+  /* A group that logs only the day's goals has a ranking too. */
+  const hasData = rows.some((row) => row.games > 0 || row.goals > 0)
 
   function metric(row: (typeof rows)[number]): string {
-    return sort === 'rating' ? format.rating(row.rating) : String(row[sort])
+    return sort === 'rating' ? format.score(row.rating < 0 ? null : row.rating) : String(row[sort])
   }
 
   return (
-    <Screen kicker={group?.name ?? ''} title={intl.formatMessage({ id: 'ranking.title' })}>
+    <Screen group={group} title={intl.formatMessage({ id: 'ranking.title' })}>
       <Segmented
         label={intl.formatMessage({ id: 'ranking.sort' })}
         value={sort}
@@ -71,7 +73,7 @@ function RankingScreen() {
           label: intl.formatMessage({ id: sortLabel[key] }),
         }))}
       />
-      {hasGames ? (
+      {hasData ? (
         <ol className="divide-y divide-border" data-testid="ranking-list">
           {rows.map((row, index) => (
             <PlayerRow
@@ -93,14 +95,32 @@ function RankingScreen() {
                 </>
               }
               trailing={
-                <span
-                  className="font-display text-3xl"
-                  aria-label={intl.formatMessage(
-                    { id: `ranking.row.${sort}` },
-                    sort === 'rating' ? { value: metric(row) } : { count: row[sort] },
-                  )}
-                >
-                  {metric(row)}
+                <span className="flex items-center gap-6">
+                  {/* A table's worth of numbers where there is room for them. */}
+                  {sortKeys
+                    .filter((key) => key !== sort)
+                    .map((key) => (
+                      <span key={key} className="hidden w-24 text-center lg:block">
+                        <span className="block text-xs text-text-muted">
+                          <FormattedMessage id={sortLabel[key]} />
+                        </span>
+                        <span className="font-semibold">
+                          {key === 'rating'
+                            ? format.score(row.rating < 0 ? null : row.rating)
+                            : row[key]}
+                        </span>
+                      </span>
+                    ))}
+                  <span
+                    role="img"
+                    className="w-14 text-right font-display text-3xl"
+                    aria-label={intl.formatMessage(
+                      { id: `ranking.row.${sort}` },
+                      sort === 'rating' ? { value: metric(row) } : { count: row[sort] },
+                    )}
+                  >
+                    {metric(row)}
+                  </span>
                 </span>
               }
             />

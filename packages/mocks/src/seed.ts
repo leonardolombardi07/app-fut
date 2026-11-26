@@ -1,26 +1,61 @@
 import {
+  Attachment,
   Attendance,
+  Pool,
   Competition,
+  calendarDay,
   Group,
   Instant,
   Invite,
   LedgerEntry,
+  LogEntry,
   Match,
   MatchEvent,
   Membership,
+  NoticesSeen,
   OpenCall,
+  PlayerAvailability,
   PeerRating,
   Player,
+  type Playstyles,
   PolicyOverride,
   Poll,
+  Ruling,
+  Series,
   Session,
+  SessionTally,
   SessionTeam,
   TeamId,
+  Tie,
   Venue,
   Vouch,
-  generateRoundRobin,
+  arrangeLineup,
+  balanceTeams,
+  championshipOf,
+  defaultSettings,
+  emptyLineup,
+  groupValue,
+  groupsFor,
+  lineOf,
+  presetFor,
+  proposeNextMatches,
+  reconcile,
+  setDetail,
+  setGroup,
+  setOverall,
+  skillScore,
+  startersOf,
+  PlayerId,
+  type AttributeGroup,
+  type Attributes,
+  type AttributeName,
   type Kit,
+  type Lineup,
+  type Line,
   type Position,
+  type PresetId,
+  type TeamSheet,
+  type TeamSize,
 } from '@repo/domain'
 import { z } from 'zod'
 
@@ -39,13 +74,22 @@ export const Seed = z.object({
   sessions: z.array(Session),
   attendances: z.array(Attendance),
   teams: z.array(SessionTeam),
+  tallies: z.array(SessionTally),
+  ties: z.array(Tie),
   matches: z.array(Match),
   matchEvents: z.array(MatchEvent),
   ledger: z.array(LedgerEntry),
+  pools: z.array(Pool),
+  attachments: z.array(Attachment),
   competitions: z.array(Competition),
+  rulings: z.array(Ruling),
+  competitionLog: z.array(LogEntry),
+  noticesSeen: z.array(NoticesSeen),
+  series: z.array(Series),
   polls: z.array(Poll),
   vouches: z.array(Vouch),
   openCalls: z.array(OpenCall),
+  availabilities: z.array(PlayerAvailability),
   peerRatings: z.array(PeerRating),
   overrides: z.array(PolicyOverride),
 })
@@ -66,11 +110,28 @@ export const seedIds = {
   otherGroup: 'group-domingo',
   nextSession: 'session-next',
   lastSession: 'session-past-1',
+  /** Rotation: every match mixed, minutes and a substitution. */
+  detailedMatch: 'match-1-2',
+  /** One match with a bench and substitutions. */
+  singleMatchSession: 'session-past-2',
+  /** Logged as a day's total only. */
+  tallySession: 'session-past-5',
+  /** Played two days ago and nothing written down. */
+  unrecordedSession: 'session-unrecorded',
   invite: 'quinta-aterro',
   expiredInvite: 'convite-antigo',
   groupInvite: 'grupo-quinta',
   competition: 'copa-do-aterro',
   knockout: 'mata-mata-do-aterro',
+  worldCup: 'mundialito-do-flamengo',
+  swiss: 'suico-do-aterro',
+  doubleElimination: 'repescagem-do-aterro',
+  /** A league of two divisions whose first season is over. */
+  series: 'liga-do-aterro',
+  seriesFirst: 'liga-aterro-serie-a-2026',
+  seriesSecond: 'liga-aterro-serie-b-2026',
+  /** A league that has not started: its call asks for teams. */
+  summerCup: 'copa-de-verao',
 } as const
 
 const minute = 60_000
@@ -119,7 +180,7 @@ const squad: Person[] = [
     key: 'leo',
     name: 'Leonardo Lima',
     nickname: 'Léo',
-    position: 'midfielder',
+    position: 'centralMidfielder',
     rating: 4,
     billing: 'monthly',
     role: 'admin',
@@ -129,7 +190,7 @@ const squad: Person[] = [
     key: 'pedro',
     name: 'Pedro Henrique',
     nickname: 'Pedro',
-    position: 'forward',
+    position: 'secondStriker',
     rating: 4.5,
     billing: 'monthly',
     account: 'verified',
@@ -146,7 +207,7 @@ const squad: Person[] = [
     key: 'marcos',
     name: 'Marcos Vinícius',
     nickname: 'Sombra',
-    position: 'defender',
+    position: 'centreBack',
     rating: 4,
     billing: 'monthly',
   },
@@ -154,48 +215,66 @@ const squad: Person[] = [
     key: 'rafa',
     name: 'Rafael Souza',
     nickname: 'Rafa',
-    position: 'midfielder',
+    position: 'rightMidfielder',
     rating: 3.5,
     billing: 'monthly',
   },
-  { key: 'bruno', name: 'Bruno Carvalho', position: 'defender', rating: 3, billing: 'monthly' },
-  { key: 'caio', name: 'Caio Mendes', position: 'forward', rating: 4, billing: 'monthly' },
-  { key: 'diego', name: 'Diego Ramos', position: 'midfielder', rating: 3, billing: 'dropIn' },
+  { key: 'bruno', name: 'Bruno Carvalho', position: 'rightBack', rating: 3, billing: 'monthly' },
+  { key: 'caio', name: 'Caio Mendes', position: 'striker', rating: 4, billing: 'monthly' },
+  {
+    key: 'diego',
+    name: 'Diego Ramos',
+    position: 'defensiveMidfielder',
+    rating: 3,
+    billing: 'dropIn',
+  },
   {
     key: 'edu',
     name: 'Eduardo Pires',
     nickname: 'Edu',
-    position: 'defender',
+    position: 'leftBack',
     rating: 2.5,
     billing: 'monthly',
   },
-  { key: 'felipe', name: 'Felipe Castro', position: 'forward', rating: 3.5, billing: 'dropIn' },
+  { key: 'felipe', name: 'Felipe Castro', position: 'rightWinger', rating: 3.5, billing: 'dropIn' },
   {
     key: 'gabriel',
     name: 'Gabriel Nunes',
     nickname: 'Gabi',
-    position: 'midfielder',
+    position: 'attackingMidfielder',
     rating: 5,
     billing: 'monthly',
     account: 'verified',
   },
-  { key: 'hugo', name: 'Hugo Almeida', position: 'defender', rating: 3, billing: 'monthly' },
-  { key: 'igor', name: 'Igor Teixeira', position: 'midfielder', rating: 2.5, billing: 'dropIn' },
+  { key: 'hugo', name: 'Hugo Almeida', position: 'centreBack', rating: 3, billing: 'monthly' },
+  {
+    key: 'igor',
+    name: 'Igor Teixeira',
+    position: 'leftMidfielder',
+    rating: 2.5,
+    billing: 'dropIn',
+  },
   {
     key: 'juca',
     name: 'José Carlos',
     nickname: 'Juca',
-    position: 'forward',
+    position: 'leftWinger',
     rating: 3,
     billing: 'monthly',
   },
-  { key: 'lucas', name: 'Lucas Moreira', position: 'midfielder', rating: 3.5, billing: 'monthly' },
-  { key: 'matheus', name: 'Matheus Rocha', position: 'defender', rating: 4, billing: 'dropIn' },
+  {
+    key: 'lucas',
+    name: 'Lucas Moreira',
+    position: 'centralMidfielder',
+    rating: 3.5,
+    billing: 'monthly',
+  },
+  { key: 'matheus', name: 'Matheus Rocha', position: 'centreBack', rating: 4, billing: 'dropIn' },
   {
     key: 'nando',
     name: 'Fernando Dias',
     nickname: 'Nando',
-    position: 'forward',
+    position: 'striker',
     rating: 2,
     billing: 'monthly',
   },
@@ -211,7 +290,7 @@ const squad: Person[] = [
     key: 'vini',
     name: 'Vinícius',
     nickname: 'Vini',
-    position: 'forward',
+    position: 'rightWinger',
     rating: 3,
     billing: 'dropIn',
     role: 'guest',
@@ -230,24 +309,100 @@ const outsiders: Person[] = [
     billing: 'hired',
     account: 'verified',
   },
-  { key: 'yuri', name: 'Yuri Lopes', position: 'midfielder', rating: 3.5, billing: 'dropIn' },
+  {
+    key: 'yuri',
+    name: 'Yuri Lopes',
+    position: 'attackingMidfielder',
+    rating: 3.5,
+    billing: 'dropIn',
+  },
   {
     key: 'ze',
     name: 'José Maria',
     nickname: 'Zé',
-    position: 'defender',
+    position: 'leftBack',
     rating: 3,
     billing: 'dropIn',
     account: 'guest',
   },
+  {
+    key: 'renan',
+    name: 'Renan Albuquerque',
+    position: 'striker',
+    rating: 4,
+    billing: 'dropIn',
+    account: 'verified',
+  },
+  { key: 'otavio', name: 'Otávio Prates', position: 'goalkeeper', rating: 3.5, billing: 'hired' },
+  {
+    key: 'davi',
+    name: 'Davi Nogueira',
+    nickname: 'Davizinho',
+    position: 'rightMidfielder',
+    rating: 3,
+    billing: 'dropIn',
+  },
+  { key: 'kaua', name: 'Kauã Ribeiro', position: 'leftWinger', rating: 3, billing: 'dropIn' },
 ]
 
 function pid(key: string): string {
   return `player-${key}`
 }
 
-function toPlayer(person: Person): z.input<typeof Player> {
+/** Where someone is from, for those who said. */
+const countries: Record<string, string> = {
+  gabriel: 'AR',
+  tiago: 'PT',
+  marcos: 'UY',
+  diego: 'CL',
+  matheus: 'AO',
+  leo: 'BR',
+  pedro: 'BR',
+  joao: 'BR',
+  rafa: 'BR',
+  bruno: 'BR',
+  caio: 'BR',
+  edu: 'BR',
+  lucas: 'BR',
+  juca: 'BR',
+  hugo: 'BR',
+  yuri: 'BR',
+}
+
+/** What some players said about themselves. The rest left it blank, as most will. */
+const facts: Partial<Record<string, Partial<z.input<typeof Player>>>> = {
+  rafa: {
+    foot: 'right',
+    weakFoot: 4,
+    heightCm: 176,
+    weightKg: 77,
+    otherPositions: ['rightWinger', 'centralMidfielder'],
+  },
+  leo: { foot: 'left', weakFoot: 2, heightCm: 181, weightKg: 82 },
+  pedro: { foot: 'both', heightCm: 172, otherPositions: ['striker', 'attackingMidfielder'] },
+  joao: { foot: 'right', weakFoot: 3, heightCm: 188, weightKg: 90 },
+  /* A teenager in the other group: never shown to the network, never called by outsiders. */
+  kaua: { ageBand: 'teen' },
+}
+
+/** What the organizers say some members are known for. */
+const playstyles: Partial<Record<string, z.input<typeof Playstyles>>> = {
+  rafa: ['maestro', 'longPasser'],
+  pedro: ['finisher', 'rocket'],
+  leo: ['engine'],
+  joao: ['shotStopper'],
+  caio: ['wall', 'aerial'],
+}
+
+function toPlayer(person: Person, index: number): z.input<typeof Player> {
+  const country = countries[person.key]
+  const born =
+    country === undefined
+      ? undefined
+      : `${1985 + ((index * 7) % 20)}-${String(1 + (index % 12)).padStart(2, '0')}-10`
   return {
+    ...(country === undefined ? {} : { country }),
+    ...(born === undefined ? {} : { birthDate: born }),
     id: pid(person.key),
     name: person.name,
     ...(person.nickname === undefined ? {} : { nickname: person.nickname }),
@@ -257,17 +412,56 @@ function toPlayer(person: Person): z.input<typeof Player> {
         ? { kind: 'guest' }
         : { kind: 'claimed', identityVerified: person.account === 'verified' },
     ageBand: 'adult',
+    ...facts[person.key],
   }
 }
 
-const kits: Kit[] = ['blue', 'orange', 'green']
-const teamNames: Record<Kit, string> = {
-  blue: 'Azul',
-  orange: 'Laranja',
-  green: 'Verde',
-  yellow: 'Amarelo',
-  white: 'Branco',
-  black: 'Preto',
+const kits = ['blue', 'orange'] as const satisfies readonly Kit[]
+const teamNames = { blue: 'Azul', orange: 'Laranja' } as const
+
+/** How far each group usually is from the overall, by line. */
+const profiles: Record<Line, Partial<Record<AttributeGroup, number>>> = {
+  goalkeeper: {},
+  defender: { pace: -2, shooting: -18, passing: -5, dribbling: -10, defending: 6, physical: 4 },
+  midfielder: { pace: -2, shooting: -4, passing: 4, dribbling: 3, defending: -5, physical: -4 },
+  forward: { pace: 4, shooting: 5, passing: -5, dribbling: 1, defending: -28, physical: -3 },
+}
+
+/** A few people were rated in detail; most by the six numbers; some not at all. */
+const details: Record<string, [AttributeGroup, AttributeName, number][]> = {
+  leo: [
+    ['physical', 'jumping', 66],
+    ['physical', 'strength', 59],
+    ['physical', 'aggression', 77],
+    ['passing', 'vision', 92],
+  ],
+  gabriel: [
+    ['dribbling', 'closeControl', 97],
+    ['passing', 'shortPassing', 98],
+  ],
+  pedro: [
+    ['shooting', 'finishing', 96],
+    ['shooting', 'penalties', 71],
+  ],
+}
+
+function attributesOf(person: Person): Attributes {
+  if (person.role === 'guest') return {}
+  /* The 1 to 5 of the squad list on the 0 to 100 scale. */
+  const overall = skillScore(70 + (person.rating - 3) * 12)
+  let attributes: Attributes = {}
+  for (const group of groupsFor(person.position)) {
+    attributes = setGroup(
+      attributes,
+      group,
+      skillScore(overall + (profiles[lineOf(person.position)][group] ?? 0)),
+    )
+  }
+  for (const [group, name, value] of details[person.key] ?? []) {
+    if (groupValue(attributes, group) === null) continue
+    attributes = setDetail(attributes, group, name, skillScore(value))
+  }
+  return setOverall(attributes, person.position, overall)
 }
 
 export function createSeed(now: Date): Seed {
@@ -279,12 +473,12 @@ export function createSeed(now: Date): Seed {
   const venues: SeedInput['venues'] = [
     {
       id: 'venue-aterro',
-      name: 'Quadra do Aterro',
+      name: 'Campo do Aterro',
       neighborhood: 'Flamengo',
       city: 'Rio de Janeiro',
       courts: [
-        { name: 'Society 1', format: 'society' },
-        { name: 'Society 2', format: 'society' },
+        { id: 'court-aterro-1', name: 'Society 1', format: 'society', playersPerTeam: 7 },
+        { id: 'court-aterro-2', name: 'Society 2', format: 'society', playersPerTeam: 8 },
       ],
     },
     {
@@ -292,7 +486,7 @@ export function createSeed(now: Date): Seed {
       name: 'Arena Lagoa',
       neighborhood: 'Lagoa',
       city: 'Rio de Janeiro',
-      courts: [{ name: 'Quadra coberta', format: 'futsal' }],
+      courts: [{ id: 'court-lagoa-1', name: 'Campo coberto', format: 'futsal', playersPerTeam: 5 }],
     },
   ]
 
@@ -300,6 +494,8 @@ export function createSeed(now: Date): Seed {
     {
       id: seedIds.group,
       name: 'Pelada de Quinta',
+      icon: 'bolt',
+      colour: '#0b5d3b',
       format: 'society',
       playersPerTeam: 7,
       venueId: 'venue-aterro',
@@ -325,6 +521,7 @@ export function createSeed(now: Date): Seed {
     {
       id: seedIds.otherGroup,
       name: 'Fut de Domingo',
+      icon: 'sun',
       format: 'futsal',
       playersPerTeam: 5,
       venueId: 'venue-lagoa',
@@ -344,7 +541,8 @@ export function createSeed(now: Date): Seed {
       playerId: pid(person.key),
       role: person.role ?? ('member' as const),
       billing: person.billing,
-      adminRating: person.rating,
+      attributes: attributesOf(person),
+      ...(playstyles[person.key] === undefined ? {} : { playstyles: playstyles[person.key] }),
       ...(person.invitedBy === undefined ? {} : { invitedBy: pid(person.invitedBy) }),
       joinedAt: iso(kickoff - (person.role === 'guest' ? 9 : 300) * day),
     })),
@@ -355,7 +553,7 @@ export function createSeed(now: Date): Seed {
       playerId: organizer,
       role: 'member' as const,
       billing: 'dropIn' as const,
-      adminRating: 3.5,
+      attributes: setOverall({}, 'centralMidfielder', skillScore(76)),
       joinedAt: iso(kickoff - 90 * day),
     },
     ...outsiders.map((person, index) => ({
@@ -364,7 +562,7 @@ export function createSeed(now: Date): Seed {
       playerId: pid(person.key),
       role: index === 1 ? ('admin' as const) : ('member' as const),
       billing: person.billing,
-      adminRating: person.rating,
+      attributes: attributesOf(person),
       joinedAt: iso(kickoff - 150 * day),
     })),
   ]
@@ -408,13 +606,17 @@ export function createSeed(now: Date): Seed {
   const matchEvents: SeedInput['matchEvents'] = []
   const ledger: SeedInput['ledger'] = []
   const polls: SeedInput['polls'] = []
+  const tallies: SeedInput['tallies'] = []
 
   /* Upcoming session: 14 of 16 places taken, two people out. */
   sessions.push({
     id: seedIds.nextSession,
     groupId: seedIds.group,
     venueId: 'venue-aterro',
+    courtId: 'court-aterro-1',
     startsAt: iso(kickoff),
+    playersPerTeam: 7,
+    matchMinutes: 10,
     capacity: 16,
     courtCost: 30000,
     status: 'scheduled',
@@ -456,10 +658,21 @@ export function createSeed(now: Date): Seed {
     })
   }
 
-  /* Six finished sessions, each with three rotating teams and five matches. */
+  /*
+   * Six finished sessions, one per level of detail:
+   *   1. rotation, mixed every match, with minutes and a substitution
+   *   2. one match with a bench and substitutions
+   *   3 and 4. rotation with scorers and no minutes
+   *   5. only the day's goals and who scored
+   *   6. results only
+   */
   const outfield = squad.filter(
     (person) => person.position !== 'goalkeeper' && person.role !== 'guest',
   )
+  const pastNames: Partial<Record<number, string>> = {
+    2: 'Jogão de 70 minutos',
+    4: 'Racha do feriado',
+  }
   for (let week = 1; week <= 6; week++) {
     const sessionId = `session-past-${week}`
     const start = kickoff - week * 7 * day
@@ -467,7 +680,12 @@ export function createSeed(now: Date): Seed {
       id: sessionId,
       groupId: seedIds.group,
       venueId: 'venue-aterro',
+      courtId: 'court-aterro-1',
+      /* Most days have no name: a few do, so lists show both. */
+      ...(pastNames[week] === undefined ? {} : { name: pastNames[week] }),
       startsAt: iso(start),
+      playersPerTeam: 7,
+      matchMinutes: week === 2 ? 70 : 10,
       capacity: 16,
       courtCost: 30000,
       status: 'finished',
@@ -494,68 +712,141 @@ export function createSeed(now: Date): Seed {
       })
     }
 
-    /* The two goalkeepers play for the first two teams; the third rotates one in. */
     const keepers = ['joao', 'tiago']
-    const sessionTeams = kits.map((kit, index) => ({
-      id: `team-${week}-${kit}`,
-      sessionId,
-      name: teamNames[kit],
-      kit,
-      playerIds: [
-        ...shuffled.filter((_, i) => i % kits.length === index).map((person) => pid(person.key)),
-        ...keepers.filter((_, i) => i === index).map(pid),
-      ],
+    const pool = [
+      ...squad.filter((person) => person.position === 'goalkeeper'),
+      ...shuffled.filter((person) => !(person.key === 'nando' && week >= 5)),
+    ].map((person) => ({
+      id: PlayerId.parse(pid(person.key)),
+      rating: 70 + (person.rating - 3) * 12,
+      position: person.position,
     }))
-    teams.push(...sessionTeams)
 
-    const fixtures: [number, number][] = [
-      [0, 1],
-      [0, 2],
-      [1, 2],
-      [1, 0],
-      [2, 0],
-    ]
-    fixtures.forEach(([homeIndex, awayIndex], matchIndex) => {
-      const home = sessionTeams[homeIndex]
-      const away = sessionTeams[awayIndex]
-      if (!home || !away) return
-      const matchId = `match-${week}-${matchIndex + 1}`
-      const matchStart = start + matchIndex * 12 * minute
-      matches.push({
-        id: matchId,
-        context: { kind: 'session', sessionId },
-        homeTeamId: home.id,
-        awayTeamId: away.id,
-        status: 'finished',
-        startedAt: iso(matchStart),
-        endedAt: iso(matchStart + 10 * minute),
+    if (week === 5) {
+      tallies.push({
+        id: 'tally-5',
+        sessionId,
+        at: iso(start + 2 * hour),
+        seq: 0,
+        recordedBy: organizer,
+        totalGoals: 17,
+        scorers: pool
+          .filter((player) => lineOf(player.position) === 'forward')
+          .map((player, index) => ({ playerId: player.id, goals: Math.max(1, 4 - index) })),
       })
-      const goals = 1 + Math.floor(random() * 4)
-      for (let goal = 0; goal < goals; goal++) {
-        const scoring = random() < 0.5 ? home : away
-        const strikers = scoring.playerIds
-        const outfielders = strikers.filter((id) => !keepers.map(pid).includes(id))
-        const scorer = outfielders[Math.floor(random() * outfielders.length)]
-        const assist = outfielders[Math.floor(random() * outfielders.length)]
-        /* Older sessions were logged as results only: no scorers. */
-        const detailed = week <= 4 && scorer !== undefined
-        matchEvents.push({
-          id: `event-${week}-${matchIndex + 1}-${goal + 1}`,
-          matchId,
-          at: iso(matchStart + (goal + 1) * 2 * minute),
-          seq: goal,
-          recordedBy: organizer,
-          source: 'admin',
-          status: 'official',
-          type: 'goal',
-          teamId: scoring.id,
-          ...(detailed ? { scorerId: scorer } : {}),
-          ...(detailed && assist !== undefined && assist !== scorer && random() < 0.6
-            ? { assistId: assist }
-            : {}),
+    } else {
+      const single = week === 2
+      const balanced = balanceTeams({
+        players: pool,
+        teamCount: 2,
+        ...(single ? {} : { teamSize: 7 }),
+      })
+      let sessionTeams = kits.map((kit, index): TeamSheet => {
+        const ids = new Set(balanced.teams[index]?.playerIds)
+        return {
+          id: TeamId.parse(`team-${week}-${kit}`),
+          name: teamNames[kit],
+          kit,
+          lineup: arrangeLineup(
+            pool.filter((player) => ids.has(player.id)),
+            7,
+          ),
+        }
+      })
+      const history: { match: Match; events: MatchEvent[] }[] = []
+      const length = single ? 70 : 10
+      for (let number = 1; number <= (single ? 1 : 5); number++) {
+        const [home, away] = sessionTeams
+        if (!home || !away) break
+        const matchStart = start + (number - 1) * 12 * minute
+        const match = Match.parse({
+          id: `match-${week}-${number}`,
+          context: { kind: 'session', sessionId, sides: { home, away } },
+          homeTeamId: home.id,
+          awayTeamId: away.id,
+          status: 'finished',
+          startedAt: iso(matchStart),
+          endedAt: iso(matchStart + length * minute),
+        } satisfies z.input<typeof Match>)
+
+        const log: SeedInput['matchEvents'] = []
+        function stamp(id: string, after: number) {
+          return {
+            id: `event-${week}-${number}-${id}`,
+            matchId: match.id,
+            at: iso(matchStart + after * minute),
+            seq: log.length,
+            recordedBy: organizer,
+            source: 'admin' as const,
+            status: 'official' as const,
+          }
+        }
+
+        const timed = week <= 2
+        const pitch: Record<'home' | 'away', Lineup> = { home: home.lineup, away: away.lineup }
+        const goals = single ? 9 : 1 + Math.floor(random() * 4)
+        for (let goal = 1; goal <= goals; goal++) {
+          const side = random() < 0.5 ? 'home' : 'away'
+          const team = side === 'home' ? home : away
+          const strikers = startersOf(pitch[side]).filter((id) => !keepers.map(pid).includes(id))
+          const scorer = strikers[Math.floor(random() * strikers.length)]
+          const assist = strikers[Math.floor(random() * strikers.length)]
+          /* The oldest session was logged as results only: no scorers. */
+          const detailed = week <= 4 && scorer !== undefined
+          const after = single ? goal * 7 : goal * 2
+          log.push({
+            ...stamp(String(goal), after),
+            type: 'goal',
+            teamId: team.id,
+            ...(timed ? { minute: after } : {}),
+            ...(detailed ? { scorerId: scorer } : {}),
+            ...(detailed && assist !== undefined && assist !== scorer && random() < 0.6
+              ? { assistId: assist }
+              : {}),
+          })
+        }
+
+        /* Substitutions: both reserves of the single match, one in the rotation. */
+        if (single || (week === 1 && number === 2)) {
+          const waiting = pool
+            .map((player) => player.id)
+            .filter((id) => ![...startersOf(home.lineup), ...startersOf(away.lineup)].includes(id))
+          ;[home, away].forEach((team, index) => {
+            if (!single && index > 0) return
+            const out = team.lineup.slots[3]
+            const coming = team.lineup.bench[0] ?? waiting[0]
+            if (out === undefined || out === null || coming === undefined) return
+            const after = single ? 68 : 9
+            log.push({
+              ...stamp(`sub-${index}`, after),
+              type: 'substitution',
+              teamId: team.id,
+              minute: after,
+              change: { kind: 'swap', outId: out, inId: coming },
+            })
+          })
+        }
+
+        const events = MatchEvent.array().parse(log)
+        matches.push(match)
+        matchEvents.push(...log)
+        history.push({ match, events })
+        if (single || number === 5) break
+        /* The evening's real rotation: winner stays, now and then everyone mixes. */
+        const options = proposeNextMatches({
+          players: pool,
+          teams: sessionTeams,
+          played: history,
+          playersPerTeam: 7,
         })
+        const wanted = number === 3 ? 'remix' : 'stays'
+        const next = options.find((option) => option.plan.kind === wanted) ?? options[0]
+        if (next) sessionTeams = [next.home, next.away]
       }
-    })
+      teams.push(
+        ...sessionTeams.map((team, order) => ({ ...team, sessionId, order, cardOrder: [] })),
+      )
+    }
 
     /* Drop-in players are charged per session; most have paid. */
     for (const person of present.filter((p) => p.billing === 'dropIn')) {
@@ -576,7 +867,9 @@ export function createSeed(now: Date): Seed {
         ledger.push({
           id: `payment-${week}-${person.key}`,
           groupId: seedIds.group,
-          playerId: pid(person.key),
+          settles: chargeId,
+          from: pid(person.key),
+          to: 'pot',
           at: iso(start + day),
           recordedBy: organizer,
           kind: 'payment',
@@ -612,6 +905,7 @@ export function createSeed(now: Date): Seed {
   })
 
   /* This month's fee for monthly members: three have not paid yet. */
+  const thisMonth = calendarDay(nowMs, 'America/Sao_Paulo').slice(0, 7)
   const unpaid = new Set(['nando', 'edu', 'juca'])
   for (const person of squad.filter((p) => p.billing === 'monthly')) {
     ledger.push({
@@ -623,12 +917,15 @@ export function createSeed(now: Date): Seed {
       kind: 'charge',
       amount: 12000,
       reason: 'monthly',
+      period: thisMonth,
     })
     if (!unpaid.has(person.key)) {
       ledger.push({
         id: `payment-month-${person.key}`,
         groupId: seedIds.group,
-        playerId: pid(person.key),
+        settles: `charge-month-${person.key}`,
+        from: pid(person.key),
+        to: 'pot',
         at: iso(nowMs - 8 * day),
         recordedBy: organizer,
         kind: 'payment',
@@ -636,6 +933,65 @@ export function createSeed(now: Date): Seed {
         method: 'pix',
       })
     }
+  }
+
+  /*
+   * Where the pot's money went this month, and one thing two players split
+   * between themselves: the caixa is not the only one who pays.
+   */
+  ledger.push(
+    {
+      id: 'expense-court-month',
+      groupId: seedIds.group,
+      at: iso(nowMs - 9 * day),
+      recordedBy: organizer,
+      kind: 'expense',
+      title: 'Aluguel do campo',
+      category: 'court',
+      amount: 96000,
+      paidBy: 'pot',
+      date: calendarDay(nowMs - 9 * day, 'America/Sao_Paulo'),
+      method: 'equal',
+      shares: [{ party: 'pot', amount: 96000 }],
+      period: thisMonth,
+      note: 'Pago adiantado ao seu Zé, quatro quintas.',
+    },
+    {
+      id: 'expense-ball',
+      groupId: seedIds.group,
+      at: iso(nowMs - 6 * day),
+      recordedBy: organizer,
+      kind: 'expense',
+      title: 'Bola nova',
+      category: 'equipment',
+      amount: 18000,
+      paidBy: pid('pedro'),
+      date: calendarDay(nowMs - 6 * day, 'America/Sao_Paulo'),
+      method: 'equal',
+      shares: [
+        { party: pid('pedro'), amount: 6000 },
+        { party: pid('joao'), amount: 6000 },
+        { party: pid('marcos'), amount: 6000 },
+      ],
+      note: 'Quem perdeu a aposta da semana paga a bola.',
+    },
+  )
+  for (const week of [1, 2, 3]) {
+    const when = kickoff - week * 7 * day
+    ledger.push({
+      id: `expense-keeper-${week}`,
+      groupId: seedIds.group,
+      at: iso(when + 3 * hour),
+      recordedBy: organizer,
+      kind: 'expense',
+      category: 'goalkeeper',
+      amount: 6000,
+      paidBy: 'pot',
+      date: calendarDay(when, 'America/Sao_Paulo'),
+      method: 'equal',
+      shares: [{ party: 'pot', amount: 6000 }],
+      sessionId: `session-past-${week}`,
+    })
   }
 
   polls.push({
@@ -652,80 +1008,160 @@ export function createSeed(now: Date): Seed {
     ],
   })
 
-  /* A four-team league: two rounds played, the last one scheduled. */
-  const cupTeams: { id: string; name: string; kit: Kit; players: string[] }[] = [
-    {
-      id: 'cup-catete',
-      name: 'Catete FC',
-      kit: 'blue',
-      players: ['leo', 'pedro', 'bruno', 'hugo'],
-    },
-    {
-      id: 'cup-lapa',
-      name: 'Lapa United',
-      kit: 'orange',
-      players: ['gabriel', 'rafa', 'edu', 'juca'],
-    },
-    {
-      id: 'cup-gloria',
-      name: 'Glória EC',
-      kit: 'green',
-      players: ['marcos', 'caio', 'lucas', 'nando'],
-    },
-    {
-      id: 'cup-aterro',
-      name: 'Aterro City',
-      kit: 'yellow',
-      players: ['felipe', 'matheus', 'diego', 'igor'],
-    },
+  /* Earlier best-player polls, closed: one ended in a tie and crowns nobody. */
+  const pastPolls: readonly [week: number, choices: readonly string[]][] = [
+    [2, ['marcos', 'marcos', 'gabriel', 'marcos']],
+    [3, ['rafa', 'gabriel', 'rafa']],
+    [4, ['pedro', 'caio']],
+    [5, ['gabriel', 'gabriel', 'caio']],
   ]
-  const competitions: SeedInput['competitions'] = [
-    {
-      id: seedIds.competition,
-      name: 'Copa do Aterro',
+  const voters: readonly string[] = ['leo', 'bruno', 'lucas', 'joao']
+  for (const [week, choices] of pastPolls) {
+    polls.push({
+      id: `poll-past-${week}-best-player`,
+      sessionId: `session-past-${week}`,
+      kind: 'bestPlayer',
+      status: 'closed',
+      votes: choices.flatMap((choice, index) => {
+        const voter = voters[index]
+        return voter === undefined ? [] : [{ voterId: pid(voter), choiceId: pid(choice) }]
+      }),
+    })
+  }
+
+  const competitions: SeedInput['competitions'] = []
+  const rulings: SeedInput['rulings'] = []
+  const competitionLog: SeedInput['competitionLog'] = []
+  const stageNames = {
+    league: 'Pontos corridos',
+    groups: 'Fase de grupos',
+    knockout: 'Mata-mata',
+    playoff: 'Play-off',
+    final: 'Fase final',
+    swiss: 'Sistema suíço',
+    doubleElimination: 'Dupla eliminação',
+  }
+
+  /*
+   * A championship is seeded the way the server runs one: its games come from
+   * the engine, so they carry the fixture keys a later sync expects.
+   */
+  function championship(input: {
+    id: string
+    name: string
+    preset: PresetId
+    teams: { id: string; name: string; kit: Kit; players?: string[] }[]
+    matchMinutes: number
+    entryFee?: number
+    /** Games of the first rounds that were played, by round. */
+    playedRounds: number
+    /** When round 1 was, in days from now. */
+    firstRound: number
+    /** `favourite`: the team listed first wins 1-0, so a table has no ties. */
+    results?: 'random' | 'favourite'
+    series?: { seriesId: string; season: number; division: number }
+    referees?: { id: string; name: string; teamId: string | null }[]
+  }) {
+    const fit = presetFor(input.preset, input.teams.length, stageNames)
+    if (!fit.fits) throw new Error(`Seed preset ${input.preset} does not fit`)
+    const row = Competition.parse({
+      id: input.id,
+      name: input.name,
       groupId: seedIds.group,
       venueId: 'venue-aterro',
       format: 'society',
-      template: 'league',
       status: 'running',
-      points: { win: 3, draw: 1, loss: 0 },
-      teams: cupTeams.map((team) => ({
+      preset: input.preset,
+      stages: fit.stages,
+      teams: input.teams.map((team, order) => ({
         id: team.id,
         name: team.name,
         kit: team.kit,
-        playerIds: team.players.map(pid),
+        lineup: rosterLineup((team.players ?? []).map(pid), 7),
+        order,
+        cardOrder: [],
       })),
-      entryFee: 20000,
-    },
-  ]
-  const cupRounds = generateRoundRobin(TeamId.array().parse(cupTeams.map((team) => team.id)))
-  cupRounds.forEach((pairings, roundIndex) => {
-    const played = roundIndex < 2
-    const roundStart = played ? nowMs - (2 - roundIndex) * 7 * day : nowMs + 5 * day
-    pairings.forEach((pairing, index) => {
-      const matchId = `cup-match-${roundIndex + 1}-${index + 1}`
-      const scheduledAt = iso(roundStart + index * hour)
+      playersPerTeam: 7,
+      ...defaultSettings,
+      matchMinutes: input.matchMinutes,
+      referees: input.referees ?? [],
+      ...(input.entryFee === undefined ? {} : { entryFee: input.entryFee }),
+      ...(input.series === undefined ? {} : { series: input.series }),
+    })
+    competitions.push(row)
+    competitionLog.push({
+      id: `${row.id}-log-created`,
+      competitionId: row.id,
+      at: iso(Math.floor(nowMs / day) * day + (input.firstRound - 7) * day),
+      by: organizer,
+      body: { kind: 'created' },
+      teams: [],
+    })
+    const created = reconcile(row, [], new Map(), championshipOf(row, [], new Map(), [])).create
+    const byRound = new Map<number, number>()
+    for (const game of created) {
+      if (game.context.kind !== 'competition') continue
+      const round = game.context.round
+      const index = byRound.get(round) ?? 0
+      byRound.set(round, index + 1)
+      const played = round <= input.playedRounds
+      const startMs =
+        Math.floor(nowMs / day) * day +
+        (input.firstRound + (round - 1) * 7) * day +
+        (19 + Math.floor(index / 2)) * hour
+      const scheduledAt = iso(startMs)
+      function team(id: string) {
+        return input.teams.find((entry) => entry.id === id)
+      }
+      function side(id: string) {
+        return {
+          name: team(id)?.name ?? id,
+          kit: team(id)?.kit ?? 'white',
+          lineup: rosterLineup((team(id)?.players ?? []).map(pid), 7),
+        }
+      }
       matches.push({
-        id: matchId,
-        context: { kind: 'competition', competitionId: seedIds.competition, round: roundIndex + 1 },
-        homeTeamId: pairing.home,
-        awayTeamId: pairing.away,
+        ...game,
+        context: {
+          ...game.context,
+          courtId: index % 2 === 0 ? 'court-aterro-1' : 'court-aterro-2',
+          ...(played
+            ? { sides: { home: side(game.homeTeamId), away: side(game.awayTeamId) } }
+            : {}),
+        },
         status: played ? 'finished' : 'scheduled',
         scheduledAt,
-        ...(played
-          ? { startedAt: scheduledAt, endedAt: iso(roundStart + index * hour + 40 * minute) }
-          : {}),
+        ...(played ? { startedAt: scheduledAt, endedAt: iso(startMs + 40 * minute) } : {}),
       })
-      if (!played) return
-      const goals = 1 + Math.floor(random() * 5)
+      if (!played) continue
+      if (input.results === 'favourite') {
+        const order = input.teams.map((entry) => entry.id)
+        const favourite =
+          order.indexOf(game.homeTeamId) < order.indexOf(game.awayTeamId)
+            ? game.homeTeamId
+            : game.awayTeamId
+        matchEvents.push({
+          id: `${game.id}-goal-1`,
+          matchId: game.id,
+          at: iso(startMs + 10 * minute),
+          seq: 0,
+          recordedBy: organizer,
+          source: 'scorekeeper',
+          status: 'official',
+          type: 'goal',
+          teamId: favourite,
+        })
+        continue
+      }
+      const goals = Math.floor(random() * 5)
       for (let goal = 0; goal < goals; goal++) {
-        const scoringId = random() < 0.55 ? pairing.home : pairing.away
-        const roster = cupTeams.find((team) => team.id === scoringId)?.players ?? []
+        const scoringId = random() < 0.55 ? game.homeTeamId : game.awayTeamId
+        const roster = team(scoringId)?.players ?? []
         const scorer = roster[Math.floor(random() * roster.length)]
         matchEvents.push({
-          id: `cup-event-${roundIndex + 1}-${index + 1}-${goal + 1}`,
-          matchId,
-          at: iso(roundStart + index * hour + (goal + 1) * 6 * minute),
+          id: `${game.id}-goal-${String(goal + 1)}`,
+          matchId: game.id,
+          at: iso(startMs + (goal + 1) * 6 * minute),
           seq: goal,
           recordedBy: organizer,
           source: 'scorekeeper',
@@ -735,59 +1171,227 @@ export function createSeed(now: Date): Seed {
           ...(scorer === undefined ? {} : { scorerId: pid(scorer) }),
         })
       }
+    }
+    /* What the results already decide, such as a final, exists too: as the server would leave it. */
+    const own = matches
+      .filter(
+        (game) => game.context.kind === 'competition' && game.context.competitionId === row.id,
+      )
+      .map((game) => Match.parse(game))
+    const log = new Map(
+      own.map((game) => [
+        game.id,
+        matchEvents
+          .filter((event) => event.matchId === game.id)
+          .map((event) => MatchEvent.parse(event)),
+      ]),
+    )
+    const view = championshipOf(row, own, log, [])
+    matches.push(...reconcile(row, own, log, view).create)
+    if (view.champion !== undefined) row.status = 'finished'
+  }
+
+  /* A six-team league: two rounds played, the rest on the calendar. */
+  championship({
+    id: seedIds.competition,
+    name: 'Copa do Aterro',
+    preset: 'league',
+    matchMinutes: 50,
+    entryFee: 20000,
+    playedRounds: 2,
+    firstRound: -14,
+    referees: [
+      { id: 'ref-sergio', name: 'Sérgio Apito', teamId: null },
+      { id: 'ref-ana', name: 'Ana Bandeira', teamId: null },
+    ],
+    teams: [
+      {
+        id: 'cup-catete',
+        name: 'Catete FC',
+        kit: 'blue',
+        players: ['leo', 'pedro', 'bruno', 'hugo'],
+      },
+      {
+        id: 'cup-lapa',
+        name: 'Lapa United',
+        kit: 'orange',
+        players: ['gabriel', 'rafa', 'edu', 'juca'],
+      },
+      {
+        id: 'cup-gloria',
+        name: 'Glória EC',
+        kit: 'green',
+        players: ['marcos', 'caio', 'lucas', 'nando'],
+      },
+      {
+        id: 'cup-aterro',
+        name: 'Aterro City',
+        kit: 'yellow',
+        players: ['felipe', 'matheus', 'diego', 'igor'],
+      },
+      { id: 'cup-botafogo', name: 'Botafogo Praia', kit: 'black' },
+      { id: 'cup-urca', name: 'Urca Society', kit: 'purple' },
+    ],
+  })
+
+  /* A league a week away, with room for more teams: its call asks the network for them. */
+  championship({
+    id: seedIds.summerCup,
+    name: 'Copa de Verão',
+    preset: 'league',
+    matchMinutes: 40,
+    entryFee: 15000,
+    playedRounds: 0,
+    firstRound: 7,
+    teams: [
+      { id: 'summer-flamengo', name: 'Flamengo Praia', kit: 'blue', players: ['caio', 'lucas'] },
+      { id: 'summer-catete', name: 'Catete Jovem', kit: 'orange', players: ['rafa', 'edu'] },
+      { id: 'summer-gloria', name: 'Glória 7', kit: 'green' },
+      { id: 'summer-machado', name: 'Largo FC', kit: 'yellow' },
+    ],
+  })
+
+  /* A four-team knockout: both semi-finals played, the final to come. */
+  championship({
+    id: seedIds.knockout,
+    name: 'Mata-mata do Aterro',
+    preset: 'knockout',
+    matchMinutes: 40,
+    playedRounds: 1,
+    firstRound: -3,
+    teams: [
+      { id: 'ko-flamengo-beach', name: 'Praia FC', kit: 'blue' },
+      { id: 'ko-largo', name: 'Largo do Machado', kit: 'orange' },
+      { id: 'ko-outeiro', name: 'Outeiro', kit: 'green' },
+      { id: 'ko-santa', name: 'Santa Teresa', kit: 'yellow' },
+    ],
+  })
+
+  /* Eight teams in two groups, the first matchday played: the World Cup's shape. */
+  championship({
+    id: seedIds.worldCup,
+    name: 'Mundialito do Flamengo',
+    preset: 'worldCup',
+    matchMinutes: 40,
+    playedRounds: 1,
+    firstRound: -3,
+    teams: [
+      { id: 'wc-brasil', name: 'Seleção Catete', kit: 'yellow' },
+      { id: 'wc-argentina', name: 'Hermanos', kit: 'white' },
+      { id: 'wc-portugal', name: 'Lusitanos', kit: 'red' },
+      { id: 'wc-franca', name: 'Les Bleus', kit: 'blue' },
+      { id: 'wc-italia', name: 'Azzurra', kit: 'green' },
+      { id: 'wc-alemanha', name: 'Mannschaft', kit: 'black' },
+      { id: 'wc-uruguai', name: 'Celeste', kit: 'purple' },
+      { id: 'wc-mexico', name: 'Tricolor', kit: 'orange' },
+    ],
+  })
+
+  /* Eight teams paired round by round: the first round played, the second paired from it. */
+  championship({
+    id: seedIds.swiss,
+    name: 'Suíço do Aterro',
+    preset: 'swiss',
+    matchMinutes: 30,
+    playedRounds: 1,
+    firstRound: -7,
+    teams: [
+      { id: 'sw-leme', name: 'Leme', kit: 'blue' },
+      { id: 'sw-arpoador', name: 'Arpoador', kit: 'orange' },
+      { id: 'sw-vidigal', name: 'Vidigal', kit: 'green' },
+      { id: 'sw-joatinga', name: 'Joatinga', kit: 'yellow' },
+      { id: 'sw-prainha', name: 'Prainha', kit: 'black' },
+      { id: 'sw-grumari', name: 'Grumari', kit: 'purple' },
+      { id: 'sw-recreio', name: 'Recreio', kit: 'white' },
+      { id: 'sw-barra', name: 'Barra', kit: 'red' },
+    ],
+  })
+
+  /* A double elimination: the first round played, losers now in the lower bracket. */
+  championship({
+    id: seedIds.doubleElimination,
+    name: 'Repescagem do Aterro',
+    preset: 'doubleElimination',
+    matchMinutes: 30,
+    playedRounds: 1,
+    firstRound: -2,
+    teams: [
+      { id: 'de-catumbi', name: 'Catumbi', kit: 'blue' },
+      { id: 'de-estacio', name: 'Estácio', kit: 'orange' },
+      { id: 'de-rio-comprido', name: 'Rio Comprido', kit: 'green' },
+      { id: 'de-tijuca', name: 'Tijuca', kit: 'yellow' },
+      { id: 'de-vila-isabel', name: 'Vila Isabel', kit: 'black' },
+      { id: 'de-grajau', name: 'Grajaú', kit: 'purple' },
+    ],
+  })
+
+  /* Two divisions whose first season is over: the next one can be started. */
+  const series: SeedInput['series'] = [
+    { id: seedIds.series, name: 'Liga do Aterro', groupId: seedIds.group, movement: 1 },
+  ]
+  championship({
+    id: seedIds.seriesFirst,
+    name: 'Liga do Aterro · Série A 2026',
+    preset: 'league',
+    matchMinutes: 40,
+    playedRounds: 3,
+    firstRound: -60,
+    results: 'favourite',
+    series: { seriesId: seedIds.series, season: 1, division: 1 },
+    teams: [
+      { id: 'la-gavea', name: 'Gávea', kit: 'blue' },
+      { id: 'la-jardim', name: 'Jardim Botânico', kit: 'green' },
+      { id: 'la-humaita', name: 'Humaitá', kit: 'orange' },
+      { id: 'la-cosme', name: 'Cosme Velho', kit: 'black' },
+    ],
+  })
+  championship({
+    id: seedIds.seriesSecond,
+    name: 'Liga do Aterro · Série B 2026',
+    preset: 'league',
+    matchMinutes: 40,
+    playedRounds: 3,
+    firstRound: -60,
+    results: 'favourite',
+    series: { seriesId: seedIds.series, season: 1, division: 2 },
+    teams: [
+      { id: 'lb-flamengo', name: 'Flamengo Praia', kit: 'red' },
+      { id: 'lb-laranjeiras', name: 'Laranjeiras', kit: 'white' },
+      { id: 'lb-catete', name: 'Catete Velho', kit: 'yellow' },
+      { id: 'lb-gloria', name: 'Outeiro da Glória', kit: 'purple' },
+    ],
+  })
+
+  /* A futsal day at another venue that nobody wrote down: for "how did it go?". */
+  const unrecordedStart = Math.floor(nowMs / hour) * hour - 2 * day
+  sessions.push({
+    id: seedIds.unrecordedSession,
+    groupId: seedIds.group,
+    venueId: 'venue-lagoa',
+    courtId: 'court-lagoa-1',
+    startsAt: iso(unrecordedStart),
+    playersPerTeam: 5,
+    matchMinutes: 8,
+    capacity: 14,
+    courtCost: 18000,
+    status: 'scheduled',
+  })
+  answeredIn.slice(0, 12).forEach((key, index) => {
+    attendances.push({
+      id: `attendance-unrecorded-${key}`,
+      sessionId: seedIds.unrecordedSession,
+      playerId: pid(key),
+      answer: 'in',
+      answeredAt: iso(unrecordedStart - 2 * day + index * minute),
+      present: null,
     })
   })
 
-  /* A four-team knockout: one semi-final played, the other still to come. */
-  const knockoutTeams: { id: string; name: string; kit: Kit }[] = [
-    { id: 'ko-flamengo-beach', name: 'Praia FC', kit: 'blue' },
-    { id: 'ko-largo', name: 'Largo do Machado', kit: 'orange' },
-    { id: 'ko-outeiro', name: 'Outeiro', kit: 'green' },
-    { id: 'ko-santa', name: 'Santa Teresa', kit: 'yellow' },
+  const ties: SeedInput['ties'] = [
+    { groupId: seedIds.group, a: pid('caio'), b: pid('pedro'), kind: 'together' },
+    { groupId: seedIds.group, a: pid('lucas'), b: pid('rafa'), kind: 'together' },
+    { groupId: seedIds.group, a: pid('bruno'), b: pid('felipe'), kind: 'apart' },
   ]
-  competitions.push({
-    id: seedIds.knockout,
-    name: 'Mata-mata do Aterro',
-    groupId: seedIds.group,
-    venueId: 'venue-aterro',
-    format: 'society',
-    template: 'cup',
-    status: 'running',
-    points: { win: 3, draw: 1, loss: 0 },
-    teams: knockoutTeams.map((team) => ({ ...team, playerIds: [] })),
-  })
-  /* Seeds 1 and 4 meet in the first semi-final, 2 and 3 in the second. */
-  const semis: { slot: number; home: string; away: string; played: boolean }[] = [
-    { slot: 0, home: 'ko-flamengo-beach', away: 'ko-santa', played: true },
-    { slot: 1, home: 'ko-largo', away: 'ko-outeiro', played: false },
-  ]
-  for (const semi of semis) {
-    const matchId = `ko-match-1-${semi.slot}`
-    const start = nowMs - 3 * day
-    matches.push({
-      id: matchId,
-      context: { kind: 'competition', competitionId: seedIds.knockout, round: 1, slot: semi.slot },
-      homeTeamId: semi.home,
-      awayTeamId: semi.away,
-      status: semi.played ? 'finished' : 'scheduled',
-      scheduledAt: iso(semi.played ? start : nowMs + 4 * day),
-      ...(semi.played ? { startedAt: iso(start), endedAt: iso(start + 40 * minute) } : {}),
-    })
-    if (!semi.played) continue
-    ;[semi.home, semi.home, semi.away].forEach((teamId, goal) => {
-      matchEvents.push({
-        id: `ko-event-${semi.slot}-${goal}`,
-        matchId,
-        at: iso(start + (goal + 1) * 9 * minute),
-        seq: goal,
-        recordedBy: organizer,
-        source: 'scorekeeper',
-        status: 'official',
-        type: 'goal',
-        teamId,
-      })
-    })
-  }
 
   const vouches: SeedInput['vouches'] = [
     {
@@ -796,6 +1400,21 @@ export function createSeed(now: Date): Seed {
       voucherId: pid('pedro'),
       playerId: pid('vini'),
       at: iso(nowMs - 2 * day),
+    },
+    /* The other group answers for two of its own: what an organizer elsewhere sees as indications. */
+    {
+      id: 'vouch-domingo-wesley',
+      groupId: seedIds.otherGroup,
+      voucherId: pid('yuri'),
+      playerId: pid('wesley'),
+      at: iso(nowMs - 90 * day),
+    },
+    {
+      id: 'vouch-domingo-davi',
+      groupId: seedIds.otherGroup,
+      voucherId: pid('yuri'),
+      playerId: pid('davi'),
+      at: iso(nowMs - 20 * day),
     },
     {
       id: 'vouch-tiago',
@@ -811,13 +1430,58 @@ export function createSeed(now: Date): Seed {
     id: 'session-domingo',
     groupId: seedIds.otherGroup,
     venueId: 'venue-lagoa',
+    courtId: 'court-lagoa-1',
     startsAt: iso(kickoff + 2 * day + 12 * hour),
+    playersPerTeam: 5,
+    matchMinutes: 8,
     capacity: 12,
     courtCost: 18000,
     status: 'scheduled',
   })
+  /*
+   * The other group's past Sundays, logged as nothing more than who came: the
+   * history its people carry into discovery. Who said yes on which Sundays,
+   * and who then did not come, varies so their cards differ.
+   */
+  const sundayRegulars: Record<string, { weeks: number[]; absent: number[] }> = {
+    wesley: { weeks: [1, 2, 3, 4, 5, 6, 7, 8], absent: [] },
+    yuri: { weeks: [1, 2, 3, 4, 5, 6, 7], absent: [4] },
+    ze: { weeks: [2, 5, 7], absent: [] },
+    renan: { weeks: [1, 2, 3, 4, 5, 6], absent: [2] },
+    otavio: { weeks: [1, 2, 3, 4, 5, 7, 8], absent: [3, 7] },
+    davi: { weeks: [1, 3, 5, 6, 8], absent: [6] },
+  }
+  for (let week = 1; week <= 8; week += 1) {
+    const sessionId = `session-domingo-past-${String(week)}`
+    sessions.push({
+      id: sessionId,
+      groupId: seedIds.otherGroup,
+      venueId: 'venue-lagoa',
+      courtId: 'court-lagoa-1',
+      startsAt: iso(kickoff + 2 * day + 12 * hour - week * 7 * day),
+      playersPerTeam: 5,
+      matchMinutes: 8,
+      capacity: 12,
+      courtCost: 18000,
+      status: 'finished',
+    })
+    for (const [key, record] of Object.entries(sundayRegulars)) {
+      if (!record.weeks.includes(week)) continue
+      attendances.push({
+        id: `attendance-domingo-${String(week)}-${key}`,
+        sessionId,
+        playerId: pid(key),
+        answer: 'in',
+        answeredAt: iso(kickoff - week * 7 * day),
+        present: !record.absent.includes(week),
+      })
+    }
+  }
+
+  /* Calls of every kind, from both groups: the feed and the organizer's inbox. */
   const openCalls: SeedInput['openCalls'] = [
     {
+      kind: 'session',
       id: 'call-quinta-linha',
       groupId: seedIds.group,
       sessionId: seedIds.nextSession,
@@ -827,13 +1491,40 @@ export function createSeed(now: Date): Seed {
         kind: 'all',
         rules: [
           { kind: 'signal', signal: 'phone' },
-          { kind: 'minGames', games: 10 },
+          { kind: 'minGames', games: 5 },
         ],
       },
       status: 'open',
-      applications: [{ playerId: pid('yuri'), status: 'pending', at: iso(nowMs - 5 * hour) }],
+      openedAt: iso(nowMs - 9 * hour),
+      note: 'Jogo pegado, mas sem violência. Colete a gente empresta.',
+      applications: [
+        { playerId: pid('yuri'), status: 'pending', at: iso(nowMs - 5 * hour) },
+        { playerId: pid('renan'), status: 'pending', at: iso(nowMs - 2 * hour) },
+        { playerId: pid('davi'), status: 'pending', at: iso(nowMs - 40 * minute) },
+      ],
     },
     {
+      kind: 'session',
+      id: 'call-quinta-goleiro',
+      groupId: seedIds.group,
+      sessionId: seedIds.nextSession,
+      role: 'goalkeeper',
+      spots: 1,
+      pays: 5000,
+      policy: { kind: 'signal', signal: 'phone' },
+      status: 'open',
+      openedAt: iso(nowMs - day),
+      applications: [
+        {
+          playerId: pid('otavio'),
+          status: 'invited',
+          at: iso(nowMs - 20 * hour),
+          invitedBy: organizer,
+        },
+      ],
+    },
+    {
+      kind: 'session',
       id: 'call-domingo-goleiro',
       groupId: seedIds.otherGroup,
       sessionId: 'session-domingo',
@@ -848,8 +1539,116 @@ export function createSeed(now: Date): Seed {
         ],
       },
       status: 'open',
+      openedAt: iso(nowMs - 3 * hour),
+      note: 'Futsal cedo, campo coberto. Pagamos na hora, por Pix.',
+      /* The Sunday organizer saw Tiago's post and asked him: his move. */
+      applications: [
+        {
+          playerId: pid('tiago'),
+          status: 'invited',
+          at: iso(nowMs - 2 * hour),
+          invitedBy: pid('yuri'),
+        },
+      ],
+    },
+    {
+      kind: 'session',
+      id: 'call-domingo-linha',
+      groupId: seedIds.otherGroup,
+      sessionId: 'session-domingo',
+      role: 'outfield',
+      spots: 3,
+      policy: { kind: 'signal', signal: 'phone' },
+      status: 'open',
+      openedAt: iso(nowMs - 30 * minute),
       applications: [],
     },
+    {
+      kind: 'competitionTeam',
+      id: 'call-copa-botafogo',
+      groupId: seedIds.group,
+      competitionId: seedIds.competition,
+      teamId: 'cup-botafogo',
+      role: 'outfield',
+      spots: 4,
+      policy: { kind: 'signal', signal: 'phone' },
+      status: 'open',
+      openedAt: iso(nowMs - 2 * day),
+      note: 'O Botafogo Praia ficou sem gente. Quatro rodadas pela frente.',
+      applications: [{ playerId: pid('ze'), status: 'pending', at: iso(nowMs - day) }],
+    },
+    {
+      kind: 'competitionEntry',
+      id: 'call-verao-times',
+      groupId: seedIds.group,
+      competitionId: seedIds.summerCup,
+      spots: 2,
+      policy: { kind: 'signal', signal: 'phone' },
+      status: 'open',
+      openedAt: iso(nowMs - 6 * hour),
+      note: 'Pontos corridos, jogos às terças à noite no Aterro.',
+      applications: [
+        {
+          playerId: pid('renan'),
+          teamName: 'Leme Society',
+          status: 'pending',
+          at: iso(nowMs - 4 * hour),
+        },
+      ],
+    },
+  ]
+
+  /* Who told the network they are free. Posts lapse two weeks after they go up. */
+  function freeToPlay(
+    key: string,
+    hoursAgo: number,
+    post: Pick<SeedInput['availabilities'][number], 'role' | 'weekdays' | 'periods' | 'area'> & {
+      note?: string
+    },
+  ): SeedInput['availabilities'][number] {
+    const posted = nowMs - hoursAgo * hour
+    return {
+      id: `available-${key}`,
+      playerId: pid(key),
+      ...post,
+      postedAt: iso(posted),
+      until: iso(posted + 14 * day),
+      status: 'open',
+    }
+  }
+  const availabilities: SeedInput['availabilities'] = [
+    freeToPlay('otavio', 30, {
+      role: 'goalkeeper',
+      weekdays: [0, 4, 6],
+      periods: ['morning', 'evening'],
+      area: 'Botafogo e Flamengo',
+      note: 'Goleiro de futsal e society. Levo minhas luvas.',
+    }),
+    freeToPlay('renan', 50, {
+      role: 'outfield',
+      weekdays: [2, 4],
+      periods: ['evening'],
+      area: 'Zona Sul',
+    }),
+    freeToPlay('davi', 8, {
+      role: 'either',
+      weekdays: [4, 6],
+      periods: ['afternoon', 'evening'],
+      area: 'Laranjeiras',
+      note: 'Jogo de meia, mas fecho o gol se faltar.',
+    }),
+    freeToPlay('wesley', 3, {
+      role: 'goalkeeper',
+      weekdays: [1, 3, 4],
+      periods: ['evening'],
+      area: 'Centro e Lapa',
+    }),
+    freeToPlay('tiago', 70, {
+      role: 'goalkeeper',
+      weekdays: [1, 3],
+      periods: ['evening'],
+      area: 'Centro',
+    }),
   ]
 
   const raters = ['pedro', 'rafa', 'caio', 'bruno', 'lucas', 'marcos']
@@ -866,6 +1665,87 @@ export function createSeed(now: Date): Seed {
         })),
     )
 
+  /* What the Copa do Aterro cost so far: referees from the pot, and a trophy three of them split. */
+  for (const round of [1, 2]) {
+    const when = nowMs - (16 - round * 7) * day
+    ledger.push({
+      id: `expense-copa-referee-${round}`,
+      groupId: seedIds.group,
+      at: iso(when),
+      recordedBy: organizer,
+      kind: 'expense',
+      title: `Arbitragem da rodada ${round}`,
+      category: 'referee',
+      amount: 15000,
+      paidBy: 'pot',
+      date: calendarDay(when, 'America/Sao_Paulo'),
+      method: 'equal',
+      shares: [{ party: 'pot', amount: 15000 }],
+      competitionId: seedIds.competition,
+    })
+  }
+  ledger.push({
+    id: 'expense-copa-trophy',
+    groupId: seedIds.group,
+    at: iso(nowMs - 12 * day),
+    recordedBy: organizer,
+    kind: 'expense',
+    title: 'Troféu e medalhas',
+    category: 'equipment',
+    amount: 24000,
+    paidBy: organizer,
+    date: calendarDay(nowMs - 12 * day, 'America/Sao_Paulo'),
+    method: 'equal',
+    shares: ['leo', 'joao', 'marcos'].map((key) => ({ party: pid(key), amount: 8000 })),
+    competitionId: seedIds.competition,
+    note: 'Nota fiscal com o Leo.',
+  })
+
+  /* A rateio apart from the pot: four of them are having a churrasco. */
+  const churrasco = ['leo', 'pedro', 'joao', 'marcos']
+  const pools: SeedInput['pools'] = [
+    {
+      id: 'pool-churrasco',
+      groupId: seedIds.group,
+      name: 'Churrasco de fim de ano',
+      members: churrasco.map(pid),
+      createdBy: organizer,
+      createdAt: iso(nowMs - 5 * day),
+    },
+  ]
+  ledger.push(
+    {
+      id: 'expense-churrasco-carne',
+      groupId: seedIds.group,
+      at: iso(nowMs - 4 * day),
+      recordedBy: organizer,
+      kind: 'expense',
+      title: 'Carne e carvão',
+      category: 'food',
+      amount: 24000,
+      paidBy: organizer,
+      date: calendarDay(nowMs - 4 * day, 'America/Sao_Paulo'),
+      method: 'equal',
+      shares: churrasco.map((key) => ({ party: pid(key), amount: 6000 })),
+      poolId: 'pool-churrasco',
+    },
+    {
+      id: 'expense-churrasco-bebida',
+      groupId: seedIds.group,
+      at: iso(nowMs - 4 * day),
+      recordedBy: organizer,
+      kind: 'expense',
+      title: 'Bebidas',
+      category: 'food',
+      amount: 12000,
+      paidBy: pid('pedro'),
+      date: calendarDay(nowMs - 4 * day, 'America/Sao_Paulo'),
+      method: 'equal',
+      shares: churrasco.map((key) => ({ party: pid(key), amount: 3000 })),
+      poolId: 'pool-churrasco',
+    },
+  )
+
   return Seed.parse({
     players: [...squad, ...outsiders].map(toPlayer),
     venues,
@@ -875,13 +1755,22 @@ export function createSeed(now: Date): Seed {
     sessions,
     attendances,
     teams,
+    tallies,
+    ties,
     matches,
     matchEvents,
     ledger,
+    attachments: [],
+    pools,
     competitions,
+    rulings,
+    competitionLog,
+    noticesSeen: [],
+    series,
     polls,
     vouches,
     openCalls,
+    availabilities,
     peerRatings,
     overrides: [],
   } satisfies SeedInput)
@@ -889,3 +1778,9 @@ export function createSeed(now: Date): Seed {
 
 /** For tests and server rendering: a fixed "now" so output never changes. */
 export const fixedNow = Instant.parse('2026-11-17T15:00:00.000Z')
+
+/** A lineup with these people in its places, in order, and nobody on the bench. */
+function rosterLineup(ids: readonly string[], size: TeamSize) {
+  const lineup = emptyLineup(size)
+  return { ...lineup, slots: lineup.slots.map((_, index) => ids[index] ?? null) }
+}

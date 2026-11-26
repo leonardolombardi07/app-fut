@@ -1,12 +1,14 @@
-import { type GameFormat } from '@repo/domain'
+import { type GameFormat, type GroupColour, type GroupIcon } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { createGroup, useVenues } from '@/lib/data'
 import { Screen } from '../../-shared/screen'
+import { HeaderColourPicker, IconPicker } from '../-shared/look-pickers'
 
 export const Route = createFileRoute('/app/grupo/novo/')({
   component: NewGroupScreen,
@@ -16,18 +18,15 @@ const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
 const playersPerTeam: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
 const weekdays = [0, 1, 2, 3, 4, 5, 6] as const
 
-const selectClass =
-  'min-h-12 w-full rounded-xl border border-border bg-surface px-4 text-base text-text'
-
 /* Target: from nothing to a group with a roster in under ten minutes. */
 function NewGroupScreen() {
   const intl = useIntl()
   const navigate = useNavigate()
   const venues = useVenues()
-  const weekdayId = useId()
-  const venueId = useId()
 
   const [name, setName] = useState('')
+  const [icon, setIcon] = useState<GroupIcon | null>(null)
+  const [colour, setColour] = useState<GroupColour | null>(null)
   const [format, setFormat] = useState<GameFormat>('society')
   const [weekday, setWeekday] = useState<(typeof weekdays)[number]>(4)
   const [time, setTime] = useState('21:00')
@@ -39,7 +38,17 @@ function NewGroupScreen() {
   const valid = name.trim().length >= 2 && selectedVenue !== undefined
 
   return (
-    <Screen title={intl.formatMessage({ id: 'newGroup.title' })} back={{ to: '/app/mais' }}>
+    <Screen
+      title={intl.formatMessage({ id: 'newGroup.title' })}
+      /* The header shows the group as it will look, as it is being made. */
+      group={{
+        name: name.trim() || intl.formatMessage({ id: 'newGroup.namePlaceholder' }),
+        ...(icon === null ? {} : { icon }),
+        ...(colour === null ? {} : { colour }),
+      }}
+      back={{ to: '/app/mais' }}
+      width="form"
+    >
       <p className="text-sm text-text-muted">
         <FormattedMessage id="newGroup.hint" />
       </p>
@@ -53,6 +62,8 @@ function NewGroupScreen() {
           }
           void createGroup({
             name,
+            ...(icon === null ? {} : { icon }),
+            ...(colour === null ? {} : { colour }),
             format,
             playersPerTeam: playersPerTeam[format],
             weekday,
@@ -62,7 +73,7 @@ function NewGroupScreen() {
             venueId: selectedVenue,
           }).then((groupId) => {
             if (groupId === undefined) return
-            void navigate({ to: '/app/grupo/$groupId/importar', params: { groupId } })
+            void navigate({ to: '/app/grupo/$groupId/elenco', params: { groupId } })
           })
         }}
       >
@@ -70,6 +81,7 @@ function NewGroupScreen() {
           label={intl.formatMessage({ id: 'newGroup.name' })}
           placeholder={intl.formatMessage({ id: 'newGroup.namePlaceholder' })}
           value={name}
+          maxLength={40}
           onChange={(event) => {
             setName(event.target.value)
           }}
@@ -78,6 +90,12 @@ function NewGroupScreen() {
             ? { error: intl.formatMessage({ id: 'newGroup.error' }) }
             : {})}
         />
+        <IconPicker
+          name={name.trim() || intl.formatMessage({ id: 'newGroup.namePlaceholder' })}
+          value={icon}
+          onChange={setIcon}
+        />
+        <HeaderColourPicker value={colour} onChange={setColour} />
         <Segmented
           label={intl.formatMessage({ id: 'newGroup.format' })}
           value={format}
@@ -88,26 +106,18 @@ function NewGroupScreen() {
           }))}
         />
         <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={weekdayId} className="text-sm font-semibold">
-              <FormattedMessage id="newGroup.weekday" />
-            </label>
-            <select
-              id={weekdayId}
-              className={selectClass}
-              value={weekday}
-              onChange={(event) => {
-                const next = weekdays.find((day) => day === Number(event.target.value))
-                if (next !== undefined) setWeekday(next)
-              }}
-            >
-              {weekdays.map((day) => (
-                <option key={day} value={day}>
-                  {intl.formatMessage({ id: `weekday.${day}` })}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Combobox
+            label={intl.formatMessage({ id: 'newGroup.weekday' })}
+            value={String(weekday)}
+            options={weekdays.map((day) => ({
+              value: String(day),
+              label: intl.formatMessage({ id: `weekday.${day}` }),
+            }))}
+            onValueChange={(value) => {
+              const next = weekdays.find((day) => String(day) === value)
+              if (next !== undefined) setWeekday(next)
+            }}
+          />
           <TextField
             label={intl.formatMessage({ id: 'newGroup.time' })}
             type="time"
@@ -125,25 +135,12 @@ function NewGroupScreen() {
             setDropIn(event.target.value)
           }}
         />
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={venueId} className="text-sm font-semibold">
-            <FormattedMessage id="newGroup.venue" />
-          </label>
-          <select
-            id={venueId}
-            className={selectClass}
-            value={selectedVenue ?? ''}
-            onChange={(event) => {
-              setVenue(event.target.value)
-            }}
-          >
-            {venues.map((row) => (
-              <option key={row.id} value={row.id}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </div>
+        <Combobox
+          label={intl.formatMessage({ id: 'newGroup.venue' })}
+          value={selectedVenue}
+          options={venues.map((row) => ({ value: row.id, label: row.name }))}
+          onValueChange={setVenue}
+        />
         <Button type="submit" fullWidth size="court" data-testid="group-submit">
           <FormattedMessage id="newGroup.submit" />
         </Button>

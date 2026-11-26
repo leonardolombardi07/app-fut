@@ -1,0 +1,190 @@
+import { squadOf, sides, type PlayerId, type Side } from '@repo/domain'
+import { useState } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { Sheet } from '@/components/ui/sheet'
+import { Stepper } from '@/components/ui/stepper'
+import { recordMatch } from '@/lib/data'
+import { MatchUpPicker } from '../../-shared/match-up/match-up-picker'
+import { useMatchUp } from '../../-shared/match-up/use-match-up'
+import { type SessionDay } from '../../-shared/use-session-day'
+import { nameOf } from '../../../../-shared/use-squad'
+
+/**
+ * A match that already happened. The score alone is enough, and is on top;
+ * who scored and who played are there for whoever wants them.
+ */
+export function RecordMatchSheet({
+  open,
+  onOpenChange,
+  day,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  day: SessionDay
+}) {
+  const intl = useIntl()
+  /* A fresh form for each match, also when several are entered in a row. */
+  const [round, setRound] = useState(0)
+  return (
+    <Sheet
+      open={open}
+      onOpenChange={onOpenChange}
+      title={intl.formatMessage({ id: 'record.title' }, { number: day.play.matches.length + 1 })}
+      description={intl.formatMessage({ id: 'record.description' })}
+    >
+      {open ? (
+        <Form
+          key={round}
+          day={day}
+          onSaved={(another) => {
+            if (another) setRound(round + 1)
+            else onOpenChange(false)
+          }}
+        />
+      ) : null}
+    </Sheet>
+  )
+}
+
+const noScorers: Record<Side, PlayerId[]> = { home: [], away: [] }
+
+function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) => void }) {
+  const intl = useIntl()
+  const { session, play, squad, bonds } = day
+  const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'afterwards' })
+  const [score, setScore] = useState<Record<Side, number>>({ home: 0, away: 0 })
+  /* One entry per named goal, so the same player can score twice. */
+  const [scorers, setScorers] = useState(noScorers)
+  const [naming, setNaming] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const { pair } = matchUp
+
+  function candidates(side: Side): readonly PlayerId[] {
+    const members = squadOf(pair[side].lineup)
+    /* With no lineup it could have been anyone who was there. */
+    return members.length > 0 ? members : squad.poolIds
+  }
+  /* Changing the lineup forgets scorers who are no longer on that side. */
+  function namedFor(side: Side): PlayerId[] {
+    const allowed = new Set(candidates(side))
+    return scorers[side].filter((id) => allowed.has(id))
+  }
+
+  function save(another: boolean): void {
+    setSaving(true)
+    const goals = sides.flatMap((side) => {
+      const named = namedFor(side)
+      return Array.from({ length: Math.max(score[side], named.length) }, (_, index) => {
+        const scorerId = named[index]
+        return { teamId: pair[side].id, ...(scorerId === undefined ? {} : { scorerId }) }
+      })
+    })
+    void recordMatch({ sessionId: session.id, ...pair, goals }).then((saved) => {
+      setSaving(false)
+      if (saved !== undefined) onSaved(another)
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-3" data-testid="record-match">
+      {sides.map((side) => {
+        const team = pair[side]
+        const named = namedFor(side)
+        return (
+          <Stepper
+            key={side}
+            label={team.name}
+            decreaseLabel={intl.formatMessage({ id: 'record.less' }, { team: team.name })}
+            increaseLabel={intl.formatMessage({ id: 'record.more' }, { team: team.name })}
+            min={named.length}
+            max={50}
+            value={Math.max(score[side], named.length)}
+            testId={`record-${side}`}
+            onValueChange={(value) => {
+              setScore({ ...score, [side]: value })
+            }}
+          />
+        )
+      })}
+
+      <Button
+        variant="secondary"
+        aria-expanded={naming}
+        data-testid="record-scorers"
+        onClick={() => {
+          setNaming(!naming)
+        }}
+      >
+        <FormattedMessage id="record.scorers" />
+      </Button>
+      {naming
+        ? sides.map((side) => {
+            const named = namedFor(side)
+            return (
+              <section key={side} className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{pair[side].name}</h3>
+                  {named.length === 0 ? null : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setScorers({ ...scorers, [side]: named.slice(0, -1) })
+                      }}
+                    >
+                      <FormattedMessage id="record.scorers.undo" />
+                    </Button>
+                  )}
+                </div>
+                <ul className="flex flex-wrap gap-1.5">
+                  {candidates(side).map((id) => {
+                    const count = named.filter((scorer) => scorer === id).length
+                    return (
+                      <li key={id}>
+                        <Button
+                          size="sm"
+                          variant={count > 0 ? 'primary' : 'secondary'}
+                          className="min-h-11"
+                          data-testid={`record-scorer-${side}-${id}`}
+                          onClick={() => {
+                            setScorers({ ...scorers, [side]: [...named, id] })
+                          }}
+                        >
+                          {nameOf(squad, id)}
+                          {count > 0 ? <span>{count}</span> : null}
+                        </Button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </section>
+            )
+          })
+        : null}
+
+      <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="select" />
+
+      <Button
+        fullWidth
+        pending={saving}
+        data-testid="record-save"
+        onClick={() => {
+          save(false)
+        }}
+      >
+        <FormattedMessage id="record.save" />
+      </Button>
+      <Button
+        variant="ghost"
+        disabled={saving}
+        data-testid="record-save-another"
+        onClick={() => {
+          save(true)
+        }}
+      >
+        <FormattedMessage id="record.saveAnother" />
+      </Button>
+    </div>
+  )
+}

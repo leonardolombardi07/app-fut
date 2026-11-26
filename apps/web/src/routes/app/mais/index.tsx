@@ -1,12 +1,15 @@
 import { type MessageKey } from '@repo/i18n'
 import { Link, type LinkProps, createFileRoute } from '@tanstack/react-router'
 import {
+  ChartColumn,
   ChevronRight,
   Compass,
   Hand,
   LayoutGrid,
   PlusCircle,
   Settings,
+  ShieldCheck,
+  SlidersHorizontal,
   Trophy,
   UserRound,
   type LucideIcon,
@@ -34,13 +37,24 @@ function MoreScreen() {
   const player = usePlayer(viewer.playerId)
 
   const entries: Entry[] = [
-    {
-      icon: Trophy,
-      title: 'more.competitions',
-      hint: 'more.competitions.hint',
-      testId: 'more-competitions',
-      link: { to: '/app/campeonatos' },
-    },
+    ...(groupId === undefined
+      ? []
+      : [
+          {
+            icon: Trophy,
+            title: 'more.competitions',
+            hint: 'more.competitions.hint',
+            testId: 'more-competitions',
+            link: { to: '/app/grupo/$groupId/campeonatos', params: { groupId } },
+          } satisfies Entry,
+          {
+            icon: ChartColumn,
+            title: 'more.stats',
+            hint: 'more.stats.hint',
+            testId: 'more-stats',
+            link: { to: '/app/grupo/$groupId/estatisticas', params: { groupId } },
+          } satisfies Entry,
+        ]),
     {
       icon: Compass,
       title: 'more.discover',
@@ -55,6 +69,24 @@ function MoreScreen() {
       testId: 'more-profile',
       link: { to: '/app/perfil' },
     },
+    {
+      icon: SlidersHorizontal,
+      title: 'more.config',
+      hint: 'more.config.hint',
+      testId: 'more-config',
+      link: { to: '/app/configuracoes' },
+    },
+    ...(groupId !== undefined
+      ? [
+          {
+            icon: ShieldCheck,
+            title: 'more.admin',
+            hint: 'more.admin.hint',
+            testId: 'more-admin',
+            link: { to: '/app/grupo/$groupId/admin', params: { groupId } },
+          } satisfies Entry,
+        ]
+      : []),
     ...(player?.position === 'goalkeeper'
       ? [
           {
@@ -95,7 +127,7 @@ function MoreScreen() {
 
   return (
     <Screen title={intl.formatMessage({ id: 'more.title' })}>
-      <ul className="divide-y divide-border">
+      <ul className="*:border-b *:border-border md:grid md:grid-cols-2 md:gap-4 md:*:rounded-2xl md:*:border md:*:px-4 xl:grid-cols-3">
         {entries.map((entry) => (
           <li key={entry.title}>
             <Link

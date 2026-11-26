@@ -1,5 +1,7 @@
 import source from '../tokens/tokens.json' with { type: 'json' }
 
+export { namedColour } from './colour-names'
+
 export const themeNames = ['light', 'dark', 'court', 'court-night'] as const
 export type ThemeName = (typeof themeNames)[number]
 
@@ -9,19 +11,49 @@ export const semanticNames = [
   'text',
   'text-muted',
   'border',
+  'drop',
   'action',
   'on-action',
   'positive',
   'warning',
   'danger',
+  'medal-gold',
+  'medal-silver',
+  'medal-bronze',
 ] as const
 export type SemanticName = (typeof semanticNames)[number]
 
-export const kitNames = ['blue', 'orange', 'green', 'yellow', 'white', 'black'] as const
+export const kitNames = [
+  'blue',
+  'orange',
+  'green',
+  'yellow',
+  'white',
+  'black',
+  'red',
+  'purple',
+] as const
 export type KitName = (typeof kitNames)[number]
 
-/** Tokens that do not change with the theme: the celebration register and team kits. */
+/** Tokens that do not change with the theme: the pitch, team kits and the celebration register. */
 export const fixedNames = [
+  'pitch',
+  'pitch-stripe',
+  'pitch-line',
+  'on-pitch',
+  'position',
+  'on-position',
+  'rating-from',
+  'rating-to',
+  'on-rating',
+  'award-edge',
+  'award-shine',
+  'on-award',
+  'band-high',
+  'band-middle',
+  'band-low',
+  'on-band',
+  'flag-sky',
   'stage',
   'stage-raised',
   'stage-line',
@@ -121,4 +153,18 @@ function luminance(hex: string): number {
 export function contrastRatio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
   return (hi + 0.05) / (lo + 0.05)
+}
+
+/**
+ * Text that stays readable on a colour someone picked: black or white,
+ * whichever contrasts more. Picked colours are not tokens, so this is the
+ * only guarantee they get.
+ */
+export function readableOn(hex: string): '#000000' | '#ffffff' {
+  return contrastRatio(hex, '#000000') >= contrastRatio(hex, '#ffffff') ? '#000000' : '#ffffff'
+}
+
+/** A kit's colour as a hex value, for picking a team colour that starts from a bib. */
+export function kitColour(kit: KitName): string {
+  return resolveFixed()[`kit-${kit}`]
 }

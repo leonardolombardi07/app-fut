@@ -1,0 +1,497 @@
+import {
+  cardsOf,
+  moveTeam,
+  rolesOf,
+  squadOf,
+  waitingOf,
+  type BoardPick,
+  type BoardTeam,
+  type Bonds,
+  type GroupId,
+  type SessionId,
+  type PlayerId,
+  type TeamId,
+} from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { Plus, UserPlus } from 'lucide-react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Menu, MenuItem } from '@/components/ui/menu'
+import { Sheet } from '@/components/ui/sheet'
+import { cn } from '@/lib/cn'
+import { DragGhost } from '../drag/drag-ghost'
+import { useDrag, type Point } from '../drag/use-drag'
+import { usePan } from '../drag/use-pan'
+import { nameOf, type Squad } from '../use-squad'
+import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
+import { PlayerMenu, PlayerPanelActions, type PlayerCommands } from './player-actions'
+import { CardGhost, CardShadow, PlayerCard, type CardFacts } from './player-card'
+import { PlayerFacts } from './player-facts'
+import { inserted, moved, shared as sharedInto, type Edit } from './team-actions'
+import { TeamHeader } from './team-header'
+import { TeamWarnings } from './team-warnings'
+
+type Item = { kind: 'card'; pick: BoardPick } | { kind: 'team'; teamId: TeamId }
+/** `index` counts the others: what is dragged is not among them. */
+type Drop = { kind: 'card'; teamId: TeamId | null; index: number } | { kind: 'team'; index: number }
+
+const waitingColumn = 'waiting'
+const columnClass =
+  'relative flex w-72 shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-muted'
+const footerClass =
+  'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface hover:text-text md:min-h-10'
+
+/** How many of `boxes` are before a point, by their middles. */
+function placesBefore(boxes: DOMRect[], point: number, axis: 'x' | 'y'): number {
+  return boxes.filter((box) =>
+    axis === 'x' ? box.left + box.width / 2 < point : box.top + box.height / 2 < point,
+  ).length
+}
+
+/**
+ * The teams as a Trello board: a column each and the people waiting first.
+ * A card lands between the two it is dropped between; a column moves by its
+ * head. It owns no teams: every change goes out as an edit.
+ */
+export function TeamBoard({
+  groupId,
+  sessionId,
+  teams,
+  squad,
+  bonds,
+  onEdit,
+  onAddTeam,
+  onAbsent,
+  onEditTies,
+  fill,
+}: {
+  groupId: GroupId
+  /** Absent for a championship's teams: no session page, no attendance. */
+  sessionId?: SessionId | undefined
+  /** In board order. */
+  teams: BoardTeam[]
+  squad: Squad
+  bonds: Bonds
+  /** Absent for who may only look. */
+  onEdit: ((edit: Edit) => void) | undefined
+  onAddTeam: (() => void) | undefined
+  onAbsent: ((playerId: PlayerId) => void) | undefined
+  onEditTies: ((playerId: PlayerId) => void) | undefined
+  /** Takes the height that is left. Otherwise it is as tall as its tallest column. */
+  fill: boolean
+}) {
+  const intl = useIntl()
+  const board = useRef<HTMLDivElement>(null)
+  const pan = usePan()
+  const [openPick, setOpenPick] = useState<BoardPick>()
+  /* Kept in sight while the others scroll. This person's view, so never saved. */
+  const [pinnedId, setPinnedId] = useState<TeamId>()
+  const editable = onEdit !== undefined
+
+  const waiting = useMemo(() => waitingOf(teams, squad.poolIds), [teams, squad.poolIds])
+  const sharedIds = useSharedPlayers(teams)
+
+  function locate(item: Item, point: Point): Drop | undefined {
+    const root = board.current
+    if (!root) return undefined
+    const area = root.getBoundingClientRect()
+    /* Let go outside the board, and it was never mind. */
+    if (point.x < area.left || point.x > area.right) return undefined
+    if (point.y < area.top - 24 || point.y > area.bottom + 24) return undefined
+
+    const columns = [...root.querySelectorAll<HTMLElement>('[data-column]')]
+    if (item.kind === 'team') {
+      const others = columns.filter(
+        ({ dataset }) => dataset.column !== waitingColumn && dataset.column !== item.teamId,
+      )
+      return {
+        kind: 'team',
+        index: placesBefore(
+          others.map((column) => column.getBoundingClientRect()),
+          point.x,
+          'x',
+        ),
+      }
+    }
+
+    /* The whole height of a column takes the card. A pinned one covers those under it. */
+    const under = document.elementFromPoint(point.x, point.y)?.closest<HTMLElement>('[data-column]')
+    const column =
+      under ??
+      columns.find((element) => {
+        const box = element.getBoundingClientRect()
+        return point.x >= box.left && point.x <= box.right
+      })
+    if (!column) return undefined
+    const { pick } = item
+    if (column.dataset.column === waitingColumn) {
+      /* Waiting has no order of its own: it shows where they will really be. */
+      const before = new Set(squad.poolIds.slice(0, squad.poolIds.indexOf(pick.playerId)))
+      const others = waiting.filter((id) => id !== pick.playerId)
+      return { kind: 'card', teamId: null, index: others.filter((id) => before.has(id)).length }
+    }
+    const team = teams.find((row) => row.id === column.dataset.column)
+    if (!team) return undefined
+    if (team.id !== pick.teamId && squadOf(team.lineup).includes(pick.playerId)) return undefined
+    const cards = [...column.querySelectorAll<HTMLElement>('[data-card]')].filter(
+      (card) => card.dataset.card !== pick.playerId,
+    )
+    return {
+      kind: 'card',
+      teamId: team.id,
+      index: placesBefore(
+        cards.map((card) => card.getBoundingClientRect()),
+        point.y,
+        'y',
+      ),
+    }
+  }
+
+  function land(item: Item, drop: Drop): void {
+    if (!onEdit) return
+    if (item.kind === 'team') {
+      if (drop.kind !== 'team') return
+      const next = moveTeam(teams, item.teamId, drop.index)
+      if (next !== teams) onEdit({ teams: next, label: { id: 'change.team.columns' } })
+      return
+    }
+    if (drop.kind !== 'card') return
+    const edit =
+      drop.teamId === null
+        ? moved(teams, squad, item.pick, { kind: 'waiting' })
+        : inserted(teams, squad, item.pick, drop.teamId, drop.index)
+    if (edit) onEdit(edit)
+  }
+
+  const drag = useDrag<Item, Drop>({ locate, onDrop: land })
+  const held = drag.active
+  const heldPick = held?.item.kind === 'card' ? held.item.pick : undefined
+  const heldTeamId = held?.item.kind === 'team' ? held.item.teamId : undefined
+  const cardDrop = held?.drop?.kind === 'card' ? held.drop : undefined
+  const teamDrop = held?.drop?.kind === 'team' ? held.drop : undefined
+
+  /* A player no longer there (an undo, someone else's move) closes their panel. */
+  const opened =
+    openPick &&
+    (openPick.teamId === null
+      ? waiting.includes(openPick.playerId)
+      : teams.some(
+          (team) => team.id === openPick.teamId && squadOf(team.lineup).includes(openPick.playerId),
+        ))
+      ? openPick
+      : undefined
+  const openedPerson = opened && squad.byId.get(opened.playerId)
+  /* Friends of whoever is in hand light up. */
+  const focus = heldPick ?? opened
+  const relationTo = useRelationTo(focus?.playerId, bonds, squad.poolIds)
+
+  const commands: PlayerCommands = {
+    groupId,
+    sessionId,
+    teams,
+    ...(onEdit
+      ? {
+          move(pick, target) {
+            const edit = moved(teams, squad, pick, target)
+            if (edit) onEdit(edit)
+          },
+          reorder(pick, teamId, index) {
+            const edit = inserted(teams, squad, pick, teamId, index)
+            if (edit) onEdit(edit)
+          },
+          share(pick, teamId) {
+            const edit = sharedInto(teams, squad, pick, teamId)
+            if (edit) onEdit(edit)
+          },
+        }
+      : {}),
+    ...(onAbsent
+      ? {
+          absent(pick) {
+            onAbsent(pick.playerId)
+          },
+        }
+      : {}),
+    ...(onEditTies
+      ? {
+          ties(pick) {
+            onEditTies(pick.playerId)
+          },
+        }
+      : {}),
+  }
+
+  function factsOf(pick: BoardPick): CardFacts | undefined {
+    const person = squad.byId.get(pick.playerId)
+    if (!person) return undefined
+    const lineup = teams.find((team) => team.id === pick.teamId)?.lineup
+    const slot = lineup?.slots.indexOf(pick.playerId) ?? -1
+    return {
+      person,
+      role: lineup && slot >= 0 ? rolesOf(lineup.formation)[slot] : undefined,
+      benched: lineup?.bench.includes(pick.playerId) === true,
+      shared: pick.teamId !== null && sharedIds.has(pick.playerId),
+      relation: relationTo(pick.playerId),
+    }
+  }
+
+  /** A column's cards, with the shadow where the dragged one would land. */
+  function cardList(teamId: TeamId | null, ids: readonly PlayerId[]): ReactNode {
+    const shadowAt = cardDrop?.teamId === teamId ? cardDrop.index : undefined
+    const source = heldPick?.teamId === teamId ? heldPick.playerId : undefined
+    const others = ids.filter((id) => id !== source)
+    return (
+      /* Nothing is reordered while dragging: shadows come and go inside the items. */
+      <ul
+        data-scroll-y
+        className="scroll-thin flex min-h-4 flex-col gap-2 px-2 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto"
+      >
+        {ids.map((playerId) => {
+          const pick = { playerId, teamId }
+          const facts = factsOf(pick)
+          if (!facts) return null
+          const isSource = playerId === source
+          return (
+            <li
+              key={playerId}
+              data-card={playerId}
+              className={cn(
+                'flex shrink-0 flex-col gap-2',
+                isSource && (cardDrop ? 'hidden' : 'opacity-40'),
+              )}
+            >
+              {!isSource && shadowAt === others.indexOf(playerId) ? <CardShadow /> : null}
+              <PlayerCard
+                facts={facts}
+                testId={`board-player-${teamId ?? 'waiting'}-${playerId}`}
+                compare={{ groupId, sessionId }}
+                draggable={editable}
+                menu={
+                  <PlayerMenu
+                    pick={pick}
+                    person={facts.person}
+                    commands={commands}
+                    onTrade={() => {
+                      setOpenPick(pick)
+                    }}
+                  />
+                }
+                onOpen={() => {
+                  setOpenPick(pick)
+                }}
+                onPress={(event) => {
+                  drag.press(event, { kind: 'card', pick })
+                }}
+              />
+            </li>
+          )
+        })}
+        {shadowAt !== undefined && shadowAt >= others.length ? (
+          <li>
+            <CardShadow />
+          </li>
+        ) : null}
+      </ul>
+    )
+  }
+
+  const otherTeamIds = teams.filter((team) => team.id !== heldTeamId).map((team) => team.id)
+  const columnShadow = <div aria-hidden="true" className="h-80 w-72 shrink-0 rounded-2xl bg-drop" />
+  const ghostFacts = heldPick && factsOf(heldPick)
+  const ghostTeam = teams.find((team) => team.id === heldTeamId)
+
+  return (
+    <div
+      className={cn('relative -mx-4 md:mx-0', fill && 'md:min-h-96 md:flex-1')}
+      data-testid="team-board"
+    >
+      <div
+        ref={board}
+        data-scroll-x
+        tabIndex={0}
+        role="region"
+        aria-label={intl.formatMessage({ id: 'board.teams' })}
+        onPointerDown={pan}
+        className={cn(
+          'scroll-thin flex items-start gap-3 overflow-x-auto px-4 pt-5 pb-3 md:px-1',
+          fill && 'md:absolute md:inset-0',
+          held === undefined && 'snap-x snap-mandatory scroll-px-4 md:snap-none',
+        )}
+      >
+        {waiting.length > 0 || editable ? (
+          <section
+            data-column={waitingColumn}
+            aria-label={intl.formatMessage({ id: 'board.waiting' })}
+            data-testid="board-waiting"
+            className={cn(
+              columnClass,
+              'md:max-h-full',
+              /* With nobody in it, a phone's first screen is for the teams. */
+              waiting.length === 0 && 'max-md:w-40',
+              cardDrop?.teamId === null && 'bg-drop',
+            )}
+          >
+            <div className="px-3 pt-4 pb-2">
+              <h3 className="font-display text-2xl leading-none uppercase">
+                <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+              </h3>
+              {waiting.length === 0 ? (
+                <p className="mt-1 text-xs text-text-muted">
+                  <FormattedMessage id="board.waiting.none" />
+                </p>
+              ) : null}
+            </div>
+            {cardList(null, waiting)}
+            {sessionId === undefined ? null : (
+              <div className="p-1">
+                <Link to="/app/pelada/$sessionId" params={{ sessionId }} className={footerClass}>
+                  <UserPlus aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="board.participants" />
+                </Link>
+              </div>
+            )}
+          </section>
+        ) : null}
+
+        {teams.map((team) => {
+          const members = squadOf(team.lineup)
+          const friendsHere = heldPick
+            ? members.filter(
+                (id) =>
+                  id !== heldPick.playerId && relationOf(bonds, heldPick.playerId, id) === 'friend',
+              ).length
+            : 0
+          const addable = waiting.flatMap((id) => squad.byId.get(id) ?? [])
+          return (
+            <Fragment key={team.id}>
+              {teamDrop && otherTeamIds[teamDrop.index] === team.id ? columnShadow : null}
+              <section
+                data-column={team.id}
+                aria-label={team.name}
+                data-testid={`team-${team.kit}`}
+                className={cn(
+                  columnClass,
+                  'md:max-h-full',
+                  pinnedId === team.id && 'md:sticky md:left-0 md:z-10 md:shadow-lg',
+                  team.id === heldTeamId && (teamDrop ? 'hidden' : 'opacity-40'),
+                )}
+              >
+                <div
+                  className={cn('drag-source shrink-0', editable && 'cursor-grab')}
+                  data-testid={`team-head-${team.kit}`}
+                  onPointerDown={(event) => {
+                    if (editable) drag.press(event, { kind: 'team', teamId: team.id })
+                  }}
+                >
+                  <TeamHeader
+                    team={team}
+                    teams={teams}
+                    squad={squad}
+                    sessionId={sessionId}
+                    pinned={pinnedId === team.id}
+                    onPin={() => {
+                      setPinnedId(pinnedId === team.id ? undefined : team.id)
+                    }}
+                    onEdit={onEdit}
+                  />
+                </div>
+                {friendsHere === 0 ? null : (
+                  <p className="px-2 pb-2 text-xs font-semibold text-positive">
+                    <FormattedMessage id="board.move.friends" values={{ count: friendsHere }} />
+                  </p>
+                )}
+                {cardList(team.id, cardsOf(team))}
+                <TeamWarnings
+                  lineup={team.lineup}
+                  squad={squad}
+                  bonds={bonds}
+                  editable={editable}
+                />
+                {editable && addable.length > 0 ? (
+                  <div className="p-1">
+                    <Menu
+                      align="start"
+                      trigger={
+                        <button
+                          type="button"
+                          data-testid={`add-player-${team.kit}`}
+                          className={footerClass}
+                        >
+                          <Plus aria-hidden="true" className="size-4" />
+                          <FormattedMessage id="board.addPlayer" />
+                        </button>
+                      }
+                    >
+                      {addable.map((person) => (
+                        <MenuItem
+                          key={person.id}
+                          onSelect={() => {
+                            commands.move?.(
+                              { playerId: person.id, teamId: null },
+                              { kind: 'team', teamId: team.id },
+                            )
+                          }}
+                        >
+                          {person.name}
+                        </MenuItem>
+                      ))}
+                    </Menu>
+                  </div>
+                ) : null}
+              </section>
+            </Fragment>
+          )
+        })}
+        {teamDrop && teamDrop.index >= otherTeamIds.length ? columnShadow : null}
+
+        {onAddTeam ? (
+          <button
+            type="button"
+            data-testid="teams-add"
+            className="flex min-h-14 w-52 shrink-0 snap-start items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border text-sm font-semibold hover:bg-surface-muted"
+            onClick={onAddTeam}
+          >
+            <Plus aria-hidden="true" className="size-4" />
+            <FormattedMessage id="teams.add" />
+          </button>
+        ) : null}
+      </div>
+
+      <Sheet
+        open={openedPerson !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setOpenPick(undefined)
+        }}
+        title={openedPerson?.name ?? ''}
+      >
+        {opened && openedPerson ? (
+          <div className="flex flex-col gap-4" data-testid="board-selection">
+            <PlayerFacts person={openedPerson} teams={teams} bonds={bonds} />
+            <PlayerPanelActions
+              pick={opened}
+              person={openedPerson}
+              commands={commands}
+              nameFor={(pick) => nameOf(squad, pick.playerId)}
+              onDone={() => {
+                setOpenPick(undefined)
+              }}
+            />
+          </div>
+        ) : null}
+      </Sheet>
+
+      {ghostFacts ? (
+        <DragGhost ghostRef={drag.ghostRef} tilted>
+          <CardGhost {...ghostFacts} />
+        </DragGhost>
+      ) : null}
+      {ghostTeam ? (
+        <DragGhost ghostRef={drag.ghostRef} tilted>
+          <div className="w-72 rounded-2xl bg-surface-muted p-3 font-display text-2xl uppercase shadow-xl">
+            {ghostTeam.name}
+          </div>
+        </DragGhost>
+      ) : null}
+    </div>
+  )
+}

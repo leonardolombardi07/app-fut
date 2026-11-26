@@ -1,0 +1,74 @@
+import {
+  defaultFormation,
+  formationText,
+  formationsFor,
+  reshapeLineup,
+  usualFormations,
+  type Formation,
+  type Lineup,
+} from '@repo/domain'
+import { useMemo } from 'react'
+import { useIntl } from 'react-intl'
+import { Combobox } from '@/components/ui/combobox'
+import { Stepper } from '@/components/ui/stepper'
+
+/** A team's size and formation. Playing with more or fewer is per team, and applies at once. */
+export function TeamShape({
+  lineup,
+  onChange,
+}: {
+  lineup: Lineup
+  onChange: (lineup: Lineup) => void
+}) {
+  const intl = useIntl()
+  const size = lineup.slots.length
+  /* Usual shapes first, then every other one by its number of lines: hundreds for an eleven. */
+  const groups = useMemo(() => {
+    const usual = usualFormations(size)
+    const known = new Set(usual.map(formationText))
+    const byLines = new Map<number, Formation[]>()
+    for (const formation of formationsFor(size)) {
+      if (known.has(formationText(formation))) continue
+      byLines.set(formation.length, [...(byLines.get(formation.length) ?? []), formation])
+    }
+    return [
+      { label: intl.formatMessage({ id: 'team.formation.usual' }), formations: usual },
+      ...[...byLines].map(([lines, formations]) => ({
+        label: intl.formatMessage({ id: 'team.formation.lines' }, { lines }),
+        formations,
+      })),
+    ]
+  }, [size, intl])
+  return (
+    <div className="flex flex-col gap-3">
+      <Stepper
+        label={intl.formatMessage({ id: 'team.size' })}
+        decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
+        increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
+        min={2}
+        max={11}
+        value={size}
+        testId="team-size"
+        onValueChange={(next) => {
+          onChange(reshapeLineup(lineup, defaultFormation(next)))
+        }}
+      />
+      <Combobox
+        label={intl.formatMessage({ id: 'team.formation' })}
+        value={formationText(lineup.formation)}
+        data-testid="team-formation"
+        options={groups.flatMap((group) =>
+          group.formations.map((formation) => ({
+            value: formationText(formation),
+            label: formationText(formation),
+            group: group.label,
+          })),
+        )}
+        onValueChange={(text) => {
+          const next = formationsFor(size).find((formation) => formationText(formation) === text)
+          if (next) onChange(reshapeLineup(lineup, next))
+        }}
+      />
+    </div>
+  )
+}

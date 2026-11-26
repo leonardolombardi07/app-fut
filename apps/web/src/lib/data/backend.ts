@@ -1,7 +1,10 @@
 import { createApiClient } from '@repo/api-client'
+import { type FileStore } from '@repo/mocks'
+import { z } from 'zod'
 import { newId } from './clock'
 import { currentPlayerId } from './persona'
 import { prototypeEnabled } from './prototype'
+import { publishSignal } from './signals'
 
 /*
  * The API the app talks to. While there is no real backend, a mock server runs
@@ -9,9 +12,50 @@ import { prototypeEnabled } from './prototype'
  * kept in browser storage. The app itself only ever uses the typed client.
  */
 
-const storageKey = 'mock:db:v3'
+const storageKey = 'mock:db:v10'
+const filesDatabase = 'mock-files'
 
 let starting: Promise<void> | undefined
+
+/** Uploaded bytes for the mock server, kept apart from the rows: local storage holds a few megabytes at most. */
+function indexedDbFiles(): FileStore {
+  const opened = new Promise<IDBDatabase>((resolve, reject) => {
+    const request = window.indexedDB.open(filesDatabase, 1)
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('files')
+    }
+    request.onsuccess = () => {
+      resolve(request.result)
+    }
+    request.onerror = () => {
+      reject(request.error ?? new Error('IndexedDB unavailable'))
+    }
+  })
+  async function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => IDBRequest<T>) {
+    const database = await opened
+    return new Promise<T>((resolve, reject) => {
+      const request = act(database.transaction('files', mode).objectStore('files'))
+      request.onsuccess = () => {
+        resolve(request.result)
+      }
+      request.onerror = () => {
+        reject(request.error ?? new Error('IndexedDB request failed'))
+      }
+    })
+  }
+  return {
+    async put(id, file) {
+      await run('readwrite', (store) => store.put(file, id))
+    },
+    async get(id) {
+      const found: unknown = await run('readonly', (store) => store.get(id))
+      const stored = StoredFileShape.safeParse(found)
+      return stored.success ? stored.data : undefined
+    },
+  }
+}
+
+const StoredFileShape = z.object({ bytes: z.instanceof(ArrayBuffer), contentType: z.string() })
 
 async function startMockServer(): Promise<void> {
   /* Loaded on demand, so a build with the prototype off ships none of this. */
@@ -25,7 +69,13 @@ async function startMockServer(): Promise<void> {
       },
     },
   })
-  const backend = mocks.createMockBackend({ db, now: () => new Date(), newId })
+  const backend = mocks.createMockBackend({
+    db,
+    now: () => new Date(),
+    newId,
+    signals: { publish: publishSignal },
+    files: indexedDbFiles(),
+  })
   const worker = setupWorker(
     ...mocks.createHttpHandlers(backend, {
       /* Set `mock:latency` in browser storage to feel a slow network. */
@@ -52,5 +102,6 @@ export function resetMockData(): void {
   for (const key of Object.keys(window.localStorage)) {
     if (key.startsWith('mock:')) window.localStorage.removeItem(key)
   }
+  window.indexedDB.deleteDatabase(filesDatabase)
   window.location.reload()
 }

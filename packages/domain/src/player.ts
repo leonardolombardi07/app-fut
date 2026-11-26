@@ -1,8 +1,73 @@
 import { z } from 'zod'
-import { PlayerId } from './ids'
+import { CountryCode } from './country'
+import { PlayerId, type Instant } from './ids'
 
-export const Position = z.enum(['goalkeeper', 'defender', 'midfielder', 'forward'])
+/**
+ * Where on the pitch someone plays, as Brazilian football names it, in pitch order:
+ * from the goal out, right before left.
+ */
+export const Position = z.enum([
+  'goalkeeper',
+  'centreBack',
+  'rightBack',
+  'leftBack',
+  'defensiveMidfielder',
+  'centralMidfielder',
+  'attackingMidfielder',
+  'rightMidfielder',
+  'leftMidfielder',
+  'rightWinger',
+  'leftWinger',
+  'secondStriker',
+  'striker',
+])
 export type Position = z.infer<typeof Position>
+
+/**
+ * The broad line a position belongs to. Never stored: derived with `lineOf`, so a
+ * player's position and line cannot disagree. Ratings, the balancer and lineups use it.
+ */
+export const Line = z.enum(['goalkeeper', 'defender', 'midfielder', 'forward'])
+export type Line = z.infer<typeof Line>
+
+const lines: Record<Position, Line> = {
+  goalkeeper: 'goalkeeper',
+  centreBack: 'defender',
+  rightBack: 'defender',
+  leftBack: 'defender',
+  defensiveMidfielder: 'midfielder',
+  centralMidfielder: 'midfielder',
+  attackingMidfielder: 'midfielder',
+  rightMidfielder: 'midfielder',
+  leftMidfielder: 'midfielder',
+  rightWinger: 'forward',
+  leftWinger: 'forward',
+  secondStriker: 'forward',
+  striker: 'forward',
+}
+
+export function lineOf(position: Position): Line {
+  return lines[position]
+}
+
+/** How many other positions a player may list besides the main one. */
+export const otherPositionLimit = 3
+
+/** What a player is set to when nobody said more than whether they keep goal. */
+export function defaultPosition(goalkeeper: boolean): Position {
+  return goalkeeper ? 'goalkeeper' : 'centralMidfielder'
+}
+
+export const Foot = z.enum(['right', 'left', 'both'])
+export type Foot = z.infer<typeof Foot>
+
+/** 1 to 5, as stars. */
+export const WeakFoot = z.number().int().min(1).max(5)
+export type WeakFoot = z.infer<typeof WeakFoot>
+
+/** Whole centimetres and kilograms, within what an adult or teen player can be. */
+export const HeightCm = z.number().int().min(120).max(230)
+export const WeightKg = z.number().int().min(30).max(200)
 
 /**
  * A Player is the person in the game. It can exist with no account at all
@@ -26,8 +91,47 @@ export const Player = z.object({
   account: PlayerAccount,
   /** Teens get restricted defaults: never discoverable, no charges in their name. */
   ageBand: z.enum(['adult', 'teen']),
+  /** Optional, and personal data: read it through `shownAge`, never on public pages. */
+  birthDate: z.iso.date().optional(),
+  country: CountryCode.optional(),
+  /** The foot they prefer. */
+  foot: Foot.optional(),
+  /** How good the other foot is, 1 to 5. Not asked when they use both. */
+  weakFoot: WeakFoot.optional(),
+  /** Personal data like the birth date: not asked of a minor. */
+  heightCm: HeightCm.optional(),
+  weightKg: WeightKg.optional(),
+  /** Where else they play. Read through `otherPositionsOf`: never the main position. */
+  otherPositions: z.array(Position).max(otherPositionLimit).optional(),
 })
 export type Player = z.infer<typeof Player>
+
+/** Other positions, without the main one and without repeats, in the usual order. */
+export function otherPositionsOf(
+  player: Pick<Player, 'position' | 'otherPositions'>,
+): readonly Position[] {
+  const listed = new Set(player.otherPositions ?? [])
+  return Position.options.filter((position) => position !== player.position && listed.has(position))
+}
+
+/** Whole years on a day. A date has no timezone, so the instant's UTC date is used. */
+export function ageOn(birthDate: string, at: Instant): number {
+  const [year = 0, month = 0, day = 0] = birthDate.split('-').map(Number)
+  const now = new Date(at)
+  const beforeBirthday =
+    now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)
+  return now.getUTCFullYear() - year - (beforeBirthday ? 1 : 0)
+}
+
+/** The age others may see. A minor's is never shown, whatever the birth date says. */
+export function shownAge(
+  player: Pick<Player, 'birthDate' | 'ageBand'>,
+  at: Instant,
+): number | null {
+  if (player.birthDate === undefined || player.ageBand === 'teen') return null
+  const age = ageOn(player.birthDate, at)
+  return age >= 18 ? age : null
+}
 
 export function displayName(player: Pick<Player, 'name' | 'nickname'>): string {
   return player.nickname ?? player.name

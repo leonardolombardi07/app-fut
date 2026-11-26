@@ -90,8 +90,8 @@ export default tseslint.config(
       '**/.vercel/**',
       '**/dist/**',
       '**/routeTree.gen.ts',
-      '**/playwright-report/**',
-      '**/test-results/**',
+      // Tests are parked while prototyping (AGENTS.md): not linted or type-checked.
+      '**/*.test.ts',
     ],
   },
   js.configs.recommended,
@@ -113,7 +113,7 @@ export default tseslint.config(
   },
   { files: ['**/*.js'], ...tseslint.configs.disableTypeChecked },
   {
-    files: ['packages/**/*.{ts,tsx}', 'apps/web/e2e/**/*.ts'],
+    files: ['packages/**/*.{ts,tsx}'],
     ignores: configFiles,
     rules: {
       'no-restricted-syntax': ['error', defaultExport],

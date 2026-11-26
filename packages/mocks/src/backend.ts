@@ -1,34 +1,114 @@
 import {
+  AttachmentId,
+  Player,
+  AttachmentUpload,
   CommandEnvelope,
+  maxAttachmentBytes,
+  CompetitionId as CompetitionIdSchema,
   Instant,
   LedgerEntryId,
+  LogEntryId,
+  defaultSettings,
+  defaultLedgerSettings,
+  isTableStage,
+  abandonmentOf,
+  nextSeason,
+  noticesSeenKey,
+  sameSettings,
+  settingsOf,
   MatchId,
+  OpenCallId,
   OverrideId,
+  ageOn,
+  competitionTeamsProblem,
+  defaultPosition,
+  emptyLineup,
+  formatTeamSize,
+  matchEdits,
+  mayAddTeams,
+  mayRemoveTeam,
+  planOf,
+  samePlan,
+  teamRoster,
   balances,
+  calendarDay,
   can,
-  championOf,
+  effectiveEntries,
+  ledgerAccess,
+  mayEditPool,
+  paidCharges,
+  poolProblem,
+  mayAmend,
+  mayRecordExpense,
+  mayRecordPayment,
+  resolveSplit,
+  supersededIds,
+  LocalDate,
+  championshipOf,
   claimPermissions,
+  claimWitnesses,
   claimsOf,
   commands,
   computeRecords,
-  decidedWinner,
-  deriveBracket,
+  currentTallies,
   evaluateEntry,
-  generateRoundRobin,
   inviteState,
-  pendingPairings,
+  isPlayEvent,
+  mayClaim,
+  participantsOf,
+  peerRatingKey,
+  isPlayed,
+  manualStages,
+  reconcile,
+  uncountedGames,
+  standingRulings,
+  withdrawalsOf,
   resources,
   ruleForStanding,
+  sameBoardTeam,
+  sharedPlayers,
   showUpHistory,
-  splitEvenly,
+  sideNow,
+  sideOf,
+  sideStart,
+  squadOf,
+  startersOf,
+  tieKey,
   trustProfileOf,
+  untrackedGames,
+  withoutPlayers,
+  availabilityDays,
+  availabilityOpen,
+  DayPeriod,
+  isPlayerCall,
+  Kit,
+  networkCardOf,
+  outsiderProfile,
+  spotsLeft,
+  type AttendanceId,
+  type MembershipId,
+  type OpenCall,
+  type PlayerCall,
+  type TeamApplication,
   type Action,
   type ApiError,
   type ApiErrorCode,
+  type LedgerAccess,
+  type Party,
+  type PoolId,
   type CommandData,
   type CommandName,
+  type Competition,
   type CompetitionId,
+  type CompetitionSettings,
+  type CompetitionTeam,
+  type LogBody,
+  type PlanPart,
+  type SettingsPart,
+  type Stage,
+  type MatchPlan,
   type GroupId,
+  type Lineup,
   type Match,
   type MatchEvent,
   type MatchEventId,
@@ -36,9 +116,14 @@ import {
   type ResourceName,
   type Row,
   type SessionId,
+  type Session,
   type Standing,
   type TeamId,
+  type TeamSheet,
+  type VenueId,
+  type CourtId,
 } from '@repo/domain'
+import { z } from 'zod'
 import { type Db } from './db'
 
 /*
@@ -122,12 +207,7 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
     if (!matchIds.has(event.matchId)) continue
     eventsByMatch.set(event.matchId, [...(eventsByMatch.get(event.matchId) ?? []), event])
   }
-  const lineups = new Map<TeamId, readonly PlayerId[]>(
-    db
-      .rows('teams')
-      .filter((team) => sessionIds.has(team.sessionId))
-      .map((team) => [team.id, team.playerIds]),
-  )
+  const tallies = currentTallies(db.rows('tallies').filter((row) => sessionIds.has(row.sessionId)))
   const finished = new Set(
     sessions.filter((session) => session.status === 'finished').map((session) => session.id),
   )
@@ -136,11 +216,82 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
     vouched: db
       .rows('vouches')
       .some((vouch) => vouch.groupId === groupId && vouch.playerId === playerId),
-    games: computeRecords(matches, lineups, eventsByMatch).get(playerId)?.games ?? 0,
+    games:
+      (computeRecords(matches, eventsByMatch, { tallies }).get(playerId)?.games ?? 0) +
+      untrackedGames(playerId, db.rows('attendances'), finished, matches),
     history: showUpHistory(playerId, db.rows('attendances'), finished),
     balance:
       balances(db.rows('ledger').filter((entry) => entry.groupId === groupId)).get(playerId) ?? 0,
   })
+}
+
+/** Groups keep their books in Brazil's time until a group has a time zone of its own. */
+const ledgerTimeZone = 'America/Sao_Paulo'
+
+function groupLedger(ctx: Context, groupId: GroupId) {
+  return ctx.db.rows('ledger').filter((entry) => entry.groupId === groupId)
+}
+
+/** The signed-in actor and what the group lets them do in the caixa. */
+function ledgerActor(ctx: Context, groupId: GroupId): { actor: PlayerId; access: LedgerAccess } {
+  const actor = signedIn(ctx)
+  const group = found(ctx.db.get('groups', groupId), 'Group')
+  const access = ledgerAccess(standingOf(ctx, groupId, actor), group.ledger)
+  if (access.sees === 'none') refuse('forbidden', 'Not a member of this group')
+  return { actor, access }
+}
+
+/**
+ * Money moves only between the pot and people of the group: members, or
+ * anyone who came to one of its sessions.
+ */
+function knownParties(ctx: Context, groupId: GroupId, parties: readonly Party[]): void {
+  const known = new Set<PlayerId>()
+  for (const row of ctx.db.rows('memberships')) {
+    if (row.groupId === groupId) known.add(row.playerId)
+  }
+  const sessions = new Set(
+    ctx.db
+      .rows('sessions')
+      .filter((session) => session.groupId === groupId)
+      .map((session) => session.id),
+  )
+  for (const row of ctx.db.rows('attendances')) {
+    if (sessions.has(row.sessionId)) known.add(row.playerId)
+  }
+  if (parties.some((party) => party !== 'pot' && !known.has(party))) {
+    refuse('invalid', 'Not a player of this group')
+  }
+}
+
+function groupSession(ctx: Context, groupId: GroupId, sessionId: SessionId): void {
+  const session = found(ctx.db.get('sessions', sessionId), 'Session')
+  if (session.groupId !== groupId) refuse('invalid', 'A session of another group')
+}
+
+function ledgerCompetition(ctx: Context, groupId: GroupId, competitionId: CompetitionId): void {
+  const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
+  if (competition.groupId !== groupId) refuse('invalid', 'A championship of another group')
+}
+
+/** A rateio of this group, and only its members (or the pot) in what happens inside it. */
+function inPool(ctx: Context, groupId: GroupId, poolId: PoolId, parties: readonly Party[]): void {
+  const pool = found(ctx.db.get('pools', poolId), 'Rateio')
+  if (pool.groupId !== groupId) refuse('invalid', 'A rateio of another group')
+  if (poolProblem(pool, parties) !== undefined) refuse('invalid', 'Not a member of this rateio')
+}
+
+/** Attachments must have been uploaded to this group. */
+function groupAttachments(
+  ctx: Context,
+  groupId: GroupId,
+  ids: readonly AttachmentId[] | undefined,
+): AttachmentId[] {
+  for (const id of ids ?? []) {
+    const attachment = found(ctx.db.get('attachments', id), 'Attachment')
+    if (attachment.groupId !== groupId) refuse('invalid', 'An attachment of another group')
+  }
+  return [...(ids ?? [])]
 }
 
 function eventBase(
@@ -149,6 +300,8 @@ function eventBase(
 ) {
   const match = found(ctx.db.get('matches', input.matchId), 'Match')
   const recordedBy = allowMatch(ctx, match)
+  if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+  if (ctx.db.get('matchEvents', input.eventId)) refuse('conflict', 'This event id is taken')
   return {
     match,
     base: {
@@ -163,15 +316,131 @@ function eventBase(
   }
 }
 
-/** Who played for a team: a session team or a competition team. */
-function lineupOf(ctx: Context, teamId: TeamId): readonly PlayerId[] {
-  const sessionTeam = ctx.db.get('teams', teamId)
-  if (sessionTeam) return sessionTeam.playerIds
-  for (const competition of ctx.db.rows('competitions')) {
-    const team = competition.teams.find((row) => row.id === teamId)
-    if (team) return team.playerIds
+/** Who played each side, and who was at the session to witness it. */
+function playedIn(ctx: Context, match: Match) {
+  const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+  const { context } = match
+  if (context.kind === 'competition') {
+    const competition = ctx.db.get('competitions', context.competitionId)
+    const rosters = new Map<TeamId, readonly PlayerId[]>(
+      competition?.teams.map((team) => [team.id, teamRoster(team)]),
+    )
+    return { played: participantsOf(match, events, rosters), atSession: [] }
   }
-  return []
+  return {
+    played: participantsOf(match, events),
+    atSession: ctx.db
+      .rows('attendances')
+      .filter(
+        (row) =>
+          row.sessionId === context.sessionId && row.answer === 'in' && row.present !== false,
+      )
+      .map((row) => row.playerId),
+  }
+}
+
+function inMatch(match: Match, teamId: TeamId): void {
+  if (teamId !== match.homeTeamId && teamId !== match.awayTeamId) {
+    refuse('invalid', 'Not a team of this match')
+  }
+}
+
+/** Refuse anyone who is neither in the group nor in the session. */
+function mayPlay(ctx: Context, session: Session, playerIds: readonly PlayerId[]): void {
+  const known = new Set<PlayerId>()
+  for (const row of ctx.db.rows('memberships')) {
+    if (row.groupId === session.groupId) known.add(row.playerId)
+  }
+  for (const row of ctx.db.rows('attendances')) {
+    /* Someone accepted from an open call plays without being a member. */
+    if (row.sessionId === session.id) known.add(row.playerId)
+  }
+  /* A player who left the group still stands in the lineups they already had. */
+  for (const team of ctx.db.rows('teams')) {
+    if (team.sessionId !== session.id) continue
+    for (const id of squadOf(team.lineup)) known.add(id)
+  }
+  if (playerIds.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this session')
+}
+
+/** Validate and build a session match. The sides are copied into it. */
+function newSessionMatch(
+  ctx: Context,
+  session: Session,
+  input: CommandData<'startSessionMatch'>,
+): Omit<Match, 'status'> {
+  if (ctx.db.get('matches', input.matchId)) refuse('conflict', 'This match id is taken')
+  if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no matches')
+  const { home, away } = input
+  if (home.id === away.id) refuse('invalid', 'A team cannot play itself')
+  if (sharedPlayers(home.lineup, away.lineup).length > 0) {
+    refuse('invalid', 'A player cannot be on both sides')
+  }
+  for (const team of [home, away]) {
+    const row = ctx.db.get('teams', team.id)
+    if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
+    mayPlay(ctx, session, squadOf(team.lineup))
+  }
+  return {
+    id: input.matchId,
+    context: {
+      kind: 'session',
+      sessionId: session.id,
+      sides: {
+        home: sideOf(home),
+        away: sideOf(away),
+      },
+    },
+    homeTeamId: home.id,
+    awayTeamId: away.id,
+  }
+}
+
+/** After a mix the session's teams follow the lineups; whoever joined leaves their old team. */
+function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: TeamSheet): void {
+  const moved = new Set([...squadOf(home.lineup), ...squadOf(away.lineup)])
+  for (const team of ctx.db.rows('teams')) {
+    if (team.sessionId !== session.id || team.id === home.id || team.id === away.id) continue
+    if (!squadOf(team.lineup).some((id) => moved.has(id))) continue
+    ctx.db.put('teams', { ...team, lineup: withoutPlayers(team.lineup, moved) })
+  }
+  for (const team of [home, away]) {
+    const row = ctx.db.get('teams', team.id)
+    const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
+    ctx.db.put('teams', {
+      id: team.id,
+      name: team.name,
+      kit: team.kit,
+      lineup: team.lineup,
+      sessionId: session.id,
+      /* A mix keeps the column where it was. */
+      order: row?.order ?? Math.max(-1, ...others.map((other) => other.order)) + 1,
+      cardOrder: row?.cardOrder ?? [],
+    })
+  }
+}
+
+/** One match at a time per session. */
+function refuseSecondLive(ctx: Context, match: Match): void {
+  const { context } = match
+  if (context.kind !== 'session') return
+  const running = ctx.db
+    .rows('matches')
+    .some(
+      (row) =>
+        row.id !== match.id &&
+        row.status === 'live' &&
+        row.context.kind === 'session' &&
+        row.context.sessionId === context.sessionId,
+    )
+  if (running) refuse('conflict', 'A match is already being played')
+}
+
+function checkPlace(ctx: Context, venueId: VenueId, courtId: CourtId | undefined): void {
+  const venue = found(ctx.db.get('venues', venueId), 'Venue')
+  if (courtId !== undefined && !venue.courts.some((court) => court.id === courtId)) {
+    refuse('invalid', 'Not a court of this venue')
+  }
 }
 
 /** Append the event that settles a claim, if the actor may settle it. */
@@ -201,9 +470,11 @@ function settleClaim(
       : found(ctx.db.get('competitions', match.context.competitionId), 'Competition').groupId
   const operatesBoard =
     groupId !== undefined && can(standingOf(ctx, groupId, actor), 'board.operate')
+  const { played, atSession } = playedIn(ctx, match)
+  const witnesses = claimWitnesses(played, atSession)
   const allowed = claimPermissions({
     claim,
-    onPitch: [...lineupOf(ctx, match.homeTeamId), ...lineupOf(ctx, match.awayTeamId)],
+    onPitch: witnesses,
     playerId: actor,
     operatesBoard,
   })
@@ -221,46 +492,230 @@ function settleClaim(
   })
 }
 
-/**
- * Bring a cup up to date with its results: schedule every pairing whose two
- * teams are now known, and close the competition once the final is decided.
- * The bracket itself is derived, never stored.
- */
-function advanceCup(ctx: Context, competitionId: CompetitionId): void {
-  const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
-  const matches = ctx.db
-    .rows('matches')
-    .filter(
-      (match) =>
-        match.context.kind === 'competition' && match.context.competitionId === competitionId,
-    )
-  const matchIds = new Set(matches.map((match) => match.id))
-  const eventsByMatch = new Map<MatchId, MatchEvent[]>()
+/** Everything a championship's projections read. */
+function championshipData(ctx: Context, competition: Competition) {
+  const own = competitionMatches(ctx, competition.id)
+  const ids = new Set(own.map((match) => match.id))
+  const events = new Map<MatchId, MatchEvent[]>()
   for (const event of ctx.db.rows('matchEvents')) {
-    if (!matchIds.has(event.matchId)) continue
-    eventsByMatch.set(event.matchId, [...(eventsByMatch.get(event.matchId) ?? []), event])
+    if (!ids.has(event.matchId)) continue
+    events.set(event.matchId, [...(events.get(event.matchId) ?? []), event])
   }
-  const bracket = deriveBracket(
-    competition.teams.map((team) => team.id),
-    matches,
-    eventsByMatch,
-  )
-  for (const pairing of pendingPairings(bracket)) {
-    ctx.db.put('matches', {
-      id: MatchId.parse(ctx.newId()),
-      context: {
-        kind: 'competition',
-        competitionId,
-        round: pairing.round,
-        slot: pairing.slot,
-      },
-      homeTeamId: pairing.home,
-      awayTeamId: pairing.away,
-      status: 'scheduled',
-    })
+  const rulings = ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id)
+  return { own, events, rulings, view: championshipOf(competition, own, events, rulings) }
+}
+
+/** What decides whether teams may join or leave now. */
+function joinState(ctx: Context, competition: Competition) {
+  const { view } = championshipData(ctx, competition)
+  return { firstStageComplete: view.stages[0]?.complete ?? false, now: ctx.now }
+}
+
+/**
+ * Bring a championship up to date: create the games its format now wants,
+ * re-pair unplayed knockout games an earlier result changed, set aside what
+ * no longer fits, and keep its status in step with having a champion. Played
+ * games are never touched. Returns whether anything changed.
+ */
+function settleCompetition(ctx: Context, competitionId: CompetitionId): boolean {
+  const competition = ctx.db.get('competitions', competitionId)
+  if (!competition) return false
+  const own = competitionMatches(ctx, competition.id)
+  const ids = new Set(own.map((match) => match.id))
+  const events = new Map<MatchId, MatchEvent[]>()
+  for (const event of ctx.db.rows('matchEvents')) {
+    if (!ids.has(event.matchId)) continue
+    events.set(event.matchId, [...(events.get(event.matchId) ?? []), event])
   }
-  if (championOf(bracket) !== undefined && competition.status !== 'finished') {
-    ctx.db.put('competitions', { ...competition, status: 'finished' })
+  const rulings = ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id)
+  const view = championshipOf(competition, own, events, rulings)
+  const next = reconcile(competition, own, events, view)
+  const changed = [...next.create, ...next.repair, ...next.shelve, ...next.unshelve]
+  for (const match of changed) ctx.db.put('matches', match)
+  /* Settled again: a new game can decide nothing, but a shelved one can free a fixture. */
+  const after =
+    changed.length === 0
+      ? view
+      : championshipOf(competition, competitionMatches(ctx, competition.id), events, rulings)
+  const status = after.champion === undefined ? 'running' : 'finished'
+  if (status !== competition.status) ctx.db.put('competitions', { ...competition, status })
+  return changed.length > 0 || status !== competition.status
+}
+
+/** The competition a command's input points at, through a game or directly. */
+function competitionsTouched(ctx: Context, input: unknown): CompetitionId[] {
+  if (typeof input !== 'object' || input === null) return []
+  const ids: CompetitionId[] = []
+  if ('competitionId' in input && typeof input.competitionId === 'string') {
+    const competition = ctx.db.get('competitions', CompetitionIdSchema.parse(input.competitionId))
+    if (competition) ids.push(competition.id)
+  }
+  if ('matchId' in input && typeof input.matchId === 'string') {
+    const match = ctx.db.get('matches', MatchId.parse(input.matchId))
+    if (match?.context.kind === 'competition') ids.push(match.context.competitionId)
+  }
+  /* Accepting a team into a championship can create its games. */
+  if ('callId' in input && typeof input.callId === 'string') {
+    const call = ctx.db.get('openCalls', OpenCallId.parse(input.callId))
+    if (call !== undefined && call.kind !== 'session') ids.push(call.competitionId)
+  }
+  return ids
+}
+
+/* --------------------------------- Discovery -------------------------------- */
+
+/** A championship the group runs, which its calls may point at. */
+function groupCompetition(ctx: Context, competitionId: CompetitionId, groupId: GroupId) {
+  const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
+  if (competition.groupId !== groupId) refuse('invalid', 'Not a championship of this group')
+  if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+  return competition
+}
+
+/**
+ * Whether someone answering a call meets its policy. Members are held to the
+ * group's own rules for their standing; an outsider to what the network may
+ * know about them, and a minor is never matched across groups at all.
+ */
+function callDecision(ctx: Context, call: OpenCall, playerId: PlayerId) {
+  const standing = standingOf(ctx, call.groupId, playerId)
+  const rule = ruleForStanding(call.policy, standing)
+  if (standing !== 'outsider') {
+    return evaluateEntry(rule, trustProfile(ctx, call.groupId, playerId))
+  }
+  const player = found(ctx.db.get('players', playerId), 'Player')
+  const card = networkCardOf(player, {
+    attendances: ctx.db.rows('attendances'),
+    sessions: ctx.db.rows('sessions'),
+    vouches: ctx.db.rows('vouches'),
+  })
+  if (!card) refuse('forbidden', 'Minors are never matched across groups')
+  /* An outsider has no vouch and no debt in a group they are not in. */
+  return evaluateEntry(rule, outsiderProfile(card, { vouched: false, hasDebt: false }))
+}
+
+/** Someone who joins a championship plays for the group: as its guest, unless already in it. */
+function ensureGuest(
+  ctx: Context,
+  groupId: GroupId,
+  playerId: PlayerId,
+  membershipId: MembershipId,
+  invitedBy: PlayerId,
+): void {
+  const member = ctx.db
+    .rows('memberships')
+    .some((row) => row.groupId === groupId && row.playerId === playerId)
+  if (member) return
+  ctx.db.put('memberships', {
+    id: membershipId,
+    groupId,
+    playerId,
+    role: 'guest',
+    billing: 'dropIn',
+    attributes: {},
+    invitedBy,
+    joinedAt: ctx.now,
+  })
+}
+
+/** Teams after a change, refused as `changeCompetitionTeams` would refuse it. */
+function checkedTeams(
+  ctx: Context,
+  competition: Competition,
+  teams: CompetitionTeam[],
+): CompetitionTeam[] {
+  const problem = competitionTeamsProblem(teams, {
+    competition,
+    before: competition.teams,
+    rulings: ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id),
+    now: ctx.now,
+  })
+  if (problem === 'closed') refuse('conflict', 'Registration is closed')
+  if (problem !== undefined) refuse('invalid', problem)
+  return teams
+}
+
+/** Bring an accepted player in: confirmed for the session, or on the team's bench. */
+function admitPlayer(
+  ctx: Context,
+  call: PlayerCall,
+  playerId: PlayerId,
+  ids: { attendanceId: AttendanceId; membershipId: MembershipId },
+  by: PlayerId,
+): void {
+  switch (call.kind) {
+    case 'session': {
+      const existing = ctx.db
+        .rows('attendances')
+        .find((row) => row.sessionId === call.sessionId && row.playerId === playerId)
+      ctx.db.put('attendances', {
+        id: existing?.id ?? ids.attendanceId,
+        sessionId: call.sessionId,
+        playerId,
+        answer: 'in',
+        answeredAt: existing?.answer === 'in' ? existing.answeredAt : ctx.now,
+        present: existing?.present ?? null,
+      })
+      return
+    }
+    case 'competitionTeam': {
+      const competition = groupCompetition(ctx, call.competitionId, call.groupId)
+      const team = competition.teams.find((row) => row.id === call.teamId)
+      if (!team) refuse('conflict', 'This team left the championship')
+      if (teamRoster(team).includes(playerId)) return
+      const teams = competition.teams.map((row) =>
+        row.id === team.id
+          ? { ...row, lineup: { ...row.lineup, bench: [...row.lineup.bench, playerId] } }
+          : row,
+      )
+      ctx.db.put('competitions', { ...competition, teams: checkedTeams(ctx, competition, teams) })
+      ensureGuest(ctx, call.groupId, playerId, ids.membershipId, by)
+      return
+    }
+  }
+}
+
+/** Enter an accepted team with its captain on the bench, in the first free bib. */
+function admitTeam(
+  ctx: Context,
+  call: Extract<OpenCall, { kind: 'competitionEntry' }>,
+  application: TeamApplication,
+  ids: { teamId: TeamId; membershipId: MembershipId },
+  by: PlayerId,
+): void {
+  const competition = groupCompetition(ctx, call.competitionId, call.groupId)
+  if (!mayAddTeams(competition, joinState(ctx, competition))) {
+    refuse('conflict', 'No team can join this competition now')
+  }
+  const used = new Set(competition.teams.map((team) => team.kit))
+  const lineup = emptyLineup(competition.playersPerTeam)
+  const team: CompetitionTeam = {
+    id: ids.teamId,
+    name: application.teamName,
+    kit: Kit.options.find((kit) => !used.has(kit)) ?? 'white',
+    lineup: { ...lineup, bench: [application.playerId] },
+    order: Math.min(competition.teams.length, 99),
+    cardOrder: [],
+  }
+  const teams = checkedTeams(ctx, competition, [...competition.teams, team])
+  ctx.db.put('competitions', { ...competition, teams })
+  ensureGuest(ctx, call.groupId, application.playerId, ids.membershipId, by)
+}
+
+/** The call with one answer recorded, filled once every spot is taken. */
+function answered(call: OpenCall, playerId: PlayerId, status: 'accepted' | 'declined'): OpenCall {
+  function settle<Row extends { playerId: PlayerId; status: string }>(rows: Row[]) {
+    const applications = rows.map((row) => (row.playerId === playerId ? { ...row, status } : row))
+    const full = spotsLeft({ spots: call.spots, applications }) === 0
+    return { applications, status: full ? ('filled' as const) : call.status }
+  }
+  switch (call.kind) {
+    case 'session':
+      return { ...call, ...settle(call.applications) }
+    case 'competitionTeam':
+      return { ...call, ...settle(call.applications) }
+    case 'competitionEntry':
+      return { ...call, ...settle(call.applications) }
   }
 }
 
@@ -272,11 +727,14 @@ function adminCount(ctx: Context, groupId: GroupId): number {
 const handlers: { [Name in CommandName]: Handler<Name> } = {
   createGroup(ctx, input) {
     const actor = signedIn(ctx)
-    const { membershipId, groupId, ...group } = input
+    const { membershipId, groupId, icon, colour, ...group } = input
     ctx.db.put('groups', {
       ...group,
+      ...(icon === undefined ? {} : { icon }),
+      ...(colour === undefined ? {} : { colour }),
       id: groupId,
       entryPolicy: { kind: 'open' },
+      ledger: defaultLedgerSettings,
       createdAt: ctx.now,
     })
     ctx.db.put('memberships', {
@@ -285,7 +743,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       playerId: actor,
       role: 'admin',
       billing: 'monthly',
-      adminRating: 3,
+      attributes: {},
       joinedAt: ctx.now,
     })
   },
@@ -296,7 +754,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ctx.db.put('players', {
         id: person.playerId,
         name: person.name,
-        position: person.position ?? 'midfielder',
+        position: person.position ?? defaultPosition(false),
         account: { kind: 'guest' },
         ageBand: 'adult',
       })
@@ -306,7 +764,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         playerId: person.playerId,
         role: 'guest',
         billing: 'dropIn',
-        adminRating: 3,
+        attributes: {},
         invitedBy: actor,
         joinedAt: ctx.now,
       })
@@ -346,8 +804,51 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (membership.role === 'admin' && adminCount(ctx, membership.groupId) === 1) {
       refuse('conflict', 'A group needs at least one organizer')
     }
-    /* The Player and their history stay: only the membership ends. */
+    /* The Player and their history stay: only the membership ends, and it can be put back. */
+    ctx.db.archiveMembership(membership)
     ctx.db.remove('memberships', membership.id)
+  },
+
+  restoreMember(ctx, input) {
+    const membership = found(ctx.db.archivedMembership(input.membershipId), 'Removed member')
+    allow(ctx, membership.groupId, 'roster.edit')
+    if (standingOf(ctx, membership.groupId, membership.playerId) !== 'outsider') {
+      refuse('conflict', 'Already in this group')
+    }
+    ctx.db.put('memberships', membership)
+  },
+
+  updatePlayerDetails(ctx, input) {
+    const actor = signedIn(ctx)
+    const player = found(ctx.db.get('players', input.playerId), 'Player')
+    const organizes = ctx.db
+      .rows('memberships')
+      .some(
+        (row) =>
+          row.playerId === player.id && can(standingOf(ctx, row.groupId, actor), 'roster.edit'),
+      )
+    if (actor !== player.id && !organizes) refuse('forbidden', 'Not your profile')
+    if (typeof input.birthDate === 'string') {
+      const age = ageOn(input.birthDate, ctx.now)
+      if (age < 5 || age > 110) refuse('invalid', 'Not a plausible birth date')
+    }
+    /* A minor's body measurements are not asked for, as their birth date is not. */
+    if (player.ageBand === 'teen' && (Boolean(input.heightCm) || Boolean(input.weightKg))) {
+      refuse('invalid', 'Not asked of a minor')
+    }
+    if (input.otherPositions?.includes(player.position)) {
+      refuse('invalid', 'The main position is not another one')
+    }
+    /* `undefined` keeps what was there, `null` clears it. */
+    const given = Object.entries(input).filter(
+      ([key, value]) => key !== 'playerId' && value !== undefined,
+    )
+    const changed = new Set(given.map(([key]) => key))
+    const next = Object.fromEntries([
+      ...Object.entries(player).filter(([key]) => !changed.has(key)),
+      ...given.filter(([, value]) => value !== null),
+    ])
+    ctx.db.put('players', Player.parse(next))
   },
 
   setEntryPolicy(ctx, input) {
@@ -356,10 +857,49 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('groups', { ...group, entryPolicy: input.policy })
   },
 
-  setAdminRating(ctx, input) {
+  setAttributes(ctx, input) {
     const membership = found(ctx.db.get('memberships', input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'ratings.edit')
-    ctx.db.put('memberships', { ...membership, adminRating: input.rating })
+    ctx.db.put('memberships', { ...membership, attributes: input.attributes })
+  },
+
+  setPlaystyles(ctx, input) {
+    const membership = found(ctx.db.get('memberships', input.membershipId), 'Member')
+    allow(ctx, membership.groupId, 'ratings.edit')
+    ctx.db.put('memberships', { ...membership, playstyles: input.playstyles })
+  },
+
+  setTie(ctx, input) {
+    allow(ctx, input.groupId, 'ties.edit')
+    if (input.a === input.b) refuse('invalid', 'A tie is between two people')
+    for (const id of [input.a, input.b]) {
+      if (standingOf(ctx, input.groupId, id) === 'outsider') {
+        refuse('notFound', 'Player is not in this group')
+      }
+    }
+    const [a, b] = input.a < input.b ? [input.a, input.b] : [input.b, input.a]
+    const pair = { groupId: input.groupId, a, b }
+    if (input.kind === 'none') ctx.db.remove('ties', tieKey(pair))
+    else ctx.db.put('ties', { ...pair, kind: input.kind })
+  },
+
+  setGroupIdentity(ctx, input) {
+    allow(ctx, input.groupId, 'group.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    const next: typeof group = { ...group }
+    if (input.name !== undefined) next.name = input.name
+    if (input.icon === null) delete next.icon
+    else if (input.icon !== undefined) next.icon = input.icon
+    if (input.colour === null) delete next.colour
+    else if (input.colour !== undefined) next.colour = input.colour
+    ctx.db.put('groups', next)
+  },
+
+  setGroupDefaults(ctx, input) {
+    allow(ctx, input.groupId, 'session.manage')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    checkPlace(ctx, input.venueId, undefined)
+    ctx.db.put('groups', { ...group, playersPerTeam: input.playersPerTeam, venueId: input.venueId })
   },
 
   createInvite(ctx, input) {
@@ -385,7 +925,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('players', {
       id: input.playerId,
       name: input.name,
-      position: input.goalkeeper ? 'goalkeeper' : 'midfielder',
+      position: defaultPosition(input.goalkeeper),
       account: input.phoneConfirmed
         ? { kind: 'claimed', identityVerified: false }
         : { kind: 'guest' },
@@ -397,7 +937,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       playerId: input.playerId,
       role: 'guest',
       billing: 'dropIn',
-      adminRating: 3,
+      attributes: {},
       invitedBy: invite.createdBy,
       joinedAt: ctx.now,
     })
@@ -418,19 +958,65 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createSession(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
-    const { sessionId, ...session } = input
-    ctx.db.put('sessions', { ...session, id: sessionId, status: 'scheduled' })
+    const { sessionId, courtId, ...session } = input
+    checkPlace(ctx, input.venueId, courtId)
+    ctx.db.put('sessions', {
+      ...session,
+      ...(courtId === undefined ? {} : { courtId }),
+      id: sessionId,
+      status: 'scheduled',
+    })
   },
 
   updateSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
     if (session.status !== 'scheduled') refuse('conflict', 'Only a scheduled session can change')
+    const { venueId, courtId, ...rest } = session
+    const place = input.place ?? { venueId, courtId }
+    if (input.place) checkPlace(ctx, place.venueId, place.courtId)
     ctx.db.put('sessions', {
-      ...session,
+      ...rest,
+      venueId: place.venueId,
+      ...(place.courtId === undefined ? {} : { courtId: place.courtId }),
       ...(input.startsAt === undefined ? {} : { startsAt: input.startsAt }),
       ...(input.capacity === undefined ? {} : { capacity: input.capacity }),
     })
+  },
+
+  renameSession(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const next: typeof session = { ...session }
+    if (input.name === null) delete next.name
+    else next.name = input.name
+    ctx.db.put('sessions', next)
+  },
+
+  setSessionRules(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    ctx.db.put('sessions', {
+      ...session,
+      ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
+      ...(input.matchMinutes === undefined ? {} : { matchMinutes: input.matchMinutes }),
+    })
+  },
+
+  saveTally(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    const recordedBy = allow(ctx, session.groupId, 'board.operate')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no goals')
+    if (ctx.db.get('tallies', input.tallyId)) refuse('conflict', 'This tally id is taken')
+    mayPlay(
+      ctx,
+      session,
+      input.scorers.map((row) => row.playerId),
+    )
+    const { tallyId, ...tally } = input
+    ctx.db.put('tallies', { ...tally, id: tallyId, recordedBy })
   },
 
   cancelSession(ctx, input) {
@@ -510,6 +1096,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot finish')
+    const playing = ctx.db
+      .rows('matches')
+      .some(
+        (match) =>
+          match.status === 'live' &&
+          match.context.kind === 'session' &&
+          match.context.sessionId === session.id,
+      )
+    if (playing) refuse('conflict', 'End the match before the session')
     ctx.db.put('sessions', { ...session, status: 'finished' })
     const hasPoll = ctx.db.rows('polls').some((poll) => poll.sessionId === session.id)
     if (!hasPoll) {
@@ -523,37 +1118,241 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
   },
 
-  saveTeams(ctx, input) {
+  changeTeams(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
-    const existing = ctx.db.rows('teams').filter((team) => team.sessionId === session.id)
-    /* Ids stay stable per kit, so matches already played still point at a team. */
-    for (const team of input.teams) {
-      const previous = existing.find((row) => row.kit === team.kit)
-      ctx.db.put('teams', {
-        id: previous?.id ?? team.teamId,
-        sessionId: session.id,
-        name: team.name,
-        kit: team.kit,
-        playerIds: team.playerIds,
-      })
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
+
+    const after = new Map(
+      ctx.db
+        .rows('teams')
+        .filter((team) => team.sessionId === session.id)
+        .map((team) => [team.id, team]),
+    )
+    const joining: PlayerId[] = []
+    for (const change of input.changes) {
+      const row = ctx.db.get('teams', change.teamId)
+      if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
+      if (!sameBoardTeam(row ?? null, change.before)) {
+        refuse('conflict', 'Someone changed this team')
+      }
+      if (change.after === null) {
+        after.delete(change.teamId)
+        continue
+      }
+      after.set(change.teamId, { ...change.after, sessionId: session.id })
+      /* Only who joins is checked: someone who left the group can still be put back by an undo. */
+      const before = new Set(change.before ? squadOf(change.before.lineup) : [])
+      joining.push(...squadOf(change.after.lineup).filter((id) => !before.has(id)))
     }
-    const kept = new Set(input.teams.map((team) => team.kit))
-    for (const previous of existing) {
-      if (!kept.has(previous.kit)) ctx.db.put('teams', { ...previous, playerIds: [] })
+    /* Also what stops two organizers from both accepting a suggestion at the same time. */
+    const kits = [...after.values()].map((team) => team.kit)
+    if (new Set(kits).size !== kits.length) refuse('conflict', 'A bib is one team')
+    mayPlay(ctx, session, joining)
+
+    /* Everything is checked: nothing above wrote. */
+    for (const change of input.changes) {
+      if (change.after === null) ctx.db.remove('teams', change.teamId)
+      else ctx.db.put('teams', { ...change.after, sessionId: session.id })
     }
   },
 
   startSessionMatch(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
-    ctx.db.put('matches', {
-      id: input.matchId,
-      context: { kind: 'session', sessionId: session.id },
-      homeTeamId: input.homeTeamId,
-      awayTeamId: input.awayTeamId,
-      status: 'live',
-      startedAt: input.at,
+    if (session.status === 'finished') refuse('conflict', 'This session is over')
+    const match = newSessionMatch(ctx, session, input)
+    const running = ctx.db
+      .rows('matches')
+      .some(
+        (row) =>
+          row.status === 'live' &&
+          row.context.kind === 'session' &&
+          row.context.sessionId === session.id,
+      )
+    if (running) refuse('conflict', 'A match is already being played')
+    ctx.db.put('matches', { ...match, status: 'live', startedAt: input.at })
+    if (session.status === 'scheduled') ctx.db.put('sessions', { ...session, status: 'live' })
+    if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
+  },
+
+  recordMatch(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    const recordedBy = allow(ctx, session.groupId, 'board.operate')
+    const match = newSessionMatch(ctx, session, input)
+    /* Everything is checked before the first write, so a refusal leaves no half match. */
+    const ids = new Set<MatchEventId>()
+    const scorers: PlayerId[] = []
+    for (const goal of input.goals) {
+      if (goal.teamId !== match.homeTeamId && goal.teamId !== match.awayTeamId) {
+        refuse('invalid', 'A goal for a team that did not play')
+      }
+      if (ids.has(goal.eventId) || ctx.db.get('matchEvents', goal.eventId)) {
+        refuse('conflict', 'This event id is taken')
+      }
+      ids.add(goal.eventId)
+      if (goal.scorerId !== undefined) scorers.push(goal.scorerId)
+    }
+    mayPlay(ctx, session, scorers)
+    /* No start time: nobody ran a clock, so nothing here can invent minutes. */
+    ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
+    input.goals.forEach(({ eventId, ...goal }, seq) => {
+      ctx.db.put('matchEvents', {
+        id: eventId,
+        matchId: match.id,
+        at: input.at,
+        seq,
+        recordedBy,
+        source: 'admin',
+        status: 'official',
+        type: 'goal',
+        teamId: goal.teamId,
+        ...(goal.scorerId === undefined ? {} : { scorerId: goal.scorerId }),
+        ...(goal.minute === undefined ? {} : { minute: goal.minute }),
+      })
+    })
+    if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
+  },
+
+  restoreMatch(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.status !== 'discarded') return
+    if (match.context.kind === 'competition') {
+      const competition = found(
+        ctx.db.get('competitions', match.context.competitionId),
+        'Competition',
+      )
+      if (!matchEdits(competition, match, false).has('restore')) {
+        refuse('conflict', 'This game cannot be restored')
+      }
+      /* Who it was between may no longer be in the competition. */
+      planFits(ctx, competition, planOf(match))
+      if (match.context.shelved) {
+        const context = { ...match.context }
+        delete context.shelved
+        ctx.db.put('matches', { ...match, context, status: 'scheduled' })
+        return
+      }
+    }
+    const status =
+      match.endedAt !== undefined
+        ? 'finished'
+        : match.startedAt !== undefined
+          ? 'live'
+          : 'scheduled'
+    if (status === 'live') {
+      refuseSecondLive(ctx, match)
+      if (match.context.kind === 'session') {
+        const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
+        if (session.status === 'finished') refuse('conflict', 'This session is over')
+      }
+    }
+    ctx.db.put('matches', { ...match, status })
+  },
+
+  reopenMatch(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.context.kind !== 'session') refuse('conflict', 'Only a session match reopens')
+    if (match.status === 'live') return
+    if (match.status !== 'finished' || match.startedAt === undefined) {
+      refuse('conflict', 'Only a match that was played live reopens')
+    }
+    const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
+    if (session.status !== 'live') refuse('conflict', 'This session is not being played')
+    refuseSecondLive(ctx, match)
+    const open: Match = { ...match, status: 'live' }
+    delete open.endedAt
+    ctx.db.put('matches', open)
+  },
+
+  discardMatch(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.context.kind === 'competition') {
+      const competition = found(
+        ctx.db.get('competitions', match.context.competitionId),
+        'Competition',
+      )
+      if (!matchEdits(competition, match, played(ctx, match)).has('discard')) {
+        refuse('conflict', 'This game cannot be discarded')
+      }
+    }
+    ctx.db.put('matches', { ...match, status: 'discarded' })
+  },
+
+  correctLineups(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    const recordedBy = allowMatch(ctx, match)
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    if (match.context.kind !== 'session') refuse('conflict', 'Only a session match has lineups')
+    const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+
+    const changed = new Map<TeamId, Lineup>()
+    const ids = new Set<MatchEventId>()
+    for (const { eventId, teamId, lineup } of input.changes) {
+      inMatch(match, teamId)
+      if (changed.has(teamId)) refuse('invalid', 'One change per side')
+      if (ids.has(eventId) || ctx.db.get('matchEvents', eventId)) {
+        refuse('conflict', 'This event id is taken')
+      }
+      changed.set(teamId, lineup)
+      ids.add(eventId)
+    }
+
+    /* Validate the match as it will be, before the first write. */
+    const home = found(sideStart(match, events, 'home'), 'Side')
+    const away = found(sideStart(match, events, 'away'), 'Side')
+    const nextHome = changed.get(home.id) ?? home.lineup
+    const nextAway = changed.get(away.id) ?? away.lineup
+    if (sharedPlayers(nextHome, nextAway).length > 0) {
+      refuse('invalid', 'A player cannot be on both sides')
+    }
+    const before = new Set([...squadOf(home.lineup), ...squadOf(away.lineup)])
+    mayPlay(
+      ctx,
+      found(ctx.db.get('sessions', match.context.sessionId), 'Session'),
+      [...squadOf(nextHome), ...squadOf(nextAway)].filter((id) => !before.has(id)),
+    )
+
+    input.changes.forEach(({ eventId, teamId, lineup }, index) => {
+      ctx.db.put('matchEvents', {
+        id: eventId,
+        matchId: match.id,
+        at: input.at,
+        seq: input.seq + index,
+        recordedBy,
+        source: 'admin',
+        status: 'official',
+        type: 'lineup',
+        teamId,
+        lineup,
+      })
+    })
+  },
+
+  recordSubstitution(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    inMatch(match, input.teamId)
+    if (match.context.kind !== 'session') refuse('conflict', 'Only a session match has lineups')
+    const { change } = input
+    if (change.kind === 'swap' || change.kind === 'in') {
+      const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+      const otherSide = input.teamId === match.homeTeamId ? 'away' : 'home'
+      const other = found(sideNow(match, events, otherSide), 'Side')
+      if (startersOf(other.lineup).includes(change.inId)) {
+        refuse('invalid', 'That player is on the pitch for the other side')
+      }
+      const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
+      mayPlay(ctx, session, [change.inId])
+    }
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'substitution',
+      teamId: input.teamId,
+      change,
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
     })
   },
 
@@ -561,26 +1360,28 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
     if (match.status !== 'scheduled') return
+    if (match.context.kind === 'competition') {
+      const competition = found(
+        ctx.db.get('competitions', match.context.competitionId),
+        'Competition',
+      )
+      ctx.db.put('matches', {
+        ...match,
+        context: { ...match.context, sides: sidesOf(competition, match) },
+        status: 'live',
+        startedAt: input.at,
+      })
+      return
+    }
     ctx.db.put('matches', { ...match, status: 'live', startedAt: input.at })
   },
 
+  /* A level knockout game finishes too: a first leg may end level, and penalties can come after. */
   finishMatch(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
     if (match.status === 'finished') return
-    const competition =
-      match.context.kind === 'competition'
-        ? ctx.db.get('competitions', match.context.competitionId)
-        : undefined
-    if (competition?.template === 'cup') {
-      const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
-      /* A knockout match cannot end level: someone has to go through. */
-      if (decidedWinner(match, events) === undefined) {
-        refuse('conflict', 'A knockout match needs a winner')
-      }
-    }
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
-    if (competition?.template === 'cup') advanceCup(ctx, competition.id)
   },
 
   recordDecider(ctx, input) {
@@ -592,38 +1393,56 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   recordGoal(ctx, input) {
-    const { base } = eventBase(ctx, input)
+    const { match, base } = eventBase(ctx, input)
+    inMatch(match, input.teamId)
     ctx.db.put('matchEvents', {
       ...base,
       type: 'goal',
       teamId: input.teamId,
       ...(input.scorerId === undefined ? {} : { scorerId: input.scorerId }),
       ...(input.assistId === undefined ? {} : { assistId: input.assistId }),
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
+      ...(input.note === undefined ? {} : { note: input.note }),
     })
   },
 
   recordCard(ctx, input) {
-    const { base } = eventBase(ctx, input)
+    const { match, base } = eventBase(ctx, input)
+    inMatch(match, input.teamId)
     ctx.db.put('matchEvents', {
       ...base,
       type: 'card',
       teamId: input.teamId,
       playerId: input.playerId,
       card: input.card,
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
     })
   },
 
   voidEvent(ctx, input) {
     const { base } = eventBase(ctx, input)
-    found(ctx.db.get('matchEvents', input.targetId), 'Event')
+    const target = found(ctx.db.get('matchEvents', input.targetId), 'Event')
+    /* Play, a W.O. or a decider can be taken back; claims have their own answers. */
+    const voidable = isPlayEvent(target) || target.type === 'walkover' || target.type === 'decider'
+    if (target.matchId !== input.matchId || !voidable) {
+      refuse('conflict', 'Not play of this match')
+    }
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: input.targetId })
   },
 
-  attributeGoal(ctx, input) {
-    const { base } = eventBase(ctx, input)
+  amendGoal(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    inMatch(match, input.teamId)
     const original = found(ctx.db.get('matchEvents', input.targetId), 'Event')
-    if (original.type !== 'goal') refuse('conflict', 'Only a goal can be attributed')
-    /* Append-only: void the score-only goal and append one with the scorer in its place. */
+    if (original.type !== 'goal' || original.matchId !== match.id) {
+      refuse('conflict', 'Only a goal of this match can be amended')
+    }
+    const replaced = ctx.db
+      .rows('matchEvents')
+      .some((event) => event.type === 'void' && event.targetId === original.id)
+    /* Two edits of one goal must not become two goals. */
+    if (replaced) refuse('conflict', 'This goal was already changed')
+    /* Append-only: void the goal and append its new version in the same place. */
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: original.id })
     ctx.db.put('matchEvents', {
       ...base,
@@ -631,9 +1450,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       at: original.at,
       seq: original.seq,
       type: 'goal',
-      teamId: original.teamId,
-      scorerId: input.scorerId,
+      teamId: input.teamId,
+      ...(input.scorerId === undefined ? {} : { scorerId: input.scorerId }),
       ...(input.assistId === undefined ? {} : { assistId: input.assistId }),
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
+      ...(input.note === undefined ? {} : { note: input.note }),
     })
   },
 
@@ -645,7 +1466,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('conflict', 'Not a goal of this match')
     if (goal.scorerId !== undefined) refuse('conflict', 'This goal already has a scorer')
     /* Only someone who played for the scoring team can say the goal was theirs. */
-    if (!lineupOf(ctx, goal.teamId).includes(claimant)) {
+    const { played, atSession } = playedIn(ctx, match)
+    const eligible = mayClaim({
+      playerId: claimant,
+      scoringSide: goal.teamId === match.homeTeamId ? played.home : played.away,
+      atSession: atSession.includes(claimant),
+    })
+    if (!eligible) {
       refuse('forbidden', 'Only a player of the scoring team can claim this goal')
     }
     const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
@@ -675,53 +1502,154 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     settleClaim(ctx, input, 'reject')
   },
 
+  createPool(ctx, input) {
+    const { actor, access } = ledgerActor(ctx, input.groupId)
+    if (!access.manage && !access.recordOwn) refuse('forbidden', 'Not allowed to create a rateio')
+    if (ctx.db.get('pools', input.poolId)) refuse('conflict', 'This rateio id is taken')
+    knownParties(ctx, input.groupId, input.members)
+    ctx.db.put('pools', {
+      id: input.poolId,
+      groupId: input.groupId,
+      name: input.name,
+      members: input.members,
+      createdBy: actor,
+      createdAt: ctx.now,
+    })
+  },
+
+  editPool(ctx, input) {
+    const pool = found(ctx.db.get('pools', input.poolId), 'Rateio')
+    const { actor, access } = ledgerActor(ctx, pool.groupId)
+    if (!mayEditPool(access, actor, pool)) refuse('forbidden', 'Not allowed to edit this rateio')
+    knownParties(ctx, pool.groupId, input.members)
+    ctx.db.put('pools', { ...pool, name: input.name, members: input.members })
+  },
+
+  setLedgerSettings(ctx, input) {
+    allow(ctx, input.groupId, 'ledger.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    ctx.db.put('groups', { ...group, ledger: input.settings })
+  },
+
   registerPayment(ctx, input) {
-    const actor = signedIn(ctx)
+    const { actor, access } = ledgerActor(ctx, input.groupId)
     /*
      * Mock of the provider's webhook: a player "paying by Pix" confirms their own
-     * payment. With a real provider only the webhook or an admin can do this.
+     * payment to the pot. With a real provider only the webhook can do this.
      */
-    const paysOwnPix = actor === input.playerId && input.method === 'pix'
-    if (!paysOwnPix) allow(ctx, input.groupId, 'ledger.edit')
-    const { entryId, ...payment } = input
+    const paysOwnPix = input.from === actor && input.to === 'pot' && input.method === 'pix'
+    if (!paysOwnPix && !mayRecordPayment(access, actor, input)) {
+      refuse('forbidden', 'Not allowed to record this payment')
+    }
+    knownParties(ctx, input.groupId, [input.from, input.to])
+    if (input.settles !== undefined) {
+      const charge = found(ctx.db.get('ledger', input.settles), 'Charge')
+      const matches =
+        charge.kind === 'charge' &&
+        charge.groupId === input.groupId &&
+        charge.playerId === input.from &&
+        input.to === 'pot' &&
+        charge.amount === input.amount
+      if (!matches) refuse('invalid', 'A payment settles its own charge, to the pot, in full')
+      if (paidCharges(groupLedger(ctx, input.groupId)).has(charge.id)) {
+        refuse('conflict', 'This charge is already marked as paid')
+      }
+      if (supersededIds(groupLedger(ctx, input.groupId)).has(charge.id)) {
+        refuse('conflict', 'This charge was reversed')
+      }
+    }
+    if (input.poolId !== undefined) inPool(ctx, input.groupId, input.poolId, [input.from, input.to])
+    if (input.sessionId !== undefined) groupSession(ctx, input.groupId, input.sessionId)
+    if (input.competitionId !== undefined) {
+      ledgerCompetition(ctx, input.groupId, input.competitionId)
+    }
+    const { entryId, attachments, ...payment } = input
     ctx.db.put('ledger', {
       ...payment,
       id: entryId,
       at: ctx.now,
       recordedBy: actor,
       kind: 'payment',
+      attachments: groupAttachments(ctx, input.groupId, attachments),
     })
   },
 
   addCharge(ctx, input) {
     const actor = allow(ctx, input.groupId, 'ledger.edit')
-    const { entryId, sessionId, ...charge } = input
+    knownParties(ctx, input.groupId, [input.playerId])
+    if (input.sessionId !== undefined) groupSession(ctx, input.groupId, input.sessionId)
+    if (input.competitionId !== undefined) {
+      ledgerCompetition(ctx, input.groupId, input.competitionId)
+    }
+    const { entryId, attachments, ...charge } = input
     ctx.db.put('ledger', {
       ...charge,
-      ...(sessionId === undefined ? {} : { sessionId }),
       id: entryId,
       at: ctx.now,
       recordedBy: actor,
       kind: 'charge',
+      attachments: groupAttachments(ctx, input.groupId, attachments),
+    })
+  },
+
+  recordExpense(ctx, input) {
+    const { actor, access } = ledgerActor(ctx, input.groupId)
+    const resolved = resolveSplit(input.amount, input.split)
+    if ('problem' in resolved) refuse('invalid', `The split does not work: ${resolved.problem}`)
+    if (!mayRecordExpense(access, actor, { paidBy: input.paidBy, shares: resolved.shares })) {
+      refuse('forbidden', 'Not allowed to record this expense')
+    }
+    knownParties(ctx, input.groupId, [input.paidBy, ...resolved.shares.map((share) => share.party)])
+    if (input.poolId !== undefined) {
+      inPool(ctx, input.groupId, input.poolId, [
+        input.paidBy,
+        ...resolved.shares.map((share) => share.party),
+      ])
+    }
+    if (input.sessionId !== undefined) groupSession(ctx, input.groupId, input.sessionId)
+    if (input.competitionId !== undefined) {
+      ledgerCompetition(ctx, input.groupId, input.competitionId)
+    }
+    if (input.replacesId !== undefined) {
+      const target = found(ctx.db.get('ledger', input.replacesId), 'Entry')
+      if (target.groupId !== input.groupId || target.kind !== 'expense') {
+        refuse('invalid', 'Only an expense of this group can be edited')
+      }
+      if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to edit this expense')
+      /* Compare-and-set: editing a version someone already replaced or reversed is refused. */
+      if (supersededIds(groupLedger(ctx, input.groupId)).has(target.id)) {
+        refuse('conflict', 'This expense was changed in the meantime')
+      }
+    }
+    const { entryId, split, attachments, ...expense } = input
+    ctx.db.put('ledger', {
+      ...expense,
+      id: entryId,
+      at: ctx.now,
+      recordedBy: actor,
+      kind: 'expense',
+      method: split.method,
+      shares: resolved.shares,
+      attachments: groupAttachments(ctx, input.groupId, attachments),
     })
   },
 
   reverseEntry(ctx, input) {
     const target = found(ctx.db.get('ledger', input.targetId), 'Entry')
-    const actor = allow(ctx, target.groupId, 'ledger.edit')
+    const { actor, access } = ledgerActor(ctx, target.groupId)
+    if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to reverse this entry')
     if (target.kind === 'reversal') refuse('conflict', 'A reversal cannot be reversed')
-    const already = ctx.db
-      .rows('ledger')
-      .some((entry) => entry.kind === 'reversal' && entry.reversesId === target.id)
-    if (already) refuse('conflict', 'This entry was already reversed')
+    if (supersededIds(groupLedger(ctx, target.groupId)).has(target.id)) {
+      refuse('conflict', 'This entry was already reversed or replaced')
+    }
     ctx.db.put('ledger', {
       id: input.entryId,
       groupId: target.groupId,
-      playerId: target.playerId,
       at: ctx.now,
       recordedBy: actor,
       kind: 'reversal',
       reversesId: target.id,
+      attachments: [],
     })
   },
 
@@ -737,10 +1665,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         .map((row) => row.playerId),
     )
     const charged = new Set(
-      ctx.db
-        .rows('ledger')
-        .filter((entry) => entry.kind === 'charge' && entry.sessionId === session.id)
-        .map((entry) => entry.playerId),
+      effectiveEntries(groupLedger(ctx, group.id)).flatMap((entry) =>
+        entry.kind === 'charge' && entry.sessionId === session.id ? [entry.playerId] : [],
+      ),
     )
     for (const attendance of ctx.db.rows('attendances')) {
       const present =
@@ -759,6 +1686,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         amount: group.dropInFee,
         reason: 'dropIn',
         sessionId: session.id,
+        attachments: [],
       })
     }
   },
@@ -767,14 +1695,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const actor = allow(ctx, input.groupId, 'ledger.edit')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
     if (group.monthlyFee <= 0) return
+    /* A fee that was reversed can be charged again; one that stands, never twice. */
     const charged = new Set(
-      ctx.db
-        .rows('ledger')
-        .filter(
-          (entry) =>
-            entry.groupId === group.id && entry.kind === 'charge' && entry.period === input.period,
-        )
-        .map((entry) => entry.playerId),
+      effectiveEntries(groupLedger(ctx, group.id)).flatMap((entry) =>
+        entry.kind === 'charge' && entry.reason === 'monthly' && entry.period === input.period
+          ? [entry.playerId]
+          : [],
+      ),
     )
     for (const membership of ctx.db.rows('memberships')) {
       const owes = membership.groupId === group.id && membership.billing === 'monthly'
@@ -789,6 +1716,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         amount: group.monthlyFee,
         reason: 'monthly',
         period: input.period,
+        attachments: [],
       })
     }
   },
@@ -797,36 +1725,35 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const actor = allow(ctx, session.groupId, 'ledger.edit')
     if (session.courtCost <= 0) return
-    const already = ctx.db
-      .rows('ledger')
-      .some(
-        (entry) =>
-          entry.kind === 'charge' &&
-          entry.reason === 'courtSplit' &&
-          entry.sessionId === session.id,
-      )
+    const already = effectiveEntries(groupLedger(ctx, session.groupId)).some(
+      (entry) =>
+        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+    )
     if (already) refuse('conflict', 'The court was already split for this session')
     const present = ctx.db
       .rows('attendances')
       .filter((row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false)
       .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
     if (present.length === 0) refuse('conflict', 'Nobody was present to split the court')
-    /* Shares differ by at most one centavo and always add up to the court cost. */
-    const shares = splitEvenly(session.courtCost, present.length)
-    present.forEach((attendance, index) => {
-      const share = shares[index]
-      if (share === undefined || share <= 0) return
-      ctx.db.put('ledger', {
-        id: LedgerEntryId.parse(ctx.newId()),
-        groupId: session.groupId,
-        playerId: attendance.playerId,
-        at: ctx.now,
-        recordedBy: actor,
-        kind: 'charge',
-        amount: share,
-        reason: 'courtSplit',
-        sessionId: session.id,
-      })
+    const resolved = resolveSplit(session.courtCost, {
+      method: 'equal',
+      among: present.map((row) => row.playerId),
+    })
+    if ('problem' in resolved) refuse('conflict', 'The court cannot be split')
+    ctx.db.put('ledger', {
+      id: input.entryId,
+      groupId: session.groupId,
+      at: ctx.now,
+      recordedBy: actor,
+      kind: 'expense',
+      category: 'court',
+      amount: session.courtCost,
+      paidBy: 'pot',
+      date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
+      method: 'equal',
+      shares: resolved.shares,
+      sessionId: session.id,
+      attachments: [],
     })
   },
 
@@ -838,12 +1765,13 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (standingOf(ctx, session.groupId, voter) === 'outsider') {
       refuse('forbidden', 'Only the group votes')
     }
+    const others = poll.votes.filter((vote) => vote.voterId !== voter)
     ctx.db.put('polls', {
       ...poll,
-      votes: [
-        ...poll.votes.filter((vote) => vote.voterId !== voter),
-        { voterId: voter, choiceId: input.choiceId },
-      ],
+      votes:
+        input.choiceId === null
+          ? others
+          : [...others, { voterId: voter, choiceId: input.choiceId }],
     })
   },
 
@@ -856,12 +1784,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (standingOf(ctx, input.groupId, input.playerId) === 'outsider') {
       refuse('notFound', 'Player is not in this group')
     }
-    ctx.db.put('peerRatings', {
-      groupId: input.groupId,
-      raterId: rater,
-      playerId: input.playerId,
-      value: input.value,
-    })
+    const key = { groupId: input.groupId, raterId: rater, playerId: input.playerId }
+    if (input.value === null) ctx.db.remove('peerRatings', peerRatingKey(key))
+    else ctx.db.put('peerRatings', { ...key, value: input.value })
   },
 
   vouchFor(ctx, input) {
@@ -900,14 +1825,66 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   openCall(ctx, input) {
     allow(ctx, input.groupId, 'call.manage')
-    const { callId, pays, ...call } = input
-    ctx.db.put('openCalls', {
-      ...call,
-      ...(pays === undefined ? {} : { pays }),
-      id: callId,
-      status: 'open',
-      applications: [],
-    })
+    if (ctx.db.get('openCalls', input.callId)) refuse('conflict', 'This call id is taken')
+    const base = {
+      id: input.callId,
+      groupId: input.groupId,
+      policy: input.policy,
+      status: 'open' as const,
+      openedAt: ctx.now,
+      spots: input.spots,
+      ...(input.note === undefined ? {} : { note: input.note }),
+    }
+    switch (input.kind) {
+      case 'session': {
+        const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+        if (session.groupId !== input.groupId) refuse('invalid', 'Not a session of this group')
+        if (session.status !== 'scheduled') refuse('conflict', 'This session is not ahead')
+        ctx.db.put('openCalls', {
+          ...base,
+          kind: 'session',
+          sessionId: input.sessionId,
+          role: input.role,
+          ...(input.pays === undefined ? {} : { pays: input.pays }),
+          applications: [],
+        })
+        return
+      }
+      case 'competitionTeam': {
+        const competition = groupCompetition(ctx, input.competitionId, input.groupId)
+        if (!competition.teams.some((team) => team.id === input.teamId)) {
+          refuse('invalid', 'Not a team of this championship')
+        }
+        ctx.db.put('openCalls', {
+          ...base,
+          kind: 'competitionTeam',
+          competitionId: input.competitionId,
+          teamId: input.teamId,
+          role: input.role,
+          applications: [],
+        })
+        return
+      }
+      case 'competitionEntry': {
+        const competition = groupCompetition(ctx, input.competitionId, input.groupId)
+        if (!mayAddTeams(competition, joinState(ctx, competition))) {
+          refuse('conflict', 'No team can join this competition now')
+        }
+        ctx.db.put('openCalls', {
+          ...base,
+          kind: 'competitionEntry',
+          competitionId: input.competitionId,
+          applications: [],
+        })
+        return
+      }
+    }
+  },
+
+  closeCall(ctx, input) {
+    const call = found(ctx.db.get('openCalls', input.callId), 'Call')
+    allow(ctx, call.groupId, 'call.manage')
+    ctx.db.put('openCalls', { ...call, status: 'closed' })
   },
 
   applyToCall(ctx, input) {
@@ -915,6 +1892,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const call = found(ctx.db.get('openCalls', input.callId), 'Call')
     if (call.status !== 'open') refuse('conflict', 'This call is closed')
     if (call.applications.some((application) => application.playerId === applicant)) return
+    if (!callDecision(ctx, call, applicant).allowed) {
+      refuse('forbidden', 'The call entry policy is not met')
+    }
+    if (call.kind === 'competitionEntry') {
+      if (input.teamName === undefined) refuse('invalid', 'A team needs a name')
+      ctx.db.put('openCalls', {
+        ...call,
+        applications: [
+          ...call.applications,
+          { playerId: applicant, teamName: input.teamName, status: 'pending', at: ctx.now },
+        ],
+      })
+      return
+    }
+    if (input.teamName !== undefined) refuse('invalid', 'This call is for players')
     ctx.db.put('openCalls', {
       ...call,
       applications: [...call.applications, { playerId: applicant, status: 'pending', at: ctx.now }],
@@ -923,72 +1915,793 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   decideApplication(ctx, input) {
     const call = found(ctx.db.get('openCalls', input.callId), 'Call')
-    allow(ctx, call.groupId, 'call.manage')
-    const applications = call.applications.map((application) =>
-      application.playerId === input.playerId
-        ? { ...application, status: input.decision }
-        : application,
+    const actor = allow(ctx, call.groupId, 'call.manage')
+    const application = found(
+      call.applications.find((row) => row.playerId === input.playerId),
+      'Application',
     )
-    const accepted = applications.filter((application) => application.status === 'accepted').length
+    if (application.status === input.decision) return
+    if (application.status !== 'pending') refuse('conflict', 'This application was answered')
+    if (input.decision === 'accepted') {
+      if (spotsLeft(call) === 0) refuse('conflict', 'This call is full')
+      /* Accepting is the admin's override: no policy check and no override logged. */
+      if (call.kind === 'competitionEntry') {
+        const team = call.applications.find((row) => row.playerId === input.playerId)
+        if (team) admitTeam(ctx, call, team, input, actor)
+      } else {
+        admitPlayer(ctx, call, input.playerId, input, actor)
+      }
+    }
+    ctx.db.put('openCalls', answered(call, input.playerId, input.decision))
+  },
+
+  inviteToCall(ctx, input) {
+    const call = found(ctx.db.get('openCalls', input.callId), 'Call')
+    const actor = allow(ctx, call.groupId, 'call.manage')
+    if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
+    if (call.status !== 'open') refuse('conflict', 'This call is closed')
+    const player = found(ctx.db.get('players', input.playerId), 'Player')
+    if (player.ageBand === 'teen') refuse('forbidden', 'Minors are never matched across groups')
+    /* Being found is opt-in: only someone who said they are free can be asked. */
+    const posted = ctx.db
+      .rows('availabilities')
+      .some((row) => row.playerId === player.id && availabilityOpen(row, ctx.now))
+    if (!posted) refuse('forbidden', 'Only players who said they are free can be invited')
+    if (call.applications.some((row) => row.playerId === player.id)) return
     ctx.db.put('openCalls', {
       ...call,
-      applications,
-      status: accepted >= call.spots ? 'filled' : call.status,
+      applications: [
+        ...call.applications,
+        { playerId: player.id, status: 'invited', at: ctx.now, invitedBy: actor },
+      ],
     })
-    if (input.decision !== 'accepted') return
-    /* Accepting is the admin's override: the applicant is confirmed in that one session. */
-    const existing = ctx.db
-      .rows('attendances')
-      .find((row) => row.sessionId === call.sessionId && row.playerId === input.playerId)
-    ctx.db.put('attendances', {
-      id: existing?.id ?? input.attendanceId,
-      sessionId: call.sessionId,
-      playerId: input.playerId,
-      answer: 'in',
-      answeredAt: existing?.answer === 'in' ? existing.answeredAt : ctx.now,
-      present: existing?.present ?? null,
+  },
+
+  answerInvitation(ctx, input) {
+    const actor = signedIn(ctx)
+    const call = found(ctx.db.get('openCalls', input.callId), 'Call')
+    if (!isPlayerCall(call)) refuse('invalid', 'A call for teams takes no invitations')
+    const application = call.applications.find((row) => row.playerId === actor)
+    if (application?.status !== 'invited') refuse('conflict', 'No invitation to answer')
+    if (input.accept) {
+      if (call.status !== 'open' || spotsLeft(call) === 0) refuse('conflict', 'This call is full')
+      admitPlayer(ctx, call, actor, input, application.invitedBy ?? actor)
+    }
+    ctx.db.put('openCalls', answered(call, actor, input.accept ? 'accepted' : 'declined'))
+  },
+
+  postAvailability(ctx, input) {
+    const actor = signedIn(ctx)
+    const player = found(ctx.db.get('players', actor), 'Player')
+    if (player.ageBand === 'teen') refuse('forbidden', 'Minors are never shown to the network')
+    if (ctx.db.get('availabilities', input.availabilityId)) {
+      refuse('conflict', 'This post id is taken')
+    }
+    /* One post per person: a new one replaces the last. */
+    for (const row of ctx.db.rows('availabilities')) {
+      if (row.playerId === actor && row.status === 'open') {
+        ctx.db.put('availabilities', { ...row, status: 'withdrawn' })
+      }
+    }
+    ctx.db.put('availabilities', {
+      id: input.availabilityId,
+      playerId: actor,
+      role: input.role,
+      weekdays: [...new Set(input.weekdays)].sort((a, b) => a - b),
+      periods: DayPeriod.options.filter((period) => input.periods.includes(period)),
+      area: input.area,
+      ...(input.note === undefined ? {} : { note: input.note }),
+      postedAt: ctx.now,
+      until: Instant.parse(
+        new Date(Date.parse(ctx.now) + availabilityDays * 24 * 60 * 60_000).toISOString(),
+      ),
+      status: 'open',
     })
+  },
+
+  withdrawAvailability(ctx, input) {
+    const actor = signedIn(ctx)
+    const row = found(ctx.db.get('availabilities', input.availabilityId), 'Post')
+    if (row.playerId !== actor) refuse('forbidden', 'Not your post')
+    ctx.db.put('availabilities', { ...row, status: 'withdrawn' })
   },
 
   createCompetition(ctx, input) {
     if (input.groupId === undefined) signedIn(ctx)
     else allow(ctx, input.groupId, 'competition.manage')
-    const teams = input.teams.map((team) => ({
-      id: team.teamId,
-      name: team.name,
-      kit: team.kit,
-      playerIds: [],
-    }))
+    if (ctx.db.get('competitions', input.competitionId)) {
+      refuse('conflict', 'This competition id is taken')
+    }
+    const size = input.playersPerTeam ?? formatTeamSize[input.format]
     ctx.db.put('competitions', {
       id: input.competitionId,
       name: input.name,
       ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
+      ...(input.venueId === undefined ? {} : { venueId: input.venueId }),
+      ...(input.preset === undefined ? {} : { preset: input.preset }),
       format: input.format,
-      template: input.template,
       status: 'running',
-      points: { win: 3, draw: 1, loss: 0 },
-      teams,
-    })
-    if (input.template === 'cup') {
-      advanceCup(ctx, input.competitionId)
-      return
-    }
-    generateRoundRobin(teams.map((team) => team.id)).forEach((pairings, roundIndex) => {
-      for (const pairing of pairings) {
-        ctx.db.put('matches', {
-          id: MatchId.parse(ctx.newId()),
-          context: {
-            kind: 'competition',
-            competitionId: input.competitionId,
-            round: roundIndex + 1,
-          },
-          homeTeamId: pairing.home,
-          awayTeamId: pairing.away,
-          status: 'scheduled',
-        })
-      }
+      stages: input.stages,
+      teams: input.teams.map((team, order) => ({
+        id: team.teamId,
+        name: team.name,
+        kit: team.kit,
+        ...(team.colour === undefined ? {} : { colour: team.colour }),
+        lineup: emptyLineup(size),
+        order: Math.min(order, 99),
+        cardOrder: [],
+      })),
+      playersPerTeam: size,
+      ...defaultSettings,
+      matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
+      restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
+      timeZone: input.timeZone ?? defaultSettings.timeZone,
+      discipline: input.discipline ?? defaultSettings.discipline,
     })
   },
+
+  changeCompetitionTeams(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+    const matches = competitionMatches(ctx, competition.id)
+    const teams = [...competition.teams]
+    const joining: PlayerId[] = []
+    for (const change of input.changes) {
+      const index = teams.findIndex((team) => team.id === change.teamId)
+      if (!sameBoardTeam(teams[index] ?? null, change.before)) {
+        refuse('conflict', 'Someone changed this team')
+      }
+      if (change.after === null) {
+        if (
+          !mayRemoveTeam(
+            competition,
+            matches,
+            change.teamId,
+            (match) => played(ctx, match),
+            joinState(ctx, competition),
+          )
+        ) {
+          refuse('conflict', 'This team has games: it withdraws instead')
+        }
+        teams.splice(index, 1)
+        continue
+      }
+      if (change.after.lineup.slots.length !== competition.playersPerTeam) {
+        refuse('invalid', 'A team plays with the size of the competition')
+      }
+      const before = new Set(change.before ? squadOf(change.before.lineup) : [])
+      joining.push(...squadOf(change.after.lineup).filter((id) => !before.has(id)))
+      if (index >= 0) teams[index] = change.after
+      else if (mayAddTeams(competition, joinState(ctx, competition))) teams.push(change.after)
+      else refuse('conflict', 'No team can join this competition now')
+    }
+    const problem = competitionTeamsProblem(teams, {
+      competition,
+      before: competition.teams,
+      rulings: ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id),
+      now: ctx.now,
+    })
+    if (problem === 'closed') refuse('conflict', 'Registration is closed')
+    if (problem !== undefined) refuse('invalid', problem)
+    if (competition.groupId !== undefined) {
+      const members = new Set(
+        ctx.db
+          .rows('memberships')
+          .filter((row) => row.groupId === competition.groupId)
+          .map((row) => row.playerId),
+      )
+      if (joining.some((id) => !members.has(id))) refuse('invalid', 'Not a player of this group')
+    }
+    ctx.db.put('competitions', { ...competition, teams })
+  },
+
+  scheduleCompetitionMatch(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (!manualStages(competition).some((stage) => stage.id === input.stageId)) {
+      refuse('conflict', 'This stage takes no games by hand')
+    }
+    if (ctx.db.get('matches', input.matchId)) refuse('conflict', 'This match id is taken')
+    planFits(ctx, competition, input.plan)
+    ctx.db.put('matches', {
+      id: input.matchId,
+      context: {
+        kind: 'competition',
+        competitionId: competition.id,
+        stageId: input.stageId,
+        round: input.plan.round,
+      },
+      homeTeamId: input.plan.homeTeamId,
+      awayTeamId: input.plan.awayTeamId,
+      status: 'scheduled',
+    })
+    applyPlan(ctx, found(ctx.db.get('matches', input.matchId), 'Match'), input.plan)
+  },
+
+  planMatches(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    /* Everything is checked before anything is written: all or nothing. */
+    const games = input.changes.map(({ matchId, before, after }) => {
+      const match = found(ctx.db.get('matches', matchId), 'Match')
+      if (match.context.kind !== 'competition' || match.context.competitionId !== competition.id) {
+        refuse('invalid', 'Not a game of this competition')
+      }
+      if (!samePlan(planOf(match), before)) refuse('conflict', 'Someone changed this game')
+      const edits = matchEdits(competition, match, played(ctx, match))
+      const repaired =
+        before.homeTeamId !== after.homeTeamId ||
+        before.awayTeamId !== after.awayTeamId ||
+        before.round !== after.round
+      if (repaired && !edits.has('pairing')) refuse('conflict', 'Who plays this game is decided')
+      const moved =
+        before.scheduledAt !== after.scheduledAt ||
+        before.courtId !== after.courtId ||
+        before.postponed !== after.postponed ||
+        before.refereeId !== after.refereeId
+      if (moved && !edits.has('schedule')) refuse('conflict', 'This game was played')
+      planFits(ctx, competition, after)
+      return { match, after }
+    })
+    for (const { match, after } of games) applyPlan(ctx, match, after)
+  },
+
+  recordWalkover(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    if (match.context.kind !== 'competition') refuse('invalid', 'A W.O. is a competition result')
+    const competition = found(
+      ctx.db.get('competitions', match.context.competitionId),
+      'Competition',
+    )
+    if (!matchEdits(competition, match, played(ctx, match)).has('walkover')) {
+      refuse('conflict', 'This game was played')
+    }
+    ctx.db.put('matchEvents', { ...base, type: 'walkover', absent: input.absent })
+  },
+
+  abandonMatch(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    if (match.context.kind !== 'competition')
+      refuse('invalid', 'Only a competition game is abandoned')
+    const { context } = match
+    const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
+    if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+    const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+    const before = abandonmentOf(events)
+    if (match.status === 'scheduled' && before !== 'resume') {
+      refuse('conflict', 'A game is abandoned once it started')
+    }
+    if (before === 'replay') {
+      /* Once the new game is played, the old one cannot count again. */
+      const replayed = competitionMatches(ctx, competition.id).some(
+        (other) =>
+          other.id !== match.id &&
+          other.context.kind === 'competition' &&
+          other.context.fixture !== undefined &&
+          other.context.fixture === context.fixture &&
+          played(ctx, other),
+      )
+      if (replayed) refuse('conflict', 'The game was already played again')
+    }
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'abandoned',
+      decision: input.decision,
+      ...(input.minute === undefined ? {} : { minute: input.minute }),
+    })
+    if (input.decision === 'resume') {
+      /* Back on the schedule, keeping its log: the score continues from where it stopped. */
+      const next: Match = { ...match, status: 'scheduled' }
+      delete next.startedAt
+      delete next.endedAt
+      delete next.scheduledAt
+      ctx.db.put('matches', next)
+    } else if (match.status !== 'finished') {
+      ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
+    }
+  },
+
+  issueRuling(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (ctx.db.get('rulings', input.rulingId)) refuse('conflict', 'This ruling id is taken')
+    const { body } = input
+    const teams = new Set(competition.teams.map((team) => team.id))
+    const standing = standingRulings(
+      ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id),
+    )
+    switch (body.kind) {
+      case 'withdrawal':
+        if (!teams.has(body.teamId)) refuse('invalid', 'Not a team of this competition')
+        if (withdrawalsOf(standing).has(body.teamId)) refuse('conflict', 'This team already left')
+        break
+      case 'points':
+        if (!teams.has(body.teamId)) refuse('invalid', 'Not a team of this competition')
+        if (!competition.stages.some((stage) => stage.id === body.stageId && isTableStage(stage))) {
+          refuse('invalid', 'Points are taken in a table')
+        }
+        break
+      case 'suspension':
+      case 'lateEntry':
+        if (!teams.has(body.teamId)) refuse('invalid', 'Not a team of this competition')
+        break
+      case 'lots':
+        if (body.order.some((id) => !teams.has(id)))
+          refuse('invalid', 'Not a team of this competition')
+        if (new Set(body.order).size !== body.order.length)
+          refuse('invalid', 'A team is drawn once')
+        if (!competition.stages.some((stage) => stage.id === body.stageId && isTableStage(stage))) {
+          refuse('invalid', 'Lots order a table')
+        }
+        break
+      case 'void':
+        if (!standing.some((row) => row.id === body.targetId)) {
+          refuse('conflict', 'There is no such ruling standing')
+        }
+        break
+    }
+    ctx.db.put('rulings', {
+      id: input.rulingId,
+      competitionId: competition.id,
+      at: ctx.now,
+      by: signedIn(ctx),
+      reason: input.reason,
+      body,
+    })
+  },
+
+  changeStages(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (JSON.stringify(competition.stages) !== JSON.stringify(input.before)) {
+      refuse('conflict', 'Someone changed the format')
+    }
+    /* A stage with played games stays: they are facts. */
+    const kept = new Set(input.after.map((stage) => stage.id))
+    const orphaned = competitionMatches(ctx, competition.id).some(
+      (match) =>
+        match.context.kind === 'competition' &&
+        !kept.has(match.context.stageId) &&
+        played(ctx, match),
+    )
+    if (orphaned) refuse('conflict', 'A stage that has played games cannot be removed')
+    /* Nor may a played game stop counting, as a knockout game does when its legs change. */
+    const own = competitionMatches(ctx, competition.id)
+    const ids = new Set(own.map((match) => match.id))
+    const events = new Map<MatchId, MatchEvent[]>()
+    for (const event of ctx.db.rows('matchEvents')) {
+      if (ids.has(event.matchId))
+        events.set(event.matchId, [...(events.get(event.matchId) ?? []), event])
+    }
+    const rulings = ctx.db.rows('rulings').filter((row) => row.competitionId === competition.id)
+    const next = { ...competition, stages: input.after }
+    const before = new Set(
+      uncountedGames(competition, own, events, championshipOf(competition, own, events, rulings)),
+    )
+    const after = uncountedGames(next, own, events, championshipOf(next, own, events, rulings))
+    if (after.some((id) => !before.has(id))) refuse('conflict', 'A played game would stop counting')
+    ctx.db.put('competitions', { ...competition, stages: input.after })
+    /* Games of stages that are gone wait aside, so the old format can come back. */
+    for (const match of competitionMatches(ctx, competition.id)) {
+      if (match.context.kind !== 'competition' || kept.has(match.context.stageId)) continue
+      if (match.status === 'discarded') continue
+      ctx.db.put('matches', {
+        ...match,
+        status: 'discarded',
+        context: { ...match.context, shelved: true },
+      })
+    }
+  },
+
+  changeCompetitionSettings(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (!sameSettings(settingsOf(competition), input.before)) {
+      refuse('conflict', 'Someone changed these settings')
+    }
+    const { after } = input
+    const teams = new Set(competition.teams.map((team) => team.id))
+    const named = [
+      ...after.referees.flatMap((row) => (row.teamId === null ? [] : [row.teamId])),
+      ...after.availability.absences.map((row) => row.teamId),
+      ...after.availability.hours.map((row) => row.teamId),
+    ]
+    if (named.some((id) => !teams.has(id))) refuse('invalid', 'Not a team of this competition')
+    const venue =
+      competition.venueId === undefined ? undefined : ctx.db.get('venues', competition.venueId)
+    for (const blackout of after.availability.blackouts) {
+      if (
+        blackout.courtId !== null &&
+        !venue?.courts.some((court) => court.id === blackout.courtId)
+      ) {
+        refuse('invalid', 'Not a court of this venue')
+      }
+    }
+    if (new Set(after.referees.map((row) => row.id)).size !== after.referees.length) {
+      refuse('invalid', 'A referee appears once')
+    }
+    /* A referee taken off keeps no games: their games lose the referee. */
+    const kept = new Set(after.referees.map((row) => row.id))
+    for (const match of competitionMatches(ctx, competition.id)) {
+      if (match.context.kind !== 'competition') continue
+      const { refereeId } = match.context
+      if (refereeId === undefined || kept.has(refereeId) || played(ctx, match)) continue
+      const context = { ...match.context }
+      delete context.refereeId
+      ctx.db.put('matches', { ...match, context })
+    }
+    ctx.db.put('competitions', { ...competition, ...after })
+  },
+
+  markNoticesSeen(ctx, input) {
+    const actor = signedIn(ctx)
+    found(ctx.db.get('competitions', input.competitionId), 'Competition')
+    ctx.db.put('noticesSeen', {
+      id: noticesSeenKey(input.competitionId, actor),
+      competitionId: input.competitionId,
+      playerId: actor,
+      seenAt: ctx.now,
+    })
+  },
+
+  createSeries(ctx, input) {
+    if (ctx.db.get('series', input.seriesId)) refuse('conflict', 'This series id is taken')
+    const competitions = input.divisions.map((id) => managedCompetition(ctx, id))
+    const groups = new Set(competitions.map((row) => row.groupId))
+    if (groups.size !== 1) refuse('invalid', 'The divisions of a series belong to one group')
+    if (competitions.some((row) => row.series !== undefined)) {
+      refuse('conflict', 'A competition is already in a series')
+    }
+    const [first] = competitions
+    ctx.db.put('series', {
+      id: input.seriesId,
+      name: input.name,
+      movement: input.movement,
+      ...(first?.groupId === undefined ? {} : { groupId: first.groupId }),
+    })
+    competitions.forEach((competition, index) => {
+      ctx.db.put('competitions', {
+        ...competition,
+        series: { seriesId: input.seriesId, season: 1, division: index + 1 },
+      })
+    })
+  },
+
+  startSeason(ctx, input) {
+    const series = found(ctx.db.get('series', input.seriesId), 'Series')
+    const last = ctx.db
+      .rows('competitions')
+      .filter((row) => row.series?.seriesId === series.id && row.series.season === input.season - 1)
+    if (last.length === 0) refuse('conflict', 'The season before this one does not exist')
+    if (
+      ctx.db
+        .rows('competitions')
+        .some((row) => row.series?.seriesId === series.id && row.series.season === input.season)
+    ) {
+      refuse('conflict', 'This season has started')
+    }
+    for (const competition of last) managedCompetition(ctx, competition.id)
+    const plan = nextSeason(
+      series,
+      last.map((competition) => ({
+        competition,
+        view: championshipData(ctx, competition).view,
+      })),
+    )
+    if (!plan) refuse('conflict', 'Every division must finish first')
+    if (input.divisions.length !== plan.length) refuse('invalid', 'One competition per division')
+    const everyone = new Map<TeamId, CompetitionTeam>(
+      last.flatMap((competition) => competition.teams.map((team) => [team.id, team] as const)),
+    )
+    plan.forEach((division, index) => {
+      const target = input.divisions[index]
+      const source = last.find((row) => row.id === division.from)
+      if (!target || !source) return
+      if (ctx.db.get('competitions', target.competitionId)) {
+        refuse('conflict', 'This competition id is taken')
+      }
+      const next: Competition = {
+        ...source,
+        id: target.competitionId,
+        name: target.name,
+        status: 'running',
+        teams: division.teamIds.flatMap((teamId, order) => {
+          const team = everyone.get(teamId)
+          return team ? [{ ...team, order: Math.min(order, 99) }] : []
+        }),
+        series: { seriesId: series.id, season: input.season, division: division.division },
+      }
+      ctx.db.put('competitions', next)
+      settleCompetition(ctx, next.id)
+    })
+  },
+}
+
+/** Whether a game has happened: finished, live, or decided by W.O. */
+function played(ctx: Context, match: Match): boolean {
+  return isPlayed(
+    match,
+    ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id),
+  )
+}
+
+/** Write a game's plan onto it: only the plan changes, never what happened in it. */
+function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
+  if (match.context.kind !== 'competition') return
+  const context = { ...match.context, round: plan.round }
+  if (plan.courtId === null) delete context.courtId
+  else context.courtId = plan.courtId
+  if (plan.postponed === null) delete context.postponed
+  else context.postponed = plan.postponed
+  if (plan.refereeId === null) delete context.refereeId
+  else context.refereeId = plan.refereeId
+  const next: Match = {
+    ...match,
+    homeTeamId: plan.homeTeamId,
+    awayTeamId: plan.awayTeamId,
+    context,
+  }
+  if (plan.scheduledAt === null) delete next.scheduledAt
+  else next.scheduledAt = plan.scheduledAt
+  ctx.db.put('matches', next)
+}
+
+/** A competition this person organizes. */
+function managedCompetition(ctx: Context, competitionId: CompetitionId): Competition {
+  const competition = found(ctx.db.get('competitions', competitionId), 'Competition')
+  if (competition.groupId === undefined) refuse('forbidden', 'This competition has no organizer')
+  allow(ctx, competition.groupId, 'competition.manage')
+  return competition
+}
+
+function competitionMatches(ctx: Context, competitionId: CompetitionId): Match[] {
+  return ctx.db
+    .rows('matches')
+    .filter(
+      (match) =>
+        match.context.kind === 'competition' && match.context.competitionId === competitionId,
+    )
+}
+
+/** Refuse a plan whose teams or court are not the competition's. */
+function planFits(ctx: Context, competition: Competition, plan: MatchPlan): void {
+  const ids = new Set(competition.teams.map((team) => team.id))
+  if (!ids.has(plan.homeTeamId) || !ids.has(plan.awayTeamId)) {
+    refuse('invalid', 'Not a team of this competition')
+  }
+  if (plan.refereeId !== null && !competition.referees.some((row) => row.id === plan.refereeId)) {
+    refuse('invalid', 'Not a referee of this competition')
+  }
+  if (plan.courtId === null) return
+  const venue =
+    competition.venueId === undefined ? undefined : ctx.db.get('venues', competition.venueId)
+  if (!venue?.courts.some((court) => court.id === plan.courtId)) {
+    refuse('invalid', 'Not a court of this venue')
+  }
+}
+
+/** Both teams as they are when the game starts: what it will always say about who played. */
+function sidesOf(competition: Competition, match: Match) {
+  function side(teamId: TeamId) {
+    return sideOf(
+      found(
+        competition.teams.find((row) => row.id === teamId),
+        'Team',
+      ),
+    )
+  }
+  return { home: side(match.homeTeamId), away: side(match.awayTeamId) }
+}
+
+/* ---------------------------------- History --------------------------------- */
+
+type Before = {
+  competitions: Map<CompetitionId, Competition>
+  matches: Map<MatchId, Match>
+}
+
+function teamsOfMatch(ctx: Context, matchId: MatchId): TeamId[] {
+  const match = ctx.db.get('matches', matchId)
+  return match ? [match.homeTeamId, match.awayTeamId] : []
+}
+
+function planParts(before: MatchPlan, after: MatchPlan): PlanPart[] {
+  const parts: PlanPart[] = []
+  if (before.scheduledAt !== after.scheduledAt) parts.push('time')
+  if (before.courtId !== after.courtId) parts.push('court')
+  if (before.homeTeamId !== after.homeTeamId || before.awayTeamId !== after.awayTeamId) {
+    parts.push('pairing')
+  }
+  if (before.round !== after.round) parts.push('round')
+  if (before.postponed !== after.postponed) parts.push('postponed')
+  if (before.refereeId !== after.refereeId) parts.push('referee')
+  return parts
+}
+
+function settingsParts(before: CompetitionSettings, after: CompetitionSettings): SettingsPart[] {
+  const parts: SettingsPart[] = []
+  function differs(key: keyof CompetitionSettings): boolean {
+    return JSON.stringify(before[key]) !== JSON.stringify(after[key])
+  }
+  if (differs('matchMinutes') || differs('restMinutes')) parts.push('timing')
+  if (differs('timeZone')) parts.push('timeZone')
+  if (differs('discipline')) parts.push('discipline')
+  if (differs('registration')) parts.push('registration')
+  if (differs('availability')) parts.push('availability')
+  if (differs('referees')) parts.push('referees')
+  return parts
+}
+
+function stageDiff(before: readonly Stage[], after: readonly Stage[]) {
+  const was = new Map(before.map((stage) => [stage.id, JSON.stringify(stage)]))
+  const now = new Map(after.map((stage) => [stage.id, JSON.stringify(stage)]))
+  return {
+    added: after.filter((stage) => !was.has(stage.id)).map((stage) => stage.id),
+    removed: before.filter((stage) => !now.has(stage.id)).map((stage) => stage.id),
+    edited: after
+      .filter((stage) => was.has(stage.id) && was.get(stage.id) !== now.get(stage.id))
+      .map((stage) => stage.id),
+  }
+}
+
+function teamDiff(before: readonly CompetitionTeam[], after: readonly CompetitionTeam[]) {
+  const was = new Map(before.map((team) => [team.id, team]))
+  const now = new Set(after.map((team) => team.id))
+  return {
+    added: after.filter((team) => !was.has(team.id)).map((team) => team.id),
+    removed: before.filter((team) => !now.has(team.id)).map((team) => team.id),
+    edited: after
+      .filter((team) => {
+        const old = was.get(team.id)
+        return old !== undefined && !sameBoardTeam(old, team)
+      })
+      .map((team) => team.id),
+  }
+}
+
+type Written = { competitionId: CompetitionId; body: LogBody; teams: TeamId[] }
+
+/** The commands that leave a line in a championship's history. */
+const historied = [
+  'createCompetition',
+  'changeCompetitionTeams',
+  'scheduleCompetitionMatch',
+  'planMatches',
+  'recordWalkover',
+  'abandonMatch',
+  'finishMatch',
+  'recordDecider',
+  'voidEvent',
+  'discardMatch',
+  'restoreMatch',
+  'issueRuling',
+  'changeStages',
+  'changeCompetitionSettings',
+  'startSeason',
+  /* Through a call, a team or a player joins a championship. */
+  'decideApplication',
+  'answerInvitation',
+] as const satisfies readonly CommandName[]
+type Historied = (typeof historied)[number]
+
+function isHistoried(name: CommandName): name is Historied {
+  return historied.some((entry) => entry === name)
+}
+
+/** The history a command leaves, read from its input and from what it changed. */
+function historyOf(name: Historied, ctx: Context, data: unknown, before: Before): Written[] {
+  function matchEntry(matchId: MatchId, body: LogBody): Written[] {
+    const match = ctx.db.get('matches', matchId)
+    if (match?.context.kind !== 'competition') return []
+    return [{ competitionId: match.context.competitionId, body, teams: teamsOfMatch(ctx, matchId) }]
+  }
+  /** The teams a command added, removed or changed, as one line; none if nothing moved. */
+  function teamsEntry(competitionId: CompetitionId): Written[] {
+    const after = ctx.db.get('competitions', competitionId)
+    const old = before.competitions.get(competitionId)
+    if (!after || !old) return []
+    const diff = teamDiff(old.teams, after.teams)
+    const teams = [...diff.added, ...diff.removed, ...diff.edited]
+    return teams.length === 0 ? [] : [{ competitionId, body: { kind: 'teams', ...diff }, teams }]
+  }
+  const input = commands[name].input.parse(data)
+  switch (name) {
+    case 'createCompetition': {
+      const { competitionId } = commands.createCompetition.input.parse(input)
+      return [{ competitionId, body: { kind: 'created' }, teams: [] }]
+    }
+    case 'changeCompetitionTeams': {
+      const { competitionId } = commands.changeCompetitionTeams.input.parse(input)
+      return teamsEntry(competitionId)
+    }
+    case 'decideApplication':
+    case 'answerInvitation': {
+      /* A session call, or a refusal, changes no championship and leaves no line. */
+      const { callId } = z.object({ callId: OpenCallId }).parse(input)
+      const call = ctx.db.get('openCalls', callId)
+      return call === undefined || call.kind === 'session' ? [] : teamsEntry(call.competitionId)
+    }
+    case 'scheduleCompetitionMatch': {
+      const { matchId } = commands.scheduleCompetitionMatch.input.parse(input)
+      return matchEntry(matchId, { kind: 'gameAdded', matchId })
+    }
+    case 'planMatches': {
+      const { competitionId, changes } = commands.planMatches.input.parse(input)
+      const parts = changes.flatMap((change) => {
+        const touched = planParts(change.before, change.after)
+        return touched.length === 0 ? [] : [{ matchId: change.matchId, parts: touched }]
+      })
+      if (parts.length === 0) return []
+      const teams = changes.flatMap((change) => [
+        change.before.homeTeamId,
+        change.before.awayTeamId,
+        change.after.homeTeamId,
+        change.after.awayTeamId,
+      ])
+      return [
+        { competitionId, body: { kind: 'planned', changes: parts }, teams: [...new Set(teams)] },
+      ]
+    }
+    case 'recordWalkover': {
+      const { matchId, absent } = commands.recordWalkover.input.parse(input)
+      return matchEntry(matchId, { kind: 'walkover', matchId, absent })
+    }
+    case 'abandonMatch': {
+      const { matchId, decision } = commands.abandonMatch.input.parse(input)
+      return matchEntry(matchId, { kind: 'abandoned', matchId, decision })
+    }
+    case 'finishMatch':
+    case 'recordDecider': {
+      const { matchId } = commands.finishMatch.input.pick({ matchId: true }).parse(input)
+      return matchEntry(matchId, { kind: 'result', matchId })
+    }
+    case 'voidEvent': {
+      const { matchId } = commands.voidEvent.input.parse(input)
+      return matchEntry(matchId, { kind: 'voided', matchId })
+    }
+    case 'discardMatch': {
+      const { matchId } = commands.discardMatch.input.parse(input)
+      return matchEntry(matchId, { kind: 'discarded', matchId })
+    }
+    case 'restoreMatch': {
+      const { matchId } = commands.restoreMatch.input.parse(input)
+      return matchEntry(matchId, { kind: 'restored', matchId })
+    }
+    case 'issueRuling': {
+      const { competitionId, rulingId, body } = commands.issueRuling.input.parse(input)
+      const teams = body.kind === 'lots' ? body.order : body.kind === 'void' ? [] : [body.teamId]
+      return [{ competitionId, body: { kind: 'ruling', rulingId, body }, teams }]
+    }
+    case 'changeStages': {
+      const { competitionId, before: old, after } = commands.changeStages.input.parse(input)
+      return [{ competitionId, body: { kind: 'stages', ...stageDiff(old, after) }, teams: [] }]
+    }
+    case 'changeCompetitionSettings': {
+      const parsed = commands.changeCompetitionSettings.input.parse(input)
+      const parts = settingsParts(parsed.before, parsed.after)
+      if (parts.length === 0) return []
+      return [{ competitionId: parsed.competitionId, body: { kind: 'settings', parts }, teams: [] }]
+    }
+    case 'startSeason': {
+      const { seriesId, season, divisions } = commands.startSeason.input.parse(input)
+      return divisions.map(({ competitionId }) => ({
+        competitionId,
+        body: { kind: 'season', seriesId, season },
+        teams: [],
+      }))
+    }
+  }
+}
+
+function writeHistory(name: CommandName, ctx: Context, data: unknown, before: Before): boolean {
+  if (!isHistoried(name)) return false
+  const entries = historyOf(name, ctx, data, before)
+  for (const entry of entries) {
+    ctx.db.put('competitionLog', {
+      id: LogEntryId.parse(ctx.newId()),
+      competitionId: entry.competitionId,
+      at: ctx.now,
+      by: signedIn(ctx),
+      body: entry.body,
+      teams: entry.teams,
+    })
+  }
+  return entries.length > 0
 }
 
 /* --------------------------------- Transport -------------------------------- */
@@ -1022,9 +2735,28 @@ function isCommand(name: string): name is CommandName {
  * Run one validated command. The cast is sound: `name` selected the schema that
  * produced `data`, and it selects the matching handler here.
  */
-function run(name: CommandName, ctx: Context, data: unknown): void {
+/** Run a command, then bring every championship it touched up to date. Returns what else changed. */
+function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
+  const competitions = competitionsTouched(ctx, data)
+  const before: Before = {
+    competitions: new Map(
+      competitions.flatMap((id) => {
+        const row = ctx.db.get('competitions', id)
+        return row ? [[id, row] as const] : []
+      }),
+    ),
+    matches: new Map(),
+  }
   const handler = handlers[name] as (ctx: Context, input: unknown) => void
   handler(ctx, data)
+  const settled = [...new Set([...competitions, ...competitionsTouched(ctx, data)])]
+    .map((id) => settleCompetition(ctx, id))
+    .some(Boolean)
+  const logged = writeHistory(name, ctx, data, before)
+  return [
+    ...(settled ? (['matches', 'competitions'] as const) : []),
+    ...(logged ? (['competitionLog'] as const) : []),
+  ]
 }
 
 export type MockBackend = {
@@ -1032,17 +2764,104 @@ export type MockBackend = {
   list: (resource: string) => ApiResponse
   /** `POST /api/v1/commands/{name}` */
   execute: (name: string, body: unknown, actorId: string | null) => ApiResponse
+  /** `PUT /api/v1/files/{id}` */
+  upload: (
+    file: {
+      id: string
+      groupId: string | null
+      name: string | null
+      contentType: string | null
+      bytes: ArrayBuffer
+    },
+    actorId: string | null,
+  ) => Promise<ApiResponse>
+  /** `GET /api/v1/files/{id}` */
+  download: (id: string) => Promise<StoredFile | undefined>
 }
+
+export type StoredFile = { bytes: ArrayBuffer; contentType: string }
+
+/**
+ * Where uploaded bytes are kept, apart from the rows: IndexedDB in the browser,
+ * memory under Node. Stands in for the file storage adapter (section 8).
+ */
+export type FileStore = {
+  put: (id: string, file: StoredFile) => Promise<void>
+  get: (id: string) => Promise<StoredFile | undefined>
+}
+
+export function memoryFileStore(): FileStore {
+  const files = new Map<string, StoredFile>()
+  return {
+    put(id, file) {
+      files.set(id, file)
+      return Promise.resolve()
+    },
+    get: (id) => Promise.resolve(files.get(id)),
+  }
+}
+
+/**
+ * The mock of the worker's outbox signals: which resources changed, never the
+ * data (docs/architecture.md section 9).
+ */
+export type SignalPublisher = { publish: (changed: readonly ResourceName[]) => void }
 
 export function createMockBackend(options: {
   db: Db
   now: () => Date
   newId: () => string
+  signals?: SignalPublisher
+  files?: FileStore
 }): MockBackend {
   const { db } = options
+  const files = options.files ?? memoryFileStore()
   return {
+    async upload(file, actorId) {
+      db.sync()
+      const actor = actorId === null ? undefined : db.get('players', actorId)?.id
+      if (actor === undefined)
+        return refusal('unauthenticated', 'Uploading needs a signed-in player')
+      const declared = AttachmentUpload.safeParse({
+        groupId: file.groupId,
+        name: file.name,
+        contentType: file.contentType,
+      })
+      const id = AttachmentId.safeParse(file.id)
+      if (!declared.success || !id.success) return refusal('invalid', 'Not a file we accept')
+      const size = file.bytes.byteLength
+      if (size === 0 || size > maxAttachmentBytes) return refusal('invalid', 'The file is too big')
+      const group = db.get('groups', declared.data.groupId)
+      if (!group) return refusal('notFound', 'Group not found')
+      const standing = db
+        .rows('memberships')
+        .find((row) => row.groupId === group.id && row.playerId === actor)?.role
+      if (standing === undefined) return refusal('forbidden', 'Not a member of this group')
+      /* Idempotent on the id, like a command: the same upload twice is one file. */
+      const existing = db.get('attachments', id.data)
+      if (existing) {
+        return existing.uploadedBy === actor
+          ? { status: 204 }
+          : refusal('conflict', 'This file id is taken')
+      }
+      await files.put(id.data, { bytes: file.bytes, contentType: declared.data.contentType })
+      db.put('attachments', {
+        ...declared.data,
+        id: id.data,
+        size,
+        uploadedBy: actor,
+        at: Instant.parse(options.now().toISOString()),
+      })
+      db.commit()
+      options.signals?.publish(['attachments'])
+      return { status: 204 }
+    },
+
+    download: (id) => files.get(id),
+
     list(resource) {
       if (!isResource(resource)) return refusal('notFound', `Unknown resource: ${resource}`)
+      db.sync()
       /* Read scoping by actor is NOT simulated: every row is returned. */
       const rows: Row<ResourceName>[] = db.rows(resource)
       return { status: 200, body: { rows } }
@@ -1056,6 +2875,7 @@ export function createMockBackend(options: {
       if (!input.success) {
         return refusal('invalid', input.error.issues.map((issue) => issue.message).join('; '))
       }
+      db.sync()
       const actor = actorId === null ? undefined : db.get('players', actorId)?.id
       if (actorId !== null && actor === undefined) {
         return refusal('unauthenticated', 'Unknown actor')
@@ -1065,8 +2885,9 @@ export function createMockBackend(options: {
       }
       /* Idempotency: a command id that was already applied is acknowledged, not repeated. */
       if (db.wasProcessed(envelope.data.commandId)) return { status: 204 }
+      let alsoChanged: ResourceName[]
       try {
-        run(
+        alsoChanged = run(
           name,
           {
             db,
@@ -1082,6 +2903,7 @@ export function createMockBackend(options: {
       }
       db.markProcessed(envelope.data.commandId)
       db.commit()
+      options.signals?.publish([...new Set([...commands[name].touches, ...alsoChanged])])
       return { status: 204 }
     },
   }

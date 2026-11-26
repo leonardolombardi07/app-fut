@@ -1,6 +1,23 @@
 /* GENERATED from tokens/tokens.json by `pnpm --filter @repo/design-tokens generate`. Do not edit. */
 
 :root {
+  --token-pitch: #1f7433;
+  --token-pitch-stripe: #1a692c;
+  --token-pitch-line: #8fbd98;
+  --token-on-pitch: #ffffff;
+  --token-position: #14532d;
+  --token-on-position: #ffffff;
+  --token-rating-from: #86e05c;
+  --token-rating-to: #3fcf86;
+  --token-on-rating: #111111;
+  --token-award-edge: #c9972f;
+  --token-award-shine: #f7e59a;
+  --token-on-award: #111111;
+  --token-band-high: #86e05c;
+  --token-band-middle: #ffc247;
+  --token-band-low: #ff8a7a;
+  --token-on-band: #111111;
+  --token-flag-sky: #75aadb;
   --token-stage: #111111;
   --token-stage-raised: #1c1c1c;
   --token-stage-line: #2e2e2e;
@@ -20,6 +37,10 @@
   --token-on-kit-white: #000000;
   --token-kit-black: #1c1c1c;
   --token-on-kit-black: #ffffff;
+  --token-kit-red: #c8101e;
+  --token-on-kit-red: #ffffff;
+  --token-kit-purple: #6b2fb5;
+  --token-on-kit-purple: #ffffff;
 }
 
 :root,
@@ -29,11 +50,15 @@
   --token-text: #111111;
   --token-text-muted: #707072;
   --token-border: #e5e5e5;
+  --token-drop: #e5e5e5;
   --token-action: #111111;
   --token-on-action: #ffffff;
   --token-positive: #0b7a4b;
   --token-warning: #8a5a00;
   --token-danger: #c0281c;
+  --token-medal-gold: #a87a00;
+  --token-medal-silver: #7b8089;
+  --token-medal-bronze: #a0522d;
 }
 
 [data-theme='dark'] {
@@ -42,11 +67,15 @@
   --token-text: #f5f5f5;
   --token-text-muted: #a6a6a8;
   --token-border: #2e2e2e;
+  --token-drop: #2e2e2e;
   --token-action: #ffffff;
   --token-on-action: #111111;
   --token-positive: #5fd38d;
   --token-warning: #f5b84a;
   --token-danger: #ff8a7a;
+  --token-medal-gold: #ffcc33;
+  --token-medal-silver: #c9ced6;
+  --token-medal-bronze: #d08a5a;
 }
 
 [data-theme='court'] {
@@ -55,11 +84,15 @@
   --token-text: #000000;
   --token-text-muted: #000000;
   --token-border: #000000;
+  --token-drop: #d9d9d9;
   --token-action: #000000;
   --token-on-action: #ffffff;
   --token-positive: #00522f;
   --token-warning: #6b4500;
   --token-danger: #8f1409;
+  --token-medal-gold: #8f6a00;
+  --token-medal-silver: #6e737c;
+  --token-medal-bronze: #8b4513;
 }
 
 [data-theme='court-night'] {
@@ -68,9 +101,13 @@
   --token-text: #e6e6e6;
   --token-text-muted: #b8b8b8;
   --token-border: #b8b8b8;
+  --token-drop: #3a3a3a;
   --token-action: #e6e6e6;
   --token-on-action: #000000;
   --token-positive: #5fd38d;
   --token-warning: #f5b84a;
   --token-danger: #ff8a7a;
+  --token-medal-gold: #ffcc33;
+  --token-medal-silver: #c9ced6;
+  --token-medal-bronze: #e0a070;
 }
