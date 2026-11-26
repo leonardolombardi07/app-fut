@@ -622,7 +622,7 @@ function TeamChoice({
     ...(['home', 'away'] as const).map((side) => ({
       value: side,
       label: teams[side].name,
-      badge: <KitBadge kit={teams[side].kit} colour={teams[side].colour} name={teams[side].name} />,
+      badge: <KitBadge kit={teams[side].kit} colours={teams[side].colours} name={teams[side].name} />,
     })),
     ...(withNone
       ? [

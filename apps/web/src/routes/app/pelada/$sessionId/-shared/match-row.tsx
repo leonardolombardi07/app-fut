@@ -1,8 +1,17 @@
-import { outcomeOf, scoreOf, sideStart, type Match, type MatchEvent } from '@repo/domain'
+import {
+  outcomeOf,
+  scoreOf,
+  sideStart,
+  type Match,
+  type MatchEvent,
+  type SessionId,
+} from '@repo/domain'
+import { Link } from '@tanstack/react-router'
 import { Play } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { cn } from '@/lib/cn'
+import { TeamLink, type TeamPages } from './team-link'
 
 type Side = NonNullable<ReturnType<typeof sideStart>>
 
@@ -10,28 +19,70 @@ type Side = NonNullable<ReturnType<typeof sideStart>>
  * A match as a scoreboard card: both sides stacked, each with its own score,
  * the winner marked and the loser dimmed, and the status in a column of its
  * own. A live match has no loser yet, so nothing is dimmed.
+ *
+ * With `open`, the whole card leads to the match and each team's name to its
+ * page: the match link lies under the card, so the two never nest.
  */
 export function MatchRow({
   match,
   number,
   events,
+  open,
+  pages,
 }: {
   match: Match
   number: number
   events: readonly MatchEvent[]
+  /** The card is a link to the match, with this test id. */
+  open?: { sessionId: SessionId; testId: string }
+  pages?: TeamPages | undefined
 }) {
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
   const score = scoreOf(match, events)
   const outcome = match.status === 'finished' ? outcomeOf(score) : undefined
+  const sessionId = match.context.kind === 'session' ? match.context.sessionId : undefined
   return (
-    <span className="flex min-h-20 w-full items-center gap-3 py-3">
-      <span className="flex min-w-0 flex-1 flex-col gap-2">
-        <SideLine side={home} goals={score.home} result={resultOf(outcome, 'home')} />
-        <SideLine side={away} goals={score.away} result={resultOf(outcome, 'away')} />
+    <span
+      className={cn(
+        'relative flex min-h-20 w-full items-center gap-3 py-3',
+        open && '-mx-2 w-auto flex-1 px-2',
+      )}
+    >
+      {open ? (
+        <Link
+          to="/app/pelada/$sessionId/partidas/$matchId"
+          params={{ sessionId: open.sessionId, matchId: match.id }}
+          data-testid={open.testId}
+          className="absolute inset-0 rounded-xl hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+        >
+          <span className="sr-only">
+            <FormattedMessage id="match.title" values={{ number }} />
+          </span>
+        </Link>
+      ) : null}
+      {/* Above the match link for the eye; taps pass through to it, except on a team's name. */}
+      <span
+        className={cn('relative flex min-w-0 flex-1 flex-col gap-2', open && 'pointer-events-none')}
+      >
+        {[home, away].map((side, index) => (
+          <SideLine
+            key={side.id}
+            side={side}
+            goals={index === 0 ? score.home : score.away}
+            result={resultOf(outcome, index === 0 ? 'home' : 'away')}
+            sessionId={sessionId}
+            pages={pages}
+          />
+        ))}
       </span>
-      <span className="flex w-20 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-border pl-3 text-center text-sm">
+      <span
+        className={cn(
+          'relative flex w-20 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-border pl-3 text-center text-sm',
+          open && 'pointer-events-none',
+        )}
+      >
         <Status status={match.status} />
         <span className="text-xs text-text-muted">
           <FormattedMessage id="match.title" values={{ number }} />
@@ -51,7 +102,25 @@ function resultOf(
   return outcome === side ? 'won' : 'lost'
 }
 
-function SideLine({ side, goals, result }: { side: Side; goals: number; result: Result }) {
+function SideLine({
+  side,
+  goals,
+  result,
+  sessionId,
+  pages,
+}: {
+  side: Side
+  goals: number
+  result: Result
+  sessionId: SessionId | undefined
+  pages: TeamPages | undefined
+}) {
+  const team = (
+    <>
+      <KitBadge kit={side.kit} colours={side.colours} name={side.name} size="sm" />
+      <span className="min-w-0 truncate font-semibold">{side.name}</span>
+    </>
+  )
   return (
     <span
       className={cn(
@@ -59,8 +128,20 @@ function SideLine({ side, goals, result }: { side: Side; goals: number; result: 
         result === 'lost' ? 'text-text-muted' : 'text-text',
       )}
     >
-      <KitBadge kit={side.kit} colour={side.colour} name={side.name} size="sm" />
-      <span className="min-w-0 flex-1 truncate font-semibold">{side.name}</span>
+      <span className="flex min-w-0 flex-1">
+        {sessionId === undefined ? (
+          <span className="flex min-w-0 items-center gap-2">{team}</span>
+        ) : (
+          <TeamLink
+            sessionId={sessionId}
+            teamId={side.id}
+            pages={pages}
+            className="pointer-events-auto flex min-h-8 min-w-0 items-center gap-2"
+          >
+            {team}
+          </TeamLink>
+        )}
+      </span>
       <span className="w-6 shrink-0 text-right text-lg font-bold tabular-nums">{goals}</span>
       <span className="flex w-3 shrink-0 justify-center">
         {result === 'won' ? (

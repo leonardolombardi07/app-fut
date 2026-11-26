@@ -27,12 +27,12 @@ export function boardTeam({
   id,
   name,
   kit,
-  colour,
+  colours,
   lineup,
   order,
   cardOrder,
 }: BoardTeam): BoardTeam {
-  return { id, name, kit, ...(colour === undefined ? {} : { colour }), lineup, order, cardOrder }
+  return { id, name, kit, ...(colours === undefined ? {} : { colours }), lineup, order, cardOrder }
 }
 
 /** A session's teams as they are stored now, in board order. */
@@ -68,7 +68,7 @@ export function applyTeamChanges(
       if (after === null) {
         if (exists) void teams.utils.writeDelete(teamId)
       } else if (exists) {
-        /* Upserted whole: a field taken off, such as a colour, must go. */
+        /* Upserted whole: a field taken off, such as its colours, must go. */
         void teams.utils.writeUpsert({ ...after, sessionId })
       } else {
         void teams.utils.writeInsert({ ...after, sessionId })

@@ -16,7 +16,7 @@ export function TeamLists({ teams, squad }: { teams: readonly TeamSheet[]; squad
       {teams.map((team) => (
         <section key={team.id} className="min-w-0 rounded-2xl border border-border p-3">
           <h3 className="flex items-center gap-2 font-semibold">
-            <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+            <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
             <span className="truncate">{team.name}</span>
           </h3>
           <ul className="mt-2 text-sm">

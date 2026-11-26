@@ -132,7 +132,7 @@ export function PlayerMenu({
               icon={
                 <KitBadge
                   kit={team.kit}
-                  colour={team.colour}
+                  colours={team.colours}
                   name={team.name}
                   size="sm"
                   className="size-4"
@@ -235,7 +235,7 @@ export function PlayerPanelActions({
                 act({ kind: 'team', teamId: team.id })
               }}
             >
-              <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+              <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
               <FormattedMessage id="board.move.team" values={{ team: team.name }} />
             </Button>
           ))}

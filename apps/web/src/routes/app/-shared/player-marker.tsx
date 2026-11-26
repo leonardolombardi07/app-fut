@@ -164,7 +164,7 @@ function MatchBadges({ performance }: { performance: Performance }) {
 export function PlayerMarker({
   person,
   kit,
-  colour,
+  colours,
   lens,
   value,
   performance,
@@ -173,8 +173,8 @@ export function PlayerMarker({
   person: SquadPlayer
   /** Absent while they wait for a team. */
   kit: Kit | undefined
-  /** A colour picked for the team, over the kit's. */
-  colour?: string | undefined
+  /** Colours picked for the team, primary first, over the kit's. */
+  colours?: readonly string[] | undefined
   lens: Lens
   value: LensValue
   performance?: Performance | undefined
@@ -184,10 +184,15 @@ export function PlayerMarker({
   return (
     <span className="flex w-full max-w-24 min-w-0 flex-col items-center gap-2.5">
       <span className="relative">
-        <TeamPaint colour={colour}>
+        <TeamPaint colours={colours}>
           <Avatar
             initials={initials(person.name)}
-            className={cn('size-11 border-2', kit && kitClass(kit))}
+            className={cn(
+              'size-11 border-2',
+              kit && kitClass(kit),
+              /* A second colour rings the shirt, as a trim would. */
+              (colours?.length ?? 0) > 1 && 'border-team-2',
+            )}
           />
         </TeamPaint>
         {performance ? <MatchBadges performance={performance} /> : null}

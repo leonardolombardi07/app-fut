@@ -80,7 +80,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
               >
                 <KitBadge
                   kit={row.kit}
-                  colour={row.colour}
+                  colours={row.colours}
                   name={row.name}
                   size="sm"
                   className="size-4 rounded-full"

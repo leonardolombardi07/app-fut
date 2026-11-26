@@ -8,7 +8,8 @@ import {
   type Kit,
   type Lineup,
   type TeamId,
-  type TeamColour,
+  sameColours,
+  type TeamColours,
   type TeamSheet,
 } from '@repo/domain'
 import { type IntlShape } from 'react-intl'
@@ -110,7 +111,7 @@ export function recoloured(
   kit: Kit,
 ): Edit | undefined {
   if (kit === team.kit) return undefined
-  /* A bib is a colour: putting one on takes off a colour picked by hand. */
+  /* A bib is a colour: putting one on takes off colours picked by hand. */
   function dressed(row: BoardTeam, next: Kit): BoardTeam {
     const follows = row.name === intl.formatMessage({ id: `kit.${row.kit}` })
     const dressedRow: BoardTeam = {
@@ -118,7 +119,7 @@ export function recoloured(
       kit: next,
       name: follows ? intl.formatMessage({ id: `kit.${next}` }) : row.name,
     }
-    delete dressedRow.colour
+    delete dressedRow.colours
     return dressedRow
   }
   return {
@@ -129,17 +130,17 @@ export function recoloured(
   }
 }
 
-/** A colour picked for a team, or `undefined` for its bib's own. */
+/** Colours picked for a team, primary first, or `undefined` for its bib's own. */
 export function painted<Team extends TeamSheet>(
   teams: Team[],
   team: Team,
-  colour: TeamColour | undefined,
+  colours: TeamColours | undefined,
 ): Edit<Team> | undefined {
-  if (colour === team.colour) return undefined
+  if (sameColours(colours, team.colours)) return undefined
   function paint(row: Team): Team {
     const next: Team = { ...row }
-    if (colour === undefined) delete next.colour
-    else next.colour = colour
+    if (colours === undefined) delete next.colours
+    else next.colours = colours
     return next
   }
   return {

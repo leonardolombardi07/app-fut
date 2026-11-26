@@ -14,6 +14,7 @@ import { DayTableCard } from '../-shared/day-table'
 import { MatchRow } from '../-shared/match-row'
 import { SessionHub } from '../-shared/session-hub'
 import { TallySheet } from '../-shared/tally-sheet'
+import { useTeamPages } from '../-shared/team-link'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
 import { RecordMatchSheet } from './-index/record-match-sheet'
@@ -70,6 +71,7 @@ function Matches({ session }: { session: Session }) {
   const intl = useIntl()
   const day = useSessionDay(session)
   const { can, play, squad } = day
+  const teamPages = useTeamPages(session)
   const [recording, setRecording] = useState(false)
   const [tallying, setTallying] = useState(false)
   const [logging, setLogging] = useState<{ matchId: MatchId; number: number; draft: LogDraft }>()
@@ -95,18 +97,13 @@ function Matches({ session }: { session: Session }) {
                 <ol className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2" data-testid="matches">
                   {play.matches.map((match, index) => (
                     <li key={match.id} className="flex items-center gap-1 border-b border-border">
-                      <Link
-                        to="/app/pelada/$sessionId/partidas/$matchId"
-                        params={{ sessionId: session.id, matchId: match.id }}
-                        data-testid={`open-match-${index + 1}`}
-                        className="-mx-2 flex min-w-0 flex-1 rounded-xl px-2 hover:bg-surface-muted"
-                      >
-                        <MatchRow
-                          match={match}
-                          number={index + 1}
-                          events={play.eventsByMatch.get(match.id) ?? []}
-                        />
-                      </Link>
+                      <MatchRow
+                        match={match}
+                        number={index + 1}
+                        events={play.eventsByMatch.get(match.id) ?? []}
+                        open={{ sessionId: session.id, testId: `open-match-${index + 1}` }}
+                        pages={teamPages}
+                      />
                       {/* A sibling of the link, never inside it: logging does not open the match. */}
                       {records && match.status !== 'discarded' ? (
                         <IconButton

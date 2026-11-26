@@ -23,7 +23,7 @@ function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'star
     >
       {team ? (
         <>
-          <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+          <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
           <span className="truncate font-semibold">{team.name}</span>
         </>
       ) : (

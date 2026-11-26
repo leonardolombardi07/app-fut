@@ -156,6 +156,11 @@ Asked for on 2026-11-22, after the round above. Reasoning in architecture.md sec
 - [x] 2. Every formation a pitch can draw: up to 5 lines of up to 5, the usual ones first, grouped by lines
 - [x] 3. Headers and screens use the whole width, controls at the edges
 - [x] 4. A team colour by colour picker (shades, hue, hex, a colour's name, common colours), over the bib
+- [x] Teams wear a list of colours (primary, secondary, tertiary), picked, added, moved and removed in the same popover on the pelada and championship boards and the team page. The badge writes the initial on the primary and runs the others as a band along the bottom, so the letter keeps its contrast; a second colour also rings the player markers. Saved data with one `colour` is upgraded in the mock. Fixed on the way: "winner stays" proposed the incoming team without its colours
+- [x] A match can wear other colours than its teams (bibs over shirts in a clash): "Cores nesta partida" on the match screen, written on the match's copy of each side, undoable (`setMatchColours`)
+- [x] Team names and badges lead to the team's page in the pelada from the match screen, the matches list, the live match and the scoreboard, for members, while that team still exists
+- [ ] A championship team page, so championship screens can link their teams too
+- [ ] Changing a championship game's colours before it starts: a game has no sides until then
 - [x] 5. Compare from a player's profile and from your own
 - [x] 6. Lineups standing up or lying down, at any width
 - [x] 7. A side rail that opens and closes, remembered per device

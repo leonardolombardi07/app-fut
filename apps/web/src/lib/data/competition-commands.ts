@@ -24,7 +24,7 @@ import {
   type Stage,
   type StageId,
   type TeamChange,
-  type TeamColour,
+  type TeamColours,
   type TeamSize,
 } from '@repo/domain'
 import { newId, now } from './clock'
@@ -55,7 +55,7 @@ export async function createChampionship(input: {
   /** Absent: the server's default. Given when copied from another championship. */
   discipline?: Discipline
   timeZone?: string
-  teams: { name: string; kit: Kit; colour?: TeamColour }[]
+  teams: { name: string; kit: Kit; colours?: TeamColours }[]
 }): Promise<CompetitionId | undefined> {
   const competitionId = CompetitionId.parse(newId())
   const applied = await send('createCompetition', {

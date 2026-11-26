@@ -15,7 +15,7 @@ import {
   type PresetId,
   type StageNames,
   type Stage,
-  type TeamColour,
+  type TeamColours,
 } from '@repo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
@@ -206,7 +206,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const hasKnockout = choice.kind === 'preset' && Boolean(presetStages?.some(isBracketStage))
   const nameError = draft.name.trim().length < 2
 
-  function teams(): { name: string; kit: Kit; colour?: TeamColour }[] {
+  function teams(): { name: string; kit: Kit; colours?: TeamColours }[] {
     const copiedTeams = draft.copied?.teams === true ? draft.copied.source.teams : []
     return Array.from({ length: teamCount }, (_, index) => {
       const copiedTeam = copiedTeams[index]
@@ -214,7 +214,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         return {
           name: copiedTeam.name,
           kit: copiedTeam.kit,
-          ...(copiedTeam.colour === undefined ? {} : { colour: copiedTeam.colour }),
+          ...(copiedTeam.colours === undefined ? {} : { colours: copiedTeam.colours }),
         }
       }
       const kit = Kit.options[index % Kit.options.length] ?? 'blue'

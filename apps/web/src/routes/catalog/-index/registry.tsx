@@ -713,10 +713,43 @@ export const catalog: CatalogEntry[] = [
   {
     id: 'kit-badge',
     title: 'Kit badge',
-    states: kitNames.map((kit) => ({
-      name: kit,
-      render: () => <KitBadge kit={kit} name={kit} />,
-    })),
+    states: [
+      ...kitNames.map((kit) => ({
+        name: kit,
+        render: () => <KitBadge kit={kit} name={kit} />,
+      })),
+      {
+        name: 'one, two and three colours, at every size',
+        render: () => (
+          <div className="flex flex-col gap-2">
+            {(['sm', 'base', 'lg'] as const).map((size) => (
+              <div key={size} className="flex items-center gap-2">
+                <KitBadge kit="red" colours={[wine]} name="Vinho" size={size} />
+                <KitBadge
+                  kit="blue"
+                  colours={[navy, kitColour('white')]}
+                  name="Marinho"
+                  size={size}
+                />
+                <KitBadge
+                  kit="yellow"
+                  colours={[kitColour('yellow'), kitColour('green'), kitColour('blue')]}
+                  name="Canarinho"
+                  size={size}
+                />
+                <KitBadge
+                  kit="white"
+                  colours={[sky, kitColour('white')]}
+                  name="Celeste"
+                  size={size}
+                  className="rounded-full"
+                />
+              </div>
+            ))}
+          </div>
+        ),
+      },
+    ],
   },
   {
     id: 'markdown',
@@ -806,10 +839,10 @@ export const catalog: CatalogEntry[] = [
         render: () => (
           <div className="flex gap-2">
             <KitBadge kit="blue" name="Azul" />
-            <TeamPaint colour={wine}>
+            <TeamPaint colours={[wine]}>
               <KitBadge kit="blue" name="Vinho" />
             </TeamPaint>
-            <KitBadge kit="yellow" colour={navy} name="Marinho" />
+            <KitBadge kit="yellow" colours={[navy]} name="Marinho" />
           </div>
         ),
       },

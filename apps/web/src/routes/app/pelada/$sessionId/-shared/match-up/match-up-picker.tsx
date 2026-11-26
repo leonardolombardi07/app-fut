@@ -52,7 +52,7 @@ function SidePreview({
   return (
     <div className="min-w-0 rounded-2xl border-2 border-border p-2">
       <p className="flex items-center gap-1.5">
-        <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+        <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
         <span className="min-w-0 flex-1 truncate font-display text-xl leading-none uppercase">
           {team.name}
         </span>

@@ -32,6 +32,7 @@ export const change = {
   'change.matchStarted': 'partida começada',
   'change.matchRecorded': 'partida lançada',
   'change.matchDiscarded': 'partida descartada',
+  'change.match.colours': 'cores da partida',
   'change.matchEnded': 'fim de partida',
   'change.vote': 'voto',
   'change.peerRating': 'avaliação',

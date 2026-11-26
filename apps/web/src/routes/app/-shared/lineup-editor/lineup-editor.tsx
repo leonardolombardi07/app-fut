@@ -153,7 +153,7 @@ export function LineupEditor<Team extends TeamSheet>({
       <PlayerMarker
         person={person}
         kit={team?.kit}
-        colour={team?.colour}
+        colours={team?.colours}
         lens={lens}
         value={read(person.id)}
         mark={<RelationMark relation={relationTo(person.id)} />}
@@ -442,7 +442,7 @@ export function LineupEditor<Team extends TeamSheet>({
             <PlayerMarker
               person={heldPerson}
               kit={teams.find((team) => team.id === held.teamId)?.kit}
-              colour={teams.find((team) => team.id === held.teamId)?.colour}
+              colours={teams.find((team) => team.id === held.teamId)?.colours}
               lens={lens}
               value={read(held.playerId)}
             />

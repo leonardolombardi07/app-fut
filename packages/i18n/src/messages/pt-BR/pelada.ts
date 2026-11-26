@@ -138,6 +138,11 @@ export const pelada = {
   'match.view.numbers': 'Números',
   'match.timeline.empty': 'Nenhum lance registrado',
   'match.discard': 'Descartar partida',
+  'match.colours': 'Cores nesta partida',
+  'match.colours.hint':
+    'Só nesta partida, como coletes por cima da camisa. Os times continuam com as cores deles.',
+  'match.colours.team': 'Usar as cores atuais do {team}',
+  'match.colours.kit': 'Usar a cor do colete',
   'match.numbers.goals': 'Gols',
   'match.numbers.assists': 'Assistências',
   'match.numbers.subs': 'Substituições',

@@ -415,10 +415,13 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
   for (const team of [home, away]) {
     const row = ctx.db.get('teams', team.id)
     const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
+    /* A team keeps its own colours: a match's own (bibs in a clash) never follow it back. */
+    const colours = row ? row.colours : team.colours
     ctx.db.put('teams', {
       id: team.id,
       name: team.name,
       kit: team.kit,
+      ...(colours === undefined ? {} : { colours }),
       lineup: team.lineup,
       sessionId: session.id,
       /* A mix keeps the column where it was. */
@@ -1513,6 +1516,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('matches', { ...match, status: 'discarded' })
   },
 
+  setMatchColours(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    const sides = match.context.sides
+    if (!sides) refuse('conflict', 'This match has no sides yet')
+    const side = { ...sides[input.side] }
+    if (input.colours === null) delete side.colours
+    else side.colours = input.colours
+    ctx.db.put('matches', {
+      ...match,
+      context: { ...match.context, sides: { ...sides, [input.side]: side } },
+    })
+  },
+
   correctLineups(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     const recordedBy = allowMatch(ctx, match)
@@ -2364,7 +2382,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         id: team.teamId,
         name: team.name,
         kit: team.kit,
-        ...(team.colour === undefined ? {} : { colour: team.colour }),
+        ...(team.colours === undefined ? {} : { colours: team.colours }),
         lineup: emptyLineup(size),
         order: Math.min(order, 99),
         cardOrder: [],

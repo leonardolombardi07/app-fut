@@ -132,7 +132,7 @@ export function Timeline({
                 <span className="flex min-h-8 w-6 shrink-0 items-center">
                   {team === undefined ? null : (
                     <>
-                      <KitBadge kit={team.kit} colour={team.colour} name={team.name} size="sm" />
+                      <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
                       <span className="sr-only">{team.name}</span>
                     </>
                   )}

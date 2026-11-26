@@ -8,6 +8,7 @@ import { useGroup, useSession } from '@/lib/data'
 import { scoreText } from '@/lib/punctuation'
 import { NotFound } from '../../../-shared/not-found'
 import { useMatchClock } from '../-shared/match-clock'
+import { TeamLink, useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
 
 /*
@@ -38,6 +39,7 @@ function Scoreboard({ session }: { session: Session }) {
   const home = shown && sideStart(shown, events, 'home')
   const away = shown && sideStart(shown, events, 'away')
   const exitLabel = intl.formatMessage({ id: 'scoreboard.exit' })
+  const teamPages = useTeamPages(session)
 
   return (
     <main className="scanlines flex min-h-dvh flex-col bg-stage p-6 text-on-stage" data-testid="tv">
@@ -73,18 +75,28 @@ function Scoreboard({ session }: { session: Session }) {
             {scoreText(scoreOf(shown, events))}
           </p>
           <div className="flex w-full max-w-3xl flex-col items-center gap-4 md:flex-row md:justify-between md:gap-6">
-            <span className="flex min-w-0 items-center gap-3">
-              <KitBadge kit={home.kit} colour={home.colour} name={home.name} size="lg" />
+            <TeamLink
+              sessionId={sessionId}
+              teamId={home.id}
+              pages={teamPages}
+              className="flex max-w-full min-w-0 items-center gap-3"
+            >
+              <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="lg" />
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {home.name}
               </span>
-            </span>
-            <span className="flex min-w-0 items-center gap-3">
+            </TeamLink>
+            <TeamLink
+              sessionId={sessionId}
+              teamId={away.id}
+              pages={teamPages}
+              className="flex max-w-full min-w-0 items-center gap-3"
+            >
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {away.name}
               </span>
-              <KitBadge kit={away.kit} colour={away.colour} name={away.name} size="lg" />
-            </span>
+              <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="lg" />
+            </TeamLink>
           </div>
         </div>
       ) : (

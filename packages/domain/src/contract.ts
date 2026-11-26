@@ -121,7 +121,7 @@ import {
   SessionTeam,
   TallyBody,
   TeamChange,
-  TeamColour,
+  TeamColours,
   TeamSheet,
   tallyProblem,
 } from './session'
@@ -596,6 +596,20 @@ export const commands = {
     input: z.object({ matchId: MatchId }),
     touches: ['matches', 'competitions', 'competitionLog'],
   }),
+  /**
+   * The colours one side wore in this match, such as bibs over shirts in a
+   * clash. Written on the match's copy of the side, so the team keeps its own.
+   * `null`: the kit's colour. Only a match that has its sides (a championship
+   * game once it started).
+   */
+  setMatchColours: command({
+    input: z.object({
+      matchId: MatchId,
+      side: z.enum(['home', 'away']),
+      colours: TeamColours.nullable(),
+    }),
+    touches: ['matches'],
+  }),
   /** One command for both sides, so moving someone across can never half-apply. */
   correctLineups: command({
     input: z.object({
@@ -1019,7 +1033,7 @@ export const commands = {
         .refine((stages) => stagesProblem(stages) === undefined, 'Stages that cannot run'),
       /** In seed order, best first: in a knockout the best seeds get the byes. */
       teams: z
-        .array(z.object({ teamId: TeamId, name, kit: Kit, colour: TeamColour.optional() }))
+        .array(z.object({ teamId: TeamId, name, kit: Kit, colours: TeamColours.optional() }))
         .min(2)
         .max(maxCompetitionTeams),
     }),
