@@ -23,8 +23,8 @@ export const home = {
   'home.todo.results':
     '{count, plural, one {# jogo de campeonato sem resultado} other {# jogos de campeonato sem resultado}}',
   'home.todo.results.action': 'Lançar',
-  'home.todo.vote': 'Vote no craque de {day}',
-  'home.todo.vote.action': 'Votar',
+  'home.todo.vote': 'Monte o ranking dos melhores de {day}',
+  'home.todo.vote.action': 'Ranquear',
   'home.todo.invited':
     '{count, plural, one {Um grupo te chamou para jogar} other {# grupos te chamaram para jogar}}',
   'home.todo.invited.action': 'Ver',

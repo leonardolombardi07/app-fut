@@ -178,6 +178,13 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   )
   const lastIds = useMemo(() => (last ? [last.id] : []), [last])
   const lastPoll = usePollsOfSessions(lastIds).find((poll) => poll.kind === 'bestPlayer')
+  const lastAnswers = useAttendancesOfSessions(lastIds)
+  /* Organizers rank any day; players only one they were at. */
+  const ranksLast =
+    can('session.manage') ||
+    lastAnswers.some(
+      (row) => row.playerId === viewerId && row.answer === 'in' && row.present !== false,
+    )
 
   const top = useMemo(
     () =>
@@ -210,7 +217,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     memberships,
     ledger,
     insights,
-    lastPoll,
+    lastPoll: ranksLast ? lastPoll : undefined,
     lastSession: last,
     keeper: isKeeper,
   })

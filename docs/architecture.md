@@ -184,6 +184,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Multi-device sync, offline and conflict detection.**
 - **Outbox, background jobs and notification delivery.** Reminders are a button that changes its label.
 - **Real-time signals.** A `BroadcastChannel` stands in for the vendor: it reaches tabs and windows of one browser, not other devices, and has no reconnect, missed-message or access-token handling. The real adapter must read everything again when it reconnects.
+- **Read scoping of ballots.** Every client receives every ranked ballot with its voter. The screens show only the aggregates; the real API returns a person their own ballot and everyone the projection (`bestOf`), never who ranked whom.
 - **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
 - **Read scoping of contact.** A player's WhatsApp, phone and Instagram each carry their own audience (`nobody`, `groups`, `network`), but every client receives every player's contact and `visibleContact` is applied by the screen. The API must return a channel only to whom it reaches: "groups" means people in a group of the player's, and the people of a group the player is booked to play for (and the reverse), as `contactRelation` defines, counting only bookings at sessions still scheduled or live; the network card carries only `network` channels. A minor's contact is never stored (`setContact` refuses it) and never returned. A contact phone is what the player typed: it is not the verified phone of the account.
 
@@ -518,6 +519,22 @@ Group insights read finished matches and finished sessions only, so a goal or a 
 
 `groupStats` counts a group's championship games beside its peladas. Its day is an **occasion**: one pelada, or one calendar day of one championship's games in the championship's time zone; records and days point at an occasion, never at a session alone. Only games whose goals count are read (no W.O., award or replayed game). What is pelada-only by nature stays so: tallies, presence, polls and "winner stays on". The caller picks what to read (`sessions`, `competitions`), so the group's screen (with a scope: peladas, championships or both), one pelada's page and one championship's page are the same projection, and their numbers agree. Group insights (ratings, reliability, bonds) still read peladas only.
 
+### The best of the session (2026-11-26)
+
+"Melhores da pelada" replaces the single-choice best-player poll. The `bestPlayer` poll holds **ranked ballots**; the `bestGoal` poll keeps one choice per voter. One way to elect the best, not two.
+
+- **A ballot is a top list**, best first, of at most five (`maxRanked`): the best alone, a top three, or nothing (an empty ranking takes the ballot back). It is sent whole (`submitBallot`) from a draft in the sheet, so dragging never waits on the API; it is confirmed first and undoable like a vote.
+- **Who votes**: every organizer of the group, and anyone who was at the session (present, or on the pitch of a finished match). Ranked players must have been there too; nobody ranks themselves. Voting opens when the session finishes. A session finished before polls existed gets its poll from its first ballot (the caller sends the poll's id).
+- **Points by place, fixed**: 5, 4, 3, 2, 1, whatever the ballot's length, so naming only the best gives them what any first place gets. A part's score for a player is the average over that part's ballots of points over 5, so **the score is 0 to 100: 100 is everyone's first**.
+- **Two voices, weighted like the rating** (`computeRating`'s admin seed and peer share): the organizers' ballots are averaged into one voice, so a group with four admins does not outvote its players four times. The players' share is `0.8 n / (n + 3)` for n player ballots: 0 with none (the organizers decide alone), 40% at 3, 53% at 6, 62% at 10, never past 80%. With no organizer ballot the players decide alone. So the organizer's ranking is **one weighted voice**: decisive only when nobody else voted, advisory once the session votes, and never ignored. Each ballot carries its voice, stamped by the server from the voter's standing when cast, so a later promotion does not rewrite an old result.
+- **Ties**: equal scores are ordered by weighted first places; still equal, they share the place. A shared first crowns nobody (`bestOfWinner`), as before.
+- The resenha shows the combined ranking and each voice's own (organization, players) with its weight and number of ballots. **Individual ballots are not shown**, only the aggregates.
+- Statistics read the winner of a closed poll (`pollWinner`) as crowns.
+
+Not built: **closing a poll** (no command does; only seeded polls are closed, so new days never crown until one exists), and **championship games**: a championship game has no page and no session of voters, and statistics keep polls pelada-only (above). A poll's subject would become a union (`session` or `match`) when it is built.
+
+Rejected: Borda over the whole roster (a ballot of one would be distorted by its length); the organizer's ranking as decisive (one person over the session's opinion) or as display only (the organizers' view counts in the rating, so it should count here); a ballot per drag move (lag, and many undo steps for one decision).
+
 ## 19. Live editing: realtime, undo and redo
 
 Decided 2026-11-22. Everything is assumed to be live: several organizers may manage the same session, and there is no Save button for managing things. Forms that create something still submit.
@@ -547,7 +564,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Presence | Finishing or cancelling a session: people are told |
 | Attributes, playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
 | Session and group settings (name, icon and colour included), entry policy, caixa rules, usual days | Creating a group, session or championship: no delete exists |
-| Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, peer rating | Ending a championship match: the bracket moves on |
+| Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, a ranked ballot (sent whole, one step), peer rating | Ending a championship match: the bracket moves on |
 | A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |

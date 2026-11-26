@@ -1330,7 +1330,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         sessionId: session.id,
         kind: 'bestPlayer',
         status: 'open',
-        votes: [],
+        ballots: [],
       })
     }
   },
@@ -1977,6 +1977,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   castVote(ctx, input) {
     const voter = signedIn(ctx)
     const poll = found(ctx.db.get('polls', input.pollId), 'Poll')
+    if (poll.kind !== 'bestGoal') refuse('invalid', 'This poll takes a ranking')
     if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
     const session = found(ctx.db.get('sessions', poll.sessionId), 'Session')
     if (standingOf(ctx, session.groupId, voter) === 'outsider') {
@@ -1989,6 +1990,64 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         input.choiceId === null
           ? others
           : [...others, { voterId: voter, choiceId: input.choiceId }],
+    })
+  },
+
+  submitBallot(ctx, input) {
+    const voter = signedIn(ctx)
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    if (session.status !== 'finished') refuse('conflict', 'The session has not finished')
+    const existing = ctx.db
+      .rows('polls')
+      .find((poll) => poll.sessionId === session.id && poll.kind === 'bestPlayer')
+    if (existing !== undefined && existing.id !== input.pollId) {
+      refuse('conflict', 'The session already has a poll')
+    }
+    const poll =
+      existing?.kind === 'bestPlayer'
+        ? existing
+        : {
+            id: input.pollId,
+            sessionId: session.id,
+            kind: 'bestPlayer' as const,
+            status: 'open' as const,
+            ballots: [],
+          }
+    if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
+
+    /* Who was there: present, or on the pitch in one of the day's matches. */
+    const there = new Set<PlayerId>(
+      ctx.db
+        .rows('attendances')
+        .filter(
+          (row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false,
+        )
+        .map((row) => row.playerId),
+    )
+    for (const match of ctx.db.rows('matches')) {
+      if (match.context.kind !== 'session' || match.context.sessionId !== session.id) continue
+      if (match.status !== 'finished') continue
+      const { played } = playedIn(ctx, match)
+      for (const playerId of [...played.home, ...played.away]) there.add(playerId)
+    }
+
+    /* Organizers rank whether or not they played; players only a day they were at. */
+    const voice = standingOf(ctx, session.groupId, voter) === 'admin' ? 'organizer' : 'player'
+    if (voice === 'player' && !there.has(voter)) {
+      refuse('forbidden', 'Only who was at the session ranks it')
+    }
+    if (input.ranking.includes(voter)) refuse('invalid', 'You cannot rank yourself')
+    if (input.ranking.some((playerId) => !there.has(playerId))) {
+      refuse('invalid', 'Rank only who was at the session')
+    }
+
+    const others = poll.ballots.filter((ballot) => ballot.voterId !== voter)
+    ctx.db.put('polls', {
+      ...poll,
+      ballots:
+        input.ranking.length === 0
+          ? others
+          : [...others, { voterId: voter, voice, ranking: input.ranking, at: ctx.now }],
     })
   },
 

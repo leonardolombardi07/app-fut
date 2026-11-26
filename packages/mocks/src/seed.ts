@@ -1101,38 +1101,78 @@ export function createSeed(now: Date): Seed {
     })
   }
 
+  /*
+   * Ranked ballots: the organizer's and the players', some naming only the
+   * best, some a top three or more.
+   */
+  type SeedBallot = readonly [voter: string, ranking: readonly string[]]
+  function ballotsOf(week: number, ballots: readonly SeedBallot[]) {
+    const cast = kickoff - week * 7 * day + 3 * hour
+    return ballots.map(([voter, ranking], index) => ({
+      voterId: pid(voter),
+      voice: voter === 'leo' ? ('organizer' as const) : ('player' as const),
+      ranking: ranking.map(pid),
+      at: iso(cast + index * 7 * minute),
+    }))
+  }
+
   polls.push({
     id: 'poll-last-best-player',
     sessionId: seedIds.lastSession,
     kind: 'bestPlayer',
     status: 'open',
-    votes: [
-      { voterId: pid('pedro'), choiceId: pid('gabriel') },
-      { voterId: pid('rafa'), choiceId: pid('gabriel') },
-      { voterId: pid('caio'), choiceId: pid('marcos') },
-      { voterId: pid('bruno'), choiceId: pid('gabriel') },
-      { voterId: pid('lucas'), choiceId: pid('pedro') },
-    ],
+    ballots: ballotsOf(1, [
+      ['leo', ['gabriel', 'pedro', 'marcos']],
+      ['pedro', ['gabriel', 'rafa', 'caio']],
+      ['rafa', ['gabriel', 'pedro']],
+      ['caio', ['marcos', 'gabriel', 'pedro', 'rafa']],
+      ['bruno', ['gabriel']],
+      ['lucas', ['pedro', 'gabriel', 'marcos']],
+    ]),
   })
 
-  /* Earlier best-player polls, closed: one ended in a tie and crowns nobody. */
-  const pastPolls: readonly [week: number, choices: readonly string[]][] = [
-    [2, ['marcos', 'marcos', 'gabriel', 'marcos']],
-    [3, ['rafa', 'gabriel', 'rafa']],
-    [4, ['pedro', 'caio']],
-    [5, ['gabriel', 'gabriel', 'caio']],
+  /* Earlier polls, closed: the one of week 4 ended level and crowns nobody. */
+  const pastPolls: readonly [week: number, ballots: readonly SeedBallot[]][] = [
+    [
+      2,
+      [
+        ['leo', ['marcos', 'gabriel']],
+        ['bruno', ['marcos', 'rafa', 'gabriel']],
+        ['lucas', ['gabriel', 'marcos']],
+        ['joao', ['marcos']],
+      ],
+    ],
+    [
+      3,
+      [
+        ['leo', ['rafa']],
+        ['bruno', ['gabriel', 'rafa']],
+        ['lucas', ['rafa', 'gabriel', 'pedro']],
+      ],
+    ],
+    [
+      4,
+      [
+        ['bruno', ['pedro']],
+        ['lucas', ['caio']],
+      ],
+    ],
+    [
+      5,
+      [
+        ['leo', ['gabriel', 'caio']],
+        ['bruno', ['gabriel', 'caio', 'pedro']],
+        ['lucas', ['caio', 'gabriel']],
+      ],
+    ],
   ]
-  const voters: readonly string[] = ['leo', 'bruno', 'lucas', 'joao']
-  for (const [week, choices] of pastPolls) {
+  for (const [week, ballots] of pastPolls) {
     polls.push({
       id: `poll-past-${week}-best-player`,
       sessionId: `session-past-${week}`,
       kind: 'bestPlayer',
       status: 'closed',
-      votes: choices.flatMap((choice, index) => {
-        const voter = voters[index]
-        return voter === undefined ? [] : [{ voterId: pid(voter), choiceId: pid(choice) }]
-      }),
+      ballots: ballotsOf(week, ballots),
     })
   }
 

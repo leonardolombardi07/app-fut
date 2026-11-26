@@ -10,23 +10,35 @@ import {
   SessionId,
   TeamId,
 } from './ids'
+import { bestOf, bestOfWinner, RankedBallot } from './best-of'
 import { Centavos } from './money'
 import { EntryRule } from './trust'
 
-/** In-app polls after a session: best player, best goal. */
-export const Poll = z.object({
+const pollBase = {
   id: PollId,
   sessionId: SessionId,
-  kind: z.enum(['bestPlayer', 'bestGoal']),
   status: z.enum(['open', 'closed']),
-  votes: z.array(z.object({ voterId: PlayerId, choiceId: PlayerId })),
-})
+}
+
+/** A single choice: who scored the best goal. */
+export const PollVote = z.object({ voterId: PlayerId, choiceId: PlayerId })
+export type PollVote = z.infer<typeof PollVote>
+
+/**
+ * In-app polls after a session. `bestPlayer` is "melhores da pelada", a ranked
+ * vote combined by `bestOf`; `bestGoal` is one choice per voter.
+ */
+export const Poll = z.discriminatedUnion('kind', [
+  z.object({ ...pollBase, kind: z.literal('bestPlayer'), ballots: z.array(RankedBallot) }),
+  z.object({ ...pollBase, kind: z.literal('bestGoal'), votes: z.array(PollVote) }),
+])
 export type Poll = z.infer<typeof Poll>
+export type BestPlayerPoll = Extract<Poll, { kind: 'bestPlayer' }>
 
 export type PollTally = { choiceId: PlayerId; votes: number }
 
 /** Votes per choice, most voted first. One vote per voter: the last one counts. */
-export function tallyPoll(poll: Pick<Poll, 'votes'>): PollTally[] {
+export function tallyPoll(poll: { votes: readonly PollVote[] }): PollTally[] {
   const latest = new Map<PlayerId, PlayerId>()
   for (const vote of poll.votes) latest.set(vote.voterId, vote.choiceId)
   const counts = new Map<PlayerId, number>()
@@ -40,11 +52,19 @@ export function tallyPoll(poll: Pick<Poll, 'votes'>): PollTally[] {
  * Who a closed poll crowned. A tie at the top or no votes crowns nobody: a
  * winner is never picked by an arbitrary order.
  */
-export function pollWinner(poll: Pick<Poll, 'status' | 'votes'>): PlayerId | null {
+export function pollWinner(poll: Poll): PlayerId | null {
   if (poll.status !== 'closed') return null
+  if (poll.kind === 'bestPlayer') return bestOfWinner(bestOf(poll.ballots).standings)
   const [first, second] = tallyPoll(poll)
   if (first === undefined) return null
   return second?.votes === first.votes ? null : first.choiceId
+}
+
+/** Whether someone has answered a poll. */
+export function hasVoted(poll: Poll, voterId: PlayerId): boolean {
+  return poll.kind === 'bestPlayer'
+    ? poll.ballots.some((ballot) => ballot.voterId === voterId)
+    : poll.votes.some((vote) => vote.voterId === voterId)
 }
 
 /** What a player call asks for. */
