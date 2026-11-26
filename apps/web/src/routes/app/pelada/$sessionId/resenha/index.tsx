@@ -34,6 +34,7 @@ import { NotFound } from '../../../-shared/not-found'
 import { Screen, Section } from '../../../-shared/screen'
 import { MatchRow } from '../-shared/match-row'
 import { useSessionPlay } from '../-shared/use-session-play'
+import { BestOfCard } from './-index/best-of-card'
 import { Claims } from './-index/claims'
 import { dot } from '@/lib/punctuation'
 
@@ -53,8 +54,8 @@ function PollCard({
   candidates,
   viewerId,
 }: {
-  poll: Poll
-  candidates: PlayerId[]
+  poll: Extract<Poll, { kind: 'bestGoal' }>
+  candidates: readonly PlayerId[]
   viewerId: PlayerId
 }) {
   const players = usePlayers()
@@ -68,7 +69,7 @@ function PollCard({
   return (
     <StageCard data-testid="poll">
       <h2 className="font-stencil text-4xl leading-none uppercase">
-        <FormattedMessage id="recap.poll.title" />
+        <FormattedMessage id="recap.poll.bestGoal" />
       </h2>
       <p className="mt-1 text-sm text-on-stage-muted">
         {poll.status === 'open' ? (
@@ -130,7 +131,7 @@ function Recap({
   const group = useGroup(groupId)
   const players = usePlayers()
   const polls = usePolls(sessionId)
-  const { can } = useStanding(groupId, viewer.playerId)
+  const { can, standing } = useStanding(groupId, viewer.playerId)
   const { matches, eventsByMatch, day } = useSessionPlay(sessionId)
   const attendances = useAttendances(sessionId)
   const attendees = useMemo(
@@ -172,8 +173,8 @@ function Recap({
       bestWins: best?.[1] ?? 0,
       /* A single match has nobody who played more than the others. */
       busiest: finished.length > 1 ? busiest : undefined,
-      /* With no lineups logged, the candidates are whoever was there. */
-      candidates: records.size > 0 ? [...records.keys()] : attendees,
+      /* Whoever was there: present, or on the pitch with no presence ticked. */
+      candidates: [...new Set([...records.keys(), ...attendees])],
     }
   }, [matches, eventsByMatch, attendees])
   const scorer = day.scorers[0]
@@ -201,7 +202,9 @@ function Recap({
         : intl.formatMessage({ id: 'recap.headline.none' })
   const scorerPlayer = scorer ? players.get(scorer.playerId) : undefined
   const busiestPlayer = summary.busiest ? players.get(summary.busiest.playerId) : undefined
-  const poll = polls.find((row) => row.kind === 'bestPlayer')
+  const best = polls.find((row) => row.kind === 'bestPlayer')
+  const bestGoal = polls.find((row) => row.kind === 'bestGoal')
+  const mayVote = standing === 'admin' || summary.candidates.includes(viewer.playerId)
 
   return (
     <Screen
@@ -276,8 +279,16 @@ function Recap({
           </StageCard>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          {poll ? (
-            <PollCard poll={poll} candidates={summary.candidates} viewerId={viewer.playerId} />
+          <BestOfCard
+            sessionId={sessionId}
+            poll={best?.kind === 'bestPlayer' ? best : undefined}
+            candidates={summary.candidates}
+            players={players}
+            viewerId={viewer.playerId}
+            mayVote={mayVote}
+          />
+          {bestGoal?.kind === 'bestGoal' ? (
+            <PollCard poll={bestGoal} candidates={summary.candidates} viewerId={viewer.playerId} />
           ) : null}
 
           {summary.finished.length === 0 ? null : (

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { Tie, tieKey } from './affinity'
 import { Attachment, AttachmentList } from './attachment'
 import { Attributes } from './attributes'
+import { Ranking } from './best-of'
 import {
   PlayerAvailability,
   CallRole,
@@ -837,8 +838,18 @@ export const commands = {
 
   /* Polls and trust */
   castVote: command({
-    /** `null` takes the vote back. */
+    /** A single-choice poll only (best goal). `null` takes the vote back. */
     input: z.object({ pollId: PollId, choiceId: PlayerId.nullable() }),
+    touches: ['polls'],
+  }),
+  /**
+   * The actor's ranking of the best of a finished session, whole, replacing
+   * their earlier one; an empty ranking takes it back. The server stamps
+   * whether it is an organizer's ballot. `pollId` names the session's poll,
+   * or the one to create when the session has none yet.
+   */
+  submitBallot: command({
+    input: z.object({ sessionId: SessionId, pollId: PollId, ranking: Ranking }),
     touches: ['polls'],
   }),
   ratePeer: command({

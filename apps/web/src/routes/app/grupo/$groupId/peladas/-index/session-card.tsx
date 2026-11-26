@@ -235,7 +235,7 @@ export function SessionCard({
             <Avatar initials={initials(displayName(mvp.player))} size="sm" />
             <span className="min-w-0 flex-1 truncate font-semibold">
               <span className="sr-only">
-                {intl.formatMessage({ id: 'recap.poll.title' })}
+                {intl.formatMessage({ id: 'recap.best.title' })}
                 {space}
               </span>
               {displayName(mvp.player)}

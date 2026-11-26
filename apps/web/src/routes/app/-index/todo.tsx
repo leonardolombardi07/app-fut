@@ -10,6 +10,7 @@ import {
   type LedgerEntry,
   type Membership,
   type PlayerId,
+  hasVoted,
   type Poll,
   type Roster,
   type Session,
@@ -267,12 +268,7 @@ export function useTodos({
       }
     }
 
-    if (
-      lastPoll &&
-      lastSession &&
-      lastPoll.status === 'open' &&
-      !lastPoll.votes.some((vote) => vote.voterId === viewerId)
-    ) {
+    if (lastPoll && lastSession && lastPoll.status === 'open' && !hasVoted(lastPoll, viewerId)) {
       todos.push({
         id: 'vote',
         icon: Vote,

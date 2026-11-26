@@ -941,11 +941,43 @@ export function castVote(input: { pollId: string; choiceId: string }): Promise<b
     label: { id: 'change.vote' },
     read() {
       const poll = collections().polls.get(id)
-      if (!poll) return undefined
+      if (poll?.kind !== 'bestGoal') return undefined
       return poll.votes.find((vote) => vote.voterId === voter)?.choiceId ?? null
     },
     write: (choiceId) => send('castVote', { pollId: id, choiceId }),
     next: input.choiceId,
+  })
+}
+
+/**
+ * The viewer's ranking of the best of a session, sent whole: it is built as a
+ * draft and submitted, so dragging never waits on the API. An empty ranking
+ * takes it back. Undoable like a vote, and only while the ballot is still
+ * what this change made it.
+ */
+export function submitBallot(input: {
+  sessionId: string
+  ranking: readonly string[]
+}): Promise<boolean> {
+  const sessionId = SessionId.parse(input.sessionId)
+  const voter = currentPlayerId()
+  /* The session's poll, or the id of the one the first ballot creates. */
+  const fresh = PollId.parse(newId())
+  function poll() {
+    return [...collections().polls.values()].find(
+      (row) => row.sessionId === sessionId && row.kind === 'bestPlayer',
+    )
+  }
+  return reversible<PlayerId[]>({
+    label: { id: 'change.ballot' },
+    read() {
+      const current = poll()
+      if (current === undefined) return collections().sessions.has(sessionId) ? [] : undefined
+      if (current.kind !== 'bestPlayer') return undefined
+      return [...(current.ballots.find((ballot) => ballot.voterId === voter)?.ranking ?? [])]
+    },
+    write: (ranking) => send('submitBallot', { sessionId, pollId: poll()?.id ?? fresh, ranking }),
+    next: input.ranking.map((id) => PlayerId.parse(id)),
   })
 }
 

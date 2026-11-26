@@ -35,6 +35,7 @@ export const change = {
   'change.match.colours': 'cores da partida',
   'change.matchEnded': 'fim de partida',
   'change.vote': 'voto',
+  'change.ballot': 'ranking dos melhores',
   'change.peerRating': 'avaliação',
 
   'change.team.move': '{name} para {team}',
