@@ -59,6 +59,13 @@ export type GroupColour = z.infer<typeof GroupColour>
 /** What a group calls itself: at least two letters, at most 40. */
 export const GroupName = z.string().trim().min(2).max(40)
 
+/**
+ * What the group is called where there is no room for its name, as under its
+ * tab in a phone's bar: "Quinta" for "Pelada de Quinta". Ten letters is what
+ * fits there without being cut.
+ */
+export const GroupShortName = z.string().trim().min(2).max(10)
+
 /** One of the group's usual days: a weekday and a time at a venue, on a court if always the same. */
 export const UsualSlot = z.object({
   id: SlotId,
@@ -82,6 +89,8 @@ export type UsualSlots = z.infer<typeof UsualSlots>
 export const Group = z.object({
   id: GroupId,
   name: z.string().min(1),
+  /** Absent: the name itself, cut where it does not fit. Read it with `shortNameOf`. */
+  shortName: GroupShortName.optional(),
   /** Absent: the group's initial. */
   icon: GroupIcon.optional(),
   /** Absent: the header keeps the screen's own surface. */
@@ -102,6 +111,11 @@ export const Group = z.object({
   createdAt: Instant,
 })
 export type Group = z.infer<typeof Group>
+
+/** The group's name for a tight spot: its short name, or its name when it has none. */
+export function shortNameOf(group: Pick<Group, 'name' | 'shortName'>): string {
+  return group.shortName ?? group.name
+}
 
 /** The group's main usual day: the first. */
 export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot {

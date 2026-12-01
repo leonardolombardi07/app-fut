@@ -192,6 +192,29 @@ export function useCompetition(competitionId: CompetitionId) {
   ).data
 }
 
+/**
+ * The group behind an open pelada or championship, for the shell, which knows
+ * only the ids in the address. Either may be absent, and an open championship
+ * has no group.
+ */
+export function useGroupIdBehind(
+  sessionId: SessionId | undefined,
+  competitionId: CompetitionId | undefined,
+): GroupId | undefined {
+  const sessionIds = useMemo(() => (sessionId === undefined ? [] : [sessionId]), [sessionId])
+  const competitionIds = useMemo(
+    () => (competitionId === undefined ? [] : [competitionId]),
+    [competitionId],
+  )
+  const sessions = useLiveQuery((q) =>
+    q.from({ row: collections().sessions }).where(({ row }) => inArray(row.id, sessionIds)),
+  ).data
+  const competitions = useLiveQuery((q) =>
+    q.from({ row: collections().competitions }).where(({ row }) => inArray(row.id, competitionIds)),
+  ).data
+  return sessions[0]?.groupId ?? competitions[0]?.groupId
+}
+
 export function useRulings(competitionId: CompetitionId) {
   return useLiveQuery((q) =>
     q.from({ row: collections().rulings }).where(({ row }) => eq(row.competitionId, competitionId)),
@@ -261,6 +284,13 @@ export function useOpenCalls() {
 export function usePeerRatings(groupId: GroupId) {
   return useLiveQuery((q) =>
     q.from({ row: collections().peerRatings }).where(({ row }) => eq(row.groupId, groupId)),
+  ).data
+}
+
+/** The log of a group's attribute edits: where the overall's rises and falls come from. */
+export function useAttributeChanges(groupId: GroupId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().attributeChanges }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 

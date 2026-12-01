@@ -1,5 +1,7 @@
 import {
   Attachment,
+  AttributeChange,
+  overallOf,
   Attendance,
   Pool,
   Competition,
@@ -49,7 +51,7 @@ import {
   startersOf,
   PlayerId,
   type AttributeGroup,
-  type Attributes,
+  Attributes,
   type AttributeName,
   type Kit,
   type Lineup,
@@ -73,6 +75,7 @@ export const Seed = z.object({
   venueChanges: z.array(VenueChange),
   groups: z.array(Group),
   memberships: z.array(Membership),
+  attributeChanges: z.array(AttributeChange),
   invites: z.array(Invite),
   sessions: z.array(Session),
   attendances: z.array(Attendance),
@@ -99,12 +102,14 @@ export const Seed = z.object({
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>
 
-/** The four people the "act as" switcher can impersonate. */
+/** The people the "act as" switcher can impersonate. */
 export const personas = {
   organizer: 'player-leo',
   player: 'player-pedro',
   guest: 'player-vini',
   goalkeeper: 'player-tiago',
+  /* Just signed up: in no group, on no list. */
+  newcomer: 'player-nina',
 } as const
 export type Persona = keyof typeof personas
 
@@ -352,6 +357,14 @@ function pid(key: string): string {
   return `player-${key}`
 }
 
+/**
+ * People with an account and nothing else: no group, no pelada, no history.
+ * What the app is to someone on their first day.
+ */
+const newcomers: Person[] = [
+  { key: 'nina', name: 'Nina Carvalho', position: 'rightWinger', rating: 3, billing: 'dropIn' },
+]
+
 /** Where someone is from, for those who said. */
 const countries: Record<string, string> = {
   gabriel: 'AR',
@@ -596,6 +609,7 @@ export function createSeed(now: Date): Seed {
     {
       id: seedIds.group,
       name: 'Pelada de Quinta',
+      shortName: 'Quinta',
       icon: 'bolt',
       colour: '#0b5d3b',
       format: 'society',
@@ -631,6 +645,7 @@ export function createSeed(now: Date): Seed {
     {
       id: seedIds.otherGroup,
       name: 'Fut de Domingo',
+      shortName: 'Domingo',
       icon: 'sun',
       format: 'futsal',
       playersPerTeam: 5,
@@ -674,6 +689,45 @@ export function createSeed(now: Date): Seed {
       joinedAt: iso(kickoff - 150 * day),
     })),
   ]
+
+  /*
+   * The last rating update: a few of the squad moved up or down a few days ago,
+   * so the group's page has risers and fallers to show.
+   */
+  const ratingMoves: readonly (readonly [key: string, delta: number])[] = [
+    ['caio', 3],
+    ['pedro', 1],
+    ['hugo', -2],
+    ['gabriel', 2],
+    ['bruno', -1],
+    ['matheus', 4],
+    ['felipe', -3],
+    ['joao', 1],
+  ]
+  const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(
+    ([key, delta], index) => {
+      const person = squad.find((candidate) => candidate.key === key)
+      const membership = memberships.find(
+        (row) => row.id === `membership-quinta-${key}`,
+      )
+      if (!person || !membership) return []
+      const after = Attributes.parse(membership.attributes)
+      const overall = overallOf(after, person.position)
+      if (overall === null) return []
+      return [
+        {
+          id: `attribute-change-${key}`,
+          groupId: seedIds.group,
+          membershipId: membership.id,
+          playerId: pid(key),
+          before: setOverall(after, person.position, skillScore(overall - delta)),
+          after,
+          by: organizer,
+          at: iso(nowMs - 3 * day + index * 60 * 1000),
+        },
+      ]
+    },
+  )
 
   const invites: SeedInput['invites'] = [
     {
@@ -1970,11 +2024,12 @@ export function createSeed(now: Date): Seed {
   )
 
   return Seed.parse({
-    players: [...squad, ...outsiders].map(toPlayer),
+    players: [...squad, ...outsiders, ...newcomers].map(toPlayer),
     venues,
     venueChanges,
     groups,
     memberships,
+    attributeChanges,
     invites,
     sessions,
     attendances,

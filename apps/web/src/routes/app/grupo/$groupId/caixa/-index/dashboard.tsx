@@ -12,7 +12,11 @@ import { Card } from '@/components/ui/card'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
 import { Section } from '../../../../-shared/screen'
-import { MonthlyCharge, SummaryTiles, type MonthlyAction } from '../../../../-shared/ledger/balances'
+import {
+  MonthlyCharge,
+  SummaryTiles,
+  type MonthlyAction,
+} from '../../../../-shared/ledger/balances'
 import { Feed } from '../../../../-shared/ledger/feed'
 import { type Scope } from '../../../../-shared/ledger/filters'
 import { categoryLabel, type FeedItem } from '../../../../-shared/ledger/model'

@@ -126,6 +126,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
 
   return (
     <Screen
+      group={group}
       title={intl.formatMessage({ id: 'competitions.create.title' })}
       back={{ to: '/app/grupo/$groupId/campeonatos', params: { groupId } }}
     >

@@ -1,4 +1,6 @@
 import {
+  fullName,
+  initials,
   otherPositionsOf,
   type Player,
   type PlayerId,
@@ -32,6 +34,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { Trophy } from 'lucide-react'
 import { useIntl } from 'react-intl'
+import { Avatar } from '@/components/ui/avatar'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { unknownValue } from '@/lib/punctuation'
@@ -127,6 +130,7 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow, string>) {
           </>
         )}
       </span>
+      <Avatar initials={initials(fullName(player))} size="sm" />
       <Link
         to="/app/jogador/$playerId"
         params={{ playerId: player.id }}
@@ -210,7 +214,7 @@ const helper = createColumnHelper<Features, TableRow>()
 export const columns = helper.columns([
   helper.accessor((row) => row.name, {
     id: 'player',
-    size: 200,
+    size: 232,
     minSize: 120,
     maxSize: 480,
     header: ColumnHeader,

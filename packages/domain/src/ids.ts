@@ -116,3 +116,7 @@ export type ClubId = z.infer<typeof ClubId>
 /** One entry in a venue's edit log. */
 export const VenueChangeId = z.string().min(1).brand<'VenueChangeId'>()
 export type VenueChangeId = z.infer<typeof VenueChangeId>
+
+/** One entry in the log of a member's attribute edits. */
+export const AttributeChangeId = z.string().min(1).brand<'AttributeChangeId'>()
+export type AttributeChangeId = z.infer<typeof AttributeChangeId>

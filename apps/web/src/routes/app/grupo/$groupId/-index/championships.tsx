@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { useGroupCompetitions, useMatches } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { Section } from '../-shared/screen'
+import { Section } from '../../../-shared/screen'
 
 /** A home lists a few; the rest are one tap away on Campeonatos. */
 const shown = 3

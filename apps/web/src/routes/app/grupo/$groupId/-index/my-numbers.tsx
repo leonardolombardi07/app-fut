@@ -7,9 +7,9 @@ import { Card } from '@/components/ui/card'
 import { now, type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
-import { Section } from '../-shared/screen'
-import { type Period } from '../-shared/stats/period'
-import { useStats } from '../-shared/stats/use-stats'
+import { Section } from '../../../-shared/screen'
+import { type Period } from '../../../-shared/stats/period'
+import { useStats } from '../../../-shared/stats/use-stats'
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (

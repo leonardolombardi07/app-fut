@@ -1,11 +1,13 @@
 import { Link, type LinkProps } from '@tanstack/react-router'
-import { ArrowLeft } from 'lucide-react'
-import { type ReactNode } from 'react'
-import { useIntl } from 'react-intl'
+import { fullName, initials, type GroupId } from '@repo/domain'
+import { ArrowLeft, ChevronsUpDown } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useGroup, useHomeGroupId, useViewer } from '@/lib/data'
+import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark, GroupPaint, type GroupLook } from './group-mark'
+import { GroupSwitcherSheet } from './group-switcher'
 import { HistoryControls } from './history-controls'
 
 /* A form reads best as one column; everything else takes the whole width. */
@@ -14,13 +16,17 @@ const widths = { form: 'mx-auto max-w-2xl', wide: '' } as const
 type ScreenProps = {
   title: string
   /** Shown above the title in small caps. Without it, the group's name is. */
-  kicker?: string
+  kicker?: string | undefined
   /**
    * The group the screen belongs to: its mark leads the header, its name is the
    * kicker unless one is given, and its colour, if it has one, fills the header.
-   * Left out, it is the group the app is showing; `null` is none.
+   * Left out, the screen is the person's or the app's and its header stays
+   * plain. With its `id`, and no way back, the header is also where someone in
+   * several groups switches.
    */
-  group?: GroupLook | null | undefined
+  group?: (GroupLook & { id?: GroupId }) | null | undefined
+  /** What leads the header of a screen with no group, such as the person's avatar. */
+  mark?: ReactNode
   /** Where the back arrow goes. Top-level screens have none. */
   back?: Pick<LinkProps, 'to' | 'params' | 'search'>
   /** Controls at the right edge of the header. */
@@ -39,35 +45,14 @@ type ScreenProps = {
 
 /**
  * The frame every signed-in screen shares: a header and a scrolling column.
- * Every header wears a group, so the app always says whose it is showing.
+ * A group's screens wear that group; everything else has a plain header, so
+ * the header alone says whether this is one group's or the person's own.
  */
-export function Screen(props: ScreenProps) {
-  return props.group === undefined ? <CurrentGroupScreen {...props} /> : <Frame {...props} />
-}
-
-/* Split so that screens which pass their group never query the current one. */
-function CurrentGroupScreen(props: ScreenProps) {
-  const viewer = useViewer()
-  const groupId = useHomeGroupId(viewer.playerId)
-  return groupId === undefined ? (
-    <Frame {...props} group={null} />
-  ) : (
-    <HomeGroupScreen {...props} groupId={groupId} />
-  )
-}
-
-function HomeGroupScreen({
-  groupId,
-  ...props
-}: ScreenProps & { groupId: NonNullable<ReturnType<typeof useHomeGroupId>> }) {
-  const group = useGroup(groupId)
-  return <Frame {...props} group={group ?? null} />
-}
-
-function Frame({
+export function Screen({
   title,
   kicker,
   group,
+  mark,
   back,
   actions,
   children,
@@ -103,17 +88,21 @@ function Frame({
               </Link>
             </Tooltip>
           )}
-          {group ? <GroupMark group={group} onHeader /> : null}
-          <div className="min-w-0 flex-1">
-            {above === undefined ? null : (
-              <p
-                data-testid="screen-kicker"
-                className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase"
-              >
-                {above}
-              </p>
-            )}
-            <h1 className="truncate font-display text-2xl leading-tight uppercase">{title}</h1>
+          <div className="flex min-w-0 flex-1">
+            {/* Only as wide as what it shows: the switcher's target stops where the title does. */}
+            <div className={cn('relative flex min-w-0 items-center gap-2', group && 'md:gap-3')}>
+              {group ? <GroupMark group={group} onHeader /> : mark}
+              <div className="min-w-0 flex-1">
+                {above === undefined ? null : group?.id !== undefined && back === undefined ? (
+                  <Switch groupId={group.id} above={above} />
+                ) : (
+                  <p data-testid="screen-kicker" className={kickerClass}>
+                    {above}
+                  </p>
+                )}
+                <h1 className="truncate font-display text-2xl leading-tight uppercase">{title}</h1>
+              </div>
+            </div>
           </div>
           <HistoryControls />
           {actions}
@@ -130,6 +119,60 @@ function Frame({
         {children}
       </main>
     </div>
+  )
+}
+
+const kickerClass = 'truncate text-xs font-semibold tracking-wide text-text-muted uppercase'
+
+/**
+ * The kicker of a group's top-level screen. For someone in several groups it
+ * is the switcher, and its target covers the whole identity (mark, name and
+ * title) while the title stays a heading outside the button.
+ */
+function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
+  const viewer = useViewer()
+  const player = usePlayer(viewer.playerId)
+  const memberships = useMembershipsOf(viewer.playerId)
+  const [open, setOpen] = useState(false)
+  const switches =
+    memberships.length > 1 && memberships.some((membership) => membership.groupId === groupId)
+  if (!switches) {
+    return (
+      <p data-testid="screen-kicker" className={kickerClass}>
+        {above}
+      </p>
+    )
+  }
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="group-switch"
+        aria-haspopup="dialog"
+        onClick={() => {
+          setOpen(true)
+        }}
+        className={cn(
+          kickerClass,
+          'flex max-w-full items-center gap-1 rounded-sm after:absolute after:-inset-1',
+        )}
+      >
+        <span data-testid="screen-kicker" className="truncate">
+          {above}
+        </span>
+        <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0" />
+        <span className="sr-only">
+          <FormattedMessage id="groups.switch.label" />
+        </span>
+      </button>
+      <GroupSwitcherSheet
+        viewerId={viewer.playerId}
+        currentId={groupId}
+        initials={player ? initials(fullName(player)) : ''}
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </>
   )
 }
 

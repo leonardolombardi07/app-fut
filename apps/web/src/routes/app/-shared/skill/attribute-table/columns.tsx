@@ -4,7 +4,9 @@ import {
   attributesIn,
   detailValue,
   displayName,
+  fullName,
   groupValue,
+  initials,
   overallOf,
   otherPositionsOf,
   type AttributeName,
@@ -12,6 +14,7 @@ import {
   type Attributes,
   type Billing,
   type Membership,
+  type OverallChange,
   type Player,
   type SkillScore,
 } from '@repo/domain'
@@ -43,11 +46,13 @@ import { Link } from '@tanstack/react-router'
 import { Eye, Pencil, SlidersHorizontal, Trophy, UserPen } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
+import { Avatar } from '@/components/ui/avatar'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { needlesOf } from '@/lib/search'
+import { ScoreChange } from '../score-change'
 import { ScoreChip } from '../score-chip'
 import { ColumnHeader } from './column-header'
 import { PositionChip } from './position-chip'
@@ -59,6 +64,8 @@ export type AttributeRow = { player: Player; membership: Membership | undefined 
 export type TableRow = AttributeRow & {
   attributes: Attributes
   rating: SkillScore | null
+  /** How the overall moved the last time it was changed. */
+  change: OverallChange | undefined
   standing: Standing
   /** Name and nickname, without case or accents, for the search. */
   haystack: string
@@ -220,6 +227,7 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
   return (
     <span className="flex w-full min-w-0 items-center gap-1">
       <Rank rank={rank} podium={meta?.podium ?? false} />
+      <Avatar initials={initials(fullName(player))} size="sm" className="ml-1" />
       <Link
         to="/app/jogador/$playerId"
         params={{ playerId: player.id }}
@@ -300,14 +308,31 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
   const meta = table.options.meta
   const info = column.columnDef.meta?.info
   const { membership, player } = row.original
+  /*
+   * The organizers' overall carries its last rise or fall beside it, in a slot
+   * of its own on every row so the numbers line up whether it moved or not.
+   */
+  const change =
+    info?.kind === 'general' ? (
+      <span className="inline-flex w-8 shrink-0 justify-start">
+        <ScoreChange change={row.original.change} size="sm" />
+      </span>
+    ) : null
   if (
     !meta?.editable ||
     !membership ||
     (info?.kind !== 'general' && info?.kind !== 'group' && info?.kind !== 'detail')
   ) {
-    return format.score(value)
+    return change === null ? (
+      format.score(value)
+    ) : (
+      <span className="inline-flex items-center justify-center gap-1">
+        {format.score(value)}
+        {change}
+      </span>
+    )
   }
-  return (
+  const input = (
     <ScoreInput
       value={value}
       label={intl.formatMessage(
@@ -322,6 +347,14 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
       }}
     />
   )
+  return change === null ? (
+    input
+  ) : (
+    <span className="flex items-center justify-center gap-1">
+      {input}
+      {change}
+    </span>
+  )
 }
 
 const helper = createColumnHelper<Features, TableRow>()
@@ -333,7 +366,7 @@ const helper = createColumnHelper<Features, TableRow>()
 export const columns = helper.columns([
   helper.accessor((row) => displayName(row.player), {
     id: 'player',
-    size: 200,
+    size: 232,
     minSize: 120,
     maxSize: 480,
     header: ColumnHeader,
@@ -413,7 +446,8 @@ export const columns = helper.columns([
   /* Next to the rating, the number organizers set: typing it moves the rated groups together. */
   helper.accessor((row): Score => overallOf(row.attributes, row.player.position) ?? undefined, {
     id: 'general',
-    size: 88,
+    /* Room for the number and its last rise or fall. */
+    size: 112,
     minSize: 64,
     maxSize: 240,
     header: ColumnHeader,

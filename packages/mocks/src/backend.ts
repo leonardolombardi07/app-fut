@@ -952,9 +952,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   setAttributes(ctx, input) {
+    const actor = signedIn(ctx)
     const membership = found(ctx.db.get('memberships', input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'ratings.edit')
     ctx.db.put('memberships', { ...membership, attributes: input.attributes })
+    /* Append-only: what it was and what it is now, so the overall's rise or fall can be read. */
+    ctx.db.put('attributeChanges', {
+      id: input.changeId,
+      groupId: membership.groupId,
+      membershipId: membership.id,
+      playerId: membership.playerId,
+      before: membership.attributes,
+      after: input.attributes,
+      by: actor,
+      at: ctx.now,
+    })
   },
 
   setPlaystyles(ctx, input) {
@@ -982,6 +994,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
     const next: typeof group = { ...group }
     if (input.name !== undefined) next.name = input.name
+    if (input.shortName === null) delete next.shortName
+    else if (input.shortName !== undefined) next.shortName = input.shortName
     if (input.icon === null) delete next.icon
     else if (input.icon !== undefined) next.icon = input.icon
     if (input.colour === null) delete next.colour

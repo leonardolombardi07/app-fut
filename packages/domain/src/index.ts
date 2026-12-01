@@ -1,6 +1,7 @@
 export * from './affinity'
 export * from './attachment'
 export * from './attributes'
+export * from './attribute-history'
 export * from './balancer'
 export * from './best-of'
 export * from './championship'

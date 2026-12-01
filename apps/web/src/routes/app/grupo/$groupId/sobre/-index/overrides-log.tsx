@@ -2,7 +2,7 @@ import { displayName, type GroupId } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { useOverrides, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { Section } from '../../../-shared/screen'
+import { Section } from '../../../../-shared/screen'
 
 /** Every time an organizer let someone in although the entry policy said no. Trust: base register. */
 export function OverridesLog({ groupId }: { groupId: GroupId }) {

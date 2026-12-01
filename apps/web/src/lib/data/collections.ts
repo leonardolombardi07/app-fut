@@ -94,6 +94,17 @@ function createAll() {
         }),
       ),
     ),
+    attributeChanges: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'attributeChanges',
+          queryKey: ['attributeChanges'],
+          queryFn: () => load('attributeChanges'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     invites: createCollection(
       whole(
         queryCollectionOptions({

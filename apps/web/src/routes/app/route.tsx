@@ -1,5 +1,6 @@
-import { Outlet, createFileRoute, useLocation } from '@tanstack/react-router'
-import { DataGate, useHomeGroupId, useViewer } from '@/lib/data'
+import { type GroupId, type PlayerId } from '@repo/domain'
+import { Outlet, createFileRoute, useLocation, useParams } from '@tanstack/react-router'
+import { DataGate, useGroupIdBehind, useHomeGroupId, useMembershipsOf, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useAppTheme } from '@/lib/theme'
 import { BottomNav } from './-route/bottom-nav'
@@ -21,10 +22,25 @@ function AppLayout() {
   )
 }
 
+/**
+ * The group the navigation is about. The screen decides: a group's own
+ * screens name it in the address, and an open pelada or championship belongs
+ * to one. Only the viewer's own groups count; on any other screen (the
+ * person's own, or another group's page) it is the group they were last in.
+ */
+function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
+  const params = useParams({ strict: false })
+  const memberships = useMembershipsOf(viewerId)
+  const last = useHomeGroupId(viewerId)
+  const behind = useGroupIdBehind(params.sessionId, params.competitionId)
+  const onScreen = params.groupId ?? behind
+  return memberships.some((membership) => membership.groupId === onScreen) ? onScreen : last
+}
+
 function Shell() {
   useHistoryKeys()
   const viewer = useViewer()
-  const groupId = useHomeGroupId(viewer.playerId)
+  const groupId = useShownGroupId(viewer.playerId)
   const { pathname } = useLocation()
   /* The session-day board and the scoreboard own the whole screen. */
   const immersive = pathname.endsWith('/campo') || pathname.endsWith('/placar')
@@ -33,7 +49,7 @@ function Shell() {
     <>
       <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
-        {immersive ? null : <BottomNav groupId={groupId} />}
+        {immersive ? null : <BottomNav viewerId={viewer.playerId} groupId={groupId} />}
         <div className="min-w-0 flex-1">
           <Outlet />
         </div>

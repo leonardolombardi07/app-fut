@@ -6,6 +6,7 @@ import {
   computeRecords,
   currentTallies,
   defaultPosition,
+  lastOverallChanges,
   overallOf,
   reliabilityOf,
   rosterOf,
@@ -20,6 +21,7 @@ import {
   type Match,
   type MatchEvent,
   type MatchId,
+  type OverallChange,
   type Player,
   type PlayerId,
   type PlayerRecord,
@@ -35,6 +37,7 @@ import { usePickedGroupId } from './current-group'
 import {
   useAttendances,
   useAttendancesOfSessions,
+  useAttributeChanges,
   useLedger,
   useMatchEvents,
   useMatches,
@@ -62,6 +65,8 @@ export function groupEventsByMatch(events: readonly MatchEvent[]): Map<MatchId, 
 export type GroupInsights = {
   records: Map<PlayerId, PlayerRecord>
   ratings: Map<PlayerId, Rating>
+  /** How each player's overall moved the last time the organizers changed it. */
+  overallChanges: Map<PlayerId, OverallChange>
   /** Show-up rate in percent; absent when a player has no history. */
   reliability: Map<PlayerId, number>
   /** What each player owes (positive) or is owed (negative), to the pot and to each other. */
@@ -113,6 +118,7 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
   const memberships = useMemberships(groupId)
   const peerRatings = usePeerRatings(groupId)
   const ledger = useLedger(groupId)
+  const attributeChanges = useAttributeChanges(groupId)
 
   return useMemo(() => {
     const eventsByMatch = groupEventsByMatch(events)
@@ -121,6 +127,7 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
     const finished = new Set(
       sessions.filter((session) => session.status === 'finished').map((session) => session.id),
     )
+    const memberIds = new Set(memberships.map((membership) => membership.playerId))
     const ratings = new Map<PlayerId, Rating>()
     const reliability = new Map<PlayerId, number>()
     for (const membership of memberships) {
@@ -148,6 +155,10 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
     return {
       records,
       ratings,
+      /* Members only: the log outlives a membership, and a removed player is not news. */
+      overallChanges: lastOverallChanges(attributeChanges, (playerId) =>
+        memberIds.has(playerId) ? players.get(playerId)?.position : undefined,
+      ),
       reliability,
       balances: balances(ledger),
       history: { matches, eventsByMatch, tallies, attendances, finished },
@@ -162,6 +173,7 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
     peerRatings,
     attendances,
     ledger,
+    attributeChanges,
   ])
 }
 

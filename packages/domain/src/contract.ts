@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { Tie, tieKey } from './affinity'
 import { Attachment, AttachmentList } from './attachment'
+import { AttributeChange } from './attribute-history'
 import { Attributes } from './attributes'
 import { Ranking } from './best-of'
 import {
@@ -33,6 +34,7 @@ import {
   GroupColour,
   GroupIcon,
   GroupName,
+  GroupShortName,
   Invite,
   InviteRequirement,
   MemberRole,
@@ -69,6 +71,7 @@ import {
   VenueChangeId,
   VenueId,
   VouchId,
+  AttributeChangeId,
 } from './ids'
 import {
   BillingPeriod,
@@ -150,6 +153,7 @@ export const resources = {
   venueChanges: VenueChange,
   groups: Group,
   memberships: Membership,
+  attributeChanges: AttributeChange,
   invites: Invite,
   sessions: Session,
   attendances: Attendance,
@@ -327,9 +331,14 @@ export const commands = {
     input: z.object({ groupId: GroupId, policy: EntryRule }),
     touches: ['groups'],
   }),
+  /** Logged as an `AttributeChange` (id from the caller), so the overall's rise or fall is known. */
   setAttributes: command({
-    input: z.object({ membershipId: MembershipId, attributes: Attributes }),
-    touches: ['memberships'],
+    input: z.object({
+      membershipId: MembershipId,
+      changeId: AttributeChangeId,
+      attributes: Attributes,
+    }),
+    touches: ['memberships', 'attributeChanges'],
   }),
   /** The organizers' word on what a player is known for in the group. Replaces the list. */
   setPlaystyles: command({
@@ -346,13 +355,16 @@ export const commands = {
     touches: ['ties'],
   }),
   /**
-   * How the group shows itself: its name, its icon and the colour of its header.
-   * Only the fields sent change, so two quick edits never undo each other.
+   * How the group shows itself: its name, its short name, its icon and the
+   * colour of its header. Only the fields sent change, so two quick edits never
+   * undo each other.
    */
   setGroupIdentity: command({
     input: z.object({
       groupId: GroupId,
       name: GroupName.optional(),
+      /** `null`: none, the name is used. */
+      shortName: GroupShortName.nullable().optional(),
       /** `null`: the group's initial. */
       icon: GroupIcon.nullable().optional(),
       /** `null`: no colour of its own. */

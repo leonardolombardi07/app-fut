@@ -185,7 +185,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Outbox, background jobs and notification delivery.** Reminders are a button that changes its label.
 - **Real-time signals.** A `BroadcastChannel` stands in for the vendor: it reaches tabs and windows of one browser, not other devices, and has no reconnect, missed-message or access-token handling. The real adapter must read everything again when it reconnects.
 - **Read scoping of ballots.** Every client receives every ranked ballot with its voter. The screens show only the aggregates; the real API returns a person their own ballot and everyone the projection (`bestOf`), never who ranked whom.
-- **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
+- **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes, the log of attribute edits and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
 - **Read scoping of contact.** A player's WhatsApp, phone and Instagram each carry their own audience (`nobody`, `groups`, `network`), but every client receives every player's contact and `visibleContact` is applied by the screen. The API must return a channel only to whom it reaches: "groups" means people in a group of the player's, and the people of a group the player is booked to play for (and the reverse), as `contactRelation` defines, counting only bookings at sessions still scheduled or live; the network card carries only `network` channels. A minor's contact is never stored (`setContact` refuses it) and never returned. A contact phone is what the player typed: it is not the verified phone of the account.
 
 Real in the mock, and covered by the contract tests: input validation, command authorization through `can()`, the entry policy with logged overrides, idempotency on the command id, and the append-only rules of the match log and the ledger.
@@ -375,6 +375,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `SessionTally` | The day's goals logged without matches (só os gols do dia) |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
 | `Rating` | The number used for teams: attributes, peers and results blended (nota) |
+| `AttributeChange` | One line of the append-only log of attribute edits: before, after, who, when |
+| `OverallChange` | How a player's overall moved the last time the organizers changed it (projected) |
 | `Position` | Where a player plays, one of the thirteen Brazilian positions (GOL, ZAG, LD, LE, VOL, MC, MEI, MD, ME, PD, PE, SA, CA) |
 | `Line` | The broad line of a position (goalkeeper, defender, midfielder, forward); derived with `lineOf`, never stored. Ratings, the balancer and lineups read it |
 | `Playstyle` | What the organizers say a player is known for in a group, at most three (habilidades); feeds nothing |
@@ -517,6 +519,15 @@ Team size: court, else group. It is copied into the session when scheduled and e
 
 Rejected: one `name` field split on spaces (wrong for compound first names); a club as a link to a team in the app (most clubs are not in it).
 
+### The overall's rise or fall (2026-11-27)
+
+- **Every attribute edit is logged** (`attributeChanges`, append-only): `setAttributes` carries a caller-made `changeId`, and the server adds a line with the attributes before and after, who and when. The membership keeps only the attributes as they are now. An undo or redo is one more line, like any command (section 19). `addPlayers` logs nothing: a first rating is not a change.
+- **The diff is projected, never stored** (`lastOverallChange`). Edits of one player less than 30 minutes apart are one change (`editBurstGapMs`): the editor saves on every slider step and keystroke. Both ends are read at the player's current position, so a new position is not a rise or a fall. A change that ended where it began (undone, or details that left the overall alone) is skipped for the one before it. A first rating (unknown before) is no change.
+- **It is the organizers' overall that moves, not the rating.** The arrow sits beside the overall of the attributes (the table's "Geral", the profile heading, the group page's "Quem subiu e quem caiu"), never beside the blended rating it would not explain.
+- The client writes the log line optimistically with the attributes, like the server does, so the arrow moves as the organizer types.
+
+Rejected: a stored diff or a "previous attributes" field on the membership (a mutable second source of truth, and a per-keystroke save would make it always the last step); the rating's own history (it moves with results and peers, not only edits).
+
 ### Cost
 
 Group insights read finished matches and finished sessions only, so a goal or a presence tap on the board does not recompute the group's history.
@@ -629,8 +640,19 @@ Decided 2026-11-26.
 
 ### One place for the group itself
 
-- The group has its own page at `/app/grupo/$groupId`, on the rail as "Grupo" and under Mais on phones, for **everyone in the group**. Its tabs are in the address (`?aba=`): `geral` (when and where, how it plays and what it costs, who organizes, what it takes to join), `locais` (usual days and the venues they are at) and `ajustes` (identity, entry policy, team size, caixa rules, invites, overrides).
+- The group has its own page at `/app/grupo/$groupId/sobre` ("Sobre o grupo": on the rail, and among the areas on the group's home on phones), for **everyone in the group** and for whoever opens the group from outside. `/app/grupo/$groupId` itself is the group's home, for its people; anyone else is sent on to `/sobre` (see "Two places" below). Its tabs are in the address (`?aba=`): `geral` (when and where, how it plays and what it costs, who organizes, what it takes to join), `locais` (usual days and the venues they are at) and `ajustes` (identity, entry policy, team size, caixa rules, invites, overrides).
 - The settings tab shows only to someone allowed at least one of `group.edit`, `policy.edit`, `session.manage`, `ledger.edit`, and each block inside is gated by its own permission. The nav item is never gated: the tabs are. This replaces the old Ajustes screen and the Admin placeholder.
+
+### Two places: the group's and the person's
+
+Decided 2026-11-26. Nothing in the app is called "Início" or "Mais": each place is named for whose it is.
+
+- **The group's**: `/app/grupo/$groupId` is its home (next pelada, what is waiting, numbers, every area), and its areas hang under it. **The person's**: `/app/voce` (their week across groups, their groups, a goalkeeper's work, and the way to Descobrir, the profile and the settings). `/app` is not a screen: it opens the group last opened, or Você for someone in no group.
+- **The address says which group the app shows.** Switching group is navigating to that group's home; nothing else is set. The navigation follows the screen: a group's own screens name it, and an open pelada or championship belongs to one (`useShownGroupId` in `routes/app/route.tsx`). Only the viewer's own groups count; on a personal screen, or another group's page, the navigation keeps the group last opened.
+- **The group last opened** is a preference of the browser (`ui:group`), written only by the group's own routes (`grupo/$groupId/route.tsx`) when the viewer is in that group. A pelada or championship opened by link moves the navigation while it is on screen but is not remembered, so going back restores the group the person was in.
+- **Navigation.** Phone bar: the group (its mark and its short name, `shortNameOf`: an optional `Group.shortName` of up to 10 letters, else the name, cut; a second tap while on its home opens the switcher), Peladas, Caixa, A Tropa, Você. Rail: the group at its head (the switcher for someone in several), Resumo, Peladas, Campeonatos, Caixa, A Tropa, Estatísticas, Sobre o grupo; then "Todos os grupos": Você, Descobrir, Perfil, Configurações. Someone in no group has only the person's block.
+- **Headers.** A group's screens wear the group; every other screen has a plain header (`Screen` no longer defaults to a group), so the header says which of the two places this is. On a group's top-level screen (no back arrow) the header's identity is the switcher for someone in several groups.
+- **The week answers in place** through the same `AnswerPanel` and entry rules as the group's home, in a sheet that computes that one group's insights only while open.
 
 ### Usual days
 

@@ -2,6 +2,7 @@ import {
   defaultLedgerSettings,
   displayName,
   ledgerAccess,
+  overallOf,
   type AttributeRef,
   type GroupId,
   type Player,
@@ -12,7 +13,9 @@ import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
+import { useFormat } from '@/lib/format'
 import { ScopedLedger } from '../ledger/scoped-ledger'
+import { ScoreChange } from '../skill/score-change'
 import { shownScore } from '../skill/score-chip'
 import { AttributesTab } from './attributes-tab'
 import { OverviewTab } from './overview-tab'
@@ -43,8 +46,11 @@ function Heading({
   insights: GroupInsights
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const { membership } = useStanding(groupId, player.id)
   const record = insights.records.get(player.id)
+  /* The organizers' overall, with how it moved the last time they changed it. */
+  const overall = membership ? overallOf(membership.attributes, player.position) : null
   const stats = [
     { id: 'games', label: 'profile.stats.games', value: record?.games ?? 0 },
     { id: 'wins', label: 'profile.stats.wins', value: record?.won ?? 0 },
@@ -71,6 +77,18 @@ function Heading({
               <FormattedMessage id="profile.guest" />
             </Badge>
           ) : null}
+          {overall === null ? null : (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 text-sm leading-6"
+              data-testid="profile-overall"
+            >
+              <span className="text-text-muted">
+                <FormattedMessage id="attribute.table.general" />
+              </span>
+              <span className="font-semibold tabular-nums">{format.score(overall)}</span>
+              <ScoreChange change={insights.overallChanges.get(player.id)} />
+            </span>
+          )}
         </div>
       </div>
       <dl className="grid max-w-md grid-cols-4 gap-2" data-testid="profile-stats">

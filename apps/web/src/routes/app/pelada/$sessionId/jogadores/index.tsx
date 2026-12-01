@@ -49,6 +49,7 @@ function Players({ session }: { session: Session }) {
           <AttributeTable
             rows={rows}
             ratings={insights.ratings}
+            changes={insights.overallChanges}
             editable={can('ratings.edit')}
             caption={title}
           />

@@ -413,6 +413,7 @@ export const network = {
   'dev.persona.player': 'Jogador',
   'dev.persona.guest': 'Convidado',
   'dev.persona.goalkeeper': 'Goleiro',
+  'dev.persona.newcomer': 'Sem grupo',
   'dev.reset': 'Zerar dados',
   'dev.catalog': 'Catálogo de componentes',
 } as const

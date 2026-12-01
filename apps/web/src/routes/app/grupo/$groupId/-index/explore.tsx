@@ -15,7 +15,7 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { SoccerBall } from '@/components/icons/soccer-ball'
-import { Section } from '../-shared/screen'
+import { Section } from '../../../-shared/screen'
 
 type Area = {
   id: string
@@ -99,10 +99,10 @@ export function Explore({
     },
     {
       id: 'group',
-      title: 'nav.group',
+      title: 'nav.about',
       hint: 'home.explore.group',
       icon: Users,
-      link: { to: '/app/grupo/$groupId', params },
+      link: { to: '/app/grupo/$groupId/sobre', params },
     },
     {
       id: 'discover',

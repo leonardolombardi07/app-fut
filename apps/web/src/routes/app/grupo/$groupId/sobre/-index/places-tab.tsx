@@ -11,7 +11,7 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { removeGroupSlot, setMainSlot, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { Section } from '../../../-shared/screen'
+import { Section } from '../../../../-shared/screen'
 import { SlotSheet } from './slot-sheet'
 
 /** Which sheet is open: a new day, or one of the group's. */

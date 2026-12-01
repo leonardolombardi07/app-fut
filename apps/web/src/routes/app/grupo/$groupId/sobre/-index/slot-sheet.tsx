@@ -7,7 +7,7 @@ import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { newSlotId, setGroupSlot, useVenues } from '@/lib/data'
 import { weekdays } from '@/lib/weekday'
-import { PlaceSelect, type Place } from '../../../-shared/place-select'
+import { PlaceSelect, type Place } from '../../../../-shared/place-select'
 import { NewVenueSheet } from './new-venue-sheet'
 
 type Draft = Omit<UsualSlot, 'id'>

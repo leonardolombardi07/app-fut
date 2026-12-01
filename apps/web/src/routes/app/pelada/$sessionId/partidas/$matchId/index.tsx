@@ -171,13 +171,7 @@ function MatchDetail({
             className={cn('flex-col gap-3', shown === 'lineups' ? 'flex' : 'hidden lg:flex')}
           >
             <Heading id="match-lineups-heading" view="lineups" />
-            <Lineups
-              match={match}
-              events={events}
-              day={day}
-              editable={editable}
-              member={member}
-            />
+            <Lineups match={match} events={events} day={day} editable={editable} member={member} />
           </section>
           {counted ? (
             <section

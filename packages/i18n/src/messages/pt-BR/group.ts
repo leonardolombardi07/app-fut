@@ -4,7 +4,10 @@ export const group = {
   'roster.add.title': 'Adicionar jogador',
   'roster.add.description': 'Entra como convidado, sem conta. O perfil pode ser assumido depois.',
   'roster.add.submit': 'Adicionar',
-  'groups.switch': 'Trocar',
+  'groups.switch.label': 'Trocar de grupo',
+  'groups.next': 'Próxima: {day}, {time}',
+  'groups.next.none': 'Nenhuma pelada marcada',
+  'groups.you.hint': 'Sua semana e tudo que é seu, em todos os grupos',
   'groups.title': 'Seus grupos',
   'member.role.admin': 'Organizador',
   'member.role.member': 'Jogador',
@@ -285,6 +288,9 @@ export const group = {
 
   'settings.identity.title': 'Cara do grupo',
   'settings.identity.name': 'Nome',
+  'settings.identity.shortName': 'Nome curto',
+  'settings.identity.shortName.hint':
+    'Até 10 letras, para onde o nome não cabe, como a barra do celular. Vazio, vai o nome.',
   'settings.identity.icon': 'Ícone',
   'settings.identity.icon.initial': 'Inicial do nome',
   'settings.identity.colour': 'Cor do topo',
@@ -369,7 +375,6 @@ export const group = {
   'weekday.short.5': 'Sex',
   'weekday.short.6': 'Sáb',
 
-  'group.kicker': 'Grupo',
   'group.tabs': 'Partes do grupo',
   'group.tab.overview': 'Visão geral',
   'group.tab.places': 'Dias e locais',

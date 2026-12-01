@@ -273,6 +273,7 @@ function SessionDetail({ session }: { session: Session }) {
             <AttributeTable
               rows={tableRows}
               ratings={insights.ratings}
+              changes={insights.overallChanges}
               editable={can('ratings.edit')}
               caption={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}
             />

@@ -40,7 +40,7 @@ function MeScreen() {
   return (
     <Screen
       title={intl.formatMessage({ id: 'me.title' })}
-      back={{ to: '/app/mais' }}
+      back={{ to: '/app/voce' }}
       actions={
         groupId === undefined ? undefined : <CompareLink groupId={groupId} playerId={player.id} />
       }

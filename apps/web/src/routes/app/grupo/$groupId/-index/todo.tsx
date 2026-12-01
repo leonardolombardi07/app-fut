@@ -34,8 +34,8 @@ import { Card } from '@/components/ui/card'
 import { now, useCompetitions, useMatches, useOpenCalls, type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
-import { Section } from '../-shared/screen'
-import { useMonthName } from '../-shared/ledger/describe'
+import { Section } from '../../../-shared/screen'
+import { useMonthName } from '../../../-shared/ledger/describe'
 
 /** One thing that needs the person, and where it is done. */
 type Todo = {

@@ -1,14 +1,14 @@
-import { GroupName, type Group } from '@repo/domain'
+import { GroupName, GroupShortName, type Group } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
 import { setGroupIdentity } from '@/lib/data'
-import { HeaderColourPicker, IconPicker } from '../../-shared/look-pickers'
+import { HeaderColourPicker, IconPicker } from '../../../-shared/look-pickers'
 
 type Identity = Omit<Parameters<typeof setGroupIdentity>[0], 'groupId'>
 
 /**
- * How the group shows itself: name, icon and the colour of its header. Live,
+ * How the group shows itself: name, short name, icon and the colour of its header. Live,
  * like the other settings, and the screen's own header is the preview.
  */
 export function Identity({ group, editable }: { group: Group; editable: boolean }) {
@@ -36,6 +36,28 @@ export function Identity({ group, editable }: { group: Group; editable: boolean 
             return
           }
           if (named.data !== group.name) change({ name: named.data })
+        }}
+      />
+      <TextField
+        key={`short-${group.shortName ?? ''}`}
+        label={intl.formatMessage({ id: 'settings.identity.shortName' })}
+        hint={intl.formatMessage({ id: 'settings.identity.shortName.hint' })}
+        defaultValue={group.shortName ?? ''}
+        maxLength={10}
+        disabled={!editable}
+        data-testid="group-short-name"
+        onBlur={(event) => {
+          /* Emptied: back to the name itself. */
+          if (event.target.value.trim() === '') {
+            if (group.shortName !== undefined) change({ shortName: null })
+            return
+          }
+          const named = GroupShortName.safeParse(event.target.value)
+          if (!named.success) {
+            event.target.value = group.shortName ?? ''
+            return
+          }
+          if (named.data !== group.shortName) change({ shortName: named.data })
         }}
       />
       <IconPicker

@@ -279,7 +279,7 @@ function Discover({
   return (
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
-        <Screen title={intl.formatMessage({ id: 'discover.title' })} back={{ to: '/app/mais' }}>
+        <Screen title={intl.formatMessage({ id: 'discover.title' })} back={{ to: '/app/voce' }}>
           {canManage ? (
             <Tabs
               label={intl.formatMessage({ id: 'discover.tabs' })}

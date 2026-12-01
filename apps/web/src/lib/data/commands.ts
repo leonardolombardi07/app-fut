@@ -1,5 +1,6 @@
 import {
   AttendanceId,
+  AttributeChangeId,
   AvailabilityId,
   TeamId,
   type CommandInput,
@@ -270,7 +271,11 @@ export function setEntryPolicy(input: { groupId: string; policy: EntryRule }): P
   })
 }
 
-/** Optimistic: the editor saves as it is used. */
+/**
+ * Optimistic: the editor saves as it is used. Each write, undo and redo
+ * included, is one more line in the attribute log, written here as the API
+ * writes it, so the overall's rise or fall shows at once.
+ */
 export function setAttributes(input: {
   membershipId: string
   attributes: Attributes
@@ -280,9 +285,24 @@ export function setAttributes(input: {
     return collections().memberships.get(membershipId)?.attributes
   }
   function write(attributes: Attributes): Promise<boolean> {
-    return sendOptimistic('setAttributes', { membershipId, attributes }, () => {
+    const changeId = AttributeChangeId.parse(newId())
+    return sendOptimistic('setAttributes', { membershipId, changeId, attributes }, () => {
       const row = collections().memberships.get(membershipId)
-      return row && collections().memberships.utils.writeUpsert({ ...row, attributes })
+      if (!row) return undefined
+      const logged = collections().attributeChanges.utils.writeInsert({
+        id: changeId,
+        groupId: row.groupId,
+        membershipId,
+        playerId: row.playerId,
+        before: row.attributes,
+        after: attributes,
+        by: currentPlayerId(),
+        at: now(),
+      })
+      return Promise.all([
+        logged,
+        collections().memberships.utils.writeUpsert({ ...row, attributes }),
+      ])
     }).saved
   }
   const before = read()
@@ -359,6 +379,7 @@ export function setTie(input: {
 export function setGroupIdentity(input: {
   groupId: string
   name?: string
+  shortName?: string | null
   icon?: GroupIcon | null
   colour?: GroupColour | null
 }): Promise<boolean> {
@@ -371,6 +392,7 @@ export function setGroupIdentity(input: {
       if (!group) return undefined
       return {
         ...(input.name === undefined ? {} : { name: group.name }),
+        ...(input.shortName === undefined ? {} : { shortName: group.shortName ?? null }),
         ...(input.icon === undefined ? {} : { icon: group.icon ?? null }),
         ...(input.colour === undefined ? {} : { colour: group.colour ?? null }),
       }

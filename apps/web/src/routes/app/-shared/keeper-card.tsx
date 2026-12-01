@@ -8,7 +8,7 @@ import { Card } from '@/components/ui/card'
 import { now, useAllSessions, useMembershipsOf, useNetworkCards, useOpenCalls } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
-import { Section } from '../-shared/screen'
+import { Section } from './screen'
 
 /**
  * A goalkeeper's work at a glance: offers they could take, answers they owe,

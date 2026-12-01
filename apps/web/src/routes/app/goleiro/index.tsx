@@ -54,7 +54,7 @@ function KeeperScreen() {
   )
   if (player.position !== 'goalkeeper' && !involved) {
     return (
-      <Screen title={intl.formatMessage({ id: 'keeper.title' })} back={{ to: '/app/mais' }}>
+      <Screen title={intl.formatMessage({ id: 'keeper.title' })} back={{ to: '/app/voce' }}>
         <EmptyState title={intl.formatMessage({ id: 'keeper.notKeeper' })} />
       </Screen>
     )
@@ -115,7 +115,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
   return (
     <Screen
       title={intl.formatMessage({ id: 'keeper.title' })}
-      back={{ to: '/app/mais' }}
+      back={{ to: '/app/voce' }}
       className="lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-10"
     >
       <div className="flex min-w-0 flex-col gap-6">

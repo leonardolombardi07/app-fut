@@ -31,19 +31,18 @@ import {
   useVenues,
   type GroupInsights,
 } from '@/lib/data'
-import { AddPersonSheet } from '../-shared/add-person-sheet'
-import { PlayerRow } from '../-shared/player-row'
-import { ScheduleSheet } from '../-shared/schedule-sheet'
-import { Screen, Section } from '../-shared/screen'
-import { AnswerPanel, SessionSummary } from '../-shared/session-panel'
-import { ScoreChip, shownScore } from '../-shared/skill/score-chip'
-import { NewChampionshipSheet } from '../campeonatos/-shared/new-championship-sheet'
-import { Agenda } from './agenda'
+import { AddPersonSheet } from '../../../-shared/add-person-sheet'
+import { PlayerRow } from '../../../-shared/player-row'
+import { ScheduleSheet } from '../../../-shared/schedule-sheet'
+import { Screen, Section } from '../../../-shared/screen'
+import { AnswerPanel, SessionSummary } from '../../../-shared/session-panel'
+import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
+import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { Championships } from './championships'
 import { Explore } from './explore'
-import { GroupSwitcher } from './group-switcher'
-import { KeeperCard } from './keeper-card'
+import { KeeperCard } from '../../../-shared/keeper-card'
 import { MyNumbers } from './my-numbers'
+import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
 
@@ -121,10 +120,10 @@ function NextSession({
  * The home of one group, for whoever is looking at it. It answers two things
  * in order: what needs me now (the next pelada and my answer, then a list of
  * what is waiting on me, which is an organizer's desk and a player's short
- * reminder), and what is going on (my numbers, my week across groups, the
- * championships, the last recap, the ranking). It ends with every area of
- * the group, each with a line on what is there, so nothing is hidden behind
- * the navigation. Phones read it as one column in that order; wide screens
+ * reminder), and what is going on (my numbers, the championships, the last
+ * recap, the ranking). It ends with every area of the group, each with a line
+ * on what is there, so nothing is hidden behind the navigation. The week
+ * across groups is on the person's own screen (`/app/voce`), not here. Phones read it as one column in that order; wide screens
  * put the person's own corner beside the main column.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
@@ -241,7 +240,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         { id: 'home.greeting' },
         { name: viewer ? displayName(viewer) : '' },
       )}
-      actions={<GroupSwitcher viewerId={viewerId} currentId={groupId} />}
     >
       <div className="@container flex flex-col gap-6">
         {/* What an organizer starts most, one tap away; scrolls sideways on a phone. */}
@@ -308,10 +306,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-2 lg:order-none">
               <Todos todos={todos} />
             </div>
-            {/* A section that has nothing to say renders nothing, and so does its slot. */}
-            <div className="order-4 empty:hidden lg:order-none">
-              <Agenda viewerId={viewerId} currentGroupId={groupId} />
-            </div>
             <div className="order-9 lg:order-none">
               <Explore groupId={groupId} seesLedger={access.sees !== 'none'} keeper={isKeeper} />
             </div>
@@ -362,6 +356,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 </Section>
               </div>
             )}
+            <div className="order-8 empty:hidden lg:order-none">
+              <RatingMoves groupId={groupId} insights={insights} />
+            </div>
           </div>
         </div>
       </div>

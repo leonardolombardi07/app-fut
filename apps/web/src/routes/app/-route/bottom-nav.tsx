@@ -1,45 +1,52 @@
-import { type GroupId } from '@repo/domain'
+import { fullName, initials, shortNameOf, type GroupId, type PlayerId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Link, type LinkProps } from '@tanstack/react-router'
+import { Link, useLocation, type LinkProps } from '@tanstack/react-router'
 import {
   ChartColumn,
+  ChevronsUpDown,
   CircleDollarSign,
   Compass,
-  Home,
-  Menu,
+  Info,
+  LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
   Trophy,
   User,
-  Users,
-  type LucideIcon,
 } from 'lucide-react'
-import { useIntl } from 'react-intl'
+import { useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { SoccerBall } from '@/components/icons/soccer-ball'
+import { Avatar } from '@/components/ui/avatar'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { usePlayer } from '@/lib/data'
+import { GroupMark } from '../-shared/group-mark'
+import { GroupSwitcherSheet } from '../-shared/group-switcher'
+import { useMyGroups } from '../-shared/my-groups'
 import { useRail } from './use-rail'
 
 /**
  * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
- * the rail (on phones it is under More), `bar` only in the phone's bar.
+ * the rail (on phones it is reached from the group's home or the person's own
+ * screen), `bar` only in the phone's bar.
  */
 type Place = 'both' | 'rail' | 'bar'
 
 type Item = {
-  label: MessageKey
-  icon: LucideIcon
-  testId: string
+  /** Unique among the items; also the test id. */
+  id: string
+  label: string
+  /** An icon, or the group's mark or the person's avatar, at the icon's size. */
+  glyph: ReactNode
   link: Pick<LinkProps, 'to' | 'params'>
   place: Place
-  /** Match only the exact path, for the home tab. */
+  /** Match only the exact path, for the group's home. */
   exact?: boolean
+  /** Runs before the link is followed; may cancel it. */
+  onClick?: (event: { preventDefault: () => void }) => void
 }
-
-/** The rail's two blocks: the areas people move between, and the person's own corner at the foot. */
-type Sections = { main: Item[]; foot: Item[]; more: Item }
 
 const placeClass: Record<Place, string> = {
   both: 'flex',
@@ -47,141 +54,223 @@ const placeClass: Record<Place, string> = {
   bar: 'flex md:hidden',
 }
 
-function sectionsFor(groupId: GroupId | undefined): Sections {
-  const home: Item = {
-    label: 'nav.home',
-    icon: Home,
-    testId: 'nav-home',
-    link: { to: '/app' },
+const iconClass = 'size-6 shrink-0 md:size-5'
+/* A mark or an avatar in the bar and on the rail: the size of an icon there. */
+const tileClass = 'size-6 rounded-md text-xs'
+
+/**
+ * Navigation in two blocks, each named for whose it is. The group's: its home
+ * and its areas, led by the group itself, which is also where someone in
+ * several groups switches. The person's: Você, and what is not one group's.
+ * A thumb-zone bar at the bottom on phones (the group, three of its areas,
+ * Você); a side rail from tablets up that opens to show labels or closes to
+ * icons, as each person prefers on each device.
+ */
+export function BottomNav({
+  viewerId,
+  groupId,
+}: {
+  viewerId: PlayerId
+  /** The group the screen is showing, or the one last opened; none for someone in no group. */
+  groupId: GroupId | undefined
+}) {
+  const intl = useIntl()
+  const rail = useRail()
+  const { pathname } = useLocation()
+  const player = usePlayer(viewerId)
+  const mine = useMyGroups(viewerId)
+  const [switching, setSwitching] = useState(false)
+  const group = mine.find((each) => each.group.id === groupId)?.group
+  const several = mine.length > 1
+  const mineInitials = player ? initials(fullName(player)) : ''
+  const toggleLabel = intl.formatMessage({ id: rail.open ? 'nav.rail.close' : 'nav.rail.open' })
+  const switchLabel = intl.formatMessage({ id: 'groups.switch.label' })
+
+  function text(id: MessageKey) {
+    return intl.formatMessage({ id })
+  }
+
+  const you: Item = {
+    id: 'nav-you',
+    label: text('nav.you'),
+    glyph: <Avatar initials={mineInitials} size="sm" className={tileClass} />,
+    link: { to: '/app/voce' },
     place: 'both',
-    exact: true,
   }
-  const discover: Item = {
-    label: 'nav.discover',
-    icon: Compass,
-    testId: 'nav-discover',
-    link: { to: '/app/descobrir' },
-    place: 'rail',
-  }
-  const profile: Item = {
-    label: 'nav.profile',
-    icon: User,
-    testId: 'nav-profile',
-    link: { to: '/app/perfil' },
-    place: 'rail',
-  }
-  const config: Item = {
-    label: 'nav.config',
-    icon: Settings,
-    testId: 'nav-config',
-    link: { to: '/app/configuracoes' },
-    place: 'rail',
-  }
-  const more: Item = {
-    label: 'nav.more',
-    icon: Menu,
-    testId: 'nav-more',
-    link: { to: '/app/mais' },
-    place: 'bar',
-  }
-  if (groupId === undefined) {
-    return { main: [home, discover], foot: [profile, config], more }
-  }
-  const params = { groupId }
-  const group: Item = {
-    label: 'nav.group',
-    icon: Users,
-    testId: 'nav-group',
-    link: { to: '/app/grupo/$groupId', params },
-    place: 'rail',
-    /* Only the group page itself: its areas have items of their own. */
-    exact: true,
-  }
-  return {
-    main: [
-      home,
+  /* With no group the person's block is the whole navigation, so it is all in the bar. */
+  const personal: Place = group === undefined ? 'both' : 'rail'
+  const own: Item[] = [
+    you,
+    {
+      id: 'nav-discover',
+      label: text('nav.discover'),
+      glyph: <Compass aria-hidden="true" className={iconClass} />,
+      link: { to: '/app/descobrir' },
+      place: personal,
+    },
+    {
+      id: 'nav-profile',
+      label: text('nav.profile'),
+      glyph: <User aria-hidden="true" className={iconClass} />,
+      link: { to: '/app/perfil' },
+      place: personal,
+    },
+    {
+      id: 'nav-config',
+      label: text('nav.config'),
+      glyph: <Settings aria-hidden="true" className={iconClass} />,
+      link: { to: '/app/configuracoes' },
+      place: personal,
+    },
+  ]
+
+  function areasOf(shown: NonNullable<typeof group>): Item[] {
+    const params = { groupId: shown.id }
+    const home = `/app/grupo/${shown.id}`
+    return [
       {
-        label: 'nav.sessions',
-        icon: SoccerBall,
-        testId: 'nav-sessions',
+        /*
+         * The bar names the place for its owner: the group's mark and name are
+         * its home tab. Its short name, as a fifth of a phone fits ten letters.
+         */
+        id: 'nav-group',
+        label: shortNameOf(shown),
+        glyph: <GroupMark group={shown} size="sm" className={tileClass} />,
+        link: { to: '/app/grupo/$groupId', params },
+        place: 'bar',
+        exact: true,
+        /* Already home: a second tap on the group is asking for another one. */
+        onClick(event) {
+          if (several && (pathname === home || pathname === `${home}/`)) {
+            event.preventDefault()
+            setSwitching(true)
+          }
+        },
+      },
+      {
+        id: 'nav-overview',
+        label: text('nav.overview'),
+        glyph: <LayoutDashboard aria-hidden="true" className={iconClass} />,
+        link: { to: '/app/grupo/$groupId', params },
+        place: 'rail',
+        exact: true,
+      },
+      {
+        id: 'nav-sessions',
+        label: text('nav.sessions'),
+        glyph: <SoccerBall aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/peladas', params },
         place: 'both',
       },
       {
-        label: 'nav.competitions',
-        icon: Trophy,
-        testId: 'nav-competitions',
+        id: 'nav-competitions',
+        label: text('nav.competitions'),
+        glyph: <Trophy aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/campeonatos', params },
         place: 'rail',
       },
       {
-        label: 'nav.ledger',
-        icon: CircleDollarSign,
-        testId: 'nav-ledger',
+        id: 'nav-ledger',
+        label: text('nav.ledger'),
+        glyph: <CircleDollarSign aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/caixa', params },
         place: 'both',
       },
       {
-        label: 'nav.roster',
-        icon: SlideTackle,
-        testId: 'nav-roster',
+        id: 'nav-roster',
+        label: text('nav.roster'),
+        glyph: <SlideTackle aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/elenco', params },
         place: 'both',
       },
       {
-        label: 'nav.stats',
-        icon: ChartColumn,
-        testId: 'nav-stats',
+        id: 'nav-stats',
+        label: text('nav.stats'),
+        glyph: <ChartColumn aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/estatisticas', params },
         place: 'rail',
       },
-      group,
-      discover,
-    ],
-    foot: [profile, config],
-    more,
+      {
+        id: 'nav-about',
+        label: text('nav.about'),
+        glyph: <Info aria-hidden="true" className={iconClass} />,
+        link: { to: '/app/grupo/$groupId/sobre', params },
+        place: 'rail',
+      },
+    ]
   }
-}
 
-/**
- * Navigation between the top-level areas of the current group: a thumb-zone bar
- * at the bottom on phones, and a side rail from tablets up that opens to show
- * labels or closes to icons, as each person prefers on each device.
- */
-export function BottomNav({ groupId }: { groupId: GroupId | undefined }) {
-  const intl = useIntl()
-  const rail = useRail()
-  const toggleLabel = intl.formatMessage({ id: rail.open ? 'nav.rail.close' : 'nav.rail.open' })
-  const { main, foot, more } = sectionsFor(groupId)
-
-  function renderItem(item: Item, className?: string) {
-    const label = intl.formatMessage({ id: item.label })
+  function renderItem(item: Item) {
     const link = (
       <Link
-        key={item.label}
+        key={item.id}
         {...item.link}
         activeOptions={{ exact: item.exact ?? false, includeSearch: false }}
         activeProps={{ className: 'text-text md:bg-surface-muted' }}
         inactiveProps={{ className: 'text-text-muted' }}
-        data-testid={item.testId}
+        data-testid={item.id}
         className={cn(
-          'min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl text-center text-xs font-semibold',
-          'md:min-h-11 md:flex-none md:hover:bg-surface-muted',
+          'min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs font-semibold',
+          'md:min-h-11 md:flex-none md:px-0 md:hover:bg-surface-muted',
           rail.open && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
           placeClass[item.place],
-          className,
         )}
+        {...(item.onClick === undefined ? {} : { onClick: item.onClick })}
       >
-        <item.icon aria-hidden="true" className="size-6 shrink-0 md:size-5" />
+        {item.glyph}
         {/* Closed, the name is still there for screen readers, and in a tooltip. */}
-        <span className={cn(!rail.open && 'md:sr-only')}>{label}</span>
+        <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>{item.label}</span>
       </Link>
     )
     return rail.open ? (
       link
     ) : (
-      <Tooltip key={item.label} label={label} side="right">
+      <Tooltip key={item.id} label={item.label} side="right">
         {link}
+      </Tooltip>
+    )
+  }
+
+  /* The rail's head: whose areas these are. For someone in several groups, the switcher. */
+  function renderGroupHead(shown: NonNullable<typeof group>) {
+    const headClass = cn(
+      'mb-1 hidden min-h-12 items-center gap-3 rounded-xl border border-border text-left md:flex',
+      rail.open ? 'px-2' : 'justify-center',
+    )
+    const name = (
+      <span
+        className={cn('min-w-0 flex-1 truncate text-sm font-semibold', !rail.open && 'sr-only')}
+      >
+        {shown.name}
+      </span>
+    )
+    const mark = <GroupMark group={shown} size="sm" />
+    if (!several) {
+      return (
+        <div className={headClass} data-testid="nav-group-head">
+          {mark}
+          {name}
+        </div>
+      )
+    }
+    return (
+      <Tooltip label={switchLabel} side="right">
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          data-testid="nav-group-switch"
+          onClick={() => {
+            setSwitching(true)
+          }}
+          className={cn(headClass, 'hover:bg-surface-muted')}
+        >
+          {mark}
+          {name}
+          {rail.open ? (
+            <ChevronsUpDown aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+          ) : null}
+          <span className="sr-only">{switchLabel}</span>
+        </button>
       </Tooltip>
     )
   }
@@ -216,10 +305,31 @@ export function BottomNav({ groupId }: { groupId: GroupId | undefined }) {
           <span className={cn(!rail.open && 'sr-only')}>{toggleLabel}</span>
         </button>
       </Tooltip>
-      {main.map((item) => renderItem(item))}
-      {/* The first of the foot pushes the whole block to the bottom of the rail. */}
-      {foot.map((item, index) => renderItem(item, index === 0 ? 'md:mt-auto' : undefined))}
-      {renderItem(more)}
+      {group === undefined ? null : (
+        <>
+          {renderGroupHead(group)}
+          {areasOf(group).map(renderItem)}
+          {/* What follows is the person's, whatever the group: a name when there is room, a rule when not. */}
+          <p
+            className={cn(
+              'mt-auto hidden border-t border-border pt-3 text-xs font-semibold tracking-wide text-text-muted uppercase md:block',
+              rail.open ? 'px-3 pb-1' : 'pb-0',
+            )}
+          >
+            <span className={cn(!rail.open && 'sr-only')}>
+              <FormattedMessage id="nav.allGroups" />
+            </span>
+          </p>
+        </>
+      )}
+      {own.map(renderItem)}
+      <GroupSwitcherSheet
+        viewerId={viewerId}
+        currentId={group?.id}
+        initials={mineInitials}
+        open={switching}
+        onOpenChange={setSwitching}
+      />
     </nav>
   )
 }

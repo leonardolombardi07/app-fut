@@ -45,7 +45,7 @@ function NewGroupScreen() {
         ...(icon === null ? {} : { icon }),
         ...(colour === null ? {} : { colour }),
       }}
-      back={{ to: '/app/mais' }}
+      back={{ to: '/app/voce' }}
       width="form"
     >
       <p className="text-sm text-text-muted">

@@ -39,10 +39,6 @@ export const home = {
   'home.mine.none': 'Você ainda não jogou este ano.',
   'home.mine.open': 'Ver tudo',
 
-  'home.agenda.title': 'Sua agenda',
-  'home.agenda.empty': 'Nada marcado com você confirmado.',
-  'home.agenda.game': '{home} x {away}',
-
   'home.champs.title': 'Campeonatos rolando',
   'home.champs.yourTeam': 'Seu time: {team}',
   'home.champs.next': 'Próximo jogo: {home} x {away}, {when}',
@@ -73,4 +69,7 @@ export const home = {
   'home.explore.compareTitle': 'Comparar',
   'home.explore.rankingTitle': 'Ranking',
   'home.explore.keeperTitle': 'Goleiro',
+  'home.moves.title': 'Quem subiu e quem caiu',
+  'home.moves.when': 'Em {date}',
+  'home.moves.list': 'Mudanças recentes no geral dos jogadores',
 } as const

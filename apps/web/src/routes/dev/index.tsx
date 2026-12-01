@@ -18,7 +18,7 @@ export const Route = createFileRoute('/dev/')({
   component: DevIndex,
 })
 
-const personaOrder: readonly Persona[] = ['organizer', 'player', 'guest', 'goalkeeper']
+const personaOrder: readonly Persona[] = ['organizer', 'player', 'guest', 'goalkeeper', 'newcomer']
 
 function DevIndex() {
   const intl = useIntl()

@@ -11,6 +11,7 @@ import {
   type Player,
   Position,
   otherPositionsOf,
+  type OverallChange,
   type Rating,
 } from '@repo/domain'
 import { useTable, type SortingState } from '@tanstack/react-table'
@@ -78,6 +79,7 @@ function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
 export function AttributeTable({
   rows,
   ratings,
+  changes,
   editable,
   caption,
   search,
@@ -89,6 +91,8 @@ export function AttributeTable({
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
   ratings: ReadonlyMap<Player['id'], Rating>
+  /** How each overall moved the last time it was changed, shown beside it. */
+  changes: ReadonlyMap<Player['id'], OverallChange>
   editable: boolean
   /** Names the table. */
   caption: string
@@ -144,11 +148,12 @@ export function AttributeTable({
           ...row,
           attributes: row.membership?.attributes ?? unrated,
           rating: shownScore(ratings.get(row.player.id)),
+          change: changes.get(row.player.id),
           standing: row.membership ? sectionOf(row.membership) : 'outside',
           haystack: normalize(`${fullName(row.player)} ${row.player.nickname ?? ''}`),
         }))
         .sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR')),
-    [rows, ratings],
+    [rows, ratings, changes],
   )
   const columnFilters = useMemo(() => columnFiltersOf(filters), [filters])
   const columnVisibility = useMemo(() => visibilityOf(layout), [layout])

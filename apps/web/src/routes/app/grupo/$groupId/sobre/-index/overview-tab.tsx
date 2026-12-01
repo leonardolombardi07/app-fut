@@ -7,8 +7,8 @@ import { useMemberships, usePlayers, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { PlayerRow } from '../../../-shared/player-row'
-import { Section } from '../../../-shared/screen'
+import { PlayerRow } from '../../../../-shared/player-row'
+import { Section } from '../../../../-shared/screen'
 import { EntryPolicySummary } from './entry-policy'
 
 /**

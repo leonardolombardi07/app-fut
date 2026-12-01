@@ -32,6 +32,8 @@ export const squad = {
 
   'skill.score': 'Nota',
   'skill.unknown': 'Sem nota',
+  'skill.change.up': '{count, plural, one {Subiu # ponto} other {Subiu # pontos}}, era {from}',
+  'skill.change.down': '{count, plural, one {Caiu # ponto} other {Caiu # pontos}}, era {from}',
 
   'teams.suggestion':
     '{count} presentes: {teams} times de {size}, sugestão ainda não salva. Arraste ou toque para mudar.',

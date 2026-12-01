@@ -122,6 +122,7 @@ function RosterScreen() {
             <AttributeTable
               rows={everyone}
               ratings={insights.ratings}
+              changes={insights.overallChanges}
               editable={can('ratings.edit')}
               caption={intl.formatMessage({ id: 'roster.title' })}
               search={search}

@@ -147,7 +147,12 @@ export function SessionEditor({ session }: { session: Session }) {
             onClick={() => {
               void cancelSession({ sessionId: session.id }).then((cancelled) => {
                 setCancelling(false)
-                if (cancelled) void navigate({ to: '/app' })
+                if (cancelled) {
+                  void navigate({
+                    to: '/app/grupo/$groupId/peladas',
+                    params: { groupId: session.groupId },
+                  })
+                }
               })
             }}
           >
