@@ -1,11 +1,11 @@
 import { type Persona } from '@repo/mocks'
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { Segmented } from '@/components/ui/segmented'
-import { prototypeEnabled, resetMockData, setPersona, useViewer } from '@/lib/data'
+import { DataGate, prototypeEnabled, resetMockData, setPersona, useViewer } from '@/lib/data'
 import { screenGroups } from '@/lib/screens'
 import { pageHead } from '@/lib/head'
+import { MacacosLogin } from './-index/macacos-login'
 
 /*
  * Screen index of the prototype: pick who to act as, walk every screen, reset
@@ -30,7 +30,6 @@ const personaOrder: readonly Persona[] = [
 ]
 
 function DevIndex() {
-  const intl = useIntl()
   const viewer = useViewer()
 
   return (
@@ -45,18 +44,41 @@ function DevIndex() {
       </header>
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+        <h2
+          id="dev-persona"
+          className="text-sm font-semibold tracking-wide text-text-muted uppercase"
+        >
           <FormattedMessage id="dev.persona" />
         </h2>
-        <Segmented
-          label={intl.formatMessage({ id: 'dev.persona' })}
-          value={viewer.persona}
-          onValueChange={setPersona}
-          options={personaOrder.map((persona) => ({
-            value: persona,
-            label: intl.formatMessage({ id: `dev.persona.${persona}` }),
-          }))}
-        />
+        {/*
+          Toggles in two columns, not a segmented control: six personas do not fit
+          one line at 360, and the page is this narrow at every width.
+        */}
+        <div role="group" aria-labelledby="dev-persona" className="grid grid-cols-2 gap-2">
+          {personaOrder.map((persona) => (
+            <Button
+              key={persona}
+              variant={viewer.persona === persona ? 'primary' : 'secondary'}
+              aria-pressed={viewer.persona === persona}
+              onClick={() => {
+                setPersona(persona)
+              }}
+              data-testid="dev-persona"
+            >
+              <FormattedMessage id={`dev.persona.${persona}`} />
+            </Button>
+          ))}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-2">
+        <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="dev.macacos.title" />
+        </h2>
+        {/* Only this part needs the data: the rest stays usable, reset included, if it fails. */}
+        <DataGate>
+          <MacacosLogin />
+        </DataGate>
       </section>
 
       {screenGroups.map((group) => (

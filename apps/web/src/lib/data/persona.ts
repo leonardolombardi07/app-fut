@@ -5,19 +5,41 @@ import { clearHistory } from './history'
 
 /*
  * Mock-phase stand-in for authentication: the dev screen picks which seeded
- * person the app acts as. Replaced by the real session in the backend phase.
+ * person the app acts as, either a named persona or any one player by id
+ * (logging in as someone of the real group). Replaced by the real session in
+ * the backend phase.
  */
 
 const storageKey = 'mock:persona'
 const changeEvent = 'mock:persona-change'
+/** Stored before a player id, to tell it from a persona's name. */
+const playerPrefix = 'player:'
 
-function isPersona(value: string | null): value is Persona {
-  return value !== null && value in personas
+/* The real group's admin: the app opens on Fut Macacos until someone else is picked. */
+const defaultPersona: Persona = 'macacos'
+
+function isPersona(value: string): value is Persona {
+  return value in personas
 }
 
-function read(): Persona {
-  const stored = window.localStorage.getItem(storageKey)
-  return isPersona(stored) ? stored : 'organizer'
+/** The stored choice as a string, so `useSyncExternalStore` sees a stable snapshot. */
+function read(): string {
+  return window.localStorage.getItem(storageKey) ?? defaultPersona
+}
+
+export type Viewer = {
+  /** The named persona acted as, or `undefined` when logged in as a player picked by id. */
+  persona: Persona | undefined
+  playerId: PlayerId
+}
+
+function viewerOf(stored: string): Viewer {
+  if (isPersona(stored)) return { persona: stored, playerId: PlayerId.parse(personas[stored]) }
+  if (stored.startsWith(playerPrefix)) {
+    const playerId = PlayerId.safeParse(stored.slice(playerPrefix.length))
+    if (playerId.success) return { persona: undefined, playerId: playerId.data }
+  }
+  return { persona: defaultPersona, playerId: PlayerId.parse(personas[defaultPersona]) }
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -29,21 +51,28 @@ function subscribe(onChange: () => void): () => void {
   }
 }
 
-export function setPersona(persona: Persona): void {
-  if (read() !== persona) clearHistory()
-  window.localStorage.setItem(storageKey, persona)
+function write(stored: string): void {
+  if (read() !== stored) clearHistory()
+  window.localStorage.setItem(storageKey, stored)
   window.dispatchEvent(new Event(changeEvent))
+}
+
+export function setPersona(persona: Persona): void {
+  write(persona)
+}
+
+/** Act as any one player, e.g. someone of the real group. */
+export function setActingPlayer(playerId: PlayerId): void {
+  write(`${playerPrefix}${playerId}`)
 }
 
 /** The acting player's id, for code outside React (the API client, commands). */
 export function currentPlayerId(): PlayerId {
-  return PlayerId.parse(personas[read()])
+  return viewerOf(read()).playerId
 }
-
-export type Viewer = { persona: Persona; playerId: PlayerId }
 
 /** Who the app is acting as. */
 export function useViewer(): Viewer {
-  const persona = useSyncExternalStore(subscribe, read, () => 'organizer' as const)
-  return { persona, playerId: PlayerId.parse(personas[persona]) }
+  const stored = useSyncExternalStore(subscribe, read, () => defaultPersona)
+  return viewerOf(stored)
 }
