@@ -415,6 +415,7 @@ export const network = {
   'dev.persona.goalkeeper': 'Goleiro',
   'dev.persona.newcomer': 'Sem grupo',
   'dev.persona.macacos': 'Admin Macacos',
+  'nav.switchUser': 'Trocar usuário',
   'dev.macacos.title': 'Entrar como alguém do Fut Macacos',
   'dev.macacos.search': 'Buscar jogador',
   'dev.macacos.empty': 'Ninguém com esse nome.',

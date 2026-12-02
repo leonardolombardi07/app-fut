@@ -26,6 +26,7 @@ import { GroupSwitcherSheet } from '../-shared/group-switcher'
 import { useMyGroups } from '../-shared/my-groups'
 import { useRail } from './use-rail'
 import { PlayerAvatar } from '../-shared/player-avatar'
+import { UserSwitcher } from '../-shared/user-switcher'
 
 /**
  * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
@@ -193,7 +194,7 @@ export function BottomNav({
     ]
   }
 
-  function renderItem(item: Item) {
+  function renderItem(item: Item, className?: string) {
     const inside = item.nested?.some((path) => pathname.startsWith(path)) ?? false
     const link = (
       <Link
@@ -208,6 +209,7 @@ export function BottomNav({
           'md:min-h-11 md:flex-none md:px-0 md:hover:bg-surface-muted',
           rail.open && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
           placeClass[item.place],
+          className,
         )}
         {...(item.onClick === undefined ? {} : { onClick: item.onClick })}
       >
@@ -333,7 +335,7 @@ export function BottomNav({
       {group === undefined ? null : (
         <>
           {renderGroupHead(group)}
-          {areasOf(group).map(renderItem)}
+          {areasOf(group).map((item) => renderItem(item))}
           {/* What follows is the person's, whatever the group: a name when there is room, a rule when not. */}
           <p
             className={cn(
@@ -347,7 +349,18 @@ export function BottomNav({
           </p>
         </>
       )}
-      {own.map(renderItem)}
+      {/*
+        Você, and beside it on the rail the prototype's way to be someone else
+        (phones find it on Você's screen). Below it when the rail is closed.
+        On phones the row is not a box, so Você stays one of the bar's tabs.
+      */}
+      <div
+        className={cn('contents md:flex md:gap-1', rail.open ? 'md:items-center' : 'md:flex-col')}
+      >
+        {renderItem(you, 'md:flex-1')}
+        <UserSwitcher look="icon" className={cn('hidden md:flex', !rail.open && 'self-center')} />
+      </div>
+      {own.slice(1).map((item) => renderItem(item))}
       {renderBrand()}
       <GroupSwitcherSheet
         viewerId={viewerId}

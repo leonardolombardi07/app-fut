@@ -1,11 +1,10 @@
-import { type Persona } from '@repo/mocks'
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { DataGate, prototypeEnabled, resetMockData, setPersona, useViewer } from '@/lib/data'
+import { DataGate, prototypeEnabled, resetMockData, setPersona } from '@/lib/data'
+import { MacacosLogin, PersonaPicker } from '@/lib/mock-login'
 import { screenGroups } from '@/lib/screens'
 import { pageHead } from '@/lib/head'
-import { MacacosLogin } from './-index/macacos-login'
 
 /*
  * Screen index of the prototype: pick who to act as, walk every screen, reset
@@ -20,18 +19,7 @@ export const Route = createFileRoute('/dev/')({
   component: DevIndex,
 })
 
-const personaOrder: readonly Persona[] = [
-  'organizer',
-  'player',
-  'guest',
-  'goalkeeper',
-  'newcomer',
-  'macacos',
-]
-
 function DevIndex() {
-  const viewer = useViewer()
-
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8">
       <header>
@@ -50,25 +38,7 @@ function DevIndex() {
         >
           <FormattedMessage id="dev.persona" />
         </h2>
-        {/*
-          Toggles in two columns, not a segmented control: six personas do not fit
-          one line at 360, and the page is this narrow at every width.
-        */}
-        <div role="group" aria-labelledby="dev-persona" className="grid grid-cols-2 gap-2">
-          {personaOrder.map((persona) => (
-            <Button
-              key={persona}
-              variant={viewer.persona === persona ? 'primary' : 'secondary'}
-              aria-pressed={viewer.persona === persona}
-              onClick={() => {
-                setPersona(persona)
-              }}
-              data-testid="dev-persona"
-            >
-              <FormattedMessage id={`dev.persona.${persona}`} />
-            </Button>
-          ))}
-        </div>
+        <PersonaPicker labelledBy="dev-persona" />
       </section>
 
       <section className="flex flex-col gap-2">

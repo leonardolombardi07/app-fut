@@ -13,6 +13,7 @@ import { Screen, Section } from '../-shared/screen'
 import { Beyond } from './-index/beyond'
 import { Week } from './-index/week'
 import { PlayerAvatar } from '../-shared/player-avatar'
+import { UserSwitcher } from '../-shared/user-switcher'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/voce/')({
@@ -39,6 +40,8 @@ function YouScreen() {
       title={intl.formatMessage({ id: 'you.title' })}
       kicker={player ? displayName(player) : undefined}
       mark={player ? <PlayerAvatar player={player} /> : <Avatar initials="" />}
+      /* The rail has it beside Você from tablets up; phones have no rail. */
+      actions={<UserSwitcher look="button" className="md:hidden" />}
     >
       {/* On a phone one column in priority order; from desktop, the rest sits beside the week. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">

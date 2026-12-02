@@ -1,12 +1,80 @@
 import { displayName, fullName, GroupId, initials, shownPhoto } from '@repo/domain'
-import { macacosIds } from '@repo/mocks'
+import { macacosIds, type Persona } from '@repo/mocks'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
-import { photoUrl, setActingPlayer, useMemberships, usePlayers, useViewer } from '@/lib/data'
+import {
+  photoUrl,
+  setActingPlayer,
+  setPersona,
+  useMemberships,
+  usePlayers,
+  useViewer,
+} from '@/lib/data'
+
+/*
+ * Mock-phase login, until real authentication exists: who the app acts as.
+ * Used by the `/dev` index and by the app's own "Trocar usuário".
+ */
+
+const personaOrder: readonly Persona[] = [
+  'organizer',
+  'player',
+  'guest',
+  'goalkeeper',
+  'newcomer',
+  'macacos',
+]
+
+/**
+ * How a pick takes effect. By default at once, where nothing on screen
+ * depends on who is looking (the `/dev` index). Inside the app the caller
+ * leaves the current screen first: a group's page would react to the new
+ * person, e.g. send an outsider to the group's public page, before the trip home.
+ */
+export type Switch = (apply: () => void) => void
+
+function now(apply: () => void) {
+  apply()
+}
+
+/**
+ * The seed's named personas as toggles in two columns, not a segmented
+ * control: six do not fit one line at 360, and every place this shows is narrow.
+ */
+export function PersonaPicker({
+  labelledBy,
+  switching = now,
+}: {
+  /** The id of the heading that names the choice. */
+  labelledBy: string
+  switching?: Switch
+}) {
+  const viewer = useViewer()
+  return (
+    <div role="group" aria-labelledby={labelledBy} className="grid grid-cols-2 gap-2">
+      {personaOrder.map((persona) => (
+        <Button
+          key={persona}
+          variant={viewer.persona === persona ? 'primary' : 'secondary'}
+          aria-pressed={viewer.persona === persona}
+          onClick={() => {
+            switching(() => {
+              setPersona(persona)
+            })
+          }}
+          data-testid="dev-persona"
+        >
+          <FormattedMessage id={`dev.persona.${persona}`} />
+        </Button>
+      ))}
+    </div>
+  )
+}
 
 const groupId = GroupId.parse(macacosIds.group)
 
@@ -21,10 +89,10 @@ function folded(text: string): string {
 }
 
 /**
- * Mock-phase login: become any person of the real group and open the app as
- * them. Reads the live data, so people added or renamed since the seed show.
+ * Become any person of the real group and open the app as them. Reads the
+ * live data, so people added or renamed since the seed show.
  */
-export function MacacosLogin() {
+export function MacacosLogin({ switching }: { switching?: Switch }) {
   const intl = useIntl()
   const viewer = useViewer()
   const memberships = useMemberships(groupId)
@@ -69,7 +137,7 @@ export function MacacosLogin() {
         </p>
       ) : (
         <ul className="grid grid-cols-1 gap-1">
-          {/* One column: the dev index is a narrow page at every width, and two cut names short. */}
+          {/* One column: every place this shows is narrow, and two cut names short. */}
           {shown.map(({ player, role, name, full }) => {
             const current = player.id === viewer.playerId
             const photo = shownPhoto(player)
@@ -77,8 +145,17 @@ export function MacacosLogin() {
               <li key={player.id}>
                 <Link
                   to="/app"
-                  onClick={() => {
-                    setActingPlayer(player.id)
+                  onClick={(event) => {
+                    function apply() {
+                      setActingPlayer(player.id)
+                    }
+                    /* Without a `switching`, the link itself is the trip home. */
+                    if (switching === undefined) {
+                      apply()
+                      return
+                    }
+                    event.preventDefault()
+                    switching(apply)
                   }}
                   aria-current={current ? 'true' : undefined}
                   data-testid="dev-macacos-player"
