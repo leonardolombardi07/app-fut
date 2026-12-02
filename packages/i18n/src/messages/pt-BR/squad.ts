@@ -154,8 +154,22 @@ export const squad = {
   'playstyles.hint': 'O que o organizador diz que este jogador tem de especial. Não entra na nota.',
   'playstyles.empty': 'Nenhuma habilidade marcada ainda.',
   'playstyles.edit': 'Marcar habilidades',
-  'playstyles.editHint': 'Até {limit}. As mais comuns para a posição vêm primeiro.',
+  'playstyles.editHint':
+    'Até {limit}. As mais comuns para a posição vêm primeiro, ou crie uma só deste jogador.',
   'playstyles.full': 'Já são {limit}. Desmarque uma para trocar.',
+  'playstyles.create': 'Criar habilidade',
+  'playstyles.create.title': 'Nova habilidade',
+  'playstyles.custom.editTitle': 'Editar habilidade',
+  'playstyles.custom.hint': 'Só deste jogador, com as palavras e o humor do grupo.',
+  'playstyles.custom.label': 'Nome',
+  'playstyles.custom.label.error': 'Dê um nome à habilidade.',
+  'playstyles.custom.about': 'Descrição (opcional)',
+  'playstyles.custom.icon': 'Ícone',
+  'playstyles.custom.add': 'Adicionar',
+  'playstyles.custom.save': 'Salvar',
+  'playstyles.custom.editOne': 'Editar {name}',
+  'playstyle.icon':
+    '{icon, select, star {Estrela} sparkles {Brilhos} wand {Varinha} bolt {Raio} flame {Chama} snowflake {Floco de neve} rocket {Foguete} target {Alvo} ball {Bola} shield {Escudo} bricks {Muro} crown {Coroa} trophy {Troféu} badgeCheck {Selo} brain {Cérebro} graduation {Formatura} calculator {Calculadora} scale {Balança} shuffle {Embaralhar} signpost {Placa} eye {Olho} eyeOff {Olho riscado} glasses {Óculos} smile {Sorriso} drama {Teatro} ghost {Fantasma} skull {Caveira} heart {Coração} handshake {Aperto de mão} megaphone {Megafone} mic {Microfone} volume {Som} ban {Proibido} clock {Relógio} footprints {Pegadas} bike {Bicicleta} bone {Osso} hospital {Hospital} building {Prédio} briefcase {Maleta} money {Dinheiro} ticket {Ingresso} pen {Caneta} gamepad {Videogame} wifiOff {Sem sinal} beer {Cerveja} other {Música}}',
   'playstyle.maestro': 'Maestro',
   'playstyle.maestro.about':
     'Sai jogando lá de trás e dita o ritmo. Com ele, a transição parece fácil.',
@@ -187,18 +201,13 @@ export const squad = {
   'profile.attributes.edit': 'Editar atributos',
   'profile.attributes.hint': 'De 0 a 100, na visão de quem organiza o grupo.',
   'profile.stats.winRate': 'Vitórias (%)',
-  'profile.stats.sessions': 'Peladas',
   'profile.stats.bestPlayer': 'Craque da pelada',
   'profile.stats.perGame': '{value} por jogo',
+  'profile.stats.untimed': 'Nenhum jogo cronometrado',
+  'profile.stats.minutes.detail':
+    '{value} por jogo, em {count, plural, one {# jogo cronometrado} other {# jogos cronometrados}}',
   'profile.stats.results': '{won} V · {drawn} E · {lost} D',
   'profile.calendar.title': 'Jogou {played} de {total, plural, one {# pelada} other {# peladas}}',
-  'profile.calendar.hint':
-    'Últimos 12 meses. Conta o dia em que entrou em campo ou marcou. Sem escalação registrada, só quem marcou aparece.',
-  'profile.calendar.empty': 'O grupo não terminou nenhuma pelada nos últimos 12 meses.',
-  'profile.calendar.month': '{month}: jogou {played} de {total}',
-  'profile.calendar.played': 'Jogou',
-  'profile.calendar.missed': 'Não jogou',
-  'profile.calendar.unknown': 'Sem escalação: não dá para saber',
   'profile.similar.hint':
     'Pelos atributos que o organizador deu aos dois. Só compara o que os dois têm.',
   'profile.similar.members': 'Membros',
@@ -276,6 +285,7 @@ export const squad = {
   'attribute.table.general': 'Geral',
   'attribute.table.editAttributes': 'Editar atributos',
   'attribute.table.editPlayer': 'Editar jogador',
+  'attribute.table.editPlaystyles': 'Editar habilidades',
   'attribute.table.editPlayer.description':
     'Posição, função, pagamento e dados. Salva enquanto você edita.',
   'roster.panel.resize': 'Largura do painel',

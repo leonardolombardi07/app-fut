@@ -15,6 +15,7 @@ import {
   useInvites,
   useMemberships,
   usePlayers,
+  useMediaOf,
   useSession,
   useVenues,
 } from '@/lib/data'
@@ -22,6 +23,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
+import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
@@ -29,17 +31,20 @@ import { AttributeTable } from '../../-shared/skill/attribute-table/attribute-ta
 import { DaySummaryCard } from './-shared/day-summary'
 import { DayTableCard } from './-shared/day-table'
 import { KeeperCard } from './-shared/keeper-card'
+import { useSessionMediaScope } from './-shared/media-scope'
 import { useRecording } from './-shared/recording/use-recording'
 import { SessionHub } from './-shared/session-hub'
 import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
-import { AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
+import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
 import { PresenceButton, PresenceSheet, unansweredCount } from './-index/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/')({
+  head: () => pageHead({ title: 'meta.session.overview.title' }),
   component: SessionScreen,
 })
 
@@ -70,6 +75,8 @@ function SessionDetail({ session }: { session: Session }) {
   const invites = useInvites(groupId)
   const teamPages = useTeamPages(session)
   const recording = useRecording(day)
+  const mediaScope = useSessionMediaScope(session, play)
+  const media = useMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
   const [presenceOpen, setPresenceOpen] = useState(false)
   const [copied, setCopied] = useState(false)
@@ -225,14 +232,18 @@ function SessionDetail({ session }: { session: Session }) {
     ) : null
   const teams = seesDay ? <TeamsCard key="teams" sessionId={sessionId} play={play} /> : null
   const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
+  const about =
+    seesDay && session.description !== undefined ? (
+      <AboutCard key="about" description={session.description} />
+    ) : null
 
   /* One grid, ordered by what matters at this point of the day. */
   const cards: ReactNode[] =
     session.status === 'scheduled'
-      ? [hero, actions, keeper, matches, table, numbers, teams, ledger]
+      ? [hero, about, actions, keeper, matches, table, numbers, teams, ledger]
       : session.status === 'live'
-        ? [matches, actions, table, numbers, teams, ledger, keeper]
-        : [matches, table, numbers, actions, teams, ledger, keeper]
+        ? [matches, actions, table, numbers, about, teams, ledger, keeper]
+        : [matches, about, table, numbers, actions, teams, ledger, keeper]
 
   return (
     <SessionHub
@@ -255,6 +266,17 @@ function SessionDetail({ session }: { session: Session }) {
       </p>
 
       {ahead ? null : strip}
+
+      {/* The day's best moments across the page, once there is a day to show. */}
+      {seesDay ? (
+        <MediaHighlights
+          scope={mediaScope}
+          media={media}
+          title={intl.formatMessage({ id: 'media.rail.title' })}
+          all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId } }}
+          offerWhenEmpty={!ahead}
+        />
+      ) : null}
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">
         {cards}

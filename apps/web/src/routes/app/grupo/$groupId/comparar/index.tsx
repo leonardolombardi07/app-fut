@@ -15,6 +15,7 @@ import { useContenders } from '../../../-shared/compare/use-contenders'
 import { NotFound } from '../../../-shared/not-found'
 import { Screen } from '../../../-shared/screen'
 import { TradeTeams } from './-index/session-link'
+import { pageHead } from '@/lib/head'
 
 /* A stale or edited link drops what it cannot read and still opens. */
 const Search = z.object({
@@ -25,6 +26,7 @@ const Search = z.object({
 })
 
 export const Route = createFileRoute('/app/grupo/$groupId/comparar/')({
+  head: () => pageHead({ title: 'meta.group.compare.title' }),
   validateSearch: Search,
   component: CompareScreen,
 })

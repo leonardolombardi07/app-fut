@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import { useIntl } from 'react-intl'
+import { Info, MapPin, Settings } from 'lucide-react'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useStanding, useViewer } from '@/lib/data'
 import { Screen } from '../../../-shared/screen'
@@ -8,10 +9,12 @@ import { OverviewTab } from './-index/overview-tab'
 import { PlacesTab } from './-index/places-tab'
 import { SettingsTab } from './-index/settings-tab'
 import { GroupTab, seesSettings } from './-index/tabs'
+import { pageHead } from '@/lib/head'
 
 const Search = z.object({ aba: GroupTab.optional().catch(undefined) })
 
 export const Route = createFileRoute('/app/grupo/$groupId/sobre/')({
+  head: () => pageHead({ title: 'meta.group.about.title' }),
   validateSearch: Search,
   component: GroupScreen,
 })
@@ -36,11 +39,13 @@ function GroupScreen() {
     {
       value: 'geral',
       label: intl.formatMessage({ id: 'group.tab.overview' }),
+      icon: <Info />,
       testId: 'tab-geral',
     },
     {
       value: 'locais',
       label: intl.formatMessage({ id: 'group.tab.places' }),
+      icon: <MapPin />,
       testId: 'tab-locais',
     },
     ...(settings
@@ -48,6 +53,7 @@ function GroupScreen() {
           {
             value: 'ajustes',
             label: intl.formatMessage({ id: 'group.tab.settings' }),
+            icon: <Settings />,
             testId: 'tab-ajustes',
           } satisfies TabItem<GroupTab>,
         ]

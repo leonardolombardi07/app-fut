@@ -28,6 +28,7 @@ import {
   type ExpenseCategory,
   type LedgerSettings,
   type Party,
+  type PhotoId,
   type PaymentMethod,
   type SplitInput,
   type Billing,
@@ -40,7 +41,7 @@ import {
   type InviteRequirement,
   type MatchLength,
   type MemberRole,
-  type Playstyle,
+  type AnyPlaystyle,
   type Position,
   type Side,
   type TeamColours,
@@ -52,6 +53,7 @@ import { newId, now } from './clock'
 import { collections } from './collections'
 import { remember, rememberUntilRefused, sameValue } from './history'
 import { stamp } from './match-log'
+import { uploadPhoto } from './photos'
 import { currentPlayerId } from './persona'
 import { reportStale, reversible, send, sendOptimistic } from './send'
 import { applyTeamChanges, currentTeams, teamsStandAt } from './team-commands'
@@ -139,27 +141,35 @@ export async function addPlayers(
 /** Someone to add, as far as they are known: everything but the ids, which are made here. */
 export type NewPerson = Omit<
   CommandInput<'addPlayers'>['players'][number],
-  'playerId' | 'membershipId'
+  'playerId' | 'membershipId' | 'photo'
 >
 
 /**
  * Add one person with what the organizer already knows of them: their names,
- * where they play, their details and how good they are, in one write and one
- * step of undo. Empty attributes are not sent: unknown is not rated.
+ * where they play, their details, their photo, how good they are and what
+ * they are known for, in one write and one step of undo. Empty attributes and
+ * playstyles are not sent: unknown is not rated. The photo is uploaded first, for the id the person is about to get;
+ * if that fails nothing is added, so the organizer can try again as it was.
  */
 export async function addPlayer(input: {
   groupId: string
   person: NewPerson
+  /** The cropped square from the photo editor. */
+  photo?: Blob
 }): Promise<PlayerId | undefined> {
   const playerId = PlayerId.parse(newId())
   const membershipId = MembershipId.parse(newId())
-  const { attributes, ...person } = input.person
+  const { attributes, playstyles, ...person } = input.person
+  const photo = input.photo === undefined ? undefined : await uploadPhoto(playerId, input.photo)
+  if (input.photo !== undefined && photo === undefined) return undefined
   const added = await send('addPlayers', {
     groupId: input.groupId,
     players: [
       {
         ...person,
         ...(attributes === undefined || Object.keys(attributes).length === 0 ? {} : { attributes }),
+        ...(playstyles === undefined || playstyles.length === 0 ? {} : { playstyles }),
+        ...(photo === undefined ? {} : { photo }),
         playerId,
         membershipId,
       },
@@ -229,6 +239,7 @@ export function updatePlayerDetails(input: {
   heightCm?: number | null
   weightKg?: number | null
   otherPositions?: Position[] | null
+  photo?: PhotoId | null
 }): Promise<boolean> {
   const { playerId, ...next } = input
   const id = PlayerId.parse(playerId)
@@ -253,11 +264,28 @@ export function updatePlayerDetails(input: {
         ...(input.otherPositions === undefined
           ? {}
           : { otherPositions: player.otherPositions ?? null }),
+        ...(input.photo === undefined ? {} : { photo: player.photo ?? null }),
       }
     },
     write: (value) => send('updatePlayerDetails', { playerId, ...value }),
     next,
   })
+}
+
+/**
+ * Give a player a new photo, the cropped square from the photo editor: it is
+ * uploaded, then set like any other detail, so undo puts back the photo they
+ * had (photos are never deleted, so the old one is still there to go back to).
+ * Resolves to the new photo's id, or `undefined` after reporting why not.
+ */
+export async function setPlayerPhoto(input: {
+  playerId: string
+  photo: Blob
+}): Promise<PhotoId | undefined> {
+  const playerId = PlayerId.parse(input.playerId)
+  const photo = await uploadPhoto(playerId, input.photo)
+  if (photo === undefined) return undefined
+  return (await updatePlayerDetails({ playerId, photo })) ? photo : undefined
 }
 
 /** A policy change is a command like any other, so its undo is logged the same way. */
@@ -324,15 +352,15 @@ export function setAttributes(input: {
 /** Optimistic like the attributes beside it: a tap on a playstyle shows at once. */
 export function setPlaystyles(input: {
   membershipId: string
-  playstyles: readonly Playstyle[]
+  playstyles: readonly AnyPlaystyle[]
 }): Promise<boolean> {
   const membershipId = MembershipId.parse(input.membershipId)
   const next = [...input.playstyles]
-  function read(): Playstyle[] | undefined {
+  function read(): AnyPlaystyle[] | undefined {
     const row = collections().memberships.get(membershipId)
     return row && (row.playstyles ?? [])
   }
-  function write(playstyles: Playstyle[]): Promise<boolean> {
+  function write(playstyles: AnyPlaystyle[]): Promise<boolean> {
     return sendOptimistic('setPlaystyles', { membershipId, playstyles }, () => {
       const row = collections().memberships.get(membershipId)
       return row && collections().memberships.utils.writeUpsert({ ...row, playstyles })

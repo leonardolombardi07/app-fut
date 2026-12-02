@@ -1,0 +1,39 @@
+import { type Session } from '@repo/domain'
+import { createFileRoute } from '@tanstack/react-router'
+import { useMediaOf, useSession } from '@/lib/data'
+import { NotFound } from '../../../-shared/not-found'
+import { MediaGallery } from '../../../-shared/media/media-gallery'
+import { useSessionMediaScope } from '../-shared/media-scope'
+import { SessionHub } from '../-shared/session-hub'
+import { useSessionAccess } from '../-shared/use-session-access'
+import { useSessionPlay } from '../-shared/use-session-play'
+import { pageHead } from '@/lib/head'
+
+export const Route = createFileRoute('/app/pelada/$sessionId/midia/')({
+  head: () => pageHead({ title: 'meta.session.media.title' }),
+  component: MediaScreen,
+})
+
+function MediaScreen() {
+  const { sessionId } = Route.useParams()
+  const session = useSession(sessionId)
+  if (!session) return <NotFound />
+  return <Guarded session={session} />
+}
+
+function Guarded({ session }: { session: Session }) {
+  const access = useSessionAccess(session)
+  return access === 'visitor' ? <NotFound /> : <Media session={session} />
+}
+
+/** A pelada's photos and videos, by match, with the way to add more. */
+function Media({ session }: { session: Session }) {
+  const play = useSessionPlay(session.id)
+  const scope = useSessionMediaScope(session, play)
+  const media = useMediaOf(session.groupId, scope.context)
+  return (
+    <SessionHub session={session} tab="media">
+      <MediaGallery scope={scope} media={media} />
+    </SessionHub>
+  )
+}

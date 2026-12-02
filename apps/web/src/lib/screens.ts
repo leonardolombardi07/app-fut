@@ -1,4 +1,4 @@
-import { seedIds, type Persona } from '@repo/mocks'
+import { macacosIds, seedIds, type Persona } from '@repo/mocks'
 
 /*
  * Every screen of the skeleton, by slice of the product spec. Used by the dev
@@ -27,6 +27,8 @@ const group = `/app/grupo/${seedIds.group}`
 const nextSession = `/app/pelada/${seedIds.nextSession}`
 const lastSession = `/app/pelada/${seedIds.lastSession}`
 const unrecorded = `/app/pelada/${seedIds.unrecordedSession}`
+const emptyGroup = `/app/grupo/${seedIds.emptyGroup}`
+const realGroup = `/app/grupo/${macacosIds.group}`
 
 export const screenGroups: ScreenGroup[] = [
   {
@@ -50,6 +52,26 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Group home (player)', path: group, persona: 'player' },
       { title: 'Group home (guest)', path: group, persona: 'guest' },
       {
+        title: 'Empty group: home (start every workflow here)',
+        path: emptyGroup,
+        persona: 'organizer',
+      },
+      {
+        title: 'Real group (imported from the old app): home',
+        path: realGroup,
+        persona: 'macacos',
+      },
+      ...['peladas', 'elenco', 'estatisticas', 'ranking'].map((area) => ({
+        title: `Real group: ${area}`,
+        path: `${realGroup}/${area}`,
+        persona: 'macacos' as const,
+      })),
+      ...['peladas', 'elenco', 'caixa', 'campeonatos', 'estatisticas', 'ranking'].map((area) => ({
+        title: `Empty group: ${area}`,
+        path: `${emptyGroup}/${area}`,
+        persona: 'organizer' as const,
+      })),
+      {
         title: 'Você: week, groups, the rest (organizer)',
         path: '/app/voce',
         persona: 'organizer',
@@ -70,7 +92,6 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Group page: settings', path: `${group}/sobre?aba=ajustes`, persona: 'organizer' },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
       { title: 'Statistics', path: `${group}/estatisticas`, persona: 'organizer' },
-      { title: 'App settings (placeholder)', path: '/app/configuracoes', persona: 'player' },
       { title: 'Venue page', path: '/app/campo/venue-aterro', persona: 'player' },
       { title: 'Venue page (editable)', path: '/app/campo/venue-aterro', persona: 'organizer' },
     ],
@@ -172,6 +193,16 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'player',
       },
       {
+        title: 'Media of one pelada (photos, videos and notes)',
+        path: `/app/pelada/${seedIds.lastSession}/midia`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Media viewer over a pelada (a photo with notes)',
+        path: `/app/pelada/${seedIds.lastSession}/midia?m=media-1`,
+        persona: 'player',
+      },
+      {
         title: 'Caixa of one pelada',
         path: `/app/pelada/${seedIds.lastSession}/caixa`,
         persona: 'organizer',
@@ -211,6 +242,7 @@ export const screenGroups: ScreenGroup[] = [
           ['Discipline and suspensions', 'disciplina'],
           ['Statistics of the championship', 'estatisticas'],
           ['Caixa of the championship', 'caixa'],
+          ['Media of the championship', 'midia'],
           ['History', 'historico'],
           ['Rules: timing, registration, availability, referees', 'regras'],
           ['Format builder and rulings', 'formato'],

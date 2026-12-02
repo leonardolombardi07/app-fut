@@ -14,12 +14,14 @@ import { ScopedStats, ScopedStatsTab } from '../../../-shared/stats/scoped-stats
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
+import { pageHead } from '@/lib/head'
 
 const noMemberships: readonly Membership[] = []
 
 const Search = z.object({ aba: ScopedStatsTab.optional().catch(undefined) })
 
 export const Route = createFileRoute('/app/pelada/$sessionId/estatisticas/')({
+  head: () => pageHead({ title: 'meta.session.stats.title' }),
   validateSearch: Search,
   component: StatsScreen,
 })

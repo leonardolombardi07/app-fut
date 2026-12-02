@@ -59,6 +59,7 @@ export function TiesSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={playerId !== undefined}
       onOpenChange={(open) => {
         if (!open) onClose()

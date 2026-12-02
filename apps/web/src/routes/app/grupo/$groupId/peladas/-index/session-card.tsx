@@ -1,11 +1,10 @@
-import { displayName, initials, type Player, type Session, type SkillScore } from '@repo/domain'
+import { displayName, type Player, type Session, type SkillScore } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { CalendarDays, Goal, MapPin, Trophy, Users } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
-import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/cn'
@@ -13,6 +12,7 @@ import { useFormat } from '@/lib/format'
 import { dot, space, unknownValue } from '@/lib/punctuation'
 import { ScoreChip } from '../../../../-shared/skill/score-chip'
 import { type SessionFacts } from './use-session-facts'
+import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 /* The overview is the card itself: its title leads there. */
 const areas = [
@@ -232,7 +232,7 @@ export function SessionCard({
             className="relative z-10 flex min-h-14 items-center gap-3 bg-linear-to-r from-award-edge via-award-shine to-award-edge px-4 py-2 text-on-award"
           >
             <Trophy aria-hidden="true" className="size-5 shrink-0" />
-            <Avatar initials={initials(displayName(mvp.player))} size="sm" />
+            <PlayerAvatar player={mvp.player} size="sm" zoomable={false} />
             <span className="min-w-0 flex-1 truncate font-semibold">
               <span className="sr-only">
                 {intl.formatMessage({ id: 'recap.best.title' })}

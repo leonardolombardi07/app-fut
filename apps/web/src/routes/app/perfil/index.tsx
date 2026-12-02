@@ -1,8 +1,7 @@
-import { fullName, displayName, initials } from '@repo/domain'
+import { displayName } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -16,8 +15,11 @@ import { DetailsEditor } from '../-shared/details-editor'
 import { ContactEditor } from '../-shared/hiring/contact-editor'
 import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
+import { PlayerAvatar } from '../-shared/player-avatar'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/perfil/')({
+  head: () => pageHead({ title: 'meta.profile.title' }),
   component: MeScreen,
 })
 
@@ -48,7 +50,7 @@ function MeScreen() {
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-10">
         <div className="flex min-w-0 flex-col gap-4">
           <header className="flex items-center gap-4">
-            <Avatar initials={initials(fullName(player))} size="lg" />
+            <PlayerAvatar player={player} size="lg" testId="player-photo" />
             <div className="min-w-0">
               <h2 className="truncate text-2xl font-semibold">{displayName(player)}</h2>
               <p className="text-text-muted">
@@ -156,22 +158,24 @@ function MeScreen() {
       </div>
 
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={verifying}
         onOpenChange={setVerifying}
         title={intl.formatMessage({ id: 'me.verify.identity.action' })}
         description={intl.formatMessage({ id: 'me.verify.identity.hint' })}
-      >
-        <Button
-          fullWidth
-          data-testid="me-verify-simulate"
-          onClick={() => {
-            void verifyIdentity({ playerId: player.id })
-            setVerifying(false)
-          }}
-        >
-          <FormattedMessage id="me.verify.identity.simulate" />
-        </Button>
-      </Sheet>
+        footer={
+          <Button
+            fullWidth
+            data-testid="me-verify-simulate"
+            onClick={() => {
+              void verifyIdentity({ playerId: player.id })
+              setVerifying(false)
+            }}
+          >
+            <FormattedMessage id="me.verify.identity.simulate" />
+          </Button>
+        }
+      />
     </Screen>
   )
 }

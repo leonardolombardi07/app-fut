@@ -14,6 +14,6 @@ describe('OpenAPI document', () => {
 
   it('has one path per resource and per command, and one for files', () => {
     const paths = Object.keys(buildOpenApi().paths as Record<string, unknown>)
-    expect(paths).toHaveLength(resourceNames.length + commandNames.length + 1)
+    expect(paths).toHaveLength(resourceNames.length + commandNames.length + 3)
   })
 })

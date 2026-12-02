@@ -6,7 +6,6 @@ import {
   Hand,
   LayoutGrid,
   PlusCircle,
-  SlidersHorizontal,
   UserRound,
   type LucideIcon,
 } from 'lucide-react'
@@ -23,7 +22,7 @@ type Entry = {
 
 /**
  * What is the person's and no group's: finding somewhere to play, their
- * profile, the app's settings, a goalkeeper's work, starting a group. On a
+ * profile, a goalkeeper's work, starting a group. On a
  * phone this is the only way to most of them, so each says what is there.
  */
 export function Beyond({
@@ -60,13 +59,6 @@ export function Beyond({
       hint: 'you.profile.hint',
       testId: 'you-profile',
       link: { to: '/app/perfil' },
-    },
-    {
-      icon: SlidersHorizontal,
-      title: 'you.config',
-      hint: 'you.config.hint',
-      testId: 'you-config',
-      link: { to: '/app/configuracoes' },
     },
     /* "Another" group only for someone who has one: with none, the screen leads with starting the first. */
     ...(grouped

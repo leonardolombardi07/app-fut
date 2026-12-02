@@ -1,5 +1,5 @@
 import { ClockTime, mainSlot, type Group, type UsualSlot } from '@repo/domain'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -35,6 +35,7 @@ export function SlotSheet({
   onOpenChange: (open: boolean) => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const venues = useVenues()
   const main = mainSlot(group)
   const [draft, setDraft] = useState<Draft>(() => ({
@@ -66,11 +67,18 @@ export function SlotSheet({
   return (
     <>
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={open}
         onOpenChange={onOpenChange}
         title={intl.formatMessage({ id: slot ? 'group.slot.edit' : 'group.slot.add' })}
+        footer={
+          <Button type="submit" form={formId} disabled={sending} data-testid="slot-submit">
+            <FormattedMessage id={slot ? 'group.slot.done' : 'group.slot.addSubmit'} />
+          </Button>
+        }
       >
         <form
+          id={formId}
           className="flex flex-col gap-5"
           onSubmit={(event) => {
             event.preventDefault()
@@ -151,9 +159,6 @@ export function SlotSheet({
               <FormattedMessage id="group.slot.newVenue" />
             </button>
           </div>
-          <Button type="submit" disabled={sending} data-testid="slot-submit">
-            <FormattedMessage id={slot ? 'group.slot.done' : 'group.slot.addSubmit'} />
-          </Button>
         </form>
       </Sheet>
       <NewVenueSheet

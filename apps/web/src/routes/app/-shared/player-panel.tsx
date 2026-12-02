@@ -15,15 +15,12 @@ import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useBonds, usePlayer, useStanding, useViewer, type GroupInsights } from '@/lib/data'
-import { CompareBody, ContenderPicker } from '../../../-shared/compare/compare-body'
-import { useContenders } from '../../../-shared/compare/use-contenders'
-import { CompareIcon } from '../../../-shared/compare-icon'
-import { PlayerView, type ProfileTab } from '../../../-shared/player-view/player-view'
-import {
-  AttributeDetails,
-  attributeKicker,
-  attributeName,
-} from '../../../-shared/skill/attribute-info'
+import { CompareBody, ContenderPicker } from './compare/compare-body'
+import { useContenders } from './compare/use-contenders'
+import { CompareIcon } from './compare-icon'
+import { peekOver } from './peek-over'
+import { PlayerView, type ProfileTab } from './player-view/player-view'
+import { AttributeDetails, attributeKicker, attributeName } from './skill/attribute-info'
 
 /**
  * What the panel shows: the player, or stacked over the player with a way
@@ -269,6 +266,7 @@ export function PlayerPanel({
       >
         <Dialog.Portal>
           <Dialog.Popup
+            {...peekOver}
             className="pt-safe pb-safe fixed inset-0 z-30 flex flex-col bg-surface text-text"
             data-testid="player-panel-full"
           >

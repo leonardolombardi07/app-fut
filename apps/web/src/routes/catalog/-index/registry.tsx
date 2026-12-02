@@ -1,9 +1,10 @@
 import { cardNames, kitColour, kitNames, namedColour } from '@repo/design-tokens'
 import { BarChart3, List, Share2, Undo2 } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Camera } from '@/components/ui/camera'
 import { Card, StageCard } from '@/components/ui/card'
 import { CardMark } from '@/components/ui/card-mark'
 import { Chip, chipClass } from '@/components/ui/chip'
@@ -13,6 +14,8 @@ import { Drawer } from '@/components/ui/drawer'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
+import { ImageCropper, initialCrop, type Crop } from '@/components/ui/image-cropper'
+import { ImageZoom } from '@/components/ui/image-zoom'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { MarkdownText } from '@/components/ui/markdown'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
@@ -25,9 +28,11 @@ import {
   MenuRadioItem,
 } from '@/components/ui/menu'
 import { Meter } from '@/components/ui/meter'
+import { NumberField } from '@/components/ui/number-field'
 import { Popover } from '@/components/ui/popover'
+import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { SidePanel } from '@/components/ui/side-panel'
 import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
@@ -40,6 +45,124 @@ import { Tooltip } from '@/components/ui/tooltip'
 const wine = namedColour('vinho') ?? kitColour('red')
 const sky = namedColour('celeste') ?? kitColour('blue')
 const navy = namedColour('azul marinho') ?? kitColour('black')
+
+/** A made-up picture in the theme's own colours: a pitch with a ball, wider than tall. */
+function useDemoPicture(): ImageBitmap | undefined {
+  const [picture, setPicture] = useState<ImageBitmap>()
+  useEffect(() => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1200
+    canvas.height = 800
+    const context = canvas.getContext('2d')
+    if (!context) return
+    function token(name: string): string {
+      return getComputedStyle(document.documentElement).getPropertyValue(`--token-${name}`).trim()
+    }
+    context.fillStyle = token('pitch')
+    context.fillRect(0, 0, 1200, 800)
+    context.fillStyle = token('pitch-stripe')
+    for (let x = 0; x < 1200; x += 200) context.fillRect(x, 0, 100, 800)
+    context.fillStyle = token('volt')
+    context.beginPath()
+    context.arc(760, 360, 170, 0, Math.PI * 2)
+    context.fill()
+    void createImageBitmap(canvas).then(setPicture)
+  }, [])
+  return picture
+}
+
+function CropperDemo() {
+  const picture = useDemoPicture()
+  const [crop, setCrop] = useState<Crop>(initialCrop)
+  if (!picture) return null
+  return (
+    <ImageCropper
+      image={picture}
+      crop={crop}
+      onCropChange={setCrop}
+      labels={{
+        area: 'Enquadramento da foto',
+        hint: 'Arraste para posicionar. Pince, role ou use o controle para aproximar.',
+        zoom: 'Zoom',
+        zoomIn: 'Aproximar',
+        zoomOut: 'Afastar',
+        rotateLeft: 'Girar para a esquerda',
+        rotateRight: 'Girar para a direita',
+      }}
+    />
+  )
+}
+
+const zoomLabels = {
+  open: 'Ampliar a foto de Rafael Gomes',
+  title: 'Foto de Rafael Gomes',
+  close: 'Fechar',
+}
+
+/** An address for a part of the demo picture, revoked when it is no longer shown. */
+function useDemoPictureUrl(
+  crop: { x: number; y: number; width: number; height: number },
+  size: { width: number; height: number },
+): string | undefined {
+  const picture = useDemoPicture()
+  const [src, setSrc] = useState<string>()
+  const { x, y, width, height } = crop
+  useEffect(() => {
+    if (!picture) return undefined
+    const canvas = document.createElement('canvas')
+    canvas.width = size.width
+    canvas.height = size.height
+    canvas.getContext('2d')?.drawImage(picture, x, y, width, height, 0, 0, size.width, size.height)
+    let url: string | undefined
+    let live = true
+    canvas.toBlob((blob) => {
+      if (!blob || !live) return
+      url = URL.createObjectURL(blob)
+      setSrc(url)
+    })
+    return () => {
+      live = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [picture, x, y, width, height, size.width, size.height])
+  return src
+}
+
+/** The whole demo picture, wide, as a thumbnail that crops it to a card. */
+function WideZoomDemo() {
+  const src = useDemoPictureUrl(
+    { x: 0, y: 0, width: 1200, height: 800 },
+    { width: 1200, height: 800 },
+  )
+  if (src === undefined) return null
+  return (
+    <ImageZoom
+      src={src}
+      labels={{ ...zoomLabels, open: 'Ampliar a foto do campo', title: 'Foto do campo' }}
+    >
+      <button type="button" className="h-24 w-40 overflow-hidden rounded-xl border border-border">
+        <img src={src} alt="" className="size-full object-cover" />
+      </button>
+    </ImageZoom>
+  )
+}
+
+/** A photo avatar from the demo picture. */
+function PhotoAvatarDemo({ shape, zoom = false }: { shape?: 'square'; zoom?: boolean }) {
+  const src = useDemoPictureUrl(
+    { x: 460, y: 60, width: 600, height: 600 },
+    { width: 256, height: 256 },
+  )
+  return (
+    <Avatar
+      initials="RG"
+      src={src}
+      size="lg"
+      zoom={zoom ? zoomLabels : undefined}
+      {...(shape ? { shape } : {})}
+    />
+  )
+}
 
 function ColourPickerDemo() {
   const [value, setValue] = useState(wine)
@@ -182,6 +305,7 @@ function MarkdownEditorDemo({ initial, error }: { initial: string; error?: strin
 const lineBreak = '\n'
 
 const sampleMarkdown = [
+  '## Segundo tempo',
   'Bola **no ângulo**, de _primeira_.',
   ['- Passe de calcanhar', '- Goleiro nem viu'].join(lineBreak),
   '> Golaço da noite',
@@ -196,7 +320,7 @@ export type CatalogEntry = {
   states: { name: string; render: () => ReactNode }[]
 }
 
-function SegmentedDemo() {
+function SegmentedDemo({ media = false }: { media?: boolean }) {
   const [value, setValue] = useState<'in' | 'out'>('in')
   return (
     <Segmented
@@ -204,8 +328,8 @@ function SegmentedDemo() {
       value={value}
       onValueChange={setValue}
       options={[
-        { value: 'in', label: 'Vou' },
-        { value: 'out', label: 'Não vou' },
+        { value: 'in', label: 'Vou', ...(media ? { media: '👍' } : {}) },
+        { value: 'out', label: 'Não vou', ...(media ? { media: '👎' } : {}) },
       ]}
     />
   )
@@ -239,6 +363,43 @@ function StepperDemo({ initial, disabled }: { initial: number; disabled?: boolea
         {...(disabled === undefined ? {} : { disabled })}
       />
     </div>
+  )
+}
+
+function NumberFieldDemo({ initial, disabled }: { initial?: number; disabled?: boolean }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <div className="w-64">
+      <NumberField
+        label="Altura (cm)"
+        hint="Entre 120 e 230"
+        value={value}
+        onValueChange={(next) => {
+          setValue(next ?? undefined)
+        }}
+        min={120}
+        max={230}
+        start={175}
+        decreaseLabel="Um centimetro a menos"
+        increaseLabel="Um centimetro a mais"
+        {...(disabled === undefined ? {} : { disabled })}
+      />
+    </div>
+  )
+}
+
+function RatingDemo({ initial, disabled }: { initial?: number; disabled?: boolean }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <Rating
+      label="Pe fraco"
+      value={value}
+      onValueChange={setValue}
+      onClear={() => {
+        setValue(undefined)
+      }}
+      {...(disabled === undefined ? {} : { disabled })}
+    />
   )
 }
 
@@ -401,8 +562,23 @@ function DrawerDemo({
   )
 }
 
-function SheetDemo({ size = 'base' }: { size?: 'base' | 'wide' }) {
+function SheetDemo({
+  size = 'base',
+  variant = 'footer',
+}: {
+  size?: 'base' | 'wide'
+  /** `slot`: the actions come from inside the body, through `SheetFooter`. */
+  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot'
+}) {
   const [open, setOpen] = useState(false)
+  function close() {
+    setOpen(false)
+  }
+  const action = (
+    <Button fullWidth onClick={close}>
+      Registrar
+    </Button>
+  )
   return (
     <>
       <Button
@@ -413,25 +589,44 @@ function SheetDemo({ size = 'base' }: { size?: 'base' | 'wide' }) {
       >
         Abrir painel
       </Button>
-      <Sheet
-        open={open}
-        size={size}
-        onOpenChange={setOpen}
-        title="Registrar pagamento"
-        description="Pedro Henrique"
-      >
-        <div className="mb-4">
-          <ComboboxDemo options={players} initial="Rafael Gomes" label="De" />
-        </div>
-        <Button
-          fullWidth
-          onClick={() => {
-            setOpen(false)
-          }}
+      {variant === 'only' ? (
+        <Sheet
+          open={open}
+          size={size}
+          onOpenChange={setOpen}
+          title="Cancelar a pelada?"
+          description="Quem confirmou recebe um aviso."
+          labels={{ close: 'Fechar' }}
+          footer={
+            <div className="flex flex-col gap-2">
+              <Button variant="danger" fullWidth onClick={close}>
+                Cancelar pelada
+              </Button>
+              <Button variant="ghost" onClick={close}>
+                Manter
+              </Button>
+            </div>
+          }
+        />
+      ) : (
+        <Sheet
+          open={open}
+          size={size}
+          onOpenChange={setOpen}
+          title="Registrar pagamento"
+          description="Pedro Henrique"
+          labels={{ close: 'Fechar' }}
+          {...(variant === 'footer' || variant === 'long' ? { footer: action } : {})}
         >
-          Fechar
-        </Button>
-      </Sheet>
+          <div className="flex flex-col gap-4">
+            <ComboboxDemo options={players} initial="Rafael Gomes" label="De" />
+            {variant === 'long'
+              ? players.map((option) => <TextField key={option.value} label={option.label} />)
+              : null}
+            {variant === 'slot' ? <SheetFooter>{action}</SheetFooter> : null}
+          </div>
+        </Sheet>
+      )}
     </>
   )
 }
@@ -446,6 +641,53 @@ export const catalog: CatalogEntry[] = [
       { name: 'base', render: () => <Avatar initials="PH" /> },
       { name: 'large', render: () => <Avatar initials="JB" size="lg" /> },
       { name: 'square', render: () => <Avatar initials="AG" shape="square" /> },
+      { name: 'extra large', render: () => <Avatar initials="RG" size="xl" /> },
+      { name: 'photo', render: () => <PhotoAvatarDemo /> },
+      { name: 'photo, square', render: () => <PhotoAvatarDemo shape="square" /> },
+      { name: 'photo, zoomable', render: () => <PhotoAvatarDemo zoom /> },
+      { name: 'photo, square, zoomable', render: () => <PhotoAvatarDemo shape="square" zoom /> },
+      {
+        name: 'zoomable without a photo stays initials',
+        render: () => <Avatar initials="SF" size="lg" zoom={zoomLabels} />,
+      },
+      {
+        name: 'broken photo falls back to initials',
+        render: () => <Avatar initials="FB" src="/missing-photo.webp" size="lg" />,
+      },
+    ],
+  },
+  {
+    id: 'image-zoom',
+    title: 'Image zoom',
+    states: [
+      { name: 'round avatar', render: () => <PhotoAvatarDemo zoom /> },
+      { name: 'wide picture cropped to a card', render: () => <WideZoomDemo /> },
+    ],
+  },
+  {
+    id: 'image-cropper',
+    title: 'Image cropper',
+    states: [{ name: 'a wide picture, framed to a square', render: () => <CropperDemo /> }],
+  },
+  {
+    id: 'camera',
+    title: 'Camera',
+    states: [
+      {
+        name: 'live (asks for the camera)',
+        render: () => (
+          <Camera
+            onCapture={() => undefined}
+            labels={{
+              capture: 'Tirar foto',
+              switchCamera: 'Trocar de câmera',
+              starting: 'Abrindo a câmera…',
+              denied: 'O navegador não deixou usar a câmera.',
+              unavailable: 'Nenhuma câmera encontrada.',
+            }}
+          />
+        ),
+      },
     ],
   },
   {
@@ -849,6 +1091,16 @@ export const catalog: CatalogEntry[] = [
     ],
   },
   {
+    id: 'number-field',
+    title: 'NumberField',
+    states: [
+      { name: 'empty, placeholder is where stepping starts', render: () => <NumberFieldDemo /> },
+      { name: 'set', render: () => <NumberFieldDemo initial={182} /> },
+      { name: 'at maximum', render: () => <NumberFieldDemo initial={230} /> },
+      { name: 'disabled', render: () => <NumberFieldDemo initial={182} disabled /> },
+    ],
+  },
+  {
     id: 'popover',
     title: 'Popover',
     states: [
@@ -905,9 +1157,21 @@ export const catalog: CatalogEntry[] = [
     ],
   },
   {
+    id: 'rating',
+    title: 'Rating',
+    states: [
+      { name: 'nothing chosen', render: () => <RatingDemo /> },
+      { name: 'three stars', render: () => <RatingDemo initial={3} /> },
+      { name: 'disabled', render: () => <RatingDemo initial={4} disabled /> },
+    ],
+  },
+  {
     id: 'segmented',
     title: 'Segmented',
-    states: [{ name: 'two options', render: () => <SegmentedDemo /> }],
+    states: [
+      { name: 'two options', render: () => <SegmentedDemo /> },
+      { name: 'with media', render: () => <SegmentedDemo media /> },
+    ],
   },
   {
     id: 'sheet',
@@ -915,6 +1179,10 @@ export const catalog: CatalogEntry[] = [
     states: [
       { name: 'closed, with trigger', render: () => <SheetDemo /> },
       { name: 'closed, wide', render: () => <SheetDemo size="wide" /> },
+      { name: 'long body, footer pinned', render: () => <SheetDemo variant="long" /> },
+      { name: 'footer from the body', render: () => <SheetDemo variant="slot" /> },
+      { name: 'answers only, no body', render: () => <SheetDemo variant="only" /> },
+      { name: 'no footer', render: () => <SheetDemo variant="none" /> },
     ],
   },
   {

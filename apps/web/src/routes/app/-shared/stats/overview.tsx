@@ -1,4 +1,5 @@
 import {
+  averageMatchMinutes,
   displayName,
   type DayDetail,
   type DayStats,
@@ -9,20 +10,21 @@ import {
   type Occasion,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { CalendarDays, Clock, Flame, Goal, Handshake, Users } from 'lucide-react'
+import { CalendarDays, Clock, Flame, Goal, Handshake, Timer, Trophy, Users } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { Segmented } from '@/components/ui/segmented'
-import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { localDay } from '@/lib/local-time'
 import { space, unknownValue, versus } from '@/lib/punctuation'
 import { Section } from '../screen'
-import { Heatmap } from './heatmap'
+import { DayChart, type DayBar } from './day-chart'
+import { DaysLayout, MeasureChips } from './days-layout'
+import { Heatmap, type HeatCell } from './heatmap'
 import { occasionLink, dayKey, isDated, startOf, type DatedDay } from './occasion'
-import { measureOf, measures, type DayMeasure } from './measure'
+import { measureOf, measures, useMeasureFormat, type DayMeasure } from './measure'
 
 export type DayRange = { from: Date; to: Date }
 
@@ -100,9 +102,12 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
   const intl = useIntl()
   const format = useFormat()
   const { totals, days } = stats
-  const hours = Math.floor(totals.minutes / 60)
+  const average = averageMatchMinutes(totals)
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6" data-testid="stats-tiles">
+    <div
+      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+      data-testid="stats-tiles"
+    >
       {oneDay ? null : (
         <Tile
           testId="stats-days"
@@ -165,14 +170,7 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
         testId="stats-minutes"
         icon={<Clock />}
         label={intl.formatMessage({ id: 'stats.tile.minutes' })}
-        value={
-          totals.timedMatches === 0
-            ? unknownValue
-            : intl.formatMessage(
-                { id: 'stats.tile.minutes.value' },
-                { hours, minutes: totals.minutes % 60 },
-              )
-        }
+        value={totals.timedMatches === 0 ? unknownValue : format.duration(totals.minutes)}
         detail={
           <FormattedMessage
             id="stats.tile.minutes.detail"
@@ -180,6 +178,23 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
           />
         }
         trend={days.map((day) => (day.timedMatches === 0 ? null : day.minutes))}
+      />
+      <Tile
+        testId="stats-average-match"
+        icon={<Timer />}
+        label={intl.formatMessage({ id: 'stats.tile.averageMatch' })}
+        value={average === null ? unknownValue : format.duration(average)}
+        detail={
+          average === null ? undefined : <FormattedMessage id="stats.tile.averageMatch.detail" />
+        }
+        trend={days.map((day) => (day.timedMatches === 0 ? null : day.minutes / day.timedMatches))}
+      />
+      <Tile
+        testId="stats-hat-tricks"
+        icon={<Trophy />}
+        label={intl.formatMessage({ id: 'stats.tile.hatTricks' })}
+        value={intl.formatNumber(totals.hatTricks)}
+        detail={<FormattedMessage id="stats.tile.hatTricks.detail" />}
       />
       <Tile
         testId="stats-players"
@@ -191,112 +206,77 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
   )
 }
 
-/**
- * One bar per day, tallest at the busiest. Each bar is a link to its day and
- * a tall target; the value is in its name and in a tooltip.
- */
-function DayChart({ days, measure }: { days: readonly DatedDay[]; measure: DayMeasure }) {
-  const intl = useIntl()
-  const format = useFormat()
-  const values = days.map((day) => measureOf(day, measure))
-  const max = Math.max(1, ...values.map((value) => value ?? 0))
-  const labelled = days.length <= 16
-  return (
-    /* A bar never grows wider than a finger: a few days sit centred instead of filling the card. */
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <ol
-        className="flex h-40 items-stretch justify-center gap-0.5 md:gap-1"
-        data-testid="stats-day-chart"
-      >
-        {days.map((day, index) => {
-          const value = values[index] ?? null
-          const height = value === null ? 0 : Math.max(2, (value / max) * 100)
-          const label = intl.formatMessage(
-            { id: `stats.chart.bar.${measure}` },
-            {
-              day: format.shortDay(day.startsAt),
-              count: value ?? 0,
-              known: value === null ? 'no' : 'yes',
-            },
-          )
-          return (
-            <li key={dayKey(day)} className="flex min-w-0 max-w-16 flex-1">
-              <Tooltip label={label}>
-                <Link
-                  {...occasionLink(day.occasion)}
-                  aria-label={label}
-                  className="group flex min-w-0 flex-1 flex-col justify-end gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-action"
-                >
-                  {labelled && value !== null ? (
-                    /* Too tight for numbers above every bar on a phone. */
-                    <span className="hidden text-center text-xs font-semibold text-text-muted tabular-nums md:block">
-                      {intl.formatNumber(value)}
-                    </span>
-                  ) : null}
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 10 100"
-                    preserveAspectRatio="none"
-                    className="min-h-0 w-full flex-1"
-                  >
-                    {value === null ? (
-                      <line
-                        x1={0}
-                        x2={10}
-                        y1={99}
-                        y2={99}
-                        strokeDasharray="2 2"
-                        vectorEffect="non-scaling-stroke"
-                        className="stroke-text-muted"
-                      />
-                    ) : (
-                      <rect
-                        x={0}
-                        y={100 - height}
-                        width={10}
-                        height={height}
-                        className="fill-action group-hover:opacity-80"
-                      />
-                    )}
-                  </svg>
-                </Link>
-              </Tooltip>
-            </li>
-          )
-        })}
-      </ol>
-      <div
-        aria-hidden="true"
-        className="flex justify-center gap-0.5 border-t border-border pt-1 md:gap-1"
-      >
-        {days.map((day, index) => {
-          const previous = days[index - 1]
-          const month = intl.formatDate(day.startsAt, { month: 'short' })
-          const newMonth =
-            previous === undefined ||
-            intl.formatDate(previous.startsAt, { month: 'short' }) !== month
-          return (
-            <span
-              key={dayKey(day)}
-              className="max-w-16 min-w-0 flex-1 overflow-visible text-center text-xs whitespace-nowrap text-text-muted"
-            >
-              {/* Every date where there is room; on a phone, only where a month starts. */}
-              {labelled ? (
-                <span className="hidden md:inline">{format.date(day.startsAt)}</span>
-              ) : null}
-              <span className={cn(labelled && 'md:hidden')}>{newMonth ? month : null}</span>
-            </span>
-          )
-        })}
-      </div>
-    </div>
-  )
+const barLabel: Record<DayMeasure, MessageKey> = {
+  players: 'stats.chart.bar.players',
+  matches: 'stats.chart.bar.matches',
+  goals: 'stats.chart.bar.goals',
+  assists: 'stats.chart.bar.assists',
+  minutes: 'stats.chart.bar.minutes',
+  goalsPerMatch: 'stats.chart.bar.goalsPerMatch',
+  averageMatch: 'stats.chart.bar.averageMatch',
+  draws: 'stats.chart.bar.draws',
 }
 
 const measureLabel: Record<DayMeasure, MessageKey> = {
   players: 'stats.measure.players',
-  goals: 'stats.measure.goals',
   matches: 'stats.measure.matches',
+  goals: 'stats.measure.goals',
+  assists: 'stats.measure.assists',
+  minutes: 'stats.measure.minutes',
+  goalsPerMatch: 'stats.measure.goalsPerMatch',
+  averageMatch: 'stats.measure.averageMatch',
+  draws: 'stats.measure.draws',
+}
+
+/** The group's days by a measure: a calendar cell per date, a bar per day. */
+function useDays(days: readonly DatedDay[], measure: DayMeasure) {
+  const intl = useIntl()
+  const format = useFormat()
+  const formatMeasure = useMeasureFormat()
+  return useMemo(() => {
+    function labelOf(startsAt: string, value: number | null): string {
+      return intl.formatMessage(
+        { id: barLabel[measure] },
+        {
+          day: format.shortDay(startsAt),
+          count: value ?? 0,
+          value: value === null ? '' : formatMeasure(value, measure),
+          known: value === null ? 'no' : 'yes',
+        },
+      )
+    }
+    /* A pelada and a championship's games on one date share the cell. */
+    const byDate = new Map<string, DatedDay[]>()
+    for (const day of days) {
+      const key = localDay(new Date(day.startsAt))
+      const list = byDate.get(key)
+      if (list) list.push(day)
+      else byDate.set(key, [day])
+    }
+    const cells = new Map<string, HeatCell>()
+    for (const [key, list] of byDate) {
+      const [first] = list
+      if (!first) continue
+      const value = measureOf(list, measure)
+      cells.set(key, {
+        occasion: first.occasion,
+        label: labelOf(first.startsAt, value),
+        value: value === null ? { kind: 'unknown' } : { kind: 'value', value },
+      })
+    }
+    const bars = days.map((day): DayBar => {
+      const value = measureOf([day], measure)
+      return {
+        key: dayKey(day),
+        occasion: day.occasion,
+        startsAt: day.startsAt,
+        value,
+        text: value === null ? '' : formatMeasure(value, measure),
+        label: labelOf(day.startsAt, value),
+      }
+    })
+    return { cells, bars }
+  }, [days, measure, intl, format, formatMeasure])
 }
 
 function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayRange }) {
@@ -304,30 +284,26 @@ function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayR
   /* Championship games with no time at all have no place on a calendar. */
   const days = useMemo(() => all.filter(isDated), [all])
   const [measure, setMeasure] = useState<DayMeasure>('players')
+  const { cells, bars } = useDays(days, measure)
   return (
     <Section title={intl.formatMessage({ id: 'stats.days.title' })}>
-      <Card className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="stats.days.hint" />
-          </p>
-          <Segmented
-            label={intl.formatMessage({ id: 'stats.measure' })}
-            value={measure}
-            onValueChange={setMeasure}
-            options={measures.map((value) => ({
-              value,
-              label: intl.formatMessage({ id: measureLabel[value] }),
-            }))}
-          />
-        </div>
-        {/* Side by side where there is room: the calendar at its size, the bars taking the rest. */}
-        <div className="flex flex-col gap-6 xl:flex-row xl:items-end">
-          <div className="min-w-0 xl:max-w-1/2 xl:shrink-0">
-            <Heatmap days={days} measure={measure} from={range.from} to={range.to} />
-          </div>
-          <DayChart days={days} measure={measure} />
-        </div>
+      <Card className="@container flex flex-col gap-4">
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="stats.days.hint" />
+        </p>
+        <MeasureChips
+          label={intl.formatMessage({ id: 'stats.measure' })}
+          options={measures.map((value) => ({
+            value,
+            label: intl.formatMessage({ id: measureLabel[value] }),
+          }))}
+          value={measure}
+          onChange={setMeasure}
+        />
+        <DaysLayout
+          calendar={<Heatmap cells={cells} from={range.from} to={range.to} />}
+          chart={<DayChart bars={bars} />}
+        />
       </Card>
     </Section>
   )

@@ -14,8 +14,10 @@ import { FormatCard } from '../../-shared/format-card'
 import { FormatCheck, StageBuilder, useFormatCheck } from '../../-shared/stage-builder'
 import { impactOf } from './-index/impact'
 import { Rulings } from './-index/rulings'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/formato/')({
+  head: () => pageHead({ title: 'meta.competition.format.title' }),
   component: FormatScreen,
 })
 

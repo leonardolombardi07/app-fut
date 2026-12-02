@@ -1,5 +1,5 @@
 import { DayPeriod, type PlayerAvailability } from '@repo/domain'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -107,6 +107,7 @@ function PostSheet({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const [role, setRole] = useState<Role>(post?.role ?? 'outfield')
   const [weekdays, setWeekdays] = useState<readonly number[]>(post?.weekdays ?? [])
   const [periods, setPeriods] = useState<readonly DayPeriod[]>(post?.periods ?? ['evening'])
@@ -130,14 +131,28 @@ function PostSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
       title={intl.formatMessage({ id: 'discover.mine.sheet' })}
       description={intl.formatMessage({ id: 'discover.mine.sheet.description' })}
+      footer={
+        <div className="flex flex-col gap-2">
+          <Button type="submit" form={formId} pending={pending} data-testid="post-submit">
+            <FormattedMessage
+              id={post === undefined ? 'discover.mine.publish' : 'discover.mine.save'}
+            />
+          </Button>
+          <p className="text-center text-xs text-text-muted">
+            <FormattedMessage id="discover.minors" />
+          </p>
+        </div>
+      }
     >
       <form
+        id={formId}
         className="flex flex-col gap-5 pb-4"
         onSubmit={(event) => {
           event.preventDefault()
@@ -231,14 +246,6 @@ function PostSheet({
             <FormattedMessage id={`discover.mine.missing.${missing}`} />
           </p>
         ) : null}
-        <Button type="submit" pending={pending} data-testid="post-submit">
-          <FormattedMessage
-            id={post === undefined ? 'discover.mine.publish' : 'discover.mine.save'}
-          />
-        </Button>
-        <p className="text-center text-xs text-text-muted">
-          <FormattedMessage id="discover.minors" />
-        </p>
       </form>
     </Sheet>
   )

@@ -9,11 +9,13 @@ import { NotFound } from '../../-shared/not-found'
 import { PlayerView, ProfileTab } from '../../-shared/player-view/player-view'
 import { AttributePanel } from '../../-shared/skill/attribute-info'
 import { Screen } from '../../-shared/screen'
+import { pageHead } from '@/lib/head'
 
 /** The tab in the address, so a view can be linked and survives a reload. */
 const Search = z.object({ aba: ProfileTab.optional().catch(undefined) })
 
 export const Route = createFileRoute('/app/jogador/$playerId/')({
+  head: () => pageHead({ title: 'meta.player.title' }),
   params: { parse: (raw) => ({ playerId: PlayerId.parse(raw.playerId) }) },
   validateSearch: Search,
   component: ProfileScreen,

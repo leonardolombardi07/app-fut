@@ -93,7 +93,7 @@ export function SidePanel(props: SidePanelProps) {
   return split || props.fill === 'parent' ? <Column {...props} /> : <AsSheet {...props} />
 }
 
-function AsSheet({ open, onClose, title, children, footer, testId }: SidePanelProps) {
+function AsSheet({ open, onClose, title, labels, children, footer, testId }: SidePanelProps) {
   return (
     <Sheet
       open={open}
@@ -101,14 +101,11 @@ function AsSheet({ open, onClose, title, children, footer, testId }: SidePanelPr
         if (!next) onClose()
       }}
       title={title}
+      labels={{ close: labels.close }}
+      {...(footer === undefined ? {} : { footer })}
     >
-      <div data-testid={testId} className="flex flex-col gap-4 pb-4">
+      <div data-testid={testId} className="flex flex-col gap-4">
         {children}
-        {footer === undefined ? null : (
-          <div className="sticky bottom-0 -mx-5 border-t border-border bg-surface px-5 py-3">
-            {footer}
-          </div>
-        )}
       </div>
     </Sheet>
   )

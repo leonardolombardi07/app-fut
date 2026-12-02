@@ -88,39 +88,41 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
 
       {/* Ending a membership is not undone with one tap, so it asks first. */}
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={confirming}
         onOpenChange={setConfirming}
         title={intl.formatMessage({ id: 'member.remove.title' }, { name })}
         description={intl.formatMessage({ id: 'member.remove.description' })}
-      >
-        <div className="flex flex-col gap-2">
-          <Button
-            variant="danger"
-            fullWidth
-            data-testid="member-remove-confirm"
-            onClick={() => {
-              void removeMember({ membershipId: membership.id }).then((removed) => {
-                setConfirming(false)
-                if (!removed) return
-                void navigate({
-                  to: '/app/grupo/$groupId/elenco',
-                  params: { groupId: membership.groupId },
+        footer={
+          <div className="flex flex-col gap-2">
+            <Button
+              variant="danger"
+              fullWidth
+              data-testid="member-remove-confirm"
+              onClick={() => {
+                void removeMember({ membershipId: membership.id }).then((removed) => {
+                  setConfirming(false)
+                  if (!removed) return
+                  void navigate({
+                    to: '/app/grupo/$groupId/elenco',
+                    params: { groupId: membership.groupId },
+                  })
                 })
-              })
-            }}
-          >
-            <FormattedMessage id="member.remove.confirm" />
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setConfirming(false)
-            }}
-          >
-            <FormattedMessage id="member.remove.keep" />
-          </Button>
-        </div>
-      </Sheet>
+              }}
+            >
+              <FormattedMessage id="member.remove.confirm" />
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setConfirming(false)
+              }}
+            >
+              <FormattedMessage id="member.remove.keep" />
+            </Button>
+          </div>
+        }
+      />
     </Card>
   )
 }

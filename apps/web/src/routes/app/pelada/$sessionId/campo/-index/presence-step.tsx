@@ -1,19 +1,12 @@
-import {
-  fullName,
-  displayName,
-  initials,
-  type Player,
-  type PlayerId,
-  type Roster,
-} from '@repo/domain'
+import { displayName, type Player, type PlayerId, type Roster } from '@repo/domain'
 import { Check, X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { markPresence } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { buzz } from './buzz'
+import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 /**
  * Step 1. The confirmed list is the present list by default; the admin fixes it
@@ -72,7 +65,7 @@ export function PresenceStep({
                   here ? 'border-text' : 'border-dashed border-border text-text-muted',
                 )}
               >
-                <Avatar initials={initials(fullName(player))} size="sm" />
+                <PlayerAvatar player={player} size="sm" zoomable={false} />
                 <span className="min-w-0 flex-1 truncate font-semibold">{displayName(player)}</span>
                 <span className="sr-only">{state}</span>
                 {here ? (

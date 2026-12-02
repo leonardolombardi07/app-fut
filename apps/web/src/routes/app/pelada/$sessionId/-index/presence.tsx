@@ -1,6 +1,4 @@
 import {
-  fullName,
-  initials,
   type Attendance,
   type Membership,
   type Player,
@@ -10,7 +8,6 @@ import {
 } from '@repo/domain'
 import { ChevronRight } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
@@ -18,6 +15,7 @@ import { cn } from '@/lib/cn'
 import { PlayerRow } from '../../../-shared/player-row'
 import { Section } from '../../../-shared/screen'
 import { Unanswered } from './session-admin'
+import { PlayerAvatar } from '../../../-shared/player-avatar'
 
 const shownFaces = 5
 
@@ -60,7 +58,7 @@ export function PresenceButton({
       {faces.length === 0 ? null : (
         <span className="flex shrink-0 -space-x-2">
           {faces.slice(0, shownFaces).map((player) => (
-            <Avatar key={player.id} size="sm" initials={initials(fullName(player))} />
+            <PlayerAvatar key={player.id} size="sm" player={player} zoomable={false} />
           ))}
         </span>
       )}
@@ -164,6 +162,7 @@ export function PresenceSheet({
   const two = others && roster.confirmed.length > 0
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'session.presence.title' })}

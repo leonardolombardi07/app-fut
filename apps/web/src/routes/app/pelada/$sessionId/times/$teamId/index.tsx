@@ -12,8 +12,10 @@ import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { TeamSettings, TeamSummary } from './-index/team-details'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/times/$teamId/')({
+  head: () => pageHead({ title: 'meta.session.team.title' }),
   params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },
   component: TeamScreen,
 })

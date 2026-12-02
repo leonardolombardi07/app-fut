@@ -65,6 +65,9 @@ export const pelada = {
   'session.card.stats': 'Ver estatísticas',
   'session.card.ledger': 'Abrir o caixa',
   'session.card.teams': 'Ver os times',
+  'session.about.title': 'Sobre a pelada',
+  'session.about.more': 'Ler tudo',
+  'session.about.less': 'Mostrar menos',
 
   'place.label': 'Local',
   'place.anyCourt': '{venue}, campo a definir',

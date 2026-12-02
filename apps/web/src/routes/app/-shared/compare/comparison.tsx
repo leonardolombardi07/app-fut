@@ -16,6 +16,7 @@ import { now } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
+import { Flag } from '../country'
 import { AttributeHelp } from '../skill/attribute-info'
 
 export type Contender = {
@@ -201,9 +202,14 @@ export function Comparison({
   function country(player: Player): ReactNode {
     return (
       <td className="w-1/3 py-2 text-center text-sm">
-        {player.country === undefined
-          ? unknownValue
-          : intl.formatDisplayName(player.country, { type: 'region' })}
+        {player.country === undefined ? (
+          unknownValue
+        ) : (
+          <span className="inline-flex items-center gap-1.5">
+            <Flag code={player.country} />
+            {intl.formatDisplayName(player.country, { type: 'region' }) ?? player.country}
+          </span>
+        )}
       </td>
     )
   }

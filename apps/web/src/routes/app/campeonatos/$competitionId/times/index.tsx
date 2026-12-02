@@ -13,8 +13,10 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { TeamBoard } from '../../../-shared/team-board/team-board'
 import { useGroupSquad } from '../../../-shared/use-squad'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/')({
+  head: () => pageHead({ title: 'meta.competition.teams.title' }),
   component: TeamsScreen,
 })
 

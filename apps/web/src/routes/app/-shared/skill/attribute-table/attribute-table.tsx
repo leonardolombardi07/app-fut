@@ -20,13 +20,14 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
-import { setAttributes } from '@/lib/data'
+import { setAttributes, setPlaystyles } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
 import { TablePane } from '../../data-table/table-pane'
 import { sectionOf } from '../../roster-section'
 import { AttributeEditor } from '../attribute-editor'
 import { AttributeList } from '../attribute-list'
+import { PlaystyleEditor } from '../playstyle-editor'
 import { shownScore } from '../score-chip'
 import {
   columns,
@@ -117,7 +118,7 @@ export function AttributeTable({
   /* Which sheet is open, for whom: the scores, or what an organizer edits about the player. */
   const [editing, setEditing] = useState<{
     playerId: Player['id']
-    what: 'attributes' | 'player'
+    what: 'attributes' | 'playstyles' | 'player'
   }>()
   /*
    * While the organizer types scores, rows stay where they are: a row that
@@ -186,6 +187,9 @@ export function AttributeTable({
     },
     editAttributes: (playerId) => {
       setEditing({ playerId, what: 'attributes' })
+    },
+    editPlaystyles: (playerId) => {
+      setEditing({ playerId, what: 'playstyles' })
     },
     editPlayer: (playerId) => {
       setEditing({ playerId, what: 'player' })
@@ -455,6 +459,31 @@ export function AttributeTable({
         membership={selected?.membership}
       />
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+        open={editing?.what === 'playstyles' && selected?.membership !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditing(undefined)
+        }}
+        title={selected ? displayName(selected.player) : ''}
+        description={intl.formatMessage({ id: 'playstyles.hint' })}
+        testId="playstyles-sheet"
+      >
+        {selected?.membership ? (
+          <PlaystyleEditor
+            position={selected.player.position}
+            value={selected.membership.playstyles ?? []}
+            hintId="playstyles.editHint"
+            onChange={(playstyles) => {
+              /* Each tap is a live write, like the profile's playstyles tab. */
+              if (selected.membership) {
+                void setPlaystyles({ membershipId: selected.membership.id, playstyles })
+              }
+            }}
+          />
+        ) : null}
+      </Sheet>
+      <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={editing?.what === 'attributes' && selected !== undefined}
         onOpenChange={(open) => {
           if (!open) setEditing(undefined)
@@ -470,21 +499,10 @@ export function AttributeTable({
               player={selected.player}
             />
           ) : (
-            <>
-              <AttributeList
-                attributes={selected.membership?.attributes ?? unrated}
-                position={selected.player.position}
-              />
-              <Button
-                variant="ghost"
-                fullWidth
-                onClick={() => {
-                  setEditing(undefined)
-                }}
-              >
-                <FormattedMessage id="common.close" />
-              </Button>
-            </>
+            <AttributeList
+              attributes={selected.membership?.attributes ?? unrated}
+              position={selected.player.position}
+            />
           )
         ) : null}
       </Sheet>

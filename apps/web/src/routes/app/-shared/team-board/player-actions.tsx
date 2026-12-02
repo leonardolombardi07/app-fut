@@ -24,6 +24,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
 import { CompareIcon } from '../compare-icon'
+import { peekOnClick, usePeek } from '../player-peek'
 import { type SquadPlayer } from '../use-squad'
 
 /*
@@ -63,6 +64,7 @@ export function PlayerMenu({
   onTrade: () => void
 }) {
   const { groupId, sessionId, teams, move, reorder, share, absent, ties } = commands
+  const peek = usePeek()
   const open = destinations(teams, pick)
   const own = teams.find((team) => team.id === pick.teamId)
   const cards = own ? cardsOf(own) : []
@@ -84,7 +86,13 @@ export function PlayerMenu({
       </MenuLink>
       <MenuLink
         icon={<User />}
-        link={<Link to="/app/jogador/$playerId" params={{ playerId: person.id }} />}
+        link={
+          <Link
+            to="/app/jogador/$playerId"
+            params={{ playerId: person.id }}
+            onClick={peekOnClick(peek, person.id)}
+          />
+        }
       >
         <FormattedMessage id="board.profile" />
       </MenuLink>
@@ -208,6 +216,7 @@ export function PlayerPanelActions({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const peek = usePeek()
   const { groupId, sessionId, teams, move, ties } = commands
   const own = teams.find((team) => team.id === pick.teamId)
   const inSquad = own ? squadOf(own.lineup) : []
@@ -307,6 +316,7 @@ export function PlayerPanelActions({
         <Link
           to="/app/jogador/$playerId"
           params={{ playerId: person.id }}
+          onClick={peekOnClick(peek, person.id)}
           className={buttonClass({ variant: 'secondary' })}
         >
           <FormattedMessage id="board.profile" />

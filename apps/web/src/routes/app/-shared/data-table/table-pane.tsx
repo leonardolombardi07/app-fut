@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { type ReactNode } from 'react'
+import { peekOver } from '../peek-over'
 
 /**
  * Where a people table lives: one pane as tall as the room below the screen
@@ -31,6 +32,7 @@ export function TablePane({
     <Dialog.Root open onOpenChange={onFullscreenChange}>
       <Dialog.Portal>
         <Dialog.Popup
+          {...peekOver}
           className="pt-safe pb-safe fixed inset-0 z-30 flex flex-col gap-3 bg-surface px-4 pt-4 text-text md:px-6"
           data-testid={`${testId}-fullscreen-view`}
         >

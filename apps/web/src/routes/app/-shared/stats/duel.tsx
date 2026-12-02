@@ -20,6 +20,7 @@ import { type CardOrigin } from './highlight-card'
 import { metrics, qualifies, type MetricId } from './metrics'
 import { PosterShare } from './poster-share'
 import { useMetricFormat } from './metric-format'
+import { PlayerAvatar } from '../player-avatar'
 
 /*
  * Two players side by side over the period: the same numbers the table has,
@@ -35,6 +36,8 @@ const compared: readonly MetricId[] = [
   'goalsPerGame',
   'assists',
   'contributions',
+  'minutes',
+  'minutesPerContribution',
   'goalDifference',
   'crowns',
   'bestRun',
@@ -65,7 +68,7 @@ function Picker({
   side: 'a' | 'b'
   value: PlayerId | undefined
   other: PlayerId | undefined
-  options: readonly { id: PlayerId; name: string }[]
+  options: readonly { id: PlayerId; name: string; player: Player }[]
   onChange: (playerId: PlayerId) => void
 }) {
   const intl = useIntl()
@@ -77,7 +80,11 @@ function Picker({
       data-testid={`duel-${side}`}
       options={options
         .filter((option) => option.id !== other)
-        .map((option) => ({ value: option.id, label: option.name }))}
+        .map((option) => ({
+          value: option.id,
+          label: option.name,
+          media: <PlayerAvatar player={option.player} size="sm" zoomable={false} />,
+        }))}
       onValueChange={onChange}
     />
   )
@@ -108,7 +115,7 @@ export function Duel({
       [...stats.players.keys()]
         .flatMap((id) => {
           const player = players.get(id)
-          return player ? [{ id, name: displayName(player) }] : []
+          return player ? [{ id, name: displayName(player), player }] : []
         })
         .sort((x, y) => x.name.localeCompare(y.name, intl.locale)),
     [stats.players, players, intl.locale],

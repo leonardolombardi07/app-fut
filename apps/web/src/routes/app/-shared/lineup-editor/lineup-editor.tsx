@@ -22,6 +22,7 @@ import { teamLenses, useLens, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
 import { Pitch, type PitchPlace } from '../pitch'
 import { PlayerMarker } from '../player-marker'
+import { PlayerLink } from '../player-peek'
 import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
@@ -159,7 +160,17 @@ export function LineupEditor<Team extends TeamSheet>({
         mark={<RelationMark relation={relationTo(person.id)} />}
       />
     )
-    if (!editable) return <span className="flex w-full justify-center py-1.5">{body}</span>
+    /* Looked at, not edited: a tap opens the player. Editing, a tap moves them. */
+    if (!editable) {
+      return (
+        <PlayerLink
+          playerId={person.id}
+          className="flex w-full justify-center rounded-lg py-1.5 focus-visible:outline-2 focus-visible:outline-action"
+        >
+          {body}
+        </PlayerLink>
+      )
+    }
     const selected = picked?.playerId === pick.playerId && picked.teamId === pick.teamId
     const lifted = held?.playerId === pick.playerId && held.teamId === pick.teamId
     return (

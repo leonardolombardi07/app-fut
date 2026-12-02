@@ -6,6 +6,7 @@ import {
   type GroupStats,
   type PlayerStats,
 } from './group-stats'
+import { regular } from './games-range'
 import { type PlayerId } from './ids'
 import { defaultFormation, type Lineup, type TeamSize } from './lineup'
 import { Position } from './player'
@@ -90,17 +91,18 @@ export type BestTeam = {
  * in the fewest per game there; outfield, the best `teamScore` among those who
  * do not keep goal. Equal scores go to more games, then more goals, then the id,
  * so the same data always picks the same team. `undefined` when too few people
- * have the minimum of games to fill the outfield.
+ * have the minimum of peladas to fill the outfield. A keeper needs as many
+ * matches in goal: one pelada between the posts says little.
  */
 export function bestTeam(
   stats: GroupStats,
   positions: ReadonlyMap<PlayerId, Position>,
   size: TeamSize,
-  minGames: number,
+  minDays: number,
 ): BestTeam | undefined {
   const rows = [...stats.players.values()]
   const keeper = rows
-    .filter((row) => row.keeperGames >= minGames)
+    .filter((row) => regular(row, minDays) && row.keeperGames >= minDays)
     .sort(
       (a, b) =>
         a.conceded / a.keeperGames - b.conceded / b.keeperGames ||
@@ -112,7 +114,7 @@ export function bestTeam(
   const outfield = rows
     .flatMap((row) => {
       const score = teamScore(row)
-      if (score === null || row.games < minGames) return []
+      if (score === null || !regular(row, minDays)) return []
       if (row.playerId === keeper?.playerId) return []
       if (positions.get(row.playerId) === 'goalkeeper') return []
       return [{ row, score }]

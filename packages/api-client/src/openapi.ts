@@ -2,6 +2,9 @@ import {
   ApiError,
   AttachmentType,
   CommandEnvelope,
+  PhotoType,
+  MediaImageType,
+  MediaVideoType,
   actorHeader,
   apiPaths,
   commandNames,
@@ -140,6 +143,106 @@ export function buildOpenApi(): JsonSchema {
       responses: {
         200: { description: 'The bytes, with their content type' },
         404: errorResponse,
+      },
+    },
+  }
+
+  paths[apiPaths.photo('{id}')] = {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    put: {
+      operationId: 'uploadPhoto',
+      tags: ['photos'],
+      description:
+        "Stores a player's square photo and creates the photos row. Idempotent on the id. The player may be one about to be added.",
+      parameters: [
+        { name: 'playerId', in: 'query', required: true, schema: { type: 'string' } },
+        {
+          name: actorHeader,
+          in: 'header',
+          required: true,
+          description: 'Mock-phase stand-in for the authenticated session.',
+          schema: { type: 'string' },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: Object.fromEntries(
+          PhotoType.options.map((type) => [
+            type,
+            { schema: { type: 'string', contentMediaType: type } },
+          ]),
+        ),
+      },
+      responses: {
+        204: { description: 'Stored, or already stored under the same id' },
+        400: errorResponse,
+        401: errorResponse,
+        403: errorResponse,
+        409: errorResponse,
+      },
+    },
+    get: {
+      operationId: 'readPhoto',
+      tags: ['photos'],
+      responses: {
+        200: { description: 'The bytes, with their content type' },
+        404: errorResponse,
+      },
+    },
+  }
+
+  paths[apiPaths.mediaFile('{id}')] = {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    put: {
+      operationId: 'uploadMediaFile',
+      tags: ['media'],
+      description:
+        'Stores a photo, video or poster frame of a pelada or championship and creates the mediaFiles row. Idempotent on the id. Mock-phase stand-in for a signed upload URL.',
+      parameters: [
+        { name: 'groupId', in: 'query', required: true, schema: { type: 'string' } },
+        {
+          name: actorHeader,
+          in: 'header',
+          required: true,
+          description: 'Mock-phase stand-in for the authenticated session.',
+          schema: { type: 'string' },
+        },
+      ],
+      requestBody: {
+        required: true,
+        content: Object.fromEntries(
+          [...MediaImageType.options, ...MediaVideoType.options].map((type) => [
+            type,
+            { schema: { type: 'string', contentMediaType: type } },
+          ]),
+        ),
+      },
+      responses: {
+        204: { description: 'Stored, or already stored under the same id' },
+        400: errorResponse,
+        401: errorResponse,
+        403: errorResponse,
+        404: errorResponse,
+        409: errorResponse,
+      },
+    },
+    get: {
+      operationId: 'readMediaFile',
+      tags: ['media'],
+      parameters: [
+        {
+          name: 'range',
+          in: 'header',
+          required: false,
+          description: 'A single byte range, for seeking in a video.',
+          schema: { type: 'string' },
+        },
+      ],
+      responses: {
+        200: { description: 'The bytes, with their content type' },
+        206: { description: 'The part asked for, with its content range' },
+        404: errorResponse,
+        416: { description: 'The range is outside the file' },
       },
     },
   }

@@ -2,10 +2,10 @@ import { type GamesBound, type GamesFilter } from '@repo/domain'
 import { z } from 'zod'
 
 /*
- * The games filter in the address, so a shared card opens on the same
- * rankings: `min-max`, each end a number of games (`5`) or a share of the
- * period's matches (`50p`), either one left out. `50p` is half or more, `-10`
- * ten or fewer, `5-50p` both. Without it the minimum is the suggested one.
+ * The peladas filter in the address, so a shared card opens on the same
+ * rankings: `min-max`, each end a number of peladas (`5`) or a share of the
+ * period's (`50p`), either one left out. `50p` is half or more, `-10` ten or
+ * fewer, `5-50p` both. Without it the minimum is the default one.
  */
 
 const bound = '[0-9]{1,3}p?'
@@ -19,12 +19,12 @@ function boundOf(text: string | undefined): GamesBound | undefined {
   const share = text.endsWith('p')
   const value = Number(share ? text.slice(0, -1) : text)
   if (!Number.isInteger(value) || value < 1) return undefined
-  return share ? { unit: 'share', percent: Math.min(100, value) } : { unit: 'games', games: value }
+  return share ? { unit: 'share', percent: Math.min(100, value) } : { unit: 'count', count: value }
 }
 
 function textOf(bound: GamesBound | undefined): string {
   if (bound === undefined) return ''
-  return bound.unit === 'share' ? `${String(bound.percent)}p` : String(bound.games)
+  return bound.unit === 'share' ? `${String(bound.percent)}p` : String(bound.count)
 }
 
 export const automaticGames: GamesFilter = {}

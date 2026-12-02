@@ -31,6 +31,7 @@ import {
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { pageHead } from '@/lib/head'
 
 /*
  * The link-in flow: the screen that decides whether players leave the WhatsApp
@@ -40,6 +41,13 @@ import { dot } from '@/lib/punctuation'
 export const Route = createFileRoute('/i/$inviteId/')({
   ssr: false,
   params: { parse: (raw) => ({ inviteId: InviteId.parse(raw.inviteId) }) },
+  head: ({ params }) =>
+    pageHead({
+      title: 'meta.invite.title',
+      description: 'meta.invite.description',
+      path: `/i/${params.inviteId}`,
+      hidden: true,
+    }),
   component: GatedInvite,
 })
 

@@ -34,8 +34,10 @@ import {
   type CompetitionFacts,
   type Phase,
 } from './-index/use-competition-facts'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/campeonatos/')({
+  head: () => pageHead({ title: 'meta.group.competitions.title' }),
   validateSearch: CompetitionsSearch,
   component: CompetitionsScreen,
 })

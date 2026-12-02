@@ -1,23 +1,23 @@
 import { type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Settings } from 'lucide-react'
+import { Settings } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
-import { Tooltip } from '@/components/ui/tooltip'
 import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
 import { SessionRulesSheet } from './session-rules'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
 
-export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'stats' | 'ledger'
+export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'stats' | 'media' | 'ledger'
 
 const tabs = [
   { tab: 'overview', label: 'hub.overview', to: '/app/pelada/$sessionId' },
@@ -25,6 +25,7 @@ const tabs = [
   { tab: 'teams', label: 'hub.teams', to: '/app/pelada/$sessionId/times' },
   { tab: 'players', label: 'hub.players', to: '/app/pelada/$sessionId/jogadores' },
   { tab: 'stats', label: 'embedded.stats', to: '/app/pelada/$sessionId/estatisticas' },
+  { tab: 'media', label: 'media.area', to: '/app/pelada/$sessionId/midia' },
   { tab: 'ledger', label: 'embedded.ledger', to: '/app/pelada/$sessionId/caixa' },
 ] as const satisfies readonly { tab: HubTab; label: MessageKey; to: string }[]
 
@@ -33,8 +34,8 @@ const tabs = [
  * played sees them; the caixa is the group's money, for its people only.
  */
 const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
-  member: ['overview', 'matches', 'teams', 'players', 'stats', 'ledger'],
-  participant: ['overview', 'matches', 'teams', 'stats'],
+  member: ['overview', 'matches', 'teams', 'players', 'stats', 'media', 'ledger'],
+  participant: ['overview', 'matches', 'teams', 'stats', 'media'],
   visitor: ['overview'],
 }
 
@@ -70,7 +71,6 @@ export function SessionHub({
 
   const venue = venues.find((row) => row.id === session.venueId)
   const court = courtOf(venues, session)
-  const back = intl.formatMessage({ id: 'common.back' })
 
   return (
     <div className={cn(fill && 'md:flex md:h-dvh md:flex-col')}>
@@ -82,21 +82,14 @@ export function SessionHub({
         <header>
           <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
             <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
-              <Tooltip label={back}>
-                <Link
-                  {...(access === 'member'
-                    ? {
-                        to: '/app/grupo/$groupId/peladas' as const,
-                        params: { groupId: session.groupId },
-                      }
-                    : { to: '/app' as const })}
-                  aria-label={back}
-                  data-testid="screen-back"
-                  className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
-                >
-                  <ArrowLeft aria-hidden="true" />
-                </Link>
-              </Tooltip>
+              <BackLink
+                {...(access === 'member'
+                  ? {
+                      to: '/app/grupo/$groupId/peladas' as const,
+                      params: { groupId: session.groupId },
+                    }
+                  : { to: '/app' as const })}
+              />
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
               {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
               <div className="min-w-0 flex-1">

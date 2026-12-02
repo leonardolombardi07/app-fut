@@ -9,8 +9,10 @@ import { Section } from '../../../-shared/screen'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { GameSheet } from '../-shared/game-sheet'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/chave/')({
+  head: () => pageHead({ title: 'meta.competition.bracket.title' }),
   component: BracketScreen,
 })
 

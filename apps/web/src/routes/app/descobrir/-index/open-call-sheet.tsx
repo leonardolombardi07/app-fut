@@ -7,7 +7,7 @@ import {
   type EntryRule,
   type GroupId,
 } from '@repo/domain'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -52,6 +52,7 @@ export function OpenCallSheet({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const format = useFormat()
   const allSessions = useSessions(groupId)
   const allCompetitions = useGroupCompetitions(groupId)
@@ -136,14 +137,27 @@ export function OpenCallSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
       title={intl.formatMessage({ id: 'discover.open.title' })}
       description={intl.formatMessage({ id: 'discover.open.description' })}
+      footer={
+        <Button
+          type="submit"
+          form={formId}
+          pending={pending}
+          disabled={!ready}
+          data-testid="call-open"
+        >
+          <FormattedMessage id="discover.open.submit" />
+        </Button>
+      }
     >
       <form
+        id={formId}
         className="flex flex-col gap-5 pb-4"
         data-testid="open-call-form"
         onSubmit={(event) => {
@@ -265,10 +279,6 @@ export function OpenCallSheet({
             setNote(event.target.value)
           }}
         />
-
-        <Button type="submit" pending={pending} disabled={!ready} data-testid="call-open">
-          <FormattedMessage id="discover.open.submit" />
-        </Button>
       </form>
     </Sheet>
   )

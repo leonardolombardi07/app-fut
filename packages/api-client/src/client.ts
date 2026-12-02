@@ -8,6 +8,11 @@ import {
   type AttachmentId,
   type AttachmentType,
   type GroupId,
+  type MediaFileId,
+  type MediaFileType,
+  type PhotoId,
+  type PhotoType,
+  type PlayerId,
   type CommandInput,
   type CommandName,
   type ResourceName,
@@ -62,6 +67,24 @@ export type ApiClient = {
   }) => Promise<void>
   /** Where a file's bytes are read, for an `<img>` or a link. */
   fileUrl: (id: AttachmentId) => string
+  /** Send a player's photo; the `photos` row appears under `id`, ready for a command to set. */
+  uploadPhoto: (input: {
+    id: PhotoId
+    playerId: PlayerId
+    contentType: PhotoType
+    bytes: Blob | ArrayBuffer
+  }) => Promise<void>
+  /** Where a photo is read, for an `<img>`. */
+  photoUrl: (id: PhotoId) => string
+  /** Send a photo, video or poster of a pelada or championship; the `mediaFiles` row appears under `id`. */
+  uploadMedia: (input: {
+    id: MediaFileId
+    groupId: GroupId
+    contentType: MediaFileType
+    bytes: Blob | ArrayBuffer
+  }) => Promise<void>
+  /** Where a media file is read, for an `<img>` or a `<video>`. */
+  mediaUrl: (id: MediaFileId) => string
 }
 
 async function failure(response: Response): Promise<ApiRequestError> {
@@ -133,5 +156,37 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
 
     fileUrl: (id) => baseUrl + apiPaths.file(id),
+
+    async uploadPhoto(input) {
+      const actor = options.actor()
+      const query = new URLSearchParams({ playerId: input.playerId })
+      const response = await send(`${apiPaths.photo(input.id)}?${query.toString()}`, {
+        method: 'PUT',
+        headers: {
+          'content-type': input.contentType,
+          ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        },
+        body: input.bytes,
+      })
+      if (!response.ok) throw await failure(response)
+    },
+
+    photoUrl: (id) => baseUrl + apiPaths.photo(id),
+
+    async uploadMedia(input) {
+      const actor = options.actor()
+      const query = new URLSearchParams({ groupId: input.groupId })
+      const response = await send(`${apiPaths.mediaFile(input.id)}?${query.toString()}`, {
+        method: 'PUT',
+        headers: {
+          'content-type': input.contentType,
+          ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        },
+        body: input.bytes,
+      })
+      if (!response.ok) throw await failure(response)
+    },
+
+    mediaUrl: (id) => baseUrl + apiPaths.mediaFile(id),
   }
 }

@@ -1,7 +1,5 @@
 import {
-  fullName,
   displayName,
-  initials,
   sharedPlaces,
   type GroupStats,
   type ComboStats,
@@ -9,17 +7,17 @@ import {
   type PlayerId,
   type PlayerStats,
 } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
 import { ChevronRight, Trophy } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 import { metrics, rank, type MetricId, type Ranked } from './metrics'
 import { type OpenRanking } from './ranking-panel'
 import { useMetricFormat } from './metric-format'
+import { PlayerAvatar } from '../player-avatar'
+import { PlayerLink } from '../player-peek'
 
 /** The boards, in the order they are shown: the headline numbers first. */
 const boards: readonly MetricId[] = [
@@ -34,6 +32,10 @@ const boards: readonly MetricId[] = [
   'points',
   'goalDifference',
   'goalsPerGame',
+  'minutes',
+  'minutesPerGoal',
+  'minutesPerContribution',
+  'hatTricks',
   'bestRun',
   'cleanSheets',
   'concededPerGame',
@@ -78,17 +80,16 @@ function Line({
   const intl = useIntl()
   return (
     <li>
-      <Link
-        to="/app/jogador/$playerId"
-        params={{ playerId: player.id }}
-        search={{ aba: 'estatisticas' }}
+      <PlayerLink
+        playerId={player.id}
+        tab="estatisticas"
         className={cn(
           'flex min-h-12 items-center gap-3 rounded-lg px-2 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action',
           mine && 'bg-surface-muted',
         )}
       >
         <Place place={place} />
-        <Avatar initials={initials(fullName(player))} size="sm" />
+        <PlayerAvatar player={player} size="sm" zoomable={false} />
         <span className="min-w-0 flex-1">
           <span className="block truncate font-semibold">{displayName(player)}</span>
           {mine ? (
@@ -99,7 +100,7 @@ function Line({
           {detail}
         </span>
         <span className="font-display text-2xl leading-none tabular-nums">{value}</span>
-      </Link>
+      </PlayerLink>
     </li>
   )
 }
@@ -252,16 +253,8 @@ function PairsBoard({
             <li key={pair.players.join('|')} className="flex min-h-12 items-center gap-3 px-2">
               <Place place={place} />
               <span className="flex shrink-0 -space-x-2">
-                <Avatar
-                  initials={initials(fullName(a))}
-                  size="sm"
-                  className="ring-2 ring-surface"
-                />
-                <Avatar
-                  initials={initials(fullName(b))}
-                  size="sm"
-                  className="ring-2 ring-surface"
-                />
+                <PlayerAvatar player={a} size="sm" className="ring-2 ring-surface" />
+                <PlayerAvatar player={b} size="sm" className="ring-2 ring-surface" />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-semibold">

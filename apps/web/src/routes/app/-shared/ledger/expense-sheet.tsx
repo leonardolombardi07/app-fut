@@ -16,7 +16,7 @@ import {
   type SplitInput,
   type SplitMethod,
 } from '@repo/domain'
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -24,11 +24,12 @@ import { Combobox } from '@/components/ui/combobox'
 import { TextArea, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
-import { recordExpense } from '@/lib/data'
+import { recordExpense, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { AttachmentPicker } from './attachments'
 import { categoryIcon, categoryLabel, moneyText } from './model'
+import { PartyAvatar } from './party-avatar'
 import { type NameOf } from './parties'
 
 /** The form's state. Amounts stay text while typed and become centavos only on reading. */
@@ -142,6 +143,8 @@ export function ExpenseSheet({
   nameOf: NameOf
 }) {
   const intl = useIntl()
+  const players = usePlayers()
+  const formId = useId()
   const format = useFormat()
   const [draft, setDraft] = useState(initial)
   const [showErrors, setShowErrors] = useState(false)
@@ -205,6 +208,7 @@ export function ExpenseSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={(next) => {
         if (!next) close()
@@ -216,9 +220,22 @@ export function ExpenseSheet({
       {...(access.manage
         ? {}
         : { description: intl.formatMessage({ id: 'ledger.expense.memberHint' }) })}
+      footer={
+        <Button
+          type="submit"
+          form={formId}
+          fullWidth
+          pending={sending}
+          disabled={uploading}
+          data-testid="expense-submit"
+        >
+          <FormattedMessage id="ledger.expense.submit" />
+        </Button>
+      }
     >
       <form
-        className="grid grid-cols-1 gap-5 pb-6 md:grid-cols-2 md:gap-8"
+        id={formId}
+        className="grid grid-cols-1 gap-5 md:grid-cols-2 md:gap-8"
         data-testid="expense-form"
         onSubmit={(event) => {
           event.preventDefault()
@@ -356,6 +373,7 @@ export function ExpenseSheet({
             options={(access.manage ? parties : [viewer]).map((party) => ({
               value: party,
               label: nameOf(party),
+              media: <PartyAvatar party={party} players={players} />,
             }))}
             onValueChange={(paidBy) => {
               update({ paidBy })
@@ -554,15 +572,6 @@ export function ExpenseSheet({
               />
             </p>
           ) : null}
-          <Button
-            type="submit"
-            fullWidth
-            pending={sending}
-            disabled={uploading}
-            data-testid="expense-submit"
-          >
-            <FormattedMessage id="ledger.expense.submit" />
-          </Button>
         </div>
       </form>
     </Sheet>

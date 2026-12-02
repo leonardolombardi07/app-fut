@@ -1,18 +1,22 @@
-import { displayName, fullName, initials, lineOf } from '@repo/domain'
+import { displayName, lineOf } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { usePlayer, useViewer } from '@/lib/data'
+import { BrandFooter } from '../-shared/brand'
 import { GroupList } from '../-shared/group-switcher'
 import { KeeperCard } from '../-shared/keeper-card'
 import { useMyGroups } from '../-shared/my-groups'
 import { Screen, Section } from '../-shared/screen'
 import { Beyond } from './-index/beyond'
 import { Week } from './-index/week'
+import { PlayerAvatar } from '../-shared/player-avatar'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/voce/')({
+  head: () => pageHead({ title: 'meta.you.title' }),
   component: YouScreen,
 })
 
@@ -34,7 +38,7 @@ function YouScreen() {
     <Screen
       title={intl.formatMessage({ id: 'you.title' })}
       kicker={player ? displayName(player) : undefined}
-      mark={<Avatar initials={player ? initials(fullName(player)) : ''} />}
+      mark={player ? <PlayerAvatar player={player} /> : <Avatar initials="" />}
     >
       {/* On a phone one column in priority order; from desktop, the rest sits beside the week. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
@@ -69,6 +73,8 @@ function YouScreen() {
           <Beyond keeper={keeper} grouped={mine.length > 0} />
         </div>
       </div>
+      {/* Phones have no rail, so the brand signs off the person's own screen. */}
+      <BrandFooter />
     </Screen>
   )
 }

@@ -1,7 +1,7 @@
 import { AttributeGroup, Line, Position, attributesIn, lineOf, type Billing } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { X } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -109,13 +109,49 @@ export function FilterSheet({
   shown: number
 }) {
   const intl = useIntl()
+  const end = useRef<HTMLFieldSetElement>(null)
+  /** Bumped on each pick: the new range lands above the picker, so the sheet follows it down. */
+  const [picks, setPicks] = useState(0)
+  useEffect(() => {
+    if (picks === 0) return
+    // After the picker's popup closes and hands focus back, or that would scroll last.
+    const frame = requestAnimationFrame(() => {
+      end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [picks])
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'attribute.table.filters' })}
       size="wide"
+      footer={
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <Button
+            variant="secondary"
+            data-testid="filters-clear"
+            onClick={() => {
+              onChange(noFilters)
+              onOpenChange(false)
+            }}
+          >
+            <FormattedMessage id="attribute.table.clear" />
+          </Button>
+          <Button
+            data-testid="filters-done"
+            onClick={() => {
+              onOpenChange(false)
+            }}
+          >
+            <FormattedMessage id="attribute.table.showCount" values={{ count: shown }} />
+          </Button>
+        </div>
+      }
     >
       <div className="flex flex-col gap-6" data-testid="attribute-filters">
         {/* Who and payment are short: they share a column so the long position list does not push payment down. */}
@@ -172,7 +208,7 @@ export function FilterSheet({
           </fieldset>
         </div>
 
-        <fieldset className="flex flex-col gap-3">
+        <fieldset ref={end} className="flex flex-col gap-3">
           <legend className="mb-1 text-sm font-semibold">
             <FormattedMessage id="attribute.table.scores" />
           </legend>
@@ -257,30 +293,10 @@ export function FilterSheet({
               const scores = new Map(filters.scores)
               scores.set(id, newRange)
               onChange({ ...filters, scores })
+              setPicks((count) => count + 1)
             }}
           />
         </fieldset>
-
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          <Button
-            variant="secondary"
-            data-testid="filters-clear"
-            onClick={() => {
-              onChange(noFilters)
-              onOpenChange(false)
-            }}
-          >
-            <FormattedMessage id="attribute.table.clear" />
-          </Button>
-          <Button
-            data-testid="filters-done"
-            onClick={() => {
-              onOpenChange(false)
-            }}
-          >
-            <FormattedMessage id="attribute.table.showCount" values={{ count: shown }} />
-          </Button>
-        </div>
       </div>
     </Sheet>
   )

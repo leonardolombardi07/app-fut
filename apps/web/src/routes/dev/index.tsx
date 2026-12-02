@@ -5,12 +5,14 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { prototypeEnabled, resetMockData, setPersona, useViewer } from '@/lib/data'
 import { screenGroups } from '@/lib/screens'
+import { pageHead } from '@/lib/head'
 
 /*
  * Screen index of the prototype: pick who to act as, walk every screen, reset
  * the data. Dev-only tooling; screen titles here are exempt from the i18n rule.
  */
 export const Route = createFileRoute('/dev/')({
+  head: () => pageHead({ title: 'meta.dev.title', hidden: true }),
   ssr: false,
   beforeLoad: () => {
     if (!prototypeEnabled) throw notFound()
@@ -18,7 +20,14 @@ export const Route = createFileRoute('/dev/')({
   component: DevIndex,
 })
 
-const personaOrder: readonly Persona[] = ['organizer', 'player', 'guest', 'goalkeeper', 'newcomer']
+const personaOrder: readonly Persona[] = [
+  'organizer',
+  'player',
+  'guest',
+  'goalkeeper',
+  'newcomer',
+  'macacos',
+]
 
 function DevIndex() {
   const intl = useIntl()

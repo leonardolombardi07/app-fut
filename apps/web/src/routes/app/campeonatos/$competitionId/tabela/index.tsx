@@ -14,8 +14,10 @@ import { useZonesFor } from '@/lib/competition/zones'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/tabela/')({
+  head: () => pageHead({ title: 'meta.competition.table.title' }),
   component: TablesScreen,
 })
 
@@ -166,10 +168,36 @@ function Lots({
         <FormattedMessage id="lots.open" />
       </Button>
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={open}
         onOpenChange={setOpen}
         title={intl.formatMessage({ id: 'lots.title' })}
         description={intl.formatMessage({ id: 'lots.description' })}
+        footer={
+          <Button
+            pending={saving}
+            disabled={reason.trim() === ''}
+            data-testid="lots-confirm"
+            onClick={() => {
+              setSaving(true)
+              void issueRuling({
+                competitionId: championship.competition.id,
+                reason: reason.trim(),
+                body: {
+                  kind: 'lots',
+                  stageId: state.stage.id,
+                  ...(state.stage.kind === 'groups' ? { group } : {}),
+                  order: order.map((row) => row.teamId),
+                },
+              }).then((ok) => {
+                setSaving(false)
+                if (ok) setOpen(false)
+              })
+            }}
+          >
+            <FormattedMessage id="lots.confirm" />
+          </Button>
+        }
       >
         <div className="flex flex-col gap-4">
           <ol className="flex flex-col gap-1" data-testid="lots-order">
@@ -195,29 +223,6 @@ function Lots({
               setReason(event.target.value)
             }}
           />
-          <Button
-            pending={saving}
-            disabled={reason.trim() === ''}
-            data-testid="lots-confirm"
-            onClick={() => {
-              setSaving(true)
-              void issueRuling({
-                competitionId: championship.competition.id,
-                reason: reason.trim(),
-                body: {
-                  kind: 'lots',
-                  stageId: state.stage.id,
-                  ...(state.stage.kind === 'groups' ? { group } : {}),
-                  order: order.map((row) => row.teamId),
-                },
-              }).then((ok) => {
-                setSaving(false)
-                if (ok) setOpen(false)
-              })
-            }}
-          >
-            <FormattedMessage id="lots.confirm" />
-          </Button>
         </div>
       </Sheet>
     </>

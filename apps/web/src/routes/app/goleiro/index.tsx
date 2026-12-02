@@ -29,8 +29,10 @@ import { MyApplication, OfferAnswer } from '../-shared/hiring/offer-answer'
 import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
 import { sessionWhen } from '../-shared/session-panel'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/goleiro/')({
+  head: () => pageHead({ title: 'meta.keeper.title' }),
   component: KeeperScreen,
 })
 

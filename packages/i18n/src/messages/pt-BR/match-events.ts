@@ -16,7 +16,7 @@ export const matchEvents = {
     '{card, select, yellow {Amarelo} red {Vermelho} blue {Azul} green {Verde} other {Branco}} para {name}',
   'event.sub.way': '{way, select, in {Entrou} out {Saiu} other {Substituição}}',
   'event.moment.kind':
-    '{kind, select, chance {Chance perdida} save {Defesa} woodwork {Bola na trave} penaltyMissed {Pênalti perdido} foul {Falta} injury {Lesão} skill {Lance de efeito} highlight {Destaque} other {Comentário}}',
+    '{kind, select, chance {Chance perdida} save {Defesa} woodwork {Bola na trave} penaltyMissed {Pênalti perdido} foul {Falta} injury {Lesão} skill {Lance de efeito} highlight {Destaque} time {Tempo de jogo} other {Comentário}}',
   'event.moment.by':
     '{kind, select, chance {Chance perdida por {name}} save {Defesa de {name}} woodwork {Bola na trave de {name}} penaltyMissed {Pênalti perdido por {name}} foul {Falta de {name}} injury {{name} se machucou} skill {Lance de efeito de {name}} highlight {Destaque: {name}} other {Sobre {name}}}',
   'event.moment.with':
@@ -52,7 +52,7 @@ export const matchEvents = {
   'match.numbers.cards':
     '{card, select, yellow {Amarelos} red {Vermelhos} blue {Azuis} green {Verdes} other {Brancos}}',
   'match.numbers.moments':
-    '{kind, select, chance {Chances perdidas} save {Defesas} woodwork {Bolas na trave} penaltyMissed {Pênaltis perdidos} foul {Faltas} injury {Lesões} skill {Lances de efeito} highlight {Destaques} other {Comentários}}',
+    '{kind, select, chance {Chances perdidas} save {Defesas} woodwork {Bolas na trave} penaltyMissed {Pênaltis perdidos} foul {Faltas} injury {Lesões} skill {Lances de efeito} highlight {Destaques} time {Tempo de jogo} other {Comentários}}',
   'record.ownGoals': 'Gol contra de alguém do {team}',
   'change.ownGoal': 'gol contra',
   'change.moment': 'lance',

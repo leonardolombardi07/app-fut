@@ -8,8 +8,10 @@ import { SessionHub } from '../-shared/session-hub'
 import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { Hiring } from './-index/hiring'
 import { KeeperView } from './-index/keeper-view'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/goleiro/')({
+  head: () => pageHead({ title: 'meta.session.keeper.title' }),
   component: KeeperScreen,
 })
 

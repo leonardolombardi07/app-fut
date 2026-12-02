@@ -101,6 +101,10 @@ export type LocalDate = z.infer<typeof LocalDate>
 export const AttachmentId = z.string().min(1).brand<'AttachmentId'>()
 export type AttachmentId = z.infer<typeof AttachmentId>
 
+/** A player's photo: the square picture their avatar shows. Not an attachment of a group. */
+export const PhotoId = z.string().min(1).brand<'PhotoId'>()
+export type PhotoId = z.infer<typeof PhotoId>
+
 /** A rateio: people who share expenses apart from the pot, such as a churrasco. */
 export const PoolId = z.string().min(1).brand<'PoolId'>()
 export type PoolId = z.infer<typeof PoolId>
@@ -120,3 +124,15 @@ export type VenueChangeId = z.infer<typeof VenueChangeId>
 /** One entry in the log of a member's attribute edits. */
 export const AttributeChangeId = z.string().min(1).brand<'AttributeChangeId'>()
 export type AttributeChangeId = z.infer<typeof AttributeChangeId>
+
+/** The bytes of a photo or video taken at a pelada or a championship. */
+export const MediaFileId = z.string().min(1).brand<'MediaFileId'>()
+export type MediaFileId = z.infer<typeof MediaFileId>
+
+/** A photo or video of a pelada or a championship, with what people said about it. */
+export const MediaId = z.string().min(1).brand<'MediaId'>()
+export type MediaId = z.infer<typeof MediaId>
+
+/** A note pinned to a place on a photo or video, and to a stretch of time on a video. */
+export const MediaNoteId = z.string().min(1).brand<'MediaNoteId'>()
+export type MediaNoteId = z.infer<typeof MediaNoteId>

@@ -12,7 +12,7 @@ import { publishSignal } from './signals'
  * kept in browser storage. The app itself only ever uses the typed client.
  */
 
-const storageKey = 'mock:db:v12'
+const storageKey = 'mock:db:v17'
 const filesDatabase = 'mock-files'
 
 let starting: Promise<void> | undefined
@@ -57,6 +57,30 @@ function indexedDbFiles(): FileStore {
 
 const StoredFileShape = z.object({ bytes: z.instanceof(ArrayBuffer), contentType: z.string() })
 
+/**
+ * The seed's photos, and its pictures of peladas, were never uploaded: their
+ * bytes ship as static files. A file the store does not have is looked for
+ * there, by the path the seed gives for its id.
+ */
+function withSeedPhotos(
+  store: FileStore,
+  pathOf: (photoId: string) => string | undefined,
+): FileStore {
+  return {
+    put: store.put,
+    async get(id) {
+      const stored = await store.get(id)
+      const path = stored === undefined ? pathOf(id) : undefined
+      if (path === undefined) return stored
+      const response = await fetch(path)
+      const contentType = response.headers.get('content-type') ?? ''
+      /* A missing file comes back as the app's own page: only an image is a photo. */
+      if (!response.ok || !contentType.startsWith('image/')) return undefined
+      return { bytes: await response.arrayBuffer(), contentType }
+    },
+  }
+}
+
 async function startMockServer(): Promise<void> {
   /* Loaded on demand, so a build with the prototype off ships none of this. */
   const [{ setupWorker }, mocks] = await Promise.all([import('msw/browser'), import('@repo/mocks')])
@@ -74,7 +98,10 @@ async function startMockServer(): Promise<void> {
     now: () => new Date(),
     newId,
     signals: { publish: publishSignal },
-    files: indexedDbFiles(),
+    files: withSeedPhotos(
+      indexedDbFiles(),
+      (id) => mocks.seedPhotoPath(id) ?? mocks.seedMediaPath(id),
+    ),
   })
   const worker = setupWorker(
     ...mocks.createHttpHandlers(backend, {

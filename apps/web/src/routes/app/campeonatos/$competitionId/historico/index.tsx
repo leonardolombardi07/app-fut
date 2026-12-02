@@ -9,8 +9,10 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { LogLine, useDescribeEntry } from '../-shared/log-entry'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/historico/')({
+  head: () => pageHead({ title: 'meta.competition.history.title' }),
   component: HistoryScreen,
 })
 

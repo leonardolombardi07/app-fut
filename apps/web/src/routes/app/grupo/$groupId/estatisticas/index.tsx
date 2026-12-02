@@ -8,7 +8,15 @@ import {
   type StatsScope,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { CalendarRange } from 'lucide-react'
+import {
+  CalendarRange,
+  LayoutDashboard,
+  Sparkles,
+  Swords,
+  Table2,
+  Trophy,
+  UserRound,
+} from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
@@ -22,7 +30,8 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
-import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../-shared/player-panel'
+import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
+import { PeekProvider } from '../../../-shared/player-peek'
 import { BestTeam } from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
 import { GamesControl } from '../../../-shared/stats/games-control'
@@ -49,6 +58,7 @@ import { ScopeParam, scopeOf, scopeParamOf } from '../../../-shared/stats/scope'
 import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
 import { useStats } from '../../../-shared/stats/use-stats'
+import { pageHead } from '@/lib/head'
 
 const Tab = z.enum(['geral', 'voce', 'duelo', 'destaques', 'rankings', 'tabela'])
 type Tab = z.infer<typeof Tab>
@@ -68,6 +78,7 @@ const Search = z.object({
 })
 
 export const Route = createFileRoute('/app/grupo/$groupId/estatisticas/')({
+  head: () => pageHead({ title: 'meta.group.stats.title' }),
   validateSearch: Search,
   component: StatsScreen,
 })
@@ -114,6 +125,9 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const [tableFull, setTableFull] = useState(false)
   const opened = side?.kind === 'ranking' ? side.ranking : undefined
   const openPlayer = side?.kind === 'player' ? side.open : undefined
+  function openFromPage(playerId: PlayerId): void {
+    setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
+  }
   function setOpened(ranking: OpenRanking | undefined): void {
     setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
   }
@@ -222,31 +236,37 @@ function Stats({ groupId }: { groupId: GroupId }) {
     {
       value: 'geral',
       label: intl.formatMessage({ id: 'stats.tab.overview' }),
+      icon: <LayoutDashboard className="size-4" />,
       testId: 'stats-tab-overview',
     },
     {
       value: 'voce',
       label: intl.formatMessage({ id: 'stats.tab.me' }),
+      icon: <UserRound className="size-4" />,
       testId: 'stats-tab-me',
     },
     {
       value: 'duelo',
       label: intl.formatMessage({ id: 'stats.tab.duel' }),
+      icon: <Swords className="size-4" />,
       testId: 'stats-tab-duel',
     },
     {
       value: 'destaques',
       label: intl.formatMessage({ id: 'stats.tab.highlights' }),
+      icon: <Sparkles className="size-4" />,
       testId: 'stats-tab-highlights',
     },
     {
       value: 'rankings',
       label: intl.formatMessage({ id: 'stats.tab.rankings' }),
+      icon: <Trophy className="size-4" />,
       testId: 'stats-tab-rankings',
     },
     {
       value: 'tabela',
       label: intl.formatMessage({ id: 'stats.tab.table' }),
+      icon: <Table2 className="size-4" />,
       testId: 'stats-tab-table',
     },
   ]
@@ -285,220 +305,224 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const first = a ?? viewer.playerId
   const duelOrigin = originOf('duelo', { a: first, ...(b === undefined ? {} : { b }) })
 
+  /* A player opened from any tab takes this page's column, in place of a ranking. */
   return (
-    <div className="lg:flex lg:items-start">
-      <div className="min-w-0 flex-1">
-        <Screen group={group} title={intl.formatMessage({ id: 'stats.title' })}>
-          <div className="flex flex-col gap-4">
-            {/* Only a group with championship games has something to choose. */}
-            {hasCompetitions ? (
-              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                <div className="sm:w-80" data-testid="stats-scope">
-                  <Segmented
-                    label={intl.formatMessage({ id: 'stats.scope' })}
-                    value={scope}
-                    onValueChange={(next) => {
-                      go({ scope: next })
-                    }}
-                    options={statsScopes.map((value) => ({ value, label: scopeLabels[value] }))}
-                  />
+    <PeekProvider peek={openFromPage}>
+      <div className="lg:flex lg:items-start">
+        <div className="min-w-0 flex-1">
+          <Screen group={group} title={intl.formatMessage({ id: 'stats.title' })}>
+            <div className="flex flex-col gap-4">
+              {/* Only a group with championship games has something to choose. */}
+              {hasCompetitions ? (
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="sm:w-80" data-testid="stats-scope">
+                    <Segmented
+                      label={intl.formatMessage({ id: 'stats.scope' })}
+                      value={scope}
+                      onValueChange={(next) => {
+                        go({ scope: next })
+                      }}
+                      options={statsScopes.map((value) => ({ value, label: scopeLabels[value] }))}
+                    />
+                  </div>
+                  <p className="text-sm text-text-muted">
+                    <FormattedMessage id="stats.scope.hint" values={{ scope }} />
+                  </p>
                 </div>
-                <p className="text-sm text-text-muted">
-                  <FormattedMessage id="stats.scope.hint" values={{ scope }} />
-                </p>
-              </div>
-            ) : null}
-            <nav
-              aria-label={intl.formatMessage({ id: 'stats.period' })}
-              className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
-            >
-              {periods.map((option) => {
-                const active = samePeriod(option.period, period)
-                return (
-                  <button
-                    key={paramOf(option.period)}
-                    type="button"
-                    aria-pressed={active}
-                    data-testid={`stats-period-${paramOf(option.period)}`}
-                    className={chipClass(active)}
-                    onClick={() => {
-                      go({ periodo: option.period })
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                )
-              })}
-              <button
-                type="button"
-                aria-pressed={period.kind === 'range'}
-                aria-haspopup="dialog"
-                data-testid="stats-period-custom"
-                className={chipClass(period.kind === 'range')}
-                onClick={() => {
-                  setChoosing(true)
-                }}
+              ) : null}
+              <nav
+                aria-label={intl.formatMessage({ id: 'stats.period' })}
+                className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
               >
-                <CalendarRange aria-hidden="true" className="size-4" />
-                {rangeLabel ?? intl.formatMessage({ id: 'stats.period.custom' })}
-              </button>
-            </nav>
-            <PeriodSheet
-              open={choosing}
-              onOpenChange={setChoosing}
-              current={period}
-              onApply={(next) => {
-                setChoosing(false)
-                go({ periodo: next })
-              }}
-            />
-
-            <Tabs
-              label={intl.formatMessage({ id: 'stats.tabs' })}
-              value={tab}
-              onValueChange={(next) => {
-                go({ aba: next })
-              }}
-              items={items}
-            >
-              {empty ? (
-                <div className="pt-4">
-                  <EmptyState
-                    title={intl.formatMessage({ id: 'stats.period.empty' })}
-                    action={
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          go({ periodo: { kind: 'all' } })
-                        }}
-                      >
-                        {intl.formatMessage({ id: 'stats.period.seeAll' })}
-                      </Button>
-                    }
-                  />
-                </div>
-              ) : (
-                <>
-                  <TabPanel value="geral">
-                    <Overview stats={stats} players={players} range={range} />
-                  </TabPanel>
-                  <TabPanel value="voce" className="@container flex flex-col gap-4">
-                    {gamesControl(false)}
-                    <Personal
-                      stats={stats}
-                      allTime={allTime}
-                      players={players}
-                      playerId={viewer.playerId}
-                      minGames={minGames}
-                      boards={ownBoards}
-                      origin={originOf('voce')}
-                    />
-                  </TabPanel>
-                  <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                    {gamesControl(false)}
-                    <Duel
-                      stats={stats}
-                      players={players}
-                      minGames={minGames}
-                      a={a ?? viewer.playerId}
-                      b={b}
-                      onChange={(duel) => {
-                        go({ duel })
+                {periods.map((option) => {
+                  const active = samePeriod(option.period, period)
+                  return (
+                    <button
+                      key={paramOf(option.period)}
+                      type="button"
+                      aria-pressed={active}
+                      data-testid={`stats-period-${paramOf(option.period)}`}
+                      className={chipClass(active)}
+                      onClick={() => {
+                        go({ periodo: option.period })
                       }}
-                      origin={duelOrigin}
-                    />
-                  </TabPanel>
-                  {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
-                  <TabPanel value="destaques" className="@container flex flex-col gap-4">
-                    {gamesControl(true)}
-                    <Highlights
-                      boards={boards}
-                      onOpenRanking={setOpened}
-                      origin={originOf('destaques')}
                     >
-                      {group === undefined ? null : (
-                        <BestTeam
-                          stats={listed}
-                          players={players}
-                          size={group.playersPerTeam}
-                          minGames={minGames}
-                          origin={originOf('destaques')}
-                        />
-                      )}
-                    </Highlights>
-                    <Historic stats={stats} players={players} origin={originOf('destaques')} />
-                  </TabPanel>
-                  <TabPanel value="rankings" className="@container flex flex-col gap-4">
-                    {gamesControl(true)}
-                    <Leaderboards
-                      stats={listed}
-                      players={players}
-                      viewerId={viewer.playerId}
-                      minGames={minGames}
-                      onOpenRanking={setOpened}
+                      {option.label}
+                    </button>
+                  )
+                })}
+                <button
+                  type="button"
+                  aria-pressed={period.kind === 'range'}
+                  aria-haspopup="dialog"
+                  data-testid="stats-period-custom"
+                  className={chipClass(period.kind === 'range')}
+                  onClick={() => {
+                    setChoosing(true)
+                  }}
+                >
+                  <CalendarRange aria-hidden="true" className="size-4" />
+                  {rangeLabel ?? intl.formatMessage({ id: 'stats.period.custom' })}
+                </button>
+              </nav>
+              <PeriodSheet
+                open={choosing}
+                onOpenChange={setChoosing}
+                current={period}
+                onApply={(next) => {
+                  setChoosing(false)
+                  go({ periodo: next })
+                }}
+              />
+
+              <Tabs
+                label={intl.formatMessage({ id: 'stats.tabs' })}
+                value={tab}
+                onValueChange={(next) => {
+                  go({ aba: next })
+                }}
+                items={items}
+              >
+                {empty ? (
+                  <div className="pt-4">
+                    <EmptyState
+                      title={intl.formatMessage({ id: 'stats.period.empty' })}
+                      action={
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            go({ periodo: { kind: 'all' } })
+                          }}
+                        >
+                          {intl.formatMessage({ id: 'stats.period.seeAll' })}
+                        </Button>
+                      }
                     />
-                  </TabPanel>
-                  <TabPanel value="tabela" className="flex flex-col gap-4">
-                    {gamesControl(true)}
-                    <StatsTable
-                      key={ordem ?? 'goals'}
-                      stats={listed.players}
-                      players={players}
-                      memberships={memberships}
-                      minGames={minGames}
-                      initialSort={ordem ?? 'goals'}
-                      onOpenPlayer={(playerId) => {
-                        setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
-                      }}
-                      openId={openPlayer?.playerId}
-                      fullscreen={tableFull}
-                      onFullscreenChange={setTableFull}
-                    />
-                  </TabPanel>
-                </>
-              )}
-            </Tabs>
-          </div>
-        </Screen>
+                  </div>
+                ) : (
+                  <>
+                    <TabPanel value="geral">
+                      <Overview stats={stats} players={players} range={range} />
+                    </TabPanel>
+                    <TabPanel value="voce" className="@container flex flex-col gap-4">
+                      {gamesControl(false)}
+                      <Personal
+                        stats={stats}
+                        allTime={allTime}
+                        players={players}
+                        playerId={viewer.playerId}
+                        minGames={minGames}
+                        boards={ownBoards}
+                        origin={originOf('voce')}
+                        range={range}
+                      />
+                    </TabPanel>
+                    <TabPanel value="duelo" className="@container flex flex-col gap-4">
+                      {gamesControl(false)}
+                      <Duel
+                        stats={stats}
+                        players={players}
+                        minGames={minGames}
+                        a={a ?? viewer.playerId}
+                        b={b}
+                        onChange={(duel) => {
+                          go({ duel })
+                        }}
+                        origin={duelOrigin}
+                      />
+                    </TabPanel>
+                    {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
+                    <TabPanel value="destaques" className="@container flex flex-col gap-4">
+                      {gamesControl(true)}
+                      <Highlights
+                        boards={boards}
+                        onOpenRanking={setOpened}
+                        origin={originOf('destaques')}
+                      >
+                        {group === undefined ? null : (
+                          <BestTeam
+                            stats={listed}
+                            players={players}
+                            size={group.playersPerTeam}
+                            minGames={minGames}
+                            origin={originOf('destaques')}
+                          />
+                        )}
+                      </Highlights>
+                      <Historic stats={stats} players={players} origin={originOf('destaques')} />
+                    </TabPanel>
+                    <TabPanel value="rankings" className="@container flex flex-col gap-4">
+                      {gamesControl(true)}
+                      <Leaderboards
+                        stats={listed}
+                        players={players}
+                        viewerId={viewer.playerId}
+                        minGames={minGames}
+                        onOpenRanking={setOpened}
+                      />
+                    </TabPanel>
+                    <TabPanel value="tabela" className="flex flex-col gap-4">
+                      {gamesControl(true)}
+                      <StatsTable
+                        key={ordem ?? 'goals'}
+                        stats={listed.players}
+                        players={players}
+                        memberships={memberships}
+                        minGames={minGames}
+                        initialSort={ordem ?? 'goals'}
+                        onOpenPlayer={(playerId) => {
+                          setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
+                        }}
+                        openId={openPlayer?.playerId}
+                        fullscreen={tableFull}
+                        onFullscreenChange={setTableFull}
+                      />
+                    </TabPanel>
+                  </>
+                )}
+              </Tabs>
+            </div>
+          </Screen>
+        </div>
+        {openPlayer === undefined ? null : (
+          <PlayerPanel
+            key={openPlayer.playerId}
+            groupId={groupId}
+            insights={insights}
+            playerId={openPlayer.playerId}
+            view={openPlayer.view}
+            onViewChange={(view) => {
+              setSide({ kind: 'player', open: { playerId: openPlayer.playerId, view } })
+            }}
+            onClose={() => {
+              setSide(undefined)
+            }}
+            initialTab="estatisticas"
+            forceFull={tableFull}
+          />
+        )}
+        {openBoard === undefined ? null : (
+          <RankingPanel
+            key={openBoard.id}
+            board={openBoard}
+            viewerId={viewer.playerId}
+            periodLabel={listsLabel}
+            onClose={() => {
+              setOpened(undefined)
+            }}
+            {...(opened?.kind === 'metric'
+              ? {
+                  onOpenTable: () => {
+                    const id = opened.id
+                    setOpened(undefined)
+                    go({ aba: 'tabela', ordem: id })
+                  },
+                }
+              : {})}
+          />
+        )}
       </div>
-      {openPlayer === undefined ? null : (
-        <PlayerPanel
-          key={openPlayer.playerId}
-          groupId={groupId}
-          insights={insights}
-          playerId={openPlayer.playerId}
-          view={openPlayer.view}
-          onViewChange={(view) => {
-            setSide({ kind: 'player', open: { playerId: openPlayer.playerId, view } })
-          }}
-          onClose={() => {
-            setSide(undefined)
-          }}
-          initialTab="estatisticas"
-          forceFull={tableFull}
-        />
-      )}
-      {openBoard === undefined ? null : (
-        <RankingPanel
-          key={openBoard.id}
-          board={openBoard}
-          viewerId={viewer.playerId}
-          periodLabel={listsLabel}
-          onClose={() => {
-            setOpened(undefined)
-          }}
-          {...(opened?.kind === 'metric'
-            ? {
-                onOpenTable: () => {
-                  const id = opened.id
-                  setOpened(undefined)
-                  go({ aba: 'tabela', ordem: id })
-                },
-              }
-            : {})}
-        />
-      )}
-    </div>
+    </PeekProvider>
   )
 }
 

@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { type ReactNode, useId } from 'react'
 import { cn } from '@/lib/cn'
 
 type SegmentedProps<Value extends string> = {
@@ -6,7 +6,8 @@ type SegmentedProps<Value extends string> = {
   label: string
   value: Value
   onValueChange: (value: Value) => void
-  options: readonly { value: Value; label: string }[]
+  /** `media` sits before the label and is decorative: the label alone names the option. */
+  options: readonly { value: Value; label: string; media?: ReactNode }[]
 }
 
 /** Pick one of a few options that fit on one line. Native radios underneath. */
@@ -24,7 +25,7 @@ export function Segmented<Value extends string>({
         <label
           key={option.value}
           className={cn(
-            'flex min-h-9 flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-sm font-semibold',
+            'flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold',
             'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action',
             option.value === value ? 'bg-action text-on-action' : 'text-text',
           )}
@@ -39,6 +40,7 @@ export function Segmented<Value extends string>({
             }}
             className="sr-only"
           />
+          {option.media === undefined ? null : <span aria-hidden="true">{option.media}</span>}
           {option.label}
         </label>
       ))}

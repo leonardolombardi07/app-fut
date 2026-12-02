@@ -1,7 +1,6 @@
-import { displayName, initials, type PlayerId, type Session } from '@repo/domain'
+import { displayName, type PlayerId, type Session } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -11,6 +10,7 @@ import { ContactLinks } from '../../../../-shared/hiring/contact-links'
 import { OfferFacts, OrganizerContact } from '../../../../-shared/hiring/offer-facts'
 import { MyApplication, OfferAnswer } from '../../../../-shared/hiring/offer-answer'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
+import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 /*
  * Everyone who does not run the day: the goalkeeper sees their own answer and
@@ -63,7 +63,7 @@ export function KeeperView({
                 return (
                   <div key={id} className="flex flex-col gap-2 py-3">
                     <div className="flex items-center gap-3">
-                      <Avatar initials={initials(displayName(player))} />
+                      <PlayerAvatar player={player} />
                       <p className="min-w-0 flex-1 truncate font-semibold">{displayName(player)}</p>
                     </div>
                     <ContactLinks links={contacts.get(id) ?? []} />

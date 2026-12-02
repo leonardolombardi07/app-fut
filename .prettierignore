@@ -10,3 +10,4 @@ docs/design-reference
 packages/design-tokens/src/tokens.css
 *.md
 packages/api-client/openapi.json
+packages/mocks/src/macacos/firestore-export.json

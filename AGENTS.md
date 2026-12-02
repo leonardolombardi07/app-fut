@@ -54,6 +54,7 @@ routes/(authenticated)/agents/
 ## Code conventions
 
 - **UX**: sweat the details, e.g. wrap icon-only buttons in a `Tooltip` with a clear description.
+- **Modals**: every modal has a close button in its header, and its actions sit in a footer that stays visible while the body scrolls. Use `Sheet` or `Drawer` with `footer` (or `SheetFooter` from inside the content); never put the main action at the end of the scrolling body.
 - **Accessibility**: give icon-only and other non-text controls an `aria-label`. Prefer semantic HTML and the shadcn primitives.
 - **State**: `useState` for local state, props for parent/child, Context only for state that truly spans the tree, TanStack Query only for server state.
 - **Test IDs**: add `data-testid` to key interactive elements for E2E tests.
@@ -105,3 +106,4 @@ In ESLint flat config, a later block that sets the same rule replaces the earlie
 - UI primitives in `src/components/ui` are hand-written on Base UI following shadcn's structure; the shadcn CLI has not been run.
 - Every screen is designed from 360 to 1920 wide (see the responsive principle above). `Screen` uses the room it gets; pass `width="form"` only for one column to fill in. Give a responsive grid its base `grid-cols-1`, or long text widens the phone layout.
 - Every new screen must be added to `apps/web/src/lib/screens.ts` (it feeds the `/dev` index, and fed the route-walk test).
+- Every new route sets its document head with `head: () => pageHead({ title, description })` from `@/lib/head`, with its text in `@repo/i18n` (`meta.ts`). A layout route sets what its subtree shares (a description, `hidden` for `noindex`); a leaf sets its title. Put `head` after `params` so its `params` argument is typed. Public pages also pass `path`, for the canonical link and the share preview.

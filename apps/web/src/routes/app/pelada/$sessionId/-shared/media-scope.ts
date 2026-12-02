@@ -1,0 +1,77 @@
+import {
+  displayName,
+  mayBeTagged,
+  participantsOf,
+  scoreOf,
+  sideStart,
+  type PlayerId,
+  type Session,
+} from '@repo/domain'
+import { useMemo } from 'react'
+import { useIntl } from 'react-intl'
+import { useAttendances, useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
+import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
+import { type SessionPlay } from './use-session-play'
+
+/**
+ * Where a pelada's media sit: its matches as they were played, and its people
+ * as the group calls them. Read from what the day already loaded.
+ */
+export function useSessionMediaScope(session: Session, play: SessionPlay): MediaScope {
+  const intl = useIntl()
+  const viewer = useViewer()
+  const { standing } = useStanding(session.groupId, viewer.playerId)
+  const players = usePlayers()
+  const memberships = useMemberships(session.groupId)
+  const attendances = useAttendances(session.id)
+
+  return useMemo(() => {
+    function nameOf(id: PlayerId): string {
+      const player = players.get(id)
+      return player === undefined ? '' : displayName(player)
+    }
+    const matches = play.matches.flatMap((match, index): MatchChoice[] => {
+      const events = play.eventsByMatch.get(match.id) ?? []
+      const home = sideStart(match, events, 'home')
+      const away = sideStart(match, events, 'away')
+      if (!home || !away) return []
+      const score = scoreOf(match, events)
+      const sides = participantsOf(match, events)
+      return [
+        {
+          id: match.id,
+          name: intl.formatMessage({ id: 'match.title' }, { number: index + 1 }),
+          summary: intl.formatMessage(
+            { id: 'media.match.summary' },
+            { home: home.name, away: away.name, homeGoals: score.home, awayGoals: score.away },
+          ),
+          lines: lineChoices(intl, nameOf, events),
+          players: [...sides.home, ...sides.away],
+          link: {
+            to: '/app/pelada/$sessionId/partidas/$matchId',
+            params: { sessionId: session.id, matchId: match.id },
+          },
+        },
+      ]
+    })
+    /* The group's people and whoever came, adults only: nobody else is named in a picture. */
+    const ids = new Set<PlayerId>([
+      ...memberships.map((row) => row.playerId),
+      ...attendances.filter((row) => row.answer === 'in').map((row) => row.playerId),
+      ...matches.flatMap((match) => match.players),
+    ])
+    const people = [...ids].filter((id) => {
+      const player = players.get(id)
+      return player !== undefined && mayBeTagged(player)
+    })
+    return {
+      groupId: session.groupId,
+      context: { kind: 'session', sessionId: session.id },
+      matches,
+      people,
+      nameOf,
+      viewerId: viewer.playerId,
+      standing,
+    }
+  }, [intl, players, memberships, attendances, play, session, viewer.playerId, standing])
+}

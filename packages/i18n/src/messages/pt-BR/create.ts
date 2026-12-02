@@ -17,6 +17,9 @@ export const create = {
   'create.player.attributes': 'Atributos',
   'create.player.attributes.hint':
     'Opcional. Sem nota, o jogador entra sem avaliação e pode ser avaliado depois.',
+  'create.player.playstyles': 'Habilidades',
+  'create.player.playstyles.hint':
+    'Opcional. Até {limit}: as mais comuns para a posição vêm primeiro, ou crie uma só deste jogador. Não entram na nota.',
   'create.player.copy.title': 'Copiar atributos de',
   'create.player.more': 'Mais sobre o jogador',
   'create.player.copy.hint':
@@ -28,7 +31,7 @@ export const create = {
   'create.player.copy.yours': 'Novo',
   'create.player.copy.apply': 'Copiar de {name}',
   'create.player.copy.applied': 'Copiado de {name}. Ajuste o que for diferente.',
-  'create.player.submitAnother': 'Adicionar e continuar',
+  'create.player.submitAnother': 'Adicionar e cadastrar outro',
   'create.player.added': '{name} entrou no grupo. Pode adicionar o próximo.',
 
   'create.session.description':

@@ -1,6 +1,7 @@
 import { themeNames, type ThemeName } from '@repo/design-tokens'
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { catalog } from './-index/registry'
+import { pageHead } from '@/lib/head'
 
 /*
  * Dev-only component catalog, also the fixture for visual-regression tests.
@@ -9,6 +10,7 @@ import { catalog } from './-index/registry'
 const enabled = import.meta.env.DEV || import.meta.env.VITE_CATALOG === '1'
 
 export const Route = createFileRoute('/catalog/')({
+  head: () => pageHead({ title: 'meta.catalog.title', hidden: true }),
   validateSearch: (search): { theme: ThemeName } => ({
     theme: themeNames.find((name) => name === search.theme) ?? 'light',
   }),

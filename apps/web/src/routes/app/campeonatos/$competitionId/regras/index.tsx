@@ -15,13 +15,13 @@ import {
 } from '@repo/domain'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Plus, Trash2, UserPlus } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import { TextArea, TextField } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -43,8 +43,10 @@ import { NotFound } from '../../../-shared/not-found'
 import { Section } from '../../../-shared/screen'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/regras/')({
+  head: () => pageHead({ title: 'meta.competition.rules.title' }),
   component: RulesScreen,
 })
 
@@ -358,6 +360,7 @@ function LateEntrySheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -378,6 +381,7 @@ function LateEntryForm({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const players = usePlayers()
   const { competition } = championship
   const members = useMemberships(competition.groupId ?? GroupId.parse('none'))
@@ -397,6 +401,7 @@ function LateEntryForm({
   const ready = playerId !== undefined && teamId !== undefined && reason.trim() !== ''
   return (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -435,9 +440,17 @@ function LateEntryForm({
           setReason(event.target.value)
         }}
       />
-      <Button type="submit" pending={saving} disabled={!ready} data-testid="late-confirm">
-        <FormattedMessage id="ruling.confirm" />
-      </Button>
+      <SheetFooter>
+        <Button
+          type="submit"
+          form={formId}
+          pending={saving}
+          disabled={!ready}
+          data-testid="late-confirm"
+        >
+          <FormattedMessage id="ruling.confirm" />
+        </Button>
+      </SheetFooter>
     </form>
   )
 }
@@ -983,6 +996,7 @@ function SeriesLink({ championship }: { championship: Championship }) {
         )}
       </Card>
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={creating}
         onOpenChange={setCreating}
         title={intl.formatMessage({ id: 'series.create.title' })}
@@ -1009,6 +1023,7 @@ function CreateSeries({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const navigate = useNavigate()
   const { competition } = championship
   const competitions = useCompetitions()
@@ -1023,6 +1038,7 @@ function CreateSeries({
   const left = others.filter((row) => !divisions.includes(row.id))
   return (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -1090,14 +1106,17 @@ function CreateSeries({
           />
         ) : null}
       </fieldset>
-      <Button
-        type="submit"
-        pending={saving}
-        disabled={name.trim().length < 2}
-        data-testid="series-submit"
-      >
-        <FormattedMessage id="series.create.submit" />
-      </Button>
+      <SheetFooter>
+        <Button
+          type="submit"
+          form={formId}
+          pending={saving}
+          disabled={name.trim().length < 2}
+          data-testid="series-submit"
+        >
+          <FormattedMessage id="series.create.submit" />
+        </Button>
+      </SheetFooter>
     </form>
   )
 }

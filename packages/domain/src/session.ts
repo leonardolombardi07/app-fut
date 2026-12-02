@@ -12,6 +12,7 @@ import {
   VenueId,
 } from './ids'
 import { Lineup, TeamSize } from './lineup'
+import { Markdown } from './markdown'
 import { Centavos } from './money'
 
 /** How long a match is meant to last. `null` is no time limit. */
@@ -28,6 +29,8 @@ export const Session = z.object({
   groupId: GroupId,
   /** Absent: the day is known by its date. */
   name: SessionName.optional(),
+  /** How the day went, or what to know before it, in the organizers' words (section 23). */
+  description: Markdown.optional(),
   venueId: VenueId,
   courtId: CourtId.optional(),
   startsAt: Instant,

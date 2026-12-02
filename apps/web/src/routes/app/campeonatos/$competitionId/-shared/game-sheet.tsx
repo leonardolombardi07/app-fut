@@ -65,6 +65,7 @@ export function GameSheet({
   const match = championship.matches.find((row) => row.id === matchId)
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={match !== undefined}
       onOpenChange={(next) => {
         if (!next) onClose()

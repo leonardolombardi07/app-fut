@@ -1,5 +1,6 @@
 import {
   creditedGoals,
+  isAboutTheGame,
   timelineOf,
   type Match,
   type MatchEvent,
@@ -71,7 +72,7 @@ export function marksBySide(
         break
       }
       case 'moment':
-        if (event.teamId !== undefined && event.kind !== 'comment') {
+        if (event.teamId !== undefined && !isAboutTheGame(event.kind)) {
           add(sideOf(event.teamId), event.players[0], mark)
         }
         break

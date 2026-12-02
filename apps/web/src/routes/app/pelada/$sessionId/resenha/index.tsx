@@ -37,8 +37,10 @@ import { useSessionPlay } from '../-shared/use-session-play'
 import { BestOfCard } from './-index/best-of-card'
 import { Claims } from './-index/claims'
 import { dot } from '@/lib/punctuation'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/resenha/')({
+  head: () => pageHead({ title: 'meta.session.recap.title' }),
   component: RecapScreen,
 })
 

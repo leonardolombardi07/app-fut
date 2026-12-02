@@ -12,6 +12,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
+import { PlayerAvatar } from '../player-avatar'
 import { ScoreChip } from '../skill/score-chip'
 import { BetweenThem } from './between-them'
 import { Comparison, type Contender } from './comparison'
@@ -57,6 +58,7 @@ export function ContenderPicker({
         ...[...here, ...rest].map(([id, person]) => ({
           value: id,
           label: person.name,
+          media: <PlayerAvatar player={person.player} size="sm" zoomable={false} />,
           ...(here.length > 0 && rest.length > 0
             ? {
                 group: intl.formatMessage({

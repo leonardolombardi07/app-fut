@@ -37,6 +37,7 @@ import { Inbox, type InboxCall } from './-index/inbox'
 import { PlayerDetails, type Person } from './-index/player-details'
 import { callTitle } from './-index/words'
 import { isAhead, subjectOf, useViewerStanding, useWorld, type Viewer } from './-index/world'
+import { pageHead } from '@/lib/head'
 
 /*
  * Discovery across groups: a feed of what other groups need, and for
@@ -59,6 +60,7 @@ const Search = z.object({
 })
 
 export const Route = createFileRoute('/app/descobrir/')({
+  head: () => pageHead({ title: 'meta.discover.title', description: 'meta.discover.description' }),
   validateSearch: Search,
   component: DiscoverScreen,
 })
@@ -279,7 +281,11 @@ function Discover({
   return (
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
-        <Screen title={intl.formatMessage({ id: 'discover.title' })} back={{ to: '/app/voce' }}>
+        <Screen
+          title={intl.formatMessage({ id: 'discover.title' })}
+          back={{ to: '/app/voce' }}
+          backOnPhone
+        >
           {canManage ? (
             <Tabs
               label={intl.formatMessage({ id: 'discover.tabs' })}

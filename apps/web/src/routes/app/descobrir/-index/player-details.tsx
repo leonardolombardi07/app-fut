@@ -2,7 +2,6 @@ import {
   agreedPrice,
   displayName,
   fitsRole,
-  initials,
   isPlayerCall,
   type NetworkCard,
   type PlayerAvailability,
@@ -11,7 +10,6 @@ import {
 import { Check, Minus, X } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { useContacts } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
@@ -25,6 +23,7 @@ import {
 } from '../../-shared/hiring/candidate-table'
 import { ContactLinks } from '../../-shared/hiring/contact-links'
 import { ago } from './words'
+import { PlayerAvatar } from '../../-shared/player-avatar'
 
 export { PostWhen, type ManagedCall }
 
@@ -93,7 +92,7 @@ function OnePlayer({
   return (
     <div className="flex flex-col gap-5" data-testid={`player-details-${player.id}`}>
       <div className="flex items-center gap-4">
-        <Avatar initials={initials(displayName(player))} size="lg" />
+        <PlayerAvatar player={player} size="lg" testId="player-photo" />
         <div className="min-w-0">
           <p className="truncate text-xl font-semibold">{displayName(player)}</p>
           <p className="text-sm text-text-muted">

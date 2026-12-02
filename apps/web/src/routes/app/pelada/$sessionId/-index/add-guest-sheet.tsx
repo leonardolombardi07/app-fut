@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
@@ -16,6 +16,7 @@ export function AddGuestSheet({
   onAdd: (guest: { firstName: string; lastName: string; goalkeeper: boolean }) => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const [firstName, setFirstName] = useState('')
   const [lastName, setLastName] = useState('')
   const [goalkeeper, setGoalkeeper] = useState(false)
@@ -24,12 +25,19 @@ export function AddGuestSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'session.addGuest.title' })}
       description={intl.formatMessage({ id: 'session.addGuest.description' })}
+      footer={
+        <Button type="submit" form={formId} fullWidth data-testid="guest-submit">
+          <FormattedMessage id="session.addGuest.submit" />
+        </Button>
+      }
     >
       <form
+        id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
@@ -75,9 +83,6 @@ export function AddGuestSheet({
           checked={goalkeeper}
           onCheckedChange={setGoalkeeper}
         />
-        <Button type="submit" fullWidth data-testid="guest-submit">
-          <FormattedMessage id="session.addGuest.submit" />
-        </Button>
       </form>
     </Sheet>
   )

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { PlayerContact } from './contact'
 import { CountryCode } from './country'
-import { PlayerId, type Instant } from './ids'
+import { PhotoId, PlayerId, type Instant } from './ids'
 
 /**
  * Where on the pitch someone plays, as Brazilian football names it, in pitch order:
@@ -97,6 +97,45 @@ export const PlayerAccount = z.discriminatedUnion('kind', [
 ])
 export type PlayerAccount = z.infer<typeof PlayerAccount>
 
+/**
+ * A birth date to the precision someone knows it, in ISO 8601: a year
+ * (`2000`), a month (`2000-05`) or a day (`2000-05-12`). Most organizers
+ * know only the year.
+ */
+export const BirthDate = z
+  .string()
+  .regex(/^\d{4}(-\d{2}(-\d{2})?)?$/, 'A year, year-month or year-month-day')
+  .refine((value) => {
+    const { year, month, day } = birthDateParts(value)
+    if (month === undefined) return true
+    if (month < 1 || month > 12) return false
+    return day === undefined || (day >= 1 && day <= daysInMonth(year, month))
+  }, 'Not a real date')
+export type BirthDate = z.infer<typeof BirthDate>
+
+/** How much of a birth date is known. */
+export type BirthDateParts = { year: number; month?: number; day?: number }
+
+/** The parts of a birth date. A day is only known with its month. */
+export function birthDateParts(value: string): BirthDateParts {
+  const [year = 0, month, day] = value.split('-').map(Number)
+  if (month === undefined) return { year }
+  return day === undefined ? { year, month } : { year, month, day }
+}
+
+/** The birth date for these parts: only as precise as they are. */
+export function birthDateOf(parts: BirthDateParts): BirthDate {
+  const year = String(parts.year).padStart(4, '0')
+  if (parts.month === undefined) return year
+  const month = `${year}-${String(parts.month).padStart(2, '0')}`
+  return parts.day === undefined ? month : `${month}-${String(parts.day).padStart(2, '0')}`
+}
+
+/** 28 to 31. `month` is 1 to 12. */
+export function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
+}
+
 export const Player = z.object({
   id: PlayerId,
   firstName: PersonName,
@@ -109,7 +148,7 @@ export const Player = z.object({
   /** Teens get restricted defaults: never discoverable, no charges in their name. */
   ageBand: z.enum(['adult', 'teen']),
   /** Optional, and personal data: read it through `shownAge`, never on public pages. */
-  birthDate: z.iso.date().optional(),
+  birthDate: BirthDate.optional(),
   country: CountryCode.optional(),
   /** The foot they prefer. */
   foot: Foot.optional(),
@@ -124,6 +163,8 @@ export const Player = z.object({
   club: ClubName.optional(),
   /** How to reach them, each channel shown to whom they chose. Read through `visibleContact`. */
   contact: PlayerContact.optional(),
+  /** Their picture, a square `Photo`. Read through `shownPhoto`: a minor's is never shown. */
+  photo: PhotoId.optional(),
 })
 export type Player = z.infer<typeof Player>
 
@@ -135,9 +176,14 @@ export function otherPositionsOf(
   return Position.options.filter((position) => position !== player.position && listed.has(position))
 }
 
-/** Whole years on a day. A date has no timezone, so the instant's UTC date is used. */
+/**
+ * Whole years on a day. A date has no timezone, so the instant's UTC date is
+ * used. When only the year or the month is known, the birthday is taken as the
+ * last day it could be: the age is never more than it really is, so nobody is
+ * taken for an adult too early.
+ */
 export function ageOn(birthDate: string, at: Instant): number {
-  const [year = 0, month = 0, day = 0] = birthDate.split('-').map(Number)
+  const { year, month = 12, day = daysInMonth(year, month) } = birthDateParts(birthDate)
   const now = new Date(at)
   const beforeBirthday =
     now.getUTCMonth() + 1 < month || (now.getUTCMonth() + 1 === month && now.getUTCDate() < day)

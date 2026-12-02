@@ -1,11 +1,11 @@
-import { Link, type LinkProps } from '@tanstack/react-router'
+import { type LinkProps } from '@tanstack/react-router'
 import { fullName, initials, type GroupId } from '@repo/domain'
-import { ArrowLeft, ChevronsUpDown } from 'lucide-react'
+import { ChevronsUpDown } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
-import { Tooltip } from '@/components/ui/tooltip'
+import { FormattedMessage } from 'react-intl'
 import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { BackLink } from './back-link'
 import { GroupMark, GroupPaint, type GroupLook } from './group-mark'
 import { GroupSwitcherSheet } from './group-switcher'
 import { HistoryControls } from './history-controls'
@@ -27,8 +27,16 @@ type ScreenProps = {
   group?: (GroupLook & { id?: GroupId }) | null | undefined
   /** What leads the header of a screen with no group, such as the person's avatar. */
   mark?: ReactNode
-  /** Where the back arrow goes. Top-level screens have none. */
+  /**
+   * Where the back arrow goes when there is no earlier screen to return to;
+   * otherwise it returns to that screen. Top-level screens have none.
+   */
   back?: Pick<LinkProps, 'to' | 'params' | 'search'>
+  /**
+   * The screen is also on the desktop rail, so from tablets up the rail is the
+   * way out and the back arrow only shows on phones.
+   */
+  backOnPhone?: boolean
   /** Controls at the right edge of the header. */
   actions?: ReactNode
   children: ReactNode
@@ -54,13 +62,13 @@ export function Screen({
   group,
   mark,
   back,
+  backOnPhone = false,
   actions,
   children,
   width = 'wide',
   columns = false,
   className,
 }: ScreenProps) {
-  const intl = useIntl()
   const above = kicker ?? group?.name
   return (
     <div className={cn(columns && 'lg:flex lg:h-dvh lg:flex-col')}>
@@ -77,16 +85,7 @@ export function Screen({
           )}
         >
           {back === undefined ? null : (
-            <Tooltip label={intl.formatMessage({ id: 'common.back' })}>
-              <Link
-                {...back}
-                aria-label={intl.formatMessage({ id: 'common.back' })}
-                data-testid="screen-back"
-                className="-ml-2 inline-flex size-11 items-center justify-center rounded-full hover:bg-surface-muted"
-              >
-                <ArrowLeft aria-hidden="true" />
-              </Link>
-            </Tooltip>
+            <BackLink {...back} className={cn(backOnPhone && 'md:hidden')} />
           )}
           <div className="flex min-w-0 flex-1">
             {/* Only as wide as what it shows: the switcher's target stops where the title does. */}

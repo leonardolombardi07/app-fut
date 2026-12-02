@@ -1,109 +1,71 @@
 import {
+  isCustomPlaystyle,
+  playstyleKey,
   playstyleLimit,
-  playstylesFor,
+  type AnyPlaystyle,
+  type CustomPlaystyle,
   type Membership,
   type Player,
-  type Playstyle,
 } from '@repo/domain'
-import {
-  Activity,
-  ArrowUpFromLine,
-  BrickWall,
-  Footprints,
-  Hand,
-  HandHelping,
-  Rocket,
-  Send,
-  Shield,
-  Sparkles,
-  Target,
-  WandSparkles,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react'
+import { Pencil } from 'lucide-react'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
 import { setPlaystyles } from '@/lib/data'
 import { Section } from '../screen'
+import { PlaystylePicker, playstyleIconOf } from '../skill/playstyle-picker'
+import { PlaystyleSheet } from '../skill/playstyle-sheet'
 
-const icons: Record<Playstyle, LucideIcon> = {
-  maestro: WandSparkles,
-  finisher: Target,
-  provider: HandHelping,
-  trickster: Sparkles,
-  rocket: Rocket,
-  cannon: Zap,
-  longPasser: Send,
-  engine: Activity,
-  wall: BrickWall,
-  sheriff: Shield,
-  aerial: ArrowUpFromLine,
-  shotStopper: Hand,
-  sweeperKeeper: Footprints,
-}
-
-function PlaystyleCard({ playstyle }: { playstyle: Playstyle }) {
-  const Icon = icons[playstyle]
+function PlaystyleCard({
+  playstyle,
+  onEdit,
+}: {
+  playstyle: AnyPlaystyle
+  /** Only a playstyle the group wrote can be rewritten. */
+  onEdit?: (playstyle: CustomPlaystyle) => void
+}) {
+  const intl = useIntl()
+  const Icon = playstyleIconOf(playstyle)
+  const custom = isCustomPlaystyle(playstyle) ? playstyle : undefined
+  const title = isCustomPlaystyle(playstyle) ? (
+    playstyle.label
+  ) : (
+    <FormattedMessage id={`playstyle.${playstyle}`} />
+  )
+  const about = isCustomPlaystyle(playstyle) ? (
+    playstyle.about
+  ) : (
+    <FormattedMessage id={`playstyle.${playstyle}.about`} />
+  )
   return (
     <li>
-      <Card className="flex h-full gap-4" data-testid={`playstyle-${playstyle}`}>
+      <Card className="flex h-full gap-4" data-testid={`playstyle-${playstyleKey(playstyle)}`}>
         <Icon aria-hidden="true" className="size-8 shrink-0 text-action" />
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="text-lg font-semibold">
-            <FormattedMessage id={`playstyle.${playstyle}`} />
-          </h3>
-          <p className="text-text-muted">
-            <FormattedMessage id={`playstyle.${playstyle}.about`} />
-          </p>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <h3 className="text-lg font-semibold break-words">{title}</h3>
+          {about === undefined ? null : <p className="text-text-muted break-words">{about}</p>}
         </div>
+        {custom !== undefined && onEdit !== undefined ? (
+          <IconButton
+            label={intl.formatMessage({ id: 'playstyles.custom.editOne' }, { name: custom.label })}
+            className="-mt-2 -mr-2"
+            data-testid={`playstyle-edit-${custom.id}`}
+            onClick={() => {
+              onEdit(custom)
+            }}
+          >
+            <Pencil aria-hidden="true" className="size-5" />
+          </IconButton>
+        ) : null}
       </Card>
     </li>
   )
 }
 
-/** Toggle chips, the position's usual playstyles first. Full means pick one off first. */
-function Picker({ membership, player }: { membership: Membership; player: Player }) {
-  const intl = useIntl()
-  const chosen = membership.playstyles ?? []
-  const full = chosen.length >= playstyleLimit
-  return (
-    <Card className="flex flex-col gap-3" data-testid="playstyles-picker">
-      <p className="text-sm text-text-muted">
-        <FormattedMessage
-          id={full ? 'playstyles.full' : 'playstyles.editHint'}
-          values={{ limit: playstyleLimit }}
-        />
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {playstylesFor(player.position).map((playstyle) => {
-          const on = chosen.includes(playstyle)
-          const Icon = icons[playstyle]
-          return (
-            <Chip
-              key={playstyle}
-              active={on}
-              disabled={!on && full}
-              data-testid={`pick-${playstyle}`}
-              onClick={() => {
-                void setPlaystyles({
-                  membershipId: membership.id,
-                  playstyles: on
-                    ? chosen.filter((style) => style !== playstyle)
-                    : [...chosen, playstyle],
-                })
-              }}
-            >
-              <Icon aria-hidden="true" className="size-4" />
-              {intl.formatMessage({ id: `playstyle.${playstyle}` })}
-            </Chip>
-          )
-        })}
-      </div>
-    </Card>
-  )
-}
+/** What the form is open for: a new playstyle, or one being rewritten. */
+type Writing = { kind: 'closed' } | { kind: 'new' } | { kind: 'edit'; playstyle: CustomPlaystyle }
 
 /** What the player is known for here. Organizers mark them; nothing is computed from them. */
 export function PlaystylesTab({
@@ -116,30 +78,81 @@ export function PlaystylesTab({
   canEdit: boolean
 }) {
   const intl = useIntl()
+  const [writing, setWriting] = useState<Writing>({ kind: 'closed' })
   const chosen = membership?.playstyles ?? []
-  const shown = (
-    <div className="flex min-w-0 flex-col gap-3">
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="playstyles.hint" />
-      </p>
-      {chosen.length === 0 ? (
-        <EmptyState title={intl.formatMessage({ id: 'playstyles.empty' })} />
-      ) : (
-        <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-2" data-testid="playstyles">
-          {chosen.map((playstyle) => (
-            <PlaystyleCard key={playstyle} playstyle={playstyle} />
-          ))}
-        </ul>
-      )}
-    </div>
-  )
-  if (!canEdit || !membership) return shown
+
+  function shown(onEdit?: (playstyle: CustomPlaystyle) => void) {
+    return (
+      <div className="flex min-w-0 flex-col gap-3">
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="playstyles.hint" />
+        </p>
+        {chosen.length === 0 ? (
+          <EmptyState title={intl.formatMessage({ id: 'playstyles.empty' })} />
+        ) : (
+          <ul className="grid grid-cols-1 gap-4 @2xl:grid-cols-2" data-testid="playstyles">
+            {chosen.map((playstyle) => (
+              <PlaystyleCard
+                key={playstyleKey(playstyle)}
+                playstyle={playstyle}
+                {...(onEdit === undefined ? {} : { onEdit })}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
+    )
+  }
+
+  if (!canEdit || membership === undefined) return shown()
+  const membershipId = membership.id
+
+  /** Each change is a live write to the membership. */
+  function save(playstyles: AnyPlaystyle[]) {
+    void setPlaystyles({ membershipId, playstyles })
+  }
+
   return (
     <div className="grid grid-cols-1 items-start gap-6 @4xl:grid-cols-3">
-      <div className="min-w-0 @4xl:col-span-2">{shown}</div>
+      <div className="min-w-0 @4xl:col-span-2">
+        {shown((playstyle) => {
+          setWriting({ kind: 'edit', playstyle })
+        })}
+      </div>
       <Section title={intl.formatMessage({ id: 'playstyles.edit' })}>
-        <Picker membership={membership} player={player} />
+        <Card className="flex flex-col gap-3" data-testid="playstyles-picker">
+          <p className="text-sm text-text-muted">
+            <FormattedMessage
+              id={chosen.length >= playstyleLimit ? 'playstyles.full' : 'playstyles.editHint'}
+              values={{ limit: playstyleLimit }}
+            />
+          </p>
+          <PlaystylePicker
+            position={player.position}
+            value={chosen}
+            onChange={save}
+            onCreate={() => {
+              setWriting({ kind: 'new' })
+            }}
+          />
+        </Card>
       </Section>
+      <PlaystyleSheet
+        open={writing.kind !== 'closed'}
+        onOpenChange={(open) => {
+          if (!open) setWriting({ kind: 'closed' })
+        }}
+        current={writing.kind === 'edit' ? writing.playstyle : undefined}
+        onKeep={(playstyle) => {
+          const key = playstyleKey(playstyle)
+          save(
+            chosen.some((style) => playstyleKey(style) === key)
+              ? chosen.map((style) => (playstyleKey(style) === key ? playstyle : style))
+              : [...chosen, playstyle],
+          )
+          setWriting({ kind: 'closed' })
+        }}
+      />
     </div>
   )
 }

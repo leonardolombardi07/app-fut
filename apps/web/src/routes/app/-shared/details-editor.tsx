@@ -1,8 +1,9 @@
 import {
+  type BirthDate,
   ClubName,
   CountryCode,
   DisplayName,
-  Foot,
+  type Foot,
   HeightCm,
   Line,
   PersonName,
@@ -15,20 +16,36 @@ import {
   type SkillMoves,
   type WeakFoot,
 } from '@repo/domain'
+import { type ReactNode } from 'react'
 import { type z } from 'zod'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
+import { NumberField } from '@/components/ui/number-field'
+import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
-import { now, updatePlayerDetails } from '@/lib/data'
-import { useCountryOptions } from './country'
+import { updatePlayerDetails } from '@/lib/data'
+import { BirthDateField } from './birth-date-field'
+import { Flag, useCountryOptions } from './country'
+import { PlayerPhotoField } from './photo/player-photo-field'
 
 /** `none` is the state before anything was said; it is never offered as an option. */
 type FootChoice = Foot | 'none'
-const starChoices = ['1', '2', '3', '4', '5'] as const
-type StarChoice = (typeof starChoices)[number] | 'none'
+
+/** Laid out as the feet are: left on the left, right on the right, both between. */
+const footOrder = ['left', 'both', 'right'] as const satisfies readonly Foot[]
+
+/** Decorative, so not translated. */
+const footEmoji = '🦶'
+
+/** One foot emoji, mirrored for the left so the two point away from each other. */
+const footMedia: Record<Foot, ReactNode> = {
+  left: <span className="inline-block -scale-x-100">{footEmoji}</span>,
+  both: '👣',
+  right: footEmoji,
+}
 
 /** The facts about a player that are theirs, not a group's. */
 export type Details = Pick<
@@ -48,7 +65,7 @@ export type Details = Pick<
 
 /** One edit of the details: only the fields it names change, and `null` clears one. */
 export type DetailsChange = {
-  birthDate?: string | null
+  birthDate?: BirthDate | null
   country?: CountryCode | null
   foot?: Foot | null
   weakFoot?: WeakFoot | null
@@ -111,35 +128,6 @@ function LeaveField<Value extends string | number>({
   )
 }
 
-/** One to five stars as five buttons in a row; nothing chosen until one is. */
-function Stars({
-  label,
-  value,
-  testId,
-  onChange,
-}: {
-  label: string
-  value: number | undefined
-  testId: string
-  onChange: (stars: 1 | 2 | 3 | 4 | 5) => void
-}) {
-  const choice: StarChoice = starChoices.find((star) => star === String(value)) ?? 'none'
-  return (
-    <div className="flex flex-col gap-2" data-testid={testId}>
-      <p className="text-sm font-semibold">{label}</p>
-      <Segmented<StarChoice>
-        label={label}
-        value={choice}
-        onValueChange={(next) => {
-          const stars = ([1, 2, 3, 4, 5] as const).find((star) => String(star) === next)
-          if (stars !== undefined) onChange(stars)
-        }}
-        options={starChoices.map((star) => ({ value: star, label: star }))}
-      />
-    </div>
-  )
-}
-
 /**
  * The details as fields, all optional. Controlled: it shows `details` and hands
  * each edit to `onChange`. Boxes that are typed into hand theirs over on leaving.
@@ -155,42 +143,39 @@ export function DetailsFields({
 }) {
   const intl = useIntl()
   const countries = useCountryOptions()
-  const stored = details.birthDate ?? ''
   const teen = details.ageBand === 'teen'
   const others = new Set(otherPositionsOf(details))
   const full = others.size >= otherPositionLimit
-  const footOptions = Foot.options.map((value) => ({
+  const footOptions = footOrder.map((value) => ({
     value: value satisfies FootChoice,
     label: intl.formatMessage({ id: `foot.${value}` }),
+    media: footMedia[value],
   }))
 
   return (
     <div className="flex flex-col gap-4">
+      {/* A minor's date of birth is not asked for, nor shown to whoever organizes. */}
+      {teen ? null : (
+        <BirthDateField
+          value={details.birthDate}
+          testId={`${testId}-birth`}
+          onChange={(birthDate) => {
+            onChange({ birthDate })
+          }}
+        />
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* A minor's date of birth is not asked for, nor shown to whoever organizes. */}
-        {teen ? null : (
-          <TextField
-            /* Kept on leaving it: each part of a date being typed is already a valid date. */
-            key={stored}
-            type="date"
-            label={intl.formatMessage({ id: 'details.birthDate' })}
-            defaultValue={stored}
-            max={now().slice(0, 10)}
-            data-testid={`${testId}-birth`}
-            onBlur={(event) => {
-              const { value, validity } = event.target
-              if (value === stored || !validity.valid) return
-              onChange({ birthDate: value === '' ? null : value })
-            }}
-          />
-        )}
         <Combobox
           label={intl.formatMessage({ id: 'details.country' })}
           value={details.country ?? ''}
           data-testid={`${testId}-country`}
           options={[
             { value: '', label: intl.formatMessage({ id: 'details.country.none' }) },
-            ...countries.map(({ code, name }) => ({ value: code, label: name })),
+            ...countries.map(({ code, name }) => ({
+              value: code,
+              label: name,
+              media: <Flag code={code} />,
+            })),
           ]}
           onValueChange={(next) => {
             const code = CountryCode.safeParse(next)
@@ -215,49 +200,57 @@ export function DetailsFields({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {/* Someone who uses both feet has no weak one. */}
         {details.foot === 'both' ? null : (
-          <Stars
+          <Rating
             label={intl.formatMessage({ id: 'details.weakFoot' })}
             value={details.weakFoot}
             testId={`${testId}-weak-foot`}
-            onChange={(weakFoot) => {
+            onValueChange={(weakFoot) => {
               onChange({ weakFoot })
+            }}
+            onClear={() => {
+              onChange({ weakFoot: null })
             }}
           />
         )}
-        <Stars
+        <Rating
           label={intl.formatMessage({ id: 'person.skillMoves' })}
           value={details.skillMoves}
           testId={`${testId}-skill-moves`}
-          onChange={(skillMoves) => {
+          onValueChange={(skillMoves) => {
             onChange({ skillMoves })
+          }}
+          onClear={() => {
+            onChange({ skillMoves: null })
           }}
         />
       </div>
 
       {/* Body measurements of a minor are not asked for either. */}
       {teen ? null : (
-        <div className="grid grid-cols-2 gap-3">
-          <LeaveField
-            type="number"
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <NumberField
             label={intl.formatMessage({ id: 'details.height' })}
-            stored={details.heightCm}
-            schema={HeightCm}
+            value={details.heightCm}
             min={HeightCm.minValue ?? 0}
             max={HeightCm.maxValue ?? 0}
-            testId={`${testId}-height`}
-            onSave={(heightCm) => {
+            start={175}
+            decreaseLabel={intl.formatMessage({ id: 'details.height.less' })}
+            increaseLabel={intl.formatMessage({ id: 'details.height.more' })}
+            data-testid={`${testId}-height`}
+            onValueChange={(heightCm) => {
               onChange({ heightCm })
             }}
           />
-          <LeaveField
-            type="number"
+          <NumberField
             label={intl.formatMessage({ id: 'details.weight' })}
-            stored={details.weightKg}
-            schema={WeightKg}
+            value={details.weightKg}
             min={WeightKg.minValue ?? 0}
             max={WeightKg.maxValue ?? 0}
-            testId={`${testId}-weight`}
-            onSave={(weightKg) => {
+            start={75}
+            decreaseLabel={intl.formatMessage({ id: 'details.weight.less' })}
+            increaseLabel={intl.formatMessage({ id: 'details.weight.more' })}
+            data-testid={`${testId}-weight`}
+            onValueChange={(weightKg) => {
               onChange({ weightKg })
             }}
           />
@@ -333,6 +326,7 @@ export function DetailsEditor({ player }: { player: Player }) {
       <p className="font-semibold">
         <FormattedMessage id="details.title" />
       </p>
+      <PlayerPhotoField player={player} />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <LeaveField
           type="text"

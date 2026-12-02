@@ -81,8 +81,10 @@ import { usePartyNames } from '../../../-shared/ledger/parties'
 import { PaymentSheet, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
 import { PoolSheet } from './-index/pool-sheet'
 import { ViewsPanel, type ScopeChoice } from './-index/views-panel'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/caixa/')({
+  head: () => pageHead({ title: 'meta.group.ledger.title' }),
   validateSearch: LedgerSearch,
   component: LedgerScreen,
 })
@@ -913,6 +915,7 @@ function LedgerScreen() {
           {noCustody}
           {choosingView ? (
             <Sheet
+              labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
               open
               onOpenChange={(next) => {
                 if (!next) setChoosingView(false)

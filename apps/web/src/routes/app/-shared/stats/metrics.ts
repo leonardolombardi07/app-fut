@@ -1,4 +1,12 @@
-import { perGame, pointsRate, sharedPlaces, winRate, type PlayerStats } from '@repo/domain'
+import {
+  minutesPer,
+  perGame,
+  pointsRate,
+  regular,
+  sharedPlaces,
+  winRate,
+  type PlayerStats,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 
 /*
@@ -9,7 +17,10 @@ import { type MessageKey } from '@repo/i18n'
 
 export const metricIds = [
   'days',
+  'sessions',
+  'competitions',
   'games',
+  'minutes',
   'won',
   'drawn',
   'lost',
@@ -21,6 +32,9 @@ export const metricIds = [
   'assists',
   'assistsPerGame',
   'contributions',
+  'minutesPerGoal',
+  'minutesPerAssist',
+  'minutesPerContribution',
   'goalsFor',
   'goalsAgainst',
   'goalDifference',
@@ -36,8 +50,8 @@ export const metricIds = [
 ] as const
 export type MetricId = (typeof metricIds)[number]
 
-/** How a value is written. */
-export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed'
+/** How a value is written. `duration`: minutes, as hours and minutes. */
+export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'duration'
 
 export type Metric = {
   id: MetricId
@@ -79,7 +93,11 @@ function inGames(count: (row: PlayerStats) => number): Metric['value'] {
 
 export const metrics: Record<MetricId, Metric> = {
   days: metric('days', 'count', (row) => row.days),
+  sessions: metric('sessions', 'count', (row) => row.sessions),
+  competitions: metric('competitions', 'count', (row) => row.competitions),
   games: metric('games', 'count', (row) => row.games),
+  /* Unknown, not zero, for someone none of whose games was timed. */
+  minutes: metric('minutes', 'duration', (row) => (row.timedGames === 0 ? null : row.minutes)),
   won: metric(
     'won',
     'count',
@@ -112,6 +130,24 @@ export const metrics: Record<MetricId, Metric> = {
     rate: true,
   }),
   contributions: metric('contributions', 'count', (row) => row.goals + row.assists),
+  minutesPerGoal: metric(
+    'minutesPerGoal',
+    'duration',
+    (row) => minutesPer(row.minutes, row.goalsTimed),
+    { rate: true, lowerIsBetter: true },
+  ),
+  minutesPerAssist: metric(
+    'minutesPerAssist',
+    'duration',
+    (row) => minutesPer(row.minutes, row.assistsTimed),
+    { rate: true, lowerIsBetter: true },
+  ),
+  minutesPerContribution: metric(
+    'minutesPerContribution',
+    'duration',
+    (row) => minutesPer(row.minutes, row.goalsTimed + row.assistsTimed),
+    { rate: true, lowerIsBetter: true },
+  ),
   goalsFor: metric(
     'goalsFor',
     'count',
@@ -156,14 +192,22 @@ export const metrics: Record<MetricId, Metric> = {
   red: metric('red', 'count', (row) => row.red, { lowerIsBetter: true }),
 }
 
-/** The games a rate is counted over: a keeper's games for what keepers let in. */
+/**
+ * The games a rate is counted over: a keeper's games for what keepers let in,
+ * the timed games for a rate per minute.
+ */
 export function gamesFor(metric: Metric, row: PlayerStats): number {
-  return metric.id === 'concededPerGame' ? row.keeperGames : row.games
+  if (metric.id === 'concededPerGame') return row.keeperGames
+  return metric.format === 'duration' ? row.timedGames : row.games
 }
 
-/** Whether a row's value takes part in an order by this metric. */
-export function qualifies(metric: Metric, row: PlayerStats, minGames: number): boolean {
-  return metric.rate !== true || gamesFor(metric, row) >= minGames
+/**
+ * Whether a row's value takes part in an order by this metric: a rate needs
+ * the minimum of peladas, and as many games of what it is counted over, so a
+ * keeper of one match in goal does not lead the keepers.
+ */
+export function qualifies(metric: Metric, row: PlayerStats, minDays: number): boolean {
+  return metric.rate !== true || (regular(row, minDays) && gamesFor(metric, row) >= minDays)
 }
 
 export type Ranked = { row: PlayerStats; value: number; place: number }
@@ -183,7 +227,8 @@ export function rank(
   for (const row of rows) {
     const value = metric.value(row)
     if (value === null || !qualifies(metric, row, minGames)) continue
-    if (metric.format === 'count' && metric.lowerIsBetter !== true && value <= 0) continue
+    const counted = metric.format === 'count' || metric.format === 'duration'
+    if (counted && metric.lowerIsBetter !== true && value <= 0) continue
     listed.push({ row, value, name: nameOf(row) })
   }
   const direction = metric.lowerIsBetter === true ? 1 : -1

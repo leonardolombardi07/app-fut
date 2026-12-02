@@ -10,6 +10,7 @@ import { useMayEdit } from './-index/access'
 import { Changes, ComingUp, WhoPlays } from './-index/activity'
 import { Courts } from './-index/courts'
 import { Hours } from './-index/hours'
+import { pageHead } from '@/lib/head'
 
 /*
  * A venue is first-class: one page every group that plays there shares. Until
@@ -17,6 +18,7 @@ import { Hours } from './-index/hours'
  * edit is logged. Claiming, availability and booking are the later B2B side.
  */
 export const Route = createFileRoute('/app/campo/$venueId/')({
+  head: () => pageHead({ title: 'meta.venue.title' }),
   params: { parse: (raw) => ({ venueId: VenueId.parse(raw.venueId) }) },
   component: VenueScreen,
 })

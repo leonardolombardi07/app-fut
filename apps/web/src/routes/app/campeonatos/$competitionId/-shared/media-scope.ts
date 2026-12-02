@@ -1,0 +1,98 @@
+import {
+  GroupId,
+  displayName,
+  mayBeTagged,
+  participantsOf,
+  scoreOf,
+  teamRoster,
+  type PlayerId,
+} from '@repo/domain'
+import { useMemo } from 'react'
+import { useIntl } from 'react-intl'
+import { useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
+import { type Championship } from '@/lib/competition/use-championship'
+import { dot } from '@/lib/punctuation'
+import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
+
+/**
+ * Where a championship's media sit: its games, played or not, in the order of
+ * the fixture list, and everyone on its rosters and in its group. `undefined`
+ * for a championship with no group, which has nowhere to keep files.
+ */
+export function useChampionshipMediaScope(championship: Championship): MediaScope | undefined {
+  const intl = useIntl()
+  const viewer = useViewer()
+  const { competition } = championship
+  const groupId = competition.groupId ?? GroupId.parse('none')
+  const { standing } = useStanding(groupId, viewer.playerId)
+  const players = usePlayers()
+  const memberships = useMemberships(groupId)
+
+  return useMemo(() => {
+    if (competition.groupId === undefined) return undefined
+    /* The group's and the teams' people see a championship's media; nobody else. */
+    const onRoster = competition.teams.some((team) => teamRoster(team).includes(viewer.playerId))
+    if (standing === 'outsider' && !onRoster) return undefined
+    function nameOf(id: PlayerId): string {
+      const player = players.get(id)
+      return player === undefined ? '' : displayName(player)
+    }
+    const stageName = new Map(competition.stages.map((stage) => [stage.id, stage.name]))
+    const matches = championship.matches.flatMap((match): MatchChoice[] => {
+      if (match.status === 'discarded' || match.context.kind !== 'competition') return []
+      const events = championship.events.get(match.id) ?? []
+      const home = championship.teams.get(match.homeTeamId)
+      const away = championship.teams.get(match.awayTeamId)
+      if (!home || !away) return []
+      const played = championship.played(match)
+      const score = scoreOf(match, events)
+      const sides = participantsOf(
+        match,
+        events,
+        new Map([
+          [home.id, teamRoster(home)],
+          [away.id, teamRoster(away)],
+        ]),
+      )
+      return [
+        {
+          id: match.id,
+          name: `${stageName.get(match.context.stageId) ?? ''}${dot}${intl.formatMessage(
+            { id: 'bracket.round.number' },
+            { round: match.context.round },
+          )}`,
+          summary: played
+            ? intl.formatMessage(
+                { id: 'media.match.summary' },
+                { home: home.name, away: away.name, homeGoals: score.home, awayGoals: score.away },
+              )
+            : intl.formatMessage(
+                { id: 'media.match.versus' },
+                { home: home.name, away: away.name },
+              ),
+          lines: lineChoices(intl, nameOf, events),
+          players: [...sides.home, ...sides.away],
+          /* A championship game has no page of its own. */
+          link: undefined,
+        },
+      ]
+    })
+    const ids = new Set<PlayerId>([
+      ...memberships.map((row) => row.playerId),
+      ...competition.teams.flatMap(teamRoster),
+    ])
+    const people = [...ids].filter((id) => {
+      const player = players.get(id)
+      return player !== undefined && mayBeTagged(player)
+    })
+    return {
+      groupId: competition.groupId,
+      context: { kind: 'competition', competitionId: competition.id },
+      matches,
+      people,
+      nameOf,
+      viewerId: viewer.playerId,
+      standing,
+    }
+  }, [intl, championship, competition, players, memberships, viewer.playerId, standing])
+}

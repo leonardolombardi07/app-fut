@@ -21,6 +21,7 @@ import {
   MessageSquare,
   Sparkles,
   Star,
+  Timer,
   Volleyball,
   type LucideIcon,
 } from 'lucide-react'
@@ -52,6 +53,7 @@ export const momentIcons: Record<MomentKind, LucideIcon> = {
   skill: Sparkles,
   highlight: Star,
   comment: MessageSquare,
+  time: Timer,
 }
 
 const sizes = { sm: 'size-4', base: 'size-5' } as const

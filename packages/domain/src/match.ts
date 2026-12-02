@@ -153,6 +153,8 @@ export const cardColours: readonly CardColour[] = CardColour.options
  * - `save`: a keeper's save; `penaltyMissed`: missed or saved from the spot.
  * - `foul`, `injury`, `skill` (a caneta, a chapeu), `highlight` (a moment to
  *   remember) and `comment` (anything, with no team needed).
+ * - `time`: a mark in the match's time (kickoff, the break, the second half,
+ *   the final whistle), told in its description.
  */
 export const MomentKind = z.enum([
   'chance',
@@ -164,9 +166,20 @@ export const MomentKind = z.enum([
   'skill',
   'highlight',
   'comment',
+  'time',
 ])
 export type MomentKind = z.infer<typeof MomentKind>
 export const momentKinds: readonly MomentKind[] = MomentKind.options
+
+const gameKinds: ReadonlySet<MomentKind> = new Set<MomentKind>(['comment', 'time'])
+
+/**
+ * Whether a kind of moment is about the game itself and no one in it: it is
+ * never counted in a team's numbers nor listed beside a player.
+ */
+export function isAboutTheGame(kind: MomentKind): boolean {
+  return gameKinds.has(kind)
+}
 
 /** The most players one moment names. */
 export const maxMomentPlayers = 6
@@ -180,7 +193,7 @@ export const MomentPlayers = z
   .max(maxMomentPlayers)
   .refine((ids) => new Set(ids).size === ids.length, 'A player is named once')
 
-/** Markdown that tells the line (architecture.md, section 23). Media come later, by attachment id. */
+/** Markdown that tells the line (architecture.md, section 23). Media point at lines, never the reverse (section 24). */
 const description = Markdown.optional()
 
 /*

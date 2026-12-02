@@ -62,6 +62,25 @@ export type PlayResult = keyof typeof resultPoints
 /** How many recent results a player's form shows. */
 export const formLength = 5
 
+/**
+ * What one player did on one occasion they played. What the day's logging
+ * cannot say is for the reader to tell from the day: `games` is 0 on a day
+ * with no lineup, `minutes` counts only `timedGames`.
+ */
+export type PlayerDay = {
+  games: number
+  won: number
+  drawn: number
+  lost: number
+  /** The larger of the day's matches and its total, as `PlayerStats.goals`. */
+  goals: number
+  /** Only the goals of `games`. */
+  goalsInGames: number
+  assists: number
+  minutes: number
+  timedGames: number
+}
+
 /** What one player did over the period. */
 export type PlayerStats = {
   playerId: PlayerId
@@ -97,11 +116,26 @@ export type PlayerStats = {
   currentRun: number
   /** Matches with three goals or more. */
   hatTricks: number
+  /** Peladas they played, and the championships they played a game of. */
+  sessions: number
+  competitions: number
+  /**
+   * Minutes on the pitch, from the matches the clock timed that a lineup puts
+   * them in (`timedGames`). The whole match counts for whoever played it:
+   * substitutions are rarely logged with a minute.
+   */
+  minutes: number
+  timedGames: number
+  /** Only the goals and assists of `timedGames`, so a rate per minute compares like with like. */
+  goalsTimed: number
+  assistsTimed: number
   /** Their most goals in one day; the first such day stands until beaten. */
   bestDay: { occasion: Occasion; goals: number } | undefined
   /** The last results, oldest first. */
   form: readonly PlayResult[]
   occasions: ReadonlySet<OccasionKey>
+  /** Each occasion of `occasions`, day by day. */
+  byOccasion: ReadonlyMap<OccasionKey, PlayerDay>
 }
 
 /** One day of the group: a pelada, or a championship's games on one date. */
@@ -115,6 +149,10 @@ export type DayStats = {
   matches: number | null
   /** `null` when nothing was written down about the day. */
   goals: number | null
+  /** Assists logged in the day's matches; `null` on a day without matches. */
+  assists: number | null
+  /** Matches that ended level; `matches` says out of how many. */
+  draws: number
   /**
    * Who was there, from the presence marks or, without them, the lineups.
    * `null` when neither says: a few scorers are not a head count.
@@ -186,6 +224,8 @@ export type GroupTotals = {
   /** Minutes the clock timed, and over how many matches. */
   minutes: number
   timedMatches: number
+  /** Matches where somebody scored three or more. */
+  hatTricks: number
   /** Distinct people known to have played. */
   players: number
   /** Average people per day, over days where somebody counted. */
@@ -258,9 +298,31 @@ export type GroupStatsInput = {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] }
 
-type PlayerBuilder = Omit<Mutable<PlayerStats>, 'occasions'> & {
+type PlayerBuilder = Omit<Mutable<PlayerStats>, 'occasions' | 'byOccasion'> & {
   occasions: Set<OccasionKey>
+  byOccasion: Map<OccasionKey, Mutable<PlayerDay>>
   results: PlayResult[]
+}
+
+/** Marks an occasion played and returns its day, to add to. */
+function playedOn(row: PlayerBuilder, key: OccasionKey): Mutable<PlayerDay> {
+  row.occasions.add(key)
+  let day = row.byOccasion.get(key)
+  if (!day) {
+    day = {
+      games: 0,
+      won: 0,
+      drawn: 0,
+      lost: 0,
+      goals: 0,
+      goalsInGames: 0,
+      assists: 0,
+      minutes: 0,
+      timedGames: 0,
+    }
+    row.byOccasion.set(key, day)
+  }
+  return day
 }
 
 function emptyPlayer(playerId: PlayerId): PlayerBuilder {
@@ -287,9 +349,16 @@ function emptyPlayer(playerId: PlayerId): PlayerBuilder {
     bestRun: 0,
     currentRun: 0,
     hatTricks: 0,
+    sessions: 0,
+    competitions: 0,
+    minutes: 0,
+    timedGames: 0,
+    goalsTimed: 0,
+    assistsTimed: 0,
     bestDay: undefined,
     form: [],
     occasions: new Set(),
+    byOccasion: new Map(),
     results: [],
   }
 }
@@ -431,6 +500,9 @@ export function groupStats(input: GroupStatsInput): GroupStats {
   let yellow = 0
   let red = 0
   let draws = 0
+  let hatTricks = 0
+  const dayAssists = new Map<OccasionKey, number>()
+  const dayDraws = new Map<OccasionKey, number>()
 
   for (const match of ordered) {
     const key = keyOf.get(match.id)
@@ -440,7 +512,10 @@ export function groupStats(input: GroupStatsInput): GroupStats {
     const events = input.eventsByMatch.get(match.id) ?? []
     const score = scoreOf(match, events)
     const outcome = outcomeOf(score)
-    if (outcome === 'draw') draws += 1
+    if (outcome === 'draw') {
+      draws += 1
+      dayDraws.set(key, (dayDraws.get(key) ?? 0) + 1)
+    }
     const moment: MatchMoment = { matchId: match.id, occasion, match, ...score }
     const margin = Math.abs(score.home - score.away)
     const best = records.biggestWin
@@ -479,6 +554,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       }
     }
 
+    const length = timedMinutes(match)
     const played = participantsOf(match, events)
     const known = played.home.length > 0 && played.away.length > 0
     lineupsComplete.set(key, (lineupsComplete.get(key) ?? true) && known)
@@ -498,7 +574,15 @@ export function groupStats(input: GroupStatsInput): GroupStats {
         row.goalsFor += score[side]
         row.goalsAgainst += score[other]
         row.results.push(result)
-        row.occasions.add(key)
+        const day = playedOn(row, key)
+        day.games += 1
+        day[result] += 1
+        if (length !== undefined) {
+          row.minutes += length
+          row.timedGames += 1
+          day.minutes += length
+          day.timedGames += 1
+        }
         if (playerId === keeperId) {
           row.keeperGames += 1
           row.conceded += score[other]
@@ -552,16 +636,26 @@ export function groupStats(input: GroupStatsInput): GroupStats {
     const inGame = new Set([...played.home, ...played.away])
     for (const [playerId, tally] of tallyPlayers(events)) {
       const row = playerOf(playerId)
-      row.occasions.add(key)
+      const day = playedOn(row, key)
+      day.assists += tally.assists
+      if (inGame.has(playerId)) day.goalsInGames += tally.goals
       row.assists += tally.assists
       row.yellow += tally.cards.yellow
       row.red += tally.cards.red
       if (inGame.has(playerId)) row.goalsInGames += tally.goals
-      if (tally.goals >= 3) row.hatTricks += 1
+      if (inGame.has(playerId) && length !== undefined) {
+        row.goalsTimed += tally.goals
+        row.assistsTimed += tally.assists
+      }
+      if (tally.goals >= 3) {
+        row.hatTricks += 1
+        hatTricks += 1
+      }
       if (tally.goals >= 2 && tally.goals > (records.bestMatch?.goals ?? 0)) {
         records.bestMatch = { ...moment, playerId, goals: tally.goals }
       }
       assists += tally.assists
+      dayAssists.set(key, (dayAssists.get(key) ?? 0) + tally.assists)
       yellow += tally.cards.yellow
       red += tally.cards.red
     }
@@ -592,7 +686,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
           row.answer === 'in' && row.present !== false ? [row.playerId] : [],
         )
       : []
-    for (const playerId of present) playerOf(playerId).occasions.add(key)
+    for (const playerId of present) playedOn(playerOf(playerId), key)
     const people = passDone
       ? new Set([...present, ...onPitch])
       : lineupsComplete.get(key) === true
@@ -602,7 +696,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
     for (const scorer of summary.scorers) {
       const row = playerOf(scorer.playerId)
       row.goals += scorer.goals
-      row.occasions.add(key)
+      playedOn(row, key).goals += scorer.goals
       if (scorer.goals > (row.bestDay?.goals ?? 0)) {
         row.bestDay = { occasion, goals: scorer.goals }
       }
@@ -625,6 +719,8 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       session,
       matches: summary.matches > 0 ? summary.matches : null,
       goals: summary.detail === 'none' ? null : summary.goals,
+      assists: summary.matches > 0 ? (dayAssists.get(key) ?? 0) : null,
+      draws: dayDraws.get(key) ?? 0,
       players: people === undefined || people.size === 0 ? null : people.size,
       minutes: dayMinutes,
       timedMatches: dayTimed,
@@ -658,9 +754,17 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       row.bestRun = Math.max(row.bestRun, run)
     }
     row.currentRun = run
+    const championships = new Set<string>()
+    let peladas = 0
+    for (const key of row.occasions) {
+      if (key.startsWith('s:')) peladas += 1
+      else championships.add(key.slice(2, key.indexOf('|')))
+    }
     result.set(playerId, {
       ...row,
       days: row.occasions.size,
+      sessions: peladas,
+      competitions: championships.size,
       form: results.slice(-formLength),
     })
   }
@@ -680,6 +784,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       draws,
       minutes,
       timedMatches,
+      hatTricks,
       players: result.size,
       averagePlayers:
         counted.length === 0
@@ -710,6 +815,21 @@ export function perGame(count: number, games: number): number | null {
   return games === 0 ? null : count / games
 }
 
+/**
+ * Minutes it takes for one of `count` (a goal, an assist), or `null` when
+ * nothing was timed or there is none: a dash, never zero or infinity.
+ */
+export function minutesPer(minutes: number, count: number): number | null {
+  return minutes === 0 || count === 0 ? null : minutes / count
+}
+
+/** How long a timed match lasted on average, or `null` with none timed. */
+export function averageMatchMinutes(
+  totals: Pick<GroupTotals, 'minutes' | 'timedMatches'>,
+): number | null {
+  return totals.timedMatches === 0 ? null : totals.minutes / totals.timedMatches
+}
+
 /** Wins as a percentage of games, or `null` with no game. */
 export function winRate(row: Pick<PlayerStats, 'won' | 'games'>): number | null {
   return row.games === 0 ? null : (row.won / row.games) * 100
@@ -736,19 +856,6 @@ export function sharedPlaces(values: readonly number[]): number[] {
     )
   })
   return places
-}
-
-/**
- * The automatic minimum, as a share of what the most regular player played: the
- * rankings are about the regulars, and an occasional player's few good games
- * must not top them. Relative to the most regular, not to the period's
- * matches, so nobody playing every match never leaves the lists empty.
- */
-export const automaticMinPercent = 75
-
-/** The fewest games that make a rate count automatically, at least one. */
-export function suggestedMinGames(mostGames: number): number {
-  return Math.max(1, Math.ceil((mostGames * automaticMinPercent) / 100))
 }
 
 /**

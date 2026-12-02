@@ -9,15 +9,16 @@ import {
   type PlayerId,
   type SessionId,
 } from '@repo/domain'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { TextArea, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
-import { registerPayment } from '@/lib/data'
+import { registerPayment, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { AttachmentPicker } from './attachments'
+import { PartyAvatar } from './party-avatar'
 import { type NameOf } from './parties'
 
 /** Who pays whom and how much, as suggested by the settle plan or a tap on a balance. */
@@ -54,6 +55,8 @@ export function PaymentSheet({
   competitionId: CompetitionId | undefined
 }) {
   const intl = useIntl()
+  const players = usePlayers()
+  const formId = useId()
   const format = useFormat()
   const [from, setFrom] = useState<Party>(target.from)
   const [to, setTo] = useState<Party>(target.to)
@@ -76,14 +79,31 @@ export function PaymentSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
       title={intl.formatMessage({ id: 'ledger.pay.title' })}
+      footer={
+        <Button
+          type="submit"
+          form={formId}
+          fullWidth
+          pending={sending}
+          disabled={uploading}
+          data-testid="payment-submit"
+        >
+          <FormattedMessage
+            id="ledger.pay.submit"
+            values={{ amount: valid ? format.money(amount) : '' }}
+          />
+        </Button>
+      }
     >
       <form
-        className="flex flex-col gap-4 pb-6"
+        id={formId}
+        className="flex flex-col gap-4"
         data-testid="payment-form"
         onSubmit={(event) => {
           event.preventDefault()
@@ -113,14 +133,22 @@ export function PaymentSheet({
             label={intl.formatMessage({ id: 'ledger.pay.from' })}
             value={from}
             disabled={fromChoices.length === 1}
-            options={fromChoices.map((party) => ({ value: party, label: nameOf(party) }))}
+            options={fromChoices.map((party) => ({
+              value: party,
+              label: nameOf(party),
+              media: <PartyAvatar party={party} players={players} />,
+            }))}
             onValueChange={setFrom}
             data-testid="payment-from"
           />
           <Combobox
             label={intl.formatMessage({ id: 'ledger.pay.to' })}
             value={to}
-            options={toChoices.map((party) => ({ value: party, label: nameOf(party) }))}
+            options={toChoices.map((party) => ({
+              value: party,
+              label: nameOf(party),
+              media: <PartyAvatar party={party} players={players} />,
+            }))}
             onValueChange={setTo}
             data-testid="payment-to"
             {...(showError && same ? { error: intl.formatMessage({ id: 'ledger.pay.same' }) } : {})}
@@ -154,18 +182,6 @@ export function PaymentSheet({
           onChange={setAttachments}
           onBusyChange={setUploading}
         />
-        <Button
-          type="submit"
-          fullWidth
-          pending={sending}
-          disabled={uploading}
-          data-testid="payment-submit"
-        >
-          <FormattedMessage
-            id="ledger.pay.submit"
-            values={{ amount: valid ? format.money(amount) : '' }}
-          />
-        </Button>
       </form>
     </Sheet>
   )

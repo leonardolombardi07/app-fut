@@ -18,8 +18,11 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { HighlightCard, type CardFact, type CardOrigin } from './highlight-card'
-import { metrics, rank, type MetricId } from './metrics'
+import { useMetricFormat } from './metric-format'
+import { metrics, qualifies, rank, type MetricId } from './metrics'
 import { startOf } from './occasion'
+import { type DayRange } from './overview'
+import { PlayerDays } from './player-days'
 import { PosterShare } from './poster-share'
 import { type Board } from './use-boards'
 
@@ -44,6 +47,7 @@ export function Personal({
   minGames,
   boards,
   origin,
+  range,
 }: {
   stats: GroupStats
   /** The whole history, for the marks coming up: they do not restart with the period. */
@@ -54,9 +58,12 @@ export function Personal({
   /** The highlights' rankings, so a place here is the place there. */
   boards: readonly Board[]
   origin: CardOrigin
+  /** The period's calendar, for the player's days. */
+  range: DayRange
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const formatValue = useMetricFormat()
   const row = stats.players.get(playerId)
   const story = useMemo(() => playerStory(stats, playerId, minGames), [stats, playerId, minGames])
   const player = players.get(playerId)
@@ -70,7 +77,7 @@ export function Personal({
       />
     )
   }
-  const games = row.games
+  const ownRow = row
 
   function nameOf(id: PlayerId): string {
     const other = players.get(id)
@@ -83,7 +90,7 @@ export function Personal({
       nameOf(other.playerId),
     ).find((ranked) => ranked.row.playerId === playerId)
     if (entry) return intl.formatMessage({ id: 'stats.me.place' }, { place: entry.place })
-    return metric.rate === true && games < minGames
+    return !qualifies(metric, ownRow, minGames)
       ? intl.formatMessage({ id: 'stats.me.fewGames' }, { count: minGames })
       : ''
   }
@@ -132,6 +139,21 @@ export function Personal({
       value: intl.formatNumber(row.bestRun),
       note: intl.formatMessage({ id: 'stats.me.run' }),
     },
+    ...(
+      [
+        'goalsPerGame',
+        'minutes',
+        'minutesPerGoal',
+        'minutesPerAssist',
+        'minutesPerContribution',
+        'hatTricks',
+      ] as const
+    ).map((id) => ({
+      id,
+      label: intl.formatMessage({ id: metrics[id].label }),
+      value: formatValue(metrics[id], metrics[id].value(row)),
+      note: placeIn(id),
+    })),
   ]
 
   const facts: CardFact[] = []
@@ -336,6 +358,8 @@ export function Personal({
           ))}
         </ul>
       )}
+
+      <PlayerDays stats={stats} playerId={playerId} range={range} />
 
       {marks.length === 0 ? null : (
         <Card className="flex flex-col gap-3" data-testid="me-marks">

@@ -21,6 +21,10 @@ export const actions = [
   'ties.edit',
   'competition.manage',
   'call.manage',
+  /* Adding photos and videos of a pelada or championship, and notes on them. */
+  'media.add',
+  /* Editing and removing anyone's media and notes, not only one's own. */
+  'media.manage',
 ] as const
 export type Action = (typeof actions)[number]
 
@@ -29,8 +33,8 @@ export type Standing = MemberRole | 'outsider'
 
 const allowed: Record<Standing, readonly Action[]> = {
   admin: actions,
-  member: ['session.answer'],
-  guest: ['session.answer'],
+  member: ['session.answer', 'media.add'],
+  guest: ['session.answer', 'media.add'],
   outsider: [],
 }
 

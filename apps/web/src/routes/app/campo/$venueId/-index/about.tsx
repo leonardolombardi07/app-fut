@@ -117,6 +117,7 @@ function DetailsSheet({ venue, onClose }: { venue: Venue; onClose: () => void })
   const fields: readonly DetailField[] = ['name', 'address', 'neighborhood', 'city']
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -335,6 +336,7 @@ function ContactSheet({ venue, onClose }: { venue: Venue; onClose: () => void })
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(next) => {
         if (!next) onClose()

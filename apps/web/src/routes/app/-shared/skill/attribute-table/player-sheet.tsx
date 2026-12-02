@@ -26,6 +26,7 @@ export function PlayerSheet({
   const viewer = useViewer()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={player ? displayName(player) : ''}

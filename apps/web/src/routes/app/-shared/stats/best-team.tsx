@@ -15,6 +15,8 @@ import { StageCard } from '@/components/ui/card'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
 import { Pitch } from '../pitch'
+import { PlayerAvatar } from '../player-avatar'
+import { PlayerLink } from '../player-peek'
 import { type CardOrigin } from './highlight-card'
 import { type PosterPlace } from './poster'
 import { PosterShare } from './poster-share'
@@ -24,6 +26,18 @@ import { PosterShare } from './poster-share'
  * that picks it is written beside it: a team of the year nobody can check is
  * only an opinion.
  */
+/**
+ * Their photo when there is one, else initials; a name with no player left is
+ * initials alone. Not zoomable: the whole place is a link to the player.
+ */
+function PlaceAvatar({ player, name }: { player: Player | undefined; name: string }) {
+  return player === undefined ? (
+    <Avatar initials={initials(name)} />
+  ) : (
+    <PlayerAvatar player={player} zoomable={false} />
+  )
+}
+
 export function BestTeam({
   stats,
   players,
@@ -108,8 +122,14 @@ export function BestTeam({
               <FormattedMessage id="stats.team.noKeeper" />
             </span>
           ) : (
-            <span className="flex max-w-full min-w-0 flex-col items-center gap-1 text-center">
-              <Avatar initials={initials(nameOf(place.playerId))} />
+            /* The whole place opens the player: a big target on a small pitch. */
+            <PlayerLink
+              playerId={place.playerId}
+              tab="estatisticas"
+              testId="best-team-player"
+              className="flex max-w-full min-w-0 flex-col items-center gap-1 rounded-lg p-1 text-center hover:bg-stage-line focus-visible:outline-2 focus-visible:outline-volt"
+            >
+              <PlaceAvatar player={players.get(place.playerId)} name={nameOf(place.playerId)} />
               <span className="max-w-full truncate text-sm font-semibold">
                 {nameOf(place.playerId)}
               </span>
@@ -122,7 +142,7 @@ export function BestTeam({
                 </span>
                 {noteOf(place.playerId)}
               </span>
-            </span>
+            </PlayerLink>
           )
         }
       />

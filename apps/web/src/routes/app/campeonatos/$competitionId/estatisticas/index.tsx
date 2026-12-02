@@ -10,10 +10,12 @@ import { absoluteUrl } from '@/lib/share'
 import { ScopedStats, ScopedStatsTab } from '../../../-shared/stats/scoped-stats'
 import { useCompetitionStats } from '../../../-shared/stats/use-subject-stats'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { pageHead } from '@/lib/head'
 
 const Search = z.object({ aba: ScopedStatsTab.optional().catch(undefined) })
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/estatisticas/')({
+  head: () => pageHead({ title: 'meta.competition.stats.title' }),
   validateSearch: Search,
   component: StatsScreen,
 })

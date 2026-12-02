@@ -15,8 +15,10 @@ import { PlayStep } from './-index/play-step'
 import { PresenceStep } from './-index/presence-step'
 import { TeamsStep } from './-index/teams-step'
 import { WrapStep } from './-index/wrap-step'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/campo/')({
+  head: () => pageHead({ title: 'meta.session.board.title' }),
   component: BoardScreen,
 })
 

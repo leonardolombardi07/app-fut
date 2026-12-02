@@ -38,6 +38,7 @@ export function MatchColoursSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       size="wide"

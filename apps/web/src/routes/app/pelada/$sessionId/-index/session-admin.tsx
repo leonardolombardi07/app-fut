@@ -7,7 +7,7 @@ import {
   type Session,
 } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
@@ -21,6 +21,7 @@ import { toLocalInput } from '@/lib/local-time'
 /** Change when a scheduled session happens or how many play, or call it off. */
 export function SessionEditor({ session }: { session: Session }) {
   const intl = useIntl()
+  const formId = useId()
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
@@ -67,11 +68,18 @@ export function SessionEditor({ session }: { session: Session }) {
       </div>
 
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={editing}
         onOpenChange={setEditing}
         title={intl.formatMessage({ id: 'session.edit' })}
+        footer={
+          <Button type="submit" form={formId} fullWidth data-testid="session-save">
+            <FormattedMessage id="session.edit.save" />
+          </Button>
+        }
       >
         <form
+          id={formId}
           className="flex flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault()
@@ -126,48 +134,47 @@ export function SessionEditor({ session }: { session: Session }) {
               setCourtSize(court?.playersPerTeam)
             }}
           />
-          <Button type="submit" fullWidth data-testid="session-save">
-            <FormattedMessage id="session.edit.save" />
-          </Button>
         </form>
       </Sheet>
 
       {/* Calling a session off reaches everyone who confirmed, so it asks first. */}
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={cancelling}
         onOpenChange={setCancelling}
         title={intl.formatMessage({ id: 'session.cancel.title' })}
         description={intl.formatMessage({ id: 'session.cancel.description' })}
-      >
-        <div className="flex flex-col gap-2">
-          <Button
-            variant="danger"
-            fullWidth
-            data-testid="session-cancel-confirm"
-            onClick={() => {
-              void cancelSession({ sessionId: session.id }).then((cancelled) => {
+        footer={
+          <div className="flex flex-col gap-2">
+            <Button
+              variant="danger"
+              fullWidth
+              data-testid="session-cancel-confirm"
+              onClick={() => {
+                void cancelSession({ sessionId: session.id }).then((cancelled) => {
+                  setCancelling(false)
+                  if (cancelled) {
+                    void navigate({
+                      to: '/app/grupo/$groupId/peladas',
+                      params: { groupId: session.groupId },
+                    })
+                  }
+                })
+              }}
+            >
+              <FormattedMessage id="session.cancel.confirm" />
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
                 setCancelling(false)
-                if (cancelled) {
-                  void navigate({
-                    to: '/app/grupo/$groupId/peladas',
-                    params: { groupId: session.groupId },
-                  })
-                }
-              })
-            }}
-          >
-            <FormattedMessage id="session.cancel.confirm" />
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setCancelling(false)
-            }}
-          >
-            <FormattedMessage id="session.cancel.keep" />
-          </Button>
-        </div>
-      </Sheet>
+              }}
+            >
+              <FormattedMessage id="session.cancel.keep" />
+            </Button>
+          </div>
+        }
+      />
     </>
   )
 }

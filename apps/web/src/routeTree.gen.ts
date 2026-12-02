@@ -11,11 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/app/route'
+import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as AppCampeonatosCompetitionIdRouteRouteImport } from './routes/app/campeonatos/$competitionId/route'
-import { Route as AppConfiguracoesIndexRouteImport } from './routes/app/configuracoes/index'
 import { Route as AppDescobrirIndexRouteImport } from './routes/app/descobrir/index'
 import { Route as AppGoleiroIndexRouteImport } from './routes/app/goleiro/index'
 import { Route as AppGrupoGroupIdRouteRouteImport } from './routes/app/grupo/$groupId/route'
@@ -41,6 +41,7 @@ import { Route as AppCampeonatosCompetitionIdEstatisticasIndexRouteImport } from
 import { Route as AppCampeonatosCompetitionIdFormatoIndexRouteImport } from './routes/app/campeonatos/$competitionId/formato/index'
 import { Route as AppCampeonatosCompetitionIdHistoricoIndexRouteImport } from './routes/app/campeonatos/$competitionId/historico/index'
 import { Route as AppCampeonatosCompetitionIdJogosIndexRouteImport } from './routes/app/campeonatos/$competitionId/jogos/index'
+import { Route as AppCampeonatosCompetitionIdMidiaIndexRouteImport } from './routes/app/campeonatos/$competitionId/midia/index'
 import { Route as AppCampeonatosCompetitionIdRegrasIndexRouteImport } from './routes/app/campeonatos/$competitionId/regras/index'
 import { Route as AppCampeonatosCompetitionIdTabelaIndexRouteImport } from './routes/app/campeonatos/$competitionId/tabela/index'
 import { Route as AppCampeonatosCompetitionIdTimesIndexRouteImport } from './routes/app/campeonatos/$competitionId/times/index'
@@ -57,6 +58,7 @@ import { Route as AppPeladaSessionIdCampoIndexRouteImport } from './routes/app/p
 import { Route as AppPeladaSessionIdEstatisticasIndexRouteImport } from './routes/app/pelada/$sessionId/estatisticas/index'
 import { Route as AppPeladaSessionIdGoleiroIndexRouteImport } from './routes/app/pelada/$sessionId/goleiro/index'
 import { Route as AppPeladaSessionIdJogadoresIndexRouteImport } from './routes/app/pelada/$sessionId/jogadores/index'
+import { Route as AppPeladaSessionIdMidiaIndexRouteImport } from './routes/app/pelada/$sessionId/midia/index'
 import { Route as AppPeladaSessionIdPartidasIndexRouteImport } from './routes/app/pelada/$sessionId/partidas/index'
 import { Route as AppPeladaSessionIdPlacarIndexRouteImport } from './routes/app/pelada/$sessionId/placar/index'
 import { Route as AppPeladaSessionIdResenhaIndexRouteImport } from './routes/app/pelada/$sessionId/resenha/index'
@@ -72,6 +74,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppRouteRoute = AppRouteRouteImport.update({
   id: '/app',
   path: '/app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
+  id: '/manifest.webmanifest',
+  path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -95,11 +102,6 @@ const AppCampeonatosCompetitionIdRouteRoute =
     path: '/campeonatos/$competitionId',
     getParentRoute: () => AppRouteRoute,
   } as any)
-const AppConfiguracoesIndexRoute = AppConfiguracoesIndexRouteImport.update({
-  id: '/configuracoes/',
-  path: '/configuracoes/',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppDescobrirIndexRoute = AppDescobrirIndexRouteImport.update({
   id: '/descobrir/',
   path: '/descobrir/',
@@ -235,6 +237,12 @@ const AppCampeonatosCompetitionIdJogosIndexRoute =
     path: '/jogos/',
     getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
   } as any)
+const AppCampeonatosCompetitionIdMidiaIndexRoute =
+  AppCampeonatosCompetitionIdMidiaIndexRouteImport.update({
+    id: '/midia/',
+    path: '/midia/',
+    getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
+  } as any)
 const AppCampeonatosCompetitionIdRegrasIndexRoute =
   AppCampeonatosCompetitionIdRegrasIndexRouteImport.update({
     id: '/regras/',
@@ -331,6 +339,12 @@ const AppPeladaSessionIdJogadoresIndexRoute =
     path: '/jogadores/',
     getParentRoute: () => AppPeladaSessionIdRouteRoute,
   } as any)
+const AppPeladaSessionIdMidiaIndexRoute =
+  AppPeladaSessionIdMidiaIndexRouteImport.update({
+    id: '/midia/',
+    path: '/midia/',
+    getParentRoute: () => AppPeladaSessionIdRouteRoute,
+  } as any)
 const AppPeladaSessionIdPartidasIndexRoute =
   AppPeladaSessionIdPartidasIndexRouteImport.update({
     id: '/partidas/',
@@ -371,13 +385,13 @@ const AppPeladaSessionIdTimesTeamIdIndexRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
-  '/app/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/app/descobrir/': typeof AppDescobrirIndexRoute
   '/app/goleiro/': typeof AppGoleiroIndexRoute
   '/app/perfil/': typeof AppPerfilIndexRoute
@@ -401,6 +415,7 @@ export interface FileRoutesByFullPath {
   '/app/campeonatos/$competitionId/formato/': typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   '/app/campeonatos/$competitionId/historico/': typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
   '/app/campeonatos/$competitionId/jogos/': typeof AppCampeonatosCompetitionIdJogosIndexRoute
+  '/app/campeonatos/$competitionId/midia/': typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   '/app/campeonatos/$competitionId/regras/': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   '/app/campeonatos/$competitionId/tabela/': typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   '/app/campeonatos/$competitionId/times/': typeof AppCampeonatosCompetitionIdTimesIndexRoute
@@ -417,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/app/pelada/$sessionId/estatisticas/': typeof AppPeladaSessionIdEstatisticasIndexRoute
   '/app/pelada/$sessionId/goleiro/': typeof AppPeladaSessionIdGoleiroIndexRoute
   '/app/pelada/$sessionId/jogadores/': typeof AppPeladaSessionIdJogadoresIndexRoute
+  '/app/pelada/$sessionId/midia/': typeof AppPeladaSessionIdMidiaIndexRoute
   '/app/pelada/$sessionId/partidas/': typeof AppPeladaSessionIdPartidasIndexRoute
   '/app/pelada/$sessionId/placar/': typeof AppPeladaSessionIdPlacarIndexRoute
   '/app/pelada/$sessionId/resenha/': typeof AppPeladaSessionIdResenhaIndexRoute
@@ -426,10 +442,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/dev': typeof DevIndexRoute
-  '/app/configuracoes': typeof AppConfiguracoesIndexRoute
   '/app/descobrir': typeof AppDescobrirIndexRoute
   '/app/goleiro': typeof AppGoleiroIndexRoute
   '/app/perfil': typeof AppPerfilIndexRoute
@@ -453,6 +469,7 @@ export interface FileRoutesByTo {
   '/app/campeonatos/$competitionId/formato': typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   '/app/campeonatos/$competitionId/historico': typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
   '/app/campeonatos/$competitionId/jogos': typeof AppCampeonatosCompetitionIdJogosIndexRoute
+  '/app/campeonatos/$competitionId/midia': typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   '/app/campeonatos/$competitionId/regras': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   '/app/campeonatos/$competitionId/tabela': typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   '/app/campeonatos/$competitionId/times': typeof AppCampeonatosCompetitionIdTimesIndexRoute
@@ -469,6 +486,7 @@ export interface FileRoutesByTo {
   '/app/pelada/$sessionId/estatisticas': typeof AppPeladaSessionIdEstatisticasIndexRoute
   '/app/pelada/$sessionId/goleiro': typeof AppPeladaSessionIdGoleiroIndexRoute
   '/app/pelada/$sessionId/jogadores': typeof AppPeladaSessionIdJogadoresIndexRoute
+  '/app/pelada/$sessionId/midia': typeof AppPeladaSessionIdMidiaIndexRoute
   '/app/pelada/$sessionId/partidas': typeof AppPeladaSessionIdPartidasIndexRoute
   '/app/pelada/$sessionId/placar': typeof AppPeladaSessionIdPlacarIndexRoute
   '/app/pelada/$sessionId/resenha': typeof AppPeladaSessionIdResenhaIndexRoute
@@ -480,13 +498,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
+  '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
-  '/app/configuracoes/': typeof AppConfiguracoesIndexRoute
   '/app/descobrir/': typeof AppDescobrirIndexRoute
   '/app/goleiro/': typeof AppGoleiroIndexRoute
   '/app/perfil/': typeof AppPerfilIndexRoute
@@ -510,6 +528,7 @@ export interface FileRoutesById {
   '/app/campeonatos/$competitionId/formato/': typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   '/app/campeonatos/$competitionId/historico/': typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
   '/app/campeonatos/$competitionId/jogos/': typeof AppCampeonatosCompetitionIdJogosIndexRoute
+  '/app/campeonatos/$competitionId/midia/': typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   '/app/campeonatos/$competitionId/regras/': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   '/app/campeonatos/$competitionId/tabela/': typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   '/app/campeonatos/$competitionId/times/': typeof AppCampeonatosCompetitionIdTimesIndexRoute
@@ -526,6 +545,7 @@ export interface FileRoutesById {
   '/app/pelada/$sessionId/estatisticas/': typeof AppPeladaSessionIdEstatisticasIndexRoute
   '/app/pelada/$sessionId/goleiro/': typeof AppPeladaSessionIdGoleiroIndexRoute
   '/app/pelada/$sessionId/jogadores/': typeof AppPeladaSessionIdJogadoresIndexRoute
+  '/app/pelada/$sessionId/midia/': typeof AppPeladaSessionIdMidiaIndexRoute
   '/app/pelada/$sessionId/partidas/': typeof AppPeladaSessionIdPartidasIndexRoute
   '/app/pelada/$sessionId/placar/': typeof AppPeladaSessionIdPlacarIndexRoute
   '/app/pelada/$sessionId/resenha/': typeof AppPeladaSessionIdResenhaIndexRoute
@@ -538,13 +558,13 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app'
+    | '/manifest.webmanifest'
     | '/app/'
     | '/catalog/'
     | '/dev/'
     | '/app/campeonatos/$competitionId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
-    | '/app/configuracoes/'
     | '/app/descobrir/'
     | '/app/goleiro/'
     | '/app/perfil/'
@@ -568,6 +588,7 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/formato/'
     | '/app/campeonatos/$competitionId/historico/'
     | '/app/campeonatos/$competitionId/jogos/'
+    | '/app/campeonatos/$competitionId/midia/'
     | '/app/campeonatos/$competitionId/regras/'
     | '/app/campeonatos/$competitionId/tabela/'
     | '/app/campeonatos/$competitionId/times/'
@@ -584,6 +605,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/estatisticas/'
     | '/app/pelada/$sessionId/goleiro/'
     | '/app/pelada/$sessionId/jogadores/'
+    | '/app/pelada/$sessionId/midia/'
     | '/app/pelada/$sessionId/partidas/'
     | '/app/pelada/$sessionId/placar/'
     | '/app/pelada/$sessionId/resenha/'
@@ -593,10 +615,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/manifest.webmanifest'
     | '/app'
     | '/catalog'
     | '/dev'
-    | '/app/configuracoes'
     | '/app/descobrir'
     | '/app/goleiro'
     | '/app/perfil'
@@ -620,6 +642,7 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/formato'
     | '/app/campeonatos/$competitionId/historico'
     | '/app/campeonatos/$competitionId/jogos'
+    | '/app/campeonatos/$competitionId/midia'
     | '/app/campeonatos/$competitionId/regras'
     | '/app/campeonatos/$competitionId/tabela'
     | '/app/campeonatos/$competitionId/times'
@@ -636,6 +659,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/estatisticas'
     | '/app/pelada/$sessionId/goleiro'
     | '/app/pelada/$sessionId/jogadores'
+    | '/app/pelada/$sessionId/midia'
     | '/app/pelada/$sessionId/partidas'
     | '/app/pelada/$sessionId/placar'
     | '/app/pelada/$sessionId/resenha'
@@ -646,13 +670,13 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/app'
+    | '/manifest.webmanifest'
     | '/app/'
     | '/catalog/'
     | '/dev/'
     | '/app/campeonatos/$competitionId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
-    | '/app/configuracoes/'
     | '/app/descobrir/'
     | '/app/goleiro/'
     | '/app/perfil/'
@@ -676,6 +700,7 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/formato/'
     | '/app/campeonatos/$competitionId/historico/'
     | '/app/campeonatos/$competitionId/jogos/'
+    | '/app/campeonatos/$competitionId/midia/'
     | '/app/campeonatos/$competitionId/regras/'
     | '/app/campeonatos/$competitionId/tabela/'
     | '/app/campeonatos/$competitionId/times/'
@@ -692,6 +717,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/estatisticas/'
     | '/app/pelada/$sessionId/goleiro/'
     | '/app/pelada/$sessionId/jogadores/'
+    | '/app/pelada/$sessionId/midia/'
     | '/app/pelada/$sessionId/partidas/'
     | '/app/pelada/$sessionId/placar/'
     | '/app/pelada/$sessionId/resenha/'
@@ -703,6 +729,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
+  ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   DevIndexRoute: typeof DevIndexRoute
   CCompetitionIdIndexRoute: typeof CCompetitionIdIndexRoute
@@ -723,6 +750,13 @@ declare module '@tanstack/react-router' {
       path: '/app'
       fullPath: '/app'
       preLoaderRoute: typeof AppRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/manifest.webmanifest': {
+      id: '/manifest.webmanifest'
+      path: '/manifest.webmanifest'
+      fullPath: '/manifest.webmanifest'
+      preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -751,13 +785,6 @@ declare module '@tanstack/react-router' {
       path: '/campeonatos/$competitionId'
       fullPath: '/app/campeonatos/$competitionId'
       preLoaderRoute: typeof AppCampeonatosCompetitionIdRouteRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
-    '/app/configuracoes/': {
-      id: '/app/configuracoes/'
-      path: '/configuracoes'
-      fullPath: '/app/configuracoes/'
-      preLoaderRoute: typeof AppConfiguracoesIndexRouteImport
       parentRoute: typeof AppRouteRoute
     }
     '/app/descobrir/': {
@@ -935,6 +962,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCampeonatosCompetitionIdJogosIndexRouteImport
       parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
     }
+    '/app/campeonatos/$competitionId/midia/': {
+      id: '/app/campeonatos/$competitionId/midia/'
+      path: '/midia'
+      fullPath: '/app/campeonatos/$competitionId/midia/'
+      preLoaderRoute: typeof AppCampeonatosCompetitionIdMidiaIndexRouteImport
+      parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
+    }
     '/app/campeonatos/$competitionId/regras/': {
       id: '/app/campeonatos/$competitionId/regras/'
       path: '/regras'
@@ -1047,6 +1081,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeladaSessionIdJogadoresIndexRouteImport
       parentRoute: typeof AppPeladaSessionIdRouteRoute
     }
+    '/app/pelada/$sessionId/midia/': {
+      id: '/app/pelada/$sessionId/midia/'
+      path: '/midia'
+      fullPath: '/app/pelada/$sessionId/midia/'
+      preLoaderRoute: typeof AppPeladaSessionIdMidiaIndexRouteImport
+      parentRoute: typeof AppPeladaSessionIdRouteRoute
+    }
     '/app/pelada/$sessionId/partidas/': {
       id: '/app/pelada/$sessionId/partidas/'
       path: '/partidas'
@@ -1103,6 +1144,7 @@ interface AppCampeonatosCompetitionIdRouteRouteChildren {
   AppCampeonatosCompetitionIdFormatoIndexRoute: typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   AppCampeonatosCompetitionIdHistoricoIndexRoute: typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
   AppCampeonatosCompetitionIdJogosIndexRoute: typeof AppCampeonatosCompetitionIdJogosIndexRoute
+  AppCampeonatosCompetitionIdMidiaIndexRoute: typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   AppCampeonatosCompetitionIdRegrasIndexRoute: typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   AppCampeonatosCompetitionIdTabelaIndexRoute: typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   AppCampeonatosCompetitionIdTimesIndexRoute: typeof AppCampeonatosCompetitionIdTimesIndexRoute
@@ -1130,6 +1172,8 @@ const AppCampeonatosCompetitionIdRouteRouteChildren: AppCampeonatosCompetitionId
       AppCampeonatosCompetitionIdHistoricoIndexRoute,
     AppCampeonatosCompetitionIdJogosIndexRoute:
       AppCampeonatosCompetitionIdJogosIndexRoute,
+    AppCampeonatosCompetitionIdMidiaIndexRoute:
+      AppCampeonatosCompetitionIdMidiaIndexRoute,
     AppCampeonatosCompetitionIdRegrasIndexRoute:
       AppCampeonatosCompetitionIdRegrasIndexRoute,
     AppCampeonatosCompetitionIdTabelaIndexRoute:
@@ -1177,6 +1221,7 @@ interface AppPeladaSessionIdRouteRouteChildren {
   AppPeladaSessionIdEstatisticasIndexRoute: typeof AppPeladaSessionIdEstatisticasIndexRoute
   AppPeladaSessionIdGoleiroIndexRoute: typeof AppPeladaSessionIdGoleiroIndexRoute
   AppPeladaSessionIdJogadoresIndexRoute: typeof AppPeladaSessionIdJogadoresIndexRoute
+  AppPeladaSessionIdMidiaIndexRoute: typeof AppPeladaSessionIdMidiaIndexRoute
   AppPeladaSessionIdPartidasIndexRoute: typeof AppPeladaSessionIdPartidasIndexRoute
   AppPeladaSessionIdPlacarIndexRoute: typeof AppPeladaSessionIdPlacarIndexRoute
   AppPeladaSessionIdResenhaIndexRoute: typeof AppPeladaSessionIdResenhaIndexRoute
@@ -1195,6 +1240,7 @@ const AppPeladaSessionIdRouteRouteChildren: AppPeladaSessionIdRouteRouteChildren
     AppPeladaSessionIdGoleiroIndexRoute: AppPeladaSessionIdGoleiroIndexRoute,
     AppPeladaSessionIdJogadoresIndexRoute:
       AppPeladaSessionIdJogadoresIndexRoute,
+    AppPeladaSessionIdMidiaIndexRoute: AppPeladaSessionIdMidiaIndexRoute,
     AppPeladaSessionIdPartidasIndexRoute: AppPeladaSessionIdPartidasIndexRoute,
     AppPeladaSessionIdPlacarIndexRoute: AppPeladaSessionIdPlacarIndexRoute,
     AppPeladaSessionIdResenhaIndexRoute: AppPeladaSessionIdResenhaIndexRoute,
@@ -1215,7 +1261,6 @@ interface AppRouteRouteChildren {
   AppCampeonatosCompetitionIdRouteRoute: typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   AppGrupoGroupIdRouteRoute: typeof AppGrupoGroupIdRouteRouteWithChildren
   AppPeladaSessionIdRouteRoute: typeof AppPeladaSessionIdRouteRouteWithChildren
-  AppConfiguracoesIndexRoute: typeof AppConfiguracoesIndexRoute
   AppDescobrirIndexRoute: typeof AppDescobrirIndexRoute
   AppGoleiroIndexRoute: typeof AppGoleiroIndexRoute
   AppPerfilIndexRoute: typeof AppPerfilIndexRoute
@@ -1233,7 +1278,6 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
     AppCampeonatosCompetitionIdRouteRouteWithChildren,
   AppGrupoGroupIdRouteRoute: AppGrupoGroupIdRouteRouteWithChildren,
   AppPeladaSessionIdRouteRoute: AppPeladaSessionIdRouteRouteWithChildren,
-  AppConfiguracoesIndexRoute: AppConfiguracoesIndexRoute,
   AppDescobrirIndexRoute: AppDescobrirIndexRoute,
   AppGoleiroIndexRoute: AppGoleiroIndexRoute,
   AppPerfilIndexRoute: AppPerfilIndexRoute,
@@ -1252,6 +1296,7 @@ const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
+  ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   DevIndexRoute: DevIndexRoute,
   CCompetitionIdIndexRoute: CCompetitionIdIndexRoute,

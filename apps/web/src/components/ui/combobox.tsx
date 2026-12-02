@@ -121,15 +121,21 @@ function Picker<Value extends string>({
         setOpen(true)
       })}
       <BaseCombobox.Portal>
-        <BaseCombobox.Positioner sideOffset={6} align={align} className="z-50 outline-none">
+        {/* The room left beside the field caps the positioner, and the popup shrinks into it: a cap on the popup alone is replaced by `md:max-h-96`, and the list then runs off the screen with its search. */}
+        <BaseCombobox.Positioner
+          sideOffset={6}
+          align={align}
+          collisionPadding={8}
+          className="z-50 flex max-h-(--available-height) flex-col outline-none"
+        >
           <BaseCombobox.Popup
             initialFocus={focusOnOpen}
             className={cn(
-              'flex max-h-(--available-height) max-w-dvw flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg outline-none md:max-h-96',
+              'flex min-h-0 max-w-dvw flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg outline-none md:max-h-96',
               width === 'anchor' ? 'w-(--anchor-width) min-w-64' : 'w-72',
             )}
           >
-            <div className="flex items-center gap-2 border-b border-border px-3">
+            <div className="flex shrink-0 items-center gap-2 border-b border-border px-3">
               <Search aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
               <BaseCombobox.Input
                 aria-label={intl.formatMessage({ id: 'combobox.search' }, { label: searchLabel })}

@@ -10,22 +10,25 @@ import {
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Gavel } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TextArea } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { issueRuling, usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot, versus } from '@/lib/punctuation'
+import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/disciplina/')({
+  head: () => pageHead({ title: 'meta.competition.discipline.title' }),
   component: DisciplineScreen,
 })
 
@@ -287,6 +290,7 @@ function AdjustSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={adjusting !== undefined}
       onOpenChange={(next) => {
         if (!next) onClose()
@@ -311,6 +315,7 @@ function AdjustForm({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const players = usePlayers()
   const { competition } = championship
   const [teamId, setTeamId] = useState(start.teamId ?? competition.teams[0]?.id)
@@ -324,6 +329,7 @@ function AdjustForm({
     teamId !== undefined && playerId !== undefined && games !== 0 && reason.trim() !== ''
   return (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault()
@@ -356,7 +362,13 @@ function AdjustForm({
         data-testid="adjust-player"
         options={roster.map((id) => {
           const player = players.get(id)
-          return { value: id, label: player ? displayName(player) : id }
+          return player
+            ? {
+                value: id,
+                label: displayName(player),
+                media: <PlayerAvatar player={player} size="sm" zoomable={false} />,
+              }
+            : { value: id, label: id }
         })}
         onValueChange={setPlayerId}
       />
@@ -379,9 +391,17 @@ function AdjustForm({
           setReason(event.target.value)
         }}
       />
-      <Button type="submit" pending={saving} disabled={!ready} data-testid="adjust-confirm">
-        <FormattedMessage id="ruling.confirm" />
-      </Button>
+      <SheetFooter>
+        <Button
+          type="submit"
+          form={formId}
+          pending={saving}
+          disabled={!ready}
+          data-testid="adjust-confirm"
+        >
+          <FormattedMessage id="ruling.confirm" />
+        </Button>
+      </SheetFooter>
     </form>
   )
 }

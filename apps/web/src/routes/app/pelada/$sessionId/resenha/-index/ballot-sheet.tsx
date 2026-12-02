@@ -13,7 +13,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { control } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { submitBallot } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { needlesOf, normalize } from '@/lib/search'
@@ -84,6 +84,7 @@ export function BallotSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       size="wide"
@@ -390,25 +391,27 @@ function Builder({
         </section>
       </div>
 
-      <div className="pb-safe sticky -bottom-safe -mx-5 flex gap-2 border-t border-border bg-surface px-5 py-3 md:static md:mx-0 md:justify-end md:border-0 md:px-0 md:pb-0">
-        <Button variant="secondary" className="max-md:px-4" onClick={onDone}>
-          <FormattedMessage id="ballot.cancel" />
-        </Button>
-        <Button
-          data-testid="ballot-save"
-          className="max-md:flex-1 max-md:px-4"
-          disabled={sending || unchanged}
-          onClick={() => {
-            void save()
-          }}
-        >
-          {ranking.length === 0 && mine.length > 0 ? (
-            <FormattedMessage id="ballot.withdraw" />
-          ) : (
-            <FormattedMessage id="ballot.save" />
-          )}
-        </Button>
-      </div>
+      <SheetFooter>
+        <div className="flex gap-2 md:justify-end">
+          <Button variant="secondary" className="max-md:px-4" onClick={onDone}>
+            <FormattedMessage id="ballot.cancel" />
+          </Button>
+          <Button
+            data-testid="ballot-save"
+            className="max-md:flex-1 max-md:px-4"
+            disabled={sending || unchanged}
+            onClick={() => {
+              void save()
+            }}
+          >
+            {ranking.length === 0 && mine.length > 0 ? (
+              <FormattedMessage id="ballot.withdraw" />
+            ) : (
+              <FormattedMessage id="ballot.save" />
+            )}
+          </Button>
+        </div>
+      </SheetFooter>
 
       {dragged === undefined ? null : (
         <DragGhost ghostRef={drag.ghostRef} tilted>

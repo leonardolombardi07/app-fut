@@ -5,6 +5,7 @@ import {
   type AttributeRef,
   type Membership,
   type Player,
+  type PlayerId,
   type Rating,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
@@ -37,9 +38,12 @@ import { AttributePanel } from '../../../-shared/skill/attribute-info'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
 import { AddPersonSheet } from '../../../-shared/add-person-sheet'
-import { PlayerPanel, opened, type OpenPlayer } from '../-shared/player-panel'
+import { PlayerPanel, opened, type OpenPlayer } from '../../../-shared/player-panel'
+import { PeekProvider } from '../../../-shared/player-peek'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/elenco/')({
+  head: () => pageHead({ title: 'meta.group.roster.title' }),
   component: RosterScreen,
 })
 
@@ -65,6 +69,11 @@ function RosterScreen() {
   /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
   const [attribute, setAttribute] = useState<AttributeRef>()
   const split = useSplitView()
+
+  function openFromPage(playerId: PlayerId): void {
+    setAttribute(undefined)
+    setOpen(opened(open, playerId))
+  }
 
   /* Stable between renders, so the table rebuilds only when the people change. */
   const everyone = useMemo(
@@ -103,69 +112,69 @@ function RosterScreen() {
     </>
   ) : undefined
 
+  /* A player opened from anywhere on the page takes the column beside the table. */
   return (
-    <div className="lg:flex lg:items-start">
-      <div className="min-w-0 flex-1">
-        <Screen
-          group={group}
-          title={intl.formatMessage({ id: 'roster.title' })}
-          {...(actions === undefined ? {} : { actions })}
-        >
-          {standing === 'outsider' ? (
-            <OutsiderRoster
-              rows={everyone}
-              ratings={insights.ratings}
-              search={search}
-              onSearchChange={setSearch}
-            />
-          ) : (
-            <AttributeTable
-              rows={everyone}
-              ratings={insights.ratings}
-              changes={insights.overallChanges}
-              editable={can('ratings.edit')}
-              caption={intl.formatMessage({ id: 'roster.title' })}
-              search={search}
-              onSearchChange={setSearch}
-              onOpenPlayer={(playerId) => {
-                setAttribute(undefined)
-                setOpen(opened(open, playerId))
-              }}
-              openId={open?.playerId}
-              onAttributeInfo={(next) => {
-                setOpen(undefined)
-                setAttribute(next)
-              }}
-            />
-          )}
-        </Screen>
+    <PeekProvider peek={openFromPage}>
+      <div className="lg:flex lg:items-start">
+        <div className="min-w-0 flex-1">
+          <Screen
+            group={group}
+            title={intl.formatMessage({ id: 'roster.title' })}
+            {...(actions === undefined ? {} : { actions })}
+          >
+            {standing === 'outsider' ? (
+              <OutsiderRoster
+                rows={everyone}
+                ratings={insights.ratings}
+                search={search}
+                onSearchChange={setSearch}
+              />
+            ) : (
+              <AttributeTable
+                rows={everyone}
+                ratings={insights.ratings}
+                changes={insights.overallChanges}
+                editable={can('ratings.edit')}
+                caption={intl.formatMessage({ id: 'roster.title' })}
+                search={search}
+                onSearchChange={setSearch}
+                onOpenPlayer={openFromPage}
+                openId={open?.playerId}
+                onAttributeInfo={(next) => {
+                  setOpen(undefined)
+                  setAttribute(next)
+                }}
+              />
+            )}
+          </Screen>
+        </div>
+        {standing === 'outsider' || attribute === undefined ? null : (
+          <AttributePanel
+            key={attributeKey(attribute)}
+            groupId={groupId}
+            attribute={attribute}
+            onClose={() => {
+              setAttribute(undefined)
+            }}
+          />
+        )}
+        {standing === 'outsider' || open === undefined ? null : (
+          <PlayerPanel
+            key={open.playerId}
+            groupId={groupId}
+            insights={insights}
+            playerId={open.playerId}
+            view={open.view}
+            onViewChange={(view) => {
+              setOpen({ playerId: open.playerId, view })
+            }}
+            onClose={() => {
+              setOpen(undefined)
+            }}
+          />
+        )}
       </div>
-      {standing === 'outsider' || attribute === undefined ? null : (
-        <AttributePanel
-          key={attributeKey(attribute)}
-          groupId={groupId}
-          attribute={attribute}
-          onClose={() => {
-            setAttribute(undefined)
-          }}
-        />
-      )}
-      {standing === 'outsider' || open === undefined ? null : (
-        <PlayerPanel
-          key={open.playerId}
-          groupId={groupId}
-          insights={insights}
-          playerId={open.playerId}
-          view={open.view}
-          onViewChange={(view) => {
-            setOpen({ playerId: open.playerId, view })
-          }}
-          onClose={() => {
-            setOpen(undefined)
-          }}
-        />
-      )}
-    </div>
+    </PeekProvider>
   )
 }
 

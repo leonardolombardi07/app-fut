@@ -414,6 +414,7 @@ export const network = {
   'dev.persona.guest': 'Convidado',
   'dev.persona.goalkeeper': 'Goleiro',
   'dev.persona.newcomer': 'Sem grupo',
+  'dev.persona.macacos': 'Admin do grupo real',
   'dev.reset': 'Zerar dados',
   'dev.catalog': 'Catálogo de componentes',
 } as const

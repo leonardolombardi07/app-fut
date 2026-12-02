@@ -1,5 +1,6 @@
 import {
   effectiveEvents,
+  mediaOfMatch,
   MatchId,
   sideStart,
   squadOf,
@@ -12,11 +13,13 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
-import { discardMatch, useGroup, useSession } from '@/lib/data'
+import { discardMatch, useGroup, useMediaOfMatch, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { MediaHighlights } from '../../../../-shared/media/media-highlights'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
+import { useSessionMediaScope } from '../../-shared/media-scope'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { useTeamPages } from '../../-shared/team-link'
 import { useSessionDay } from '../../-shared/use-session-day'
@@ -25,8 +28,10 @@ import { MatchColoursSheet } from './-index/match-colours'
 import { MatchNumbers } from './-index/match-numbers'
 import { Scoreboard } from './-index/scoreboard'
 import { Timeline } from './-index/timeline'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({
+  head: () => pageHead({ title: 'meta.session.match.title' }),
   params: { parse: (raw) => ({ matchId: MatchId.parse(raw.matchId) }) },
   component: MatchScreen,
 })
@@ -67,6 +72,8 @@ function MatchDetail({
   const [view, setView] = useState<View>('timeline')
   const [colouring, setColouring] = useState(false)
   const teamPages = useTeamPages(session)
+  const mediaScope = useSessionMediaScope(session, day.play)
+  const media = useMediaOfMatch(session.groupId, matchId)
 
   const index = day.play.matches.findIndex((row) => row.id === matchId)
   const match = day.play.matches[index]
@@ -81,6 +88,7 @@ function MatchDetail({
   const recorded = squadOf(home.lineup).length + squadOf(away.lineup).length > 0
   const offered = views.filter((value) => value !== 'numbers' || counted)
   const shown = offered.includes(view) ? view : 'timeline'
+  const mediaByLine = mediaOfMatch(media, events, match.id).byLine
 
   return (
     <Screen
@@ -146,6 +154,15 @@ function MatchDetail({
           pages={teamPages}
         />
 
+        <MediaHighlights
+          scope={mediaScope}
+          media={media}
+          title={intl.formatMessage({ id: 'media.match.title' })}
+          all={{ to: '/app/pelada/$sessionId/midia', params: { sessionId: session.id } }}
+          matchId={match.id}
+          offerWhenEmpty={match.status !== 'scheduled'}
+        />
+
         <div className="lg:hidden">
           <Segmented
             label={intl.formatMessage({ id: 'match.view' })}
@@ -196,7 +213,13 @@ function MatchDetail({
         data-testid="match-timeline"
       >
         <Heading id="match-timeline-heading" view="timeline" className="lg:pt-6" />
-        <Timeline match={match} events={events} day={day} editable={editable} />
+        <Timeline
+          match={match}
+          events={events}
+          day={day}
+          editable={editable}
+          mediaByLine={mediaByLine}
+        />
       </aside>
 
       {editable ? (

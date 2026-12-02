@@ -10,8 +10,11 @@ import { home } from './home'
 import { hiring } from './hiring'
 import { league } from './league'
 import { matchEvents } from './match-events'
+import { meta } from './meta'
+import { media } from './media'
 import { network } from './network'
 import { pelada } from './pelada'
+import { photo } from './photo'
 import { session } from './session'
 import { squad } from './squad'
 import { stats } from './stats'
@@ -31,9 +34,12 @@ export const ptBR = {
   ...hiring,
   ...league,
   ...matchEvents,
+  ...meta,
+  ...media,
   ...board,
   ...network,
   ...pelada,
+  ...photo,
   ...squad,
   ...stats,
   ...teams,

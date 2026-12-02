@@ -3,7 +3,7 @@ import { Volleyball } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { recordMatch } from '@/lib/data'
 import { MatchUpPicker } from '../match-up/match-up-picker'
@@ -29,6 +29,7 @@ export function RecordMatchSheet({
   const [round, setRound] = useState(0)
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'record.title' }, { number: day.play.matches.length + 1 })}
@@ -216,26 +217,28 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
 
       <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="select" />
 
-      <Button
-        fullWidth
-        pending={saving}
-        data-testid="record-save"
-        onClick={() => {
-          save(false)
-        }}
-      >
-        <FormattedMessage id="record.save" />
-      </Button>
-      <Button
-        variant="ghost"
-        disabled={saving}
-        data-testid="record-save-another"
-        onClick={() => {
-          save(true)
-        }}
-      >
-        <FormattedMessage id="record.saveAnother" />
-      </Button>
+      <SheetFooter>
+        <Button
+          fullWidth
+          pending={saving}
+          data-testid="record-save"
+          onClick={() => {
+            save(false)
+          }}
+        >
+          <FormattedMessage id="record.save" />
+        </Button>
+        <Button
+          variant="ghost"
+          disabled={saving}
+          data-testid="record-save-another"
+          onClick={() => {
+            save(true)
+          }}
+        >
+          <FormattedMessage id="record.saveAnother" />
+        </Button>
+      </SheetFooter>
     </div>
   )
 }

@@ -226,6 +226,50 @@ function createAll() {
         }),
       ),
     ),
+    photos: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'photos',
+          queryKey: ['photos'],
+          queryFn: () => load('photos'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    mediaFiles: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'mediaFiles',
+          queryKey: ['mediaFiles'],
+          queryFn: () => load('mediaFiles'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    media: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'media',
+          queryKey: ['media'],
+          queryFn: () => load('media'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    mediaNotes: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'mediaNotes',
+          queryKey: ['mediaNotes'],
+          queryFn: () => load('mediaNotes'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     competitions: createCollection(
       whole(
         queryCollectionOptions({

@@ -1,10 +1,10 @@
 import { type MessageKey } from '@repo/i18n'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { TextField } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { now } from '@/lib/data'
 import { localDay } from '@/lib/local-time'
 import { quickRange, quickRanges, type Period, type QuickRange } from './period'
@@ -34,6 +34,7 @@ export function PeriodSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'stats.period.custom.title' })}
@@ -63,6 +64,7 @@ function Form({
   onCancel: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const today = new Date(now())
   const todayKey = localDay(today)
   const start = current.kind === 'range' ? current : quickRange('last30', today)
@@ -73,7 +75,8 @@ function Form({
 
   return (
     <form
-      className="flex flex-col gap-4 pb-4"
+      id={formId}
+      className="flex flex-col gap-4"
       data-testid="stats-period-sheet"
       onSubmit={(event) => {
         event.preventDefault()
@@ -119,14 +122,21 @@ function Form({
           }}
         />
       </div>
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          <FormattedMessage id="common.cancel" />
-        </Button>
-        <Button type="submit" disabled={!complete || backwards} data-testid="stats-period-apply">
-          <FormattedMessage id="stats.period.apply" />
-        </Button>
-      </div>
+      <SheetFooter>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="ghost" onClick={onCancel}>
+            <FormattedMessage id="common.cancel" />
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            disabled={!complete || backwards}
+            data-testid="stats-period-apply"
+          >
+            <FormattedMessage id="stats.period.apply" />
+          </Button>
+        </div>
+      </SheetFooter>
     </form>
   )
 }

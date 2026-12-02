@@ -10,9 +10,7 @@ import {
   LayoutDashboard,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings,
   Trophy,
-  User,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -22,10 +20,12 @@ import { Avatar } from '@/components/ui/avatar'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { usePlayer } from '@/lib/data'
+import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
 import { useMyGroups } from '../-shared/my-groups'
 import { useRail } from './use-rail'
+import { PlayerAvatar } from '../-shared/player-avatar'
 
 /**
  * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
@@ -44,6 +44,8 @@ type Item = {
   place: Place
   /** Match only the exact path, for the group's home. */
   exact?: boolean
+  /** Screens nested under this item that live at their own path, such as Você's profile. */
+  nested?: readonly string[]
   /** Runs before the link is followed; may cancel it. */
   onClick?: (event: { preventDefault: () => void }) => void
 }
@@ -93,9 +95,14 @@ export function BottomNav({
   const you: Item = {
     id: 'nav-you',
     label: text('nav.you'),
-    glyph: <Avatar initials={mineInitials} size="sm" className={tileClass} />,
+    glyph: player ? (
+      <PlayerAvatar player={player} size="sm" className={tileClass} zoomable={false} />
+    ) : (
+      <Avatar initials="" size="sm" className={tileClass} />
+    ),
     link: { to: '/app/voce' },
     place: 'both',
+    nested: ['/app/perfil'],
   }
   /* With no group the person's block is the whole navigation, so it is all in the bar. */
   const personal: Place = group === undefined ? 'both' : 'rail'
@@ -106,20 +113,6 @@ export function BottomNav({
       label: text('nav.discover'),
       glyph: <Compass aria-hidden="true" className={iconClass} />,
       link: { to: '/app/descobrir' },
-      place: personal,
-    },
-    {
-      id: 'nav-profile',
-      label: text('nav.profile'),
-      glyph: <User aria-hidden="true" className={iconClass} />,
-      link: { to: '/app/perfil' },
-      place: personal,
-    },
-    {
-      id: 'nav-config',
-      label: text('nav.config'),
-      glyph: <Settings aria-hidden="true" className={iconClass} />,
-      link: { to: '/app/configuracoes' },
       place: personal,
     },
   ]
@@ -201,13 +194,14 @@ export function BottomNav({
   }
 
   function renderItem(item: Item) {
+    const inside = item.nested?.some((path) => pathname.startsWith(path)) ?? false
     const link = (
       <Link
         key={item.id}
         {...item.link}
         activeOptions={{ exact: item.exact ?? false, includeSearch: false }}
         activeProps={{ className: 'text-text md:bg-surface-muted' }}
-        inactiveProps={{ className: 'text-text-muted' }}
+        inactiveProps={{ className: inside ? 'text-text md:bg-surface-muted' : 'text-text-muted' }}
         data-testid={item.id}
         className={cn(
           'min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs font-semibold',
@@ -275,6 +269,37 @@ export function BottomNav({
     )
   }
 
+  /*
+   * The brand signs off the rail, under the person's block, and leads back to
+   * where the app opens. With no group there is no label above to take the
+   * free space, so the brand does, and still sits at the foot.
+   */
+  function renderBrand() {
+    const link = (
+      <Link
+        to="/app"
+        data-testid="nav-brand"
+        className={cn(
+          'flex min-h-11 items-center rounded-xl hover:bg-surface-muted',
+          rail.open ? 'px-3' : 'justify-center',
+        )}
+      >
+        <Brand nameHidden={!rail.open} />
+      </Link>
+    )
+    return (
+      <div className={cn('mt-4 hidden md:block', group === undefined && 'md:mt-auto')}>
+        {rail.open ? (
+          link
+        ) : (
+          <Tooltip label={text('app.name')} side="right">
+            {link}
+          </Tooltip>
+        )}
+      </div>
+    )
+  }
+
   return (
     <nav
       aria-label={intl.formatMessage({ id: 'nav.label' })}
@@ -323,6 +348,7 @@ export function BottomNav({
         </>
       )}
       {own.map(renderItem)}
+      {renderBrand()}
       <GroupSwitcherSheet
         viewerId={viewerId}
         currentId={group?.id}

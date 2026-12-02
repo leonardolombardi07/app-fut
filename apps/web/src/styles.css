@@ -93,6 +93,11 @@
 }
 
 /* Mown grass: bands across the way the teams play, which turns with the pitch. */
+/* Takes its parent's corners, for a picture that rounds itself instead of being clipped. */
+@utility rounded-inherit {
+  border-radius: inherit;
+}
+
 @utility pitch-grass {
   background-color: var(--token-pitch);
   background-image: repeating-linear-gradient(
@@ -212,9 +217,13 @@
   scrollbar-color: var(--token-border) transparent;
 }
 
-/* Room for the fixed bottom navigation plus the phone's home indicator. */
+/*
+ * Room for the fixed bottom navigation, then a gap so the last card does not
+ * touch it. The bar is its 1px border, pt-1, a min-h-14 item and pb-safe;
+ * keep these in step with bottom-nav.tsx.
+ */
 @utility pb-nav {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)) + 1.5rem);
 }
 
 /*
@@ -224,7 +233,9 @@
  * its bottom padding.
  */
 @utility max-h-pane {
-  max-height: calc(100svh - 4rem - 1px - 1rem - 5rem - env(safe-area-inset-bottom));
+  max-height: calc(
+    100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom)) - 1.5rem
+  );
   @media (width >= 48rem) {
     max-height: calc(100svh - 4rem - 1px - 1.5rem - 2.5rem);
   }
@@ -232,11 +243,6 @@
 
 @utility pb-safe {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
-}
-
-/* A footer stuck to the bottom of a sheet, over the sheet's own `pb-safe`, so nothing scrolls past under it. */
-@utility -bottom-safe {
-  bottom: calc(-1 * max(1rem, env(safe-area-inset-bottom)));
 }
 
 @layer base {

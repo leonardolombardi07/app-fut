@@ -64,10 +64,24 @@ export function AddGameSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'games.add.title' })}
       description={intl.formatMessage({ id: 'games.add.description' })}
+      footer={
+        <Button
+          fullWidth
+          pending={saving}
+          disabled={same}
+          data-testid="add-game"
+          onClick={() => {
+            void add()
+          }}
+        >
+          <FormattedMessage id="games.add.submit" />
+        </Button>
+      }
     >
       <div className="flex flex-col gap-3">
         {stages.length > 1 ? (
@@ -131,17 +145,6 @@ export function AddGameSheet({
             onValueChange={setCourtId}
           />
         </div>
-        <Button
-          fullWidth
-          pending={saving}
-          disabled={same}
-          data-testid="add-game"
-          onClick={() => {
-            void add()
-          }}
-        >
-          <FormattedMessage id="games.add.submit" />
-        </Button>
       </div>
     </Sheet>
   )

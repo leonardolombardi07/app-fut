@@ -29,10 +29,16 @@ export function GenerateSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'teams.generate' })}
       description={intl.formatMessage({ id: 'teams.generate.description' })}
+      footer={
+        <Button fullWidth data-testid="generate-submit" onClick={onGenerate}>
+          <FormattedMessage id="teams.generate.submit" />
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4">
         <SetupChoices setups={setups} value={kind} onValueChange={onKindChange} />
@@ -53,9 +59,6 @@ export function GenerateSheet({
             <FormattedMessage id={`teams.friendship.${friendship}.hint`} />
           </p>
         </div>
-        <Button fullWidth data-testid="generate-submit" onClick={onGenerate}>
-          <FormattedMessage id="teams.generate.submit" />
-        </Button>
       </div>
     </Sheet>
   )

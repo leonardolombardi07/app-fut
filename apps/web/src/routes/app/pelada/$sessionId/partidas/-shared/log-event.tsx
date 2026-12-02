@@ -83,6 +83,7 @@ export function LogEvent({
   return (
     <>
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={draft?.step === 'pick'}
         onOpenChange={(open) => {
           if (!open) close()

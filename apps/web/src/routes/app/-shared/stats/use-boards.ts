@@ -4,6 +4,7 @@ import {
   lifts,
   pointsRate,
   recordRate,
+  regular,
   type ComboSize,
   type ComboStats,
   type GroupStats,
@@ -142,7 +143,7 @@ export function useBoards(
       return capNote === undefined ? text : `${text}${dot}${capNote}`
     }
     const rows = [...stats.players.values()]
-    const qualified = rows.filter((row) => row.games >= minGames)
+    const qualified = rows.filter((row) => regular(row, minGames) && row.games > 0)
     const boards: Board[] = []
 
     /** A ranking of single players by one number. */
@@ -204,7 +205,7 @@ export function useBoards(
       (row) =>
         row.lift > 0 &&
         row.sample >= minGames &&
-        (stats.players.get(row.playerId)?.games ?? 0) >= minGames,
+        regular(stats.players.get(row.playerId) ?? { days: 0 }, minGames),
     )
     boards.push({
       id: 'charm',

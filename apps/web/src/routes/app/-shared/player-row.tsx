@@ -1,7 +1,7 @@
-import { fullName, displayName, initials, type Player } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { displayName, type Player } from '@repo/domain'
 import { type ReactNode } from 'react'
-import { Avatar } from '@/components/ui/avatar'
+import { PlayerAvatar } from './player-avatar'
+import { PlayerLink } from './player-peek'
 
 type PlayerRowProps = {
   player: Player
@@ -15,22 +15,21 @@ type PlayerRowProps = {
   linked?: boolean
 }
 
-/** One person in a list. The name links to the profile unless `linked` is false. */
+/** One person in a list. The name opens the player beside the screen unless `linked` is false. */
 export function PlayerRow({ player, detail, trailing, leading, linked = true }: PlayerRowProps) {
   const name = displayName(player)
   return (
     <li className="flex min-h-14 items-center gap-3 py-2">
       {leading}
-      <Avatar initials={initials(fullName(player))} />
+      <PlayerAvatar player={player} />
       <div className="min-w-0 flex-1">
         {linked ? (
-          <Link
-            to="/app/jogador/$playerId"
-            params={{ playerId: player.id }}
+          <PlayerLink
+            playerId={player.id}
             className="block truncate font-semibold underline-offset-4 hover:underline"
           >
             {name}
-          </Link>
+          </PlayerLink>
         ) : (
           <p className="truncate font-semibold">{name}</p>
         )}

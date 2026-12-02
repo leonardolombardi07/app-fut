@@ -60,6 +60,86 @@ export function createHttpHandlers(
         },
       })
     }),
+    http.put('*/api/v1/photos/:id', async ({ params, request }) => {
+      return toResponse(
+        await backend.uploadPhoto(
+          {
+            id: String(params.id),
+            playerId: new URL(request.url).searchParams.get('playerId'),
+            contentType: request.headers.get('content-type'),
+            bytes: await request.arrayBuffer(),
+          },
+          request.headers.get(actorHeader),
+        ),
+      )
+    }),
+    http.get('*/api/v1/photos/:id', async ({ params }) => {
+      const photo = await backend.downloadPhoto(String(params.id))
+      if (!photo)
+        return toResponse({
+          status: 404,
+          body: { error: { code: 'notFound', message: 'Photo not found' } },
+        })
+      /* A photo never changes under its id: a new picture is a new photo. */
+      return new HttpResponse(photo.bytes, {
+        headers: {
+          'content-type': photo.contentType,
+          'cache-control': 'private, max-age=31536000, immutable',
+        },
+      })
+    }),
+    http.put('*/api/v1/media/:id', async ({ params, request }) => {
+      return toResponse(
+        await backend.uploadMedia(
+          {
+            id: String(params.id),
+            groupId: new URL(request.url).searchParams.get('groupId'),
+            contentType: request.headers.get('content-type'),
+            bytes: await request.arrayBuffer(),
+          },
+          request.headers.get(actorHeader),
+        ),
+      )
+    }),
+    http.get('*/api/v1/media/:id', async ({ params, request }) => {
+      const file = await backend.downloadMedia(String(params.id))
+      if (!file)
+        return toResponse({
+          status: 404,
+          body: { error: { code: 'notFound', message: 'Media not found' } },
+        })
+      const headers = {
+        'content-type': file.contentType,
+        'accept-ranges': 'bytes',
+        /* A file never changes under its id. */
+        'cache-control': 'private, max-age=31536000, immutable',
+      }
+      /* A video element asks for parts, and cannot seek without them. */
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '')
+      const total = file.bytes.byteLength
+      if (!range) {
+        return new HttpResponse(file.bytes, {
+          headers: { ...headers, 'content-length': String(total) },
+        })
+      }
+      const [, first = '', last = ''] = range
+      const start = first === '' ? Math.max(0, total - Number(last)) : Number(first)
+      const end = first !== '' && last !== '' ? Math.min(total - 1, Number(last)) : total - 1
+      if (start >= total || start > end) {
+        return new HttpResponse(null, {
+          status: 416,
+          headers: { 'content-range': `bytes */${String(total)}` },
+        })
+      }
+      return new HttpResponse(file.bytes.slice(start, end + 1), {
+        status: 206,
+        headers: {
+          ...headers,
+          'content-range': `bytes ${String(start)}-${String(end)}/${String(total)}`,
+          'content-length': String(end - start + 1),
+        },
+      })
+    }),
     http.get('*/api/v1/:resource', ({ params }) => {
       return toResponse(backend.list(String(params.resource)))
     }),

@@ -1,8 +1,8 @@
 import {
-  automaticMinPercent,
+  defaultMinDays,
   gamesRange,
   inGamesRange,
-  mostGames,
+  mostDays,
   type GamesFilter,
   type GamesRange,
   type GroupStats,
@@ -11,10 +11,10 @@ import { SlidersHorizontal } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { NumberField } from '@/components/ui/number-field'
 import { chipClass } from '@/components/ui/chip'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
-import { Stepper } from '@/components/ui/stepper'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { automaticGames, sameGames } from './games-filter'
@@ -22,7 +22,7 @@ import { automaticGames, sameGames } from './games-filter'
 type Preset = { id: string; filter: GamesFilter; label: string }
 
 /**
- * Who the averages and the lists count, by how many games each one played:
+ * Who the averages and the lists count, by how many peladas each one played:
  * the usual ranges in one tap, any other in the sheet. Always says what the
  * choice comes to in this period, so a percentage is never a guess.
  */
@@ -56,8 +56,8 @@ export function GamesControl({
     onChange(capped || filter.max === undefined ? next : { ...next, max: filter.max })
   }
 
-  /* Without a lineup nobody has games, so there is no range to choose. */
-  if (range.matches === 0) {
+  /* Without a day played nobody turned up, so there is no range to choose. */
+  if (range.days === 0) {
     return (
       <p className="text-sm text-text-muted" data-testid="stats-games">
         <FormattedMessage id="stats.games.noLineups" />
@@ -132,10 +132,11 @@ export function GamesControl({
         <Summary stats={stats} range={shownRange} />
       </p>
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={editing}
         onOpenChange={setEditing}
         title={intl.formatMessage({ id: 'stats.games' })}
-        description={intl.formatMessage({ id: 'stats.games.sheet.hint' }, { total: range.matches })}
+        description={intl.formatMessage({ id: 'stats.games.sheet.hint' }, { total: range.days })}
       >
         {/* Mounted when opened, so it starts from the filter on screen. */}
         {editing ? (
@@ -159,19 +160,17 @@ function withoutMax(filter: GamesFilter): GamesFilter {
 }
 
 /**
- * "Pelo menos 11 dos 21 jogos · 12 de 18 jogadores na faixa", led by what
- * the automatic minimum means when it is the one in use, so it is never a
- * black box.
+ * "Pelo menos 11 das 21 peladas · 12 de 18 jogadores na faixa", led by the
+ * default minimum when it is the one in use, so it is never a black box.
  */
 function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
   const intl = useIntl()
-  const format = useFormat()
   const inside = useMemo(() => {
     let count = 0
-    for (const row of stats.players.values()) if (inGamesRange(row.games, range)) count += 1
+    for (const row of stats.players.values()) if (inGamesRange(row.days, range)) count += 1
     return count
   }, [stats.players, range])
-  const total = range.matches
+  const total = range.days
   const text =
     range.max === undefined
       ? intl.formatMessage({ id: 'stats.games.range.atLeast' }, { min: range.min, total })
@@ -185,10 +184,7 @@ function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
     <>
       {range.automatic ? (
         <>
-          {intl.formatMessage(
-            { id: 'stats.games.auto.summary' },
-            { share: format.percent(automaticMinPercent), most: mostGames(stats) },
-          )}
+          {intl.formatMessage({ id: 'stats.games.auto.summary' }, { count: defaultMinDays })}
           {dot}
         </>
       ) : null}
@@ -202,32 +198,32 @@ function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
   )
 }
 
-type MinKind = 'auto' | 'games' | 'share'
-type MaxKind = 'none' | 'games' | 'share'
+type MinKind = 'auto' | 'count' | 'share'
+type MaxKind = 'none' | 'count' | 'share'
 type Draft = {
-  min: { kind: MinKind; games: number; percent: number }
-  max: { kind: MaxKind; games: number; percent: number }
+  min: { kind: MinKind; count: number; percent: number }
+  max: { kind: MaxKind; count: number; percent: number }
 }
 
 const percentStep = 5
 
 function draftOf(filter: GamesFilter, range: GamesRange, most: number): Draft {
-  /** A count as the nearest step of the period's matches. */
-  function share(games: number): number {
-    if (range.matches === 0) return 50
-    const percent = Math.round((games / range.matches) * (100 / percentStep)) * percentStep
+  /** A count as the nearest step of the period's peladas. */
+  function share(count: number): number {
+    if (range.days === 0) return 50
+    const percent = Math.round((count / range.days) * (100 / percentStep)) * percentStep
     return Math.min(100, Math.max(percentStep, percent))
   }
   const { min, max } = filter
   return {
     min: {
       kind: min === undefined ? 'auto' : min.unit,
-      games: min?.unit === 'games' ? min.games : range.min,
+      count: min?.unit === 'count' ? min.count : range.min,
       percent: min?.unit === 'share' ? min.percent : share(range.min),
     },
     max: {
       kind: max === undefined ? 'none' : max.unit,
-      games: max?.unit === 'games' ? max.games : Math.max(1, most),
+      count: max?.unit === 'count' ? max.count : most,
       percent: max?.unit === 'share' ? max.percent : 50,
     },
   }
@@ -235,16 +231,17 @@ function draftOf(filter: GamesFilter, range: GamesRange, most: number): Draft {
 
 function filterOf(draft: Draft): GamesFilter {
   const filter: GamesFilter = {}
-  if (draft.min.kind === 'games') filter.min = { unit: 'games', games: draft.min.games }
+  if (draft.min.kind === 'count') filter.min = { unit: 'count', count: draft.min.count }
   if (draft.min.kind === 'share') filter.min = { unit: 'share', percent: draft.min.percent }
-  if (draft.max.kind === 'games') filter.max = { unit: 'games', games: draft.max.games }
+  if (draft.max.kind === 'count') filter.max = { unit: 'count', count: draft.max.count }
   if (draft.max.kind === 'share') filter.max = { unit: 'share', percent: draft.max.percent }
   return filter
 }
 
 /**
- * Each end on its own: how it is counted, then how much, with what that comes
- * to in games. Applied with a button, since the two ends are read together.
+ * Each end on its own: how it is counted, then how much, typed or stepped,
+ * with what that comes to in peladas. Applied with a button, since the two
+ * ends are read together.
  */
 function Editor({
   stats,
@@ -258,8 +255,8 @@ function Editor({
   onApply: (filter: GamesFilter) => void
 }) {
   const intl = useIntl()
-  const format = useFormat()
-  const most = Math.max(1, mostGames(stats))
+  const formId = useId()
+  const most = Math.max(1, mostDays(stats))
   const [draft, setDraft] = useState<Draft>(() =>
     draftOf(current, gamesRange(current, stats), most),
   )
@@ -276,7 +273,8 @@ function Editor({
 
   return (
     <form
-      className="flex flex-col gap-5 pb-4"
+      id={formId}
+      className="flex flex-col gap-5"
       data-testid="stats-games-sheet"
       onSubmit={(event) => {
         event.preventDefault()
@@ -295,45 +293,44 @@ function Editor({
           }}
           options={[
             { value: 'auto', label: intl.formatMessage({ id: 'stats.games.unit.auto' }) },
-            { value: 'games', label: intl.formatMessage({ id: 'stats.games.unit.games' }) },
+            { value: 'count', label: intl.formatMessage({ id: 'stats.games.unit.count' }) },
             { value: 'share', label: intl.formatMessage({ id: 'stats.games.unit.share' }) },
           ]}
         />
-        {draft.min.kind === 'games' ? (
-          <Stepper
-            label={intl.formatMessage({ id: 'stats.games.min.games' })}
+        {draft.min.kind === 'count' ? (
+          <NumberField
+            label={intl.formatMessage({ id: 'stats.games.min.count' })}
             decreaseLabel={intl.formatMessage({ id: 'stats.games.min.less' })}
             increaseLabel={intl.formatMessage({ id: 'stats.games.min.more' })}
-            value={Math.min(draft.min.games, most)}
+            value={Math.min(draft.min.count, most)}
             min={1}
             max={most}
-            onValueChange={(games) => {
-              setMin({ games })
+            start={defaultMinDays}
+            onValueChange={(count) => {
+              if (count !== null) setMin({ count })
             }}
-            testId="stats-games-min"
+            data-testid="stats-games-min"
           />
         ) : null}
         {draft.min.kind === 'share' ? (
-          <Stepper
+          <NumberField
             label={intl.formatMessage({ id: 'stats.games.min.share' })}
             decreaseLabel={intl.formatMessage({ id: 'stats.games.min.less' })}
             increaseLabel={intl.formatMessage({ id: 'stats.games.min.more' })}
             value={draft.min.percent}
-            min={percentStep}
+            min={1}
             max={100}
+            start={50}
             step={percentStep}
             onValueChange={(percent) => {
-              setMin({ percent })
+              if (percent !== null) setMin({ percent })
             }}
-            testId="stats-games-min"
+            data-testid="stats-games-min"
           />
         ) : null}
         <p className="text-sm text-text-muted">
           {draft.min.kind === 'auto'
-            ? intl.formatMessage(
-                { id: 'stats.games.auto.hint' },
-                { share: format.percent(automaticMinPercent), count: range.min },
-              )
+            ? intl.formatMessage({ id: 'stats.games.auto.hint' }, { count: range.min })
             : draft.min.kind === 'share'
               ? intl.formatMessage({ id: 'stats.games.equals' }, { count: range.min })
               : null}
@@ -353,37 +350,39 @@ function Editor({
             }}
             options={[
               { value: 'none', label: intl.formatMessage({ id: 'stats.games.unit.none' }) },
-              { value: 'games', label: intl.formatMessage({ id: 'stats.games.unit.games' }) },
+              { value: 'count', label: intl.formatMessage({ id: 'stats.games.unit.count' }) },
               { value: 'share', label: intl.formatMessage({ id: 'stats.games.unit.share' }) },
             ]}
           />
-          {draft.max.kind === 'games' ? (
-            <Stepper
-              label={intl.formatMessage({ id: 'stats.games.max.games' })}
+          {draft.max.kind === 'count' ? (
+            <NumberField
+              label={intl.formatMessage({ id: 'stats.games.max.count' })}
               decreaseLabel={intl.formatMessage({ id: 'stats.games.max.less' })}
               increaseLabel={intl.formatMessage({ id: 'stats.games.max.more' })}
-              value={draft.max.games}
+              value={draft.max.count}
               min={1}
-              max={Math.max(most, draft.max.games)}
-              onValueChange={(games) => {
-                setMax({ games })
+              max={Math.max(most, draft.max.count)}
+              start={most}
+              onValueChange={(count) => {
+                if (count !== null) setMax({ count })
               }}
-              testId="stats-games-max"
+              data-testid="stats-games-max"
             />
           ) : null}
           {draft.max.kind === 'share' ? (
-            <Stepper
+            <NumberField
               label={intl.formatMessage({ id: 'stats.games.max.share' })}
               decreaseLabel={intl.formatMessage({ id: 'stats.games.max.less' })}
               increaseLabel={intl.formatMessage({ id: 'stats.games.max.more' })}
               value={draft.max.percent}
-              min={percentStep}
+              min={1}
               max={100}
+              start={50}
               step={percentStep}
               onValueChange={(percent) => {
-                setMax({ percent })
+                if (percent !== null) setMax({ percent })
               }}
-              testId="stats-games-max"
+              data-testid="stats-games-max"
             />
           ) : null}
           <p className="text-sm text-text-muted">
@@ -410,28 +409,30 @@ function Editor({
         )}
       </div>
 
-      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => {
-            onApply(automaticGames)
-          }}
-          data-testid="stats-games-reset"
-        >
-          <FormattedMessage id="stats.games.reset" />
-        </Button>
-        <Button type="submit" disabled={backwards} data-testid="stats-games-apply">
-          <FormattedMessage id="stats.games.apply" />
-        </Button>
-      </div>
+      <SheetFooter>
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              onApply(automaticGames)
+            }}
+            data-testid="stats-games-reset"
+          >
+            <FormattedMessage id="stats.games.reset" />
+          </Button>
+          <Button type="submit" form={formId} disabled={backwards} data-testid="stats-games-apply">
+            <FormattedMessage id="stats.games.apply" />
+          </Button>
+        </div>
+      </SheetFooter>
     </form>
   )
 }
 
 function Preview({ stats, range }: { stats: GroupStats; range: GamesRange }) {
   const nobody = useMemo(
-    () => ![...stats.players.values()].some((row) => inGamesRange(row.games, range)),
+    () => ![...stats.players.values()].some((row) => inGamesRange(row.days, range)),
     [stats.players, range],
   )
   return (

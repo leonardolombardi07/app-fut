@@ -22,6 +22,7 @@ import { factLenses, outsiderLenses, useLens, type Lens } from '../../../../../-
 import { LensMenu } from '../../../../../-shared/lens/lens-menu'
 import { Pitch } from '../../../../../-shared/pitch'
 import { PlayerMarker } from '../../../../../-shared/player-marker'
+import { PlayerLink } from '../../../../../-shared/player-peek'
 import { type SessionDay } from '../../../-shared/use-session-day'
 
 type Moment = 'start' | 'end'
@@ -146,14 +147,21 @@ export function Lineups({
     const person = squad.byId.get(playerId)
     if (!person) return null
     return (
-      <PlayerMarker
-        person={person}
-        kit={team.kit}
-        colours={team.colours}
-        lens={lens}
-        value={read(playerId)}
-        performance={performances.get(playerId)}
-      />
+      /* The whole marker opens the player beside the match. */
+      <PlayerLink
+        playerId={playerId}
+        testId={`lineup-player-${playerId}`}
+        className="flex w-full justify-center rounded-lg py-1 focus-visible:outline-2 focus-visible:outline-action"
+      >
+        <PlayerMarker
+          person={person}
+          kit={team.kit}
+          colours={team.colours}
+          lens={lens}
+          value={read(playerId)}
+          performance={performances.get(playerId)}
+        />
+      </PlayerLink>
     )
   }
 

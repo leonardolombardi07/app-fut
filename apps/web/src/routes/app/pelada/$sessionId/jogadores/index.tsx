@@ -10,8 +10,10 @@ import { Section } from '../../../-shared/screen'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/jogadores/')({
+  head: () => pageHead({ title: 'meta.session.players.title' }),
   component: PlayersScreen,
 })
 

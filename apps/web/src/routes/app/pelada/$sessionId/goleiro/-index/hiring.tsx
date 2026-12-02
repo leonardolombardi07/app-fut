@@ -4,7 +4,6 @@ import {
   calendarDay,
   displayName,
   fitsRole,
-  initials,
   parseCentavos,
   spotsLeft,
   type Centavos,
@@ -15,7 +14,6 @@ import {
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -49,6 +47,7 @@ import {
 import { ContactLinks } from '../../../../-shared/hiring/contact-links'
 import { PriceLine } from '../../../../-shared/hiring/offer-facts'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
+import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 /* What an offer can ask of people outside the group, from lightest to strictest. */
 const policies = {
@@ -326,7 +325,7 @@ function Booked({ session, calls }: { session: Session; calls: readonly KeeperCa
           return (
             <div key={`${call.id}:${player.id}`} className="flex flex-col gap-3 py-3">
               <div className="flex items-center gap-3">
-                <Avatar initials={initials(displayName(player))} />
+                <PlayerAvatar player={player} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">{displayName(player)}</p>
                   <p className="text-sm text-text-muted">
@@ -518,7 +517,7 @@ function FreeKeepers({ session, call }: { session: Session; call: KeeperCall | u
           if (!player) return null
           return (
             <div key={post.id} className="flex flex-wrap items-center gap-3 py-3">
-              <Avatar initials={initials(displayName(player))} />
+              <PlayerAvatar player={player} />
               <div className="min-w-0 flex-1">
                 <p className="truncate font-semibold">{displayName(player)}</p>
                 <p className="text-sm text-text-muted">

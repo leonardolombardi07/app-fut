@@ -61,10 +61,33 @@ export function ColumnsSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'attribute.table.columns' })}
       size="wide"
+      footer={
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <Button
+            variant="secondary"
+            data-testid="columns-reset"
+            onClick={() => {
+              onChange({ ...defaultLayout, wrap: layout.wrap })
+              onOpenChange(false)
+            }}
+          >
+            <FormattedMessage id="attribute.table.columns.reset" />
+          </Button>
+          <Button
+            data-testid="columns-done"
+            onClick={() => {
+              onOpenChange(false)
+            }}
+          >
+            <FormattedMessage id="common.close" />
+          </Button>
+        </div>
+      }
     >
       <div className="flex flex-col gap-6" data-testid="attribute-columns">
         <Section title={<FormattedMessage id="attribute.table.columns.shown" />}>
@@ -125,27 +148,6 @@ export function ColumnsSheet({
             />
           </div>
         </Section>
-
-        <div className="grid grid-cols-1 gap-2 border-t border-border pt-4 md:grid-cols-2">
-          <Button
-            variant="secondary"
-            data-testid="columns-reset"
-            onClick={() => {
-              onChange({ ...defaultLayout, wrap: layout.wrap })
-              onOpenChange(false)
-            }}
-          >
-            <FormattedMessage id="attribute.table.columns.reset" />
-          </Button>
-          <Button
-            data-testid="columns-done"
-            onClick={() => {
-              onOpenChange(false)
-            }}
-          >
-            <FormattedMessage id="common.close" />
-          </Button>
-        </div>
       </div>
     </Sheet>
   )

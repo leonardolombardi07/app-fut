@@ -6,8 +6,10 @@ import { usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/artilharia/')({
+  head: () => pageHead({ title: 'meta.competition.scorers.title' }),
   component: ScorersScreen,
 })
 

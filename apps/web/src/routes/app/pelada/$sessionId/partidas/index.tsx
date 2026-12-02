@@ -24,8 +24,10 @@ import { useRecording } from '../-shared/recording/use-recording'
 import { useTeamPages } from '../-shared/team-link'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/')({
+  head: () => pageHead({ title: 'meta.session.matches.title' }),
   component: MatchesScreen,
 })
 

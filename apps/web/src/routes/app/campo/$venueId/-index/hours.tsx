@@ -120,6 +120,7 @@ function HoursSheet({ venue, onClose }: { venue: Venue; onClose: () => void }) {
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(next) => {
         if (!next) onClose()

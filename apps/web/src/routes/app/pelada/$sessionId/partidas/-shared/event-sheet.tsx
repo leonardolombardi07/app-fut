@@ -20,7 +20,7 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { Plus, X } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type ReactNode, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -30,7 +30,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -44,8 +44,30 @@ import {
   type EditableEvent,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { LookIcon, lookLabel } from './event-look'
+
+/**
+ * Someone of the pelada, with their photo when they have one. Zoomable unless
+ * it sits inside a control, such as a combobox option.
+ */
+function SquadAvatar({
+  squad,
+  id,
+  zoomable = true,
+}: {
+  squad: Squad
+  id: PlayerId
+  zoomable?: boolean
+}) {
+  const person = squad.byId.get(id)
+  return person === undefined ? (
+    <Avatar initials={initials(nameOf(squad, id))} size="sm" />
+  ) : (
+    <PlayerAvatar player={person.player} size="sm" zoomable={zoomable} />
+  )
+}
 
 /** Where a new line starts: its kind, and what the button that opened it already said. */
 export type FormStart =
@@ -108,6 +130,7 @@ export function EventSheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={draft !== undefined}
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -238,6 +261,7 @@ function Form({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const [initial] = useState(() => initialState(draft, match))
   const [kind, setKind] = useState<Kind>(initial.kind)
   const [side, setSide] = useState<SideChoice>(initial.side)
@@ -263,7 +287,7 @@ function Form({
       value: id,
       label: nameOf(squad, id),
       group,
-      media: <Avatar initials={initials(nameOf(squad, id))} size="sm" />,
+      media: <SquadAvatar squad={squad} id={id} zoomable={false} />,
     }
   }
   /*
@@ -453,6 +477,7 @@ function Form({
 
   return (
     <form
+      id={formId}
       className="flex flex-col gap-4"
       data-testid="event-form"
       onSubmit={(event) => {
@@ -596,9 +621,11 @@ function Form({
         </Button>
       )}
 
-      <Button type="submit" fullWidth data-testid="event-save">
-        <FormattedMessage id="event.save" />
-      </Button>
+      <SheetFooter>
+        <Button type="submit" form={formId} fullWidth data-testid="event-save">
+          <FormattedMessage id="event.save" />
+        </Button>
+      </SheetFooter>
     </form>
   )
 }
@@ -743,7 +770,7 @@ function Others({
               key={id}
               className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border pl-1"
             >
-              <Avatar initials={initials(nameOf(squad, id))} size="sm" />
+              <SquadAvatar squad={squad} id={id} />
               <span className="text-sm font-semibold">{nameOf(squad, id)}</span>
               <IconButton
                 label={intl.formatMessage(

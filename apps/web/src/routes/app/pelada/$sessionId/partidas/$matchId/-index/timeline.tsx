@@ -1,5 +1,7 @@
 import {
   creditedGoals,
+  type LineMedia,
+  type MatchEventId,
   sideStart,
   timelineOf,
   type GoalEvent,
@@ -8,6 +10,7 @@ import {
 } from '@repo/domain'
 import {
   ArrowLeftRight,
+  Clapperboard,
   Ellipsis,
   Pencil,
   RectangleVertical,
@@ -27,6 +30,7 @@ import { type SessionDay } from '../../../-shared/use-session-day'
 import { describe, LookIcon, lookOf } from '../../-shared/event-look'
 import { startOf } from '../../-shared/event-sheet'
 import { LogEvent, type LogDraft } from '../../-shared/log-event'
+import { useMediaViewer } from '../../../../../-shared/media/viewer-search'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
@@ -34,13 +38,17 @@ export function Timeline({
   events,
   day,
   editable,
+  mediaByLine,
 }: {
   match: Match
   events: readonly MatchEvent[]
   day: SessionDay
   editable: boolean
+  /** Photos and videos that show each line, by the line's id. */
+  mediaByLine: ReadonlyMap<MatchEventId, readonly LineMedia[]>
 }) {
   const intl = useIntl()
+  const viewer = useMediaViewer()
   const { squad, session } = day
   const [draft, setDraft] = useState<LogDraft>()
 
@@ -160,6 +168,15 @@ export function Timeline({
                       data-testid="event-description-text"
                     />
                   ) : null}
+                  <LineMediaButton
+                    media={mediaByLine.get(event.id)}
+                    onOpen={(line) => {
+                      viewer.show(
+                        line.media.id,
+                        line.atMs === undefined ? undefined : line.atMs / 1000,
+                      )
+                    }}
+                  />
                 </div>
                 {editable && isEditable(event) ? (
                   <IconButton
@@ -232,5 +249,30 @@ function Quick({
       {icon}
       {children}
     </Button>
+  )
+}
+
+/** The way from a line to the footage that shows it, at the moment it happens when known. */
+function LineMediaButton({
+  media,
+  onOpen,
+}: {
+  media: readonly LineMedia[] | undefined
+  onOpen: (line: LineMedia) => void
+}) {
+  const first = media?.[0]
+  if (media === undefined || first === undefined) return null
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen(first)
+      }}
+      className="mt-1 inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full border border-border px-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+      data-testid="line-media"
+    >
+      <Clapperboard aria-hidden="true" className="size-4" />
+      <FormattedMessage id="media.line.open" values={{ count: media.length }} />
+    </button>
   )
 }

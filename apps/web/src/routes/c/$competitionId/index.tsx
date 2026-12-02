@@ -23,6 +23,7 @@ import { useZonesFor } from '@/lib/competition/zones'
 import { DataGate, useCompetition, usePlayers, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
+import { pageHead } from '@/lib/head'
 
 /*
  * Public championship page: tables, brackets, games and scorers, shareable
@@ -32,6 +33,12 @@ import { absoluteUrl, shareOrCopy } from '@/lib/share'
 export const Route = createFileRoute('/c/$competitionId/')({
   ssr: false,
   params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },
+  head: ({ params }) =>
+    pageHead({
+      title: 'meta.public.competition.title',
+      description: 'meta.public.competition.description',
+      path: `/c/${params.competitionId}`,
+    }),
   component: GatedCompetition,
 })
 

@@ -85,68 +85,75 @@ export function PosterShare({
         {intl.formatMessage({ id: failed ? 'stats.poster.failed' : 'stats.highlight.share' })}
       </button>
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={preview !== undefined}
         onOpenChange={(next) => {
           if (!next) setPreview(undefined)
         }}
         title={intl.formatMessage({ id: 'stats.poster.title' })}
         description={intl.formatMessage({ id: 'stats.poster.hint' })}
+        {...(preview === undefined
+          ? {}
+          : {
+              footer: (
+                <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
+                  {preview.canShare ? (
+                    <Button
+                      data-testid="poster-share"
+                      onClick={() => {
+                        /* Closing the share sheet rejects too; there is nothing to report. */
+                        void navigator
+                          .share({ files: [preview.file], text, url })
+                          .catch(() => undefined)
+                      }}
+                    >
+                      <Share2 aria-hidden="true" className="size-4" />
+                      <FormattedMessage id="stats.highlight.share" />
+                    </Button>
+                  ) : null}
+                  <a
+                    href={preview.url}
+                    download={preview.file.name}
+                    data-testid="poster-download"
+                    className={buttonClass({ variant: preview.canShare ? 'secondary' : 'primary' })}
+                  >
+                    <Download aria-hidden="true" className="size-4" />
+                    <FormattedMessage id="stats.poster.download" />
+                  </a>
+                  {preview.canCopy ? (
+                    <Button
+                      variant="secondary"
+                      data-testid="poster-copy"
+                      onClick={() => {
+                        void navigator.clipboard
+                          .write([new ClipboardItem({ [preview.file.type]: preview.file })])
+                          .then(
+                            () => {
+                              setCopied(true)
+                            },
+                            () => undefined,
+                          )
+                      }}
+                    >
+                      {copied ? (
+                        <Check aria-hidden="true" className="size-4" />
+                      ) : (
+                        <Copy aria-hidden="true" className="size-4" />
+                      )}
+                      <FormattedMessage id={copied ? 'stats.poster.copied' : 'stats.poster.copy'} />
+                    </Button>
+                  ) : null}
+                </div>
+              ),
+            })}
       >
         {preview === undefined ? null : (
-          <div className="flex flex-col items-center gap-4 pb-4" data-testid="poster-preview">
+          <div className="flex flex-col items-center gap-4" data-testid="poster-preview">
             <img
               src={preview.url}
               alt={intl.formatMessage({ id: 'stats.poster.alt' }, { text })}
               className="max-h-128 w-auto rounded-xl border border-border"
             />
-            <div className="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">
-              {preview.canShare ? (
-                <Button
-                  data-testid="poster-share"
-                  onClick={() => {
-                    /* Closing the share sheet rejects too; there is nothing to report. */
-                    void navigator
-                      .share({ files: [preview.file], text, url })
-                      .catch(() => undefined)
-                  }}
-                >
-                  <Share2 aria-hidden="true" className="size-4" />
-                  <FormattedMessage id="stats.highlight.share" />
-                </Button>
-              ) : null}
-              <a
-                href={preview.url}
-                download={preview.file.name}
-                data-testid="poster-download"
-                className={buttonClass({ variant: preview.canShare ? 'secondary' : 'primary' })}
-              >
-                <Download aria-hidden="true" className="size-4" />
-                <FormattedMessage id="stats.poster.download" />
-              </a>
-              {preview.canCopy ? (
-                <Button
-                  variant="secondary"
-                  data-testid="poster-copy"
-                  onClick={() => {
-                    void navigator.clipboard
-                      .write([new ClipboardItem({ [preview.file.type]: preview.file })])
-                      .then(
-                        () => {
-                          setCopied(true)
-                        },
-                        () => undefined,
-                      )
-                  }}
-                >
-                  {copied ? (
-                    <Check aria-hidden="true" className="size-4" />
-                  ) : (
-                    <Copy aria-hidden="true" className="size-4" />
-                  )}
-                  <FormattedMessage id={copied ? 'stats.poster.copied' : 'stats.poster.copy'} />
-                </Button>
-              ) : null}
-            </div>
           </div>
         )}
       </Sheet>

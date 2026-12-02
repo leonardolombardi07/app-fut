@@ -1,0 +1,77 @@
+/*
+ * What a page says about itself outside the page: the browser tab, search
+ * results and the preview a chat app draws for a shared link. Plain text, no
+ * ICU arguments in what the head shows: it is written before any data has loaded.
+ */
+export const meta = {
+  'meta.tagline': 'Sua pelada, organizada',
+  'meta.description':
+    'Lista de presença, times equilibrados, placar ao vivo, caixa e estatísticas da sua pelada em um só link. Ninguém do grupo precisa baixar nada.',
+
+  'meta.app.title': 'Início',
+  'meta.you.title': 'Você',
+  'meta.profile.title': 'Meu perfil',
+  'meta.discover.title': 'Descobrir',
+  'meta.discover.description': 'Grupos, campeonatos, goleiros e quadras perto de você.',
+  'meta.keeper.title': 'Agenda do goleiro',
+  'meta.player.title': 'Jogador',
+  'meta.venue.title': 'Local',
+  'meta.league.title': 'Liga',
+
+  'meta.group.description':
+    'O grupo da pelada: peladas, campeonatos, caixa, jogadores e estatísticas.',
+  'meta.group.create.title': 'Novo grupo',
+  'meta.group.overview.title': 'Resumo do grupo',
+  'meta.group.sessions.title': 'Peladas',
+  'meta.group.competitions.title': 'Campeonatos',
+  'meta.group.ledger.title': 'Caixa do grupo',
+  'meta.group.roster.title': 'Jogadores',
+  'meta.group.stats.title': 'Estatísticas',
+  'meta.group.ranking.title': 'Ranking',
+  'meta.group.compare.title': 'Comparar jogadores',
+  'meta.group.about.title': 'Sobre o grupo',
+
+  'meta.session.description':
+    'Um dia de pelada: quem vai, os times, as partidas, o placar e o caixa do dia.',
+  'meta.session.overview.title': 'Pelada',
+  'meta.session.board.title': 'Dia da pelada',
+  'meta.session.scoreboard.title': 'Placar',
+  'meta.session.players.title': 'Confirmados',
+  'meta.session.teams.title': 'Times',
+  'meta.session.team.title': 'Time',
+  'meta.session.matches.title': 'Partidas',
+  'meta.session.match.title': 'Partida',
+  'meta.session.stats.title': 'Estatísticas da pelada',
+  'meta.session.ledger.title': 'Caixa da pelada',
+  'meta.session.keeper.title': 'Goleiro da pelada',
+  'meta.session.media.title': 'Fotos e vídeos',
+  'meta.session.recap.title': 'Resenha',
+
+  'meta.competition.description':
+    'Campeonato: tabela, chave, jogos, artilharia e disciplina, atualizados a cada gol.',
+  'meta.competition.create.title': 'Novo campeonato',
+  'meta.competition.overview.title': 'Campeonato',
+  'meta.competition.table.title': 'Tabela',
+  'meta.competition.bracket.title': 'Chave',
+  'meta.competition.games.title': 'Jogos',
+  'meta.competition.schedule.title': 'Agenda',
+  'meta.competition.teams.title': 'Times',
+  'meta.competition.scorers.title': 'Artilharia',
+  'meta.competition.stats.title': 'Estatísticas do campeonato',
+  'meta.competition.format.title': 'Formato',
+  'meta.competition.discipline.title': 'Disciplina',
+  'meta.competition.rules.title': 'Regras',
+  'meta.competition.history.title': 'Histórico',
+  'meta.competition.ledger.title': 'Caixa do campeonato',
+  'meta.competition.media.title': 'Fotos e vídeos',
+
+  'meta.public.competition.title': 'Campeonato',
+  'meta.public.competition.description':
+    'Tabela, jogos e artilharia do campeonato, ao vivo. Abra o link e acompanhe.',
+  'meta.invite.title': 'Convite para a pelada',
+  'meta.invite.description':
+    'Você foi chamado para a pelada. Confirme presença em um toque, sem baixar nada.',
+
+  'meta.dev.title': 'Índice de telas',
+  'meta.catalog.title': 'Catálogo de componentes',
+} as const

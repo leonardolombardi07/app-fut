@@ -8,8 +8,10 @@ import { TeamEditor } from '../-shared/team-editor/team-editor'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
 import { TeamLists } from './-index/team-lists'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/times/')({
+  head: () => pageHead({ title: 'meta.session.teams.title' }),
   component: TeamsScreen,
 })
 

@@ -76,11 +76,49 @@ export function AutoScheduleSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       size="wide"
       title={intl.formatMessage({ id: 'schedule.auto.title' })}
       description={intl.formatMessage({ id: 'schedule.auto.description' })}
+      footer={
+        <Button
+          fullWidth
+          pending={saving}
+          disabled={placements.length === 0}
+          data-testid="auto-apply"
+          onClick={() => {
+            setSaving(true)
+            void planGames({
+              competitionId: competition.id,
+              plans: placements.flatMap((placement) => {
+                const match = games.find((row) => row.id === placement.matchId)
+                return match
+                  ? [
+                      {
+                        matchId: match.id,
+                        after: {
+                          ...planOf(match),
+                          scheduledAt: placement.scheduledAt,
+                          courtId: placement.courtId,
+                          postponed: null,
+                        },
+                      },
+                    ]
+                  : []
+              }),
+              label: { id: 'change.games.scheduled', values: { count: placements.length } },
+              announce: true,
+            }).then((ok) => {
+              setSaving(false)
+              if (ok) onOpenChange(false)
+            })
+          }}
+        >
+          <FormattedMessage id="schedule.auto.apply" values={{ count: placements.length }} />
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
@@ -192,42 +230,6 @@ export function AutoScheduleSheet({
             </p>
           ) : null}
         </section>
-
-        <Button
-          fullWidth
-          pending={saving}
-          disabled={placements.length === 0}
-          data-testid="auto-apply"
-          onClick={() => {
-            setSaving(true)
-            void planGames({
-              competitionId: competition.id,
-              plans: placements.flatMap((placement) => {
-                const match = games.find((row) => row.id === placement.matchId)
-                return match
-                  ? [
-                      {
-                        matchId: match.id,
-                        after: {
-                          ...planOf(match),
-                          scheduledAt: placement.scheduledAt,
-                          courtId: placement.courtId,
-                          postponed: null,
-                        },
-                      },
-                    ]
-                  : []
-              }),
-              label: { id: 'change.games.scheduled', values: { count: placements.length } },
-              announce: true,
-            }).then((ok) => {
-              setSaving(false)
-              if (ok) onOpenChange(false)
-            })
-          }}
-        >
-          <FormattedMessage id="schedule.auto.apply" values={{ count: placements.length }} />
-        </Button>
       </div>
     </Sheet>
   )

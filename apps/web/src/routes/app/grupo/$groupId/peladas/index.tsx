@@ -42,8 +42,10 @@ import {
 import { SessionCard } from './-index/session-card'
 import { Toolbar } from './-index/toolbar'
 import { useSessionFacts, type SessionFacts } from './-index/use-session-facts'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/peladas/')({
+  head: () => pageHead({ title: 'meta.group.sessions.title' }),
   validateSearch: SessionsSearch,
   component: SessionsScreen,
 })

@@ -5,6 +5,7 @@ import {
   fullName,
   groupValue,
   groupsFor,
+  initials,
   lineOf,
   overallOf,
   type Attributes,
@@ -12,9 +13,10 @@ import {
   type Membership,
   type Player,
   type PlayerId,
+  type AnyPlaystyle,
 } from '@repo/domain'
 import { ChevronDown, Copy } from 'lucide-react'
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -32,7 +34,10 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { normalize } from '@/lib/search'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
+import { PhotoField, type PhotoValue } from './photo/photo-field'
+import { PlayerAvatar } from './player-avatar'
 import { AttributeFields } from './skill/attribute-editor'
+import { PlaystyleEditor } from './skill/playstyle-editor'
 import { ScoreBar } from './skill/score-bar'
 
 type Props = {
@@ -54,6 +59,9 @@ export function AddPersonSheet(props: Props) {
   const key = useOpenKey(props.open)
   return <AddPersonDrawer key={key} {...props} />
 }
+
+/** The photo framed for the new person, kept on the device until they are added. */
+type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 
 /** Someone in the group whose attributes can be copied. */
 type Source = { membership: Membership; player: Player }
@@ -110,7 +118,16 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState<Position>(defaultPosition(false))
   const [known, setKnown] = useState<Known>({})
+  const [photo, setPhoto] = useState<PickedPhoto>()
+  /* Each preview address lives as long as its photo is the one shown. */
+  useEffect(
+    () => () => {
+      if (photo) URL.revokeObjectURL(photo.src)
+    },
+    [photo],
+  )
   const [attributes, setAttributes] = useState<Attributes>({})
+  const [playstyles, setPlaystyles] = useState<AnyPlaystyle[]>([])
   const [sourceId, setSourceId] = useState<Membership['id']>()
   const [copiedFrom, setCopiedFrom] = useState<string>()
   const [showError, setShowError] = useState(false)
@@ -171,10 +188,14 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
       ...(last === '' ? {} : { lastName: last }),
       ...(called === '' ? {} : { nickname: called }),
       position,
-      ...(rates ? { attributes } : {}),
+      ...(rates ? { attributes, playstyles } : {}),
     }
     setSaving(then)
-    const playerId = await addPlayer({ groupId, person })
+    const playerId = await addPlayer({
+      groupId,
+      person,
+      ...(photo === undefined ? {} : { photo: photo.blob }),
+    })
     setSaving(undefined)
     if (playerId === undefined) return
     if (then === 'close') {
@@ -188,7 +209,9 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
     setLastName('')
     setNickname('')
     setKnown({})
+    setPhoto(undefined)
     setAttributes({})
+    setPlaystyles([])
     setSourceId(undefined)
     setCopiedFrom(undefined)
     setShowError(false)
@@ -240,6 +263,19 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
               <FormattedMessage id="create.player.added" values={{ name: added }} />
             </p>
           )}
+          <PhotoField
+            initials={initials(
+              fullName({ firstName: first, ...(last === '' ? {} : { lastName: last }) }),
+            )}
+            value={photo}
+            testId="person-photo"
+            onChange={({ blob, picture, crop }) => {
+              setPhoto({ blob, src: URL.createObjectURL(blob), source: { picture, crop } })
+            }}
+            onRemove={() => {
+              setPhoto(undefined)
+            }}
+          />
           {/* Only who and where: Enter there adds the person, never in a search or a score. */}
           <form
             id={formId}
@@ -338,6 +374,20 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
               />
             </div>
           </details>
+          {rates ? (
+            <section className="flex flex-col gap-1 border-t border-border pt-5">
+              <h3 className="font-semibold">
+                <FormattedMessage id="create.player.playstyles" />
+              </h3>
+              <PlaystyleEditor
+                position={position}
+                value={playstyles}
+                onChange={setPlaystyles}
+                hintId="create.player.playstyles.hint"
+                testId="person-playstyles"
+              />
+            </section>
+          ) : null}
         </div>
 
         {rates ? (
@@ -368,6 +418,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
                 options={rated.map(({ source: row, overall }) => ({
                   value: row.membership.id,
                   label: displayName(row.player),
+                  media: <PlayerAvatar player={row.player} size="sm" zoomable={false} />,
                   detail: [
                     intl.formatMessage({ id: `position.short.${row.player.position}` }),
                     format.score(overall),

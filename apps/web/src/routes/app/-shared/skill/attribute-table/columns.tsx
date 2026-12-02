@@ -4,9 +4,7 @@ import {
   attributesIn,
   detailValue,
   displayName,
-  fullName,
   groupValue,
-  initials,
   overallOf,
   otherPositionsOf,
   type AttributeName,
@@ -43,10 +41,9 @@ import {
   type Row,
 } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
-import { Eye, Pencil, SlidersHorizontal, Trophy, UserPen } from 'lucide-react'
+import { Eye, Pencil, SlidersHorizontal, Sparkles, Trophy, UserPen } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { Avatar } from '@/components/ui/avatar'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -58,6 +55,8 @@ import { ColumnHeader } from './column-header'
 import { PositionChip } from './position-chip'
 import { ScoreInput } from './score-input'
 import { type HideableColumnId, type ScoreColumnId, type Standing } from './filters'
+import { PlayerAvatar } from '../../player-avatar'
+import { peekOnClick, usePeek } from '../../player-peek'
 
 export type AttributeRow = { player: Player; membership: Membership | undefined }
 
@@ -95,6 +94,8 @@ export type TableMeta = {
   sortCount: number
   /** Opens the scores in a sheet: to edit them, or to read them. */
   editAttributes: (playerId: Player['id']) => void
+  /** Opens what the player is marked as known for, to change it. */
+  editPlaystyles: (playerId: Player['id']) => void
   /** Opens what an organizer edits about the player: position, role, payment, details. */
   editPlayer: (playerId: Player['id']) => void
   /** When the screen shows a player beside the table instead of going to the profile. */
@@ -218,6 +219,7 @@ function Rank({ rank, podium }: { rank: number | undefined; podium: boolean }) {
  * an organizer also manages the member; the icon opens the scores in a sheet.
  */
 function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
+  const peek = usePeek()
   const intl = useIntl()
   const { player, membership } = row.original
   const meta = table.options.meta
@@ -227,7 +229,7 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
   return (
     <span className="flex w-full min-w-0 items-center gap-1">
       <Rank rank={rank} podium={meta?.podium ?? false} />
-      <Avatar initials={initials(fullName(player))} size="sm" className="ml-1" />
+      <PlayerAvatar player={player} size="sm" className="ml-1" />
       <Link
         to="/app/jogador/$playerId"
         params={{ playerId: player.id }}
@@ -236,8 +238,11 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
         onClick={(event) => {
           /* A plain click shows the player beside the table; a modified one still opens the page. */
           const open = meta?.openPlayer
-          if (!open || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+          if (!open) {
+            peekOnClick(peek, player.id)(event)
             return
+          }
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
           event.preventDefault()
           open(player.id)
         }}
@@ -272,6 +277,15 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
               }}
             >
               {intl.formatMessage({ id: 'attribute.table.editAttributes' })}
+            </MenuItem>
+            <MenuItem
+              icon={<Sparkles className="size-4" />}
+              testId={`playstyles-${player.id}`}
+              onSelect={() => {
+                meta?.editPlaystyles(player.id)
+              }}
+            >
+              {intl.formatMessage({ id: 'attribute.table.editPlaystyles' })}
             </MenuItem>
             <MenuItem
               icon={<UserPen className="size-4" />}

@@ -1,5 +1,5 @@
 import { type GroupId, type Pool, type PlayerId, type PoolId } from '@repo/domain'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
@@ -31,6 +31,7 @@ export function PoolSheet({
   onCreated: (id: PoolId) => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const [name, setName] = useState(pool?.name ?? '')
   /* A new rateio starts with whoever makes it. */
   const [members, setMembers] = useState<readonly PlayerId[]>(pool?.members ?? [viewer])
@@ -47,14 +48,21 @@ export function PoolSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: pool ? 'ledger.pool.edit' : 'ledger.pool.new' })}
       description={intl.formatMessage({ id: 'ledger.pool.membersHint' })}
+      footer={
+        <Button type="submit" form={formId} fullWidth pending={sending} data-testid="pool-submit">
+          <FormattedMessage id={pool ? 'ledger.pool.submit.edit' : 'ledger.pool.submit.new'} />
+        </Button>
+      }
     >
       <form
+        id={formId}
         className="flex flex-col gap-4 pb-6"
         data-testid="pool-form"
         onSubmit={(event) => {
@@ -141,9 +149,6 @@ export function PoolSheet({
             </p>
           ) : null}
         </fieldset>
-        <Button type="submit" fullWidth pending={sending} data-testid="pool-submit">
-          <FormattedMessage id={pool ? 'ledger.pool.submit.edit' : 'ledger.pool.submit.new'} />
-        </Button>
       </form>
     </Sheet>
   )

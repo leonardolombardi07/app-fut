@@ -1,8 +1,10 @@
 import { Navigate, createFileRoute } from '@tanstack/react-router'
 import { useStanding, useViewer } from '@/lib/data'
 import { GroupHome } from './-index/group-home'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/')({
+  head: () => pageHead({ title: 'meta.group.overview.title' }),
   component: GroupHomeScreen,
 })
 

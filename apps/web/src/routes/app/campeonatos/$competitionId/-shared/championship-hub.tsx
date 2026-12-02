@@ -5,10 +5,11 @@ import {
   type Court,
   isTableStage,
   isBracketStage,
+  teamRoster,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Globe } from 'lucide-react'
+import { Globe } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +19,7 @@ import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
+import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 
 export type ChampionshipArea =
@@ -30,6 +32,7 @@ export type ChampionshipArea =
   | 'scorers'
   | 'discipline'
   | 'stats'
+  | 'media'
   | 'ledger'
   | 'history'
   | 'rules'
@@ -64,6 +67,11 @@ const areas = [
     area: 'stats',
     label: 'embedded.stats',
     to: '/app/campeonatos/$competitionId/estatisticas',
+  },
+  {
+    area: 'media',
+    label: 'media.area',
+    to: '/app/campeonatos/$competitionId/midia',
   },
   {
     area: 'ledger',
@@ -134,14 +142,17 @@ export function ChampionshipHub({
   const inGroup = useMemberships(competition.groupId ?? GroupId.parse('none')).some(
     (row) => row.playerId === viewer.playerId,
   )
+  const seesMedia =
+    inGroup || competition.teams.some((team) => teamRoster(team).includes(viewer.playerId))
   const shown = areas.filter(
     (item) =>
       (item.area !== 'table' || hasTable) &&
       (item.area !== 'ledger' || inGroup) &&
+      /* Files are kept by a group: a championship without one has no media. Its people see them. */
+      (item.area !== 'media' || (competition.groupId !== undefined && seesMedia)) &&
       (item.area !== 'bracket' || hasBracket) &&
       ((item.area !== 'format' && item.area !== 'rules') || manages),
   )
-  const back = intl.formatMessage({ id: 'common.back' })
   const publicLabel = intl.formatMessage({ id: 'competition.public.open' })
   const preset = presetIds.find((id) => id === competition.preset)
 
@@ -154,21 +165,14 @@ export function ChampionshipHub({
         <header>
           <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
             <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
-              <Tooltip label={back}>
-                <Link
-                  {...(competition.groupId === undefined
-                    ? { to: '/app' }
-                    : {
-                        to: '/app/grupo/$groupId/campeonatos',
-                        params: { groupId: competition.groupId },
-                      })}
-                  aria-label={back}
-                  data-testid="screen-back"
-                  className="-ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
-                >
-                  <ArrowLeft aria-hidden="true" />
-                </Link>
-              </Tooltip>
+              <BackLink
+                {...(competition.groupId === undefined
+                  ? { to: '/app' as const }
+                  : {
+                      to: '/app/grupo/$groupId/campeonatos' as const,
+                      params: { groupId: competition.groupId },
+                    })}
+              />
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
               {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
               <div className="min-w-0 flex-1">

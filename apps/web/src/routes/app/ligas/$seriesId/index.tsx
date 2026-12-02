@@ -28,8 +28,10 @@ import {
 } from '@/lib/data'
 import { NotFound } from '../../-shared/not-found'
 import { Screen, Section } from '../../-shared/screen'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/ligas/$seriesId/')({
+  head: () => pageHead({ title: 'meta.league.title' }),
   params: { parse: (raw) => ({ seriesId: SeriesId.parse(raw.seriesId) }) },
   component: SeriesScreen,
 })

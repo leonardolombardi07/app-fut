@@ -1,6 +1,4 @@
 import {
-  fullName,
-  initials,
   otherPositionsOf,
   type Player,
   type PlayerId,
@@ -34,7 +32,6 @@ import {
 import { Link } from '@tanstack/react-router'
 import { Trophy } from 'lucide-react'
 import { useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { unknownValue } from '@/lib/punctuation'
@@ -43,6 +40,8 @@ import { metrics, type MetricId } from '../metrics'
 import { useMetricFormat } from '../metric-format'
 import { ColumnHeader } from './column-header'
 import { tableMetrics, type HideableColumnId, type Standing } from './filters'
+import { PlayerAvatar } from '../../player-avatar'
+import { peekOnClick, usePeek } from '../../player-peek'
 
 export type TableRow = {
   player: Player
@@ -114,6 +113,7 @@ const collator = new Intl.Collator('pt-BR')
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
 
 function PlayerCell({ row, table }: CellContext<Features, TableRow, string>) {
+  const peek = usePeek()
   const meta = table.options.meta
   const place = meta?.places.get(row.id)
   const medal = meta?.podium === true && place !== undefined ? medals[place - 1] : undefined
@@ -130,7 +130,7 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow, string>) {
           </>
         )}
       </span>
-      <Avatar initials={initials(fullName(player))} size="sm" />
+      <PlayerAvatar player={player} size="sm" />
       <Link
         to="/app/jogador/$playerId"
         params={{ playerId: player.id }}
@@ -139,8 +139,11 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow, string>) {
         aria-current={meta?.openId === player.id || undefined}
         onClick={(event) => {
           /* A plain click shows the player beside the table; a modified one still opens the page. */
-          if (!meta || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey)
+          if (!meta) {
+            peekOnClick(peek, player.id, { tab: 'estatisticas' })(event)
             return
+          }
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return
           event.preventDefault()
           meta.openPlayer(player.id)
         }}

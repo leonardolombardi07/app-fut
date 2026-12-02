@@ -1,8 +1,6 @@
 import {
-  fullName,
   displayName,
   groupsFor,
-  initials,
   mostSimilar,
   type GroupId,
   type Membership,
@@ -10,16 +8,16 @@ import {
   type PlayerId,
   type Similar,
 } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useMemberships, usePlayers, type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
+import { PlayerLink } from '../player-peek'
 import { ScoreChip, shownScore } from '../skill/score-chip'
+import { PlayerAvatar } from '../player-avatar'
 
 /** How many to list per kind of member: enough to browse, few enough to mean something. */
 const shown = 5
@@ -53,16 +51,15 @@ function SimilarList({
               if (!player) return null
               return (
                 <li key={entry.playerId}>
-                  <Link
-                    to="/app/jogador/$playerId"
-                    params={{ playerId: entry.playerId }}
-                    data-testid={`similar-${entry.playerId}`}
+                  <PlayerLink
+                    playerId={entry.playerId}
+                    testId={`similar-${entry.playerId}`}
                     className="flex min-h-16 items-center gap-3 px-4 py-2 hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action"
                   >
                     <span className="w-5 text-center font-semibold text-text-muted tabular-nums">
                       {intl.formatNumber(index + 1)}
                     </span>
-                    <Avatar initials={initials(fullName(player))} />
+                    <PlayerAvatar player={player} zoomable={false} />
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="truncate font-semibold">{displayName(player)}</span>
                       <span className="flex items-center gap-1.5">
@@ -81,7 +78,7 @@ function SimilarList({
                       </span>
                       <span aria-hidden="true">{format.percent(entry.percent)}</span>
                     </span>
-                  </Link>
+                  </PlayerLink>
                 </li>
               )
             })}

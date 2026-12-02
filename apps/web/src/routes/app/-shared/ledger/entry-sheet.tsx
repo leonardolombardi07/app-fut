@@ -186,17 +186,36 @@ export function EntrySheet({
   const intl = useIntl()
   const format = useFormat()
   const total = 'entries' in item ? item.total : item.entry.amount
+  const footer =
+    item.kind === 'expense' && mayAmend(access, viewer, item.entry) ? (
+      <div className="flex flex-col gap-2">
+        <Button
+          variant="secondary"
+          onClick={() => {
+            onEdit(item.entry)
+          }}
+          data-testid="entry-edit"
+        >
+          <FormattedMessage id="ledger.entry.edit" />
+        </Button>
+        <ReverseButton entryId={item.entry.id} onDone={onClose} />
+      </div>
+    ) : item.kind === 'payment' && mayAmend(access, viewer, item.entry) ? (
+      <ReverseButton entryId={item.entry.id} onDone={onClose} />
+    ) : undefined
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
       title={title}
       description={format.money(total)}
+      {...(footer === undefined ? {} : { footer })}
     >
-      <div className="flex flex-col gap-5 pb-6" data-testid="entry-sheet">
+      <div className="flex flex-col gap-5" data-testid="entry-sheet">
         {item.kind === 'expense' ? (
           <>
             <dl className="divide-y divide-border">
@@ -243,20 +262,6 @@ export function EntrySheet({
               </ul>
             </div>
             <Trail entry={item.entry} nameOf={nameOf} />
-            {mayAmend(access, viewer, item.entry) ? (
-              <div className="flex flex-col gap-2">
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    onEdit(item.entry)
-                  }}
-                  data-testid="entry-edit"
-                >
-                  <FormattedMessage id="ledger.entry.edit" />
-                </Button>
-                <ReverseButton entryId={item.entry.id} onDone={onClose} />
-              </div>
-            ) : null}
           </>
         ) : null}
 
@@ -276,9 +281,6 @@ export function EntrySheet({
               )}
             </dl>
             <Trail entry={item.entry} nameOf={nameOf} />
-            {mayAmend(access, viewer, item.entry) ? (
-              <ReverseButton entryId={item.entry.id} onDone={onClose} />
-            ) : null}
           </>
         ) : null}
 

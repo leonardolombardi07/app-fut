@@ -10,6 +10,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { needlesOf } from '@/lib/search'
+import { PlayerLink } from '../player-peek'
 import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
 
@@ -43,7 +44,25 @@ function Line({ row, mine }: { row: RankRow; mine: boolean }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold break-words">
-          {intl.formatList(row.names, { type: 'conjunction' })}
+          {intl.formatList(
+            /* Each name opens its player: the ids are in the names' order. */
+            row.names.map((name, index) => {
+              const playerId = row.playerIds[index]
+              return playerId === undefined ? (
+                name
+              ) : (
+                <PlayerLink
+                  key={playerId}
+                  playerId={playerId}
+                  tab="estatisticas"
+                  className="underline-offset-4 hover:underline"
+                >
+                  {name}
+                </PlayerLink>
+              )
+            }),
+            { type: 'conjunction' },
+          )}
         </span>
         <span className="block text-sm text-text-muted">
           {mine ? (

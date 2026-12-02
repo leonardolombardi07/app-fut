@@ -3,9 +3,11 @@ import { seedIds } from '@repo/mocks'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
+import { pageHead } from '@/lib/head'
 
 /* Public entry. Server-rendered: it needs no data. */
 export const Route = createFileRoute('/')({
+  head: () => pageHead({ description: 'meta.description', path: '/' }),
   component: Landing,
 })
 

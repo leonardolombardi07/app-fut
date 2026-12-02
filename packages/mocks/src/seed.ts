@@ -1,5 +1,9 @@
 import {
   Attachment,
+  Photo,
+  Media,
+  MediaFile,
+  MediaNote,
   AttributeChange,
   overallOf,
   Attendance,
@@ -35,6 +39,7 @@ import {
   Vouch,
   arrangeLineup,
   balanceTeams,
+  birthDateOf,
   championshipOf,
   defaultSettings,
   emptyLineup,
@@ -62,6 +67,8 @@ import {
   type TeamSize,
 } from '@repo/domain'
 import { z } from 'zod'
+import { createMacacosSeed, macacosIds } from './macacos/seed'
+import { createMediaSeed } from './media-seed'
 
 /*
  * One seed scenario: a Thursday pelada in Rio with history, money, a small
@@ -87,6 +94,10 @@ export const Seed = z.object({
   ledger: z.array(LedgerEntry),
   pools: z.array(Pool),
   attachments: z.array(Attachment),
+  photos: z.array(Photo),
+  mediaFiles: z.array(MediaFile),
+  media: z.array(Media),
+  mediaNotes: z.array(MediaNote),
   competitions: z.array(Competition),
   rulings: z.array(Ruling),
   competitionLog: z.array(LogEntry),
@@ -110,12 +121,19 @@ export const personas = {
   goalkeeper: 'player-tiago',
   /* Just signed up: in no group, on no list. */
   newcomer: 'player-nina',
+  /* The admin of the real group brought over from the old app (`macacos/seed.ts`). */
+  macacos: macacosIds.admin,
 } as const
 export type Persona = keyof typeof personas
 
 export const seedIds = {
   group: 'group-quinta',
   otherGroup: 'group-domingo',
+  /**
+   * Just created by the organizer, who is its only member: no peladas, money,
+   * championships or history. A blank slate to walk every workflow by hand.
+   */
+  emptyGroup: 'group-vazia',
   nextSession: 'session-next',
   lastSession: 'session-past-1',
   /** Rotation: every match mixed, minutes and a substitution. */
@@ -455,7 +473,14 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
   const born =
     country === undefined
       ? undefined
-      : `${1985 + ((index * 7) % 20)}-${String(1 + (index % 12)).padStart(2, '0')}-10`
+      : /* As organizers know them: mostly the year, sometimes the month, now and then the day. */
+        birthDateOf(
+          index % 3 === 0
+            ? { year: 1985 + ((index * 7) % 20) }
+            : index % 3 === 1
+              ? { year: 1985 + ((index * 7) % 20), month: 1 + (index % 12) }
+              : { year: 1985 + ((index * 7) % 20), month: 1 + (index % 12), day: 10 },
+        )
   return {
     ...(country === undefined ? {} : { country }),
     ...(born === undefined ? {} : { birthDate: born }),
@@ -655,6 +680,18 @@ export function createSeed(now: Date): Seed {
       entryPolicy: { kind: 'signal', signal: 'phone' },
       createdAt: iso(kickoff - 200 * day),
     },
+    /* Only what creating a group asks for: everything else starts empty. */
+    {
+      id: seedIds.emptyGroup,
+      name: 'Pelada Vazia',
+      format: 'society',
+      playersPerTeam: 7,
+      slots: [{ id: 'slot-vazia', weekday: 2, startTime: '20:00', venueId: 'venue-aterro' }],
+      monthlyFee: 0,
+      dropInFee: 0,
+      entryPolicy: { kind: 'signal', signal: 'phone' },
+      createdAt: iso(nowMs - hour),
+    },
   ]
 
   const memberships: SeedInput['memberships'] = [
@@ -678,6 +715,15 @@ export function createSeed(now: Date): Seed {
       billing: 'dropIn' as const,
       attributes: setOverall({}, 'centralMidfielder', skillScore(76)),
       joinedAt: iso(kickoff - 90 * day),
+    },
+    {
+      id: 'membership-vazia-leo',
+      groupId: seedIds.emptyGroup,
+      playerId: organizer,
+      role: 'admin' as const,
+      billing: 'monthly' as const,
+      attributes: {},
+      joinedAt: iso(nowMs - hour),
     },
     ...outsiders.map((person, index) => ({
       id: `membership-domingo-${person.key}`,
@@ -707,9 +753,7 @@ export function createSeed(now: Date): Seed {
   const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(
     ([key, delta], index) => {
       const person = squad.find((candidate) => candidate.key === key)
-      const membership = memberships.find(
-        (row) => row.id === `membership-quinta-${key}`,
-      )
+      const membership = memberships.find((row) => row.id === `membership-quinta-${key}`)
       if (!person || !membership) return []
       const after = Attributes.parse(membership.attributes)
       const overall = overallOf(after, person.position)
@@ -2023,36 +2067,54 @@ export function createSeed(now: Date): Seed {
     },
   )
 
-  return Seed.parse({
-    players: [...squad, ...outsiders, ...newcomers].map(toPlayer),
-    venues,
-    venueChanges,
-    groups,
-    memberships,
-    attributeChanges,
+  /* A real group's history, apart from everything invented above: no id is shared. */
+  const real = createMacacosSeed()
+
+  const seed = Seed.parse({
+    players: [...[...squad, ...outsiders, ...newcomers].map(toPlayer), ...real.players],
+    venues: [...venues, ...real.venues],
+    venueChanges: [...venueChanges, ...real.venueChanges],
+    groups: [...groups, ...real.groups],
+    memberships: [...memberships, ...real.memberships],
+    attributeChanges: [...attributeChanges, ...real.attributeChanges],
     invites,
-    sessions,
-    attendances,
-    teams,
+    sessions: [...sessions, ...real.sessions],
+    attendances: [...attendances, ...real.attendances],
+    teams: [...teams, ...real.teams],
     tallies,
     ties,
-    matches,
-    matchEvents,
+    matches: [...matches, ...real.matches],
+    matchEvents: [...matchEvents, ...real.matchEvents],
     ledger,
     attachments: [],
+    photos: real.photos,
+    mediaFiles: [],
+    media: [],
+    mediaNotes: [],
     pools,
     competitions,
     rulings,
     competitionLog,
     noticesSeen: [],
     series,
-    polls,
+    polls: [...polls, ...real.polls],
     vouches,
     openCalls,
     availabilities,
     peerRatings,
     overrides: [],
   } satisfies SeedInput)
+  return Seed.parse({
+    ...seed,
+    ...createMediaSeed({
+      session: seed.sessions.find((row) => row.id === seedIds.lastSession),
+      competition: seed.competitions.find((row) => row.id === seedIds.competition),
+      matches: seed.matches,
+      events: seed.matchEvents,
+      organizer: PlayerId.parse(organizer),
+      player: PlayerId.parse(pid('pedro')),
+    }),
+  })
 }
 
 /** For tests and server rendering: a fixed "now" so output never changes. */

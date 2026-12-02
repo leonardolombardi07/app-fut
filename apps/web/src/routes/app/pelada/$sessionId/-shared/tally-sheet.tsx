@@ -1,8 +1,8 @@
 import { type PlayerId, type SessionId } from '@repo/domain'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { saveTally } from '@/lib/data'
 import { type SessionPlay } from './use-session-play'
@@ -28,6 +28,7 @@ export function TallySheet({
   const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'tally.title' })}
@@ -59,6 +60,7 @@ function Form({
   onSaved: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const { day, tally } = play
   const [byPlayer, setByPlayer] = useState<ReadonlyMap<PlayerId, number>>(
     () => new Map(day.scorers.map((row) => [row.playerId, row.goals])),
@@ -79,6 +81,7 @@ function Form({
 
   return (
     <form
+      id={formId}
       className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault()
@@ -138,11 +141,11 @@ function Form({
           })}
         </ul>
       ) : null}
-      <div className="sticky bottom-0 bg-surface py-2">
-        <Button type="submit" fullWidth pending={saving} data-testid="tally-save">
+      <SheetFooter>
+        <Button type="submit" form={formId} fullWidth pending={saving} data-testid="tally-save">
           <FormattedMessage id="tally.save" />
         </Button>
-      </div>
+      </SheetFooter>
     </form>
   )
 }

@@ -1,6 +1,7 @@
 import {
   cardColours,
   effectiveEvents,
+  isAboutTheGame,
   isScoring,
   momentKinds,
   scoringTeamOf,
@@ -72,7 +73,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
       always: true,
     },
     ...momentKinds
-      .filter((kind) => kind !== 'comment')
+      .filter((kind) => !isAboutTheGame(kind))
       .map((kind) => ({
         key: `moment-${kind}`,
         label: intl.formatMessage({ id: 'match.numbers.moments' }, { kind }),

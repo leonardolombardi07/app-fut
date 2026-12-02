@@ -30,8 +30,10 @@ import { FormatCard } from '../-shared/format-card'
 import { adjusted } from '../-shared/new-championship-sheet'
 import { FormatCheck, StageBuilder, newStage, useFormatCheck } from '../-shared/stage-builder'
 import { useStageNames } from '@/lib/competition/stage-names'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/novo/')({
+  head: () => pageHead({ title: 'meta.competition.create.title' }),
   component: NewChampionshipScreen,
 })
 

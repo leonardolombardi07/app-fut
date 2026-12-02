@@ -10,6 +10,7 @@ import { NotFound } from '../../../-shared/not-found'
 import { useMatchClock } from '../-shared/match-clock'
 import { TeamLink, useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
+import { pageHead } from '@/lib/head'
 
 /*
  * Scoreboard mode: the live match, as large as the screen allows, for a tablet
@@ -17,6 +18,7 @@ import { useSessionPlay } from '../-shared/use-session-play'
  * drives it. Celebration register: this is the broadcast.
  */
 export const Route = createFileRoute('/app/pelada/$sessionId/placar/')({
+  head: () => pageHead({ title: 'meta.session.scoreboard.title' }),
   component: ScoreboardScreen,
 })
 

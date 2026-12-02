@@ -4,8 +4,10 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { type Championship } from '@/lib/competition/use-championship'
 import { ScopedLedger } from '../../../-shared/ledger/scoped-ledger'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/caixa/')({
+  head: () => pageHead({ title: 'meta.competition.ledger.title' }),
   component: LedgerScreen,
 })
 

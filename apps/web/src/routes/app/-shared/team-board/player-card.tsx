@@ -1,9 +1,8 @@
-import { initials, type GroupId, type SessionId, type SlotRole } from '@repo/domain'
+import { type GroupId, type SessionId, type SlotRole } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Ellipsis } from 'lucide-react'
 import { type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu } from '@/components/ui/menu'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -14,6 +13,7 @@ import { CompareIcon } from '../compare-icon'
 import { type SquadPlayer } from '../use-squad'
 import { type Relation } from './board-state'
 import { RelationMark } from './relation-mark'
+import { PlayerAvatar } from '../player-avatar'
 
 export type CardFacts = {
   person: SquadPlayer
@@ -31,7 +31,7 @@ export function CardFace({ person, role, benched, shared, relation }: CardFacts)
   return (
     <span className="flex h-full min-w-0 flex-col justify-between p-2">
       <span className="flex h-8 min-w-0 items-center gap-2 pr-17">
-        <Avatar initials={initials(person.name)} size="sm" shape="square" />
+        <PlayerAvatar player={person.player} size="sm" shape="square" zoomable={false} />
         <span className="truncate text-sm font-semibold">{person.name}</span>
       </span>
       <span className="flex min-w-0 items-center gap-1.5">

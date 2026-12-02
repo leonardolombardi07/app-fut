@@ -51,6 +51,19 @@ export function useFormat() {
       average(value: number): string {
         return intl.formatNumber(value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
       },
+      /** Minutes, rounded to whole ones, as "45 min" or "1h05". */
+      duration(minutes: number): string {
+        const whole = Math.round(minutes)
+        const past = whole % 60
+        return intl.formatMessage(
+          { id: 'common.duration' },
+          {
+            hours: Math.floor(whole / 60),
+            minutes: whole,
+            padded: String(past).padStart(2, '0'),
+          },
+        )
+      },
       /** A 0 to 100 value as "85%". */
       percent(value: number): string {
         return intl.formatNumber(value / 100, { style: 'percent', maximumFractionDigits: 0 })

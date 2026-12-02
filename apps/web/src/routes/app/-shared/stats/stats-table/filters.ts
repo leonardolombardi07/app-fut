@@ -11,7 +11,7 @@ export type { Standing }
 
 /** The families the columns are read in, left to right, and offered by in the columns sheet. */
 export const metricGroups = {
-  presence: ['days', 'games'],
+  presence: ['days', 'sessions', 'competitions', 'games', 'minutes'],
   results: ['won', 'drawn', 'lost', 'points', 'pointsRate', 'winRate', 'bestRun', 'currentRun'],
   attack: [
     'goals',
@@ -19,6 +19,9 @@ export const metricGroups = {
     'assists',
     'assistsPerGame',
     'contributions',
+    'minutesPerGoal',
+    'minutesPerAssist',
+    'minutesPerContribution',
     'hatTricks',
     'goalsFor',
   ],

@@ -10,8 +10,10 @@ import { createGroup, useVenues } from '@/lib/data'
 import { Screen } from '../../-shared/screen'
 import { HeaderColourPicker, IconPicker } from '../-shared/look-pickers'
 import { weekdays, type Weekday } from '@/lib/weekday'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/novo/')({
+  head: () => pageHead({ title: 'meta.group.create.title' }),
   component: NewGroupScreen,
 })
 

@@ -3,12 +3,15 @@ import { Outlet, createFileRoute, useLocation, useParams } from '@tanstack/react
 import { DataGate, useGroupIdBehind, useHomeGroupId, useMembershipsOf, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useAppTheme } from '@/lib/theme'
+import { PeekHost } from './-shared/player-peek'
 import { BottomNav } from './-route/bottom-nav'
 import { HistoryNoticeBar } from './-route/history-notice'
 import { useHistoryKeys } from './-route/use-history-keys'
+import { pageHead } from '@/lib/head'
 
 /* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
 export const Route = createFileRoute('/app')({
+  head: () => pageHead({ hidden: true }),
   ssr: false,
   component: AppLayout,
 })
@@ -50,9 +53,12 @@ function Shell() {
       <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
         {immersive ? null : <BottomNav viewerId={viewer.playerId} groupId={groupId} />}
-        <div className="min-w-0 flex-1">
-          <Outlet />
-        </div>
+        {/* A player opened from any screen shows beside it, or over it where it owns the window. */}
+        <PeekHost groupId={groupId} full={immersive}>
+          <div className="min-w-0 flex-1">
+            <Outlet />
+          </div>
+        </PeekHost>
       </div>
       {pathname.endsWith('/placar') ? null : <HistoryNoticeBar />}
     </>

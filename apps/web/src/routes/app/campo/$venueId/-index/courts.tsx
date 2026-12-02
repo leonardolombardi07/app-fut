@@ -1,6 +1,6 @@
 import { Court, Surface, type GameFormat, type Venue } from '@repo/domain'
 import { Plus } from 'lucide-react'
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -128,6 +128,7 @@ function CourtSheet({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const formId = useId()
   const [draft, setDraft] = useState<Draft>({
     name: intl.formatMessage(
       { id: 'venue.court.defaultName' },
@@ -159,13 +160,38 @@ function CourtSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: court ? 'venue.court.edit' : 'venue.court.add' })}
+      footer={
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
+          {court !== undefined && venue.courts.length > 1 ? (
+            <Button
+              type="button"
+              variant="danger"
+              data-testid="court-remove"
+              onClick={() => {
+                void removeCourt({ venueId: venue.id, courtId: court.id }).then((applied) => {
+                  if (applied) onClose()
+                })
+              }}
+            >
+              <FormattedMessage id="venue.court.remove" />
+            </Button>
+          ) : (
+            <span />
+          )}
+          <Button type="submit" form={formId} disabled={sending} data-testid="court-submit">
+            <FormattedMessage id={court ? 'group.slot.done' : 'venue.court.addSubmit'} />
+          </Button>
+        </div>
+      }
     >
       <form
+        id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
@@ -252,27 +278,6 @@ function CourtSheet({
             { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
           ]}
         />
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-between">
-          {court !== undefined && venue.courts.length > 1 ? (
-            <Button
-              type="button"
-              variant="danger"
-              data-testid="court-remove"
-              onClick={() => {
-                void removeCourt({ venueId: venue.id, courtId: court.id }).then((applied) => {
-                  if (applied) onClose()
-                })
-              }}
-            >
-              <FormattedMessage id="venue.court.remove" />
-            </Button>
-          ) : (
-            <span />
-          )}
-          <Button type="submit" disabled={sending} data-testid="court-submit">
-            <FormattedMessage id={court ? 'group.slot.done' : 'venue.court.addSubmit'} />
-          </Button>
-        </div>
       </form>
     </Sheet>
   )

@@ -1,7 +1,6 @@
 import {
   agreedPrice,
   displayName,
-  initials,
   takesPrice,
   type NetworkCard,
   type OpenCall,
@@ -12,7 +11,6 @@ import {
 import { Check, X } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Avatar } from '@/components/ui/avatar'
 import { IconButton } from '@/components/ui/icon-button'
 import { useContacts } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -20,6 +18,7 @@ import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { ApplicantActions } from './applicant-actions'
 import { ContactLinks } from './contact-links'
+import { PlayerAvatar } from '../player-avatar'
 
 /** Someone the organizer weighs: who they are and what the network knows of them. */
 export type Candidate = {
@@ -161,7 +160,7 @@ export function CandidateTable({
             {people.map((person) => (
               <th key={person.player.id} scope="col" className="min-w-36 px-2 pb-3 align-top">
                 <div className="flex flex-col items-center gap-1 text-center">
-                  <Avatar initials={initials(displayName(person.player))} />
+                  <PlayerAvatar player={person.player} />
                   <span className="font-semibold">{displayName(person.player)}</span>
                   {onRemove === undefined ? null : (
                     <IconButton

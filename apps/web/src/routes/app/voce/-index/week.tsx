@@ -279,13 +279,25 @@ function AnswerSheet({
   const insights = useGroupInsights(group.id)
   const roster = useRoster(session.id, session.capacity)
   const venues = useVenues()
+  const intl = useIntl()
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open
       onOpenChange={(next) => {
         if (!next) onClose()
       }}
       title={session.name ?? group.name}
+      footer={
+        <Link
+          to="/app/pelada/$sessionId"
+          params={{ sessionId: session.id }}
+          data-testid="week-open-session"
+          className={buttonClass({ variant: 'ghost', size: 'sm' })}
+        >
+          <FormattedMessage id="you.week.open" />
+        </Link>
+      }
     >
       <div className="flex flex-col gap-4">
         <SessionSummary
@@ -300,14 +312,6 @@ function AnswerSheet({
           viewerId={viewerId}
           insights={insights}
         />
-        <Link
-          to="/app/pelada/$sessionId"
-          params={{ sessionId: session.id }}
-          data-testid="week-open-session"
-          className={buttonClass({ variant: 'ghost', size: 'sm' })}
-        >
-          <FormattedMessage id="you.week.open" />
-        </Link>
       </div>
     </Sheet>
   )

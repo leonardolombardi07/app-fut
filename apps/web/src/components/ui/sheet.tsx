@@ -1,6 +1,9 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { type ReactNode } from 'react'
+import { X } from 'lucide-react'
+import { createContext, use, useState, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
+import { IconButton } from './icon-button'
 
 type SheetProps = {
   open: boolean
@@ -10,13 +13,40 @@ type SheetProps = {
   description?: string
   /** For what needs two columns on a wide screen. */
   size?: 'base' | 'wide'
-  children: ReactNode
+  labels: { close: string }
+  /** Left out for a question whose answers are all in the footer. */
+  children?: ReactNode
+  /**
+   * The main action and its alternatives. Pinned below the scrolling body, so
+   * it stays in sight however long the content is. Content that owns the
+   * state its actions need renders them with `SheetFooter` instead.
+   */
+  footer?: ReactNode
+  /** Where focus lands on opening, when it is not the first control (the close button). */
+  initialFocus?: RefObject<HTMLElement | null>
+  testId?: string
+}
+
+/** Where `SheetFooter` puts its actions: the open sheet's footer. */
+const FooterSlot = createContext<HTMLElement | null>(null)
+
+/**
+ * Actions for the footer of the sheet this renders in, for content that keeps
+ * the state they act on (a form below the sheet). A submit button here sits
+ * outside the form's markup, so it names the form with `form`.
+ */
+export function SheetFooter({ children }: { children: ReactNode }) {
+  const slot = use(FooterSlot)
+  return slot === null ? null : createPortal(children, slot)
 }
 
 /**
  * A panel that slides up from the bottom edge, reachable by thumb. From tablet
  * width up it is a centred dialog. It is centred by margins and never by a
  * transform, which would capture anything `fixed` inside it.
+ *
+ * Every sheet has a close button in its header and keeps its footer in view:
+ * only the body between them scrolls.
  */
 export function Sheet({
   open,
@@ -24,31 +54,67 @@ export function Sheet({
   title,
   description,
   size = 'base',
+  labels,
   children,
+  footer,
+  initialFocus,
+  testId,
 }: SheetProps) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-action opacity-40 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
+          data-testid={testId}
+          {...(initialFocus === undefined ? {} : { initialFocus })}
           className={cn(
-            'pb-safe fixed inset-x-0 bottom-0 z-50 mx-auto max-h-dvh w-full max-w-md overflow-y-auto rounded-t-3xl border border-border bg-surface px-5 pt-3 text-text transition-transform',
+            'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-dvh w-full max-w-md flex-col rounded-t-3xl border border-border bg-surface text-text transition-transform',
             'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
-            'md:inset-0 md:m-auto md:h-fit md:max-h-11/12 md:rounded-3xl md:px-6 md:pt-6 md:pb-6',
+            'md:inset-0 md:m-auto md:h-fit md:max-h-11/12 md:rounded-3xl',
             size === 'wide' ? 'md:max-w-3xl' : 'md:max-w-lg',
           )}
         >
           <span
             aria-hidden="true"
-            className="mx-auto mb-4 block h-1 w-10 rounded-full bg-border md:hidden"
+            className="mx-auto mt-3 block h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
           />
-          <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
-          {description === undefined ? null : (
-            <Dialog.Description className="mt-1 text-sm text-text-muted">
-              {description}
-            </Dialog.Description>
+          <div className="flex shrink-0 items-start gap-2 pt-2 pr-3 pl-5 md:pt-4 md:pl-6">
+            <div className="min-w-0 flex-1 pt-2">
+              <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
+              {description === undefined ? null : (
+                <Dialog.Description className="mt-1 text-sm text-text-muted">
+                  {description}
+                </Dialog.Description>
+              )}
+            </div>
+            <IconButton
+              label={labels.close}
+              data-testid="sheet-close"
+              onClick={() => {
+                onOpenChange(false)
+              }}
+            >
+              <X aria-hidden="true" />
+            </IconButton>
+          </div>
+          {children === undefined ? (
+            <div className="h-3 shrink-0" />
+          ) : (
+            <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 md:px-6">
+              <FooterSlot value={slot}>{children}</FooterSlot>
+            </div>
           )}
-          <div className="mt-4">{children}</div>
+          {/* Empty, it is only the bottom padding: then neither divider nor gap. */}
+          <div
+            ref={setSlot}
+            className={cn(
+              'pb-safe flex shrink-0 flex-col gap-2 px-5 pt-3 empty:pt-0 md:px-6 md:pb-4',
+              children !== undefined && 'border-t border-border empty:border-t-0',
+            )}
+          >
+            {footer}
+          </div>
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>

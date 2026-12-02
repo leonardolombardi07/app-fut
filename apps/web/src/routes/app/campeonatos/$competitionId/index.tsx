@@ -10,6 +10,7 @@ import {
   markNoticesSeen,
   now,
   useCompetitionLog,
+  useMediaOf,
   useNoticesSeen,
   usePlayers,
   useViewer,
@@ -18,14 +19,19 @@ import { FixtureRow } from '@/lib/competition/fixture-row'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
+import { MediaHighlights } from '../../-shared/media/media-highlights'
+import { type MediaScope } from '../../-shared/media/scope'
 import { Section } from '../../-shared/screen'
 import { attentionOf, type Attention } from './-shared/attention'
 import { ChampionshipScreen } from './-shared/championship-screen'
 import { GameSheet } from './-shared/game-sheet'
 import { useCourts } from './-shared/championship-hub'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
+import { useChampionshipMediaScope } from './-shared/media-scope'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/')({
+  head: () => pageHead({ title: 'meta.competition.overview.title' }),
   component: OverviewScreen,
 })
 
@@ -134,6 +140,8 @@ function Overview({ championship, manages }: { championship: Championship; manag
         ) : null}
 
         <Notices championship={championship} />
+
+        <ChampionshipMedia championship={championship} />
 
         {attention.length > 0 ? (
           <Section title={intl.formatMessage({ id: 'attention.title' })}>
@@ -296,5 +304,28 @@ function Notices({ championship }: { championship: Championship }) {
         <FormattedMessage id="notices.all" />
       </Link>
     </Section>
+  )
+}
+
+/** The championship's newest photos and videos, for a championship that has a group to keep them. */
+function ChampionshipMedia({ championship }: { championship: Championship }) {
+  const scope = useChampionshipMediaScope(championship)
+  return scope === undefined ? null : <Highlights scope={scope} />
+}
+
+function Highlights({ scope }: { scope: MediaScope }) {
+  const intl = useIntl()
+  const media = useMediaOf(scope.groupId, scope.context)
+  const competitionId =
+    scope.context.kind === 'competition' ? scope.context.competitionId : undefined
+  return (
+    <MediaHighlights
+      scope={scope}
+      media={media}
+      title={intl.formatMessage({ id: 'media.rail.title' })}
+      {...(competitionId === undefined
+        ? {}
+        : { all: { to: '/app/campeonatos/$competitionId/midia', params: { competitionId } } })}
+    />
   )
 }

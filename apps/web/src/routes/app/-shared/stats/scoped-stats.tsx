@@ -1,3 +1,4 @@
+import { LayoutDashboard, Sparkles, Table2, Trophy } from 'lucide-react'
 import {
   capPlayers,
   gamesRange,
@@ -14,6 +15,7 @@ import { z } from 'zod'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { dot } from '@/lib/punctuation'
+import { PeekProvider, usePeek, type PeekOptions } from '../player-peek'
 import { BestTeam } from './best-team'
 import { GamesControl } from './games-control'
 import { automaticGames } from './games-filter'
@@ -67,6 +69,7 @@ export function ScopedStats({
 }) {
   const intl = useIntl()
   const navigate = useNavigate()
+  const peek = usePeek()
   const [games, setGames] = useState<GamesFilter>(automaticGames)
   const needed = useMemo(() => gamesRange(games, stats), [games, stats])
   const listed = useMemo(() => capPlayers(stats, needed.max), [stats, needed.max])
@@ -78,6 +81,15 @@ export function ScopedStats({
   const [opened, setOpened] = useState<OpenRanking>()
   const [sort, setSort] = useState<MetricId>('goals')
   const [tableFull, setTableFull] = useState(false)
+
+  /*
+   * A player takes the place of an open ranking, so the two never stand side
+   * by side; over the table in full screen they open to the whole screen too.
+   */
+  function openPlayer(playerId: PlayerId, options: PeekOptions = {}): void {
+    setOpened(undefined)
+    peek?.(playerId, { ...options, full: tableFull || options.full === true })
+  }
   const metricBoard = useMetricBoard(
     opened?.kind === 'metric' ? opened.id : undefined,
     listed,
@@ -102,21 +114,25 @@ export function ScopedStats({
     {
       value: 'geral',
       label: intl.formatMessage({ id: 'stats.tab.overview' }),
+      icon: <LayoutDashboard className="size-4" />,
       testId: 'scoped-stats-tab-overview',
     },
     {
       value: 'destaques',
       label: intl.formatMessage({ id: 'stats.tab.highlights' }),
+      icon: <Sparkles className="size-4" />,
       testId: 'scoped-stats-tab-highlights',
     },
     {
       value: 'rankings',
       label: intl.formatMessage({ id: 'stats.tab.rankings' }),
+      icon: <Trophy className="size-4" />,
       testId: 'scoped-stats-tab-rankings',
     },
     {
       value: 'tabela',
       label: intl.formatMessage({ id: 'stats.tab.table' }),
+      icon: <Table2 className="size-4" />,
       testId: 'scoped-stats-tab-table',
     },
   ]
@@ -138,95 +154,101 @@ export function ScopedStats({
   }
 
   return (
-    <div className="lg:flex lg:items-start lg:gap-6" data-testid="scoped-stats">
-      <div className="min-w-0 flex-1">
-        <Tabs
-          label={intl.formatMessage({ id: 'stats.tabs' })}
-          value={tab}
-          onValueChange={(next) => {
-            /* A player opened from the table belongs to it. */
-            if (next !== 'tabela') setTableFull(false)
-            onTabChange(next)
-          }}
-          items={items}
-        >
-          <TabPanel value="geral">
-            <Overview stats={stats} players={players} range={range} />
-          </TabPanel>
-          {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
-          <TabPanel value="destaques" className="@container flex flex-col gap-4">
-            {gamesControl(true)}
-            <Highlights boards={boards} onOpenRanking={setOpened} origin={listsOrigin}>
-              {teamSize === undefined ? null : (
-                <BestTeam
-                  stats={listed}
+    <PeekProvider peek={openPlayer}>
+      <div className="lg:flex lg:items-start lg:gap-6" data-testid="scoped-stats">
+        <div className="min-w-0 flex-1">
+          <Tabs
+            label={intl.formatMessage({ id: 'stats.tabs' })}
+            value={tab}
+            onValueChange={(next) => {
+              /* A player opened from the table belongs to it. */
+              if (next !== 'tabela') setTableFull(false)
+              onTabChange(next)
+            }}
+            items={items}
+          >
+            <TabPanel value="geral">
+              <Overview stats={stats} players={players} range={range} />
+            </TabPanel>
+            {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
+            <TabPanel value="destaques" className="@container flex flex-col gap-4">
+              {gamesControl(true)}
+              <Highlights boards={boards} onOpenRanking={setOpened} origin={listsOrigin}>
+                {teamSize === undefined ? null : (
+                  <BestTeam
+                    stats={listed}
+                    players={players}
+                    size={teamSize}
+                    minGames={needed.min}
+                    origin={listsOrigin}
+                  />
+                )}
+              </Highlights>
+              <Historic stats={stats} players={players} origin={origin} />
+            </TabPanel>
+            <TabPanel value="rankings" className="@container flex flex-col gap-4">
+              {gamesControl(true)}
+              <Leaderboards
+                stats={listed}
+                players={players}
+                viewerId={viewerId}
+                minGames={needed.min}
+                onOpenRanking={setOpened}
+              />
+            </TabPanel>
+            <TabPanel value="tabela" className="flex flex-col gap-4">
+              {gamesControl(true)}
+              {listed.players.size === 0 ? (
+                <EmptyState title={intl.formatMessage({ id: 'stats.period.empty' })} />
+              ) : (
+                <StatsTable
+                  key={sort}
+                  stats={listed.players}
                   players={players}
-                  size={teamSize}
+                  memberships={memberships}
                   minGames={needed.min}
-                  origin={listsOrigin}
+                  initialSort={sort}
+                  onOpenPlayer={(playerId) => {
+                    if (peek) {
+                      openPlayer(playerId, { tab: 'estatisticas' })
+                      return
+                    }
+                    void navigate({
+                      to: '/app/jogador/$playerId',
+                      params: { playerId },
+                      search: { aba: 'estatisticas' },
+                    })
+                  }}
+                  openId={undefined}
+                  fullscreen={tableFull}
+                  onFullscreenChange={setTableFull}
                 />
               )}
-            </Highlights>
-            <Historic stats={stats} players={players} origin={origin} />
-          </TabPanel>
-          <TabPanel value="rankings" className="@container flex flex-col gap-4">
-            {gamesControl(true)}
-            <Leaderboards
-              stats={listed}
-              players={players}
-              viewerId={viewerId}
-              minGames={needed.min}
-              onOpenRanking={setOpened}
-            />
-          </TabPanel>
-          <TabPanel value="tabela" className="flex flex-col gap-4">
-            {gamesControl(true)}
-            {listed.players.size === 0 ? (
-              <EmptyState title={intl.formatMessage({ id: 'stats.period.empty' })} />
-            ) : (
-              <StatsTable
-                key={sort}
-                stats={listed.players}
-                players={players}
-                memberships={memberships}
-                minGames={needed.min}
-                initialSort={sort}
-                onOpenPlayer={(playerId) => {
-                  void navigate({
-                    to: '/app/jogador/$playerId',
-                    params: { playerId },
-                    search: { aba: 'estatisticas' },
-                  })
-                }}
-                openId={undefined}
-                fullscreen={tableFull}
-                onFullscreenChange={setTableFull}
-              />
-            )}
-          </TabPanel>
-        </Tabs>
+            </TabPanel>
+          </Tabs>
+        </div>
+        {openBoard === undefined ? null : (
+          <RankingPanel
+            key={openBoard.id}
+            board={openBoard}
+            viewerId={viewerId}
+            periodLabel={listsOrigin.periodLabel}
+            onClose={() => {
+              setOpened(undefined)
+            }}
+            {...(opened?.kind === 'metric'
+              ? {
+                  onOpenTable: () => {
+                    const id = opened.id
+                    setOpened(undefined)
+                    setSort(id)
+                    onTabChange('tabela')
+                  },
+                }
+              : {})}
+          />
+        )}
       </div>
-      {openBoard === undefined ? null : (
-        <RankingPanel
-          key={openBoard.id}
-          board={openBoard}
-          viewerId={viewerId}
-          periodLabel={listsOrigin.periodLabel}
-          onClose={() => {
-            setOpened(undefined)
-          }}
-          {...(opened?.kind === 'metric'
-            ? {
-                onOpenTable: () => {
-                  const id = opened.id
-                  setOpened(undefined)
-                  setSort(id)
-                  onTabChange('tabela')
-                },
-              }
-            : {})}
-        />
-      )}
-    </div>
+    </PeekProvider>
   )
 }

@@ -182,6 +182,7 @@ function RulingSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={drafting !== undefined}
       onOpenChange={(open) => {
         if (!open) onClose()
@@ -190,6 +191,29 @@ function RulingSheet({
         id: drafting === 'points' ? 'ruling.points.open' : 'ruling.withdrawal.open',
       })}
       description={intl.formatMessage({ id: 'ruling.confirmed' })}
+      footer={
+        <Button
+          variant="danger"
+          pending={saving}
+          disabled={!body || reason.trim() === ''}
+          data-testid="ruling-confirm"
+          onClick={() => {
+            if (!body) return
+            setSaving(true)
+            void issueRuling({ competitionId: competition.id, reason: reason.trim(), body }).then(
+              (ok) => {
+                setSaving(false)
+                if (ok) {
+                  setReason('')
+                  onClose()
+                }
+              },
+            )
+          }}
+        >
+          <FormattedMessage id="ruling.confirm" />
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4">
         <Combobox
@@ -298,27 +322,6 @@ function RulingSheet({
             setReason(event.target.value)
           }}
         />
-        <Button
-          variant="danger"
-          pending={saving}
-          disabled={!body || reason.trim() === ''}
-          data-testid="ruling-confirm"
-          onClick={() => {
-            if (!body) return
-            setSaving(true)
-            void issueRuling({ competitionId: competition.id, reason: reason.trim(), body }).then(
-              (ok) => {
-                setSaving(false)
-                if (ok) {
-                  setReason('')
-                  onClose()
-                }
-              },
-            )
-          }}
-        >
-          <FormattedMessage id="ruling.confirm" />
-        </Button>
       </div>
     </Sheet>
   )
@@ -340,22 +343,14 @@ function VoidSheet({
   const [saving, setSaving] = useState(false)
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={ruling !== undefined}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
       title={intl.formatMessage({ id: 'ruling.void.open' })}
       description={label}
-    >
-      <div className="flex flex-col gap-4">
-        <TextArea
-          label={intl.formatMessage({ id: 'ruling.reason' })}
-          value={reason}
-          maxLength={280}
-          onChange={(event) => {
-            setReason(event.target.value)
-          }}
-        />
+      footer={
         <Button
           pending={saving}
           disabled={!ruling || reason.trim() === ''}
@@ -378,6 +373,17 @@ function VoidSheet({
         >
           <FormattedMessage id="ruling.void.confirm" />
         </Button>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        <TextArea
+          label={intl.formatMessage({ id: 'ruling.reason' })}
+          value={reason}
+          maxLength={280}
+          onChange={(event) => {
+            setReason(event.target.value)
+          }}
+        />
       </div>
     </Sheet>
   )

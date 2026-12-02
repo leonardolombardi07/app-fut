@@ -1,5 +1,6 @@
 import { Line, Position, lineOf } from '@repo/domain'
 import { X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -57,6 +58,19 @@ export function FilterSheet({
   newRange: (id: MetricId) => MetricRange
 }) {
   const intl = useIntl()
+  const end = useRef<HTMLFieldSetElement>(null)
+  /** Bumped on each pick: the new range lands above the picker, so the sheet follows it down. */
+  const [picks, setPicks] = useState(0)
+  useEffect(() => {
+    if (picks === 0) return
+    // After the picker's popup closes and hands focus back, or that would scroll last.
+    const frame = requestAnimationFrame(() => {
+      end.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    })
+    return () => {
+      cancelAnimationFrame(frame)
+    }
+  }, [picks])
 
   function setRange(id: MetricId, range: MetricRange) {
     const ranges = new Map(filters.ranges)
@@ -66,10 +80,33 @@ export function FilterSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'attribute.table.filters' })}
       size="wide"
+      footer={
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <Button
+            variant="secondary"
+            data-testid="stats-filters-clear"
+            onClick={() => {
+              onChange(noFilters)
+              onOpenChange(false)
+            }}
+          >
+            <FormattedMessage id="attribute.table.clear" />
+          </Button>
+          <Button
+            data-testid="stats-filters-done"
+            onClick={() => {
+              onOpenChange(false)
+            }}
+          >
+            <FormattedMessage id="attribute.table.showCount" values={{ count: shown }} />
+          </Button>
+        </div>
+      }
     >
       <div className="flex flex-col gap-6" data-testid="stats-filters">
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -110,7 +147,7 @@ export function FilterSheet({
           </fieldset>
         </div>
 
-        <fieldset className="flex flex-col gap-3">
+        <fieldset ref={end} className="flex flex-col gap-3">
           <legend className="mb-1 text-sm font-semibold">
             <FormattedMessage id="stats.table.ranges" />
           </legend>
@@ -185,31 +222,12 @@ export function FilterSheet({
             )}
             onValueChange={(value) => {
               const id = metricOf(value)
-              if (id !== undefined) setRange(id, newRange(id))
+              if (id === undefined) return
+              setRange(id, newRange(id))
+              setPicks((count) => count + 1)
             }}
           />
         </fieldset>
-
-        <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
-          <Button
-            variant="secondary"
-            data-testid="stats-filters-clear"
-            onClick={() => {
-              onChange(noFilters)
-              onOpenChange(false)
-            }}
-          >
-            <FormattedMessage id="attribute.table.clear" />
-          </Button>
-          <Button
-            data-testid="stats-filters-done"
-            onClick={() => {
-              onOpenChange(false)
-            }}
-          >
-            <FormattedMessage id="attribute.table.showCount" values={{ count: shown }} />
-          </Button>
-        </div>
       </div>
     </Sheet>
   )

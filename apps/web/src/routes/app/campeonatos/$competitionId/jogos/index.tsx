@@ -27,8 +27,10 @@ import { ChampionshipScreen } from '../-shared/championship-screen'
 import { GameSheet } from '../-shared/game-sheet'
 import { groupLetter } from '../-shared/group-letter'
 import { AddGameSheet } from './-index/add-game-sheet'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
+  head: () => pageHead({ title: 'meta.competition.games.title' }),
   component: GamesScreen,
 })
 

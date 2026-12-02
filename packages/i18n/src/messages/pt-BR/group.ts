@@ -1,6 +1,6 @@
 /* Group management: roster, list import, ledger, ranking and settings. */
 export const group = {
-  'roster.title': 'A Tropa',
+  'roster.title': 'Jogadores',
   'roster.add.title': 'Adicionar jogador',
   'roster.add.description': 'Entra como convidado, sem conta. O perfil pode ser assumido depois.',
   'roster.add.submit': 'Adicionar',
@@ -376,7 +376,7 @@ export const group = {
   'weekday.short.6': 'Sáb',
 
   'group.tabs': 'Partes do grupo',
-  'group.tab.overview': 'Visão geral',
+  'group.tab.overview': 'Geral',
   'group.tab.places': 'Dias e locais',
   'group.tab.settings': 'Ajustes',
   'group.overview.when': 'Quando e onde',

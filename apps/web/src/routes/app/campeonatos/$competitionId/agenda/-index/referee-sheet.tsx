@@ -39,10 +39,41 @@ export function RefereeSheet({
   )
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'schedule.referees.title' })}
       description={intl.formatMessage({ id: 'schedule.referees.description' })}
+      footer={
+        <Button
+          pending={saving}
+          disabled={placements.length === 0}
+          data-testid="referee-apply"
+          onClick={() => {
+            setSaving(true)
+            void planGames({
+              competitionId: competition.id,
+              plans: placements.flatMap((placement) => {
+                const match = matches.find((row) => row.id === placement.matchId)
+                return match
+                  ? [
+                      {
+                        matchId: match.id,
+                        after: { ...planOf(match), refereeId: placement.refereeId },
+                      },
+                    ]
+                  : []
+              }),
+              label: { id: 'change.referees.assigned', values: { count: placements.length } },
+            }).then((ok) => {
+              setSaving(false)
+              if (ok) onOpenChange(false)
+            })
+          }}
+        >
+          <FormattedMessage id="schedule.referees.apply" values={{ count: placements.length }} />
+        </Button>
+      }
     >
       <div className="flex flex-col gap-4" data-testid="referee-sheet">
         {competition.referees.length === 0 ? (
@@ -81,34 +112,6 @@ export function RefereeSheet({
             })}
           </ol>
         )}
-        <Button
-          pending={saving}
-          disabled={placements.length === 0}
-          data-testid="referee-apply"
-          onClick={() => {
-            setSaving(true)
-            void planGames({
-              competitionId: competition.id,
-              plans: placements.flatMap((placement) => {
-                const match = matches.find((row) => row.id === placement.matchId)
-                return match
-                  ? [
-                      {
-                        matchId: match.id,
-                        after: { ...planOf(match), refereeId: placement.refereeId },
-                      },
-                    ]
-                  : []
-              }),
-              label: { id: 'change.referees.assigned', values: { count: placements.length } },
-            }).then((ok) => {
-              setSaving(false)
-              if (ok) onOpenChange(false)
-            })
-          }}
-        >
-          <FormattedMessage id="schedule.referees.apply" values={{ count: placements.length }} />
-        </Button>
       </div>
     </Sheet>
   )

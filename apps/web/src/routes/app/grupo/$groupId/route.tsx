@@ -3,9 +3,11 @@ import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { setCurrentGroup, useGroup, useStanding, useViewer } from '@/lib/data'
 import { NotFound } from '../../-shared/not-found'
+import { pageHead } from '@/lib/head'
 
 /* Everything under one group. Parses the id once and guards against unknown groups. */
 export const Route = createFileRoute('/app/grupo/$groupId')({
+  head: () => pageHead({ description: 'meta.group.description' }),
   params: { parse: (raw) => ({ groupId: GroupId.parse(raw.groupId) }) },
   component: GroupLayout,
 })

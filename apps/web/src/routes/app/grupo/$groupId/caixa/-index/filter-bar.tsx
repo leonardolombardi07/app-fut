@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
+import { usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { type Filters } from '../../../../-shared/ledger/filters'
 import { categoryIcon, categoryLabel } from '../../../../-shared/ledger/model'
+import { PartyAvatar } from '../../../../-shared/ledger/party-avatar'
 import { type NameOf } from '../../../../-shared/ledger/parties'
 
 type Period = 'always' | 'thisMonth' | 'lastMonth' | 'last3' | 'thisYear' | 'custom'
@@ -126,6 +128,7 @@ export function FilterBar({
   nameOf: NameOf
 }) {
   const intl = useIntl()
+  const players = usePlayers()
   const format = useFormat()
   const period = periodOf(filters, today)
   const [custom, setCustom] = useState(period === 'custom')
@@ -186,7 +189,11 @@ export function FilterBar({
             value={filters.person ?? ''}
             options={[
               { value: '', label: intl.formatMessage({ id: 'ledger.filter.anyone' }) },
-              ...people.map((id) => ({ value: id, label: nameOf(id, { you: false }) })),
+              ...people.map((id) => ({
+                value: id,
+                label: nameOf(id, { you: false }),
+                media: <PartyAvatar party={id} players={players} />,
+              })),
             ]}
             onValueChange={(next) => {
               set({ person: people.find((id) => id === next) })

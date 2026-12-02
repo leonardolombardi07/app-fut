@@ -72,6 +72,9 @@ import {
   VenueId,
   VouchId,
   AttributeChangeId,
+  PhotoId,
+  MediaId,
+  MediaNoteId,
 } from './ids'
 import {
   BillingPeriod,
@@ -100,6 +103,21 @@ import {
   momentIsEmpty,
 } from './match'
 import { Markdown } from './markdown'
+import { Photo } from './photo'
+import {
+  Fraction,
+  Media,
+  MediaContext,
+  MediaFile,
+  MediaMatch,
+  MediaNote,
+  MediaNoteText,
+  MediaPlayers,
+  MediaSource,
+  MediaTitle,
+  VideoTime,
+  spanIsOrdered,
+} from './media'
 import { Centavos } from './money'
 import {
   ClubName,
@@ -113,6 +131,7 @@ import {
   WeakFoot,
   WeightKg,
   otherPositionLimit,
+  BirthDate,
 } from './player'
 import { Playstyles } from './playstyle'
 import {
@@ -164,6 +183,10 @@ export const resources = {
   matchEvents: MatchEvent,
   ledger: LedgerEntry,
   attachments: Attachment,
+  photos: Photo,
+  mediaFiles: MediaFile,
+  media: Media,
+  mediaNotes: MediaNote,
   pools: Pool,
   competitions: Competition,
   rulings: Ruling,
@@ -272,7 +295,7 @@ export const commands = {
             position: Position.optional(),
             /* What else is known when they are added. All of it can be set later too. */
             otherPositions: z.array(Position).max(otherPositionLimit).optional(),
-            birthDate: z.iso.date().optional(),
+            birthDate: BirthDate.optional(),
             country: CountryCode.optional(),
             foot: Foot.optional(),
             weakFoot: WeakFoot.optional(),
@@ -280,8 +303,12 @@ export const commands = {
             heightCm: HeightCm.optional(),
             weightKg: WeightKg.optional(),
             club: ClubName.optional(),
+            /** Uploaded for this player id before the command, as `photos` row. */
+            photo: PhotoId.optional(),
             /** Ratings to start from. Needs `ratings.edit` as well as `roster.edit`. */
             attributes: Attributes.optional(),
+            /** Playstyles to start from. Needs `ratings.edit` as well, like attributes. */
+            playstyles: Playstyles.optional(),
           }),
         )
         .min(1),
@@ -314,7 +341,7 @@ export const commands = {
       firstName: PersonName.optional(),
       lastName: PersonName.nullable().optional(),
       nickname: DisplayName.nullable().optional(),
-      birthDate: z.iso.date().nullable().optional(),
+      birthDate: BirthDate.nullable().optional(),
       country: CountryCode.nullable().optional(),
       foot: Foot.nullable().optional(),
       weakFoot: WeakFoot.nullable().optional(),
@@ -324,6 +351,8 @@ export const commands = {
       weightKg: WeightKg.nullable().optional(),
       /** Replaces the list; the main position is refused. */
       otherPositions: z.array(Position).max(otherPositionLimit).nullable().optional(),
+      /** A photo uploaded for this player. Refused for a minor; `null` takes it away. */
+      photo: PhotoId.nullable().optional(),
     }),
     touches: ['players'],
   }),
@@ -1171,6 +1200,70 @@ export const commands = {
     }),
     touches: ['competitions', 'competitionLog'],
   }),
+  /* Media: photos and videos of a pelada or a championship (architecture.md section 24) */
+  /**
+   * Puts uploaded files on a pelada's or championship's media. The files
+   * were uploaded to its group, are not used by another item, and match the
+   * kind. Needs `media.add` in the group.
+   */
+  addMedia: command({
+    input: z.object({
+      mediaId: MediaId,
+      context: MediaContext,
+      source: MediaSource,
+      title: MediaTitle.optional(),
+      description: Markdown.optional(),
+      match: MediaMatch.optional(),
+      players: MediaPlayers,
+    }),
+    touches: ['media'],
+  }),
+  /**
+   * Changes what is said about a media item: each field present is set, and
+   * `null` clears it. Who added it, or an organizer.
+   */
+  editMedia: command({
+    input: z.object({
+      mediaId: MediaId,
+      title: MediaTitle.nullable().optional(),
+      description: Markdown.nullable().optional(),
+      match: MediaMatch.nullable().optional(),
+      players: MediaPlayers.optional(),
+    }),
+    touches: ['media'],
+  }),
+  /** Takes a media item down. Kept, so it can be put back. */
+  removeMedia: command({ input: z.object({ mediaId: MediaId }), touches: ['media'] }),
+  restoreMedia: command({ input: z.object({ mediaId: MediaId }), touches: ['media'] }),
+  /** Pins a note on a media item. Anyone who may add media to its group. */
+  addMediaNote: command({
+    input: z
+      .object({
+        noteId: MediaNoteId,
+        mediaId: MediaId,
+        x: Fraction,
+        y: Fraction,
+        from: VideoTime.optional(),
+        until: VideoTime.optional(),
+        text: MediaNoteText,
+      })
+      .refine(spanIsOrdered, 'A note ends after it starts'),
+    touches: ['mediaNotes'],
+  }),
+  /** Moves a note, retimes it or rewrites it. `null` clears a time. Its author, or an organizer. */
+  editMediaNote: command({
+    input: z.object({
+      noteId: MediaNoteId,
+      x: Fraction.optional(),
+      y: Fraction.optional(),
+      from: VideoTime.nullable().optional(),
+      until: VideoTime.nullable().optional(),
+      text: MediaNoteText.optional(),
+    }),
+    touches: ['mediaNotes'],
+  }),
+  removeMediaNote: command({ input: z.object({ noteId: MediaNoteId }), touches: ['mediaNotes'] }),
+  restoreMediaNote: command({ input: z.object({ noteId: MediaNoteId }), touches: ['mediaNotes'] }),
   /** The actor has read a competition's notices, up to now. */
   markNoticesSeen: command({
     input: z.object({ competitionId: CompetitionId }),
@@ -1243,6 +1336,20 @@ export const apiPaths = {
    * will hand out a signed upload URL instead; the row stays the same.
    */
   file: (id: string) => `/api/v1/files/${encodeURIComponent(id)}`,
+  /**
+   * A player's photo. `PUT` uploads it (body: the bytes; `content-type`;
+   * `playerId` as a query parameter, which may be a player about to be added)
+   * and creates the `photos` row; `GET` reads it back. Separate from files:
+   * a photo belongs to a player, not to a group.
+   */
+  photo: (id: string) => `/api/v1/photos/${encodeURIComponent(id)}`,
+  /**
+   * The bytes of a photo or video of a pelada or championship. `PUT` uploads
+   * them (body: the bytes; `content-type`; `groupId` as a query parameter)
+   * and creates the `mediaFiles` row; `GET` reads them back and answers a
+   * `Range` request with the part asked for, so a video can be scrubbed.
+   */
+  mediaFile: (id: string) => `/api/v1/media/${encodeURIComponent(id)}`,
 } as const
 
 /** The request header that carries an uploaded file's name, URI-encoded. */

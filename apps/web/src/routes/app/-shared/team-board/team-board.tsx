@@ -458,6 +458,7 @@ export function TeamBoard({
       </div>
 
       <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={openedPerson !== undefined}
         onOpenChange={(open) => {
           if (!open) setOpenPick(undefined)

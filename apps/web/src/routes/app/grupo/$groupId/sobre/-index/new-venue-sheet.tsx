@@ -1,5 +1,5 @@
 import { VenueName, type CourtId, type GameFormat, type VenueId } from '@repo/domain'
-import { useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
@@ -29,6 +29,9 @@ export function NewVenueSheet({
   onCreated: (venueId: VenueId, courtId: CourtId | undefined) => void
 }) {
   const intl = useIntl()
+  /* The name is what everyone types first. */
+  const nameField = useRef<HTMLInputElement>(null)
+  const formId = useId()
   const nearby = useVenues().find((venue) => venue.id === near)
   const [name, setName] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
@@ -49,12 +52,20 @@ export function NewVenueSheet({
 
   return (
     <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+      initialFocus={nameField}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'venue.new.title' })}
       description={intl.formatMessage({ id: 'venue.new.description' })}
+      footer={
+        <Button type="submit" form={formId} disabled={sending} data-testid="venue-new-submit">
+          <FormattedMessage id="venue.new.submit" />
+        </Button>
+      }
     >
       <form
+        id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
@@ -84,7 +95,7 @@ export function NewVenueSheet({
           label={intl.formatMessage({ id: 'venue.field.name' })}
           value={name}
           maxLength={60}
-          autoFocus
+          ref={nameField}
           data-testid="venue-new-name"
           onChange={(event) => {
             setName(event.target.value)
@@ -141,9 +152,6 @@ export function NewVenueSheet({
           value={size ?? sizeOf[format]}
           onValueChange={setSize}
         />
-        <Button type="submit" disabled={sending} data-testid="venue-new-submit">
-          <FormattedMessage id="venue.new.submit" />
-        </Button>
       </form>
     </Sheet>
   )

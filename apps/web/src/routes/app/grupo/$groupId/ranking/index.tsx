@@ -10,8 +10,10 @@ import { PlayerRow } from '../../../-shared/player-row'
 import { Screen } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
 import { dot } from '@/lib/punctuation'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/ranking/')({
+  head: () => pageHead({ title: 'meta.group.ranking.title' }),
   component: RankingScreen,
 })
 

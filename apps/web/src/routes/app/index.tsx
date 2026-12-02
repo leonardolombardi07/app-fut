@@ -1,7 +1,9 @@
 import { Navigate, createFileRoute } from '@tanstack/react-router'
 import { useHomeGroupId, useViewer } from '@/lib/data'
+import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/')({
+  head: () => pageHead({ title: 'meta.app.title' }),
   component: Entry,
 })
 

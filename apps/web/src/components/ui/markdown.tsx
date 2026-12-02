@@ -1,4 +1,4 @@
-import { type ComponentProps } from 'react'
+import { type ComponentProps, type ReactNode } from 'react'
 import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { cn } from '@/lib/cn'
@@ -9,9 +9,15 @@ import { cn } from '@/lib/cn'
  * anything outside the reduced syntax is shown as its plain text.
  */
 
-/** What renders. Headings, images, tables and code blocks fall back to their text. */
+/** What renders. Images, tables and code blocks fall back to their text. */
 const allowedElements = [
   'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
   'br',
   'strong',
   'em',
@@ -32,8 +38,23 @@ function urlTransform(url: string): string {
   return safeProtocol.test(safe) ? safe : ''
 }
 
+/*
+ * A heading someone wrote is a bold line, not a heading of the page: the text
+ * sits inside a card that has its own title, and the page's outline is the
+ * app's, not the writer's.
+ */
+function Heading({ children }: { children?: ReactNode }) {
+  return <p className="font-semibold text-text">{children}</p>
+}
+
 /* Each element takes only what it needs: the parser's own `node` never reaches the page. */
 const components: Components = {
+  h1: Heading,
+  h2: Heading,
+  h3: Heading,
+  h4: Heading,
+  h5: Heading,
+  h6: Heading,
   a: ({ href, children }) =>
     href === undefined || href === '' ? (
       <span>{children}</span>
