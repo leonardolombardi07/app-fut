@@ -160,6 +160,9 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   /* Phone step, only for invites that ask for it. Any 4 digits pass in the mock. */
   const [phoneStep, setPhoneStep] = useState<'idle' | 'code' | 'verified'>('idle')
   const [code, setCode] = useState('')
+  const [phone, setPhone] = useState('')
+  /* A Brazilian mobile with its area code, however it is punctuated. */
+  const validPhone = phone.replace(/\D/g, '').length >= 10
 
   if (!group || !session) return null
   const venue = venues.find((row) => row.id === session.venueId)
@@ -304,11 +307,20 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
       ) : needsPhone ? (
         <form
           className="flex flex-col gap-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
-            if (phoneStep === 'idle') setPhoneStep('code')
-            else if (/^\d{4}$/.test(code)) setPhoneStep('verified')
-            else setShowError(true)
+            if (phoneStep === 'idle') {
+              if (!validPhone) {
+                setShowError(true)
+                return
+              }
+              setShowError(false)
+              setPhoneStep('code')
+            } else if (/^\d{4}$/.test(code)) {
+              setShowError(false)
+              setPhoneStep('verified')
+            } else setShowError(true)
           }}
         >
           <div>
@@ -327,6 +339,13 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
               inputMode="tel"
               autoComplete="tel"
               required
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value)
+              }}
+              {...(showError && !validPhone
+                ? { error: intl.formatMessage({ id: 'invite.phone.invalid' }) }
+                : {})}
             />
           ) : (
             <TextField

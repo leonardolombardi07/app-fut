@@ -124,6 +124,7 @@ export const session = {
   'invite.phone.codeHint': 'Protótipo: qualquer código de 4 dígitos funciona.',
   'invite.phone.verify': 'Confirmar código',
   'invite.phone.error': 'Digite os 4 dígitos do código.',
+  'invite.phone.invalid': 'Digite o celular com DDD.',
   'invite.done.confirmed': 'Tá confirmado, {name}!',
   'invite.done.waitlisted': 'Você é o {position}º na espera, {name}',
   'invite.done.waitlistedHint': 'Lotou, mas se alguém sair a vaga é sua. A gente avisa.',
