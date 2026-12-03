@@ -1,5 +1,6 @@
 import {
   AttendanceId,
+  AttributeBatchId,
   AttributeChangeId,
   AvailabilityId,
   TeamId,
@@ -346,6 +347,62 @@ export function setAttributes(input: {
     },
     saved,
   )
+  return saved
+}
+
+/**
+ * A table's save: everyone edited there, as one batch, so each gets one
+ * snapshot dated alike. Confirmed, not optimistic: it is a deliberate save of
+ * many people, not a live edit, and the table keeps its draft until it lands.
+ * An entry may equal what is stored, which logs a snapshot with no change.
+ *
+ * Undo is one step for the whole save: a new batch putting everyone back,
+ * itself a snapshot (the log is append-only). It is refused if anyone's
+ * attributes moved since, so it never overwrites someone else's edit.
+ */
+export function saveAttributes(input: {
+  groupId: string
+  entries: readonly { membershipId: string; attributes: Attributes }[]
+}): Promise<boolean> {
+  const groupId = GroupId.parse(input.groupId)
+  const next = input.entries.map((entry) => ({
+    membershipId: MembershipId.parse(entry.membershipId),
+    attributes: entry.attributes,
+  }))
+  if (next.length === 0) return Promise.resolve(true)
+  function read(membershipId: MembershipId): Attributes | undefined {
+    return collections().memberships.get(membershipId)?.attributes
+  }
+  function write(
+    entries: readonly { membershipId: MembershipId; attributes: Attributes }[],
+  ): Promise<boolean> {
+    return send('saveAttributes', {
+      groupId,
+      batchId: AttributeBatchId.parse(newId()),
+      entries: entries.map((entry) => ({
+        ...entry,
+        changeId: AttributeChangeId.parse(newId()),
+      })),
+    })
+  }
+  function stands(entries: readonly { membershipId: MembershipId; attributes: Attributes }[]) {
+    return entries.every((entry) => sameValue(read(entry.membershipId), entry.attributes))
+  }
+  const before = next.flatMap((entry) => {
+    const attributes = read(entry.membershipId)
+    return attributes === undefined ? [] : [{ membershipId: entry.membershipId, attributes }]
+  })
+  const saved = write(next)
+  if (before.length === next.length) {
+    rememberUntilRefused(
+      {
+        label: { id: 'change.attributesSaved', values: { count: next.length } },
+        undo: () => (stands(next) ? write(before) : Promise.resolve(reportStale())),
+        redo: () => (stands(before) ? write(next) : Promise.resolve(reportStale())),
+      },
+      saved,
+    )
+  }
   return saved
 }
 

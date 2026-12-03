@@ -713,7 +713,7 @@ export function createSeed(now: Date): Seed {
     ['joao', 1],
   ]
   const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(
-    ([key, delta], index) => {
+    ([key, delta]) => {
       const person = squad.find((candidate) => candidate.key === key)
       const membership = memberships.find((row) => row.id === `membership-quinta-${key}`)
       if (!person || !membership) return []
@@ -728,8 +728,10 @@ export function createSeed(now: Date): Seed {
           playerId: pid(key),
           before: setOverall(after, person.position, skillScore(overall - delta)),
           after,
+          /* Saved together from the squad's table: one snapshot each, dated alike. */
+          batchId: 'attribute-batch-last-update',
           by: organizer,
-          at: iso(nowMs - 3 * day + index * 60 * 1000),
+          at: iso(nowMs - 3 * day),
         },
       ]
     },

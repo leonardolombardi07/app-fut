@@ -125,6 +125,10 @@ export type VenueChangeId = z.infer<typeof VenueChangeId>
 export const AttributeChangeId = z.string().min(1).brand<'AttributeChangeId'>()
 export type AttributeChangeId = z.infer<typeof AttributeChangeId>
 
+/** One save of attributes from a table: every line it wrote is one snapshot. */
+export const AttributeBatchId = z.string().min(1).brand<'AttributeBatchId'>()
+export type AttributeBatchId = z.infer<typeof AttributeBatchId>
+
 /** The bytes of a photo or video taken at a pelada or a championship. */
 export const MediaFileId = z.string().min(1).brand<'MediaFileId'>()
 export type MediaFileId = z.infer<typeof MediaFileId>

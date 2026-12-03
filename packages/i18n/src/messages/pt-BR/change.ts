@@ -19,6 +19,8 @@ export const change = {
   'change.details': 'dados do jogador',
   'change.policy': 'regra de entrada',
   'change.attributes': 'atributos',
+  'change.attributesSaved':
+    '{count, plural, one {atributos de # pessoa salvos} other {atributos de # pessoas salvos}}',
   'change.playstyles': 'estilos de jogo',
   'change.tie': 'afinidade',
   'change.defaults': 'padrões do grupo',
