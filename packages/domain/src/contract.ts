@@ -286,6 +286,37 @@ function command<Input extends z.ZodType>(spec: CommandSpec<Input>): CommandSpec
   return spec
 }
 
+/** What leaves the screens with a group: every resource whose rows belong to one. */
+const groupScoped = [
+  'groups',
+  'memberships',
+  'attributeChanges',
+  'invites',
+  'sessions',
+  'attendances',
+  'teams',
+  'tallies',
+  'ties',
+  'matches',
+  'matchEvents',
+  'ledger',
+  'attachments',
+  'mediaFiles',
+  'media',
+  'mediaNotes',
+  'pools',
+  'competitions',
+  'rulings',
+  'competitionLog',
+  'noticesSeen',
+  'series',
+  'polls',
+  'vouches',
+  'openCalls',
+  'peerRatings',
+  'overrides',
+] as const satisfies readonly ResourceName[]
+
 export const commands = {
   /* Groups and members */
   createGroup: command({
@@ -1449,6 +1480,114 @@ export const commands = {
         .max(10),
     }),
     touches: ['competitions', 'matches', 'competitionLog'],
+  }),
+
+  /*
+   * Deleting (architecture.md section 8, "Deleting"). A deletion is a
+   * tombstone: the row stays, with who deleted it and when, and reads skip it
+   * and everything that belongs to it. Append-only logs and money are never
+   * touched, so restoring puts everything back as it was. A match is deleted
+   * by `discardMatch`, a member by `removeMember`.
+   */
+  /**
+   * A pelada, with its matches, teams, answers, totals and media. A court
+   * booked for it is given back. Refused while its caixa entries stand: money
+   * is reversed in the caixa, by someone who may.
+   */
+  deleteSession: command({
+    input: z.object({ sessionId: SessionId }),
+    touches: [
+      'sessions',
+      'attendances',
+      'teams',
+      'tallies',
+      'matches',
+      'matchEvents',
+      'polls',
+      'media',
+      'mediaNotes',
+      'openCalls',
+      'invites',
+      'bookings',
+    ],
+  }),
+  /** Undo of deleting a pelada. A court given back stays given back. */
+  restoreSession: command({
+    input: z.object({ sessionId: SessionId }),
+    touches: [
+      'sessions',
+      'attendances',
+      'teams',
+      'tallies',
+      'matches',
+      'matchEvents',
+      'polls',
+      'media',
+      'mediaNotes',
+      'openCalls',
+      'invites',
+    ],
+  }),
+  /**
+   * A championship, with its games, rulings and log. Refused while its caixa
+   * entries stand, and for a division of a series (the next season reads it).
+   */
+  deleteCompetition: command({
+    input: z.object({ competitionId: CompetitionId }),
+    touches: [
+      'competitions',
+      'matches',
+      'matchEvents',
+      'rulings',
+      'competitionLog',
+      'noticesSeen',
+      'media',
+      'mediaNotes',
+      'openCalls',
+    ],
+  }),
+  restoreCompetition: command({
+    input: z.object({ competitionId: CompetitionId }),
+    touches: [
+      'competitions',
+      'matches',
+      'matchEvents',
+      'rulings',
+      'competitionLog',
+      'noticesSeen',
+      'media',
+      'mediaNotes',
+      'openCalls',
+    ],
+  }),
+  /**
+   * The whole group: its members, peladas, championships, caixa and media
+   * leave every screen. Nothing is erased, and players keep their profiles.
+   */
+  deleteGroup: command({
+    input: z.object({ groupId: GroupId }),
+    touches: groupScoped,
+  }),
+  restoreGroup: command({
+    input: z.object({ groupId: GroupId }),
+    touches: groupScoped,
+  }),
+  /**
+   * A place nobody uses: no pelada, championship, usual day or booking
+   * points at it. By whoever added it, or a manager of its club.
+   */
+  deleteVenue: command({
+    input: z.object({ venueId: VenueId }),
+    touches: ['venues', 'venueChanges', 'venueMedia', 'clubs'],
+  }),
+  restoreVenue: command({
+    input: z.object({ venueId: VenueId }),
+    touches: ['venues', 'venueChanges', 'venueMedia', 'clubs'],
+  }),
+  /** Ends an invite link now. Who already joined by it stays. */
+  revokeInvite: command({
+    input: z.object({ inviteId: InviteId }),
+    touches: ['invites'],
   }),
 } as const
 
