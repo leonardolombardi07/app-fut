@@ -4,7 +4,7 @@ The single place where progress is tracked. Update it in the same commit as the 
 
 Build order (architecture.md section 2): whole-product UI on web against mocks → backend → native app.
 
-**Current batch of improvements:** tracked item by item in [backlog.csv](backlog.csv) (status, wave, stream, dependencies). Only the coordinating session edits it; other sessions report back.
+**Current batch of improvements:** tracked item by item in [backlog.csv](backlog.csv) (status, wave, stream, dependencies). Only the coordinating session edits it; other sessions report back. Each stream runs in its own session and git worktree, on its own branch; the coordinator lists the branches to merge.
 
 **Where the work is:** everything is on `main` (the `skeleton` and `depth` branches point at older or the same commits). Nothing is pushed: there is no remote. Run `pnpm dev` and open http://localhost:3000/dev for the screen index.
 
