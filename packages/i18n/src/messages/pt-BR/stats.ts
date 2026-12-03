@@ -4,6 +4,8 @@ export const stats = {
   'stats.tabs': 'Visões das estatísticas',
   'stats.tab.overview': 'Visão geral',
   'stats.tab.rankings': 'Rankings',
+  'stats.overall.link': 'Ranking geral',
+  'stats.overall.hint': 'A nota geral de cada um, de todos os tempos, sem período nem filtros',
   'stats.tab.table': 'Tabela',
 
   'stats.tab.me': 'Você',
@@ -31,6 +33,10 @@ export const stats = {
   'stats.team.score': 'Nota',
   'stats.team.conceded': 'Gols sofridos por jogo',
   'stats.team.shareText': 'Seleção do período: {names}. {group}, {period}.',
+  'stats.team.numbers': 'A seleção somada',
+  'stats.team.numbers.goals': 'Gols',
+  'stats.team.numbers.assists': 'Assistências',
+  'stats.team.numbers.wins': 'Vitórias',
 
   'stats.poster.title': 'Imagem para compartilhar',
   'stats.poster.hint': 'No tamanho de um story. Compartilhe, baixe ou copie.',
@@ -103,6 +109,10 @@ export const stats = {
   'stats.duel.shareText': 'Mano a mano: {a} {score} {b}. {group}, {period}.',
   'stats.duel.skills.hint': 'Como estão hoje no grupo, não só no período.',
   'stats.duel.skills.none': '{name} ainda não tem atributos no grupo.',
+  'stats.duel.noGames': '{name} não jogou no período',
+  'stats.duel.allTime': 'Desde sempre, em peladas e campeonatos',
+  'stats.duel.know': 'Já se conhecem',
+  'stats.duel.dontKnow': 'Ainda não se conhecem',
 
   'stats.historic.title': 'Jogos históricos',
   'stats.historic.hint':
@@ -189,6 +199,17 @@ export const stats = {
   'stats.filters.noMatch': 'Nada encontrado',
   'stats.filters.sessions.empty': 'Nenhuma pelada neste período',
   'stats.filters.competitions.empty': 'Nenhum jogo de campeonato neste período',
+  'stats.filters.nothing.f': 'Nenhuma no período',
+  'stats.filters.nothing.m': 'Nenhum no período',
+  'stats.sources.sessions': 'Peladas',
+  'stats.sources.competitions': 'Campeonatos',
+  'stats.sources.sessions.detail':
+    '{matches, plural, one {# jogo} other {# jogos}} · {goals, plural, one {# gol} other {# gols}}',
+  'stats.sources.competitions.detail':
+    '{days, plural, one {# dia} other {# dias}} · {matches, plural, one {# jogo} other {# jogos}} · {goals, plural, one {# gol} other {# gols}}',
+  'stats.sources.sessions.none': 'Nenhuma pelada no período',
+  'stats.sources.competitions.none': 'Nenhum campeonato no período',
+  'stats.sources.filteredOut': 'Fora dos filtros',
   'stats.filters.label.sessions':
     '{kind, select, none {Sem peladas} other {{count, plural, one {# pelada} other {# peladas}}}}',
   'stats.filters.label.competitions':

@@ -216,18 +216,11 @@ export function SkillsTable({
   )
 }
 
-/** Two players side by side: level, the groups with their details, and their record. */
-export function Comparison({
-  pair,
-  groups,
-}: {
-  pair: Pair<Contender>
-  groups: readonly AttributeGroup[]
-}) {
+/** Who the two are: position, country and age. Nobody is ahead in any of it. */
+export function AboutTable({ pair }: { pair: Pair<Contender> }) {
   const intl = useIntl()
   const [at] = useState(now)
   const [a, b] = pair
-  const names: Pair<string> = [a.name, b.name]
   const ages: Pair<number | null> = [shownAge(a.player, at), shownAge(b.player, at)]
 
   function words(player: Player): ReactNode {
@@ -253,45 +246,30 @@ export function Comparison({
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-6" data-testid="comparison">
-      <SkillsTable pair={pair} groups={groups} />
-      <Table caption={<FormattedMessage id="compare.record" />} names={names}>
-        <tbody>
-          {(['games', 'won', 'goals', 'assists', 'sessions'] as const).map((key) => (
-            <Row
-              key={key}
-              values={[a.record?.[key] ?? null, b.record?.[key] ?? null]}
-              label={<FormattedMessage id={`compare.record.${key}`} />}
-            />
-          ))}
-        </tbody>
-      </Table>
-      <Table caption={<FormattedMessage id="compare.about" />} names={names}>
-        <tbody>
-          <tr className="border-t border-border">
-            {words(a.player)}
-            <th scope="row" className="text-center text-sm font-normal">
-              <FormattedMessage id="lens.position" />
-            </th>
-            {words(b.player)}
-          </tr>
-          <tr className="border-t border-border">
-            {country(a.player)}
-            <th scope="row" className="text-center text-sm font-normal">
-              <FormattedMessage id="lens.country" />
-            </th>
-            {country(b.player)}
-          </tr>
-          {/* Nobody is ahead by being older. */}
-          <tr className="border-t border-border">
-            <td className="py-2 text-center text-sm">{ages[0] ?? unknownValue}</td>
-            <th scope="row" className="text-center text-sm font-normal">
-              <FormattedMessage id="lens.age" />
-            </th>
-            <td className="py-2 text-center text-sm">{ages[1] ?? unknownValue}</td>
-          </tr>
-        </tbody>
-      </Table>
-    </div>
+    <Table caption={<FormattedMessage id="compare.about" />} names={[a.name, b.name]}>
+      <tbody>
+        <tr className="border-t border-border">
+          {words(a.player)}
+          <th scope="row" className="text-center text-sm font-normal">
+            <FormattedMessage id="lens.position" />
+          </th>
+          {words(b.player)}
+        </tr>
+        <tr className="border-t border-border">
+          {country(a.player)}
+          <th scope="row" className="text-center text-sm font-normal">
+            <FormattedMessage id="lens.country" />
+          </th>
+          {country(b.player)}
+        </tr>
+        <tr className="border-t border-border">
+          <td className="py-2 text-center text-sm">{ages[0] ?? unknownValue}</td>
+          <th scope="row" className="text-center text-sm font-normal">
+            <FormattedMessage id="lens.age" />
+          </th>
+          <td className="py-2 text-center text-sm">{ages[1] ?? unknownValue}</td>
+        </tr>
+      </tbody>
+    </Table>
   )
 }

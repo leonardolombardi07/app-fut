@@ -16,7 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { dot } from '@/lib/punctuation'
 import { PeekProvider, usePeek, type PeekOptions } from '../player-peek'
-import { BestTeam, shapeOf, type TeamShape } from './best-team'
+import { BestTeam, shapeOf, teamBoardId, useTeamBoard, type TeamShape } from './best-team'
 import { automaticGames } from './games-filter'
 import { type CardOrigin } from './highlight-card'
 import { Highlights } from './highlights'
@@ -48,6 +48,7 @@ export function ScopedStats({
   onTabChange,
   origin,
   empty,
+  gamesFilter = true,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -64,6 +65,11 @@ export function ScopedStats({
   origin: CardOrigin
   /** What to say before anything was played. */
   empty: ReactNode
+  /**
+   * Whether the tabs that rank offer who has played enough. Off for one
+   * pelada, where everyone played the one day and the default counts them all.
+   */
+  gamesFilter?: boolean
 }) {
   const intl = useIntl()
   const navigate = useNavigate()
@@ -99,8 +105,14 @@ export function ScopedStats({
     needed.min,
     capNote,
   )
+  const teamOpen = opened?.kind === 'highlight' && opened.id === teamBoardId
+  const teamBoard = useTeamBoard(listed, players, needed.min, teamOpen)
   const openBoard =
-    opened?.kind === 'highlight' ? boards.find((board) => board.id === opened.id) : metricBoard
+    opened?.kind === 'highlight'
+      ? teamOpen
+        ? teamBoard
+        : boards.find((board) => board.id === opened.id)
+      : metricBoard
   const listsOrigin: CardOrigin =
     needed.max === undefined
       ? origin
@@ -141,6 +153,7 @@ export function ScopedStats({
 
   /* One subject has no period or sources to pick: only who has played enough, on the tabs that rank. */
   function gamesControl() {
+    if (!gamesFilter) return null
     return (
       <StatsFilters
         games={{ stats, filter: games, range: needed, onChange: setGames }}
@@ -189,6 +202,9 @@ export function ScopedStats({
                     onShapeChange={setChosenShape}
                     minGames={needed.min}
                     origin={listsOrigin}
+                    onOpenRanking={() => {
+                      setOpened({ kind: 'highlight', id: teamBoardId })
+                    }}
                   />
                 )}
               </Highlights>

@@ -9,10 +9,19 @@ import {
   type GamesFilter,
   type GroupId,
 } from '@repo/domain'
-import { createFileRoute } from '@tanstack/react-router'
-import { LayoutDashboard, Sparkles, Swords, Table2, Trophy, UserRound } from 'lucide-react'
+import { type MessageKey } from '@repo/i18n'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import {
+  ChevronRight,
+  LayoutDashboard,
+  ListOrdered,
+  Sparkles,
+  Table2,
+  Trophy,
+  UserRound,
+} from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -31,9 +40,17 @@ import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
+import { CompareIcon } from '../../../-shared/compare-icon'
 import { PeekProvider } from '../../../-shared/player-peek'
-import { BestTeam, shapeOf, type TeamShape } from '../../../-shared/stats/best-team'
+import {
+  BestTeam,
+  shapeOf,
+  teamBoardId,
+  useTeamBoard,
+  type TeamShape,
+} from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
+import { WithBonds } from '../../../-shared/compare/mano-a-mano'
 import { useContenders } from '../../../-shared/compare/use-contenders'
 import {
   GamesParam,
@@ -68,6 +85,7 @@ import {
   sourcesParams,
   type Sources,
 } from '../../../-shared/stats/scope'
+import { SourcesSplit } from '../../../-shared/stats/sources-split'
 import { StatsFilters, useSourcesLabel } from '../../../-shared/stats/stats-filters'
 import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
@@ -206,8 +224,14 @@ function Stats({ groupId }: { groupId: GroupId }) {
     minGames,
     capNote,
   )
+  const teamOpen = opened?.kind === 'highlight' && opened.id === teamBoardId
+  const teamBoard = useTeamBoard(listed, players, minGames, teamOpen)
   const openBoard =
-    opened?.kind === 'highlight' ? boards.find((board) => board.id === opened.id) : metricBoard
+    opened?.kind === 'highlight'
+      ? teamOpen
+        ? teamBoard
+        : boards.find((board) => board.id === opened.id)
+      : metricBoard
 
   function go(next: {
     aba?: Tab
@@ -312,7 +336,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
     {
       value: 'duelo',
       label: intl.formatMessage({ id: 'stats.tab.duel' }),
-      icon: <Swords className="size-4" />,
+      icon: <CompareIcon className="size-4" />,
       testId: 'stats-tab-duel',
     },
     {
@@ -335,6 +359,16 @@ function Stats({ groupId }: { groupId: GroupId }) {
     },
   ]
   const empty = stats.totals.days === 0
+  /*
+   * When the filters leave only one side and the period has none of it, say
+   * which: "no championship" is an answer, an empty screen is a puzzle.
+   */
+  const emptyTitle: MessageKey =
+    sources.sessions.kind === 'none' && options.competitions.length === 0
+      ? 'stats.sources.competitions.none'
+      : sources.competitions.kind === 'none' && options.sessions.length === 0
+        ? 'stats.sources.sessions.none'
+        : 'stats.period.empty'
   /** Where a shared card leads: this screen, on the tab it came from and this period. */
   function originOf(from: Tab, more: Record<string, string> = {}): CardOrigin {
     const query = new URLSearchParams({
@@ -504,7 +538,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                 {empty ? (
                   <div className="pt-4">
                     <EmptyState
-                      title={intl.formatMessage({ id: 'stats.period.empty' })}
+                      title={intl.formatMessage({ id: emptyTitle })}
                       action={
                         <Button
                           variant="secondary"
@@ -519,7 +553,8 @@ function Stats({ groupId }: { groupId: GroupId }) {
                   </div>
                 ) : (
                   <>
-                    <TabPanel value="geral">
+                    <TabPanel value="geral" className="flex flex-col gap-6">
+                      <SourcesSplit stats={stats} options={options} />
                       <Overview
                         stats={stats}
                         players={players}
@@ -549,18 +584,23 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       </You>
                     </TabPanel>
                     <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                      <Duel
-                        stats={stats}
-                        players={players}
-                        minGames={minGames}
-                        a={a ?? viewer.playerId}
-                        b={b}
-                        onChange={(duel) => {
-                          go({ duel })
-                        }}
-                        origin={duelOrigin}
-                        skills={standing === 'outsider' ? undefined : contenders}
-                      />
+                      <WithBonds groupId={groupId} insights={insights}>
+                        {(bonds) => (
+                          <Duel
+                            stats={stats}
+                            players={players}
+                            minGames={minGames}
+                            a={a ?? viewer.playerId}
+                            b={b}
+                            onChange={(duel) => {
+                              go({ duel })
+                            }}
+                            origin={duelOrigin}
+                            skills={standing === 'outsider' ? undefined : contenders}
+                            {...(bonds === undefined ? {} : { bonds })}
+                          />
+                        )}
+                      </WithBonds>
                     </TabPanel>
                     {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
                     <TabPanel value="destaques" className="@container flex flex-col gap-4">
@@ -580,12 +620,16 @@ function Stats({ groupId }: { groupId: GroupId }) {
                             }}
                             minGames={minGames}
                             origin={originOf('destaques')}
+                            onOpenRanking={() => {
+                              setOpened({ kind: 'highlight', id: teamBoardId })
+                            }}
                           />
                         )}
                       </Highlights>
                       <Historic stats={stats} players={players} origin={originOf('destaques')} />
                     </TabPanel>
                     <TabPanel value="rankings" className="@container flex flex-col gap-4">
+                      {standing === 'outsider' ? null : <OverallLink groupId={groupId} />}
                       <Leaderboards
                         stats={listed}
                         players={players}
@@ -655,6 +699,32 @@ function Stats({ groupId }: { groupId: GroupId }) {
         )}
       </div>
     </PeekProvider>
+  )
+}
+
+/**
+ * The group's general ranking, by everyone's overall: a page of its own, not
+ * one more ranking of the period, so it says what makes it different.
+ */
+function OverallLink({ groupId }: { groupId: GroupId }) {
+  return (
+    <Link
+      to="/app/grupo/$groupId/ranking"
+      params={{ groupId }}
+      data-testid="stats-overall-ranking"
+      className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action @3xl:self-start"
+    >
+      <ListOrdered aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">
+          <FormattedMessage id="stats.overall.link" />
+        </span>
+        <span className="block text-sm text-text-muted">
+          <FormattedMessage id="stats.overall.hint" />
+        </span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+    </Link>
   )
 }
 

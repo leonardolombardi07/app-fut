@@ -5,6 +5,8 @@ import {
   formationText,
   formationsFor,
   initials,
+  regular,
+  teamScore,
   type Formation,
   type GroupStats,
   type Player,
@@ -12,15 +14,16 @@ import {
   type Position,
   type TeamSize,
 } from '@repo/domain'
-import { ChevronsUpDown } from 'lucide-react'
+import { ChevronsUpDown, ListOrdered, Minus, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { StageCard } from '@/components/ui/card'
 import { ComboboxMenu } from '@/components/ui/combobox'
-import { Stepper } from '@/components/ui/stepper'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useFormat } from '@/lib/format'
+import { normalize } from '@/lib/search'
 import { space, unknownValue } from '@/lib/punctuation'
 import { useFormationOptions } from '../lineup-editor/team-shape'
 import { Pitch } from '../pitch'
@@ -29,6 +32,7 @@ import { PlayerLink } from '../player-peek'
 import { type CardOrigin } from './highlight-card'
 import { type PosterPlace } from './poster'
 import { PosterShare, posterFace } from './poster-share'
+import { type Board } from './use-boards'
 
 /**
  * Their photo when there is one, else initials; a name with no player left is
@@ -68,6 +72,7 @@ export function BestTeam({
   onShapeChange,
   minGames,
   origin,
+  onOpenRanking,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -75,6 +80,8 @@ export function BestTeam({
   onShapeChange: (shape: TeamShape) => void
   minGames: number
   origin: CardOrigin
+  /** Opens everyone in the running, by the score that picks the team (`useTeamBoard`). */
+  onOpenRanking?: () => void
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -133,68 +140,106 @@ export function BestTeam({
     { type: 'conjunction' },
   )
 
+  const numbers = [
+    { id: 'goals', label: 'stats.team.numbers.goals', value: total(stats, lineup.slots, 'goals') },
+    {
+      id: 'assists',
+      label: 'stats.team.numbers.assists',
+      value: total(stats, lineup.slots, 'assists'),
+    },
+    { id: 'wins', label: 'stats.team.numbers.wins', value: total(stats, lineup.slots, 'won') },
+  ] as const
+
   return (
-    <section className="flex flex-col gap-3" aria-label={title}>
-      {/* Operating controls, so in the calm register above the stage. */}
+    <section aria-label={title}>
       {/*
-       * One row, centred over the pitch: each label on the left of its
-       * control at the same height. A phone stacks them, full width.
+       * One stage: the title with its controls beside it, small, then the
+       * pitch. Wide, the pitch takes the left half and the title, the names
+       * and what the selection adds up to stand on the right.
        */}
-      <div
-        className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-10"
-        data-testid="best-team-shape"
+      <StageCard
+        className="relative grid grid-cols-1 gap-4 @4xl:grid-cols-2 @4xl:items-start @7xl:grid-cols-3"
+        data-testid="best-team"
       >
-        <Stepper
-          label={intl.formatMessage({ id: 'team.size' })}
-          decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-          increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-          min={2}
-          max={11}
-          value={shape.size}
-          testId="best-team-size"
-          onValueChange={(next) => {
-            onShapeChange({ size: next, formation: defaultFormation(next) })
-          }}
-        />
-        <div className="flex min-h-12 items-center justify-between gap-3">
-          <span aria-hidden="true" className="font-semibold">
-            {formationLabel}
-          </span>
-          <ComboboxMenu
-            label={formationLabel}
-            value={formationText(shape.formation)}
-            testId="best-team-formation"
-            options={options}
-            align="end"
-            onValueChange={(text) => {
-              onShapeChange(shapeOf(shape.size, text))
-            }}
-            trigger={
-              <button
-                type="button"
-                data-testid="best-team-formation"
-                className="flex min-h-11 min-w-32 items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 font-semibold tabular-nums hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action data-popup-open:border-action"
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 @4xl:col-start-2 @7xl:col-span-2">
+          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+            {title}
+          </p>
+          <div
+            className="relative z-10 flex flex-wrap items-center gap-x-2 gap-y-1"
+            data-testid="best-team-shape"
+          >
+            <div className="flex items-center gap-1">
+              <span aria-hidden="true" className="text-xs text-on-stage-muted">
+                {intl.formatMessage({ id: 'team.size' })}
+              </span>
+              <IconButton
+                tone="onStage"
+                label={intl.formatMessage({ id: 'team.size.less' })}
+                disabled={shape.size <= 2}
+                className="border border-stage-line hover:border-volt md:size-8"
+                data-testid="best-team-size-less"
+                onClick={() => {
+                  const next = Math.max(2, shape.size - 1)
+                  onShapeChange({ size: next, formation: defaultFormation(next) })
+                }}
               >
-                <span>
+                <Minus aria-hidden="true" className="size-4" />
+              </IconButton>
+              <output
+                className="min-w-6 text-center font-stencil text-xl leading-none tabular-nums"
+                data-testid="best-team-size"
+              >
+                <span className="sr-only">
+                  {intl.formatMessage({ id: 'team.size' })}
+                  {space}
+                </span>
+                {shape.size}
+              </output>
+              <IconButton
+                tone="onStage"
+                label={intl.formatMessage({ id: 'team.size.more' })}
+                disabled={shape.size >= 11}
+                className="border border-stage-line hover:border-volt md:size-8"
+                data-testid="best-team-size-more"
+                onClick={() => {
+                  const next = Math.min(11, shape.size + 1)
+                  onShapeChange({ size: next, formation: defaultFormation(next) })
+                }}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+              </IconButton>
+            </div>
+            <ComboboxMenu
+              label={formationLabel}
+              value={formationText(shape.formation)}
+              testId="best-team-formation"
+              options={options}
+              align="end"
+              onValueChange={(text) => {
+                onShapeChange(shapeOf(shape.size, text))
+              }}
+              trigger={
+                <button
+                  type="button"
+                  data-testid="best-team-formation"
+                  className="flex min-h-11 items-center gap-1.5 rounded-full border border-stage-line px-3 text-sm font-semibold text-on-stage tabular-nums hover:border-volt focus-visible:outline-2 focus-visible:outline-volt md:min-h-8"
+                >
+                  {/* "3-2-1" says it is a formation: the word only for screen readers. */}
                   <span className="sr-only">
                     {formationLabel}
                     {space}
                   </span>
                   {formationText(shape.formation)}
-                </span>
-                <ChevronsUpDown aria-hidden="true" className="size-4 text-text-muted" />
-              </button>
-            }
-          />
+                  <ChevronsUpDown aria-hidden="true" className="size-3.5 text-on-stage-muted" />
+                </button>
+              }
+            />
+          </div>
         </div>
-      </div>
-      <StageCard
-        className="flex flex-col gap-4 @4xl:flex-row @4xl:items-stretch"
-        data-testid="best-team"
-      >
         <Pitch
           lineup={lineup}
-          className="w-full rounded-xl @4xl:max-w-md"
+          className="relative z-10 w-full rounded-xl @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1"
           renderPlace={(place) =>
             place.playerId === null ? (
               /* Focusable, so the reason is reached by keyboard too; a phone has it beside the pitch. */
@@ -239,45 +284,149 @@ export function BestTeam({
             )
           }
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
-            {title}
-          </p>
+        <div className="flex min-w-0 flex-col gap-4 @4xl:col-start-2 @4xl:self-stretch @7xl:col-span-2">
           <h3 className="font-stencil text-3xl leading-none break-words uppercase">{everyone}</h3>
           {open === 0 ? null : (
             <p className="text-sm font-semibold text-on-stage" data-testid="best-team-missing">
               <FormattedMessage id="stats.team.missing" values={{ count: minGames, open }} />
             </p>
           )}
+          {/* What the selection adds up to in the period: the stage's room put to use. */}
+          <dl
+            className="grid grid-cols-3 gap-3 border-t border-stage-line pt-3"
+            aria-label={intl.formatMessage({ id: 'stats.team.numbers' })}
+            data-testid="best-team-numbers"
+          >
+            {numbers.map((number) => (
+              <div key={number.id} className="flex min-w-0 flex-col gap-1">
+                <dt className="truncate text-xs text-on-stage-muted">
+                  <FormattedMessage id={number.label} />
+                </dt>
+                <dd className="font-stencil text-3xl leading-none text-volt tabular-nums">
+                  {intl.formatNumber(number.value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
           <p className="text-sm text-on-stage-muted">{rule}</p>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
-            <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
-              {origin.periodLabel}
-            </span>
+            {onOpenRanking === undefined ? (
+              <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
+                {origin.periodLabel}
+              </span>
+            ) : (
+              /* Covers the card, so a tap anywhere that is not a player or a control opens it. */
+              <button
+                type="button"
+                data-testid="best-team-ranking"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stage-line px-4 text-sm font-semibold text-on-stage after:absolute after:inset-0 after:rounded-2xl hover:border-volt focus-visible:outline-2 focus-visible:outline-volt"
+                onClick={onOpenRanking}
+              >
+                <ListOrdered aria-hidden="true" className="size-4" />
+                <FormattedMessage id="stats.highlight.ranking" />
+              </button>
+            )}
             {/* A team with empty places is not a selection to post. */}
             {open > 0 ? null : (
-              <PosterShare
-                testId="best-team-share"
-                fileName="selecao"
-                text={intl.formatMessage(
-                  { id: 'stats.team.shareText' },
-                  { names: everyone, group: origin.groupName, period: origin.periodLabel },
-                )}
-                url={origin.url}
-                poster={() => ({
-                  kind: 'team',
-                  group: origin.groupName,
-                  period: origin.periodLabel,
-                  app: intl.formatMessage({ id: 'app.name' }),
-                  title,
-                  lines: posterLines(),
-                  detail: rule,
-                })}
-              />
+              <span className="relative z-10">
+                <PosterShare
+                  testId="best-team-share"
+                  fileName="selecao"
+                  text={intl.formatMessage(
+                    { id: 'stats.team.shareText' },
+                    { names: everyone, group: origin.groupName, period: origin.periodLabel },
+                  )}
+                  url={origin.url}
+                  poster={() => ({
+                    kind: 'team',
+                    group: origin.groupName,
+                    period: origin.periodLabel,
+                    app: intl.formatMessage({ id: 'app.name' }),
+                    title,
+                    lines: posterLines(),
+                    detail: rule,
+                  })}
+                />
+              </span>
             )}
           </div>
         </div>
       </StageCard>
     </section>
   )
+}
+
+/** The selection's ranking, among the highlights' boards. */
+export const teamBoardId = 'team'
+
+/**
+ * Everyone in the running for the selection's outfield, by the score that
+ * picks it, with the same minimum and tie-breaks: the card's pitch is the top
+ * of this list, placed by position. Only computed while it is open.
+ */
+export function useTeamBoard(
+  stats: GroupStats,
+  players: ReadonlyMap<PlayerId, Player>,
+  minGames: number,
+  open: boolean,
+): Board | undefined {
+  const intl = useIntl()
+  const format = useFormat()
+  return useMemo(() => {
+    if (!open) return undefined
+    const scored = [...stats.players.values()]
+      .flatMap((row) => {
+        const score = teamScore(row)
+        if (score === null || !regular(row, minGames)) return []
+        if (players.get(row.playerId)?.position === 'goalkeeper') return []
+        return [{ row, score }]
+      })
+      .sort(
+        (a, b) =>
+          b.score - a.score ||
+          b.row.games - a.row.games ||
+          b.row.goals - a.row.goals ||
+          a.row.playerId.localeCompare(b.row.playerId),
+      )
+    let place = 0
+    const rows = scored.map((entry, index) => {
+      const previous = scored[index - 1]
+      const equal =
+        previous?.score === entry.score &&
+        previous.row.games === entry.row.games &&
+        previous.row.goals === entry.row.goals
+      if (!equal) place = index + 1
+      const player = players.get(entry.row.playerId)
+      const name = player === undefined ? '' : displayName(player)
+      return {
+        key: entry.row.playerId,
+        playerIds: [entry.row.playerId],
+        names: [name],
+        amount: entry.score,
+        value: format.average(entry.score),
+        detail: intl.formatMessage({ id: 'stats.highlight.games' }, { count: entry.row.games }),
+        haystack: normalize(name),
+        place,
+      }
+    })
+    return {
+      id: teamBoardId,
+      title: 'stats.team.title',
+      shape: 'one',
+      least: Number.NEGATIVE_INFINITY,
+      rule: intl.formatMessage({ id: 'stats.team.rule' }, { count: minGames }),
+      rows,
+    }
+  }, [open, stats, players, minGames, intl, format])
+}
+
+/** What the players on the pitch did in the period, added up. */
+function total(
+  stats: GroupStats,
+  slots: readonly (PlayerId | null)[],
+  field: 'goals' | 'assists' | 'won',
+): number {
+  let sum = 0
+  for (const id of slots) if (id !== null) sum += stats.players.get(id)?.[field] ?? 0
+  return sum
 }

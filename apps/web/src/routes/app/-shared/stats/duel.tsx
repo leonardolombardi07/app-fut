@@ -1,16 +1,19 @@
 import {
+  bondOf,
   displayName,
   fieldGroups,
   groupValue,
   headToHead,
+  knowEachOther,
   recordRate,
   resultPoints,
   type AttributeGroup,
+  type Bonds,
   type GroupStats,
   type Player,
   type PlayerId,
 } from '@repo/domain'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card, StageCard } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
@@ -25,14 +28,16 @@ import { useMetricFormat } from './metric-format'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
-import { SkillsTable, type Contender } from '../compare/comparison'
+import { AboutTable, SkillsTable, type Contender } from '../compare/comparison'
 import { Radar, seriesStyle } from '../compare/radar'
 
 /*
- * Two players side by side over the period: the same numbers the table has,
- * who is ahead in each, and what happened when they met. It settles the
- * argument, so it counts: ahead in more statistics wins the card. Beside the
- * numbers, for the group's people, their attributes as they stand today.
+ * Mano a mano: two players side by side over the period: the same numbers
+ * the table has, who is ahead in each, and what happened when they met. It
+ * settles the argument, so it counts: ahead in more statistics wins the card.
+ * Beside the numbers, for the group's people, their attributes as they stand
+ * today and who they are. One view for the statistics' tab, the page and the
+ * player's panel, so there is one way to hold two players up to each other.
  */
 
 /** What is compared, in the order it is read. */
@@ -106,6 +111,11 @@ export function Duel({
   onChange,
   origin,
   skills,
+  bonds,
+  pickers,
+  extra,
+  skillsFirst = false,
+  scope,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -117,20 +127,33 @@ export function Duel({
   origin: CardOrigin
   /** The group's attributes, by player; left out for who may not see them (an outsider). */
   skills: ReadonlyMap<PlayerId, Contender> | undefined
+  /** Who knows whom: only for who may see the group's ties. */
+  bonds?: Bonds
+  /** In place of the two pickers, e.g. one side only, beside the player it is about. */
+  pickers?: ReactNode
+  /** Under what is between them, e.g. trading the two between the session's teams. */
+  extra?: ReactNode
+  /** Attributes before the numbers: when it is about building teams, not the period. */
+  skillsFirst?: boolean
+  /** What the numbers cover, said above them where no filter says it. */
+  scope?: string
 }) {
   const intl = useIntl()
   const format = useFormat()
   const formatValue = useMetricFormat()
+  /* Whoever played in the period, and the group's people who did not: their attributes still compare. */
   const options = useMemo(
     () =>
-      [...stats.players.keys()]
+      [...new Set([...stats.players.keys(), ...(skills?.keys() ?? [])])]
         .flatMap((id) => {
           const player = players.get(id)
           return player ? [{ id, name: displayName(player), player }] : []
         })
         .sort((x, y) => x.name.localeCompare(y.name, intl.locale)),
-    [stats.players, players, intl.locale],
+    [stats.players, skills, players, intl.locale],
   )
+  const leftPlayer = a === undefined ? undefined : players.get(a)
+  const rightPlayer = b === undefined ? undefined : players.get(b)
   const left = a === undefined ? undefined : stats.players.get(a)
   const right = b === undefined ? undefined : stats.players.get(b)
   const between = useMemo(
@@ -138,11 +161,11 @@ export function Duel({
     [stats, a, b],
   )
 
-  const pickers = (
+  const shownPickers = pickers ?? (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Picker
         side="a"
-        value={left?.playerId}
+        value={leftPlayer?.id}
         other={b}
         options={options}
         onChange={(next) => {
@@ -151,7 +174,7 @@ export function Duel({
       />
       <Picker
         side="b"
-        value={right?.playerId}
+        value={rightPlayer?.id}
         other={a}
         options={options}
         onChange={(next) => {
@@ -161,24 +184,28 @@ export function Duel({
     </div>
   )
 
-  if (!left || !right || !between) {
+  if (!leftPlayer || !rightPlayer) {
     return (
       <div className="flex flex-col gap-4" data-testid="stats-duel">
-        {pickers}
+        {shownPickers}
         <EmptyState
-          title={intl.formatMessage({ id: 'stats.duel.empty' })}
+          title={intl.formatMessage({
+            id: leftPlayer === undefined ? 'stats.duel.empty' : 'compare.pickSecond',
+          })}
           description={intl.formatMessage({ id: 'stats.duel.empty.hint' })}
         />
       </div>
     )
   }
 
-  const leftName = options.find((option) => option.id === left.playerId)?.name ?? ''
-  const rightName = options.find((option) => option.id === right.playerId)?.name ?? ''
-  const lines: Line[] = compared.map((id) => {
+  const leftName = displayName(leftPlayer)
+  const rightName = displayName(rightPlayer)
+  /* Both need a game in the period for the numbers to say anything; attributes do not. */
+  const played = left !== undefined && right !== undefined && between !== undefined
+  const lines: Line[] = (played ? compared : []).map((id) => {
     const metric = metrics[id]
-    const leftValue = qualifies(metric, left, minGames) ? metric.value(left) : null
-    const rightValue = qualifies(metric, right, minGames) ? metric.value(right) : null
+    const leftValue = left && qualifies(metric, left, minGames) ? metric.value(left) : null
+    const rightValue = right && qualifies(metric, right, minGames) ? metric.value(right) : null
     const direction = metric.lowerIsBetter === true ? -1 : 1
     const gap = leftValue === null || rightValue === null ? 0 : direction * (leftValue - rightValue)
     const most = Math.max(leftValue ?? 0, rightValue ?? 0)
@@ -198,13 +225,12 @@ export function Duel({
   })
   const leftLeads = lines.filter((line) => line.lead === 'left').length
   const rightLeads = lines.filter((line) => line.lead === 'right').length
-  const tally = intl.formatMessage(
-    { id: 'stats.highlight.score' },
-    { won: leftLeads, lost: rightLeads },
-  )
+  const tally = played
+    ? intl.formatMessage({ id: 'stats.highlight.score' }, { won: leftLeads, lost: rightLeads })
+    : unknownValue
 
-  const against = between.against
-  const together = between.together
+  const against = between?.against
+  const together = between?.together
   const againstText =
     against === undefined
       ? intl.formatMessage({ id: 'stats.duel.neverAgainst' })
@@ -239,7 +265,7 @@ export function Duel({
       </span>
     )
   const served =
-    between.served + between.servedBack === 0
+    between === undefined || between.served + between.servedBack === 0
       ? undefined
       : intl.formatMessage(
           { id: 'stats.duel.served' },
@@ -297,8 +323,8 @@ export function Duel({
     const player = players.get(id)
     return player ? { player, name, score: null, attributes: {}, record: undefined } : undefined
   }
-  const leftSkills = skills === undefined ? undefined : contender(left.playerId, leftName)
-  const rightSkills = skills === undefined ? undefined : contender(right.playerId, rightName)
+  const leftSkills = skills === undefined ? undefined : contender(leftPlayer.id, leftName)
+  const rightSkills = skills === undefined ? undefined : contender(rightPlayer.id, rightName)
   const pair = leftSkills && rightSkills ? ([leftSkills, rightSkills] as const) : undefined
   const groups: readonly AttributeGroup[] =
     pair?.some((person) => person.player.position === 'goalkeeper') === true
@@ -308,37 +334,39 @@ export function Duel({
     groups.some((group) => groupValue(person.attributes, group) !== null),
   )
 
-  const leftPlayer = players.get(left.playerId)
-  const rightPlayer = players.get(right.playerId)
+  const acquainted =
+    bonds === undefined ? undefined : knowEachOther(bondOf(bonds, leftPlayer.id, rightPlayer.id))
+  const absent = [
+    left === undefined ? leftName : undefined,
+    right === undefined ? rightName : undefined,
+  ].filter((name) => name !== undefined)
 
   return (
     <div className="flex flex-col gap-4" data-testid="stats-duel">
-      {pickers}
+      {shownPickers}
+      {scope === undefined ? null : <p className="text-sm text-text-muted">{scope}</p>}
       <StageCard className="flex flex-col gap-4" data-testid="duel-card">
         <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
           <FormattedMessage id="stats.tab.duel" />
         </p>
         {/* Face to face on every width: the count between them, as on a scoreboard. */}
         <div className="flex items-center gap-3 @xl:gap-6 [&>*]:min-w-0">
-          {[left, right].map((row, index) => {
-            const player = players.get(row.playerId)
+          {[leftPlayer, rightPlayer].map((player, index) => {
             const name = index === 0 ? leftName : rightName
             const side = (
               <div
-                key={row.playerId}
+                key={player.id}
                 className={cn(
                   'flex min-w-0 flex-1 flex-col items-center gap-2 text-center @2xl:flex-row @2xl:gap-4',
                   index === 0 ? '@2xl:text-left' : '@2xl:flex-row-reverse @2xl:text-right',
                 )}
                 data-testid={`duel-side-${index === 0 ? 'a' : 'b'}`}
               >
-                {player ? (
-                  <PlayerAvatar
-                    player={player}
-                    size="lg"
-                    className="border-stage-line @4xl:size-24 @4xl:text-3xl"
-                  />
-                ) : null}
+                <PlayerAvatar
+                  player={player}
+                  size="lg"
+                  className="border-stage-line @4xl:size-24 @4xl:text-3xl"
+                />
                 <div className="flex min-w-0 flex-col items-center gap-1.5 @2xl:items-start">
                   <h3
                     className={cn(
@@ -375,119 +403,150 @@ export function Duel({
           })}
         </div>
         <p className="text-sm text-on-stage-muted">
-          <FormattedMessage id="stats.duel.rule" values={{ count: lines.length }} />
+          {played ? (
+            <FormattedMessage id="stats.duel.rule" values={{ count: lines.length }} />
+          ) : (
+            intl.formatList(
+              absent.map((name) => intl.formatMessage({ id: 'stats.duel.noGames' }, { name })),
+              { type: 'conjunction' },
+            )
+          )}
         </p>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
           <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
             {origin.periodLabel}
           </span>
-          <PosterShare
-            testId="duel-share"
-            fileName="mano-a-mano"
-            text={intl.formatMessage(
-              { id: 'stats.duel.shareText' },
-              {
-                a: leftName,
-                b: rightName,
-                score: tally,
+          {played ? (
+            <PosterShare
+              testId="duel-share"
+              fileName="mano-a-mano"
+              text={intl.formatMessage(
+                { id: 'stats.duel.shareText' },
+                {
+                  a: leftName,
+                  b: rightName,
+                  score: tally,
+                  group: origin.groupName,
+                  period: origin.periodLabel,
+                },
+              )}
+              url={origin.url}
+              poster={() => ({
+                kind: 'duel',
                 group: origin.groupName,
                 period: origin.periodLabel,
-              },
-            )}
-            url={origin.url}
-            poster={() => ({
-              kind: 'duel',
-              group: origin.groupName,
-              period: origin.periodLabel,
-              app: intl.formatMessage({ id: 'app.name' }),
-              title: intl.formatMessage({ id: 'stats.tab.duel' }),
-              left: leftName,
-              right: rightName,
-              ...(leftPlayer === undefined ? {} : { leftFace: posterFace(leftPlayer) }),
-              ...(rightPlayer === undefined ? {} : { rightFace: posterFace(rightPlayer) }),
-              score: tally,
-              rows: lines.map((line) => ({
-                label: line.label,
-                left: line.leftText,
-                right: line.rightText,
-                lead: line.lead,
-              })),
-              detail: againstText,
-            })}
-          />
+                app: intl.formatMessage({ id: 'app.name' }),
+                title: intl.formatMessage({ id: 'stats.tab.duel' }),
+                left: leftName,
+                right: rightName,
+                leftFace: posterFace(leftPlayer),
+                rightFace: posterFace(rightPlayer),
+                score: tally,
+                rows: lines.map((line) => ({
+                  label: line.label,
+                  left: line.leftText,
+                  right: line.rightText,
+                  lead: line.lead,
+                })),
+                detail: againstText,
+              })}
+            />
+          ) : null}
         </div>
       </StageCard>
 
       {/*
        * Wide: the numbers on the left, what is between them and their
-       * attributes beside. Narrower: one under the other, numbers first.
+       * attributes beside. Narrower: one under the other, numbers first, or
+       * attributes first where it is about building teams.
        */}
       <div className="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-5">
-        <Card className="@5xl:col-span-3">
-          <table className="w-full table-fixed">
-            <caption className="sr-only">
-              <FormattedMessage id="stats.duel.caption" values={{ a: leftName, b: rightName }} />
-            </caption>
-            <thead>
-              <tr className="text-sm">
-                <th scope="col" className="w-1/4 pb-2 font-semibold @xl:w-2/5">
-                  <HeadName player={players.get(left.playerId)} name={leftName} side="left" />
-                </th>
-                <th scope="col" className="pb-2">
-                  <span className="sr-only">
-                    <FormattedMessage id="stats.duel.statistic" />
-                  </span>
-                  <span aria-hidden="true" className="text-text-muted">
-                    {versus}
-                  </span>
-                </th>
-                <th scope="col" className="w-1/4 pb-2 font-semibold @xl:w-2/5">
-                  <HeadName player={players.get(right.playerId)} name={rightName} side="right" />
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {lines.map((line) => (
-                <tr
-                  key={line.id}
-                  className="border-t border-border"
-                  data-testid={`duel-${line.id}`}
-                >
-                  {cell(line, 'left')}
-                  <th
-                    scope="row"
-                    className="px-1 py-2 text-center text-sm font-normal text-text-muted"
-                  >
-                    {line.label}
+        {played ? (
+          <Card className={cn('@5xl:col-span-3', skillsFirst && 'order-last @5xl:order-none')}>
+            <table className="w-full table-fixed">
+              <caption className="sr-only">
+                <FormattedMessage id="stats.duel.caption" values={{ a: leftName, b: rightName }} />
+              </caption>
+              <thead>
+                <tr className="text-sm">
+                  <th scope="col" className="w-1/4 pb-2 font-semibold @xl:w-2/5">
+                    <HeadName player={leftPlayer} name={leftName} side="left" />
                   </th>
-                  {cell(line, 'right')}
+                  <th scope="col" className="pb-2">
+                    <span className="sr-only">
+                      <FormattedMessage id="stats.duel.statistic" />
+                    </span>
+                    <span aria-hidden="true" className="text-text-muted">
+                      {versus}
+                    </span>
+                  </th>
+                  <th scope="col" className="w-1/4 pb-2 font-semibold @xl:w-2/5">
+                    <HeadName player={rightPlayer} name={rightName} side="right" />
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-sm text-text-muted">
-            <FormattedMessage
-              id="stats.duel.hint"
-              values={{ count: minGames, dash: unknownValue }}
-            />
-          </p>
-        </Card>
-        <div className="flex min-w-0 flex-col gap-4 @5xl:col-span-2">
-          <Card className="flex flex-col gap-4" data-testid="duel-between">
-            <div className="flex flex-col gap-1">
-              <h3 className="font-semibold">
-                <FormattedMessage id="stats.duel.againstTitle" />
-              </h3>
-              <p className="text-sm text-text-muted">{againstText}</p>
-            </div>
-            <div className="flex flex-col gap-1">
-              <h3 className="font-semibold">
-                <FormattedMessage id="stats.duel.togetherTitle" />
-              </h3>
-              <div className="text-sm text-text-muted">{togetherText}</div>
-              {served === undefined ? null : <p className="text-sm text-text-muted">{served}</p>}
-            </div>
+              </thead>
+              <tbody>
+                {lines.map((line) => (
+                  <tr
+                    key={line.id}
+                    className="border-t border-border"
+                    data-testid={`duel-${line.id}`}
+                  >
+                    {cell(line, 'left')}
+                    <th
+                      scope="row"
+                      className="px-1 py-2 text-center text-sm font-normal text-text-muted"
+                    >
+                      {line.label}
+                    </th>
+                    {cell(line, 'right')}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-3 text-sm text-text-muted">
+              <FormattedMessage
+                id="stats.duel.hint"
+                values={{ count: minGames, dash: unknownValue }}
+              />
+            </p>
           </Card>
+        ) : null}
+        <div
+          className={cn(
+            'flex min-w-0 flex-col gap-4',
+            played ? '@5xl:col-span-2' : '@5xl:col-span-5',
+          )}
+        >
+          {played || acquainted !== undefined ? (
+            <Card className="flex flex-col gap-4" data-testid="duel-between">
+              {acquainted === undefined ? null : (
+                <p className="font-semibold" data-testid="duel-acquainted">
+                  <FormattedMessage id={acquainted ? 'stats.duel.know' : 'stats.duel.dontKnow'} />
+                </p>
+              )}
+              {played ? (
+                <>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="font-semibold">
+                      <FormattedMessage id="stats.duel.againstTitle" />
+                    </h3>
+                    <p className="text-sm text-text-muted">{againstText}</p>
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <h3 className="font-semibold">
+                      <FormattedMessage id="stats.duel.togetherTitle" />
+                    </h3>
+                    <div className="text-sm text-text-muted">{togetherText}</div>
+                    {served === undefined ? null : (
+                      <p className="text-sm text-text-muted">{served}</p>
+                    )}
+                  </div>
+                </>
+              ) : null}
+            </Card>
+          ) : null}
+          {extra}
           {pair === undefined || rated === undefined ? null : (
             <Card className="@container flex min-w-0 flex-col gap-3" data-testid="duel-skills">
               <div className="flex flex-col gap-1">
@@ -512,6 +571,7 @@ export function Duel({
                   <SkillsTable pair={pair} groups={groups} captionHidden />
                 </div>
               ) : null}
+              <AboutTable pair={pair} />
               {pair.map((person, index) =>
                 rated[index] === true ? null : (
                   <p key={person.player.id} className="text-sm text-text-muted">

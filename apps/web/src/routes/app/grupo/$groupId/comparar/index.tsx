@@ -2,22 +2,19 @@ import { PlayerId, SessionId, type GroupId } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
-import {
-  useBonds,
-  useGroup,
-  useGroupInsights,
-  useSession,
-  useStanding,
-  useViewer,
-} from '@/lib/data'
-import { CompareBody, ContenderPicker } from '../../../-shared/compare/compare-body'
-import { useContenders } from '../../../-shared/compare/use-contenders'
+import { useGroup, useGroupInsights, useSession, useStanding, useViewer } from '@/lib/data'
+import { ManoAMano } from '../../../-shared/compare/mano-a-mano'
 import { NotFound } from '../../../-shared/not-found'
 import { Screen } from '../../../-shared/screen'
 import { TradeTeams } from './-index/session-link'
 import { pageHead } from '@/lib/head'
 
-/* A stale or edited link drops what it cannot read and still opens. */
+/*
+ * Mano a mano on a page of its own, over all time: the same view as the
+ * statistics' tab. Kept for the links that open it from a session's teams (to
+ * trade two players), a profile and the home. A stale or edited link drops
+ * what it cannot read and still opens.
+ */
 const Search = z.object({
   a: PlayerId.optional().catch(undefined),
   b: PlayerId.optional().catch(undefined),
@@ -44,19 +41,12 @@ const noSession = SessionId.parse('none')
 
 function Compare({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
-  const { a: aId, b: bId, sessao } = Route.useSearch()
+  const { a, b, sessao } = Route.useSearch()
   const navigate = Route.useNavigate()
   const group = useGroup(groupId)
-  const viewer = useViewer()
-  const { can } = useStanding(groupId, viewer.playerId)
   const insights = useGroupInsights(groupId)
-  const bonds = useBonds(groupId, insights, can('ties.view'))
   const found = useSession(sessao ?? noSession)
   const session = found?.groupId === groupId ? found : undefined
-  const contenders = useContenders(groupId, insights, session?.id)
-
-  const a = aId === undefined ? undefined : contenders.get(aId)
-  const b = bId === undefined ? undefined : contenders.get(bId)
 
   function choose(side: 'a' | 'b', id: PlayerId | undefined): void {
     void navigate({
@@ -75,30 +65,17 @@ function Compare({ groupId }: { groupId: GroupId }) {
           : { to: '/app/grupo/$groupId/elenco', params: { groupId } }
       }
     >
-      <CompareBody
-        place="page"
+      <ManoAMano
+        groupId={groupId}
+        insights={insights}
         a={a}
         b={b}
-        bonds={bonds}
-        pickers={
-          <div className="grid grid-cols-2 gap-3 @3xl:gap-8">
-            {(['a', 'b'] as const).map((side) => (
-              <ContenderPicker
-                key={side}
-                side={side}
-                value={(side === 'a' ? a : b)?.player.id}
-                other={(side === 'a' ? b : a)?.player.id}
-                contenders={contenders}
-                onChange={(id) => {
-                  choose(side, id)
-                }}
-              />
-            ))}
-          </div>
-        }
+        onChange={choose}
+        place="page"
+        {...(session === undefined ? {} : { sessionId: session.id })}
         extra={
-          a && b && session ? (
-            <TradeTeams session={session} a={a.player.id} b={b.player.id} />
+          a !== undefined && b !== undefined && session ? (
+            <TradeTeams session={session} a={a} b={b} />
           ) : null
         }
       />

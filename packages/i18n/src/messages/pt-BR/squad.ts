@@ -294,7 +294,7 @@ export const squad = {
   'roster.panel.expand': 'Abrir em tela cheia',
   'roster.panel.collapse': 'Voltar ao painel ao lado',
   'roster.panel.page': 'Abrir a página do jogador',
-  'roster.panel.comparePage': 'Abrir a comparação em uma página',
+  'roster.panel.comparePage': 'Abrir o mano a mano em uma página',
   'roster.panel.compareHint': 'Ou clique em outro jogador na tabela.',
   'attribute.table.position.filter': 'Toque para mostrar só quem joga de {position}',
   'attribute.table.position.unfilter': 'Toque para mostrar todos de novo',

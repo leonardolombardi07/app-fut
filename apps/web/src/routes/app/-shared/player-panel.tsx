@@ -11,13 +11,12 @@ import {
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ExternalLink, Maximize2, Minimize2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useBonds, usePlayer, useStanding, useViewer, type GroupInsights } from '@/lib/data'
-import { CompareBody, ContenderPicker } from './compare/compare-body'
-import { useContenders } from './compare/use-contenders'
+import { usePlayer, type GroupInsights } from '@/lib/data'
+import { ManoAMano } from './compare/mano-a-mano'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
 import { PlayerView } from './player-view/player-view'
@@ -112,7 +111,6 @@ function PanelCompare({
   other,
   sessionId,
   onOtherChange,
-  onOpen,
   hint,
 }: {
   groupId: GroupId
@@ -121,41 +119,21 @@ function PanelCompare({
   other: PlayerId | undefined
   sessionId: SessionId | undefined
   onOtherChange: (other: PlayerId | undefined) => void
-  /** Show one of the two on their own, a tap from the comparison. */
-  onOpen: (playerId: PlayerId) => void
   /** Whether the table is in reach beside the panel. */
   hint: boolean
 }) {
-  const viewer = useViewer()
-  const { can } = useStanding(groupId, viewer.playerId)
-  const bonds = useBonds(groupId, insights, can('ties.view'))
-  const contenders = useContenders(groupId, insights, sessionId)
-  const a = contenders.get(playerId)
-  const b = other === undefined ? undefined : contenders.get(other)
   return (
-    <CompareBody
+    <ManoAMano
+      groupId={groupId}
+      insights={insights}
+      a={playerId}
+      b={other}
+      onChange={(side, id) => {
+        if (side === 'b') onOtherChange(id)
+      }}
       place="panel"
-      a={a}
-      b={b}
-      bonds={bonds}
-      onOpen={onOpen}
-      pickers={
-        /* Over the second player's column, when there is room for two. */
-        <div className="flex flex-col gap-1 @3xl:ml-auto @3xl:w-1/2 @3xl:pl-4">
-          <ContenderPicker
-            side="b"
-            value={b?.player.id}
-            other={playerId}
-            contenders={contenders}
-            onChange={onOtherChange}
-          />
-          {hint ? (
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="roster.panel.compareHint" />
-            </p>
-          ) : null}
-        </div>
-      }
+      {...(sessionId === undefined ? {} : { sessionId })}
+      hint={hint}
     />
   )
 }
@@ -176,7 +154,6 @@ export function PlayerPanel({
   onClose,
   initialTab = 'geral',
   forceFull = false,
-  onOpenPlayer,
 }: {
   groupId: GroupId
   insights: GroupInsights
@@ -184,8 +161,6 @@ export function PlayerPanel({
   view: PanelView
   onViewChange: (view: PanelView) => void
   onClose: () => void
-  /** Show another player in the panel, as the second of a comparison. Absent: only this one. */
-  onOpenPlayer?: (playerId: PlayerId) => void
   /** The profile tab it opens at: the statistics, from the statistics table. */
   initialTab?: ProfileTab
   /**
@@ -266,10 +241,6 @@ export function PlayerPanel({
         sessionId={view.sessionId}
         onOtherChange={(other) => {
           onViewChange({ ...view, other })
-        }}
-        onOpen={(id) => {
-          if (id === player.id) onViewChange({ kind: 'player' })
-          else onOpenPlayer?.(id)
         }}
         hint={!full}
       />

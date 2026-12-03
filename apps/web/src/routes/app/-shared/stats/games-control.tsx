@@ -190,30 +190,24 @@ function rangeText(intl: IntlShape, range: GamesRange): string {
  * "Pelo menos 11 das 21 peladas · 12 de 18 jogadores na faixa", led by the
  * default minimum when it is the one in use, so it is never a black box.
  */
-export function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
+export function useSummaryText(stats: GroupStats, range: GamesRange): string {
   const intl = useIntl()
   const inside = useMemo(() => {
     let count = 0
     for (const row of stats.players.values()) if (inGamesRange(row.days, range)) count += 1
     return count
   }, [stats.players, range])
-  const text = rangeText(intl, range)
-  return (
-    <>
-      {range.automatic ? (
-        <>
-          {intl.formatMessage({ id: 'stats.games.auto.summary' }, { count: defaultMinDays })}
-          {dot}
-        </>
-      ) : null}
-      {text}
-      {dot}
-      {intl.formatMessage(
-        { id: 'stats.games.players' },
-        { count: inside, total: stats.players.size },
-      )}
-    </>
-  )
+  return [
+    ...(range.automatic
+      ? [intl.formatMessage({ id: 'stats.games.auto.summary' }, { count: defaultMinDays })]
+      : []),
+    rangeText(intl, range),
+    intl.formatMessage({ id: 'stats.games.players' }, { count: inside, total: stats.players.size }),
+  ].join(dot)
+}
+
+export function Summary({ stats, range }: { stats: GroupStats; range: GamesRange }) {
+  return <>{useSummaryText(stats, range)}</>
 }
 
 type MinKind = 'auto' | 'count' | 'share'

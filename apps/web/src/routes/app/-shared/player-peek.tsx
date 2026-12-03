@@ -260,9 +260,6 @@ function OpenPeek({
         onChange({ ...shown, view })
       }}
       onClose={onClose}
-      onOpenPlayer={(playerId) => {
-        onChange({ ...shown, playerId, view: { kind: 'player' } })
-      }}
       initialTab={shown.tab}
       forceFull={full || shown.full}
     />
