@@ -273,6 +273,17 @@
   }
 }
 
+/*
+ * A drawing with things at fixed spots (the player card) shown smaller as a
+ * whole: zoom scales its layout box too, so no empty room is left around it.
+ */
+@utility zoom-75 {
+  zoom: 0.75;
+}
+@utility zoom-100 {
+  zoom: 1;
+}
+
 @utility pb-safe {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }

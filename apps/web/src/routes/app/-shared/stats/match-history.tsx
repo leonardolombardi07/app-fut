@@ -37,8 +37,10 @@ import { occasionLink } from './occasion'
  * shows with no result.
  */
 
-type Filter = 'all' | PlayResult | 'scored'
-const filters: readonly Filter[] = ['all', 'won', 'drawn', 'lost', 'scored']
+type Filter = 'all' | PlayResult | 'scored' | 'assisted'
+/** Which of a player's matches to list, such as only those they won. */
+export type MatchFilter = Filter
+const filters: readonly Filter[] = ['all', 'won', 'drawn', 'lost', 'scored', 'assisted']
 
 const filterLabel: Record<Filter, MessageKey> = {
   all: 'matchHistory.filter.all',
@@ -46,6 +48,7 @@ const filterLabel: Record<Filter, MessageKey> = {
   drawn: 'matchHistory.filter.drawn',
   lost: 'matchHistory.filter.lost',
   scored: 'matchHistory.filter.scored',
+  assisted: 'matchHistory.filter.assisted',
 }
 
 function passes(match: PlayerMatch, filter: Filter): boolean {
@@ -54,6 +57,8 @@ function passes(match: PlayerMatch, filter: Filter): boolean {
       return true
     case 'scored':
       return match.goals > 0
+    case 'assisted':
+      return match.assists > 0
     case 'won':
     case 'drawn':
     case 'lost':
@@ -77,14 +82,17 @@ function groupIdOf(day: PlayerHistoryDay): GroupId | undefined {
 export function MatchHistory({
   days,
   groups,
+  initialFilter = 'all',
 }: {
   /** Oldest first, as `playerHistory` gives them. */
   days: readonly PlayerHistoryDay[]
   /** Names each day's group, on a list that crosses groups. */
   groups?: ReadonlyMap<GroupId, Group> | undefined
+  /** The matches listed first, such as the wins from a count of wins. */
+  initialFilter?: Filter
 }) {
   const intl = useIntl()
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialFilter)
   const [shown, setShown] = useState(pageSize)
 
   const counts = useMemo(() => {

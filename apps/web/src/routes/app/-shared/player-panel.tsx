@@ -19,9 +19,11 @@ import { CompareBody, ContenderPicker } from './compare/compare-body'
 import { useContenders } from './compare/use-contenders'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
+import { PlayerGames } from './player-view/player-games'
 import { PlayerView } from './player-view/player-view'
 import { type ProfileTab } from './player-view/profile-tab'
 import { AttributeDetails, attributeKicker, attributeName } from './skill/attribute-info'
+import { type MatchFilter } from './stats/match-history'
 
 /**
  * What the panel shows: the player, or stacked over the player with a way
@@ -31,6 +33,7 @@ export type PanelView =
   | { kind: 'player' }
   | { kind: 'compare'; other: PlayerId | undefined }
   | { kind: 'attribute'; attribute: AttributeRef }
+  | { kind: 'games'; filter: MatchFilter }
 
 /** The player shown beside a table, and what of them. */
 export type OpenPlayer = { playerId: PlayerId; view: PanelView }
@@ -210,8 +213,15 @@ export function PlayerPanel({
   const kicker =
     view.kind === 'attribute'
       ? attributeKicker(intl, view.attribute)
-      : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
-  const title = view.kind === 'attribute' ? attributeName(intl, view.attribute) : name
+      : view.kind === 'games'
+        ? name
+        : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
+  const title =
+    view.kind === 'attribute'
+      ? attributeName(intl, view.attribute)
+      : view.kind === 'games'
+        ? intl.formatMessage({ id: 'profile.games' })
+        : name
   const backLabel = intl.formatMessage({ id: 'common.back' })
 
   function goBack() {
@@ -245,6 +255,13 @@ export function PlayerPanel({
       />
     ) : view.kind === 'attribute' ? (
       <AttributeDetails groupId={groupId} attribute={view.attribute} highlight={player.id} />
+    ) : view.kind === 'games' ? (
+      <PlayerGames
+        groupId={groupId}
+        insights={insights}
+        playerId={player.id}
+        filter={view.filter}
+      />
     ) : (
       <PlayerView
         player={player}
@@ -253,6 +270,9 @@ export function PlayerPanel({
         onTabChange={setTab}
         onAttributeInfo={(attribute) => {
           onViewChange({ kind: 'attribute', attribute })
+        }}
+        onOpenGames={(filter) => {
+          onViewChange({ kind: 'games', filter })
         }}
       />
     )
