@@ -1,10 +1,15 @@
-import { type ReactNode } from 'react'
+import { Dialog } from '@base-ui/react/dialog'
+import { Maximize2, Minimize2, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
-import { SidePanel } from '@/components/ui/side-panel'
+import { IconButton } from '@/components/ui/icon-button'
+import { SidePanel, useSplitView } from '@/components/ui/side-panel'
+import { peekOver } from './peek-over'
 
 /**
  * The usual body of something opened with `useOpenSide`: a titled, resizable
- * column beside the screen on a desktop, a sheet on a phone.
+ * column beside the screen on a desktop, which can open to the whole screen
+ * and back, and a sheet on a phone.
  */
 export function SideView({
   title,
@@ -24,17 +29,88 @@ export function SideView({
   children: ReactNode
 }) {
   const intl = useIntl()
+  const split = useSplitView()
+  const [expanded, setExpanded] = useState(false)
+  const closeLabel = intl.formatMessage({ id: 'common.close' })
+
+  if (split && expanded) {
+    return (
+      <Dialog.Root
+        open
+        onOpenChange={(open) => {
+          if (!open) onClose()
+        }}
+      >
+        <Dialog.Portal>
+          {/* A player opened from inside still opens over it, as from the column. */}
+          <Dialog.Popup
+            {...peekOver}
+            data-testid={testId === undefined ? undefined : `${testId}-full`}
+            className="fixed inset-0 z-30 flex flex-col bg-surface text-text"
+          >
+            <div className="flex min-h-16 items-center gap-1 border-b border-border px-8">
+              <div className="min-w-0 flex-1">
+                {kicker === undefined ? null : (
+                  <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
+                    {kicker}
+                  </p>
+                )}
+                <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
+              </div>
+              {actions}
+              <IconButton
+                label={intl.formatMessage({ id: 'panel.collapse' })}
+                data-testid="side-view-collapse"
+                onClick={() => {
+                  setExpanded(false)
+                }}
+              >
+                <Minimize2 aria-hidden="true" className="size-4" />
+              </IconButton>
+              <IconButton label={closeLabel} data-testid="side-view-close" onClick={onClose}>
+                <X aria-hidden="true" />
+              </IconButton>
+            </div>
+            <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-8 py-6">
+                {children}
+              </div>
+            </div>
+            {footer === undefined ? null : (
+              <div className="border-t border-border px-8 py-3">{footer}</div>
+            )}
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    )
+  }
+
   return (
     <SidePanel
       open
       onClose={onClose}
       title={title}
       {...(kicker === undefined ? {} : { kicker })}
-      {...(actions === undefined ? {} : { actions })}
       {...(footer === undefined ? {} : { footer })}
       {...(testId === undefined ? {} : { testId })}
+      actions={
+        <>
+          {actions}
+          {split ? (
+            <IconButton
+              label={intl.formatMessage({ id: 'panel.expand' })}
+              data-testid="side-view-expand"
+              onClick={() => {
+                setExpanded(true)
+              }}
+            >
+              <Maximize2 aria-hidden="true" className="size-4" />
+            </IconButton>
+          ) : null}
+        </>
+      }
       labels={{
-        close: intl.formatMessage({ id: 'common.close' }),
+        close: closeLabel,
         resize: intl.formatMessage({ id: 'panel.resize' }),
       }}
     >

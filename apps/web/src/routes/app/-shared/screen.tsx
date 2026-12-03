@@ -5,6 +5,7 @@ import { useState, type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { ScrollTop } from './scroll-top'
 import { BackLink } from './back-link'
 import { GroupMark, GroupPaint, type GroupLook } from './group-mark'
 import { GroupSwitcherSheet } from './group-switcher'
@@ -136,6 +137,8 @@ export function Screen({
       >
         {children}
       </main>
+      {/* A page that scrolls as a whole, with a header that scrolls away, gets a way back up. */}
+      {columns || condensed !== undefined ? null : <ScrollTop />}
     </div>
   )
 }
