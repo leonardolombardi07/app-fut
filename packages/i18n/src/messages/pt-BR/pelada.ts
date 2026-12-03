@@ -146,6 +146,8 @@ export const pelada = {
   'day.row.red': '{count, plural, one {# vermelho} other {# vermelhos}}',
   'day.more': '{count, plural, one {Ver mais # jogador} other {Ver mais # jogadores}}',
   'day.less': 'Ver menos',
+  'day.numbers.previous': 'Números anteriores',
+  'day.numbers.next': 'Mais números',
   'day.table.title': 'Classificação do dia',
   'day.table.hint':
     '{games, plural, one {# partida} other {# partidas}}. Vitória vale 3, empate vale 1.',

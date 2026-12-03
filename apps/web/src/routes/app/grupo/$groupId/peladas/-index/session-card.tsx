@@ -59,7 +59,7 @@ function Level({ value }: { value: number | null }) {
   )
 }
 
-function Status({ session, facts }: { session: Session; facts: SessionFacts }) {
+function Status({ session }: { session: Session }) {
   if (session.status === 'live') {
     return (
       <Badge tone="positive">
@@ -74,13 +74,7 @@ function Status({ session, facts }: { session: Session; facts: SessionFacts }) {
       </Badge>
     )
   }
-  if (session.status === 'finished') {
-    return (
-      <Badge>
-        <FormattedMessage id={`day.detail.${facts.day.detail}`} />
-      </Badge>
-    )
-  }
+  /* A finished day says nothing more: how much of it was logged is not shown for now. */
   return null
 }
 
@@ -149,7 +143,7 @@ export function SessionCard({
                 </Link>
               </h3>
               <div className="flex flex-wrap gap-1.5 empty:hidden">
-                <Status session={session} facts={facts} />
+                <Status session={session} />
               </div>
             </div>
           </div>
