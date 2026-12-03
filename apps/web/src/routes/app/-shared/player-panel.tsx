@@ -21,6 +21,7 @@ import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
 import { PlayerView } from './player-view/player-view'
 import { type ProfileTab } from './player-view/profile-tab'
+import { AttributeHistoryView } from './skill/attribute-history/attribute-history'
 import { AttributeDetails, attributeKicker, attributeName } from './skill/attribute-info'
 
 /**
@@ -31,6 +32,8 @@ export type PanelView =
   | { kind: 'player' }
   | { kind: 'compare'; other: PlayerId | undefined }
   | { kind: 'attribute'; attribute: AttributeRef }
+  /** Every save of the player's attributes, charted, against others if asked. */
+  | { kind: 'history' }
 
 /** The player shown beside a table, and what of them. */
 export type OpenPlayer = { playerId: PlayerId; view: PanelView }
@@ -210,8 +213,15 @@ export function PlayerPanel({
   const kicker =
     view.kind === 'attribute'
       ? attributeKicker(intl, view.attribute)
-      : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
-  const title = view.kind === 'attribute' ? attributeName(intl, view.attribute) : name
+      : view.kind === 'history'
+        ? name
+        : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
+  const title =
+    view.kind === 'attribute'
+      ? attributeName(intl, view.attribute)
+      : view.kind === 'history'
+        ? intl.formatMessage({ id: 'snapshot.history.title' })
+        : name
   const backLabel = intl.formatMessage({ id: 'common.back' })
 
   function goBack() {
@@ -245,6 +255,8 @@ export function PlayerPanel({
       />
     ) : view.kind === 'attribute' ? (
       <AttributeDetails groupId={groupId} attribute={view.attribute} highlight={player.id} />
+    ) : view.kind === 'history' ? (
+      <AttributeHistoryView groupId={groupId} playerId={player.id} />
     ) : (
       <PlayerView
         player={player}
@@ -253,6 +265,9 @@ export function PlayerPanel({
         onTabChange={setTab}
         onAttributeInfo={(attribute) => {
           onViewChange({ kind: 'attribute', attribute })
+        }}
+        onAttributeHistory={() => {
+          onViewChange({ kind: 'history' })
         }}
       />
     )

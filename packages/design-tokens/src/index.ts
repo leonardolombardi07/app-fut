@@ -20,6 +20,10 @@ export const semanticNames = [
   'medal-gold',
   'medal-silver',
   'medal-bronze',
+  /* Chart series in a fixed order, checked for colour-blind separation in each theme. */
+  'series-1',
+  'series-2',
+  'series-3',
 ] as const
 export type SemanticName = (typeof semanticNames)[number]
 

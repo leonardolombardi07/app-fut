@@ -298,13 +298,16 @@ export function attributeTimeline(
   history: AttributeHistory,
   key: AttributeKey,
   position: Position,
-  start?: Instant,
+  start?: string,
 ): TimelinePoint[] {
   const points: TimelinePoint[] = []
-  if (history.initial && start !== undefined) {
+  const since = Instant.safeParse(start)
+  if (history.initial && since.success) {
     const first = history.snapshots[0]
     const value = scoreAt(history.initial, key, position)
-    if (value !== null && (first === undefined || start < first.at)) points.push({ at: start, value })
+    if (value !== null && (first === undefined || since.data < first.at)) {
+      points.push({ at: since.data, value })
+    }
   }
   for (const snapshot of history.snapshots) {
     const value = scoreAt(snapshot.attributes, key, position)
