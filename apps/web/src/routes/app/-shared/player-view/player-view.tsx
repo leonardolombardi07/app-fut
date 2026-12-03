@@ -110,6 +110,7 @@ export function PlayerView({
   tab,
   onTabChange,
   onAttributeInfo,
+  onAttributeHistory,
 }: {
   player: Player
   groupId: GroupId
@@ -117,6 +118,8 @@ export function PlayerView({
   onTabChange: (tab: ProfileTab) => void
   /** Opens everything about an attribute: beside the page, or stacked in the panel. */
   onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
+  /** Opens every save of the attributes: beside the page, or stacked in the panel. */
+  onAttributeHistory?: (() => void) | undefined
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -208,6 +211,8 @@ export function PlayerView({
             player={player}
             canEdit={viewerStanding.can('ratings.edit')}
             onAttributeInfo={onAttributeInfo}
+            onHistory={onAttributeHistory}
+            diff={insights.attributeDiffs.get(player.id)}
           />
         </TabPanel>
         <TabPanel value="estatisticas">

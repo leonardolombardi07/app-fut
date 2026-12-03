@@ -302,6 +302,7 @@ function SessionDetail({ session }: { session: Session }) {
               rows={tableRows}
               ratings={insights.ratings}
               changes={insights.overallChanges}
+              diffs={insights.attributeDiffs}
               editable={can('ratings.edit')}
               caption={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}
             />

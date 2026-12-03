@@ -30,6 +30,9 @@
   --color-medal-silver: var(--token-medal-silver);
   --color-medal-bronze: var(--token-medal-bronze);
   --color-warning: var(--token-warning);
+  --color-series-1: var(--token-series-1);
+  --color-series-2: var(--token-series-2);
+  --color-series-3: var(--token-series-3);
   --color-danger: var(--token-danger);
 
   --color-stage: var(--token-stage);

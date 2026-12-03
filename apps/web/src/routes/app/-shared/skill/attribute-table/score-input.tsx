@@ -36,8 +36,8 @@ function moveFocus(from: HTMLInputElement, by: number): boolean {
 
 /**
  * A score the organizer types over, right in the table. It reads as plain
- * text until touched. Enter or leaving saves, so one edit is one step of
- * undo; Escape puts the number back. Enter and the arrow keys go down and up
+ * text until touched. Enter or leaving puts it in the table's draft; Escape
+ * puts the number back. Enter and the arrow keys go down and up
  * the column.
  */
 export function ScoreInput({
@@ -46,6 +46,7 @@ export function ScoreInput({
   rowIndex,
   columnId,
   testId,
+  pending = false,
   onCommit,
 }: {
   value: SkillScore | null
@@ -55,6 +56,8 @@ export function ScoreInput({
   rowIndex: number
   columnId: string
   testId: string
+  /** Changed and not saved yet: outlined until the table's save. */
+  pending?: boolean
   onCommit: (value: number) => void
 }) {
   const format = useFormat()
@@ -101,7 +104,8 @@ export function ScoreInput({
       data-edit-column={columnId}
       value={draft ?? shown}
       className={cn(
-        'h-9 w-11 rounded-md md:h-8 border border-transparent bg-transparent text-center tabular-nums',
+        'h-9 w-11 rounded-md md:h-8 border bg-transparent text-center tabular-nums',
+        pending ? 'border-warning' : 'border-transparent',
         'hover:border-border focus:border-action focus:bg-surface focus:outline-none',
         'placeholder:text-text-muted aria-invalid:border-danger',
       )}

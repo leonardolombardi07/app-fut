@@ -1,4 +1,4 @@
-import { PlayerId, attributeKey, type AttributeRef, type GroupId, type Player } from '@repo/domain'
+import { PlayerId, attributeKey, displayName, type AttributeRef, type GroupId, type Player } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -8,6 +8,9 @@ import { CompareLink } from '../../-shared/compare-link'
 import { NotFound } from '../../-shared/not-found'
 import { PlayerView } from '../../-shared/player-view/player-view'
 import { ProfileTab } from '../../-shared/player-view/profile-tab'
+import { useOpenSide } from '../../-shared/player-peek'
+import { SideView } from '../../-shared/side-view'
+import { AttributeHistoryView } from '../../-shared/skill/attribute-history/attribute-history'
 import { AttributePanel } from '../../-shared/skill/attribute-info'
 import { Screen } from '../../-shared/screen'
 import { pageHead } from '@/lib/head'
@@ -40,6 +43,7 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
   const viewerStanding = useStanding(groupId, viewer.playerId)
   /* What is asked about an attribute opens beside the profile, which stays usable. */
   const [attribute, setAttribute] = useState<AttributeRef>()
+  const openSide = useOpenSide()
 
   return (
     <div className="lg:flex lg:items-start">
@@ -66,6 +70,23 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
               })
             }}
             onAttributeInfo={setAttribute}
+            onAttributeHistory={
+              openSide === undefined
+                ? undefined
+                : () => {
+                    setAttribute(undefined)
+                    openSide(`attribute-history:${player.id}`, (close) => (
+                      <SideView
+                        title={intl.formatMessage({ id: 'snapshot.history.title' })}
+                        kicker={displayName(player)}
+                        onClose={close}
+                        testId="attribute-history-side"
+                      >
+                        <AttributeHistoryView groupId={groupId} playerId={player.id} />
+                      </SideView>
+                    ))
+                  }
+            }
           />
         </Screen>
       </div>

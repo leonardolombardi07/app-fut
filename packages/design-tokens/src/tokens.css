@@ -67,6 +67,9 @@
   --token-medal-gold: #a87a00;
   --token-medal-silver: #7b8089;
   --token-medal-bronze: #a0522d;
+  --token-series-1: #1f57e0;
+  --token-series-2: #d9560b;
+  --token-series-3: #6b2fb5;
 }
 
 [data-theme='dark'] {
@@ -84,6 +87,9 @@
   --token-medal-gold: #ffcc33;
   --token-medal-silver: #c9ced6;
   --token-medal-bronze: #d08a5a;
+  --token-series-1: #5b8def;
+  --token-series-2: #e8772c;
+  --token-series-3: #a881ea;
 }
 
 [data-theme='court'] {
@@ -101,6 +107,9 @@
   --token-medal-gold: #8f6a00;
   --token-medal-silver: #6e737c;
   --token-medal-bronze: #8b4513;
+  --token-series-1: #1f57e0;
+  --token-series-2: #d9560b;
+  --token-series-3: #6b2fb5;
 }
 
 [data-theme='court-night'] {
@@ -118,4 +127,7 @@
   --token-medal-gold: #ffcc33;
   --token-medal-silver: #c9ced6;
   --token-medal-bronze: #e0a070;
+  --token-series-1: #5b8def;
+  --token-series-2: #e8772c;
+  --token-series-3: #a881ea;
 }

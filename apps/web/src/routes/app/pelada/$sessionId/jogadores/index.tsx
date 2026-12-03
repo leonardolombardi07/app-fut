@@ -52,6 +52,7 @@ function Players({ session }: { session: Session }) {
             rows={rows}
             ratings={insights.ratings}
             changes={insights.overallChanges}
+            diffs={insights.attributeDiffs}
             editable={can('ratings.edit')}
             caption={title}
           />

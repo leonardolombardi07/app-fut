@@ -1257,6 +1257,35 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  saveAttributes(ctx, input) {
+    const actor = allow(ctx, input.groupId, 'ratings.edit')
+    /* All or none: every entry is checked before anything is written. */
+    const memberships = input.entries.map((entry) => {
+      const membership = found(ctx.db.get('memberships', entry.membershipId), 'Member')
+      if (membership.groupId !== input.groupId) {
+        refuse('invalid', 'Every member must be of the group')
+      }
+      return membership
+    })
+    input.entries.forEach((entry, index) => {
+      const membership = memberships[index]
+      if (!membership) return
+      ctx.db.put('memberships', { ...membership, attributes: entry.attributes })
+      /* One line per player, all with the save's batch and time: one snapshot each. */
+      ctx.db.put('attributeChanges', {
+        id: entry.changeId,
+        groupId: membership.groupId,
+        membershipId: membership.id,
+        playerId: membership.playerId,
+        before: membership.attributes,
+        after: entry.attributes,
+        batchId: input.batchId,
+        by: actor,
+        at: ctx.now,
+      })
+    })
+  },
+
   setPlaystyles(ctx, input) {
     const membership = found(ctx.db.get('memberships', input.membershipId), 'Member')
     allow(ctx, membership.groupId, 'ratings.edit')

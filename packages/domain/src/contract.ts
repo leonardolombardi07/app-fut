@@ -84,6 +84,7 @@ import {
   VenueChangeId,
   VenueId,
   VouchId,
+  AttributeBatchId,
   AttributeChangeId,
   PhotoId,
   MediaId,
@@ -390,6 +391,33 @@ export const commands = {
       membershipId: MembershipId,
       changeId: AttributeChangeId,
       attributes: Attributes,
+    }),
+    touches: ['memberships', 'attributeChanges'],
+  }),
+  /**
+   * A table's save: everyone's edited attributes at once, all or none. Each
+   * entry is logged as an `AttributeChange` with the one `batchId`, so the save
+   * is one snapshot per player, dated alike. An entry may equal what is stored:
+   * saving again unchanged is a snapshot with a zero diff.
+   */
+  saveAttributes: command({
+    input: z.object({
+      groupId: GroupId,
+      batchId: AttributeBatchId,
+      entries: z
+        .array(
+          z.object({
+            membershipId: MembershipId,
+            changeId: AttributeChangeId,
+            attributes: Attributes,
+          }),
+        )
+        .min(1)
+        .max(500)
+        .refine(
+          (entries) => new Set(entries.map((entry) => entry.membershipId)).size === entries.length,
+          'One entry per member',
+        ),
     }),
     touches: ['memberships', 'attributeChanges'],
   }),

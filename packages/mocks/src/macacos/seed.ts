@@ -720,6 +720,8 @@ export function createMacacosSeed(): MacacosSeed {
         playerId: player.id,
         before,
         after,
+        /* Each was one save in the old app: a snapshot of its own, never merged by time. */
+        batchId: `macacos-save-${player.id}-${String(index)}`,
         by: admin,
         at: entry.date,
       })
