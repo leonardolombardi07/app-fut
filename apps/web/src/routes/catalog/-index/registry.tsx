@@ -1284,9 +1284,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'disabled', render: () => <StepperDemo initial={3} disabled /> },
       {
         name: 'with help',
-        render: () => (
-          <StepperDemo initial={3} help="Conta só os gols da partida em andamento." />
-        ),
+        render: () => <StepperDemo initial={3} help="Conta só os gols da partida em andamento." />,
       },
     ],
   },

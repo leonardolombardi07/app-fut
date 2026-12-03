@@ -77,10 +77,7 @@ export type Roster = {
  * Derive the roster of one session: first come, first confirmed. Without a
  * capacity every "in" is confirmed and nobody waits.
  */
-export function rosterOf(
-  capacity: number | undefined,
-  attendances: readonly Attendance[],
-): Roster {
+export function rosterOf(capacity: number | undefined, attendances: readonly Attendance[]): Roster {
   const queue = attendances
     .filter((attendance) => attendance.answer === 'in')
     .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))

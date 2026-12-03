@@ -195,7 +195,10 @@ export function MarkdownEditor({
         {left <= maxLength / 10 ? (
           <span
             aria-live="polite"
-            className={cn('ml-auto shrink-0 tabular-nums', left <= 0 ? 'text-danger' : 'text-text-muted')}
+            className={cn(
+              'ml-auto shrink-0 tabular-nums',
+              left <= 0 ? 'text-danger' : 'text-text-muted',
+            )}
           >
             {intl.formatMessage({ id: 'markdown.left' }, { count: left })}
           </span>
