@@ -174,6 +174,11 @@ export function SessionCard({
                     id="sessions.players"
                     values={{ count: facts.players.length }}
                   />
+                ) : session.capacity === undefined ? (
+                  <FormattedMessage
+                    id="sessions.confirmed.open"
+                    values={{ count: facts.confirmed }}
+                  />
                 ) : (
                   <FormattedMessage
                     id="sessions.confirmed"

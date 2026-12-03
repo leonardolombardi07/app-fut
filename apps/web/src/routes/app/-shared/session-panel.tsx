@@ -76,15 +76,24 @@ export function SessionSummary({
           )}
         </p>
       </div>
-      <Meter
-        label={intl.formatMessage({ id: 'session.progress.label' })}
-        value={roster.confirmed.length}
-        max={session.capacity}
-        valueText={intl.formatMessage(
-          { id: 'session.progress' },
-          { confirmed: roster.confirmed.length, capacity: session.capacity },
-        )}
-      />
+      {session.capacity === undefined ? (
+        <p className="text-sm font-semibold">
+          <FormattedMessage
+            id="session.progress.open"
+            values={{ confirmed: roster.confirmed.length }}
+          />
+        </p>
+      ) : (
+        <Meter
+          label={intl.formatMessage({ id: 'session.progress.label' })}
+          value={roster.confirmed.length}
+          max={session.capacity}
+          valueText={intl.formatMessage(
+            { id: 'session.progress' },
+            { confirmed: roster.confirmed.length, capacity: session.capacity },
+          )}
+        />
+      )}
       {roster.waitlist.length === 0 ? null : (
         <p className="text-sm text-text-muted">
           <FormattedMessage
@@ -209,7 +218,7 @@ export function AnswerPanel({
     )
   }
 
-  const full = roster.confirmed.length >= session.capacity
+  const full = session.capacity !== undefined && roster.confirmed.length >= session.capacity
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">

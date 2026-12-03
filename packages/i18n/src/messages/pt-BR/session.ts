@@ -16,6 +16,9 @@ export const session = {
   'schedule.nameHint': 'Ex.: Final do ano. Sem nome, a pelada é chamada pela data.',
   'schedule.capacity': 'Vagas',
   'schedule.capacityHint': 'Quem responder depois disso entra na espera.',
+  'schedule.capacity.editHelp':
+    'Quem responder depois do limite entra na espera. Deixe em branco para não ter limite.',
+  'schedule.capacity.none': 'Sem limite',
   'schedule.submit': 'Marcar',
   'schedule.error': 'Escolha uma data e hora no futuro.',
   'home.debt.title': 'Você deve {amount}',
@@ -40,6 +43,8 @@ export const session = {
   'session.when': '{day} · {time}',
   'session.headline': '{weekday}, {time}',
   'session.progress': '{confirmed} de {capacity} confirmados',
+  'session.progress.open':
+    '{confirmed, plural, one {# confirmado} other {# confirmados}}, sem limite de vagas',
   'session.progress.label': 'Vagas preenchidas',
   'session.waitlist.count': '{count, plural, one {# na espera} other {# na espera}}',
   'session.status.confirmed': 'Você está confirmado',

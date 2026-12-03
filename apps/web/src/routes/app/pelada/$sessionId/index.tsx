@@ -118,10 +118,13 @@ function SessionDetail({ session }: { session: Session }) {
   /* Only an organizer can confirm for someone, and only while answers are open. */
   const unanswered = manages && ahead ? unansweredCount(roster, memberships) : undefined
   const money = member && ledgerAccess(standing, group.ledger).manage
-  const progress = intl.formatMessage(
-    { id: 'session.progress' },
-    { confirmed: roster.confirmed.length, capacity: session.capacity },
-  )
+  const progress =
+    session.capacity === undefined
+      ? intl.formatMessage({ id: 'session.progress.open' }, { confirmed: roster.confirmed.length })
+      : intl.formatMessage(
+          { id: 'session.progress' },
+          { confirmed: roster.confirmed.length, capacity: session.capacity },
+        )
   function openPresence() {
     setPresenceOpen(true)
   }

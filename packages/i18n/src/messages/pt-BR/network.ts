@@ -282,6 +282,7 @@ export const network = {
   'discover.details.when': 'Quando',
   'discover.details.confirmed': 'Confirmados',
   'discover.details.confirmedValue': '{count} de {capacity}',
+  'discover.details.confirmedValue.open': '{count}, sem limite',
   'discover.details.length': 'Cada jogo',
   'discover.details.team': 'O time',
   'discover.details.players': 'Jogadores',

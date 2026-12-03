@@ -148,7 +148,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   const format = useFormat()
   const group = useGroup(invite.groupId)
   const session = useSession(sessionId)
-  const roster = useRoster(sessionId, session?.capacity ?? 0)
+  const roster = useRoster(sessionId, session?.capacity)
   const players = usePlayers()
   const venues = useVenues()
   const [guestId, rememberGuest] = useGuestId(invite.id)
@@ -223,15 +223,24 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             ) : null}
           </p>
         </div>
-        <Meter
-          label={intl.formatMessage({ id: 'session.progress.label' })}
-          value={roster.confirmed.length}
-          max={session.capacity}
-          valueText={intl.formatMessage(
-            { id: 'session.progress' },
-            { confirmed: roster.confirmed.length, capacity: session.capacity },
-          )}
-        />
+        {session.capacity === undefined ? (
+          <p className="text-sm font-semibold">
+            <FormattedMessage
+              id="session.progress.open"
+              values={{ confirmed: roster.confirmed.length }}
+            />
+          </p>
+        ) : (
+          <Meter
+            label={intl.formatMessage({ id: 'session.progress.label' })}
+            value={roster.confirmed.length}
+            max={session.capacity}
+            valueText={intl.formatMessage(
+              { id: 'session.progress' },
+              { confirmed: roster.confirmed.length, capacity: session.capacity },
+            )}
+          />
+        )}
       </Card>
 
       {guest && place ? (
@@ -381,7 +390,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             onCheckedChange={setGoalkeeper}
           />
           <Button type="submit" size="court" fullWidth data-testid="invite-submit">
-            {roster.confirmed.length >= session.capacity ? (
+            {session.capacity !== undefined && roster.confirmed.length >= session.capacity ? (
               <FormattedMessage id="session.answer.full" />
             ) : (
               <FormattedMessage id="invite.submit" />

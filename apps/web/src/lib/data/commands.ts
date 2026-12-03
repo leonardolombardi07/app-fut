@@ -524,7 +524,8 @@ export async function createSession(input: {
   startsAt: string
   playersPerTeam: number
   matchMinutes: MatchLength
-  capacity: number
+  /** Absent: no limit on places. */
+  capacity?: number
   courtCost: number
 }): Promise<SessionId | undefined> {
   const sessionId = SessionId.parse(newId())
@@ -535,7 +536,8 @@ export async function createSession(input: {
 export function updateSession(input: {
   sessionId: string
   startsAt?: string
-  capacity?: number
+  /** `null` lifts the limit on places. */
+  capacity?: number | null
   place?: { venueId: string; courtId?: string }
 }): Promise<boolean> {
   const { sessionId, ...next } = input
@@ -548,7 +550,7 @@ export function updateSession(input: {
       const { venueId, courtId } = session
       return {
         ...(input.startsAt === undefined ? {} : { startsAt: session.startsAt }),
-        ...(input.capacity === undefined ? {} : { capacity: session.capacity }),
+        ...(input.capacity === undefined ? {} : { capacity: session.capacity ?? null }),
         ...(input.place === undefined
           ? {}
           : { place: { venueId, ...(courtId === undefined ? {} : { courtId }) } }),

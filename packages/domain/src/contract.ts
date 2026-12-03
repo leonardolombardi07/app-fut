@@ -649,7 +649,8 @@ export const commands = {
       playersPerTeam: TeamSize,
       matchMinutes: MatchLength,
       startsAt: Instant,
-      capacity: z.number().int().min(2),
+      /** Absent: no limit on places. */
+      capacity: z.number().int().min(2).optional(),
       courtCost: Centavos,
     }),
     touches: ['sessions'],
@@ -658,7 +659,8 @@ export const commands = {
     input: z.object({
       sessionId: SessionId,
       startsAt: Instant.optional(),
-      capacity: z.number().int().min(2).optional(),
+      /** `null` lifts the limit on places. */
+      capacity: z.number().int().min(2).nullable().optional(),
       /** Where, as one value: a court always belongs to the venue. */
       place: z.object({ venueId: VenueId, courtId: CourtId.optional() }).optional(),
     }),

@@ -86,7 +86,10 @@ export function SessionEditor({ session }: { session: Session }) {
   const [editing, setEditing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [when, setWhen] = useState(() => toLocalInput(new Date(session.startsAt)))
-  const [capacity, setCapacity] = useState(String(session.capacity))
+  /* Empty: no limit on places. */
+  const [capacity, setCapacity] = useState(
+    session.capacity === undefined ? '' : String(session.capacity),
+  )
   const [showError, setShowError] = useState(false)
   const venues = useVenues()
   const [place, setPlace] = useState<Place>({
@@ -97,12 +100,11 @@ export function SessionEditor({ session }: { session: Session }) {
   const [courtSize, setCourtSize] = useState<number>()
 
   const start = new Date(when)
-  const places = Number(capacity)
+  const places = capacity.trim() === '' ? null : Number(capacity)
   const valid =
     !Number.isNaN(start.getTime()) &&
     start.getTime() > Date.now() &&
-    Number.isInteger(places) &&
-    places >= 2
+    (places === null || (Number.isInteger(places) && places >= 2))
 
   return (
     <>
@@ -179,8 +181,9 @@ export function SessionEditor({ session }: { session: Session }) {
           />
           <TextField
             label={intl.formatMessage({ id: 'schedule.capacity' })}
-            hint={intl.formatMessage({ id: 'schedule.capacityHint' })}
+            help={intl.formatMessage({ id: 'schedule.capacity.editHelp' })}
             inputMode="numeric"
+            placeholder={intl.formatMessage({ id: 'schedule.capacity.none' })}
             value={capacity}
             data-testid="session-capacity"
             onChange={(event) => {

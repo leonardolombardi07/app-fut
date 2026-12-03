@@ -11,6 +11,7 @@ export const pelada = {
   'sessions.players': '{count, plural, one {# jogador} other {# jogadores}}',
   'sessions.day': '{weekday}, {date}',
   'sessions.confirmed': '{count} de {capacity} confirmados',
+  'sessions.confirmed.open': '{count, plural, one {# confirmado} other {# confirmados}}',
   'sessions.matches': '{count, plural, one {# partida} other {# partidas}}',
   'sessions.level': 'Nível médio',
   'sessions.level.short': 'Nível',

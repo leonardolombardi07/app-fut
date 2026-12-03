@@ -73,6 +73,12 @@ function sourceKey(source: Source): string {
   return source.kind === 'usual' ? `usual:${source.slot.id}` : `past:${source.session.id}`
 }
 
+/**
+ * How many places: following the team size until set, a number set by hand, or
+ * no limit at all.
+ */
+type Places = { kind: 'follow' } | { kind: 'set'; places: number } | { kind: 'open' }
+
 /** The pelada as it is being filled in. Size and capacity follow the court until set. */
 type Draft = {
   day: string
@@ -80,7 +86,7 @@ type Draft = {
   place: Place
   size: number | undefined
   matchMinutes: MatchLength
-  capacity: number | undefined
+  capacity: Places
   cost: string
   name: string
 }
@@ -137,7 +143,10 @@ function draftFrom(
       },
       size: session.playersPerTeam,
       matchMinutes: session.matchMinutes,
-      capacity: session.capacity,
+      capacity:
+        session.capacity === undefined
+          ? { kind: 'open' }
+          : { kind: 'set', places: session.capacity },
       cost: session.courtCost > 0 ? moneyText(session.courtCost) : '',
       name,
     }
@@ -158,7 +167,7 @@ function draftFrom(
     place: { venueId: slot.venueId, ...(courtId === undefined ? {} : { courtId }) },
     size: undefined,
     matchMinutes: usualMinutes(context.sessions),
-    capacity: undefined,
+    capacity: { kind: 'follow' },
     cost: '',
     name,
   }
@@ -224,7 +233,12 @@ function ScheduleDrawer({
 
   const size = draft.size ?? defaultTeamSize(group, courtOf(venues, draft.place))
   /* Two reserves over two full teams, following the size until set. */
-  const capacity = draft.capacity ?? size * 2 + 2
+  const capacity =
+    draft.capacity.kind === 'open'
+      ? undefined
+      : draft.capacity.kind === 'set'
+        ? draft.capacity.places
+        : size * 2 + 2
   const startsAt = fromLocal(draft.day, draft.time)
   const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.now()
   const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
@@ -248,7 +262,7 @@ function ScheduleDrawer({
       playersPerTeam: size,
       matchMinutes: draft.matchMinutes,
       startsAt,
-      capacity,
+      ...(capacity === undefined ? {} : { capacity }),
       courtCost: cost,
     })
     setSaving(false)
@@ -439,21 +453,33 @@ function ScheduleDrawer({
           <h3 className="text-sm font-semibold">
             <FormattedMessage id="create.session.details" />
           </h3>
-          <Stepper
-            label={intl.formatMessage({ id: 'schedule.capacity' })}
-            decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
-            increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
-            min={2}
-            max={99}
-            value={capacity}
-            testId="schedule-capacity"
-            onValueChange={(next) => {
-              change({ capacity: next })
+          <Switch
+            label={intl.formatMessage({ id: 'create.session.capacity.limited' })}
+            description={intl.formatMessage({
+              id:
+                capacity === undefined
+                  ? 'create.session.capacity.open'
+                  : 'create.session.capacity.limitedHint',
+            })}
+            checked={capacity !== undefined}
+            onCheckedChange={(limited) => {
+              change({ capacity: limited ? { kind: 'follow' } : { kind: 'open' } })
             }}
           />
-          <p className="-mt-2 text-sm text-text-muted">
-            <FormattedMessage id="schedule.capacityHint" />
-          </p>
+          {capacity === undefined ? null : (
+            <Stepper
+              label={intl.formatMessage({ id: 'schedule.capacity' })}
+              decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
+              increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
+              min={2}
+              max={99}
+              value={capacity}
+              testId="schedule-capacity"
+              onValueChange={(next) => {
+                change({ capacity: { kind: 'set', places: next } })
+              }}
+            />
+          )}
           <TextField
             label={intl.formatMessage({ id: 'create.session.cost' })}
             hint={intl.formatMessage({ id: 'create.session.cost.hint' })}

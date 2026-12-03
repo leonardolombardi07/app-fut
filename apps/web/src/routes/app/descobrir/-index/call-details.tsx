@@ -140,10 +140,17 @@ function SessionFacts({ session }: { session: Session }) {
           <span className="first-letter:uppercase">{sessionWhen(intl, format, session)}</span>
         </Fact>
         <Fact label={intl.formatMessage({ id: 'discover.details.confirmed' })}>
-          <FormattedMessage
-            id="discover.details.confirmedValue"
-            values={{ count: roster.confirmed.length, capacity: session.capacity }}
-          />
+          {session.capacity === undefined ? (
+            <FormattedMessage
+              id="discover.details.confirmedValue.open"
+              values={{ count: roster.confirmed.length }}
+            />
+          ) : (
+            <FormattedMessage
+              id="discover.details.confirmedValue"
+              values={{ count: roster.confirmed.length, capacity: session.capacity }}
+            />
+          )}
         </Fact>
         <Fact label={intl.formatMessage({ id: 'discover.details.length' })}>
           <FormattedMessage id="hub.minutes" values={{ minutes: session.matchMinutes }} />
