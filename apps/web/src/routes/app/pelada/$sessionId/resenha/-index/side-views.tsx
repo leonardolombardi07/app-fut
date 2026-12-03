@@ -19,6 +19,7 @@ import { Section } from '../../../../-shared/screen'
 import { SideView } from '../../../../-shared/side-view'
 import { MatchRow } from '../../-shared/match-row'
 import { useTeamPages } from '../../-shared/team-link'
+import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { Scoreboard } from '../../partidas/-shared/scoreboard'
 import { Timeline } from '../../partidas/-shared/timeline'
@@ -28,10 +29,15 @@ import { Timeline } from '../../partidas/-shared/timeline'
  * day. Each reads its own data, and only while it is shown.
  */
 
-/** Opens a match or a team of the day beside the resenha; `undefined` outside the shell. */
+/**
+ * Opens a match or a team of the day beside the resenha; `undefined` outside
+ * the shell and for a visitor.
+ */
 export function useResenhaSide(session: Session) {
   const openSide = useOpenSide()
-  if (openSide === undefined) return undefined
+  /* Lineups and lances are for whoever was there or is in the group, as on the match's page. */
+  const access = useSessionAccess(session)
+  if (openSide === undefined || access === 'visitor') return undefined
   const open = openSide
   function match(matchId: MatchId): void {
     open(`match:${matchId}`, (close) => (
