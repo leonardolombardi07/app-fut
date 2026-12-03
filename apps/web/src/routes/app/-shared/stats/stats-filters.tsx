@@ -5,7 +5,7 @@ import {
   type GroupStats,
   type Session,
 } from '@repo/domain'
-import { CalendarRange, ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
+import { CalendarRange, ChevronDown, CircleHelp, Search, SlidersHorizontal } from 'lucide-react'
 import { useId, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { colon, dot, space } from '@/lib/punctuation'
 import { ActiveFilter, SmallChip } from '../data-table/chips'
-import { GamesOptions, GamesSheet, Summary, useGamesLabel } from './games-control'
+import { GamesOptions, GamesSheet, useGamesLabel, useSummaryText } from './games-control'
 import { automaticGames, sameGames } from './games-filter'
 import { paramOf, samePeriod, type Period } from './period'
 import { PeriodSheet } from './period-sheet'
@@ -72,7 +72,7 @@ export function StatsFilters({
   games?: GamesFacet
   /** Everything back to its default, in one step: several changes at once would race. */
   onClear: () => void
-  /** The line under the facets saying what the games range comes to. Off in a condensed header. */
+  /** The help saying what the games range comes to, beside its facet. Off in a condensed header. */
   summary?: boolean
 }) {
   const intl = useIntl()
@@ -80,7 +80,19 @@ export function StatsFilters({
   const [sheet, setSheet] = useState(false)
   const [custom, setCustom] = useState(false)
   const [customGames, setCustomGames] = useState(false)
+  const labels = {
+    period: intl.formatMessage({ id: 'stats.period' }),
+    sessions: intl.formatMessage({ id: 'stats.filters.sessions' }),
+    competitions: intl.formatMessage({ id: 'stats.filters.competitions' }),
+    weekdays: intl.formatMessage({ id: 'stats.filters.weekdays' }),
+    games: intl.formatMessage({ id: 'stats.games' }),
+  }
   const gamesLabel = useGamesLabel(games?.filter ?? automaticGames, games?.range ?? emptyRange)
+  /* Behind a help button, not a line always in sight: it is read once, then it is noise. */
+  const gamesHelp =
+    summary && games && games.range.days > 0 ? (
+      <GamesHelp stats={games.stats} range={games.range} label={labels.games} />
+    ) : null
 
   const sessionItems = useMemo(
     (): readonly Item<Session['id']>[] =>
@@ -151,13 +163,6 @@ export function StatsFilters({
           { type: 'conjunction', style: 'narrow' },
         )
 
-  const labels = {
-    period: intl.formatMessage({ id: 'stats.period' }),
-    sessions: intl.formatMessage({ id: 'stats.filters.sessions' }),
-    competitions: intl.formatMessage({ id: 'stats.filters.competitions' }),
-    weekdays: intl.formatMessage({ id: 'stats.filters.weekdays' }),
-    games: intl.formatMessage({ id: 'stats.games' }),
-  }
 
   function periodPanel(close: () => void): ReactNode {
     if (!period) return null
@@ -372,9 +377,12 @@ export function StatsFilters({
           </Facet>
         ) : null}
         {games ? (
-          <Facet id="games" label={labels.games} value={gamesLabel} on={gamesOn} wide>
-            {gamesPanel}
-          </Facet>
+          <span className="inline-flex items-center gap-1">
+            <Facet id="games" label={labels.games} value={gamesLabel} on={gamesOn} wide>
+              {gamesPanel}
+            </Facet>
+            {gamesHelp}
+          </span>
         ) : null}
         {count > 0 ? (
           <button
@@ -438,17 +446,8 @@ export function StatsFilters({
             {filter.text}
           </ActiveFilter>
         ))}
+        {gamesHelp}
       </div>
-
-      {summary && games && games.range.days > 0 ? (
-        <p
-          className="text-sm text-text-muted"
-          aria-live="polite"
-          data-testid="stats-filters-games-summary"
-        >
-          <Summary stats={games.stats} range={games.range} />
-        </p>
-      ) : null}
 
       <Sheet
         labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
@@ -525,6 +524,42 @@ export function StatsFilters({
         />
       ) : null}
     </div>
+  )
+}
+
+/** What the games range comes to, a tap away: who it counts, out of how many. */
+function GamesHelp({
+  stats,
+  range,
+  label,
+}: {
+  stats: GroupStats
+  range: GamesRange
+  label: string
+}) {
+  const intl = useIntl()
+  const text = useSummaryText(stats, range)
+  return (
+    <Popover
+      openOnHover
+      align="start"
+      title={label}
+      className="w-72 text-sm leading-relaxed"
+      trigger={
+        <button
+          type="button"
+          data-testid="stats-filters-games-help"
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-surface-muted hover:text-text focus-visible:text-text md:size-9"
+        >
+          <CircleHelp aria-hidden="true" className="size-4" />
+          <span className="sr-only">{intl.formatMessage({ id: 'field.help' }, { label })}</span>
+        </button>
+      }
+    >
+      <p className="text-text-muted" data-testid="stats-filters-games-summary">
+        {text}
+      </p>
+    </Popover>
   )
 }
 
