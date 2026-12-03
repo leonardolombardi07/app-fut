@@ -37,6 +37,7 @@ import { metrics, qualifies, rank, type MetricId } from './metrics'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
+import { PointsHelp, pointsOf, usePointsText } from './points'
 import { PosterShare, posterFace } from './poster-share'
 import { type OpenRanking } from './ranking-panel'
 import { type Board } from './use-boards'
@@ -68,8 +69,8 @@ const tileRanking: Partial<Record<string, MetricId>> = {
 /**
  * The Destaques board each of the viewer's cards is their line of: their
  * partners among the duos, their rivals among the dominations, their passes
- * among the links. "Closest" has none: the duos are ranked by results, not
- * by games together, so its list would contradict the card.
+ * among the links. "Closest" and the trio have none: duos and trios are
+ * ranked by results, not by games together, so the list would contradict the card.
  */
 const factBoard: Partial<Record<string, string>> = {
   'me-partner': 'combo-2',
@@ -117,6 +118,7 @@ export function Personal({
   const intl = useIntl()
   const format = useFormat()
   const formatValue = useMetricFormat()
+  const pointsText = usePointsText()
   const row = stats.players.get(playerId)
   const story = useMemo(() => playerStory(stats, playerId, minGames), [stats, playerId, minGames])
   const player = players.get(playerId)
@@ -167,7 +169,10 @@ export function Personal({
       id: 'pointsRate',
       label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
       value: rate === null ? unknownValue : format.percent(rate),
-      note: placeIn('pointsRate'),
+      /* What the percentage is of, said in points: it was read as a mystery. */
+      note: [row.games === 0 ? '' : pointsText(row), placeIn('pointsRate')]
+        .filter((part) => part !== '')
+        .join(dot),
     },
     {
       id: 'goals',
@@ -251,7 +256,10 @@ export function Personal({
           points: partner.won * resultPoints.won + partner.drawn,
         }),
       ),
-      intl.formatMessage({ id: 'stats.highlight.together' }, { count: partner.games }),
+      [
+        intl.formatMessage({ id: 'stats.highlight.together' }, { count: partner.games }),
+        pointsText(partner),
+      ].join(dot),
       story.bestPartners.length,
       countsOf(partner),
     )
@@ -267,6 +275,26 @@ export function Personal({
       '',
       story.closestPartners.length,
       story.closestPartners.length === 1 ? countsOf(closest) : undefined,
+    )
+  }
+  const [trio] = story.closestTrios
+  if (trio) {
+    add(
+      'trio',
+      'stats.me.trio',
+      'stats.me.trio.of',
+      trio.playerIds.map(person),
+      intl.formatMessage({ id: 'stats.highlight.gamesShort' }, { count: trio.games }),
+      intl.formatMessage(
+        { id: 'stats.me.trio.detail' },
+        {
+          points: pointsText(trio),
+          rate: format.percent(recordRate({ games: trio.games, points: pointsOf(trio).points })),
+        },
+      ),
+      /* Equal trios are not "and more people": the card names one trio. */
+      trio.playerIds.length,
+      countsOf(trio),
     )
   }
   const [nemesis] = story.nemeses
@@ -461,7 +489,11 @@ export function Personal({
               )
             })}
           </ul>
-          <div className="flex justify-end border-t border-stage-line pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stage-line pt-3">
+            {/* Beside the numbers, labelled: the aproveitamento's points were not obvious. */}
+            <span className="relative z-10">
+              <PointsHelp record={row} tone="stage" testId="me-points-help" />
+            </span>
             <PosterShare
               testId="me-share"
               fileName="resumo"

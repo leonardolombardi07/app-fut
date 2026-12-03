@@ -29,6 +29,7 @@ import { useMetricFormat } from '../../../-shared/stats/metric-format'
 import { metrics, type MetricId } from '../../../-shared/stats/metrics'
 import { type DayRange } from '../../../-shared/stats/overview'
 import { PlayerDays } from '../../../-shared/stats/player-days'
+import { PointsHelp, usePointsText } from '../../../-shared/stats/points'
 
 type Tile = { id: string; label: string; value: string; note: ReactNode }
 
@@ -130,6 +131,7 @@ export function Summary({
   const formatValue = useMetricFormat()
   const shares = useMemo(() => sharesOf(days, groups), [days, groups])
   const openSide = useOpenSide()
+  const pointsText = usePointsText()
 
   function openerOf(tile: Tile): (() => void) | undefined {
     if (openSide === undefined) return undefined
@@ -191,7 +193,8 @@ export function Summary({
       id: 'pointsRate',
       label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
       value: rate === null ? unknownValue : format.percent(rate),
-      note: '',
+      /* What the percentage is of, said in points: it was read as a mystery. */
+      note: row.games === 0 ? '' : pointsText(row),
     },
     {
       id: 'goals',
@@ -285,6 +288,10 @@ export function Summary({
               )
             })}
           </ul>
+          {/* Labelled, beside the numbers: the aproveitamento's points were not obvious. */}
+          <div className="border-t border-stage-line pt-3">
+            <PointsHelp record={row} tone="stage" testId="career-points-help" />
+          </div>
         </StageCard>
         <div className="@4xl:w-80 @4xl:shrink-0 @6xl:w-96">
           <RecentMatches days={days} onSeeAll={onSeeGames} fill />

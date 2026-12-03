@@ -209,6 +209,15 @@ export type StoryRecord = {
   lost: number
 }
 
+/** A trio's record, told from the story's player: the two others beside them. */
+export type TrioRecord = {
+  playerIds: readonly [PlayerId, PlayerId]
+  games: number
+  won: number
+  drawn: number
+  lost: number
+}
+
 /**
  * One player's period among the others. Every list holds equals: nobody is
  * picked out of a tie. Empty where the data has nothing to say.
@@ -218,6 +227,11 @@ export type PlayerStory = {
   bestPartners: readonly StoryRecord[]
   /** On the same side most often, at least twice. */
   closestPartners: readonly StoryRecord[]
+  /**
+   * The two teammates they share the pitch with most, all three on the same
+   * side, at least twice; equal games go to the better points. Needs line-ups.
+   */
+  closestTrios: readonly TrioRecord[]
   /** Opponents who beat them most, by wins minus losses, over the minimum of games. */
   nemeses: readonly StoryRecord[]
   /** Opponents they beat most. */
@@ -227,7 +241,7 @@ export type PlayerStory = {
   targets: readonly AssistLink[]
 }
 
-function rateOf(row: StoryRecord): number {
+function rateOf(row: Pick<StoryRecord, 'games' | 'won' | 'drawn'>): number {
   return recordRate({ games: row.games, points: row.won * resultPoints.won + row.drawn })
 }
 
@@ -251,6 +265,19 @@ export function playerStory(stats: GroupStats, playerId: PlayerId, minGames: num
     return []
   })
   const duels = against.filter((row) => row.games >= minGames)
+  const trios: TrioRecord[] = stats.combos[3].flatMap((trio) => {
+    const [first, second] = trio.players.filter((id) => id !== playerId)
+    if (first === undefined || second === undefined || !trio.players.includes(playerId)) return []
+    return [
+      {
+        playerIds: [first, second],
+        games: trio.games,
+        won: trio.won,
+        drawn: trio.drawn,
+        lost: trio.lost,
+      },
+    ]
+  })
   return {
     bestPartners: leaders(
       together.filter((row) => row.games >= minGames && row.won > 0),
@@ -259,6 +286,10 @@ export function playerStory(stats: GroupStats, playerId: PlayerId, minGames: num
     closestPartners: leaders(
       together.filter((row) => row.games >= 2),
       (a, b) => b.games - a.games,
+    ),
+    closestTrios: leaders(
+      trios.filter((row) => row.games >= 2),
+      (a, b) => b.games - a.games || rateOf(b) - rateOf(a),
     ),
     nemeses: leaders(
       duels.filter((row) => row.lost > row.won),
