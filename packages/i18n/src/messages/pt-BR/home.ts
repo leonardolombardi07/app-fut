@@ -66,7 +66,7 @@ export const home = {
   'home.explore.group': 'Dias, locais e regras do grupo',
   'home.explore.discover': 'Vagas, reforços e quem está livre',
   'home.explore.keeper': 'Suas vagas e reservas de goleiro',
-  'home.explore.compareTitle': 'Comparar',
+  'home.explore.compareTitle': 'Mano a mano',
   'home.explore.rankingTitle': 'Ranking geral',
   'home.explore.keeperTitle': 'Goleiro',
   'home.moves.title': 'Quem subiu e quem caiu',

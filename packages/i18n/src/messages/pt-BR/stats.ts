@@ -109,6 +109,10 @@ export const stats = {
   'stats.duel.shareText': 'Mano a mano: {a} {score} {b}. {group}, {period}.',
   'stats.duel.skills.hint': 'Como estão hoje no grupo, não só no período.',
   'stats.duel.skills.none': '{name} ainda não tem atributos no grupo.',
+  'stats.duel.noGames': '{name} não jogou no período',
+  'stats.duel.allTime': 'Desde sempre, em peladas e campeonatos',
+  'stats.duel.know': 'Já se conhecem',
+  'stats.duel.dontKnow': 'Ainda não se conhecem',
 
   'stats.historic.title': 'Jogos históricos',
   'stats.historic.hint':

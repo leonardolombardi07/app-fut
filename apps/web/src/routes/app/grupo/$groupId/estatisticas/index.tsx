@@ -16,7 +16,6 @@ import {
   LayoutDashboard,
   ListOrdered,
   Sparkles,
-  Swords,
   Table2,
   Trophy,
   UserRound,
@@ -41,6 +40,7 @@ import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
+import { CompareIcon } from '../../../-shared/compare-icon'
 import { PeekProvider } from '../../../-shared/player-peek'
 import {
   BestTeam,
@@ -50,6 +50,7 @@ import {
   type TeamShape,
 } from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
+import { WithBonds } from '../../../-shared/compare/mano-a-mano'
 import { useContenders } from '../../../-shared/compare/use-contenders'
 import {
   GamesParam,
@@ -335,7 +336,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
     {
       value: 'duelo',
       label: intl.formatMessage({ id: 'stats.tab.duel' }),
-      icon: <Swords className="size-4" />,
+      icon: <CompareIcon className="size-4" />,
       testId: 'stats-tab-duel',
     },
     {
@@ -583,18 +584,23 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       </You>
                     </TabPanel>
                     <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                      <Duel
-                        stats={stats}
-                        players={players}
-                        minGames={minGames}
-                        a={a ?? viewer.playerId}
-                        b={b}
-                        onChange={(duel) => {
-                          go({ duel })
-                        }}
-                        origin={duelOrigin}
-                        skills={standing === 'outsider' ? undefined : contenders}
-                      />
+                      <WithBonds groupId={groupId} insights={insights}>
+                        {(bonds) => (
+                          <Duel
+                            stats={stats}
+                            players={players}
+                            minGames={minGames}
+                            a={a ?? viewer.playerId}
+                            b={b}
+                            onChange={(duel) => {
+                              go({ duel })
+                            }}
+                            origin={duelOrigin}
+                            skills={standing === 'outsider' ? undefined : contenders}
+                            {...(bonds === undefined ? {} : { bonds })}
+                          />
+                        )}
+                      </WithBonds>
                     </TabPanel>
                     {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
                     <TabPanel value="destaques" className="@container flex flex-col gap-4">

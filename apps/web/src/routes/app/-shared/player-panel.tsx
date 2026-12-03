@@ -10,13 +10,12 @@ import {
 import { Link } from '@tanstack/react-router'
 import { ArrowLeft, ExternalLink, Maximize2, Minimize2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useBonds, usePlayer, useStanding, useViewer, type GroupInsights } from '@/lib/data'
-import { CompareBody, ContenderPicker } from './compare/compare-body'
-import { useContenders } from './compare/use-contenders'
+import { usePlayer, type GroupInsights } from '@/lib/data'
+import { ManoAMano } from './compare/mano-a-mano'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
 import { PlayerView } from './player-view/player-view'
@@ -112,35 +111,17 @@ function PanelCompare({
   /** Whether the table is in reach beside the panel. */
   hint: boolean
 }) {
-  const viewer = useViewer()
-  const { can } = useStanding(groupId, viewer.playerId)
-  const bonds = useBonds(groupId, insights, can('ties.view'))
-  const contenders = useContenders(groupId, insights)
-  const a = contenders.get(playerId)
-  const b = other === undefined ? undefined : contenders.get(other)
   return (
-    <CompareBody
+    <ManoAMano
+      groupId={groupId}
+      insights={insights}
+      a={playerId}
+      b={other}
+      onChange={(side, id) => {
+        if (side === 'b') onOtherChange(id)
+      }}
       place="panel"
-      a={a}
-      b={b}
-      bonds={bonds}
-      pickers={
-        /* Over the second player's column, when there is room for two. */
-        <div className="flex flex-col gap-1 @3xl:ml-auto @3xl:w-1/2 @3xl:pl-4">
-          <ContenderPicker
-            side="b"
-            value={b?.player.id}
-            other={playerId}
-            contenders={contenders}
-            onChange={onOtherChange}
-          />
-          {hint ? (
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="roster.panel.compareHint" />
-            </p>
-          ) : null}
-        </div>
-      }
+      hint={hint}
     />
   )
 }

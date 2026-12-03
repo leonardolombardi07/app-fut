@@ -161,11 +161,11 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Team page', path: `${lastSession}/times/team-1-blue`, persona: 'organizer' },
       { title: 'Team page (player)', path: `${lastSession}/times/team-1-blue`, persona: 'player' },
       {
-        title: 'Compare two players',
+        title: 'Mano a mano (page, from a session)',
         path: `${group}/comparar?a=player-rafa&b=player-gabriel&sessao=${seedIds.nextSession}`,
         persona: 'organizer',
       },
-      { title: 'Compare (nobody chosen)', path: `${group}/comparar`, persona: 'player' },
+      { title: 'Mano a mano (nobody chosen)', path: `${group}/comparar`, persona: 'player' },
       {
         title: 'Session players and attributes',
         path: `${nextSession}/jogadores`,

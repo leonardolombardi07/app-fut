@@ -5,13 +5,13 @@ import {
   LayoutDashboard,
   ListOrdered,
   Sparkles,
-  Swords,
   Table2,
   Trophy,
   UserRound,
 } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
+import { CompareIcon } from '../-shared/compare-icon'
 
 /*
  * The stats screen's tabs, by their address. Listed here rather than imported
@@ -27,7 +27,7 @@ const tabs: readonly {
 }[] = [
   { aba: 'geral', label: 'stats.tab.overview', icon: <LayoutDashboard aria-hidden="true" className={iconClass} /> },
   { aba: 'voce', label: 'stats.tab.me', icon: <UserRound aria-hidden="true" className={iconClass} /> },
-  { aba: 'duelo', label: 'stats.tab.duel', icon: <Swords aria-hidden="true" className={iconClass} /> },
+  { aba: 'duelo', label: 'stats.tab.duel', icon: <CompareIcon className={iconClass} /> },
   { aba: 'destaques', label: 'stats.tab.highlights', icon: <Sparkles aria-hidden="true" className={iconClass} /> },
   { aba: 'rankings', label: 'stats.tab.rankings', icon: <Trophy aria-hidden="true" className={iconClass} /> },
   { aba: 'tabela', label: 'stats.tab.table', icon: <Table2 aria-hidden="true" className={iconClass} /> },
