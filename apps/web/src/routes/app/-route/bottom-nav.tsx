@@ -24,6 +24,8 @@ import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
 import { useMyGroups } from '../-shared/my-groups'
+import { NavPreview } from './nav-preview'
+import { StatsMenu } from './stats-menu'
 import { useRail } from './use-rail'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { UserSwitcher } from '../-shared/user-switcher'
@@ -49,6 +51,11 @@ type Item = {
   nested?: readonly string[]
   /** Runs before the link is followed; may cancel it. */
   onClick?: (event: { preventDefault: () => void }) => void
+  /**
+   * A card shown on the rail while the pointer rests on the item. Left out
+   * while the screen is already inside `path`: it would only repeat the page.
+   */
+  preview?: { path: string; content: () => ReactNode }
 }
 
 const placeClass: Record<Place, string> = {
@@ -183,6 +190,10 @@ export function BottomNav({
         glyph: <ChartColumn aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/estatisticas', params },
         place: 'rail',
+        preview: {
+          path: `${home}/estatisticas`,
+          content: () => <StatsMenu groupId={shown.id} />,
+        },
       },
       {
         id: 'nav-about',
@@ -218,6 +229,18 @@ export function BottomNav({
         <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>{item.label}</span>
       </Link>
     )
+    const preview =
+      item.preview !== undefined && !pathname.startsWith(item.preview.path)
+        ? item.preview
+        : undefined
+    /* The card is headed by the item's name, so on a closed rail it stands in for the tooltip. */
+    if (preview !== undefined) {
+      return (
+        <NavPreview key={item.id} title={item.label} content={preview.content}>
+          {link}
+        </NavPreview>
+      )
+    }
     return rail.open ? (
       link
     ) : (
