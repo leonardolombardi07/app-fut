@@ -92,8 +92,8 @@ export function BestTeam({
     return bestTeam(stats, positions, shape.formation, minGames)
   }, [stats, players, shape.formation, minGames])
   const title = intl.formatMessage({ id: 'stats.team.title' })
-  /** Where and when it was picked: the group (or pelada) and the period. */
-  const context = [origin.groupName, origin.periodLabel].filter(Boolean).join(dot)
+  /** Where and when it was picked: the group (or pelada) and the period, each said once. */
+  const context = [...new Set([origin.groupName, origin.periodLabel])].filter(Boolean).join(dot)
   const rule = intl.formatMessage({ id: 'stats.team.rule' }, { count: minGames })
   const open = team.lineup.slots.slice(1).filter((id) => id === null).length
   const formationLabel = intl.formatMessage({ id: 'team.formation' })

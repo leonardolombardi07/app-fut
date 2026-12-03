@@ -28,6 +28,7 @@ import { DayChart, type DayBar } from './day-chart'
 import { DaysLayout, MeasureChips } from './days-layout'
 import { Heatmap, type HeatCell } from './heatmap'
 import { occasionLink, dayKey, isDated, startOf, type DatedDay } from './occasion'
+import { Faces } from './faces'
 import { measureOf, measures, useMeasureFormat, type DayMeasure } from './measure'
 
 export type DayRange = { from: Date; to: Date }
@@ -540,7 +541,8 @@ function Records({
         <span className="font-display text-3xl leading-none tabular-nums">
           <FormattedMessage id="stats.record.goals" values={{ count: records.bestDay.goals }} />
         </span>
-        <span className="text-sm text-text-muted">
+        <span className="flex items-center gap-2 text-sm text-text-muted">
+          <Faces ids={[records.bestDay.playerId]} players={players} />
           <FormattedMessage
             id="stats.record.by"
             values={{ name: displayName(bestDayPlayer), day: when(records.bestDay.occasion) }}
@@ -569,7 +571,8 @@ function Records({
         <span className="font-display text-3xl leading-none tabular-nums">
           <FormattedMessage id="stats.record.wins" values={{ count: longest.run }} />
         </span>
-        <span className="text-sm text-text-muted">
+        <span className="flex items-center gap-2 text-sm text-text-muted">
+          <Faces ids={[longest.playerId]} players={players} />
           <FormattedMessage
             id="stats.record.runBy"
             values={{ name: displayName(runner), others: longest.tied }}

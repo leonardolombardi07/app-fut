@@ -429,6 +429,8 @@ export function StatsFilters({
             </span>
           ) : null}
         </button>
+        {/* Right after the button, so the strip never scrolls it out of sight. */}
+        {gamesHelp}
         {period && !periodOn ? (
           /* The period in force is always in sight, even the default one. */
           <button
@@ -456,7 +458,6 @@ export function StatsFilters({
             {filter.text}
           </ActiveFilter>
         ))}
-        {gamesHelp}
       </div>
 
       <Sheet
