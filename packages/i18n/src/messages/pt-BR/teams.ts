@@ -190,6 +190,10 @@ export const teams = {
   'compare.today': 'Hoje',
   'compare.today.hint': 'Os atributos de hoje no grupo, não só do período.',
   'compare.legend': 'Cores do gráfico',
+  'compare.radar.detailed': 'Gráfico de cada atributo. Os números estão na tabela.',
+  'compare.radarView': 'O que o gráfico mostra',
+  'compare.radarView.groups': 'Grupos',
+  'compare.radarView.detailed': 'Detalhado',
 
   'details.title': 'Sobre o jogador',
   'details.foot': 'Pé preferido',

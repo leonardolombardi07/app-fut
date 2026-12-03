@@ -29,9 +29,10 @@ import { useMetricFormat } from './metric-format'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
-import { AboutTable, SkillsTable, type Contender } from '../compare/comparison'
+import { AboutTable, type Contender } from '../compare/comparison'
 import { FocusControl, defaultFocus, type CompareFocus } from '../compare/focus'
-import { Radar, seriesStyle } from '../compare/radar'
+import { seriesStyle } from '../compare/radar'
+import { SkillsView } from '../compare/skills-view'
 
 /*
  * Mano a mano: two players side by side over the period: the same numbers
@@ -578,24 +579,7 @@ export function Duel({
                 </span>
               </h3>
               {rated.some(Boolean) ? <Legend pair={pair} /> : null}
-              {rated.some(Boolean) ? (
-                /* Side by side where the card is wide (a tablet), stacked in the column. */
-                <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
-                  <div className="mx-auto w-full max-w-sm">
-                    <Radar
-                      axes={groups.map((id) => intl.formatMessage({ id: `attribute.short.${id}` }))}
-                      titles={groups.map((id) =>
-                        intl.formatMessage({ id: `attribute.group.${id}` }),
-                      )}
-                      names={pair.map((person) => person.name)}
-                      series={pair.map((person) =>
-                        groups.map((id) => groupValue(person.attributes, id)),
-                      )}
-                    />
-                  </div>
-                  <SkillsTable pair={pair} groups={groups} captionHidden />
-                </div>
-              ) : null}
+              {rated.some(Boolean) ? <SkillsView pair={pair} groups={groups} /> : null}
               <AboutTable pair={pair} />
               {pair.map((person, index) =>
                 rated[index] === true ? null : (
