@@ -6,12 +6,12 @@ import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/field'
-import { renameSession, setSessionRules } from '@/lib/data'
+import { renameSession, setSessionRules, updateSession } from '@/lib/data'
 import { useSettled } from '../../../-shared/use-settled'
 
 const fallbackMinutes = 10
 
-/** How this day is played: team size and match length. Applies as it is set. */
+/** How this day is played: its name, team size, match length and places. Applies as it is set. */
 export function SessionRulesSheet({
   open,
   onOpenChange,
@@ -28,7 +28,6 @@ export function SessionRulesSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'rules.title' })}
-      description={intl.formatMessage({ id: 'rules.defaults' })}
     >
       {open ? <Rules session={session} /> : null}
     </Sheet>
@@ -88,6 +87,8 @@ function Rules({ session }: { session: Session }) {
       <NameField session={session} />
       <Stepper
         label={intl.formatMessage({ id: 'rules.size.default' })}
+        help={intl.formatMessage({ id: 'rules.size.help' })}
+        required
         decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
         increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
         min={2}
@@ -100,6 +101,7 @@ function Rules({ session }: { session: Session }) {
       />
       <Switch
         label={intl.formatMessage({ id: 'rules.timed' })}
+        help={intl.formatMessage({ id: 'rules.timed.help' })}
         checked={value.matchMinutes !== null}
         onCheckedChange={(timed) => {
           change({ ...value, matchMinutes: timed ? lastTimed.current : null })
@@ -108,6 +110,8 @@ function Rules({ session }: { session: Session }) {
       {value.matchMinutes === null ? null : (
         <Slider
           label={intl.formatMessage({ id: 'rules.minutes.default' })}
+          help={intl.formatMessage({ id: 'rules.minutes.help' })}
+          required
           min={1}
           max={180}
           value={value.matchMinutes}
@@ -117,6 +121,62 @@ function Rules({ session }: { session: Session }) {
           }}
         />
       )}
+      {/* Places change only before the day: after that, who played is what counts. */}
+      {session.status === 'scheduled' ? <Places session={session} /> : null}
     </div>
+  )
+}
+
+/** With the court's two full teams and two reserves when a limit is first turned on. */
+function startingPlaces(session: Session): number {
+  return session.playersPerTeam * 2 + 2
+}
+
+/** How many places: a limit, or none. Applies as it is set, like the rules above. */
+function Places({ session }: { session: Session }) {
+  const intl = useIntl()
+  /* `null` is no limit; `undefined` is no change in flight. */
+  const [draft, setDraft] = useState<number | null>()
+  const value = draft === undefined ? (session.capacity ?? null) : draft
+  const settle = useSettled((next: number | null) => {
+    void updateSession({ sessionId: session.id, capacity: next }).then(() => {
+      setDraft((current) => (current === next ? undefined : current))
+    })
+  })
+  const lastLimit = useRef(session.capacity ?? startingPlaces(session))
+  useEffect(() => {
+    if (value !== null) lastLimit.current = value
+  }, [value])
+
+  function change(next: number | null): void {
+    setDraft(next)
+    settle(next)
+  }
+
+  return (
+    <section className="flex flex-col gap-1 border-t border-border pt-3">
+      <Switch
+        label={intl.formatMessage({ id: 'create.session.capacity.limited' })}
+        help={intl.formatMessage({ id: 'rules.capacity.limited.help' })}
+        checked={value !== null}
+        onCheckedChange={(limited) => {
+          change(limited ? lastLimit.current : null)
+        }}
+      />
+      {value === null ? null : (
+        <Stepper
+          label={intl.formatMessage({ id: 'schedule.capacity' })}
+          help={intl.formatMessage({ id: 'rules.capacity.help' })}
+          required
+          decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
+          increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
+          min={2}
+          max={99}
+          value={value}
+          testId="rules-capacity"
+          onValueChange={change}
+        />
+      )}
+    </section>
   )
 }

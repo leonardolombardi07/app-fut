@@ -71,6 +71,7 @@ export function SessionEditor({ session }: { session: Session }) {
   const [capacity, setCapacity] = useState(
     session.capacity === undefined ? '' : String(session.capacity),
   )
+  const [capacityTouched, setCapacityTouched] = useState(false)
   const [showError, setShowError] = useState(false)
   const venues = useVenues()
   const [place, setPlace] = useState<Place>({
@@ -94,6 +95,8 @@ export function SessionEditor({ session }: { session: Session }) {
           variant="secondary"
           data-testid="session-edit"
           onClick={() => {
+            setCapacity(session.capacity === undefined ? '' : String(session.capacity))
+            setCapacityTouched(false)
             setEditing(true)
           }}
         >
@@ -135,7 +138,11 @@ export function SessionEditor({ session }: { session: Session }) {
             void updateSession({
               sessionId: session.id,
               startsAt: start.toISOString(),
-              capacity: places,
+              /*
+               * Only when typed here: the pelada settings change places live,
+               * and this sheet must not write back the value it opened with.
+               */
+              ...(capacityTouched ? { capacity: places } : {}),
               place,
             }).then(async (saved) => {
               if (!saved) return
@@ -171,6 +178,7 @@ export function SessionEditor({ session }: { session: Session }) {
             data-testid="session-capacity"
             onChange={(event) => {
               setCapacity(event.target.value)
+              setCapacityTouched(true)
             }}
           />
           <PlaceSelect
