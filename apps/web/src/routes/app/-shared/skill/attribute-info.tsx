@@ -6,14 +6,16 @@ import {
   type GroupId,
   type PlayerId,
 } from '@repo/domain'
-import { ChevronRight, CircleHelp, Trophy } from 'lucide-react'
+import { CircleHelp, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Popover } from '@/components/ui/popover'
 import { SidePanel } from '@/components/ui/side-panel'
+import { Tooltip } from '@/components/ui/tooltip'
 import { useMemberships, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { useOpenSide, useSideGroupId } from '../player-peek'
 import { PlayerRow } from '../player-row'
 import { ScoreChip } from './score-chip'
 
@@ -25,24 +27,78 @@ export function attributeName(intl: IntlShape, attribute: AttributeRef): string 
 }
 
 /**
- * The "?" beside an attribute's name. Resting the pointer on it, or tapping it,
- * shows what the attribute means, and from there the way on to everything
- * about it. Where there is nowhere to go on to, the card says it all.
+ * The "?" beside an attribute's name. Pressing it opens everything about the
+ * attribute (its meaning, its weight and the group's ranking) beside the
+ * screen, or stacked in the panel it sits in; resting a mouse on it shows the
+ * one-line summary first. A mouse finds it by hovering what it is about
+ * (`reveal-on-hover`); on touch it always shows. Where there is nowhere to
+ * open (`inline`, or outside a group), it opens a card that says it all.
  */
 export function AttributeHelp({
   attribute,
   onMore,
+  inline = false,
   className,
 }: {
   attribute: AttributeRef
-  /** Opens the attribute's panel. Left out, the card also carries the longer text. */
+  /** Opens the attribute stacked in the panel it sits in. Left out, it opens beside the screen. */
   onMore?: ((attribute: AttributeRef) => void) | undefined
+  /**
+   * Inside a sheet or a panel of its own, a view beside the screen would
+   * open behind it: the card explains it in place instead.
+   */
+  inline?: boolean
   className?: string
 }) {
   const intl = useIntl()
+  const openSide = useOpenSide()
+  const groupId = useSideGroupId()
   const name = attributeName(intl, attribute)
   const key = attributeKey(attribute)
   const [open, setOpen] = useState(false)
+  const more =
+    onMore ??
+    (inline || openSide === undefined || groupId === undefined
+      ? undefined
+      : (shown: AttributeRef) => {
+          openSide(`attribute:${attributeKey(shown)}`, (close) => (
+            <AttributePanel groupId={groupId} attribute={shown} onClose={close} />
+          ))
+        })
+  const buttonClass = cn(
+    'reveal-on-hover relative inline-flex size-5 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text',
+    /* A finger needs 44px; the icon stays small in the line of text. */
+    'after:absolute after:-inset-3',
+    className,
+  )
+  const label = intl.formatMessage({ id: 'attribute.info.help' }, { attribute: name })
+  const icon = <CircleHelp aria-hidden="true" className="size-4" />
+
+  if (more !== undefined) {
+    return (
+      <Tooltip
+        card={
+          <p className="text-sm">
+            <FormattedMessage id={`attribute.summary.${key}`} />
+          </p>
+        }
+      >
+        <button
+          type="button"
+          aria-label={label}
+          data-testid={`attribute-help-${key}`}
+          className={buttonClass}
+          onClick={(event) => {
+            /* Inside a <summary> a click would also fold the details. */
+            event.preventDefault()
+            more(attribute)
+          }}
+        >
+          {icon}
+        </button>
+      </Tooltip>
+    )
+  }
   return (
     <Popover
       title={name}
@@ -53,20 +109,15 @@ export function AttributeHelp({
       trigger={
         <button
           type="button"
-          aria-label={intl.formatMessage({ id: 'attribute.info.help' }, { attribute: name })}
+          aria-label={label}
           data-testid={`attribute-help-${key}`}
           /* Inside a <summary> a click would also fold the details; it only opens the card. */
           onClick={(event) => {
             event.preventDefault()
           }}
-          className={cn(
-            'relative inline-flex size-5 shrink-0 items-center justify-center rounded-full text-text-muted hover:text-text',
-            /* A finger needs 44px; the icon stays small in the line of text. */
-            'after:absolute after:-inset-3',
-            className,
-          )}
+          className={buttonClass}
         >
-          <CircleHelp aria-hidden="true" className="size-4" />
+          {icon}
         </button>
       }
     >
@@ -74,27 +125,9 @@ export function AttributeHelp({
         <p>
           <FormattedMessage id={`attribute.summary.${key}`} />
         </p>
-        {onMore === undefined ? (
-          <p className="text-text-muted">
-            <FormattedMessage id={`attribute.about.${key}`} />
-          </p>
-        ) : (
-          <button
-            type="button"
-            data-testid={`attribute-more-${key}`}
-            className="-mx-2 inline-flex min-h-11 items-center gap-1 self-end rounded-md px-2 text-xs font-semibold tracking-wide text-action uppercase hover:bg-surface-muted md:min-h-9"
-            onClick={() => {
-              setOpen(false)
-              onMore(attribute)
-            }}
-          >
-            <FormattedMessage id="attribute.info.more" />
-            <span className="sr-only">
-              <FormattedMessage id="attribute.info.moreAbout" values={{ attribute: name }} />
-            </span>
-            <ChevronRight aria-hidden="true" className="size-4" />
-          </button>
-        )}
+        <p className="text-text-muted">
+          <FormattedMessage id={`attribute.about.${key}`} />
+        </p>
       </div>
     </Popover>
   )

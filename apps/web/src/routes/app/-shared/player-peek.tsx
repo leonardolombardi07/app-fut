@@ -57,6 +57,17 @@ export function useOpenSide(): OpenSide | undefined {
   return useContext(SideContext)
 }
 
+const SideGroupContext = createContext<GroupId | undefined>(undefined)
+
+/**
+ * The group the shell's panel reads (the one on screen, else the viewer's
+ * last), for a view beside the screen that is about the group, such as an
+ * attribute's ranking.
+ */
+export function useSideGroupId(): GroupId | undefined {
+  return useContext(SideGroupContext)
+}
+
 /** A screen's own way to open a player, over the shell's. */
 export function PeekProvider({ peek, children }: { peek: Peek; children: ReactNode }) {
   return <PeekContext value={peek}>{children}</PeekContext>
@@ -194,13 +205,15 @@ export function PeekHost({
     )
   return (
     <SideContext value={openSide}>
-      <PeekContext value={groupId === undefined ? undefined : peek}>
-        {children}
-        {player ??
-          (side === undefined ? null : (
-            <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
-          ))}
-      </PeekContext>
+      <SideGroupContext value={groupId}>
+        <PeekContext value={groupId === undefined ? undefined : peek}>
+          {children}
+          {player ??
+            (side === undefined ? null : (
+              <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
+            ))}
+        </PeekContext>
+      </SideGroupContext>
     </SideContext>
   )
 }

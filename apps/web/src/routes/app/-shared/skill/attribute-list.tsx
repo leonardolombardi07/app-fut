@@ -29,7 +29,7 @@ export function AttributeList({
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 py-2">
               <span className="flex flex-1 items-center gap-1.5 font-semibold">
                 <FormattedMessage id={`attribute.group.${group}`} />
-                <AttributeHelp attribute={{ kind: 'group', group }} />
+                <AttributeHelp inline attribute={{ kind: 'group', group }} />
               </span>
               <span className="font-display text-2xl">
                 {format.score(groupValue(attributes, group))}
@@ -47,7 +47,10 @@ export function AttributeList({
                     <div className="flex justify-between gap-3">
                       <dt className="flex items-center gap-1.5 text-text-muted">
                         <FormattedMessage id={`attribute.${detail.name}`} />
-                        <AttributeHelp attribute={{ kind: 'detail', group, name: detail.name }} />
+                        <AttributeHelp
+                          inline
+                          attribute={{ kind: 'detail', group, name: detail.name }}
+                        />
                       </dt>
                       <dd className="font-semibold tabular-nums">{format.score(score)}</dd>
                     </div>

@@ -284,6 +284,23 @@
   zoom: 1;
 }
 
+/*
+ * A small aid a mouse finds by hovering what it is about (its parent or the
+ * one above), or by keyboard focus. Touch has no hover, so there it always shows.
+ */
+@utility reveal-on-hover {
+  @media (hover: hover) and (pointer: fine) {
+    opacity: 0;
+    transition: opacity 150ms;
+    *:hover > &,
+    *:hover > * > &,
+    &:focus-visible,
+    &[data-popup-open] {
+      opacity: 1;
+    }
+  }
+}
+
 @utility pb-safe {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
