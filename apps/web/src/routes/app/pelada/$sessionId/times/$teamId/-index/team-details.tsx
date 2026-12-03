@@ -1,5 +1,4 @@
 import {
-  Kit,
   bondOf,
   fieldGroups,
   groupValue,
@@ -8,40 +7,55 @@ import {
   sideStart,
   squadOf,
   type BoardTeam,
+  type GroupId,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
 import { scoreText, versus } from '@/lib/punctuation'
 import { Section } from '../../../../../-shared/screen'
 import { TeamColourEditor } from '../../../../../-shared/team-board/team-colour'
-import { TeamShape } from '../../../../../-shared/lineup-editor/team-shape'
+import { TeamFormations } from '../../../../../-shared/lineup-editor/team-formations'
 import { relationOf } from '../../../../../-shared/team-board/board-state'
 import {
-  recoloured,
+  pictured,
+  reformed,
   renamed,
-  reshaped,
   type Edit,
 } from '../../../../../-shared/team-board/team-actions'
+import { TeamAvatarField } from '../../../../../-shared/team-board/team-avatar-field'
 import { type SessionDay } from '../../../-shared/use-session-day'
 
-/** Name, bib, size and formation. Each applies as it is set. */
+/** Picture, name, colours, size and formation. Each applies as it is set. */
 export function TeamSettings({
   team,
   teams,
+  groupId,
   onEdit,
 }: {
   team: BoardTeam
   teams: BoardTeam[]
+  groupId: GroupId
   onEdit: (edit: Edit) => void
 }) {
   const intl = useIntl()
   return (
-    <div className="flex flex-col gap-3" data-testid="team-settings">
+    <div
+      className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2 @5xl:grid-cols-1"
+      data-testid="team-settings"
+    >
+      <TeamAvatarField
+        team={team}
+        groupId={groupId}
+        onChange={(avatar) => {
+          const edit = pictured(teams, team, avatar)
+          if (edit) onEdit(edit)
+        }}
+      />
       <TextField
         /* A name changed elsewhere, or by undo, replaces what this field started with. */
         key={team.name}
@@ -57,42 +71,26 @@ export function TeamSettings({
           if (event.key === 'Enter') event.currentTarget.blur()
         }}
       />
-      <Combobox
-        label={intl.formatMessage({ id: 'team.kit' })}
-        value={team.kit}
-        data-testid="team-kit"
-        options={Kit.options.map((kit) => ({
-          value: kit,
-          label: intl.formatMessage({ id: `kit.${kit}` }),
-        }))}
-        onValueChange={(kit) => {
-          const edit = recoloured(intl, teams, team, kit)
-          if (edit) onEdit(edit)
-        }}
-      />
       <div className="flex min-h-11 items-center justify-between gap-3">
         <span className="text-sm font-semibold">
           <FormattedMessage id="board.team.ownColour" />
         </span>
         <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
       </div>
-      <TeamShape
-        lineup={team.lineup}
-        onChange={(lineup) => {
-          onEdit(reshaped(teams, team, lineup))
+      <TeamFormations
+        team={team}
+        onChange={(next) => {
+          onEdit(reformed(teams, next))
         }}
       />
     </div>
   )
 }
 
-/** Below the lineup: what the team is good at, who knows whom, and what it played today. */
-export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay }) {
-  const intl = useIntl()
-  const format = useFormat()
-  const { squad, bonds, play } = day
+/** What a team is made of: its strength per group of attributes and who knows whom. */
+export function teamFacts(team: BoardTeam, day: SessionDay) {
+  const { squad, bonds } = day
   const members = squadOf(team.lineup)
-
   const groups = fieldGroups.map((group) => {
     const scores = members.flatMap((id) => {
       const person = squad.byId.get(id)
@@ -118,6 +116,15 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
       if (relationOf(bonds, a, b) === 'friend') friends += 1
     }
   })
+  return { members, groups, pairs, acquainted, friends }
+}
+
+/** Below the lineup: what the team is good at, who knows whom, and what it played today. */
+export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const { play } = day
+  const { groups, pairs, acquainted, friends } = teamFacts(team, day)
 
   const matches = play.matches.flatMap((match, index) => {
     if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []
@@ -185,12 +192,22 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
                   <span className="w-20 shrink-0 text-text-muted">
                     <FormattedMessage id="match.title" values={{ number }} />
                   </span>
-                  <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="sm" />
+                  <TeamBadge
+                    colours={home.colours}
+                    picture={teamPicture(home)}
+                    name={home.name}
+                    size="sm"
+                  />
                   <span className="sr-only">{home.name}</span>
                   <span className="font-display text-xl">
                     {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
                   </span>
-                  <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="sm" />
+                  <TeamBadge
+                    colours={away.colours}
+                    picture={teamPicture(away)}
+                    name={away.name}
+                    size="sm"
+                  />
                   <span className="sr-only">{away.name}</span>
                 </Link>
               </li>

@@ -4,6 +4,7 @@ import {
   CourtId,
   GroupId,
   Instant,
+  MediaFileId,
   OpenCallId,
   PlayerId,
   SessionId,
@@ -11,7 +12,7 @@ import {
   TeamId,
   VenueId,
 } from './ids'
-import { Lineup, TeamSize } from './lineup'
+import { Lineup, Shape, TeamSize, maxShapes, type Spot } from './lineup'
 import { Markdown } from './markdown'
 import { Centavos } from './money'
 
@@ -103,30 +104,94 @@ export function placeOf(roster: Roster, playerId: PlayerId): RosterPlace {
   return { status: 'unanswered' }
 }
 
-export const Kit = z.enum(['blue', 'orange', 'green', 'yellow', 'white', 'black', 'red', 'purple'])
-export type Kit = z.infer<typeof Kit>
-
-/**
- * A colour someone picked for a team, as `#rrggbb` in lower case. The kit stays
- * the team's key (one bib each, default names); this only changes how it looks.
- */
+/** A colour someone picked for a team, as `#rrggbb` in lower case. */
 export const TeamColour = z
   .string()
   .regex(/^#[0-9a-f]{6}$/, 'A colour is #rrggbb')
   .brand<'TeamColour'>()
 export type TeamColour = z.infer<typeof TeamColour>
 
-/** How many colours a team may wear: primary, secondary and tertiary. */
+/**
+ * The colours a new team is given, one per team in order, so a board's teams
+ * tell apart from the start. Each has a name the screens word (`colour.<name>`),
+ * which is also a new team's default name. Only a suggestion: any colour can be
+ * picked afterwards, and two teams may wear the same.
+ */
+export const teamPalette = [
+  { name: 'blue', colour: '#1f57e0' },
+  { name: 'orange', colour: '#ff6a13' },
+  { name: 'green', colour: '#0a7d3c' },
+  { name: 'yellow', colour: '#ffd60a' },
+  { name: 'white', colour: '#ffffff' },
+  { name: 'black', colour: '#1c1c1c' },
+  { name: 'red', colour: '#c8101e' },
+  { name: 'purple', colour: '#6b2fb5' },
+] as const satisfies readonly { name: string; colour: string }[]
+export type PaletteName = (typeof teamPalette)[number]['name']
+
+/** The most teams a session or a championship board edits at once. */
+export const maxBoardTeams = 16
+
+/**
+ * The palette entry a new team takes: the first whose colour no team wears as
+ * its first, else the next in turn. Always one.
+ */
+export function freePaletteEntry(
+  teams: readonly { colours?: readonly string[] | undefined }[],
+): (typeof teamPalette)[number] {
+  const worn = new Set(teams.map((team) => team.colours?.[0]))
+  return (
+    teamPalette.find((entry) => !worn.has(entry.colour)) ??
+    teamPalette[teams.length % teamPalette.length] ??
+    teamPalette[0]
+  )
+}
+
+/** The palette entry's colour. */
+export function paletteColour(entry: (typeof teamPalette)[number]): TeamColour {
+  return TeamColour.parse(entry.colour)
+}
+
+/** The palette entry's colours, as a team stores them. */
+export function paletteColours(entry: (typeof teamPalette)[number]): TeamColours {
+  return [paletteColour(entry)]
+}
+
+/** How many shirts a team may have: its default and two alternatives. */
 export const maxTeamColours = 3
 
 /**
- * A team's colours in order: the first is its primary, then secondary and
- * tertiary. Never empty: no colours of its own is the field left out.
+ * A team's shirt colours: the first is the one it wears by default, the rest
+ * are alternatives for when it meets a team of the same colour. They are never
+ * worn together. Never empty: no colours of its own is the field left out.
  */
 export const TeamColours = z.array(TeamColour).min(1).max(maxTeamColours)
 export type TeamColours = z.infer<typeof TeamColours>
 
-/** Whether two teams' colours are the same, absent being the kit's own. */
+/**
+ * The colours a team wears against another: its default shirt, unless that is
+ * what the other wears, then its first alternative that is not. With no such
+ * alternative it keeps its default: the clash is for people to settle.
+ */
+export function wornAgainst(
+  colours: TeamColours | undefined,
+  other: readonly TeamColour[] | undefined,
+): TeamColours | undefined {
+  const theirs = other?.[0]
+  if (colours === undefined || theirs === undefined || colours[0] !== theirs) return colours
+  const index = colours.findIndex((colour) => colour !== theirs)
+  if (index <= 0) return colours
+  return shirtFirst(colours, index)
+}
+
+/** The same shirts with the one at `index` as the default, the others in order after it. */
+export function shirtFirst(colours: TeamColours, index: number): TeamColours {
+  const chosen = colours[index]
+  if (chosen === undefined) return colours
+  return [chosen, ...colours.filter((_, at) => at !== index)]
+}
+
+/** Whether two teams' colours are the same; absent is no colours of its own. */
 export function sameColours(
   a: readonly TeamColour[] | undefined,
   b: readonly TeamColour[] | undefined,
@@ -139,15 +204,19 @@ export function sameColours(
 export const TeamSheet = z.object({
   id: TeamId,
   name: z.string().trim().min(1).max(24),
-  kit: Kit,
-  /** Absent: the kit's own colour. */
+  /** Absent: no colours of its own, shown plain. */
   colours: TeamColours.optional(),
+  /**
+   * A picture for the team: a square the device cropped, kept as one of the
+   * group's media files. Absent: its abbreviation on its colours.
+   */
+  avatar: MediaFileId.optional(),
   lineup: Lineup,
 })
 export type TeamSheet = z.infer<typeof TeamSheet>
 
 /**
- * A team within a session as it is right now: a bib and whoever wears it. It
+ * A team within a session as it is right now: its name, colours and whoever is in it. It
  * changes all evening. Matches never read it: each keeps its own lineups.
  */
 export const BoardTeam = TeamSheet.extend({
@@ -159,6 +228,24 @@ export const BoardTeam = TeamSheet.extend({
    * left is ignored.
    */
   cardOrder: z.array(PlayerId).max(99),
+  /**
+   * The team's other formations (`team-formations.ts`): those not in use, and
+   * where the lineup's own sits among them (`at`). The lineup is the one in
+   * use, so it is never stored twice. Absent: the lineup's is the only one.
+   */
+  formations: z
+    .object({
+      saved: z
+        .array(Shape)
+        .min(1)
+        .max(maxShapes - 1),
+      at: z
+        .number()
+        .int()
+        .min(0)
+        .max(maxShapes - 1),
+    })
+    .optional(),
 })
 export type BoardTeam = z.infer<typeof BoardTeam>
 
@@ -169,19 +256,45 @@ function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index])
 }
 
+function sameFormations(a: BoardTeam['formations'], b: BoardTeam['formations']): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return (
+    a.at === b.at &&
+    a.saved.length === b.saved.length &&
+    a.saved.every((shape, index) => sameShape(shape, b.saved[index]))
+  )
+}
+
+function sameShape(a: Shape, b: Shape | undefined): boolean {
+  return b !== undefined && sameList(a.formation, b.formation) && sameSpots(a.spots, b.spots)
+}
+
+function sameSpots(a: readonly Spot[] | undefined, b: readonly Spot[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return (
+    a.length === b.length &&
+    a.every((spot, index) => {
+      const other = b.at(index)
+      return spot.x === other?.x && spot.y === other.y
+    })
+  )
+}
+
 /** Whether two versions of a team are the same: what compare-and-set compares. */
 export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean {
   if (a === null || b === null) return a === b
   return (
     a.id === b.id &&
     a.name === b.name &&
-    a.kit === b.kit &&
     sameColours(a.colours, b.colours) &&
+    a.avatar === b.avatar &&
     a.order === b.order &&
     sameList(a.cardOrder, b.cardOrder) &&
+    sameFormations(a.formations, b.formations) &&
     sameList(a.lineup.formation, b.lineup.formation) &&
     sameList(a.lineup.slots, b.lineup.slots) &&
-    sameList(a.lineup.bench, b.lineup.bench)
+    sameList(a.lineup.bench, b.lineup.bench) &&
+    sameSpots(a.lineup.spots, b.lineup.spots)
   )
 }
 

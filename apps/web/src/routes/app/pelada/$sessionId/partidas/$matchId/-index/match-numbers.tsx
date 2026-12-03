@@ -6,12 +6,18 @@ import {
   momentKinds,
   scoringTeamOf,
   sideStart,
+  type CardColour,
   type Match,
   type MatchEvent,
+  type MomentKind,
   type PlayEvent,
   type TeamId,
+  type TeamSheet,
 } from '@repo/domain'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { TeamPaint } from '@/components/ui/team-paint'
+import { cn } from '@/lib/cn'
+import { space } from '@/lib/punctuation'
 import { LookIcon, type Look } from '../../-shared/event-look'
 
 type Row = {
@@ -22,6 +28,64 @@ type Row = {
   countsFor: (event: PlayEvent) => TeamId | undefined
   /** Shown even at nil-nil: the numbers everyone expects. */
   always: boolean
+  /** Which way is better: more of it, fewer, or neither (a substitution is not a merit). */
+  better: Better
+}
+
+type Better = 'more' | 'fewer' | 'neither'
+
+/* A green card is fair play; every other colour is a sanction. */
+const cardBetter: Record<CardColour, Better> = {
+  yellow: 'fewer',
+  red: 'fewer',
+  blue: 'fewer',
+  green: 'more',
+  white: 'fewer',
+}
+
+const momentBetter: Record<MomentKind, Better> = {
+  chance: 'more',
+  save: 'more',
+  woodwork: 'more',
+  skill: 'more',
+  highlight: 'more',
+  penaltyMissed: 'fewer',
+  foul: 'fewer',
+  injury: 'neither',
+  comment: 'neither',
+  time: 'neither',
+}
+
+/** Which side was better at a row, if one was. */
+function betterSide(better: Better, home: number, away: number): 'home' | 'away' | undefined {
+  if (better === 'neither' || home === away) return undefined
+  return (better === 'more') === home > away ? 'home' : 'away'
+}
+
+/**
+ * A side's number, ringed in the shirt it wore when it was the better at the
+ * row: the match's colours, else the team's, else a plain ring. Its word is
+ * there for screen readers, so the colour is never the only sign.
+ */
+function Count({ value, side, best }: { value: number; side: TeamSheet; best: boolean }) {
+  return (
+    <TeamPaint colours={best ? side.colours : undefined}>
+      <span
+        className={cn(
+          'inline-flex size-12 items-center justify-center rounded-full',
+          best && 'ring-4 ring-text outline-1 outline-offset-4 outline-border painted:ring-team',
+        )}
+      >
+        {value}
+        {best ? (
+          <span className="sr-only">
+            {space}
+            <FormattedMessage id="match.numbers.better" />
+          </span>
+        ) : null}
+      </span>
+    </TeamPaint>
+  )
 }
 
 export function MatchNumbers({ match, events }: { match: Match; events: readonly MatchEvent[] }) {
@@ -38,6 +102,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
       look: { type: 'goal', penalty: false },
       countsFor: (event) => (isScoring(event) ? scoringTeamOf(match, event) : undefined),
       always: true,
+      better: 'more',
     },
     {
       key: 'assists',
@@ -45,6 +110,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
       countsFor: (event) =>
         event.type === 'goal' && event.assistId !== undefined ? event.teamId : undefined,
       always: true,
+      better: 'more',
     },
     {
       key: 'ownGoals',
@@ -53,6 +119,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
       /* Counted against the side whose player put it in. */
       countsFor: (event) => (event.type === 'ownGoal' ? event.teamId : undefined),
       always: false,
+      better: 'fewer',
     },
     ...cardColours.map((card) => ({
       key: `card-${card}`,
@@ -61,6 +128,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
       countsFor: (event: PlayEvent) =>
         event.type === 'card' && event.card === card ? event.teamId : undefined,
       always: card === 'yellow' || card === 'red',
+      better: cardBetter[card],
     })),
     {
       key: 'subs',
@@ -71,6 +139,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
           ? event.teamId
           : undefined,
       always: true,
+      better: 'neither',
     },
     ...momentKinds
       .filter((kind) => !isAboutTheGame(kind))
@@ -81,6 +150,7 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
         countsFor: (event: PlayEvent) =>
           event.type === 'moment' && event.kind === kind ? event.teamId : undefined,
         always: false,
+        better: momentBetter[kind],
       })),
   ]
 
@@ -103,18 +173,27 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
         </tr>
       </thead>
       <tbody>
-        {shown.map((row) => (
-          <tr key={row.key} className="border-t border-border">
-            <td className="py-2 font-display text-3xl">{count(home.id, row)}</td>
-            <th scope="row" className="py-2 text-sm font-normal text-text-muted">
-              <span className="inline-flex items-center justify-center gap-1.5">
-                {row.look === undefined ? null : <LookIcon look={row.look} size="sm" />}
-                <span>{row.label}</span>
-              </span>
-            </th>
-            <td className="py-2 font-display text-3xl">{count(away.id, row)}</td>
-          </tr>
-        ))}
+        {shown.map((row) => {
+          const ours = count(home.id, row)
+          const theirs = count(away.id, row)
+          const best = betterSide(row.better, ours, theirs)
+          return (
+            <tr key={row.key} className="border-t border-border">
+              <td className="py-2 font-display text-3xl">
+                <Count value={ours} side={home} best={best === 'home'} />
+              </td>
+              <th scope="row" className="py-2 text-sm font-normal text-text-muted">
+                <span className="inline-flex items-center justify-center gap-1.5">
+                  {row.look === undefined ? null : <LookIcon look={row.look} size="sm" />}
+                  <span>{row.label}</span>
+                </span>
+              </th>
+              <td className="py-2 font-display text-3xl">
+                <Count value={theirs} side={away} best={best === 'away'} />
+              </td>
+            </tr>
+          )
+        })}
       </tbody>
     </table>
   )

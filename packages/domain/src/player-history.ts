@@ -41,7 +41,7 @@ import { type Session } from './session'
  */
 
 /** A side of a match as it was worn: what a list needs to name it. */
-export type MatchTeam = Pick<MatchSide, 'name' | 'kit' | 'colours'>
+export type MatchTeam = Pick<MatchSide, 'name' | 'colours' | 'avatar'>
 
 /**
  * One match of a player's history, from one side. Someone a lineup puts on

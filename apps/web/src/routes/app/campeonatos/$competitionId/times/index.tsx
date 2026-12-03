@@ -1,4 +1,11 @@
-import { Kit, emptyLineup, mayAddTeams, type BoardTeam, type GroupId } from '@repo/domain'
+import {
+  emptyLineup,
+  freePaletteEntry,
+  paletteColours,
+  mayAddTeams,
+  type BoardTeam,
+  type GroupId,
+} from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import {
@@ -59,10 +66,9 @@ function Teams({
   const teams = [...competition.teams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 
   function addTeam(): void {
-    const kit = Kit.options[competition.teams.length % Kit.options.length] ?? 'blue'
     const team: BoardTeam = {
       id: newTeamId(),
-      kit,
+      colours: paletteColours(freePaletteEntry(competition.teams)),
       name: intl.formatMessage(
         { id: 'competitions.create.teamName' },
         { number: competition.teams.length + 1 },

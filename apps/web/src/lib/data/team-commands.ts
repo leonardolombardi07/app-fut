@@ -26,13 +26,23 @@ export function newTeamId(): TeamId {
 export function boardTeam({
   id,
   name,
-  kit,
   colours,
+  avatar,
   lineup,
   order,
   cardOrder,
+  formations,
 }: BoardTeam): BoardTeam {
-  return { id, name, kit, ...(colours === undefined ? {} : { colours }), lineup, order, cardOrder }
+  return {
+    id,
+    name,
+    ...(colours === undefined ? {} : { colours }),
+    ...(avatar === undefined ? {} : { avatar }),
+    lineup,
+    order,
+    cardOrder,
+    ...(formations === undefined ? {} : { formations }),
+  }
 }
 
 /** A session's teams as they are stored now, in board order. */

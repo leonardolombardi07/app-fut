@@ -58,6 +58,7 @@ export const change = {
   'change.games.scheduled': '{count, plural, one {# jogo agendado} other {# jogos agendados}}',
   'change.round.postponed': '{count, plural, one {# jogo adiado} other {# jogos adiados}}',
   'change.team.colour': 'cor do {team}',
+  'change.team.avatar': 'imagem do {team}',
   'change.team.formation': 'formação do {team}',
   'change.team.sort': 'ordem dos cartões do {team}',
   'change.team.sortAll': 'ordem dos cartões de todos os times',

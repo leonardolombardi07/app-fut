@@ -102,6 +102,11 @@ export function mediaUrl(id: MediaFileId): string {
   return api.mediaUrl(id)
 }
 
+/** Where a team's own picture is read from, if it has one. */
+export function teamPicture(team: { avatar?: MediaFileId | undefined }): string | undefined {
+  return team.avatar === undefined ? undefined : mediaUrl(team.avatar)
+}
+
 /** The picture a list shows for a media item: the photo, or a video's poster. */
 export function thumbnailOf(source: MediaSource): MediaFileId {
   return source.kind === 'video' ? source.posterId : source.fileId
@@ -274,6 +279,29 @@ export async function uploadMedia(
     if (prepared.kind === 'image') return { kind: 'image', fileId, width, height }
     const posterId = await uploadFile(owner, prepared.poster, 'image/jpeg')
     return { kind: 'video', fileId, posterId, width, height, durationMs: prepared.durationMs }
+  } catch (error) {
+    reportFailure(error)
+    return undefined
+  } finally {
+    await refresh(['mediaFiles']).catch(() => undefined)
+  }
+}
+
+/**
+ * Upload a team's cropped picture as one of its group's files. Resolves to its
+ * id, to set on the team by an edit of teams, or `undefined` after reporting why not.
+ */
+export async function uploadTeamPicture(
+  groupId: GroupId,
+  bytes: Blob,
+): Promise<MediaFileId | undefined> {
+  const type = MediaImageType.safeParse(bytes.type)
+  if (!type.success || bytes.size === 0) {
+    reportFailure(new Error('Not a picture the editor made'))
+    return undefined
+  }
+  try {
+    return await uploadFile({ kind: 'group', groupId }, bytes, type.data)
   } catch (error) {
     reportFailure(error)
     return undefined

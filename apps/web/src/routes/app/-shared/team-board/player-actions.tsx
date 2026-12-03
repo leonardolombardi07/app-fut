@@ -21,7 +21,8 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
 import { CompareIcon } from '../compare-icon'
 import { peekOnClick, usePeek } from '../player-peek'
@@ -136,11 +137,11 @@ export function PlayerMenu({
           {open.map((team) => (
             <MenuItem
               key={team.id}
-              testId={`menu-move-${team.kit}`}
+              testId={`menu-move-${team.id}`}
               icon={
-                <KitBadge
-                  kit={team.kit}
+                <TeamBadge
                   colours={team.colours}
+                  picture={teamPicture(team)}
                   name={team.name}
                   size="sm"
                   className="size-4"
@@ -160,7 +161,7 @@ export function PlayerMenu({
           {open.map((team) => (
             <MenuItem
               key={team.id}
-              testId={`share-${team.kit}`}
+              testId={`share-${team.id}`}
               onSelect={() => {
                 share(pick, team.id)
               }}
@@ -239,19 +240,24 @@ export function PlayerPanelActions({
             <Button
               key={team.id}
               variant="secondary"
-              data-testid={`move-to-${team.kit}`}
+              data-testid={`move-to-${team.id}`}
               onClick={() => {
                 act({ kind: 'team', teamId: team.id })
               }}
             >
-              <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+              <TeamBadge
+                colours={team.colours}
+                picture={teamPicture(team)}
+                name={team.name}
+                size="sm"
+              />
               <FormattedMessage id="board.move.team" values={{ team: team.name }} />
             </Button>
           ))}
           {own && !own.lineup.bench.includes(pick.playerId) ? (
             <Button
               variant="secondary"
-              data-testid={`move-to-bench-${own.kit}`}
+              data-testid={`move-to-bench-${own.id}`}
               onClick={() => {
                 act({ kind: 'bench', teamId: own.id })
               }}

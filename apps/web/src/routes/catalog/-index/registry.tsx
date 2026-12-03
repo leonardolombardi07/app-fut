@@ -1,4 +1,5 @@
-import { cardNames, kitColour, kitNames, namedColour } from '@repo/design-tokens'
+import { cardNames, kitColour, namedColour } from '@repo/design-tokens'
+import { teamPalette } from '@repo/domain'
 import { BarChart3, List, Share2, Undo2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
@@ -16,7 +17,7 @@ import { TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { ImageCropper, initialCrop, type Crop } from '@/components/ui/image-cropper'
 import { ImageZoom } from '@/components/ui/image-zoom'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import {
@@ -1006,34 +1007,43 @@ export const catalog: CatalogEntry[] = [
     ],
   },
   {
-    id: 'kit-badge',
-    title: 'Kit badge',
+    id: 'team-badge',
+    title: 'Team badge',
     states: [
-      ...kitNames.map((kit) => ({
-        name: kit,
-        render: () => <KitBadge kit={kit} name={kit} />,
+      ...teamPalette.map((entry) => ({
+        name: entry.name,
+        render: () => <TeamBadge colours={[entry.colour]} name={entry.name} />,
       })),
+      { name: 'no colours', render: () => <TeamBadge name="Time" /> },
       {
-        name: 'one, two and three colours, at every size',
+        name: 'a picture of its own, and two-word abbreviations',
+        render: () => (
+          <div className="flex items-center gap-2">
+            <TeamBadge
+              colours={[wine]}
+              name="Vinho"
+              picture="/seed-photos/photo-macacos-0gavJOKbUVahbkjDPEhZ.webp"
+              size="lg"
+            />
+            <TeamBadge colours={[navy]} name="Real Madrid" size="lg" />
+            <TeamBadge colours={[sky]} name="Celeste" size="sm" />
+          </div>
+        ),
+      },
+      {
+        name: 'the shirt worn, whatever the alternatives, at every size',
         render: () => (
           <div className="flex flex-col gap-2">
             {(['sm', 'base', 'lg'] as const).map((size) => (
               <div key={size} className="flex items-center gap-2">
-                <KitBadge kit="red" colours={[wine]} name="Vinho" size={size} />
-                <KitBadge
-                  kit="blue"
-                  colours={[navy, kitColour('white')]}
-                  name="Marinho"
-                  size={size}
-                />
-                <KitBadge
-                  kit="yellow"
+                <TeamBadge colours={[wine]} name="Vinho" size={size} />
+                <TeamBadge colours={[navy, kitColour('white')]} name="Marinho" size={size} />
+                <TeamBadge
                   colours={[kitColour('yellow'), kitColour('green'), kitColour('blue')]}
                   name="Canarinho"
                   size={size}
                 />
-                <KitBadge
-                  kit="white"
+                <TeamBadge
                   colours={[sky, kitColour('white')]}
                   name="Celeste"
                   size={size}
@@ -1134,14 +1144,14 @@ export const catalog: CatalogEntry[] = [
     title: 'Team paint',
     states: [
       {
-        name: 'a kit, and the same kit with a picked colour',
+        name: 'no colours, and painted from outside or by the badge',
         render: () => (
           <div className="flex gap-2">
-            <KitBadge kit="blue" name="Azul" />
+            <TeamBadge name="Azul" />
             <TeamPaint colours={[wine]}>
-              <KitBadge kit="blue" name="Vinho" />
+              <TeamBadge name="Vinho" />
             </TeamPaint>
-            <KitBadge kit="yellow" colours={[navy]} name="Marinho" />
+            <TeamBadge colours={[navy]} name="Marinho" />
           </div>
         ),
       },

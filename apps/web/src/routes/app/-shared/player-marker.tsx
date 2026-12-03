@@ -1,17 +1,11 @@
-import {
-  initials,
-  type CardColour,
-  type Kit,
-  type Performance,
-  type PerformanceBand,
-} from '@repo/domain'
+import { initials, type CardColour, type Performance, type PerformanceBand } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { ArrowDown, ArrowUp, Footprints, Volleyball } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { CardMark } from '@/components/ui/card-mark'
-import { kitClass } from '@/components/ui/kit-badge'
+import { teamSurface } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -163,7 +157,6 @@ function MatchBadges({ performance }: { performance: Performance }) {
  */
 export function PlayerMarker({
   person,
-  kit,
   colours,
   lens,
   value,
@@ -171,9 +164,7 @@ export function PlayerMarker({
   mark,
 }: {
   person: SquadPlayer
-  /** Absent while they wait for a team. */
-  kit: Kit | undefined
-  /** Colours picked for the team, primary first, over the kit's. */
+  /** The team's colours, primary first. Absent while they wait for a team, or for a team without colours. */
   colours?: readonly string[] | undefined
   lens: Lens
   value: LensValue
@@ -187,12 +178,7 @@ export function PlayerMarker({
         <TeamPaint colours={colours}>
           <Avatar
             initials={initials(person.name)}
-            className={cn(
-              'size-11 border-2',
-              kit && kitClass(kit),
-              /* A second colour rings the shirt, as a trim would. */
-              (colours?.length ?? 0) > 1 && 'border-team-2',
-            )}
+            className={cn('size-11 border-2', colours !== undefined && teamSurface)}
           />
         </TeamPaint>
         {performance ? <MatchBadges performance={performance} /> : null}

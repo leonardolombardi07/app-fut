@@ -1,5 +1,5 @@
 import { Camera, Crop as CropIcon, ImageUp, Trash2 } from 'lucide-react'
-import { useRef, useState, type ClipboardEvent, type DragEvent } from 'react'
+import { useRef, useState, type ClipboardEvent, type DragEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,10 @@ export type PhotoValue = {
 type Props = {
   /** Shown while there is no photo, so the field previews the avatar as it will be. */
   initials: string
+  /** Shown instead of the initials while there is no photo, such as a team's colours. */
+  fallback?: ReactNode
+  /** The field's name. Default: a person's photo. */
+  label?: ReactNode
   value: PhotoValue | undefined
   onChange: (photo: EditedPhoto) => void
   onRemove: () => void
@@ -41,6 +45,8 @@ function touchFirst(): boolean {
  */
 export function PhotoField({
   initials,
+  fallback,
+  label,
   value,
   onChange,
   onRemove,
@@ -116,10 +122,8 @@ export function PhotoField({
       }}
       onDrop={onDrop}
     >
-      <span className="font-semibold">
-        <FormattedMessage id="photo.field.label" />
-      </span>
-      <div className="flex items-center gap-4">
+      <span className="font-semibold">{label ?? <FormattedMessage id="photo.field.label" />}</span>
+      <div className="flex flex-wrap items-center gap-4">
         {/* The avatar is also the drop target, and choosing a picture by tapping it. */}
         <button
           type="button"
@@ -135,7 +139,11 @@ export function PhotoField({
             else void adjust()
           }}
         >
-          <Avatar initials={initials} src={value?.src} size="xl" className="size-full" />
+          {value === undefined && fallback !== undefined ? (
+            fallback
+          ) : (
+            <Avatar initials={initials} src={value?.src} size="xl" className="size-full" />
+          )}
           <span className="sr-only">
             <FormattedMessage
               id={value === undefined ? 'photo.field.choose' : 'photo.field.adjust'}
@@ -148,7 +156,7 @@ export function PhotoField({
             {value === undefined ? <Camera className="size-4" /> : <CropIcon className="size-4" />}
           </span>
         </button>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-48 flex-1 flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"

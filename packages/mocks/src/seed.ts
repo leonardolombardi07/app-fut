@@ -61,7 +61,8 @@ import {
   type AttributeGroup,
   Attributes,
   type AttributeName,
-  type Kit,
+  type PaletteName,
+  teamPalette,
   type Lineup,
   type Line,
   type Position,
@@ -460,8 +461,14 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
   }
 }
 
-const kits = ['blue', 'orange'] as const satisfies readonly Kit[]
+const shirts = ['blue', 'orange'] as const satisfies readonly PaletteName[]
 const teamNames = { blue: 'Azul', orange: 'Laranja' } as const
+
+/** A palette colour as a team stores it. */
+function paletteHex(name: PaletteName): TeamColours {
+  const entry = teamPalette.find((candidate) => candidate.name === name)
+  return TeamColours.parse([entry?.colour ?? '#ffffff'])
+}
 
 /** How far each group usually is from the overall, by line. */
 const profiles: Record<Line, Partial<Record<AttributeGroup, number>>> = {
@@ -909,14 +916,14 @@ export function createSeed(now: Date): Seed {
         teamCount: 2,
         ...(single ? {} : { teamSize: 7 }),
       })
-      let sessionTeams = kits.map((kit, index): TeamSheet => {
+      let sessionTeams = shirts.map((shirt, index): TeamSheet => {
         const ids = new Set(balanced.teams[index]?.playerIds)
         return {
-          id: TeamId.parse(`team-${week}-${kit}`),
-          name: teamNames[kit],
-          kit,
-          /* Some teams wear more than one colour: shirts with a stripe, say. */
-          ...(kit === 'orange' ? { colours: TeamColours.parse(['#ea580c', '#111111']) } : {}),
+          id: TeamId.parse(`team-${week}-${shirt}`),
+          name: teamNames[shirt],
+          /* Some teams have more than one shirt. */
+          colours:
+            shirt === 'orange' ? TeamColours.parse(['#ea580c', '#111111']) : paletteHex(shirt),
           lineup: arrangeLineup(
             pool.filter((player) => ids.has(player.id)),
             7,
@@ -1320,7 +1327,13 @@ export function createSeed(now: Date): Seed {
     id: string
     name: string
     preset: PresetId
-    teams: { id: string; name: string; kit: Kit; colours?: string[]; players?: string[] }[]
+    teams: {
+      id: string
+      name: string
+      colour: PaletteName
+      colours?: string[]
+      players?: string[]
+    }[]
     matchMinutes: number
     entryFee?: number
     /** Games of the first rounds that were played, by round. */
@@ -1346,8 +1359,7 @@ export function createSeed(now: Date): Seed {
       teams: input.teams.map((team, order) => ({
         id: team.id,
         name: team.name,
-        kit: team.kit,
-        ...(team.colours === undefined ? {} : { colours: team.colours }),
+        colours: team.colours ?? paletteHex(team.colour),
         lineup: rosterLineup((team.players ?? []).map(pid), 7),
         order,
         cardOrder: [],
@@ -1387,8 +1399,7 @@ export function createSeed(now: Date): Seed {
       function side(id: string) {
         return {
           name: team(id)?.name ?? id,
-          kit: team(id)?.kit ?? 'white',
-          ...(team(id)?.colours === undefined ? {} : { colours: team(id)?.colours }),
+          colours: team(id)?.colours ?? paletteHex(team(id)?.colour ?? 'white'),
           lineup: rosterLineup((team(id)?.players ?? []).map(pid), 7),
         }
       }
@@ -1480,31 +1491,31 @@ export function createSeed(now: Date): Seed {
       {
         id: 'cup-catete',
         name: 'Catete FC',
-        kit: 'blue',
+        colour: 'blue',
         colours: ['#1d4ed8', '#ffffff'],
         players: ['leo', 'pedro', 'bruno', 'hugo'],
       },
       {
         id: 'cup-lapa',
         name: 'Lapa United',
-        kit: 'orange',
+        colour: 'orange',
         colours: ['#b91c1c', '#111111', '#ffffff'],
         players: ['gabriel', 'rafa', 'edu', 'juca'],
       },
       {
         id: 'cup-gloria',
         name: 'Glória EC',
-        kit: 'green',
+        colour: 'green',
         players: ['marcos', 'caio', 'lucas', 'nando'],
       },
       {
         id: 'cup-aterro',
         name: 'Aterro City',
-        kit: 'yellow',
+        colour: 'yellow',
         players: ['felipe', 'matheus', 'diego', 'igor'],
       },
-      { id: 'cup-botafogo', name: 'Botafogo Praia', kit: 'black' },
-      { id: 'cup-urca', name: 'Urca Society', kit: 'purple' },
+      { id: 'cup-botafogo', name: 'Botafogo Praia', colour: 'black' },
+      { id: 'cup-urca', name: 'Urca Society', colour: 'purple' },
     ],
   })
 
@@ -1518,10 +1529,10 @@ export function createSeed(now: Date): Seed {
     playedRounds: 0,
     firstRound: 7,
     teams: [
-      { id: 'summer-flamengo', name: 'Flamengo Praia', kit: 'blue', players: ['caio', 'lucas'] },
-      { id: 'summer-catete', name: 'Catete Jovem', kit: 'orange', players: ['rafa', 'edu'] },
-      { id: 'summer-gloria', name: 'Glória 7', kit: 'green' },
-      { id: 'summer-machado', name: 'Largo FC', kit: 'yellow' },
+      { id: 'summer-flamengo', name: 'Flamengo Praia', colour: 'blue', players: ['caio', 'lucas'] },
+      { id: 'summer-catete', name: 'Catete Jovem', colour: 'orange', players: ['rafa', 'edu'] },
+      { id: 'summer-gloria', name: 'Glória 7', colour: 'green' },
+      { id: 'summer-machado', name: 'Largo FC', colour: 'yellow' },
     ],
   })
 
@@ -1534,10 +1545,10 @@ export function createSeed(now: Date): Seed {
     playedRounds: 1,
     firstRound: -3,
     teams: [
-      { id: 'ko-flamengo-beach', name: 'Praia FC', kit: 'blue' },
-      { id: 'ko-largo', name: 'Largo do Machado', kit: 'orange' },
-      { id: 'ko-outeiro', name: 'Outeiro', kit: 'green' },
-      { id: 'ko-santa', name: 'Santa Teresa', kit: 'yellow' },
+      { id: 'ko-flamengo-beach', name: 'Praia FC', colour: 'blue' },
+      { id: 'ko-largo', name: 'Largo do Machado', colour: 'orange' },
+      { id: 'ko-outeiro', name: 'Outeiro', colour: 'green' },
+      { id: 'ko-santa', name: 'Santa Teresa', colour: 'yellow' },
     ],
   })
 
@@ -1553,16 +1564,16 @@ export function createSeed(now: Date): Seed {
       {
         id: 'wc-brasil',
         name: 'Seleção Catete',
-        kit: 'yellow',
+        colour: 'yellow',
         colours: ['#facc15', '#15803d', '#1d4ed8'],
       },
-      { id: 'wc-argentina', name: 'Hermanos', kit: 'white', colours: ['#7dd3fc', '#ffffff'] },
-      { id: 'wc-portugal', name: 'Lusitanos', kit: 'red' },
-      { id: 'wc-franca', name: 'Les Bleus', kit: 'blue' },
-      { id: 'wc-italia', name: 'Azzurra', kit: 'green' },
-      { id: 'wc-alemanha', name: 'Mannschaft', kit: 'black' },
-      { id: 'wc-uruguai', name: 'Celeste', kit: 'purple' },
-      { id: 'wc-mexico', name: 'Tricolor', kit: 'orange' },
+      { id: 'wc-argentina', name: 'Hermanos', colour: 'white', colours: ['#7dd3fc', '#ffffff'] },
+      { id: 'wc-portugal', name: 'Lusitanos', colour: 'red' },
+      { id: 'wc-franca', name: 'Les Bleus', colour: 'blue' },
+      { id: 'wc-italia', name: 'Azzurra', colour: 'green' },
+      { id: 'wc-alemanha', name: 'Mannschaft', colour: 'black' },
+      { id: 'wc-uruguai', name: 'Celeste', colour: 'purple' },
+      { id: 'wc-mexico', name: 'Tricolor', colour: 'orange' },
     ],
   })
 
@@ -1575,14 +1586,14 @@ export function createSeed(now: Date): Seed {
     playedRounds: 1,
     firstRound: -7,
     teams: [
-      { id: 'sw-leme', name: 'Leme', kit: 'blue' },
-      { id: 'sw-arpoador', name: 'Arpoador', kit: 'orange' },
-      { id: 'sw-vidigal', name: 'Vidigal', kit: 'green' },
-      { id: 'sw-joatinga', name: 'Joatinga', kit: 'yellow' },
-      { id: 'sw-prainha', name: 'Prainha', kit: 'black' },
-      { id: 'sw-grumari', name: 'Grumari', kit: 'purple' },
-      { id: 'sw-recreio', name: 'Recreio', kit: 'white' },
-      { id: 'sw-barra', name: 'Barra', kit: 'red' },
+      { id: 'sw-leme', name: 'Leme', colour: 'blue' },
+      { id: 'sw-arpoador', name: 'Arpoador', colour: 'orange' },
+      { id: 'sw-vidigal', name: 'Vidigal', colour: 'green' },
+      { id: 'sw-joatinga', name: 'Joatinga', colour: 'yellow' },
+      { id: 'sw-prainha', name: 'Prainha', colour: 'black' },
+      { id: 'sw-grumari', name: 'Grumari', colour: 'purple' },
+      { id: 'sw-recreio', name: 'Recreio', colour: 'white' },
+      { id: 'sw-barra', name: 'Barra', colour: 'red' },
     ],
   })
 
@@ -1595,12 +1606,12 @@ export function createSeed(now: Date): Seed {
     playedRounds: 1,
     firstRound: -2,
     teams: [
-      { id: 'de-catumbi', name: 'Catumbi', kit: 'blue' },
-      { id: 'de-estacio', name: 'Estácio', kit: 'orange' },
-      { id: 'de-rio-comprido', name: 'Rio Comprido', kit: 'green' },
-      { id: 'de-tijuca', name: 'Tijuca', kit: 'yellow' },
-      { id: 'de-vila-isabel', name: 'Vila Isabel', kit: 'black' },
-      { id: 'de-grajau', name: 'Grajaú', kit: 'purple' },
+      { id: 'de-catumbi', name: 'Catumbi', colour: 'blue' },
+      { id: 'de-estacio', name: 'Estácio', colour: 'orange' },
+      { id: 'de-rio-comprido', name: 'Rio Comprido', colour: 'green' },
+      { id: 'de-tijuca', name: 'Tijuca', colour: 'yellow' },
+      { id: 'de-vila-isabel', name: 'Vila Isabel', colour: 'black' },
+      { id: 'de-grajau', name: 'Grajaú', colour: 'purple' },
     ],
   })
 
@@ -1618,10 +1629,10 @@ export function createSeed(now: Date): Seed {
     results: 'favourite',
     series: { seriesId: seedIds.series, season: 1, division: 1 },
     teams: [
-      { id: 'la-gavea', name: 'Gávea', kit: 'blue' },
-      { id: 'la-jardim', name: 'Jardim Botânico', kit: 'green' },
-      { id: 'la-humaita', name: 'Humaitá', kit: 'orange' },
-      { id: 'la-cosme', name: 'Cosme Velho', kit: 'black' },
+      { id: 'la-gavea', name: 'Gávea', colour: 'blue' },
+      { id: 'la-jardim', name: 'Jardim Botânico', colour: 'green' },
+      { id: 'la-humaita', name: 'Humaitá', colour: 'orange' },
+      { id: 'la-cosme', name: 'Cosme Velho', colour: 'black' },
     ],
   })
   championship({
@@ -1634,10 +1645,10 @@ export function createSeed(now: Date): Seed {
     results: 'favourite',
     series: { seriesId: seedIds.series, season: 1, division: 2 },
     teams: [
-      { id: 'lb-flamengo', name: 'Flamengo Praia', kit: 'red' },
-      { id: 'lb-laranjeiras', name: 'Laranjeiras', kit: 'white' },
-      { id: 'lb-catete', name: 'Catete Velho', kit: 'yellow' },
-      { id: 'lb-gloria', name: 'Outeiro da Glória', kit: 'purple' },
+      { id: 'lb-flamengo', name: 'Flamengo Praia', colour: 'red' },
+      { id: 'lb-laranjeiras', name: 'Laranjeiras', colour: 'white' },
+      { id: 'lb-catete', name: 'Catete Velho', colour: 'yellow' },
+      { id: 'lb-gloria', name: 'Outeiro da Glória', colour: 'purple' },
     ],
   })
 
@@ -1775,7 +1786,7 @@ export function createSeed(now: Date): Seed {
       },
       status: 'open',
       openedAt: iso(nowMs - 9 * hour),
-      note: 'Jogo pegado, mas sem violência. Colete a gente empresta.',
+      note: 'Jogo pegado, mas sem violência. Bola a gente leva.',
       applications: [
         { playerId: pid('yuri'), status: 'pending', at: iso(nowMs - 5 * hour) },
         { playerId: pid('renan'), status: 'pending', at: iso(nowMs - 2 * hour) },

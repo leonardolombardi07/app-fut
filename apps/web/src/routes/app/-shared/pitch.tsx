@@ -1,8 +1,26 @@
-import { rolesOf, type Lineup, type PlayerId, type SlotRole } from '@repo/domain'
-import { useMemo, type ReactNode } from 'react'
+import {
+  bandStarts,
+  laneEdge,
+  positionsOf,
+  rolesOf,
+  spotsOf,
+  type Lineup,
+  type PlayerId,
+  type Position,
+  type SlotRole,
+  type Spot,
+} from '@repo/domain'
+import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
+import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
 
-export type PitchPlace = { index: number; role: SlotRole; playerId: PlayerId | null }
+export type PitchPlace = {
+  index: number
+  role: SlotRole
+  /** The zone's position where it stands, in the free layout. */
+  position: Position
+  playerId: PlayerId | null
+}
 
 /*
  * A half of a pitch by where its goal is. `bottom` and `top` are the upright
@@ -74,9 +92,106 @@ function Markings({ goal, landscape }: { goal: 'top' | 'bottom'; landscape: bool
   )
 }
 
+/** Sets where an element stands from data, as custom properties its `spot-*` class reads. */
+function useSpot<Element extends HTMLElement>(spot: Partial<Spot>) {
+  const ref = useRef<Element>(null)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    if (spot.x !== undefined) element.style.setProperty('--spot-x', String(spot.x))
+    if (spot.y !== undefined) element.style.setProperty('--spot-y', String(spot.y))
+  }, [spot.x, spot.y])
+  return ref
+}
+
+function Placed({
+  spot,
+  flipped,
+  landscape,
+  children,
+}: {
+  spot: Spot
+  flipped: boolean
+  landscape: boolean
+  children: ReactNode
+}) {
+  const ref = useSpot<HTMLLIElement>(spot)
+  return (
+    <li
+      ref={ref}
+      className={cn(
+        'spot-at flex w-20 justify-center @lg:w-24',
+        landscape && 'flat:w-16',
+        flipped && 'spot-flipped',
+        landscape && (flipped ? 'flat:spot-lying-flipped' : 'flat:spot-lying'),
+      )}
+    >
+      {children}
+    </li>
+  )
+}
+
+function BandEdge({ y }: { y: number }) {
+  const ref = useSpot<HTMLSpanElement>({ y })
+  return <span ref={ref} className="band-edge border-t border-dashed border-pitch-line" />
+}
+
+function LaneEdge({ x }: { x: number }) {
+  const ref = useSpot<HTMLSpanElement>({ x })
+  return <span ref={ref} className="lane-edge border-l border-dashed border-pitch-line" />
+}
+
+/* Each zone's label, at its middle: one row per band, from the back. */
+const zoneRows: readonly (readonly Position[])[] = [
+  ['leftBack', 'centreBack', 'rightBack'],
+  ['leftMidfielder', 'defensiveMidfielder', 'rightMidfielder'],
+  ['leftMidfielder', 'centralMidfielder', 'rightMidfielder'],
+  ['leftWinger', 'attackingMidfielder', 'rightWinger'],
+  ['leftWinger', 'striker', 'rightWinger'],
+]
+
+const zoneLabels: readonly { spot: Spot; position: Position }[] = zoneRows.flatMap((row, band) => {
+  const from = bandStarts[band] ?? 0
+  const to = bandStarts[band + 1] ?? 100
+  const y = Math.round((from + to) / 2)
+  return row.map((position, lane) => ({
+    spot: { x: [laneEdge / 2, 50, 100 - laneEdge / 2][lane] ?? 50, y },
+    position,
+  }))
+})
+
+function ZoneLabel({ spot, position }: { spot: Spot; position: Position }) {
+  const ref = useSpot<HTMLSpanElement>(spot)
+  return (
+    <span ref={ref} className="spot-at text-xs font-bold opacity-60">
+      <FormattedMessage id={`position.short.${position}`} />
+    </span>
+  )
+}
+
+/**
+ * The zones of an upright half, shown while someone places people: where
+ * each band and lane begins, and the position each zone is.
+ */
+function Zones() {
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+      {bandStarts.map((y) => (
+        <BandEdge key={y} y={y} />
+      ))}
+      <LaneEdge x={laneEdge} />
+      <LaneEdge x={100 - laneEdge} />
+      {zoneLabels.map(({ spot, position }) => (
+        <ZoneLabel key={`${String(spot.x)}-${String(spot.y)}`} spot={spot} position={position} />
+      ))}
+    </span>
+  )
+}
+
 /**
  * One team on its half of a pitch: a row per line of the formation, so no
- * player needs a position in pixels. The team attacks upwards; `flipped` turns
+ * player needs a position in pixels. Once people are placed freely (the
+ * lineup has spots), or with `free`, each place stands at its spot instead. The team attacks upwards; `flipped` turns
  * it to face another below it. `landscape` lays the half down,
  * the flipped one on the left. The DOM order is the reading order.
  */
@@ -85,21 +200,42 @@ export function Pitch({
   renderPlace,
   flipped = false,
   landscape = false,
+  free = false,
+  zones = false,
+  areaRef,
+  moving,
+  onAreaClick,
   className,
 }: {
   lineup: Lineup
   renderPlace: (place: PitchPlace) => ReactNode
   flipped?: boolean
   landscape?: boolean
+  /** Stand every place at its spot, as when people are being placed. */
+  free?: boolean
+  /** Show the zones, while someone places people. Upright only. */
+  zones?: boolean
+  /** The box spots are measured in, for whoever turns a pointer into a spot. */
+  areaRef?: (element: HTMLElement | null) => void
+  /** A place shown at another spot for now, as while arrow keys move someone. */
+  moving?: { index: number; spot: Spot } | undefined
+  /** A tap on the grass between places, at that point of the page. */
+  onAreaClick?: ((point: { x: number; y: number }) => void) | undefined
   className?: string
 }) {
-  const rows = useMemo(() => {
+  const placed = free || lineup.spots !== undefined
+  const places = useMemo(() => {
     const roles = rolesOf(lineup.formation)
-    const places = lineup.slots.map((playerId, index): PitchPlace => ({
+    const positions = positionsOf(lineup)
+    return lineup.slots.map((playerId, index): PitchPlace => ({
       index,
       role: roles[index] ?? 'CM',
+      position: positions[index] ?? 'centralMidfielder',
       playerId,
     }))
+  }, [lineup])
+  const spots = useMemo(() => spotsOf(lineup), [lineup])
+  const rows = useMemo(() => {
     const goal = places.slice(0, 1)
     const lines: PitchPlace[][] = []
     let from = 1
@@ -109,7 +245,54 @@ export function Pitch({
     }
     /* Facing down the goal is on top and left and right swap; facing up the front line is on top. */
     return flipped ? [goal, ...lines].map((row) => [...row].reverse()) : [goal, ...lines].reverse()
-  }, [lineup, flipped])
+  }, [places, lineup.formation, flipped])
+
+  if (placed) {
+    return (
+      <div
+        data-flat={landscape ? '' : undefined}
+        onClick={(event) => {
+          /* Only the grass itself: a place handles its own taps. */
+          if (event.target instanceof Element && event.target.closest('li') === null) {
+            onAreaClick?.({ x: event.clientX, y: event.clientY })
+          }
+        }}
+        className={cn(
+          'pitch-grass relative isolate min-h-128 min-w-0 overflow-hidden text-on-pitch',
+          landscape && 'flat:pitch-sideways flat:flex-1',
+          className,
+        )}
+      >
+        {/* A tap on the grass is a pointer shortcut only: the keyboard moves the selected player with its arrows. */}
+        <Markings goal={flipped ? 'top' : 'bottom'} landscape={landscape} />
+        <div
+          ref={areaRef}
+          className={cn(
+            'absolute inset-x-10 top-12 bottom-12',
+            landscape && 'flat:inset-x-5 flat:inset-y-8',
+          )}
+        >
+          {zones && !flipped && !landscape ? <Zones /> : null}
+          <ul>
+            {places.map((place) => (
+              <Placed
+                key={place.playerId ?? `free-${String(place.index)}`}
+                spot={
+                  moving?.index === place.index
+                    ? moving.spot
+                    : (spots[place.index] ?? { x: 50, y: 50 })
+                }
+                flipped={flipped}
+                landscape={landscape}
+              >
+                {renderPlace(place)}
+              </Placed>
+            ))}
+          </ul>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div

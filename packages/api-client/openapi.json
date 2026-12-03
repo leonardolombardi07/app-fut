@@ -3916,19 +3916,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -3937,6 +3924,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -3972,6 +3963,29 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "spots": {
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "y": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ]
+                                }
                               }
                             },
                             "required": [
@@ -3993,6 +4007,66 @@
                               "minLength": 1
                             }
                           },
+                          "formations": {
+                            "type": "object",
+                            "properties": {
+                              "saved": {
+                                "minItems": 1,
+                                "maxItems": 5,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "formation": {
+                                      "minItems": 1,
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "integer",
+                                        "minimum": 1,
+                                        "maximum": 5
+                                      }
+                                    },
+                                    "spots": {
+                                      "maxItems": 11,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "x": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "y": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "x",
+                                          "y"
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "formation"
+                                  ]
+                                }
+                              },
+                              "at": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 5
+                              }
+                            },
+                            "required": [
+                              "saved",
+                              "at"
+                            ]
+                          },
                           "sessionId": {
                             "type": "string",
                             "minLength": 1
@@ -4001,7 +4075,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup",
                           "order",
                           "cardOrder",
@@ -4336,19 +4409,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4357,6 +4417,10 @@
                                               "type": "string",
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
+                                          },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
                                           },
                                           "lineup": {
                                             "type": "object",
@@ -4392,6 +4456,29 @@
                                                   "type": "string",
                                                   "minLength": 1
                                                 }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
                                               }
                                             },
                                             "required": [
@@ -4403,7 +4490,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       },
@@ -4415,19 +4501,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4436,6 +4509,10 @@
                                               "type": "string",
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
+                                          },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
                                           },
                                           "lineup": {
                                             "type": "object",
@@ -4471,6 +4548,29 @@
                                                   "type": "string",
                                                   "minLength": 1
                                                 }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
                                               }
                                             },
                                             "required": [
@@ -4482,7 +4582,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       }
@@ -4587,19 +4686,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4608,6 +4694,10 @@
                                               "type": "string",
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
+                                          },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
                                           },
                                           "lineup": {
                                             "type": "object",
@@ -4643,6 +4733,29 @@
                                                   "type": "string",
                                                   "minLength": 1
                                                 }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
                                               }
                                             },
                                             "required": [
@@ -4654,7 +4767,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       },
@@ -4666,19 +4778,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4687,6 +4786,10 @@
                                               "type": "string",
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
+                                          },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
                                           },
                                           "lineup": {
                                             "type": "object",
@@ -4722,6 +4825,29 @@
                                                   "type": "string",
                                                   "minLength": 1
                                                 }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
                                               }
                                             },
                                             "required": [
@@ -4733,7 +4859,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       }
@@ -5439,6 +5564,29 @@
                                     "items": {
                                       "type": "string",
                                       "minLength": 1
+                                    }
+                                  },
+                                  "spots": {
+                                    "maxItems": 11,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "x": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 100
+                                        },
+                                        "y": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 100
+                                        }
+                                      },
+                                      "required": [
+                                        "x",
+                                        "y"
+                                      ]
                                     }
                                   }
                                 },
@@ -8720,19 +8868,6 @@
                                   "minLength": 1,
                                   "maxLength": 24
                                 },
-                                "kit": {
-                                  "type": "string",
-                                  "enum": [
-                                    "blue",
-                                    "orange",
-                                    "green",
-                                    "yellow",
-                                    "white",
-                                    "black",
-                                    "red",
-                                    "purple"
-                                  ]
-                                },
                                 "colours": {
                                   "minItems": 1,
                                   "maxItems": 3,
@@ -8741,6 +8876,10 @@
                                     "type": "string",
                                     "pattern": "^#[0-9a-f]{6}$"
                                   }
+                                },
+                                "avatar": {
+                                  "type": "string",
+                                  "minLength": 1
                                 },
                                 "lineup": {
                                   "type": "object",
@@ -8776,6 +8915,29 @@
                                         "type": "string",
                                         "minLength": 1
                                       }
+                                    },
+                                    "spots": {
+                                      "maxItems": 11,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "x": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "y": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "x",
+                                          "y"
+                                        ]
+                                      }
                                     }
                                   },
                                   "required": [
@@ -8796,12 +8958,71 @@
                                     "type": "string",
                                     "minLength": 1
                                   }
+                                },
+                                "formations": {
+                                  "type": "object",
+                                  "properties": {
+                                    "saved": {
+                                      "minItems": 1,
+                                      "maxItems": 5,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation"
+                                        ]
+                                      }
+                                    },
+                                    "at": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 5
+                                    }
+                                  },
+                                  "required": [
+                                    "saved",
+                                    "at"
+                                  ]
                                 }
                               },
                               "required": [
                                 "id",
                                 "name",
-                                "kit",
                                 "lineup",
                                 "order",
                                 "cardOrder"
@@ -25404,19 +25625,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -25425,6 +25633,10 @@
                                         "type": "string",
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
+                                    },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
                                     },
                                     "lineup": {
                                       "type": "object",
@@ -25460,6 +25672,29 @@
                                             "type": "string",
                                             "minLength": 1
                                           }
+                                        },
+                                        "spots": {
+                                          "maxItems": 11,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              },
+                                              "y": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ]
+                                          }
                                         }
                                       },
                                       "required": [
@@ -25480,12 +25715,71 @@
                                         "type": "string",
                                         "minLength": 1
                                       }
+                                    },
+                                    "formations": {
+                                      "type": "object",
+                                      "properties": {
+                                        "saved": {
+                                          "minItems": 1,
+                                          "maxItems": 5,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "formation": {
+                                                "minItems": 1,
+                                                "maxItems": 5,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 5
+                                                }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "formation"
+                                            ]
+                                          }
+                                        },
+                                        "at": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 5
+                                        }
+                                      },
+                                      "required": [
+                                        "saved",
+                                        "at"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -25510,19 +25804,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -25531,6 +25812,10 @@
                                         "type": "string",
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
+                                    },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
                                     },
                                     "lineup": {
                                       "type": "object",
@@ -25566,6 +25851,29 @@
                                             "type": "string",
                                             "minLength": 1
                                           }
+                                        },
+                                        "spots": {
+                                          "maxItems": 11,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              },
+                                              "y": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ]
+                                          }
                                         }
                                       },
                                       "required": [
@@ -25586,12 +25894,71 @@
                                         "type": "string",
                                         "minLength": 1
                                       }
+                                    },
+                                    "formations": {
+                                      "type": "object",
+                                      "properties": {
+                                        "saved": {
+                                          "minItems": 1,
+                                          "maxItems": 5,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "formation": {
+                                                "minItems": 1,
+                                                "maxItems": 5,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 5
+                                                }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "formation"
+                                            ]
+                                          }
+                                        },
+                                        "at": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 5
+                                        }
+                                      },
+                                      "required": [
+                                        "saved",
+                                        "at"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -25875,19 +26242,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -25896,6 +26250,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -25931,6 +26289,29 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "spots": {
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "y": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ]
+                                }
                               }
                             },
                             "required": [
@@ -25943,7 +26324,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -25959,19 +26339,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -25980,6 +26347,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -26015,6 +26386,29 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "spots": {
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "y": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ]
+                                }
                               }
                             },
                             "required": [
@@ -26027,7 +26421,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -26308,19 +26701,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -26329,6 +26709,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -26364,6 +26748,29 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "spots": {
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "y": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ]
+                                }
                               }
                             },
                             "required": [
@@ -26376,7 +26783,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -26392,19 +26798,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -26413,6 +26806,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -26448,6 +26845,29 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "spots": {
+                                "maxItems": 11,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "x": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    },
+                                    "y": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "x",
+                                    "y"
+                                  ]
+                                }
                               }
                             },
                             "required": [
@@ -26460,7 +26880,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -27835,6 +28254,29 @@
                                   "items": {
                                     "type": "string",
                                     "minLength": 1
+                                  }
+                                },
+                                "spots": {
+                                  "maxItems": 11,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "x": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "y": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "x",
+                                      "y"
+                                    ]
                                   }
                                 }
                               },
@@ -40749,19 +41191,6 @@
                               "type": "string",
                               "minLength": 2
                             },
-                            "kit": {
-                              "type": "string",
-                              "enum": [
-                                "blue",
-                                "orange",
-                                "green",
-                                "yellow",
-                                "white",
-                                "black",
-                                "red",
-                                "purple"
-                              ]
-                            },
                             "colours": {
                               "minItems": 1,
                               "maxItems": 3,
@@ -40774,8 +41203,7 @@
                           },
                           "required": [
                             "teamId",
-                            "name",
-                            "kit"
+                            "name"
                           ]
                         }
                       }
@@ -41056,19 +41484,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -41077,6 +41492,10 @@
                                         "type": "string",
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
+                                    },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
                                     },
                                     "lineup": {
                                       "type": "object",
@@ -41112,6 +41531,29 @@
                                             "type": "string",
                                             "minLength": 1
                                           }
+                                        },
+                                        "spots": {
+                                          "maxItems": 11,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              },
+                                              "y": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ]
+                                          }
                                         }
                                       },
                                       "required": [
@@ -41132,12 +41574,71 @@
                                         "type": "string",
                                         "minLength": 1
                                       }
+                                    },
+                                    "formations": {
+                                      "type": "object",
+                                      "properties": {
+                                        "saved": {
+                                          "minItems": 1,
+                                          "maxItems": 5,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "formation": {
+                                                "minItems": 1,
+                                                "maxItems": 5,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 5
+                                                }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "formation"
+                                            ]
+                                          }
+                                        },
+                                        "at": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 5
+                                        }
+                                      },
+                                      "required": [
+                                        "saved",
+                                        "at"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -41162,19 +41663,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -41183,6 +41671,10 @@
                                         "type": "string",
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
+                                    },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
                                     },
                                     "lineup": {
                                       "type": "object",
@@ -41218,6 +41710,29 @@
                                             "type": "string",
                                             "minLength": 1
                                           }
+                                        },
+                                        "spots": {
+                                          "maxItems": 11,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "x": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              },
+                                              "y": {
+                                                "type": "integer",
+                                                "minimum": 0,
+                                                "maximum": 100
+                                              }
+                                            },
+                                            "required": [
+                                              "x",
+                                              "y"
+                                            ]
+                                          }
                                         }
                                       },
                                       "required": [
@@ -41238,12 +41753,71 @@
                                         "type": "string",
                                         "minLength": 1
                                       }
+                                    },
+                                    "formations": {
+                                      "type": "object",
+                                      "properties": {
+                                        "saved": {
+                                          "minItems": 1,
+                                          "maxItems": 5,
+                                          "type": "array",
+                                          "items": {
+                                            "type": "object",
+                                            "properties": {
+                                              "formation": {
+                                                "minItems": 1,
+                                                "maxItems": 5,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 5
+                                                }
+                                              },
+                                              "spots": {
+                                                "maxItems": 11,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "x": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    },
+                                                    "y": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "x",
+                                                    "y"
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "formation"
+                                            ]
+                                          }
+                                        },
+                                        "at": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 5
+                                        }
+                                      },
+                                      "required": [
+                                        "saved",
+                                        "at"
+                                      ]
                                     }
                                   },
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"

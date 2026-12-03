@@ -1,0 +1,88 @@
+import { cn } from '@/lib/cn'
+import { TeamPaint } from './team-paint'
+
+/*
+ * A team's colours win over the plain surface (see TeamPaint): a team with no
+ * colours of its own is shown on the page's own surface, with a border.
+ */
+const surface = 'bg-surface-muted text-text painted:bg-team painted:text-on-team'
+
+const sizes = {
+  sm: 'size-6 text-xs',
+  base: 'size-8 text-sm',
+  lg: 'size-12 text-xl',
+} as const
+
+/**
+ * What stands for a team without a picture: the first letters of its first
+ * two words ("Real Madrid", RM), or the first two letters of a one-word name
+ * ("Azul", AZ).
+ */
+export function teamAbbreviation(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/u)
+    .map((word) => letters(word))
+    .filter((word) => word.length > 0)
+  const [first = [], second] = words
+  const picked = second === undefined ? first.slice(0, 2) : [first[0], second[0]]
+  return picked.join('').toLocaleUpperCase('pt-BR')
+}
+
+const graphemes = new Intl.Segmenter('pt-BR', { granularity: 'grapheme' })
+
+/** A word's letters and digits, one per character as people see it. */
+function letters(word: string): string[] {
+  return Array.from(graphemes.segment(word), (part) => part.segment).filter((char) =>
+    /\p{L}|\p{N}/u.test(char),
+  )
+}
+
+/**
+ * The colour classes of a team, for larger surfaces such as a score button.
+ * Only paints inside a `TeamPaint`.
+ */
+export const teamSurface = surface
+
+/**
+ * A team's picture, or the shirt it wears with its abbreviation inside, so
+ * team identity never relies on colour alone. Only the first colour shows:
+ * the others are alternative shirts, never worn with it. Decorative: the team
+ * name is always next to it.
+ */
+export function TeamBadge({
+  colours,
+  name,
+  picture,
+  size = 'base',
+  className,
+}: {
+  /** The team's shirt colours, the one worn first. Absent: none of its own. */
+  colours?: readonly string[] | undefined
+  /** Team name; its abbreviation is shown when there is no picture. */
+  name: string
+  /** Where the team's own picture is read from. */
+  picture?: string | undefined
+  size?: keyof typeof sizes
+  className?: string
+}) {
+  return (
+    <TeamPaint colours={colours}>
+      <span
+        aria-hidden="true"
+        className={cn(
+          'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border font-black tracking-tighter uppercase',
+          surface,
+          sizes[size],
+          className,
+        )}
+      >
+        {picture === undefined ? (
+          teamAbbreviation(name)
+        ) : (
+          <img src={picture} alt="" className="size-full object-cover" />
+        )}
+      </span>
+    </TeamPaint>
+  )
+}

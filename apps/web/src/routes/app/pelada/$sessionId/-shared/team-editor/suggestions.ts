@@ -1,6 +1,8 @@
-import { colourDistance, kitColour } from '@repo/design-tokens'
+import { colourDistance } from '@repo/design-tokens'
 import {
-  Kit,
+  shirtFirst,
+  teamPalette,
+  type TeamColours,
   bondOf,
   closenessOf,
   squadOf,
@@ -33,8 +35,8 @@ export type Suggestion =
       severity: 'warning' | 'info'
       a: BoardTeam
       b: BoardTeam
-      /** A free bib that stands apart from every team, for `b`. */
-      swap: Kit | undefined
+      /** Something `b` could wear instead: an alternative shirt of its own, else a palette colour. */
+      swap: ColourSwap | undefined
     }
   | { kind: 'size'; severity: 'warning'; most: BoardTeam; least: BoardTeam }
   | { kind: 'keeper'; severity: 'info'; teams: readonly BoardTeam[] }
@@ -64,29 +66,51 @@ function balanceSeverity(spread: number): Severity {
 
 /**
  * Under this, two shirts are hard to tell apart across a pitch; under the
- * second, they are close enough to say so. Calibrated on the bibs: blue and
+ * second, they are close enough to say so. Calibrated on the palette: blue and
  * purple are 24 apart, orange and red 34, everything else over 45.
  */
 const clash = 25
 const similar = 40
 
-/** The colour a team is seen in: its own primary, else its bib's. */
-export function primaryOf(team: Pick<BoardTeam, 'kit' | 'colours'>): string {
-  return team.colours?.[0] ?? kitColour(team.kit)
+/** A way out of a colour clash, for the team listed second. */
+export type ColourSwap =
+  | { kind: 'shirt'; colours: TeamColours; index: number }
+  | { kind: 'palette'; entry: (typeof teamPalette)[number] }
+
+/** The colour a team is seen in: its own primary. Absent: none of its own. */
+export function primaryOf(team: Pick<BoardTeam, 'colours'>): string | undefined {
+  return team.colours?.[0]
 }
 
-function bestFreeKit(teams: readonly BoardTeam[], except: BoardTeam): Kit | undefined {
-  const others = teams.filter((team) => team.id !== except.id).map(primaryOf)
-  let best: { kit: Kit; distance: number } | undefined
-  for (const kit of Kit.options) {
-    if (teams.some((team) => team.kit === kit && team.id !== except.id)) continue
-    if (kit === except.kit) continue
-    const distance = Math.min(...others.map((colour) => colourDistance(colour, kitColour(kit))))
+function bestFreeColour(
+  teams: readonly BoardTeam[],
+  except: BoardTeam,
+): (typeof teamPalette)[number] | undefined {
+  const others = teams.flatMap((team) => {
+    const primary = team.id === except.id ? undefined : primaryOf(team)
+    return primary === undefined ? [] : [primary]
+  })
+  let best: { entry: (typeof teamPalette)[number]; distance: number } | undefined
+  for (const entry of teamPalette) {
+    if (entry.colour === primaryOf(except)) continue
+    const distance = Math.min(...others.map((colour) => colourDistance(colour, entry.colour)))
     if (distance >= similar && (best === undefined || distance > best.distance)) {
-      best = { kit, distance }
+      best = { entry, distance }
     }
   }
-  return best?.kit
+  return best?.entry
+}
+
+/** `b`'s own alternative that stands apart from `a`, else the palette colour that stands apart most. */
+function swapFor(teams: readonly BoardTeam[], a: BoardTeam, b: BoardTeam): ColourSwap | undefined {
+  const theirs = primaryOf(a)
+  const own = b.colours
+  if (own !== undefined && theirs !== undefined) {
+    const index = own.findIndex((colour, at) => at > 0 && colourDistance(colour, theirs) >= similar)
+    if (index > 0) return { kind: 'shirt', colours: shirtFirst(own, index), index }
+  }
+  const entry = bestFreeColour(teams, b)
+  return entry === undefined ? undefined : { kind: 'palette', entry }
 }
 
 export function suggestionsFor(input: {
@@ -134,14 +158,16 @@ export function suggestionsFor(input: {
 
   teams.forEach((a, index) => {
     for (const b of teams.slice(index + 1)) {
-      const distance = colourDistance(primaryOf(a), primaryOf(b))
+      const [first, second] = [primaryOf(a), primaryOf(b)]
+      if (first === undefined || second === undefined) continue
+      const distance = colourDistance(first, second)
       if (distance < similar) {
         list.push({
           kind: 'colours',
           severity: distance < clash ? 'warning' : 'info',
           a,
           b,
-          swap: bestFreeKit(teams, b),
+          swap: swapFor(teams, a, b),
         })
       }
     }

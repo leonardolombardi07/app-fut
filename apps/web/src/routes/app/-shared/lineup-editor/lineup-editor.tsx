@@ -1,16 +1,20 @@
 import {
+  spotsOf,
   squadOf,
   waitingOf,
   type BoardPick,
   type BoardTarget,
   type Bonds,
   type PlayerId,
+  type SessionId,
+  type Spot,
   type TeamId,
   type TeamSheet,
 } from '@repo/domain'
 import { X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -22,17 +26,44 @@ import { teamLenses, useLens, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
 import { Pitch, type PitchPlace } from '../pitch'
 import { PlayerMarker } from '../player-marker'
-import { PlayerLink } from '../player-peek'
+import { PlayerLink, usePeek } from '../player-peek'
 import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
-import { moved, reshaped, type Edit } from '../team-board/team-actions'
+import { moved, placed, reshaped, type Edit } from '../team-board/team-actions'
+import { useSettled } from '../use-settled'
 import { type Squad } from '../use-squad'
+import { CompareIcon } from '../compare-icon'
 import { PitchHeading } from './pitch-heading'
 import { TeamShape } from './team-shape'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
+
+/* How far an arrow key moves a selected player, in hundredths of the half; with Shift, further. */
+const nudge = 4
+const bigNudge = 12
+
+const arrows: Partial<Record<string, Spot>> = {
+  ArrowUp: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: -1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+}
+
+/** Where a point lands on a team's upright half, in the team's frame; past an edge is the edge. */
+function spotIn(area: HTMLElement, point: Point): Spot | undefined {
+  const box = area.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0) return undefined
+  const x = ((point.x - box.left) / box.width) * 100
+  const y = ((box.bottom - point.y) / box.height) * 100
+  return {
+    x: Math.round(Math.min(100, Math.max(0, x))),
+    y: Math.round(Math.min(100, Math.max(0, y))),
+  }
+}
+
+type Drop = { key: string; spot?: { teamId: TeamId; spot: Spot } }
 
 const keyOf = {
   player: (pick: BoardPick) => `player/${pick.teamId ?? 'waiting'}/${pick.playerId}`,
@@ -68,8 +99,11 @@ function targetsOf(
 
 /**
  * Lineups on the grass, with their benches and who waits. Here a drop is about
- * places: onto a free one to take it, onto a player to trade. Drag, or tap a
- * player and then where they go: both end in the same domain move.
+ * places: onto a free one to take it, onto a player to trade, onto the grass
+ * to stand there. Editing, people stand where they are put, and the formation
+ * follows the zones they stand in. Drag; or tap a player and then where they
+ * go; or, with a player selected, the arrow keys: all end in the same domain
+ * move.
  */
 export function LineupEditor<Team extends TeamSheet>({
   teams,
@@ -83,6 +117,8 @@ export function LineupEditor<Team extends TeamSheet>({
   matches,
   hiddenTeams,
   teamMenu,
+  teamBadge,
+  sessionId,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -103,10 +139,17 @@ export function LineupEditor<Team extends TeamSheet>({
   hiddenTeams?: ReadonlySet<TeamId> | undefined
   /** What a team can do, in the bar over its pitch. */
   teamMenu?: ((team: Team) => ReactNode) | undefined
+  /** In place of a team's badge over its pitch, such as its colours to edit. */
+  teamBadge?: ((team: Team) => ReactNode) | undefined
+  /** The session these teams play: with it, a selected player can be compared with another. */
+  sessionId?: SessionId | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
   const [tapped, setTapped] = useState<BoardPick>()
+  /* The selected player waits for whom to be compared with. */
+  const [comparing, setComparing] = useState(false)
+  const peek = usePeek()
   const [ownLens, setLens] = useState<Lens>('rating')
   const lens = shownLens ?? ownLens
   const read = useLens(lens, squad, insights)
@@ -131,25 +174,93 @@ export function LineupEditor<Team extends TeamSheet>({
     onEdit(edit)
   }
 
-  function locate(_pick: BoardPick, point: Point): { key: string } | undefined {
+  /**
+   * Put someone at a spot on a team's half; the selection stays, so arrows can
+   * carry on. Someone who cannot stand there (the team is full, so they would
+   * join its bench; or the line is crowded) is dropped on the team instead.
+   */
+  function stand(pick: BoardPick, teamId: TeamId, spot: Spot): void {
+    if (!onEdit) return
+    const edit = placed(teams, squad, pick, teamId, spot)
+    if (!edit) {
+      apply(pick, keyOf.team(teamId))
+      return
+    }
+    setTapped({ playerId: pick.playerId, teamId })
+    onEdit(edit)
+  }
+
+  /* The box each team's spots are measured in. */
+  const areas = useRef(new Map<TeamId, HTMLElement>())
+
+  function locate(_pick: BoardPick, point: Point): Drop | undefined {
     const under = document.elementFromPoint(point.x, point.y)
     const key = under?.closest<HTMLElement>('[data-drop]')?.dataset.drop
+    /* A player or a free place wins: the grass is what lies between them. */
+    if (key !== undefined && !key.startsWith('team/')) return { key }
+    for (const [teamId, area] of areas.current) {
+      /* The grass around the box counts too: it stands at the edge. */
+      if (!under || !area.parentElement?.contains(under)) continue
+      const spot = spotIn(area, point)
+      if (spot) return { key: keyOf.team(teamId), spot: { teamId, spot } }
+    }
     return key === undefined ? undefined : { key }
   }
 
-  const drag = useDrag<BoardPick, { key: string }>({
+  const drag = useDrag<BoardPick, Drop>({
     locate,
-    onDrop(pick, { key }) {
-      apply(pick, key)
+    onDrop(pick, { key, spot }) {
+      if (spot) stand(pick, spot.teamId, spot.spot)
+      else apply(pick, key)
     },
   })
+
+  /* Arrow keys move the selected player a step; a run of steps is one edit. */
+  const [nudged, setNudged] = useState<{ pick: BoardPick; spot: Spot }>()
+  const settleNudge = useSettled(function settled(at: { pick: BoardPick; spot: Spot }): void {
+    setNudged(undefined)
+    if (at.pick.teamId !== null) stand(at.pick, at.pick.teamId, at.spot)
+  })
+
+  function onArrow(event: KeyboardEvent, pick: BoardPick, team: Team): void {
+    const direction = arrows[event.key]
+    const index = team.lineup.slots.indexOf(pick.playerId)
+    if (!direction || index < 0) return
+    event.preventDefault()
+    const from =
+      nudged?.pick.playerId === pick.playerId
+        ? nudged.spot
+        : (spotsOf(team.lineup)[index] ?? { x: 50, y: 50 })
+    const step = event.shiftKey ? bigNudge : nudge
+    const spot = {
+      x: Math.min(100, Math.max(0, from.x + direction.x * step)),
+      y: Math.min(100, Math.max(0, from.y + direction.y * step)),
+    }
+    setNudged({ pick, spot })
+    settleNudge({ pick, spot })
+  }
   const held = drag.active?.item
   const over = drag.active?.drop?.key
   const focus = held ?? picked
   const relationTo = useRelationTo(focus?.playerId, bonds, squad.poolIds)
   const heldPerson = held && squad.byId.get(held.playerId)
+  /* The team whose zones show: where the player in hand or selected would stand. */
+  const placing: TeamId | undefined =
+    drag.active?.drop?.spot?.teamId ?? (held ?? picked)?.teamId ?? undefined
 
   function tap(pick: BoardPick): void {
+    /* Choosing whom to compare with: the tap picks them, it moves nobody. */
+    if (comparing && picked) {
+      setComparing(false)
+      if (pick.playerId !== picked.playerId) {
+        peek?.(picked.playerId, {
+          compareWith: pick.playerId,
+          ...(sessionId === undefined ? {} : { sessionId }),
+        })
+        setTapped(undefined)
+      }
+      return
+    }
     if (picked?.playerId === pick.playerId && picked.teamId === pick.teamId) setTapped(undefined)
     else if (picked && !(picked.teamId === null && pick.teamId === null)) {
       apply(picked, keyOf.player(pick))
@@ -164,7 +275,6 @@ export function LineupEditor<Team extends TeamSheet>({
     const body = (
       <PlayerMarker
         person={person}
-        kit={team?.kit}
         colours={team?.colours}
         lens={lens}
         value={read(person.id)}
@@ -196,6 +306,9 @@ export function LineupEditor<Team extends TeamSheet>({
         onClick={() => {
           tap(pick)
         }}
+        onKeyDown={(event) => {
+          if (selected && team) onArrow(event, pick, team)
+        }}
         onPointerDown={(event) => {
           drag.press(event, pick)
         }}
@@ -211,7 +324,7 @@ export function LineupEditor<Team extends TeamSheet>({
     )
   }
 
-  function place(team: Team, { index, role, playerId }: PitchPlace) {
+  function place(team: Team, { index, role, position, playerId }: PitchPlace) {
     if (playerId !== null) return marker({ playerId, teamId: team.id }, team)
     const key = keyOf.slot(team.id, index)
     const className = cn(
@@ -220,7 +333,11 @@ export function LineupEditor<Team extends TeamSheet>({
     )
     const label = (
       <>
-        <FormattedMessage id={`slot.${role}`} />
+        {editable ? (
+          <FormattedMessage id={`position.short.${position}`} />
+        ) : (
+          <FormattedMessage id={`slot.${role}`} />
+        )}
         <span className="sr-only">
           {space}
           <FormattedMessage id="board.place.free" values={{ team: team.name }} />
@@ -231,7 +348,7 @@ export function LineupEditor<Team extends TeamSheet>({
       <button
         type="button"
         data-drop={key}
-        data-testid={`place-${team.kit}-${index}`}
+        data-testid={`place-${team.id}-${index}`}
         className={className}
         onClick={() => {
           apply(picked, key)
@@ -274,7 +391,7 @@ export function LineupEditor<Team extends TeamSheet>({
         {picked && toBench ? (
           <button
             type="button"
-            data-testid={`move-to-bench-${team.kit}`}
+            data-testid={`move-to-bench-${team.id}`}
             className={dropButton}
             onClick={() => {
               apply(picked, key)
@@ -368,25 +485,48 @@ export function LineupEditor<Team extends TeamSheet>({
               key={team.id}
               aria-label={team.name}
               data-drop={editable ? keyOf.team(team.id) : undefined}
-              data-testid={`team-${team.kit}`}
+              data-testid={`team-${team.id}`}
               className={cn('min-w-0', focused && 'lg:col-span-3')}
             >
               <div className="overflow-hidden rounded-2xl">
-                <PitchHeading team={team} menu={teamMenu?.(team)}>
+                <PitchHeading team={team} menu={teamMenu?.(team)} badge={teamBadge?.(team)}>
                   {average === null ? null : (
                     <span className="font-display text-xl leading-none">
                       <span className="sr-only">
                         <FormattedMessage id="board.average" />
                         {space}
                       </span>
-                      <span data-testid={`average-${team.kit}`}>{format.average(average)}</span>
+                      <span data-testid={`average-${team.id}`}>{format.average(average)}</span>
                     </span>
                   )}
                 </PitchHeading>
                 <Pitch
                   lineup={team.lineup}
                   renderPlace={(spot) => place(team, spot)}
-                  {...(focused ? { className: 'min-h-128' } : {})}
+                  free={editable}
+                  zones={placing === team.id}
+                  areaRef={(element) => {
+                    if (element) areas.current.set(team.id, element)
+                    else areas.current.delete(team.id)
+                  }}
+                  moving={
+                    nudged?.pick.teamId === team.id
+                      ? {
+                          index: team.lineup.slots.indexOf(nudged.pick.playerId),
+                          spot: nudged.spot,
+                        }
+                      : undefined
+                  }
+                  onAreaClick={
+                    picked
+                      ? (point) => {
+                          const area = areas.current.get(team.id)
+                          const spot = area && spotIn(area, point)
+                          if (spot) stand(picked, team.id, spot)
+                        }
+                      : undefined
+                  }
+                  {...(focused ? { className: 'min-h-144' } : {})}
                 />
                 {focused ? null : <div className="bg-surface-muted">{bench(team)}</div>}
               </div>
@@ -394,7 +534,7 @@ export function LineupEditor<Team extends TeamSheet>({
                 {picked && canReceive ? (
                   <button
                     type="button"
-                    data-testid={`move-to-${team.kit}`}
+                    data-testid={`move-to-${team.id}`}
                     className={dropButton}
                     onClick={() => {
                       apply(picked, keyOf.team(team.id))
@@ -404,7 +544,7 @@ export function LineupEditor<Team extends TeamSheet>({
                   </button>
                 ) : null}
                 {shapes && onEdit ? (
-                  <div data-testid={`shape-${team.kit}`}>
+                  <div data-testid={`shape-${team.id}`}>
                     <TeamShape
                       lineup={team.lineup}
                       onChange={(lineup) => {
@@ -439,13 +579,30 @@ export function LineupEditor<Team extends TeamSheet>({
             <p className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{pickedPerson.name}</span>
               <span role="status" className="block text-xs text-text-muted">
-                <FormattedMessage id="board.selected.hint" />
+                <FormattedMessage
+                  id={comparing ? 'board.selected.compareHint' : 'board.selected.hint'}
+                />
               </span>
             </p>
+            {sessionId !== undefined && peek !== undefined ? (
+              <Button
+                variant={comparing ? 'primary' : 'secondary'}
+                size="sm"
+                aria-pressed={comparing}
+                data-testid="board-selection-compare"
+                onClick={() => {
+                  setComparing(!comparing)
+                }}
+              >
+                <CompareIcon className="size-4" />
+                <FormattedMessage id="board.selected.compare" />
+              </Button>
+            ) : null}
             <IconButton
               label={intl.formatMessage({ id: 'board.selected.close' })}
               onClick={() => {
                 setTapped(undefined)
+                setComparing(false)
               }}
             >
               <X aria-hidden="true" />
@@ -460,7 +617,6 @@ export function LineupEditor<Team extends TeamSheet>({
           <div className="w-24 rounded-xl bg-pitch py-2 text-on-pitch shadow-xl">
             <PlayerMarker
               person={heldPerson}
-              kit={teams.find((team) => team.id === held.teamId)?.kit}
               colours={teams.find((team) => team.id === held.teamId)?.colours}
               lens={lens}
               value={read(held.playerId)}

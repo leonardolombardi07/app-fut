@@ -1,8 +1,5 @@
 /* Building teams: the board, the balancer, ties and player attributes. */
 export const squad = {
-  'kit.red': 'Vermelho',
-  'kit.purple': 'Roxo',
-
   'position.short.goalkeeper': 'GOL',
   'position.short.centreBack': 'ZAG',
   'position.short.rightBack': 'LD',
@@ -69,11 +66,17 @@ export const squad = {
     '{teams} times de {size}{waiting, plural, =0 {} one {, # espera} other {, # esperam}}',
 
   'team.name': 'Nome',
-  'team.kit': 'Colete',
+  'team.avatar': 'Imagem do time',
+  'team.colour': 'Cor da camisa',
   'team.size': 'Em campo',
   'team.size.less': 'Um jogador a menos',
   'team.size.more': 'Um jogador a mais',
   'team.formation': 'Formação',
+  'team.formations': 'Formações do time',
+  'team.formations.default': 'padrão',
+  'team.formations.add': 'Nova formação',
+  'team.formations.makeDefault': 'Tornar esta a formação padrão',
+  'team.formations.remove': 'Apagar esta formação',
   'team.formation.usual': 'Mais usadas',
   'team.formation.lines': '{lines, plural, one {# linha} other {# linhas}}',
   'team.remove': 'Excluir time',
@@ -101,6 +104,8 @@ export const squad = {
   'board.selected': '{name} selecionado',
   'board.selected.hint': 'Toque em um lugar, em um time ou em alguém para trocar.',
   'board.selected.close': 'Tirar a seleção',
+  'board.selected.compare': 'Comparar',
+  'board.selected.compareHint': 'Toque em outro jogador para comparar.',
   'board.selected.friends': 'Amigos:',
   'board.selected.friendsIn': '{count} no {team}',
   'board.ties': 'Afinidade',

@@ -1,4 +1,4 @@
-import { type BoardTeam, type Bonds } from '@repo/domain'
+import { paletteColours, type BoardTeam, type Bonds } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import {
   CircleAlert,
@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { BalanceTable } from '../../../../-shared/team-board/balance-table'
-import { recoloured, type Edit } from '../../../../-shared/team-board/team-actions'
+import { painted, type Edit } from '../../../../-shared/team-board/team-actions'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import {
   groupOf,
@@ -154,21 +154,32 @@ export function SuggestionsPanel({
 
   function action(item: Suggestion): ReactNode {
     if (item.kind !== 'colours' || !onEdit || item.swap === undefined) return null
-    const kit = item.swap
+    const swap = item.swap
+    const colours = swap.kind === 'shirt' ? swap.colours : paletteColours(swap.entry)
     return (
       <Button
         variant="secondary"
         size="sm"
-        data-testid={`tip-swap-${item.b.kit}`}
+        data-testid={`tip-swap-${item.b.id}`}
         onClick={() => {
-          const edit = recoloured(intl, teams, item.b, kit)
+          const edit = painted(teams, item.b, colours)
           if (edit) onEdit(edit)
         }}
       >
-        <FormattedMessage
-          id="teams.tips.colours.swap"
-          values={{ team: item.b.name, kit: intl.formatMessage({ id: `kit.${kit}` }) }}
-        />
+        {swap.kind === 'shirt' ? (
+          <FormattedMessage
+            id="teams.tips.colours.shirt"
+            values={{ team: item.b.name, number: swap.index + 1 }}
+          />
+        ) : (
+          <FormattedMessage
+            id="teams.tips.colours.swap"
+            values={{
+              team: item.b.name,
+              colour: intl.formatMessage({ id: `colour.${swap.entry.name}` }),
+            }}
+          />
+        )}
       </Button>
     )
   }

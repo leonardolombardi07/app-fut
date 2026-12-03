@@ -18,7 +18,8 @@ import { Card } from '@/components/ui/card'
 import { CardMark } from '@/components/ui/card-mark'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, space, unknownValue } from '@/lib/punctuation'
@@ -342,7 +343,7 @@ function TeamName({
         mine ? 'font-semibold text-text' : 'text-text-muted',
       )}
     >
-      <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="sm" />
       <span className="min-w-0 truncate">{team.name}</span>
     </span>
   )

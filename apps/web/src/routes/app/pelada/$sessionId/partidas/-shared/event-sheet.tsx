@@ -27,7 +27,7 @@ import { Button } from '@/components/ui/button'
 import { CardMark } from '@/components/ui/card-mark'
 import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
@@ -649,9 +649,7 @@ function TeamChoice({
     ...(['home', 'away'] as const).map((side) => ({
       value: side,
       label: teams[side].name,
-      badge: (
-        <KitBadge kit={teams[side].kit} colours={teams[side].colours} name={teams[side].name} />
-      ),
+      badge: <TeamBadge colours={teams[side].colours} name={teams[side].name} />,
     })),
     ...(withNone
       ? [

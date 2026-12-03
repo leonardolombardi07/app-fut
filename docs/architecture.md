@@ -179,6 +179,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Link-in guests.** A request with no actor may answer for, or claim, any unclaimed profile. The real API binds a guest to the browser that joined (Question 6) and never accepts this.
 - **Payments.** A player confirms their own Pix to the pot, standing in for the provider's webhook. There are no provider splits, settlement or refunds.
 - **Files.** Uploads are a `PUT` of the bytes to the mock, kept in IndexedDB in the browser and in memory under Node. The real API hands out signed upload URLs, checks the bytes are what they claim, scans them, and removes uploads nothing refers to. Media files (section 24) are kept as the device sent them: the real backend should transcode videos to one format every device plays and make the poster itself, instead of trusting the client's frame and measurements. The mock answers a `Range` request from the whole file in memory.
+- **Read scoping of team pictures.** A team's picture is one of its group's media files, but whoever may see the team (a championship's public page, its other teams) must be able to read it; the API must allow that without opening the group's other files.
 - **Read scoping of media.** Every client receives every media item and note. The API must return a pelada's media to the group and whoever played it, and a championship's to its group and its teams' players.
 - **Read scoping of the caixa.** What a member may see (`LedgerSettings.visibility`: own, the pot's spending, everything) is applied by the screen only. The API must filter ledger rows and attachments by it.
 - **The network card.** An outsider applying to a call is checked on the server against what the network knows of them (`networkCardOf`: days played, show-up, groups, verifications, vouches), but the mock builds that card from every group's raw rows, and the client builds it the same way. The real API serves the card and never the rows behind it, never another group's attributes, ratings, ties or money, and nothing at all about a minor. For an outsider, "games" in a policy are days played until a career view exists.
@@ -358,8 +359,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Membership` | A Player's role and rating within a Group |
 | `Match` | The shared atom produced by sessions and championships |
 | `Lineup` | A formation, its slots and a bench. A match keeps one per side: who actually played it |
-| `SessionTeam` | A bib and whoever wears it right now. Throwaway; history never reads it |
-| `MatchSide` | A team as it lined up for one match: name, kit and lineup, copied into the match |
+| `SessionTeam` | A team of the day and whoever is in it right now. Throwaway; history never reads it |
+| `MatchSide` | A team as it lined up for one match: name, colours and lineup, copied into the match |
 | `Substitution` | An event that changes who is on the pitch (in, out, swap or trade of places) |
 | `BoardTeam` | A session team as the board stores it: the sheet, the column's place and the order of its cards |
 | `Performance` | How someone did in one match, derived from what was logged; feeds nothing |
@@ -471,13 +472,30 @@ Decided 2026-11-22, when the session (pelada) was designed. The most abstract vi
 
 ### Teams now and lineups then are different data
 
-- A **SessionTeam** is mutable: a bib and who wears it now, the column's place on the board and the order of its cards. Card order is for reading only: where someone plays is the lineup's, so re-ordering cards never changes a position.
-- A **session match** carries a **copy of both sides** (name, kit, colours, lineup) taken when it starts or is recorded.
-- **A team's colours are an ordered list**, primary first, up to three; absent means the kit's own. The kit stays the team's key (one bib each, default names). **A match may wear other colours** than its teams, such as bibs over shirts in a clash: `setMatchColours` rewrites the colours on the match's copy of one side, so the team keeps its own and the match keeps what was worn. A championship game has no sides until it starts, so its colours can only change from then (2026-11-26).
+- A **SessionTeam** is mutable: a team of the day and who is in it now, the column's place on the board and the order of its cards. Card order is for reading only: where someone plays is the lineup's, so re-ordering cards never changes a position.
+- A **session match** carries a **copy of both sides** (name, colours, lineup) taken when it starts or is recorded.
+- **Only colours identify a team (2026-12-03).** There is no bib (colete) any more: a team is its id, its name and its colours. **A team's colours are its shirts** (2026-12-03): an ordered list of up to three, the first being the one it wears by default and the others alternatives for a clash. They are never worn together: badges, markers and score buttons show only the first, and no screen draws a mix. Absent means none of its own, shown plain. Against a side whose shirt is its own default, a team changes into its first alternative that differs (`wornAgainst`, used by the next-match proposals and by picking two teams); with none left, the board's tips offer an alternative or a palette colour. A new team takes the first colour of a fixed palette (`teamPalette`: blue, orange, green, yellow, white, black, red, purple) that no team wears first, and that colour's name as its default name; two teams may wear the same colours, and the board's tips say so. What a bib's uniqueness used to guard (two organizers accepting the same suggestion at once) is now refused when a team is added beside one of the same name and first colour. **A match keeps the one shirt each side wore**, picked from the team's shirts or any colour: `setMatchColours` rewrites the colours on the match's copy of one side, so the team keeps its own and the match keeps what was worn. A championship game has no sides until it starts, so its colours can only change from then (2026-11-26).
+- **A team may have a picture** (`avatar`, 2026-12-03), framed with the player photo's controls (take, choose, drop, paste, crop to the standard square) and kept as **one of the group's media files** (`mediaFiles`, owner the group), so it needs no upload path of its own: the server checks on `changeTeams` and `changeCompetitionTeams` that a new picture is an image its group keeps; one the team already had is not checked again, so an undo can always put it back. A match copies it with the side. Without one, a team shows its abbreviation (`teamAbbreviation`: the first letters of two words, else two letters) on the shirt it wears. A championship with no group has nowhere to keep files, so its teams have no picture. Rejected: a team photo path beside players' (`photos` are a person's, scoped by who may edit them); a group attachment (read-scoped by the caixa).
+- **A team's page compares it with another team of the day** (`?com=`, 2026-12-03): both pitches side by side, still editable, and a table of their level, strength per group of attributes and how well they know each other, the better of each row marked. Read from the session teams, like the page itself: it is about now, not about a match.
+- **The board's Campo view has the team page's controls, lighter** (2026-12-03): people are placed freely on every pitch, a pitch's badge edits the team's shirts, the team menu (shared with the Quadro view) changes its picture and opens the team's page compared with another, and a selected player can be compared with the next one tapped, in the side panel. Several formations stay on the team page: with many teams on one screen a list per team would be heavy.
+- **A match's numbers mark who was better at each** (2026-12-03): the better side's count is ringed in the shirt it wore in that match (the match's own colours, else the team's), a plain ring for a side without colours, and says so to screen readers. Better is more goals, assists, chances, saves, woodwork, skill, highlights and green cards (fair play); fewer own goals, yellow, red, blue and white cards, fouls and missed penalties. Substitutions and injuries mark nobody, nor does a tie.
 - Team names on match screens, lists and the scoreboard lead to the team's page in the session while that team still exists, and only for the group; otherwise they are plain text. The page shows the team as it is now, not as it played.
 - Nothing about the past reads session teams. Stats, claims, the recap and "who played together" use `sideStart`, `sideNow` and `participantsOf`.
 - A fix to a past lineup is an appended `lineup` event. Substitutions apply on top of it.
 - A **Lineup** is one value: formation, one nullable slot per place, bench. Membership and position cannot disagree.
+- **People stand where they are put; the zones number the formation** (2026-12-03, `pitch-zones.ts`). A lineup may carry `spots`, one per slot, in the team's own frame: `x` 0 to 100 from its left touchline, `y` 0 to 100 from its own goal line to halfway, whole numbers. The half is cut into the goal (`y` < 12, the goalkeeper's only) and five depth bands, which are the lines a formation counts (defence 12-32, holding 32-46, midfield 46-62, attacking 62-76, attack 76-100), and three lanes (left under 30, right over 70). Each zone is one of the thirteen positions:
+
+  | Band | Left | Centre | Right |
+  | --- | --- | --- | --- |
+  | Attack (76-100) | PE | CA, or SA below 82 | PD |
+  | Attacking (62-76) | PE | MEI | PD |
+  | Midfield (46-62) | ME | MC | MD |
+  | Holding (32-46) | ME | VOL | MD |
+  | Defence (12-32) | LE | ZAG | LD |
+  | Goal (0-12) | | GOL | |
+
+  The formation is how many stand in each band, empty bands left out, so moving someone renumbers it (three at the back, one holding, one ahead, one up front is 3-1-1-1). After every move the places are put back in order (the goal, then by band from the back, each from the left), so slot order follows where people stand and everything that reads slots (lineups, substitutions by player id) is unchanged. A move that would put more than five in a band is refused. Without spots a formation is laid out in its bands (`defaultSpots`; one line in the midfield, two in defence and attack, three in defence, midfield and attack, four skip the midfield, five use all), and every formation the app offers lays out and reads back to itself. Spots that disagree with their formation (a writer changed the formation and left them) are not read, never refused; writers that change the formation drop them. Calibrated on the positions the Fut Macacos group placed in its earlier app: their 7-a-side 3-2-1s keep both midfielders in the middle band. Placing is drag (a mouse from anywhere on the player, a finger after a hold), or tap the player then the grass, or the arrow keys on the selected player (a run of presses is one step of undo); dropping on another player still trades places. While someone is placed, the zones and their positions show on the pitch.
+- **A team keeps several formations** (2026-12-03, `team-formations.ts`). The lineup is the one in use; `BoardTeam.formations` stores only the others and where the lineup's own sits among them (`at`), so the formation in use is never stored twice and every writer of `lineup` (a match start, rotation, a balance) stays correct without knowing about the list. The first of the list is the **default**: a fresh arrangement of the team (a suggestion or balance) lines up in it and keeps the others. Players keep their slot index across formations. The list is read tolerantly (an index past the end is the end; a formation of another size is left out), never refused, so an edit made elsewhere cannot make a team unreadable. Up to six (`maxShapes`). Matches copy the lineup only. Edited on the team page, live and undoable like any team edit; the board's Campo view keeps one formation per team (22.8).
 - A player may be in two session teams (the floating goalkeeper), never on both sides of one match.
 
 Who counts as having played: the whole squad of a side until a substitution is logged, because rolling substitutions usually go unrecorded; from then on the starters and whoever came in.
@@ -567,6 +585,8 @@ Rejected: falling back to the planned length for untimed matches (a guess shown 
 
 Pressing a player anywhere (a list row, a ranking, a table, a pitch, a team board's menu, a similar player) opens them in the resizable side panel, not on their page. The app's shell hosts one panel (`PeekHost` in `routes/app/-shared/player-peek.tsx`) for the group on screen, else the viewer's last group; it reads the group's insights only while open, and closes on navigation. A screen with its own side column (the statistics, the roster) provides its own opener (`PeekProvider`), so a player and a ranking or attribute never stack. Every trigger stays a real link to `/app/jogador/$playerId` (`PlayerLink`, `peekOnClick`): a modified click opens the page, and it can be copied or shared. On a phone, and on screens that own the window (the board, the scoreboard), the panel opens full screen. Pitches being edited keep a tap for moving; only pitches that are looked at open the player.
 
+Two players can be opened straight into a comparison (`peek(a, { compareWith: b, sessionId })`, 2026-12-03): a team's page picks them from its team, or from both teams it compares, and the panel shows them side by side with each name a tap from that player's own view. The session it came from lets its guests be compared too.
+
 Rejected: wiring a panel into every screen (a dozen copies of the same state); a modal profile with no address.
 
 ### A player's games, and their own numbers across groups (2026-12-02)
@@ -617,7 +637,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 
 | In the history | Not in it, and why |
 | --- | --- |
-| Teams: moves, order, names, bibs, colours, formations, add, delete, balance | Money: corrected by an appended reversal |
+| Teams: moves, places on the pitch, order, names, colours, pictures, formations, add, delete, balance | Money: corrected by an appended reversal |
 | Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
@@ -639,7 +659,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Media: adding (undone by taking it down), its title, description, match, lines and people, taking it down and putting it back | Uploading a file: nothing shows it until a media item names it |
 | Notes on media: adding, moving, retiming, rewriting, removing | |
 
-Rejected: last write wins for teams (silent loss); CRDTs (heavy for a handful of organizers, and teams have rules such as one bib each); snapshot-based undo (erases other people's work); a history on the server.
+Rejected: last write wins for teams (silent loss); CRDTs (heavy for a handful of organizers, and teams have rules such as the size of a lineup); snapshot-based undo (erases other people's work); a history on the server.
 
 ## 20. The caixa: parties, expenses and splits
 

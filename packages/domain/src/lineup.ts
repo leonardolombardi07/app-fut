@@ -25,6 +25,28 @@ export const Formation = z
   .refine((lines) => lines.reduce((sum, count) => sum + count, 0) <= 10, 'Too many players')
 export type Formation = z.infer<typeof Formation>
 
+/**
+ * Where a place stands on the team's half, in the team's own frame: `x` from
+ * its left touchline (0) to its right (100), `y` from its own goal line (0) to
+ * halfway (100). See `pitch-zones.ts`.
+ */
+export const Spot = z.object({
+  x: z.number().int().min(0).max(100),
+  y: z.number().int().min(0).max(100),
+})
+export type Spot = z.infer<typeof Spot>
+
+/**
+ * How a team lines up, apart from who: one of the formations a team keeps.
+ * Players keep their slot index from one shape to another, so slot 3 of every
+ * shape is the same person.
+ */
+export const Shape = z.object({ formation: Formation, spots: z.array(Spot).max(11).optional() })
+export type Shape = z.infer<typeof Shape>
+
+/** The most formations a team keeps, the one in use included. */
+export const maxShapes = 6
+
 export function outfieldCount(formation: Formation): number {
   return formation.reduce((sum, count) => sum + count, 0)
 }
@@ -35,6 +57,12 @@ export const Lineup = z
     /** `null` is a place nobody fills. */
     slots: z.array(PlayerId.nullable()).max(11),
     bench: z.array(PlayerId),
+    /**
+     * Where each place stands, in slot order, once someone placed people
+     * freely. Absent: the formation's own layout. Spots that disagree with
+     * the formation are not read (`spotsOf`), never refused.
+     */
+    spots: z.array(Spot).max(11).optional(),
   })
   .refine(
     (lineup) => lineup.slots.length === 1 + outfieldCount(lineup.formation),
@@ -263,7 +291,10 @@ export function withoutPlayers(lineup: Lineup, leaving: ReadonlySet<PlayerId>): 
 /** Change the formation or the team's size, moving as few people as possible. */
 export function reshapeLineup(lineup: Lineup, formation: Formation): Lineup {
   const size = 1 + outfieldCount(formation)
-  if (size === lineup.slots.length) return { ...lineup, formation: [...formation] }
+  if (size === lineup.slots.length) {
+    /* People placed freely stood in the old formation's bands: the new one is laid out afresh. */
+    return { formation: [...formation], slots: lineup.slots, bench: lineup.bench }
+  }
   const [goal = null, ...field] = lineup.slots
   const queue = [...field.filter((id) => id !== null), ...lineup.bench]
   return {

@@ -8,8 +8,13 @@ import {
   type BoardPick,
   type BoardTarget,
   type BoardTeam,
-  type Kit,
+  freePaletteEntry,
+  paletteColours,
   type Lineup,
+  type MediaFileId,
+  type Spot,
+  placeAt,
+  goalDepth,
   type PlayerId,
   type TeamId,
   sameColours,
@@ -66,6 +71,51 @@ export function moved<Team extends TeamSheet>(
   return next === teams ? undefined : { teams: next, label: moveLabel(teams, squad, pick, target) }
 }
 
+/**
+ * A player put at a spot on a team's half. Someone from elsewhere (the bench,
+ * another team, the waiting list) joins the team first, as a drop on the team
+ * would, and then stands there: one edit, one step of undo. The formation is
+ * read again from where people stand. `undefined` when nothing changes or the
+ * spot would crowd a line past what a pitch can draw.
+ */
+export function placed<Team extends TeamSheet>(
+  teams: Team[],
+  squad: Squad,
+  pick: BoardPick,
+  teamId: TeamId,
+  spot: Spot,
+): Edit<Team> | undefined {
+  const own = teams.find((team) => team.id === teamId)
+  if (!own) return undefined
+  /* Off the pitch: into a free place, else into the team as a drop on it would. */
+  const inGoal = spot.y < goalDepth
+  const outfield = own.lineup.slots.findIndex((id, index) => index > 0 && id === null)
+  const free =
+    inGoal && own.lineup.slots[0] === null
+      ? 0
+      : outfield >= 0
+        ? outfield
+        : own.lineup.slots.indexOf(null)
+  const joined = own.lineup.slots.includes(pick.playerId)
+    ? teams
+    : moved(
+        teams,
+        squad,
+        pick,
+        free >= 0 ? { kind: 'slot', teamId, index: free } : { kind: 'team', teamId },
+      )?.teams
+  const team = joined?.find((row) => row.id === teamId)
+  const index = team?.lineup.slots.indexOf(pick.playerId) ?? -1
+  if (!joined || !team || index < 0) return undefined
+  const lineup = placeAt(team.lineup, index, spot)
+  if (!lineup) return undefined
+  const name = nameOf(squad, pick.playerId)
+  return {
+    teams: joined.map((row) => (row.id === teamId ? { ...row, lineup } : row)),
+    label: { id: 'change.team.position', values: { name } },
+  }
+}
+
 /** A card dropped among a team's cards. */
 export function inserted(
   teams: BoardTeam[],
@@ -106,36 +156,28 @@ export function renamed(teams: BoardTeam[], team: BoardTeam, text: string): Edit
 }
 
 /**
- * Two teams never share a bib: the other takes the one just freed. A team
- * named after its bib follows it.
+ * How a new team starts: the first palette colour no team wears, and that
+ * colour's name, so the board tells teams apart before anyone picks. Past the
+ * palette a colour comes round again, so the name is a number nobody has.
  */
-export function recoloured(
+export function newTeamLook(
   intl: IntlShape,
-  teams: BoardTeam[],
-  team: BoardTeam,
-  kit: Kit,
-): Edit | undefined {
-  if (kit === team.kit) return undefined
-  /* A bib is a colour: putting one on takes off colours picked by hand. */
-  function dressed(row: BoardTeam, next: Kit): BoardTeam {
-    const follows = row.name === intl.formatMessage({ id: `kit.${row.kit}` })
-    const dressedRow: BoardTeam = {
-      ...row,
-      kit: next,
-      name: follows ? intl.formatMessage({ id: `kit.${next}` }) : row.name,
-    }
-    delete dressedRow.colours
-    return dressedRow
+  teams: readonly TeamSheet[],
+): { name: string; colours: TeamColours } {
+  const entry = freePaletteEntry(teams)
+  const colours = paletteColours(entry)
+  const worn = teams.some((team) => team.colours?.[0] === entry.colour)
+  if (!worn) return { name: intl.formatMessage({ id: `colour.${entry.name}` }), colours }
+  const names = new Set(teams.map((team) => team.name))
+  let number = teams.length + 1
+  function numbered(at: number): string {
+    return intl.formatMessage({ id: 'competitions.create.teamName' }, { number: at })
   }
-  return {
-    teams: teams.map((row) =>
-      row.id === team.id ? dressed(row, kit) : row.kit === kit ? dressed(row, team.kit) : row,
-    ),
-    label: { id: 'change.team.edit', values: { team: team.name } },
-  }
+  while (names.has(numbered(number))) number += 1
+  return { name: numbered(number), colours }
 }
 
-/** Colours picked for a team, primary first, or `undefined` for its bib's own. */
+/** Colours picked for a team, primary first, or `undefined` for none of its own. */
 export function painted<Team extends TeamSheet>(
   teams: Team[],
   team: Team,
@@ -151,6 +193,33 @@ export function painted<Team extends TeamSheet>(
   return {
     teams: teams.map((row) => (row.id === team.id ? paint(row) : row)),
     label: { id: 'change.team.colour', values: { team: team.name } },
+  }
+}
+
+/** A team's own picture, or `undefined` for none: its abbreviation on its colours. */
+export function pictured<Team extends TeamSheet>(
+  teams: Team[],
+  team: Team,
+  avatar: MediaFileId | undefined,
+): Edit<Team> | undefined {
+  if (avatar === team.avatar) return undefined
+  function picture(row: Team): Team {
+    const next: Team = { ...row }
+    if (avatar === undefined) delete next.avatar
+    else next.avatar = avatar
+    return next
+  }
+  return {
+    teams: teams.map((row) => (row.id === team.id ? picture(row) : row)),
+    label: { id: 'change.team.avatar', values: { team: team.name } },
+  }
+}
+
+/** A team's size or formations, as a whole new version of it. */
+export function reformed<Team extends TeamSheet>(teams: Team[], next: Team): Edit<Team> {
+  return {
+    teams: teams.map((row) => (row.id === next.id ? next : row)),
+    label: { id: 'change.team.formation', values: { team: next.name } },
   }
 }
 
@@ -250,20 +319,14 @@ export function sortedAll(
 
 /**
  * Another team of the same shape, right after this one, in the next free
- * bib. Its places start empty: only a goalkeeper may be in two teams.
+ * colour. Its places start empty: only a goalkeeper may be in two teams.
  */
-export function duplicated(
-  intl: IntlShape,
-  teams: BoardTeam[],
-  team: BoardTeam,
-  id: TeamId,
-  kit: Kit,
-): Edit {
-  const name = intl.formatMessage({ id: `kit.${kit}` })
+export function duplicated(intl: IntlShape, teams: BoardTeam[], team: BoardTeam, id: TeamId): Edit {
+  const { name, colours } = newTeamLook(intl, teams)
   const copy: BoardTeam = {
     id,
-    kit,
     name,
+    colours,
     lineup: {
       formation: [...team.lineup.formation],
       slots: team.lineup.slots.map(() => null),

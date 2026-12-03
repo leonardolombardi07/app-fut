@@ -1,6 +1,8 @@
 import {
   GameFormat,
-  Kit,
+  paletteColours,
+  teamPalette,
+  type PaletteName,
   TeamSize,
   estimate,
   formatTeamSize,
@@ -73,7 +75,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const [matchMinutes, setMatchMinutes] = useState(40)
   const [restMinutes, setRestMinutes] = useState(0)
   const [teamNames, setTeamNames] = useState<string[]>([])
-  const [kits, setKits] = useState<Kit[]>([])
+  const [shirts, setShirts] = useState<PaletteName[]>([])
   const [saving, setSaving] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
 
@@ -92,13 +94,18 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const summary = stages && stages.length > 0 ? estimate(stages, teamCount) : undefined
 
   const teams = Array.from({ length: teamCount }, (_, index) => {
-    const kit = kits[index] ?? Kit.options[index % Kit.options.length] ?? 'blue'
+    const entry = teamPalette[index % teamPalette.length] ?? teamPalette[0]
+    const shirt = teamPalette.find((option) => option.name === shirts[index]) ?? entry
     const fallback =
-      index < Kit.options.length
-        ? intl.formatMessage({ id: `kit.${kit}` })
+      index < teamPalette.length
+        ? intl.formatMessage({ id: `colour.${entry.name}` })
         : intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
     const typed = teamNames[index]?.trim() ?? ''
-    return { name: typed === '' ? fallback : typed, kit }
+    return {
+      name: typed === '' ? fallback : typed,
+      shirt: shirt.name,
+      colours: paletteColours(shirt),
+    }
   })
   const nameError = name.trim().length < 2
 
@@ -118,7 +125,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       playersPerTeam: TeamSize.parse(playersPerTeam),
       matchMinutes,
       restMinutes,
-      teams,
+      teams: teams.map((team) => ({ name: team.name, colours: team.colours })),
     })
     setSaving(false)
     if (competitionId) {
@@ -298,16 +305,16 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                     />
                   </div>
                   <Combobox
-                    label={intl.formatMessage({ id: 'team.kit' })}
-                    value={team.kit}
-                    options={Kit.options.map((kit) => ({
-                      value: kit,
-                      label: intl.formatMessage({ id: `kit.${kit}` }),
+                    label={intl.formatMessage({ id: 'team.colour' })}
+                    value={team.shirt}
+                    options={teamPalette.map((option) => ({
+                      value: option.name,
+                      label: intl.formatMessage({ id: `colour.${option.name}` }),
                     }))}
-                    onValueChange={(kit) => {
-                      const next = [...kits]
-                      next[index] = kit
-                      setKits(next)
+                    onValueChange={(shirt) => {
+                      const next = [...shirts]
+                      next[index] = shirt
+                      setShirts(next)
                     }}
                   />
                 </li>

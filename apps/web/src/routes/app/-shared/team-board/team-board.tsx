@@ -417,7 +417,7 @@ export function TeamBoard({
               <section
                 data-column={team.id}
                 aria-label={team.name}
-                data-testid={`team-${team.kit}`}
+                data-testid={`team-${team.id}`}
                 className={cn(
                   columnClass,
                   'md:max-h-full',
@@ -427,7 +427,7 @@ export function TeamBoard({
               >
                 <div
                   className={cn('drag-source shrink-0', editable && 'cursor-grab')}
-                  data-testid={`team-head-${team.kit}`}
+                  data-testid={`team-head-${team.id}`}
                   onPointerDown={(event) => {
                     if (editable) drag.press(event, { kind: 'team', teamId: team.id })
                   }}
@@ -437,6 +437,7 @@ export function TeamBoard({
                     teams={teams}
                     squad={squad}
                     sessionId={sessionId}
+                    groupId={groupId}
                     pinned={pinnedId === team.id}
                     onPin={() => {
                       setPinnedId(pinnedId === team.id ? undefined : team.id)
@@ -458,7 +459,7 @@ export function TeamBoard({
                       trigger={
                         <button
                           type="button"
-                          data-testid={`add-player-${team.kit}`}
+                          data-testid={`add-player-${team.id}`}
                           className={footerClass}
                         >
                           <Plus aria-hidden="true" className="size-4" />

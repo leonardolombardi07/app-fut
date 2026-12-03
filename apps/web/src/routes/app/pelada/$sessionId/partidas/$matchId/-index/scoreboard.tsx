@@ -1,6 +1,7 @@
 import { scoreOf, type Match, type MatchEvent, type Session, type TeamSheet } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { minuteText, scoreText } from '@/lib/punctuation'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
@@ -109,7 +110,7 @@ function Side({
           align === 'end' ? '@lg:flex-row-reverse' : '@lg:flex-row',
         )}
       >
-        <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="lg" />
+        <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="lg" />
         <span className="max-w-full truncate font-semibold @lg:text-lg">{team.name}</span>
       </TeamLink>
       {shown.length === 0 ? null : (

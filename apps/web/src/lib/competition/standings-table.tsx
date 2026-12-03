@@ -4,7 +4,8 @@ import { useRef, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { Menu, MenuCheckboxItem, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -118,7 +119,7 @@ export function StandingsTable({
 }: {
   rows: readonly TableRow[]
   /** Only how a team looks is read, so a pelada's match sides fit as well as a championship's teams. */
-  teams: ReadonlyMap<TeamId, Pick<TeamSheet, 'name' | 'kit' | 'colours'>>
+  teams: ReadonlyMap<TeamId, Pick<TeamSheet, 'name' | 'colours' | 'avatar'>>
   zones?: readonly Zone[]
   caption: string
   /** Every game is in: only then is a tie a tie, and not just a moment of the season. */
@@ -271,9 +272,9 @@ export function StandingsTable({
                       {wrap(
                         row.teamId,
                         <>
-                          <KitBadge
-                            kit={team.kit}
+                          <TeamBadge
                             colours={team.colours}
+                            picture={teamPicture(team)}
                             name={team.name}
                             size="sm"
                           />

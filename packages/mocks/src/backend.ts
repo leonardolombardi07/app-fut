@@ -104,7 +104,6 @@ import {
   availabilityOpen,
   DayPeriod,
   isPlayerCall,
-  Kit,
   networkCardOf,
   outsiderProfile,
   spotsLeft,
@@ -134,6 +133,8 @@ import {
   type Stage,
   type MatchPlan,
   type GroupId,
+  type TeamChange,
+  MediaImageType,
   type Lineup,
   type Match,
   type MatchEvent,
@@ -166,6 +167,9 @@ import {
   type MediaFileOwner,
   type VenueMedia,
   type VenueMediaId,
+  freePaletteEntry,
+  maxBoardTeams,
+  paletteColours,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -472,13 +476,16 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
   for (const team of [home, away]) {
     const row = ctx.db.get('teams', team.id)
     const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
-    /* A team keeps its own colours: a match's own (bibs in a clash) never follow it back. */
+    /* A team keeps its own colours: a match's own (other shirts in a clash) never follow it back. */
     const colours = row ? row.colours : team.colours
+    const avatar = row ? row.avatar : team.avatar
     ctx.db.put('teams', {
       id: team.id,
       name: team.name,
-      kit: team.kit,
       ...(colours === undefined ? {} : { colours }),
+      ...(avatar === undefined ? {} : { avatar }),
+      /* A match plays the lineup in use; the formations kept beside it stay the team's. */
+      ...(row?.formations === undefined ? {} : { formations: row.formations }),
       lineup: team.lineup,
       sessionId: session.id,
       /* A mix keeps the column where it was. */
@@ -826,7 +833,22 @@ function admitPlayer(
   }
 }
 
-/** Enter an accepted team with its captain on the bench, in the first free bib. */
+/** Enter an accepted team with its captain on the bench, in the first free palette colour. */
+/**
+ * A team's new picture must be an image the team's group keeps. One it already
+ * had is not checked again, so an undo can always put it back.
+ */
+function teamAvatar(ctx: Context, groupId: GroupId | undefined, change: TeamChange): void {
+  const avatar = change.after?.avatar
+  if (avatar === undefined || avatar === change.before?.avatar) return
+  if (groupId === undefined) refuse('invalid', 'A team without a group has no picture')
+  const file = found(ctx.db.get('mediaFiles', avatar), 'Picture')
+  if (file.owner.kind !== 'group' || file.owner.groupId !== groupId) {
+    refuse('invalid', 'A picture of another group')
+  }
+  if (!MediaImageType.safeParse(file.contentType).success) refuse('invalid', 'Not a picture')
+}
+
 function admitTeam(
   ctx: Context,
   call: Extract<OpenCall, { kind: 'competitionEntry' }>,
@@ -838,12 +860,11 @@ function admitTeam(
   if (!mayAddTeams(competition, joinState(ctx, competition))) {
     refuse('conflict', 'No team can join this competition now')
   }
-  const used = new Set(competition.teams.map((team) => team.kit))
   const lineup = emptyLineup(competition.playersPerTeam)
   const team: CompetitionTeam = {
     id: ids.teamId,
     name: application.teamName,
-    kit: Kit.options.find((kit) => !used.has(kit)) ?? 'white',
+    colours: paletteColours(freePaletteEntry(competition.teams)),
     lineup: { ...lineup, bench: [application.playerId] },
     order: Math.min(competition.teams.length, 99),
     cardOrder: [],
@@ -1855,6 +1876,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   changeTeams(ctx, input) {
+    /* Pictures are checked first: a team's picture is one of its group's files. */
+    const sessionRow = ctx.db.get('sessions', input.sessionId)
+    if (sessionRow) for (const change of input.changes) teamAvatar(ctx, sessionRow.groupId, change)
+
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
@@ -1881,9 +1906,24 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       const before = new Set(change.before ? squadOf(change.before.lineup) : [])
       joining.push(...squadOf(change.after.lineup).filter((id) => !before.has(id)))
     }
-    /* Also what stops two organizers from both accepting a suggestion at the same time. */
-    const kits = [...after.values()].map((team) => team.kit)
-    if (new Set(kits).size !== kits.length) refuse('conflict', 'A bib is one team')
+    /*
+     * What stops two organizers from both accepting a suggestion at the same
+     * time: each would add the same teams under new ids. A team added beside
+     * one of the same name and colour is taken for that one twice.
+     */
+    const added = input.changes.flatMap((change) =>
+      change.before === null && change.after !== null ? [change.after] : [],
+    )
+    const twice = added.some((team) =>
+      [...after.values()].some(
+        (other) =>
+          other.id !== team.id &&
+          other.name === team.name &&
+          other.colours?.[0] === team.colours?.[0],
+      ),
+    )
+    if (twice) refuse('conflict', 'This team is already on the board')
+    if (after.size > maxBoardTeams) refuse('conflict', 'Too many teams')
     mayPlay(ctx, session, joining)
 
     /* Everything is checked: nothing above wrote. */
@@ -2956,7 +2996,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       teams: input.teams.map((team, order) => ({
         id: team.teamId,
         name: team.name,
-        kit: team.kit,
         ...(team.colours === undefined ? {} : { colours: team.colours }),
         lineup: emptyLineup(size),
         order: Math.min(order, 99),
@@ -2973,6 +3012,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   changeCompetitionTeams(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
+    for (const change of input.changes) teamAvatar(ctx, competition.groupId, change)
     if (competition.status === 'finished') refuse('conflict', 'This competition is over')
     const matches = competitionMatches(ctx, competition.id)
     const teams = [...competition.teams]

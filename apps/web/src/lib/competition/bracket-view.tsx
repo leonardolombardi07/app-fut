@@ -10,7 +10,8 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage } from 'react-intl'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { dot, scoreText, space } from '@/lib/punctuation'
 
@@ -39,7 +40,12 @@ function TeamLine({
     <div className={cn('flex min-h-10 items-center gap-2', won && 'font-semibold')}>
       {team ? (
         <>
-          <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+          <TeamBadge
+            colours={team.colours}
+            picture={teamPicture(team)}
+            name={team.name}
+            size="sm"
+          />
           <span className="min-w-0 flex-1 truncate">{team.name}</span>
         </>
       ) : (

@@ -589,8 +589,8 @@ export type DayTable = {
 }
 
 /*
- * A team of the day is the id a match gives a side: the bib, kept across
- * matches even when who wears it changes. Live matches are left out, because
+ * A team of the day is the id a match gives a side, kept across matches
+ * even when who is in it changes. Live matches are left out, because
  * a score in progress is not a result.
  */
 export function dayTable(

@@ -172,7 +172,7 @@ export function readableOn(hex: string): '#000000' | '#ffffff' {
   return contrastRatio(hex, '#000000') >= contrastRatio(hex, '#ffffff') ? '#000000' : '#ffffff'
 }
 
-/** A kit's colour as a hex value, for picking a team colour that starts from a bib. */
+/** A fixed palette colour as a hex value. */
 export function kitColour(kit: KitName): string {
   return resolveFixed()[`kit-${kit}`]
 }

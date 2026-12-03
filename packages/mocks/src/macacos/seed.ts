@@ -2,7 +2,6 @@ import {
   Attributes,
   CountryCode,
   Formation,
-  Kit,
   type PlaystyleIcon,
   type Position,
   birthDateOf,
@@ -410,40 +409,6 @@ function playstylesOf(old: OldPlayer): NonNullable<SeedInput['memberships'][numb
   })
 }
 
-const kitNames: Record<Kit, string> = {
-  blue: 'Azul',
-  orange: 'Laranja',
-  green: 'Verde',
-  yellow: 'Amarelo',
-  white: 'Branco',
-  black: 'Preto',
-  red: 'Vermelho',
-  purple: 'Roxo',
-}
-
-/** The bib nearest a colour the old app let anyone pick freely. */
-function kitNear(colour: string): Kit {
-  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) =>
-    Number.parseInt(colour.slice(at, at + 2), 16),
-  )
-  if (red > 200 && green > 100 && blue < 100) return green > 200 ? 'yellow' : 'orange'
-  if (blue >= red && blue >= green) return 'blue'
-  if (red >= green) return 'red'
-  return 'green'
-}
-
-/** One kit per team: a second team of a colour takes the first bib still free. */
-function kitsOf(teams: readonly OldTeam[]): Map<string, Kit> {
-  const taken = new Map<string, Kit>()
-  for (const team of teams) {
-    const used = new Set(taken.values())
-    const wanted = kitNear(team.color.toLowerCase())
-    const kit = used.has(wanted) ? Kit.options.find((option) => !used.has(option)) : wanted
-    taken.set(team.id, kit ?? wanted)
-  }
-  return taken
-}
-
 /**
  * A lineup from free positions on a pitch: the goal is whoever stood nearest
  * their own line, the others fill the formation's lines from the back, each
@@ -810,12 +775,10 @@ export function createMacacosSeed(): MacacosSeed {
       })
     })
 
-    const kits = kitsOf(session.teams)
     function sheetOf(team: OldTeam) {
-      const kit = kits.get(team.id) ?? 'white'
+      const place = session.teams.indexOf(team) + 1
       return {
-        name: text(team.name, 24) ?? kitNames[kit],
-        kit,
+        name: text(team.name, 24) ?? `Time ${String(place)}`,
         colours: [team.color.toLowerCase()],
       }
     }

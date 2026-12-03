@@ -68,7 +68,6 @@ export function trialCompetition(stages: readonly Stage[], teams: number): Compe
     teams: Array.from({ length: teams }, (_, index) => ({
       id: TeamId.parse(`t${String(index + 1).padStart(2, '0')}`),
       name: `Team ${String(index + 1)}`,
-      kit: 'blue',
       lineup: emptyLineup(7),
       order: Math.min(index, 99),
       cardOrder: [],

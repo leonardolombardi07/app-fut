@@ -87,6 +87,7 @@ export function CompareBody({
   bonds,
   extra,
   place,
+  onOpen,
 }: {
   /** Above everything: how the two are chosen. */
   pickers: ReactNode
@@ -96,6 +97,8 @@ export function CompareBody({
   /** Under what they have between them, once both are chosen, e.g. trading teams. */
   extra?: ReactNode
   place: keyof typeof placement
+  /** Show one of the two on their own: their names become the way there. */
+  onOpen?: ((playerId: PlayerId) => void) | undefined
 }) {
   const intl = useIntl()
   const keepers =
@@ -122,7 +125,20 @@ export function CompareBody({
                 <>
                   <Avatar initials={initials(person.name)} size="sm" shape="square" />
                   <p className="min-w-0 flex-1">
-                    <span className="block truncate font-semibold">{person.name}</span>
+                    {onOpen ? (
+                      <button
+                        type="button"
+                        className="block max-w-full truncate text-left font-semibold underline decoration-border underline-offset-4 hover:decoration-text"
+                        data-testid={`compare-open-${index === 0 ? 'a' : 'b'}`}
+                        onClick={() => {
+                          onOpen(person.player.id)
+                        }}
+                      >
+                        {person.name}
+                      </button>
+                    ) : (
+                      <span className="block truncate font-semibold">{person.name}</span>
+                    )}
                     <span
                       aria-hidden="true"
                       className={cn('block w-8 border-t-4', seriesStyle[index]?.swatch)}

@@ -4,7 +4,8 @@ import { useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import {
   activeCount,
   lines,
@@ -149,14 +150,14 @@ export function FilterPanel({
                 key={team.id}
                 /* Pressed means in sight, as the chip reads. */
                 active={!filter.hiddenTeams.includes(team.id)}
-                data-testid={`board-filter-team-${team.kit}`}
+                data-testid={`board-filter-team-${team.id}`}
                 onClick={() => {
                   onChange({ ...filter, hiddenTeams: toggled(filter.hiddenTeams, team.id) })
                 }}
               >
-                <KitBadge
-                  kit={team.kit}
+                <TeamBadge
                   colours={team.colours}
+                  picture={teamPicture(team)}
                   name={team.name}
                   size="sm"
                   className="rounded-full"

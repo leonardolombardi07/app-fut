@@ -47,7 +47,7 @@ export const hiring = {
   'hire.open.priceHint': 'O goleiro aceita {price} ou propõe outro valor uma vez.',
   'hire.open.priceNone': 'Deixe vazio ou 0 se não paga.',
   'hire.open.spots': 'Goleiros',
-  'hire.open.noteHint': 'Nível, se tem colete, como paga.',
+  'hire.open.noteHint': 'Nível, o que levar, como paga.',
   'hire.open.submit': 'Abrir oferta',
 
   'hire.offer.kicker': 'Oferta para goleiro',

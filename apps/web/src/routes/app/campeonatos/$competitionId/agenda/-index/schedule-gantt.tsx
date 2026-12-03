@@ -12,7 +12,8 @@ import {
 import { AlertTriangle } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { teamPicture } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, versus } from '@/lib/punctuation'
@@ -77,9 +78,9 @@ function Bar({
         <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-danger" />
       ) : null}
       {home ? (
-        <KitBadge
-          kit={home.kit}
+        <TeamBadge
           colours={home.colours}
+          picture={teamPicture(home)}
           name={home.name}
           size="sm"
           className="size-4"

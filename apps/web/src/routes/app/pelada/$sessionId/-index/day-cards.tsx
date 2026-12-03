@@ -16,9 +16,9 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
-import { useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
+import { useGroup, useLedger, useStanding, useViewer, teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { Tile } from '../../../-shared/ledger/balances'
@@ -186,7 +186,12 @@ export function TeamsCard({
               pages={pages}
               className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1 hover:bg-surface-muted hover:no-underline"
             >
-              <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+              <TeamBadge
+                colours={team.colours}
+                picture={teamPicture(team)}
+                name={team.name}
+                size="sm"
+              />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{team.name}</span>
                 <span className="block text-xs text-text-muted">
