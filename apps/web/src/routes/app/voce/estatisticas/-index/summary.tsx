@@ -150,7 +150,7 @@ export function Summary({
           kicker={kicker}
           days={days}
           groups={byGroup ? groups : undefined}
-          filter={scoredTiles.has(tile.id) ? 'scored' : 'all'}
+          filter={scoredTiles.has(tile.id) ? 'scored' : tile.id === 'assists' ? 'assisted' : 'all'}
           onClose={close}
         />
       ))

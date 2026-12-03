@@ -619,6 +619,17 @@ Two players can be opened straight into a comparison (`peek(a, { compareWith: b,
 
 Rejected: wiring a panel into every screen (a dozen copies of the same state); a modal profile with no address.
 
+### What a number opens (2026-12-03)
+
+Every number of the statistics opens what it counts beside the screen, through `useOpenSide` and a `SideView`: a count of days the days (`DaysPanel`, cards of the Peladas page's family), a day or a record its day (`DayPanel`: its facts, numbers and matches, the record's match marked), a player's number their ranking (`RankingPanel`) or their games (`GamesPanel`, starting on the games it counts: with a goal, with an assist). Every trigger stays a link to the page it stands for, so a modified click opens the page.
+
+- **One column, one view.** A screen with a column of its own (the group's statistics) hosts these views there (`PeekProvider`'s `side`, or `SideProvider`), in place of its ranking or player; a screen whose ranking takes its own column while players use the shell's (a pelada's or championship's statistics) closes the shell's panel first (`useCloseSide`). Two panels never stand side by side.
+- **A way back, never a stack.** A view opened from a list in the panel (a day from the days) or from a player's panel (a player's games, a day of their calendar) takes the panel's place with a way back (`SideView`'s `back`; on a phone, at the top of the sheet). Panels are not stacked: one view, and the way to the one before.
+- **Nobody else's numbers across groups**: on `/app/voce/estatisticas` and "Seus numeros", numbers open the person's own games and days, never a ranking.
+- How the days were logged (`DayDetail`) is not shown for now: no chips, no logging section.
+
+Rejected: a panel per kind of thing (a days panel beside a ranking beside a player); opening a number's games inline under the numbers (moves the page, and a long list pushes the rest away).
+
 ### A player's games, and their own numbers across groups (2026-12-02)
 
 - **`playerHistory` is the statistics read from one player's side**: their days (occasions) and, under each, their matches, with the side, the result and what they did. It takes the same input `groupStats` took and that player's row of it, and both start from `occasionsOf`, so the list and the numbers above it count the same matches on the same days. A match shows once per side a lineup puts them on (a goalkeeper shared by both teams has two lines, as they have two games). Every level of logging shows: a day known by presence or a total has no match to list and says so; a match that names them in its log but has no lineup shows with no result and is not a game.

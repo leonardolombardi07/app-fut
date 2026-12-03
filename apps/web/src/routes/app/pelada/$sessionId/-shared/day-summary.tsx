@@ -170,9 +170,6 @@ export function DaySummaryCard({
 
   return (
     <Card className="@container flex flex-col gap-3" data-testid="day-summary">
-      <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-        <FormattedMessage id="day.title" />
-      </h2>
       <div
         role={switchable ? 'group' : undefined}
         aria-labelledby={switchable ? `${listId}-label` : undefined}
@@ -182,7 +179,14 @@ export function DaySummaryCard({
             <FormattedMessage id="day.stat" />
           </span>
         ) : null}
-        <NumbersRail label={intl.formatMessage({ id: 'day.title' })}>
+        <NumbersRail
+          label={intl.formatMessage({ id: 'day.title' })}
+          heading={
+            <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+              <FormattedMessage id="day.title" />
+            </h2>
+          }
+        >
           {items.map((item) => (
             <li key={item.key} className="w-32 shrink-0 snap-start @lg:w-36">
               {tile(item)}
@@ -258,7 +262,16 @@ export function DaySummaryCard({
  * A row of numbers that scrolls sideways: a finger swipes it, a mouse uses
  * the arrows at its ends, which show only while there is more that way.
  */
-function NumbersRail({ label, children }: { label: string; children: ReactNode }) {
+function NumbersRail({
+  label,
+  heading,
+  children,
+}: {
+  label: string
+  /** The card's title: the arrows sit at its right, never over a number. */
+  heading: ReactNode
+  children: ReactNode
+}) {
   const intl = useIntl()
   const list = useRef<HTMLUListElement>(null)
   const [ends, setEnds] = useState({ start: true, end: true })
@@ -291,8 +304,39 @@ function NumbersRail({ label, children }: { label: string; children: ReactNode }
     })
   }
 
+  const fits = ends.start && ends.end
   return (
-    <div className="relative">
+    <div className="flex flex-col gap-3">
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        {heading}
+        {/* Only a mouse needs them: a finger swipes, a keyboard tabs through the numbers. */}
+        {fits ? null : (
+          <div className="hidden gap-1 pointer-fine:flex">
+            <IconButton
+              label={intl.formatMessage({ id: 'day.numbers.previous' })}
+              tabIndex={-1}
+              disabled={ends.start}
+              onClick={() => {
+                page(-1)
+              }}
+              className="border border-border"
+            >
+              <ChevronLeft aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label={intl.formatMessage({ id: 'day.numbers.next' })}
+              tabIndex={-1}
+              disabled={ends.end}
+              onClick={() => {
+                page(1)
+              }}
+              className="border border-border"
+            >
+              <ChevronRight aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
+      </div>
       <ul
         ref={list}
         aria-label={label}
@@ -301,35 +345,6 @@ function NumbersRail({ label, children }: { label: string; children: ReactNode }
       >
         {children}
       </ul>
-      {/* Only a mouse needs them: a finger swipes, a keyboard tabs through the numbers. */}
-      <div className="pointer-events-none absolute inset-y-0 -inset-x-3 hidden items-center justify-between pb-1 pointer-fine:flex">
-        <IconButton
-          label={intl.formatMessage({ id: 'day.numbers.previous' })}
-          tabIndex={-1}
-          onClick={() => {
-            page(-1)
-          }}
-          className={cn(
-            'pointer-events-auto border border-border bg-surface shadow-md transition-opacity',
-            ends.start && 'invisible opacity-0',
-          )}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </IconButton>
-        <IconButton
-          label={intl.formatMessage({ id: 'day.numbers.next' })}
-          tabIndex={-1}
-          onClick={() => {
-            page(1)
-          }}
-          className={cn(
-            'pointer-events-auto border border-border bg-surface shadow-md transition-opacity',
-            ends.end && 'invisible opacity-0',
-          )}
-        >
-          <ChevronRight aria-hidden="true" />
-        </IconButton>
-      </div>
     </div>
   )
 }

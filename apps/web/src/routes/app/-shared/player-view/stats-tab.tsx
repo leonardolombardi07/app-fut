@@ -1,15 +1,15 @@
 import { playerHistory, type GroupId, type PlayerId } from '@repo/domain'
-import { X } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type MouseEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { IconButton } from '@/components/ui/icon-button'
-import { cn } from '@/lib/cn'
 import { now, type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { ResultRecord } from '../result-disc'
-import { MatchHistory, type HistoryFilter } from '../stats/match-history'
+import { useOpenSide } from '../player-peek'
+import { useBackToPlayer } from '../stats/back-to-player'
+import { GamesPanel } from '../stats/games-panel'
+import { type HistoryFilter } from '../stats/match-history'
 import { useMetricFormat } from '../stats/metric-format'
 import { metrics, type MetricId } from '../stats/metrics'
 import { rangeOf } from '../stats/period'
@@ -24,14 +24,14 @@ function Tile({
   value,
   detail,
   testId,
-  open,
+  onOpen,
 }: {
   label: string
   value: string
   detail?: ReactNode
   testId: string
-  /** The games it counts, shown under the numbers; pressed again, they close. */
-  open?: { expanded: boolean; controls: string; onToggle: () => void } | undefined
+  /** Opens the games it counts beside the screen. */
+  onOpen?: ((event: MouseEvent) => void) | undefined
 }) {
   const body = (
     <>
@@ -40,7 +40,7 @@ function Tile({
       {detail === undefined ? null : <p className="text-sm text-text-muted">{detail}</p>}
     </>
   )
-  if (open === undefined) {
+  if (onOpen === undefined) {
     return (
       <Card className="flex min-w-0 flex-col gap-1" data-testid={testId}>
         {body}
@@ -50,14 +50,10 @@ function Tile({
   return (
     <button
       type="button"
-      aria-expanded={open.expanded}
-      aria-controls={open.controls}
+      aria-haspopup="dialog"
       data-testid={testId}
-      onClick={open.onToggle}
-      className={cn(
-        'flex min-w-0 flex-col gap-1 rounded-2xl border bg-surface p-4 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action',
-        open.expanded ? 'border-action' : 'border-border',
-      )}
+      onClick={onOpen}
+      className="flex min-w-0 flex-col gap-1 rounded-2xl border border-border bg-surface p-4 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
     >
       {body}
     </button>
@@ -137,22 +133,26 @@ function Body({
   const setSources = onSourcesChange
   const { stats, input, hasCompetitions, options } = view
   const row = stats.players.get(playerId)
-  const gamesId = useId()
-  /* Which number's games are open under the numbers: one at a time. */
-  const [opened, setOpened] = useState<{ id: string; label: string; filter: HistoryFilter }>()
-  const history = useMemo(
-    () => (opened === undefined ? [] : playerHistory(input, row)),
-    [opened, input, row],
-  )
-  /** A number with games behind it opens them; the same one again closes them. */
+  const openSide = useOpenSide()
+  const backFrom = useBackToPlayer(playerId)
+  /**
+   * A number with games behind it opens them beside the screen. From the
+   * player's panel they take its place, with the way back to the player.
+   */
   function openOf(id: string, label: string, filter: HistoryFilter) {
-    if (row === undefined || row.games === 0) return undefined
-    return {
-      expanded: opened?.id === id,
-      controls: gamesId,
-      onToggle: () => {
-        setOpened(opened?.id === id ? undefined : { id, label, filter })
-      },
+    if (openSide === undefined || row === undefined || row.games === 0) return undefined
+    const counted = row
+    return (event: MouseEvent) => {
+      const back = backFrom(event)
+      openSide(`player-games-${playerId}-${id}`, (close) => (
+        <GamesPanel
+          title={label}
+          days={playerHistory(input, counted)}
+          filter={filter}
+          back={back}
+          onClose={close}
+        />
+      ))
     }
   }
   const firstDay = stats.days.find((day) => day.startsAt !== null)?.startsAt ?? undefined
@@ -186,7 +186,7 @@ function Body({
         label={label}
         value={row === undefined ? unknownValue : formatValue(metric, metric.value(row))}
         detail={detail}
-        open={openOf(id, label, filter)}
+        onOpen={openOf(id, label, filter)}
       />
     )
   }
@@ -210,7 +210,7 @@ function Body({
         <Tile
           testId="stat-games"
           label={intl.formatMessage({ id: 'profile.stats.games' })}
-          open={openOf('stat-games', intl.formatMessage({ id: 'profile.stats.games' }), 'all')}
+          onOpen={openOf('stat-games', intl.formatMessage({ id: 'profile.stats.games' }), 'all')}
           value={intl.formatNumber(games)}
           detail={
             games === 0 ? undefined : (
@@ -223,20 +223,28 @@ function Body({
         <Tile
           testId="stat-win-rate"
           label={intl.formatMessage({ id: 'profile.stats.winRate' })}
-          open={openOf('stat-win-rate', intl.formatMessage({ id: 'profile.stats.winRate' }), 'won')}
+          onOpen={openOf(
+            'stat-win-rate',
+            intl.formatMessage({ id: 'profile.stats.winRate' }),
+            'won',
+          )}
           value={games === 0 ? unknownValue : format.percent(((row?.won ?? 0) / games) * 100)}
         />
         <Tile
           testId="stat-goals"
           label={intl.formatMessage({ id: 'profile.stats.goals' })}
-          open={openOf('stat-goals', intl.formatMessage({ id: 'profile.stats.goals' }), 'scored')}
+          onOpen={openOf('stat-goals', intl.formatMessage({ id: 'profile.stats.goals' }), 'scored')}
           value={intl.formatNumber(row?.goals ?? 0)}
           detail={perGame(row?.goalsInGames ?? 0)}
         />
         <Tile
           testId="stat-assists"
           label={intl.formatMessage({ id: 'compare.record.assists' })}
-          open={openOf('stat-assists', intl.formatMessage({ id: 'compare.record.assists' }), 'all')}
+          onOpen={openOf(
+            'stat-assists',
+            intl.formatMessage({ id: 'compare.record.assists' }),
+            'assisted',
+          )}
           value={intl.formatNumber(row?.assists ?? 0)}
           detail={perGame(row?.assists ?? 0)}
         />
@@ -262,7 +270,7 @@ function Body({
           <Tile
             testId="stat-best-player"
             label={intl.formatMessage({ id: 'profile.stats.bestPlayer' })}
-            open={openOf(
+            onOpen={openOf(
               'stat-best-player',
               intl.formatMessage({ id: 'profile.stats.bestPlayer' }),
               'all',
@@ -271,30 +279,7 @@ function Body({
           />
         )}
       </div>
-      {opened === undefined ? null : (
-        <Card
-          id={gamesId}
-          className="@container flex flex-col gap-3"
-          data-testid="profile-stats-games"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-lg font-semibold">
-              <FormattedMessage id="profile.stats.gamesOf" values={{ label: opened.label }} />
-            </h3>
-            <IconButton
-              label={intl.formatMessage({ id: 'common.close' })}
-              data-testid="profile-stats-games-close"
-              onClick={() => {
-                setOpened(undefined)
-              }}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </IconButton>
-          </div>
-          <MatchHistory key={opened.id} days={history} initialFilter={opened.filter} />
-        </Card>
-      )}
-      <PlayerDays stats={stats} playerId={playerId} range={range} />
+      <PlayerDays stats={stats} playerId={playerId} range={range} backFrom={backFrom} />
     </div>
   )
 }

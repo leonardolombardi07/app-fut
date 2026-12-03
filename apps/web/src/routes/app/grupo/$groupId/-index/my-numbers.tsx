@@ -126,7 +126,7 @@ export function MyNumbers({
               />
               <Figure
                 label={intl.formatMessage({ id: 'home.mine.assists' })}
-                {...openGames('assists', 'all', 'my-numbers')}
+                {...openGames('assists', 'assisted', 'my-numbers')}
                 value={intl.formatNumber(row.assists)}
               />
               <Figure

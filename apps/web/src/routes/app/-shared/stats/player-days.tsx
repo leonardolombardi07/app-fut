@@ -17,6 +17,7 @@ import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { Section } from '../screen'
 import { DayChart, type DayBar } from './day-chart'
+import { type BackFrom } from './back-to-player'
 import { useOpenDay } from './day-panel'
 import { DaysLayout } from './days-layout'
 import { Heatmap, type HeatCell, type HeatValue } from './heatmap'
@@ -149,17 +150,20 @@ export function PlayerDays({
   stats,
   playerId,
   range,
+  backFrom,
 }: {
   stats: GroupStats
   playerId: PlayerId
   range: DayRange
+  /** Where a day opened from here leads back to, e.g. the player's panel. */
+  backFrom?: BackFrom
 }) {
   const intl = useIntl()
   const format = useFormat()
   /* A measure with bars, so the chart is there from the start; presence is one tap away. */
   const [measure, setMeasure] = useState<Measure>('goals')
   const row = stats.players.get(playerId)
-  const openDay = useOpenDay(stats.days)
+  const openDay = useOpenDay(stats.days, backFrom)
 
   /* Each date's days, oldest first, and what the player did on each. */
   const dates = useMemo(() => {
