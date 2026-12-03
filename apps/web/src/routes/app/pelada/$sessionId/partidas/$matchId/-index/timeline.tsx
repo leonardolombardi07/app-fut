@@ -7,6 +7,7 @@ import {
   type GoalEvent,
   type Match,
   type MatchEvent,
+  type PlayerId,
 } from '@repo/domain'
 import {
   ArrowLeftRight,
@@ -31,6 +32,7 @@ import { describe, LookIcon, lookOf } from '../../-shared/event-look'
 import { startOf } from '../../-shared/event-sheet'
 import { LogEvent, type LogDraft } from '../../-shared/log-event'
 import { useMediaViewer } from '../../../../../-shared/media/viewer-search'
+import { PlayerLink } from '../../../../../-shared/player-peek'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
@@ -116,7 +118,7 @@ export function Timeline({
           {lines.map((event) => {
             const team =
               event.teamId === undefined ? undefined : event.teamId === home.id ? home : away
-            const { title, detail } = describe(intl, context, event)
+            const { title, detail } = describe(intl, context, event, personLink)
             return (
               <li
                 key={event.id}
@@ -224,6 +226,15 @@ export function Timeline({
         />
       ) : null}
     </div>
+  )
+}
+
+/** A name in a line opens the player beside the match. */
+function personLink(playerId: PlayerId, name: string): ReactNode {
+  return (
+    <PlayerLink playerId={playerId} className="underline-offset-4 hover:underline">
+      {name}
+    </PlayerLink>
   )
 }
 

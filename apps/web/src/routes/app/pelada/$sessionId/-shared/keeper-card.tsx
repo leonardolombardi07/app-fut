@@ -5,6 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { usePlayers } from '@/lib/data'
+import { PlayerLink } from '../../../-shared/player-peek'
 import { useKeeperCalls } from './use-keeper-calls'
 
 /*
@@ -39,7 +40,13 @@ export function KeeperCard({
   const names = intl.formatList(
     booked.flatMap((id) => {
       const player = players.get(id)
-      return player === undefined ? [] : [displayName(player)]
+      return player === undefined
+        ? []
+        : [
+            <PlayerLink key={id} playerId={id} className="underline-offset-4 hover:underline">
+              {displayName(player)}
+            </PlayerLink>,
+          ]
     }),
     { type: 'conjunction' },
   )

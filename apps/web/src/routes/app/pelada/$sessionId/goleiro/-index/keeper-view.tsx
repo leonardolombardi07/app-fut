@@ -11,6 +11,7 @@ import { OfferFacts, OrganizerContact } from '../../../../-shared/hiring/offer-f
 import { MyApplication, OfferAnswer } from '../../../../-shared/hiring/offer-answer'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PlayerLink } from '../../../../-shared/player-peek'
 
 /*
  * Everyone who does not run the day: the goalkeeper sees their own answer and
@@ -64,7 +65,12 @@ export function KeeperView({
                   <div key={id} className="flex flex-col gap-2 py-3">
                     <div className="flex items-center gap-3">
                       <PlayerAvatar player={player} />
-                      <p className="min-w-0 flex-1 truncate font-semibold">{displayName(player)}</p>
+                      <PlayerLink
+                        playerId={player.id}
+                        className="block min-w-0 flex-1 truncate font-semibold underline-offset-4 hover:underline"
+                      >
+                        {displayName(player)}
+                      </PlayerLink>
                     </div>
                     <ContactLinks links={contacts.get(id) ?? []} />
                   </div>

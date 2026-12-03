@@ -25,6 +25,7 @@ import {
   Volleyball,
   type LucideIcon,
 } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { type IntlShape } from 'react-intl'
 import { CardMark } from '@/components/ui/card-mark'
 import { cn } from '@/lib/cn'
@@ -123,7 +124,10 @@ export function lookLabel(intl: IntlShape, look: Look): string {
   }
 }
 
-/** A line in words: what happened, and who else took part. */
+/**
+ * A line in words: what happened, and who else took part. `person` draws each
+ * name, so a screen can make them links to the player; plain names otherwise.
+ */
 export function describe(
   intl: IntlShape,
   context: {
@@ -135,10 +139,12 @@ export function describe(
     credited: ReadonlyMap<string, GoalEvent>
   },
   event: PlayEvent,
-): { title: string; detail: string | undefined } {
+  person?: (id: PlayerId, name: string) => ReactNode,
+): { title: ReactNode; detail: ReactNode } {
   const { squad } = context
-  function name(id: PlayerId): string {
-    return nameOf(squad, id)
+  function name(id: PlayerId): ReactNode {
+    const plain = nameOf(squad, id)
+    return person === undefined ? plain : person(id, plain)
   }
   switch (event.type) {
     case 'goal': {
@@ -202,9 +208,9 @@ export function describe(
 
 function describeChange(
   intl: IntlShape,
-  name: (id: PlayerId) => string,
+  name: (id: PlayerId) => ReactNode,
   change: LineupChange,
-): { title: string; detail: string | undefined } {
+): { title: ReactNode; detail: ReactNode } {
   switch (change.kind) {
     case 'swap':
       return {

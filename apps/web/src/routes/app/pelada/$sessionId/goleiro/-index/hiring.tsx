@@ -48,6 +48,7 @@ import { ContactLinks } from '../../../../-shared/hiring/contact-links'
 import { PriceLine } from '../../../../-shared/hiring/offer-facts'
 import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PlayerLink } from '../../../../-shared/player-peek'
 
 /* What an offer can ask of people outside the group, from lightest to strictest. */
 const policies = {
@@ -327,7 +328,12 @@ function Booked({ session, calls }: { session: Session; calls: readonly KeeperCa
               <div className="flex items-center gap-3">
                 <PlayerAvatar player={player} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">{displayName(player)}</p>
+                  <PlayerLink
+                    playerId={player.id}
+                    className="block truncate font-semibold underline-offset-4 hover:underline"
+                  >
+                    {displayName(player)}
+                  </PlayerLink>
                   <p className="text-sm text-text-muted">
                     <PriceLine call={call} playerId={player.id} />
                   </p>
@@ -519,7 +525,12 @@ function FreeKeepers({ session, call }: { session: Session; call: KeeperCall | u
             <div key={post.id} className="flex flex-wrap items-center gap-3 py-3">
               <PlayerAvatar player={player} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold">{displayName(player)}</p>
+                <PlayerLink
+                  playerId={player.id}
+                  className="block truncate font-semibold underline-offset-4 hover:underline"
+                >
+                  {displayName(player)}
+                </PlayerLink>
                 <p className="text-sm text-text-muted">
                   <PostWhen post={post} />
                 </p>

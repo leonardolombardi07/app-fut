@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { dot, scoreText } from '@/lib/punctuation'
 import { nameOf, type Squad } from '../../../-shared/use-squad'
+import { PlayerLink } from '../../../-shared/player-peek'
 import { type SessionPlay } from './use-session-play'
 
 const shownRows = 5
@@ -250,9 +251,13 @@ export function DaySummaryCard({
           <ol className="divide-y divide-border text-sm" data-testid="day-ranking">
             {shown.map((row) => (
               <li key={row.playerId} className="flex justify-between gap-3 py-1.5">
-                <span className="min-w-0 truncate font-semibold">
+                <PlayerLink
+                  playerId={row.playerId}
+                  tab="estatisticas"
+                  className="min-w-0 truncate font-semibold underline-offset-4 hover:underline"
+                >
                   {nameOf(squad, row.playerId)}
-                </span>
+                </PlayerLink>
                 <span className="shrink-0 text-right tabular-nums">
                   <RowValue row={row} stat={active} />
                 </span>
