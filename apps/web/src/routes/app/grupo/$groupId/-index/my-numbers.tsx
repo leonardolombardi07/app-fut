@@ -1,4 +1,4 @@
-import { pointsRate, sharedPlaces, type GroupId, type PlayerId } from '@repo/domain'
+import { playerHistory, pointsRate, sharedPlaces, type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Flame } from 'lucide-react'
 import { useMemo } from 'react'
@@ -7,19 +7,34 @@ import { Card } from '@/components/ui/card'
 import { now, type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
+import { useOpenSide } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
+import { GamesPanel } from '../../../-shared/stats/games-panel'
+import { type HistoryFilter } from '../../../-shared/stats/match-history'
 import { type Period } from '../../../-shared/stats/period'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { allSources } from '../../../-shared/stats/scope'
 
-function Figure({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-col">
+/** A number, and when it can, the button to the games it counts. */
+function Figure({ label, value, onOpen }: { label: string; value: string; onOpen?: () => void }) {
+  const body = (
+    <>
       <span className="font-display text-4xl leading-none tabular-nums">{value}</span>
       <span className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
         {label}
       </span>
-    </div>
+    </>
+  )
+  if (onOpen === undefined) return <div className="flex min-w-0 flex-col">{body}</div>
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      onClick={onOpen}
+      className="-m-2 flex min-h-11 min-w-0 flex-col rounded-xl p-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+    >
+      {body}
+    </button>
   )
 }
 
@@ -41,7 +56,7 @@ export function MyNumbers({
   const format = useFormat()
   const year = new Date(now()).getFullYear()
   const period: Period = useMemo(() => ({ kind: 'year', year }), [year])
-  const { stats } = useStats(groupId, insights, period, allSources, 'players')
+  const { stats, input } = useStats(groupId, insights, period, allSources, 'players')
   const row = stats.players.get(viewerId)
   const place = useMemo(() => {
     if (!row || row.goals === 0) return undefined
@@ -50,6 +65,30 @@ export function MyNumbers({
     return places[goals.indexOf(row.goals)]
   }, [row, stats.players])
   const rate = row === undefined ? null : pointsRate(row)
+  const openSide = useOpenSide()
+
+  /** Each number opens the games it counts beside the screen: the viewer's own, nobody else's. */
+  function openGames(
+    key: 'games' | 'goals' | 'assists' | 'rate',
+    filter: HistoryFilter,
+    testId: string,
+  ): { onOpen: () => void } | Record<string, never> {
+    if (openSide === undefined || row === undefined || row.games === 0) return {}
+    const label = intl.formatMessage({ id: `home.mine.${key}` })
+    return {
+      onOpen: () => {
+        openSide(`${testId}-${key}`, (close) => (
+          <GamesPanel
+            title={label}
+            kicker={String(year)}
+            days={playerHistory(input, row)}
+            filter={filter}
+            onClose={close}
+          />
+        ))
+      },
+    }
+  }
 
   return (
     <Section
@@ -77,18 +116,22 @@ export function MyNumbers({
             <div className="grid grid-cols-2 gap-3 @md:grid-cols-4">
               <Figure
                 label={intl.formatMessage({ id: 'home.mine.games' })}
+                {...openGames('games', 'all', 'my-numbers')}
                 value={intl.formatNumber(row.games)}
               />
               <Figure
                 label={intl.formatMessage({ id: 'home.mine.goals' })}
+                {...openGames('goals', 'scored', 'my-numbers')}
                 value={intl.formatNumber(row.goals)}
               />
               <Figure
                 label={intl.formatMessage({ id: 'home.mine.assists' })}
+                {...openGames('assists', 'all', 'my-numbers')}
                 value={intl.formatNumber(row.assists)}
               />
               <Figure
                 label={intl.formatMessage({ id: 'home.mine.rate' })}
+                {...openGames('rate', 'all', 'my-numbers')}
                 value={rate === null ? unknownValue : format.percent(rate)}
               />
             </div>

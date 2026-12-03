@@ -550,16 +550,20 @@ function Stats({ groupId }: { groupId: GroupId }) {
                           input={input}
                           row={stats.players.get(viewer.playerId)}
                         >
-                          <Personal
-                            stats={stats}
-                            allTime={allTime}
-                            players={players}
-                            playerId={viewer.playerId}
-                            minGames={minGames}
-                            boards={boards}
-                            origin={originOf('voce')}
-                            range={range}
-                          />
+                          {(recent) => (
+                            <Personal
+                              stats={stats}
+                              allTime={allTime}
+                              players={players}
+                              playerId={viewer.playerId}
+                              minGames={minGames}
+                              boards={boards}
+                              origin={originOf('voce')}
+                              range={range}
+                              recent={recent}
+                              onOpenRanking={setOpened}
+                            />
+                          )}
                         </You>
                       </TabPanel>
                       <TabPanel value="duelo" className="@container flex flex-col gap-4">
@@ -653,6 +657,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
               board={openBoard}
               viewerId={viewer.playerId}
               periodLabel={listsLabel}
+              mine={opened?.kind === 'highlight' && opened.mine === true}
               onClose={() => {
                 setOpened(undefined)
               }}

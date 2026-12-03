@@ -156,6 +156,7 @@ export const board = {
   'profile.title': 'Perfil',
   'profile.guest': 'Perfil ainda sem dono',
   'profile.stats.games': 'Jogos',
+  'profile.stats.gamesOf': '{label}, jogo a jogo',
   'profile.stats.wins': 'Vitórias',
   'profile.stats.goals': 'Gols',
   'profile.stats.assists': 'Assist.',
