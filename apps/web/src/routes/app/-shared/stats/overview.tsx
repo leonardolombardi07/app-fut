@@ -58,7 +58,7 @@ function Tile({
         </span>
         <span className="truncate">{label}</span>
       </p>
-      <p className="font-display text-4xl leading-none tabular-nums @3xl:text-5xl">{value}</p>
+      <p className="font-display text-3xl leading-none tabular-nums @3xl:text-4xl">{value}</p>
       {detail === undefined ? null : <p className="text-sm text-text-muted">{detail}</p>}
       {trend === undefined ? null : <Sparkline values={trend} />}
     </>
@@ -70,14 +70,14 @@ function Tile({
         data-testid={testId}
         aria-haspopup="dialog"
         onClick={onOpen}
-        className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-4 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+        className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-border bg-surface p-3 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
       >
         {body}
       </button>
     )
   }
   return (
-    <Card className="flex min-w-0 flex-col gap-2" data-testid={testId}>
+    <Card className="flex min-w-0 flex-col gap-1.5 p-3" data-testid={testId}>
       {body}
     </Card>
   )
@@ -145,8 +145,12 @@ function Tiles({
       return sum
     })
   }, [days])
+  /* Dense, so more numbers fit in view on every width. */
   return (
-    <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4" data-testid="stats-tiles">
+    <div
+      className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @3xl:grid-cols-4 @6xl:grid-cols-6"
+      data-testid="stats-tiles"
+    >
       {oneDay ? null : (
         <Tile
           testId="stats-days"

@@ -17,7 +17,7 @@ export const stats = {
   'stats.rule.charm':
     'Quanto o aproveitamento dos companheiros sobe quando jogam com ele, em pontos percentuais, contra os jogos deles sem ele; com pelo menos {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} para comparar. Só aparece quem melhora o time',
 
-  'stats.team.title': 'Seleção do período',
+  'stats.team.title': 'Seleção',
   'stats.team.rule':
     'No gol, quem menos sofreu gols por jogo como goleiro. Na linha, a maior nota: pontos por jogo mais gols e assistências por jogo. Todos com pelo menos {count, plural, one {# pelada} other {# peladas}}; no gol, também {count, plural, one {# jogo} other {# jogos}} como goleiro. Nota igual: mais jogos, depois mais gols.',
   'stats.team.missing':
@@ -32,7 +32,7 @@ export const stats = {
   'stats.team.noKeeper': 'Sem goleiro com o mínimo',
   'stats.team.score': 'Nota',
   'stats.team.conceded': 'Gols sofridos por jogo',
-  'stats.team.shareText': 'Seleção do período: {names}. {group}, {period}.',
+  'stats.team.shareText': 'Seleção · {group} · {period}: {names}.',
   'stats.team.numbers': 'A seleção somada',
   'stats.team.numbers.goals': 'Gols',
   'stats.team.numbers.assists': 'Assistências',

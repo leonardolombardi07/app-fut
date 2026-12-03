@@ -24,7 +24,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useFormat } from '@/lib/format'
 import { normalize } from '@/lib/search'
-import { space, unknownValue } from '@/lib/punctuation'
+import { dot, space, unknownValue } from '@/lib/punctuation'
 import { useFormationOptions } from '../lineup-editor/team-shape'
 import { Pitch } from '../pitch'
 import { PlayerAvatar } from '../player-avatar'
@@ -92,6 +92,8 @@ export function BestTeam({
     return bestTeam(stats, positions, shape.formation, minGames)
   }, [stats, players, shape.formation, minGames])
   const title = intl.formatMessage({ id: 'stats.team.title' })
+  /** Where and when it was picked: the group (or pelada) and the period. */
+  const context = [origin.groupName, origin.periodLabel].filter(Boolean).join(dot)
   const rule = intl.formatMessage({ id: 'stats.team.rule' }, { count: minGames })
   const open = team.lineup.slots.slice(1).filter((id) => id === null).length
   const formationLabel = intl.formatMessage({ id: 'team.formation' })
@@ -211,8 +213,14 @@ export function BestTeam({
         {/* A column beside the pitch when wide; on a phone its parts join the card, the title first. */}
         <div className="contents @4xl:flex @4xl:min-w-0 @4xl:flex-1 @4xl:flex-col @4xl:gap-4">
           <div className="order-first flex flex-wrap items-center justify-between gap-x-4 gap-y-2 @4xl:order-none">
-            <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
-              {title}
+            {/* "Seleção" alone says nothing out of context: what it was picked from goes with it. */}
+            <p className="flex min-w-0 flex-col gap-1" data-testid="best-team-title">
+              <span className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+                {title}
+              </span>
+              <span className="truncate text-sm text-on-stage-muted" data-testid="best-team-context">
+                {context}
+              </span>
             </p>
             <div
               className="relative z-10 flex flex-wrap items-center gap-x-2 gap-y-1"
@@ -312,10 +320,9 @@ export function BestTeam({
             </dl>
             <p className="text-sm text-on-stage-muted">{rule}</p>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
+              {/* The period is said under the title already. */}
               {onOpenRanking === undefined ? (
-                <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
-                  {origin.periodLabel}
-                </span>
+                <span />
               ) : (
                 /* Covers the card, so a tap anywhere that is not a player or a control opens it. */
                 <button
