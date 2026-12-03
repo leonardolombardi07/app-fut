@@ -16,6 +16,7 @@ export const pelada = {
   'sessions.matches': '{count, plural, one {# partida} other {# partidas}}',
   'sessions.level': 'Nível médio',
   'sessions.level.short': 'Nível',
+  'sessions.level.teams': 'ver os times do dia',
   'sessions.count': '{count, plural, =0 {Nenhuma pelada} one {# pelada} other {# peladas}}',
   'sessions.search': 'Buscar peladas',
   'sessions.search.placeholder': 'Nome, local, data ou craque',
@@ -33,7 +34,7 @@ export const pelada = {
   'sessions.noResults': 'Nenhuma pelada encontrada',
   'sessions.noResults.description': 'Tente outra busca ou tire algum filtro.',
   'sessions.clear': 'Limpar filtros',
-  'sessions.areas': 'Áreas da pelada de {date}, {time}',
+  'sessions.areas': 'Sobre a pelada de {date}, {time}',
 
   'home.unrecorded.title': 'Como foi a pelada?',
   'home.unrecorded.description': '{date}: dá para lançar só o total de gols.',
@@ -216,8 +217,7 @@ export const pelada = {
   'match.timeline.empty': 'Nenhum lance registrado',
   'match.discard': 'Descartar partida',
   'match.colours': 'Cores',
-  'match.colours.hint':
-    'A cor que cada time usou nesta partida. As cores dos times não mudam.',
+  'match.colours.hint': 'A cor que cada time usou nesta partida. As cores dos times não mudam.',
   'match.colours.shirts': 'Cores do {team}',
   'match.colours.edit': 'Cores do {team} nesta partida',
   'match.colours.none': 'Sem cores nesta partida',

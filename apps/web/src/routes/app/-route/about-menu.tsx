@@ -1,13 +1,15 @@
 import { type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { CalendarClock, MapPin, Users } from 'lucide-react'
+import { CalendarClock, MapPin, Settings, Users } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { useGroup, useMemberships, useVenues } from '@/lib/data'
+import { useGroup, useMemberships, useStanding, useVenues, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
+import { seesSettings } from '../-shared/group-tabs'
 import { useRecent } from '../-shared/recent/recent'
+import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
 /*
  * The Sobre o grupo card, loaded the first time it opens: the essentials
@@ -26,6 +28,8 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
   const venues = useVenues()
   const memberships = useMemberships(groupId)
   const recent = useRecent(groupId)
+  const viewer = useViewer()
+  const { can } = useStanding(groupId, viewer.playerId)
   const members = useMemo(
     () => memberships.filter((membership) => membership.role !== 'guest').length,
     [memberships],
@@ -108,16 +112,51 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
           )}
         </li>
       </ul>
-      <div className="mt-1 border-t border-border pt-1">
-        <Link
-          to="/app/grupo/$groupId/sobre"
-          params={{ groupId }}
-          data-testid="nav-about-open"
-          className="flex min-h-10 items-center justify-center rounded-lg text-sm font-semibold hover:bg-surface-muted"
-        >
-          <FormattedMessage id="nav.card.about.open" />
-        </Link>
-      </div>
+      <CardActions
+        label={intl.formatMessage({ id: 'nav.card.about.actions' })}
+        open={
+          <Link
+            to="/app/grupo/$groupId/sobre"
+            params={{ groupId }}
+            data-testid="nav-about-open"
+            className={openClass}
+          >
+            <FormattedMessage id="nav.card.about.open" />
+          </Link>
+        }
+      >
+        <li>
+          <Link
+            to="/app/grupo/$groupId/sobre"
+            params={{ groupId }}
+            search={{ aba: 'locais' }}
+            data-testid="nav-about-places"
+            className={actionClass}
+          >
+            <MapPin aria-hidden="true" className={actionIconClass} />
+            <span className="truncate">
+              <FormattedMessage id="group.tab.places" />
+            </span>
+          </Link>
+        </li>
+        {/* As on the page: who may change none of it does not see the tab. */}
+        {seesSettings(can) ? (
+          <li>
+            <Link
+              to="/app/grupo/$groupId/sobre"
+              params={{ groupId }}
+              search={{ aba: 'ajustes' }}
+              data-testid="nav-about-settings"
+              className={actionClass}
+            >
+              <Settings aria-hidden="true" className={actionIconClass} />
+              <span className="truncate">
+                <FormattedMessage id="group.tab.settings" />
+              </span>
+            </Link>
+          </li>
+        ) : null}
+      </CardActions>
     </div>
   )
 }

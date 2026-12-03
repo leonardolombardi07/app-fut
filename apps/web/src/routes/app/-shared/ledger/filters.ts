@@ -28,6 +28,12 @@ export const LedgerSearch = z.object({
   ate: LocalDate.optional().catch(undefined),
   pessoa: PlayerId.optional().catch(undefined),
   categoria: ExpenseCategory.optional().catch(undefined),
+  /**
+   * Something to start on arrival, from a link elsewhere (the rail's Caixa
+   * card): `despesa` opens a new expense. Read once, then dropped from the
+   * address, so going back or reloading does not open it again.
+   */
+  acao: z.literal('despesa').optional().catch(undefined),
 })
 export type LedgerSearch = z.infer<typeof LedgerSearch>
 

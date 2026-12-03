@@ -24,7 +24,7 @@ import {
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { ChevronDown, Layers, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -476,6 +476,17 @@ function LedgerScreen() {
   })()
 
   const canRecord = access.manage || access.recordOwn
+
+  /* A link that asked for a new expense (the rail's Caixa card) opens it once, then leaves the address. */
+  const asked = search.acao
+  /* Who may record is known once the group is. */
+  const ready = group !== undefined
+  useEffect(() => {
+    if (asked === undefined || !ready) return
+    void navigate({ search: (previous) => ({ ...previous, acao: undefined }), replace: true })
+    /* `despesa` is the only request there is. Only the request itself starts it, not later renders. */
+    if (canRecord) startExpense({})
+  }, [asked, ready])
   /* Only someone who sees everyone's money narrows the caixa down by person. */
   const filterPeople = seesBalances ? people : []
 

@@ -12,7 +12,7 @@ import { Identity } from './identity'
 import { LedgerSettings } from './ledger-settings'
 import { OverridesLog } from './overrides-log'
 import { RevokeInvite } from './revoke-invite'
-import { type Can } from './tabs'
+import { type Can } from '../../../../-shared/group-tabs'
 
 const requirementLabel: Record<InviteRequirement, MessageKey> = {
   nothing: 'settings.invites.requires.nothing',

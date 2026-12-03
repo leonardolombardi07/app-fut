@@ -1,11 +1,12 @@
 import { balances, ledgerAccess, summarize, type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { CircleCheck, CircleDollarSign } from 'lucide-react'
+import { CircleCheck, CircleDollarSign, Plus, ReceiptText } from 'lucide-react'
 import { useMemo } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useGroup, useLedger, useStanding } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
 /*
  * The Caixa card, loaded the first time it opens. What the viewer owes comes
@@ -13,10 +14,8 @@ import { useFormat } from '@/lib/format'
  * badge): the point is that they pay. Base register: no volt, plain words.
  */
 
-const footClass =
-  'flex min-h-10 items-center justify-center rounded-lg text-sm font-semibold hover:bg-surface-muted'
-
 export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
+  const intl = useIntl()
   const format = useFormat()
   const group = useGroup(groupId)
   const ledger = useLedger(groupId)
@@ -27,7 +26,7 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
     [ledger, viewerId],
   )
   if (!group) return null
-  const { sees } = ledgerAccess(standing, group.ledger)
+  const { sees, manage, recordOwn } = ledgerAccess(standing, group.ledger)
   /* A guest, or a member of a group that shows only one's own, sees no pot. */
   const seesPot = sees !== 'own' && sees !== 'none'
   return (
@@ -67,7 +66,10 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
             <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
           )}
           {owed < 0 ? (
-            <FormattedMessage id="nav.card.ledger.owed" values={{ amount: format.money(Math.abs(owed)) }} />
+            <FormattedMessage
+              id="nav.card.ledger.owed"
+              values={{ amount: format.money(Math.abs(owed)) }}
+            />
           ) : (
             <FormattedMessage id="nav.card.ledger.settled" />
           )}
@@ -96,16 +98,55 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
           </div>
         </dl>
       ) : null}
-      <div className="border-t border-border pt-1">
-        <Link
-          to="/app/grupo/$groupId/caixa"
-          params={{ groupId }}
-          data-testid="nav-ledger-card-open"
-          className={footClass}
-        >
-          <FormattedMessage id="nav.card.ledger.open" />
-        </Link>
-      </div>
+      <CardActions
+        label={intl.formatMessage({ id: 'nav.card.ledger.actions' })}
+        open={
+          <Link
+            to="/app/grupo/$groupId/caixa"
+            params={{ groupId }}
+            data-testid="nav-ledger-card-open"
+            className={openClass}
+          >
+            <FormattedMessage id="nav.card.ledger.open" />
+          </Link>
+        }
+      >
+        {sees === 'none' ? null : (
+          <>
+            {/* The same people the caixa lets record one: anyone else would land on nothing. */}
+            {manage || recordOwn ? (
+              <li>
+                <Link
+                  to="/app/grupo/$groupId/caixa"
+                  params={{ groupId }}
+                  search={{ acao: 'despesa' }}
+                  data-testid="nav-ledger-card-expense"
+                  className={actionClass}
+                >
+                  <Plus aria-hidden="true" className={actionIconClass} />
+                  <span className="truncate">
+                    <FormattedMessage id="nav.card.ledger.addExpense" />
+                  </span>
+                </Link>
+              </li>
+            ) : null}
+            <li>
+              <Link
+                to="/app/grupo/$groupId/caixa"
+                params={{ groupId }}
+                search={{ ver: 'tudo' }}
+                data-testid="nav-ledger-card-statement"
+                className={actionClass}
+              >
+                <ReceiptText aria-hidden="true" className={actionIconClass} />
+                <span className="truncate">
+                  <FormattedMessage id="nav.card.ledger.statement" />
+                </span>
+              </Link>
+            </li>
+          </>
+        )}
+      </CardActions>
     </div>
   )
 }

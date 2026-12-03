@@ -8,7 +8,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { setGroupDefaults, setGroupFees, useMemberships } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Section } from '../../../../-shared/screen'
-import { type Can } from './tabs'
+import { type Can } from '../../../../-shared/group-tabs'
 
 type Fee = 'monthlyFee' | 'dropInFee'
 

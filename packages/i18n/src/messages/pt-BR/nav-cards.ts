@@ -12,6 +12,15 @@ export const navCards = {
   'nav.card.overview.todo': 'Para resolver',
   'nav.card.overview.mine': 'Seus números',
   'nav.card.overview.explore': 'Tudo do grupo',
+  'nav.card.overview.ranking': 'Ranking geral',
+  'nav.card.overview.compare': 'Mano a mano',
+
+  'nav.card.sessions.actions': 'Atalhos das peladas',
+  'nav.card.sessions.mine': 'Com você',
+  'nav.card.sessions.past': 'Histórico',
+  'nav.card.competitions.actions': 'Atalhos dos campeonatos',
+  'nav.card.competitions.mine': 'Com você',
+  'nav.card.competitions.finished': 'Encerrados',
 
   'nav.card.ledger.owe': 'Você deve {amount}',
   'nav.card.ledger.oweHint': 'Acerte para o caixa fechar as contas.',
@@ -21,9 +30,13 @@ export const navCards = {
   'nav.card.ledger.cash': 'Em caixa',
   'nav.card.ledger.outstanding': 'A receber',
   'nav.card.ledger.open': 'Abrir o caixa',
+  'nav.card.ledger.actions': 'Atalhos do caixa',
+  'nav.card.ledger.addExpense': 'Lançar despesa',
+  'nav.card.ledger.statement': 'Extrato',
 
   'nav.card.about.members': '{count, plural, one {# membro} other {# membros}}',
   'nav.card.about.next': 'Próxima pelada',
   'nav.card.about.noNext': 'Nenhuma pelada marcada',
   'nav.card.about.open': 'Ver tudo sobre o grupo',
+  'nav.card.about.actions': 'Atalhos do grupo',
 } as const

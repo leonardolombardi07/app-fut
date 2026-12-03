@@ -9,7 +9,7 @@ import { DeleteGroup } from './-index/delete-group'
 import { OverviewTab } from './-index/overview-tab'
 import { PlacesTab } from './-index/places-tab'
 import { SettingsTab } from './-index/settings-tab'
-import { GroupTab, seesSettings } from './-index/tabs'
+import { GroupTab, seesSettings } from '../../../-shared/group-tabs'
 import { pageHead } from '@/lib/head'
 
 const Search = z.object({ aba: GroupTab.optional().catch(undefined) })
