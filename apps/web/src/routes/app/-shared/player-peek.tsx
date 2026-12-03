@@ -51,10 +51,28 @@ export type SideRender = (close: () => void) => ReactNode
 export type OpenSide = (key: string, render: SideRender) => void
 
 const SideContext = createContext<OpenSide | undefined>(undefined)
+const CloseSideContext = createContext<(() => void) | undefined>(undefined)
 
 /** How to open a view beside the screen; `undefined` outside the signed-in shell. */
 export function useOpenSide(): OpenSide | undefined {
   return useContext(SideContext)
+}
+
+/**
+ * Closes what the shell shows beside the screen, a view or a player: for a
+ * screen that opens something in a column of its own, so the two never stack.
+ */
+export function useCloseSide(): (() => void) | undefined {
+  return useContext(CloseSideContext)
+}
+
+/**
+ * A screen's own way to open a view, over the shell's: a screen with a column
+ * of its own (the statistics) shows views there, in place of its ranking or
+ * player, so the two never stand side by side.
+ */
+export function SideProvider({ open, children }: { open: OpenSide; children: ReactNode }) {
+  return <SideContext value={open}>{children}</SideContext>
 }
 
 /** A screen's own way to open a player, over the shell's. */
@@ -180,6 +198,11 @@ export function PeekHost({
     setSide(undefined)
   }
 
+  function closeAll(): void {
+    setShown(undefined)
+    setSide(undefined)
+  }
+
   const player =
     groupId === undefined || shown === undefined ? null : (
       <OpenPeek
@@ -194,13 +217,15 @@ export function PeekHost({
     )
   return (
     <SideContext value={openSide}>
-      <PeekContext value={groupId === undefined ? undefined : peek}>
-        {children}
-        {player ??
-          (side === undefined ? null : (
-            <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
-          ))}
-      </PeekContext>
+      <CloseSideContext value={closeAll}>
+        <PeekContext value={groupId === undefined ? undefined : peek}>
+          {children}
+          {player ??
+            (side === undefined ? null : (
+              <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
+            ))}
+        </PeekContext>
+      </CloseSideContext>
     </SideContext>
   )
 }

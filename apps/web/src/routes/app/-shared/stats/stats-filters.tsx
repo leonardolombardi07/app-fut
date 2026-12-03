@@ -197,9 +197,7 @@ export function StatsFilters({
           }}
         >
           <CalendarRange aria-hidden="true" className="size-4" />
-          {customRange
-            ? period.label
-            : intl.formatMessage({ id: 'stats.period.custom' })}
+          {customRange ? period.label : intl.formatMessage({ id: 'stats.period.custom' })}
         </button>
       </div>
     )

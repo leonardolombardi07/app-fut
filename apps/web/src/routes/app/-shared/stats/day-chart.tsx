@@ -4,6 +4,7 @@ import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { type OpenDay } from './day-panel'
 import { occasionLink } from './occasion'
 
 /** One bar: a day, its value (`null` where nobody counted), and how it reads. */
@@ -23,7 +24,14 @@ export type DayBar = {
  * a tall target; the value is in its name and in a tooltip. Sizes follow the
  * nearest `@container`.
  */
-export function DayChart({ bars }: { bars: readonly DayBar[] }) {
+export function DayChart({
+  bars,
+  openDay,
+}: {
+  bars: readonly DayBar[]
+  /** Opens a bar's day beside the screen; else the bar leads to its page. */
+  openDay?: OpenDay
+}) {
   const intl = useIntl()
   const format = useFormat()
   /* Not 1 as a floor: a rate such as goals per match can sit below it. */
@@ -43,6 +51,7 @@ export function DayChart({ bars }: { bars: readonly DayBar[] }) {
               <Tooltip label={bar.label}>
                 <Link
                   {...occasionLink(bar.occasion)}
+                  {...(openDay === undefined ? {} : { onClick: openDay(bar.occasion) })}
                   aria-label={bar.label}
                   className="group flex min-w-0 flex-1 flex-col justify-end gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-action"
                 >

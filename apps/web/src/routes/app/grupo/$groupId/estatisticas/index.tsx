@@ -11,7 +11,7 @@ import {
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { LayoutDashboard, Sparkles, Swords, Table2, Trophy, UserRound } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -31,7 +31,7 @@ import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
-import { PeekProvider } from '../../../-shared/player-peek'
+import { PeekProvider, SideProvider, type SideRender } from '../../../-shared/player-peek'
 import { BestTeam, shapeOf, type TeamShape } from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
 import { useContenders } from '../../../-shared/compare/use-contenders'
@@ -121,7 +121,11 @@ function StatsScreen() {
 }
 
 /** What is open beside the screen: one at a time, so they never stack. */
-type Side = { kind: 'ranking'; ranking: OpenRanking } | { kind: 'player'; open: OpenPlayer }
+type Side =
+  | { kind: 'ranking'; ranking: OpenRanking }
+  | { kind: 'player'; open: OpenPlayer }
+  /* What a number opens: the days behind it, a day. */
+  | { kind: 'view'; key: string; render: SideRender }
 
 /**
  * The screen, and beside it on a wide window the ranking someone opened, or
@@ -173,6 +177,9 @@ function Stats({ groupId }: { groupId: GroupId }) {
   }
   function setOpened(ranking: OpenRanking | undefined): void {
     setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
+  }
+  function openView(key: string, render: SideRender): void {
+    setSide({ kind: 'view', key, render })
   }
 
   const usualSize = group?.playersPerTeam
@@ -483,177 +490,192 @@ function Stats({ groupId }: { groupId: GroupId }) {
   /* A player opened from any tab takes this page's column, in place of a ranking. */
   return (
     <PeekProvider peek={openFromPage}>
-      <div className="lg:flex lg:items-start">
-        <div className="min-w-0 flex-1">
-          <Screen
-            group={group}
-            title={intl.formatMessage({ id: 'stats.title' })}
-            condensed={condensed}
-          >
-            <div className="flex flex-col gap-4">
-              <Tabs
-                label={intl.formatMessage({ id: 'stats.tabs' })}
-                value={tab}
-                onValueChange={(next) => {
-                  go({ aba: next })
-                }}
-                items={items}
-              >
-                <div className="pt-4">{filtersBar(true)}</div>
-                <div ref={headingEnd} aria-hidden="true" />
-                {empty ? (
-                  <div className="pt-4">
-                    <EmptyState
-                      title={intl.formatMessage({ id: 'stats.period.empty' })}
-                      action={
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            go({ periodo: { kind: 'all' }, sources: allSources })
-                          }}
-                        >
-                          {intl.formatMessage({ id: 'stats.period.seeAll' })}
-                        </Button>
-                      }
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <TabPanel value="geral">
-                      <Overview
-                        stats={stats}
-                        players={players}
-                        range={range}
-                        periodLabel={periodLabel}
-                      />
-                    </TabPanel>
-                    <TabPanel value="voce" className="@container flex flex-col gap-4">
-                      <You
-                        view={ver ?? 'resumo'}
-                        onViewChange={(next) => {
-                          go({ ver: next })
-                        }}
-                        input={input}
-                        row={stats.players.get(viewer.playerId)}
-                      >
-                        <Personal
-                          stats={stats}
-                          allTime={allTime}
-                          players={players}
-                          playerId={viewer.playerId}
-                          minGames={minGames}
-                          boards={boards}
-                          origin={originOf('voce')}
-                          range={range}
-                        />
-                      </You>
-                    </TabPanel>
-                    <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                      <Duel
-                        stats={stats}
-                        players={players}
-                        minGames={minGames}
-                        a={a ?? viewer.playerId}
-                        b={b}
-                        onChange={(duel) => {
-                          go({ duel })
-                        }}
-                        origin={duelOrigin}
-                        skills={standing === 'outsider' ? undefined : contenders}
-                      />
-                    </TabPanel>
-                    {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
-                    <TabPanel value="destaques" className="@container flex flex-col gap-4">
-                      <Highlights
-                        boards={boards}
-                        players={players}
-                        onOpenRanking={setOpened}
-                        origin={originOf('destaques')}
-                      >
-                        {teamShape === undefined ? null : (
-                          <BestTeam
-                            stats={listed}
-                            players={players}
-                            shape={teamShape}
-                            onShapeChange={(team) => {
-                              go({ team })
+      <SideProvider open={openView}>
+        <div className="lg:flex lg:items-start">
+          <div className="min-w-0 flex-1">
+            <Screen
+              group={group}
+              title={intl.formatMessage({ id: 'stats.title' })}
+              condensed={condensed}
+            >
+              <div className="flex flex-col gap-4">
+                <Tabs
+                  label={intl.formatMessage({ id: 'stats.tabs' })}
+                  value={tab}
+                  onValueChange={(next) => {
+                    go({ aba: next })
+                  }}
+                  items={items}
+                >
+                  <div className="pt-4">{filtersBar(true)}</div>
+                  <div ref={headingEnd} aria-hidden="true" />
+                  {empty ? (
+                    <div className="pt-4">
+                      <EmptyState
+                        title={intl.formatMessage({ id: 'stats.period.empty' })}
+                        action={
+                          <Button
+                            variant="secondary"
+                            onClick={() => {
+                              go({ periodo: { kind: 'all' }, sources: allSources })
                             }}
+                          >
+                            {intl.formatMessage({ id: 'stats.period.seeAll' })}
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <TabPanel value="geral">
+                        <Overview
+                          stats={stats}
+                          players={players}
+                          range={range}
+                          periodLabel={periodLabel}
+                          onOpenRanking={(id) => {
+                            setOpened({ kind: 'metric', id })
+                          }}
+                          onOpenTable={() => {
+                            go({ aba: 'tabela' })
+                          }}
+                        />
+                      </TabPanel>
+                      <TabPanel value="voce" className="@container flex flex-col gap-4">
+                        <You
+                          view={ver ?? 'resumo'}
+                          onViewChange={(next) => {
+                            go({ ver: next })
+                          }}
+                          input={input}
+                          row={stats.players.get(viewer.playerId)}
+                        >
+                          <Personal
+                            stats={stats}
+                            allTime={allTime}
+                            players={players}
+                            playerId={viewer.playerId}
                             minGames={minGames}
-                            origin={originOf('destaques')}
+                            boards={boards}
+                            origin={originOf('voce')}
+                            range={range}
                           />
-                        )}
-                      </Highlights>
-                      <Historic stats={stats} players={players} origin={originOf('destaques')} />
-                    </TabPanel>
-                    <TabPanel value="rankings" className="@container flex flex-col gap-4">
-                      <Leaderboards
-                        stats={listed}
-                        players={players}
-                        viewerId={viewer.playerId}
-                        minGames={minGames}
-                        onOpenRanking={setOpened}
-                      />
-                    </TabPanel>
-                    <TabPanel value="tabela" className="flex flex-col gap-4">
-                      <StatsTable
-                        key={ordem ?? 'goals'}
-                        stats={listed.players}
-                        players={players}
-                        memberships={memberships}
-                        minGames={minGames}
-                        initialSort={ordem ?? 'goals'}
-                        onOpenPlayer={(playerId) => {
-                          setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
-                        }}
-                        openId={openPlayer?.playerId}
-                        fullscreen={tableFull}
-                        onFullscreenChange={setTableFull}
-                      />
-                    </TabPanel>
-                  </>
-                )}
-              </Tabs>
-            </div>
-          </Screen>
+                        </You>
+                      </TabPanel>
+                      <TabPanel value="duelo" className="@container flex flex-col gap-4">
+                        <Duel
+                          stats={stats}
+                          players={players}
+                          minGames={minGames}
+                          a={a ?? viewer.playerId}
+                          b={b}
+                          onChange={(duel) => {
+                            go({ duel })
+                          }}
+                          origin={duelOrigin}
+                          skills={standing === 'outsider' ? undefined : contenders}
+                        />
+                      </TabPanel>
+                      {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
+                      <TabPanel value="destaques" className="@container flex flex-col gap-4">
+                        <Highlights
+                          boards={boards}
+                          players={players}
+                          onOpenRanking={setOpened}
+                          origin={originOf('destaques')}
+                        >
+                          {teamShape === undefined ? null : (
+                            <BestTeam
+                              stats={listed}
+                              players={players}
+                              shape={teamShape}
+                              onShapeChange={(team) => {
+                                go({ team })
+                              }}
+                              minGames={minGames}
+                              origin={originOf('destaques')}
+                            />
+                          )}
+                        </Highlights>
+                        <Historic stats={stats} players={players} origin={originOf('destaques')} />
+                      </TabPanel>
+                      <TabPanel value="rankings" className="@container flex flex-col gap-4">
+                        <Leaderboards
+                          stats={listed}
+                          players={players}
+                          viewerId={viewer.playerId}
+                          minGames={minGames}
+                          onOpenRanking={setOpened}
+                        />
+                      </TabPanel>
+                      <TabPanel value="tabela" className="flex flex-col gap-4">
+                        <StatsTable
+                          key={ordem ?? 'goals'}
+                          stats={listed.players}
+                          players={players}
+                          memberships={memberships}
+                          minGames={minGames}
+                          initialSort={ordem ?? 'goals'}
+                          onOpenPlayer={(playerId) => {
+                            setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
+                          }}
+                          openId={openPlayer?.playerId}
+                          fullscreen={tableFull}
+                          onFullscreenChange={setTableFull}
+                        />
+                      </TabPanel>
+                    </>
+                  )}
+                </Tabs>
+              </div>
+            </Screen>
+          </div>
+          {openPlayer === undefined ? null : (
+            <PlayerPanel
+              key={openPlayer.playerId}
+              groupId={groupId}
+              insights={insights}
+              playerId={openPlayer.playerId}
+              view={openPlayer.view}
+              onViewChange={(view) => {
+                setSide({ kind: 'player', open: { playerId: openPlayer.playerId, view } })
+              }}
+              onClose={() => {
+                setSide(undefined)
+              }}
+              initialTab="estatisticas"
+              forceFull={tableFull}
+            />
+          )}
+          {openBoard === undefined ? null : (
+            <RankingPanel
+              key={openBoard.id}
+              board={openBoard}
+              viewerId={viewer.playerId}
+              periodLabel={listsLabel}
+              onClose={() => {
+                setOpened(undefined)
+              }}
+              {...(opened?.kind === 'metric'
+                ? {
+                    onOpenTable: () => {
+                      const id = opened.id
+                      setOpened(undefined)
+                      go({ aba: 'tabela', ordem: id })
+                    },
+                  }
+                : {})}
+            />
+          )}
+          {side?.kind === 'view' ? (
+            <Fragment key={side.key}>
+              {side.render(() => {
+                setSide(undefined)
+              })}
+            </Fragment>
+          ) : null}
         </div>
-        {openPlayer === undefined ? null : (
-          <PlayerPanel
-            key={openPlayer.playerId}
-            groupId={groupId}
-            insights={insights}
-            playerId={openPlayer.playerId}
-            view={openPlayer.view}
-            onViewChange={(view) => {
-              setSide({ kind: 'player', open: { playerId: openPlayer.playerId, view } })
-            }}
-            onClose={() => {
-              setSide(undefined)
-            }}
-            initialTab="estatisticas"
-            forceFull={tableFull}
-          />
-        )}
-        {openBoard === undefined ? null : (
-          <RankingPanel
-            key={openBoard.id}
-            board={openBoard}
-            viewerId={viewer.playerId}
-            periodLabel={listsLabel}
-            onClose={() => {
-              setOpened(undefined)
-            }}
-            {...(opened?.kind === 'metric'
-              ? {
-                  onOpenTable: () => {
-                    const id = opened.id
-                    setOpened(undefined)
-                    go({ aba: 'tabela', ordem: id })
-                  },
-                }
-              : {})}
-          />
-        )}
-      </div>
+      </SideProvider>
     </PeekProvider>
   )
 }

@@ -4,6 +4,7 @@ import {
   type DayDetail,
   type DayStats,
   type GroupStats,
+  type Match,
   type MatchMoment,
   type Player,
   type PlayerId,
@@ -21,7 +22,9 @@ import { localDay } from '@/lib/local-time'
 import { space, unknownValue, versus } from '@/lib/punctuation'
 import { useOpenSide } from '../player-peek'
 import { Section } from '../screen'
+import { DayPanel, useOpenDay, type OpenDay } from './day-panel'
 import { DaysPanel } from './days-panel'
+import { type MetricId } from './metric-ids'
 import { Sparkline } from './sparkline'
 import { DayChart, type DayBar } from './day-chart'
 import { DaysLayout, MeasureChips } from './days-layout'
@@ -57,7 +60,7 @@ function Tile({
         </span>
         <span className="truncate">{label}</span>
       </p>
-      <p className="font-display text-4xl leading-none tabular-nums md:text-5xl">{value}</p>
+      <p className="font-display text-4xl leading-none tabular-nums @3xl:text-5xl">{value}</p>
       {detail === undefined ? null : <p className="text-sm text-text-muted">{detail}</p>}
       {trend === undefined ? null : <Sparkline values={trend} />}
     </>
@@ -82,20 +85,59 @@ function Tile({
   )
 }
 
+/** What a number of the overview opens: the days behind it, a ranking, or the players. */
+export type OverviewOpeners = {
+  /** The ranking of a statistic, in the screen's own column. */
+  onOpenRanking?: (metric: MetricId) => void
+  /** Everyone's numbers, in the table. */
+  onOpenTable?: () => void
+}
+
 /** `oneDay`: a single pelada, where a count of days and trend lines say nothing. */
 function Tiles({
   stats,
   oneDay,
   periodLabel,
+  onOpenRanking,
+  onOpenTable,
 }: {
   stats: GroupStats
   oneDay: boolean
   periodLabel: string | undefined
-}) {
+} & OverviewOpeners) {
   const intl = useIntl()
   const openSide = useOpenSide()
   const format = useFormat()
   const { totals, days } = stats
+
+  /**
+   * A number counted from the days opens them: the list over a period, the
+   * day itself on a single pelada's page, where a list of one says nothing.
+   */
+  function daysOf(title: string): { onOpen: () => void } | Record<string, never> {
+    if (openSide === undefined || days.length === 0) return {}
+    const [only] = days
+    return {
+      onOpen: () => {
+        openSide(`stats-days-${title}`, (close) =>
+          oneDay && only !== undefined && days.length === 1 ? (
+            <DayPanel day={only} onClose={close} />
+          ) : (
+            <DaysPanel days={days} title={title} periodLabel={periodLabel} onClose={close} />
+          ),
+        )
+      },
+    }
+  }
+  function rankingOf(metric: MetricId): { onOpen: () => void } | Record<string, never> {
+    return onOpenRanking === undefined || totals.players === 0
+      ? {}
+      : {
+          onOpen: () => {
+            onOpenRanking(metric)
+          },
+        }
+  }
   const average = averageMatchMinutes(totals)
   /* How many had played by each day: the group's reach growing over the period. */
   const reach = useMemo(() => {
@@ -106,7 +148,7 @@ function Tiles({
     })
   }, [days])
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="stats-tiles">
+    <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4" data-testid="stats-tiles">
       {oneDay ? null : (
         <Tile
           testId="stats-days"
@@ -122,15 +164,7 @@ function Tiles({
             )
           }
           trend={days.map((day) => day.players)}
-          {...(openSide === undefined || days.length === 0
-            ? {}
-            : {
-                onOpen: () => {
-                  openSide('stats-days', (close) => (
-                    <DaysPanel days={days} periodLabel={periodLabel} onClose={close} />
-                  ))
-                },
-              })}
+          {...daysOf(intl.formatMessage({ id: 'stats.tile.days' }))}
         />
       )}
       <Tile
@@ -144,6 +178,7 @@ function Tiles({
           )
         }
         trend={days.map((day) => day.matches)}
+        {...daysOf(intl.formatMessage({ id: 'stats.tile.matches' }))}
       />
       <Tile
         testId="stats-goals"
@@ -159,6 +194,7 @@ function Tiles({
           )
         }
         trend={days.map((day) => day.goals)}
+        {...rankingOf('goals')}
       />
       <Tile
         testId="stats-assists"
@@ -174,6 +210,7 @@ function Tiles({
           )
         }
         trend={days.map((day) => day.assists)}
+        {...rankingOf('assists')}
       />
       <Tile
         testId="stats-minutes"
@@ -187,6 +224,9 @@ function Tiles({
           />
         }
         trend={days.map((day) => (day.timedMatches === 0 ? null : day.minutes))}
+        {...(totals.timedMatches === 0
+          ? {}
+          : daysOf(intl.formatMessage({ id: 'stats.tile.minutes' })))}
       />
       <Tile
         testId="stats-average-match"
@@ -197,6 +237,7 @@ function Tiles({
           average === null ? undefined : <FormattedMessage id="stats.tile.averageMatch.detail" />
         }
         trend={days.map((day) => (day.timedMatches === 0 ? null : day.minutes / day.timedMatches))}
+        {...(average === null ? {} : daysOf(intl.formatMessage({ id: 'stats.tile.averageMatch' })))}
       />
       <Tile
         testId="stats-hat-tricks"
@@ -205,6 +246,7 @@ function Tiles({
         value={intl.formatNumber(totals.hatTricks)}
         detail={<FormattedMessage id="stats.tile.hatTricks.detail" />}
         trend={days.map((day) => day.hatTricks)}
+        {...(totals.hatTricks === 0 ? {} : rankingOf('hatTricks'))}
       />
       <Tile
         testId="stats-players"
@@ -212,6 +254,7 @@ function Tiles({
         label={intl.formatMessage({ id: 'stats.tile.players' })}
         value={intl.formatNumber(totals.players)}
         trend={reach}
+        {...(onOpenTable === undefined || totals.players === 0 ? {} : { onOpen: onOpenTable })}
       />
     </div>
   )
@@ -292,6 +335,7 @@ function useDays(days: readonly DatedDay[], measure: DayMeasure) {
 
 function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayRange }) {
   const intl = useIntl()
+  const openDay = useOpenDay(all)
   /* Championship games with no time at all have no place on a calendar. */
   const days = useMemo(() => all.filter(isDated), [all])
   const [measure, setMeasure] = useState<DayMeasure>('players')
@@ -312,8 +356,15 @@ function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayR
           onChange={setMeasure}
         />
         <DaysLayout
-          calendar={<Heatmap cells={cells} from={range.from} to={range.to} />}
-          chart={<DayChart bars={bars} />}
+          calendar={
+            <Heatmap
+              cells={cells}
+              from={range.from}
+              to={range.to}
+              {...(openDay === undefined ? {} : { openDay })}
+            />
+          }
+          chart={<DayChart bars={bars} {...(openDay === undefined ? {} : { openDay })} />}
         />
       </Card>
     </Section>
@@ -343,14 +394,27 @@ function Score({ moment }: { moment: MatchMoment }) {
   )
 }
 
+const recordClass =
+  'flex h-full min-h-11 w-full flex-col gap-2 rounded-2xl border border-border bg-surface p-4 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
+
+/**
+ * A record, and what it points at: its day (and match) beside the screen,
+ * still a link to the pelada; or, for a run, the ranking of runs.
+ */
 function Record({
   title,
   occasion,
+  match,
+  openDay,
+  onOpen,
   children,
   testId,
 }: {
   title: string
   occasion: Occasion | undefined
+  match?: Match
+  openDay: OpenDay | undefined
+  onOpen?: (() => void) | undefined
   children: ReactNode
   testId: string
 }) {
@@ -362,15 +426,20 @@ function Record({
   )
   return (
     <li data-testid={testId}>
-      {occasion === undefined ? (
-        <Card className="flex h-full flex-col gap-2">{body}</Card>
-      ) : (
+      {occasion !== undefined ? (
         <Link
           {...occasionLink(occasion)}
-          className="flex h-full min-h-11 flex-col gap-2 rounded-2xl border border-border bg-surface p-4 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+          {...(openDay === undefined ? {} : { onClick: openDay(occasion, match) })}
+          className={recordClass}
         >
           {body}
         </Link>
+      ) : onOpen !== undefined ? (
+        <button type="button" aria-haspopup="dialog" onClick={onOpen} className={recordClass}>
+          {body}
+        </button>
+      ) : (
+        <Card className="flex h-full flex-col gap-2">{body}</Card>
       )}
     </li>
   )
@@ -379,12 +448,15 @@ function Record({
 function Records({
   stats,
   players,
+  onOpenRanking,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
+  onOpenRanking: ((metric: MetricId) => void) | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const openDay = useOpenDay(stats.days)
   const { records } = stats
   const longest = useMemo(() => {
     let best: { playerId: PlayerId; run: number } | undefined
@@ -411,6 +483,8 @@ function Records({
         testId="record-biggest-win"
         title={intl.formatMessage({ id: 'stats.record.biggestWin' })}
         occasion={records.biggestWin.occasion}
+        match={records.biggestWin.match}
+        openDay={openDay}
       >
         <Score moment={records.biggestWin} />
         <span className="text-sm text-text-muted">{when(records.biggestWin.occasion)}</span>
@@ -424,6 +498,8 @@ function Records({
         testId="record-most-goals-match"
         title={intl.formatMessage({ id: 'stats.record.mostGoalsMatch' })}
         occasion={records.mostGoalsMatch.occasion}
+        match={records.mostGoalsMatch.match}
+        openDay={openDay}
       >
         <Score moment={records.mostGoalsMatch} />
         <span className="text-sm text-text-muted">{when(records.mostGoalsMatch.occasion)}</span>
@@ -437,6 +513,7 @@ function Records({
         testId="record-most-goals-day"
         title={intl.formatMessage({ id: 'stats.record.mostGoalsDay' })}
         occasion={records.mostGoalsDay.occasion}
+        openDay={openDay}
       >
         <span className="font-display text-3xl leading-none tabular-nums">
           <FormattedMessage
@@ -456,6 +533,7 @@ function Records({
         testId="record-best-day"
         title={intl.formatMessage({ id: 'stats.record.bestDay' })}
         occasion={records.bestDay.occasion}
+        openDay={openDay}
       >
         <span className="font-display text-3xl leading-none tabular-nums">
           <FormattedMessage id="stats.record.goals" values={{ count: records.bestDay.goals }} />
@@ -477,6 +555,14 @@ function Records({
         testId="record-run"
         title={intl.formatMessage({ id: 'stats.record.run' })}
         occasion={undefined}
+        openDay={undefined}
+        onOpen={
+          onOpenRanking === undefined
+            ? undefined
+            : () => {
+                onOpenRanking('bestRun')
+              }
+        }
       >
         <span className="font-display text-3xl leading-none tabular-nums">
           <FormattedMessage id="stats.record.wins" values={{ count: longest.run }} />
@@ -493,7 +579,7 @@ function Records({
   if (items.length === 0) return null
   return (
     <Section title={intl.formatMessage({ id: 'stats.records.title' })}>
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+      <ul className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-5">
         {items}
       </ul>
     </Section>
@@ -517,7 +603,7 @@ function Logging({ days }: { days: readonly DayStats[] }) {
         <p className="text-sm text-text-muted">
           <FormattedMessage id="stats.logging.hint" />
         </p>
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2 xl:grid-cols-5">
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-3 @2xl:grid-cols-2 @6xl:grid-cols-5">
           {detailOrder.map((detail) => {
             const count = counts.get(detail) ?? 0
             return (
@@ -560,6 +646,8 @@ export function Overview({
   players,
   range,
   periodLabel,
+  onOpenRanking,
+  onOpenTable,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -567,12 +655,18 @@ export function Overview({
   range: DayRange | undefined
   /** What the numbers cover, said again on what a card opens. */
   periodLabel?: string
-}) {
+} & OverviewOpeners) {
   return (
-    <div className="flex flex-col gap-6">
-      <Tiles stats={stats} oneDay={range === undefined} periodLabel={periodLabel} />
+    <div className="@container flex flex-col gap-6">
+      <Tiles
+        stats={stats}
+        oneDay={range === undefined}
+        periodLabel={periodLabel}
+        {...(onOpenRanking === undefined ? {} : { onOpenRanking })}
+        {...(onOpenTable === undefined ? {} : { onOpenTable })}
+      />
       {range === undefined ? null : <DayByDay days={stats.days} range={range} />}
-      <Records stats={stats} players={players} />
+      <Records stats={stats} players={players} onOpenRanking={onOpenRanking} />
       {range === undefined ? null : <Logging days={stats.days} />}
     </div>
   )

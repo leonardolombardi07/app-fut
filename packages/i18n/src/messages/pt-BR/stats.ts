@@ -286,6 +286,13 @@ export const stats = {
   'stats.days.panel.players': '{count, plural, one {# pessoa} other {# pessoas}}',
   'stats.days.panel.matches': '{count, plural, one {# jogo} other {# jogos}}',
   'stats.days.panel.undated': 'Sem data',
+  'stats.dayPanel.title': 'O dia',
+  'stats.dayPanel.back': 'Voltar à lista',
+  'stats.dayPanel.matches': 'Partidas',
+  'stats.dayPanel.noMatches': 'Nenhuma partida anotada neste dia.',
+  'stats.dayPanel.competitionMatches': 'Os jogos deste dia estão na página do campeonato.',
+  'stats.dayPanel.openSession': 'Abrir a pelada',
+  'stats.dayPanel.openCompetition': 'Ver jogos do campeonato',
   'stats.tile.matches': 'Jogos',
   'stats.tile.matches.detail':
     '{draws, plural, =0 {Nenhum empate} one {# empate} other {# empates}}',
