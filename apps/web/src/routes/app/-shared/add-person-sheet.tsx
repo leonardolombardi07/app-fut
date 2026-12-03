@@ -290,6 +290,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
               <TextField
                 ref={firstField}
                 label={intl.formatMessage({ id: 'person.firstName' })}
+                required
                 value={firstName}
                 maxLength={40}
                 autoComplete="off"

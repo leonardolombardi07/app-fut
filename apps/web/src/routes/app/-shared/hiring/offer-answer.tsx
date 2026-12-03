@@ -90,6 +90,7 @@ export function OfferAnswer({
       </div>
       {countering ? (
         <form
+          noValidate
           className="flex flex-col gap-2 sm:flex-row sm:items-end"
           onSubmit={(event) => {
             event.preventDefault()
@@ -105,6 +106,7 @@ export function OfferAnswer({
           <div className="min-w-0 flex-1">
             <TextField
               label={intl.formatMessage({ id: 'hire.answer.price' })}
+              required
               hint={intl.formatMessage({ id: 'hire.answer.priceHint' })}
               inputMode="decimal"
               value={typed}

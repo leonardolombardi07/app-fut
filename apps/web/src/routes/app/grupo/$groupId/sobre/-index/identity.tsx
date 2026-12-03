@@ -24,6 +24,7 @@ export function Identity({ group, editable }: { group: Group; editable: boolean 
       <TextField
         key={group.name}
         label={intl.formatMessage({ id: 'settings.identity.name' })}
+        required
         defaultValue={group.name}
         maxLength={40}
         disabled={!editable}

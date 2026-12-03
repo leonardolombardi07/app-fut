@@ -4,7 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
-import { TextArea, TextField } from '@/components/ui/field'
+import { RequiredMark, TextArea, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { postAvailability, withdrawAvailability } from '@/lib/data'
@@ -152,6 +152,7 @@ function PostSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-5 pb-4"
         onSubmit={(event) => {
@@ -188,6 +189,7 @@ function PostSheet({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold">
             <FormattedMessage id="discover.mine.days" />
+            <RequiredMark />
           </legend>
           <div className="flex flex-wrap gap-2">
             {weekOrder.map((weekday) => (
@@ -207,6 +209,7 @@ function PostSheet({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold">
             <FormattedMessage id="discover.mine.periods" />
+            <RequiredMark />
           </legend>
           <div className="flex flex-wrap gap-2">
             {DayPeriod.options.map((period) => (
@@ -224,6 +227,7 @@ function PostSheet({
         </fieldset>
         <TextField
           label={intl.formatMessage({ id: 'discover.mine.area' })}
+          required
           placeholder={intl.formatMessage({ id: 'discover.mine.area.placeholder' })}
           value={area}
           maxLength={60}

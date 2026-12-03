@@ -54,6 +54,7 @@ function NewGroupScreen() {
         <FormattedMessage id="newGroup.hint" />
       </p>
       <form
+        noValidate
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
@@ -78,6 +79,7 @@ function NewGroupScreen() {
       >
         <TextField
           label={intl.formatMessage({ id: 'newGroup.name' })}
+          required
           placeholder={intl.formatMessage({ id: 'newGroup.namePlaceholder' })}
           value={name}
           maxLength={40}
@@ -136,6 +138,7 @@ function NewGroupScreen() {
         />
         <Combobox
           label={intl.formatMessage({ id: 'newGroup.venue' })}
+          required
           value={selectedVenue}
           options={venues.map((row) => ({ value: row.id, label: row.name }))}
           onValueChange={setVenue}

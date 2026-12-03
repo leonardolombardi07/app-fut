@@ -379,6 +379,7 @@ function ScheduleDrawer({
         <div className="grid grid-cols-2 gap-3">
           <TextField
             label={intl.formatMessage({ id: 'create.session.day' })}
+            required
             type="date"
             value={draft.day}
             onChange={(event) => {
@@ -388,6 +389,7 @@ function ScheduleDrawer({
           />
           <TextField
             label={intl.formatMessage({ id: 'create.session.time' })}
+            required
             type="time"
             value={draft.time}
             onChange={(event) => {

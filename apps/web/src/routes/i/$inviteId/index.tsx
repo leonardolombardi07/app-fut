@@ -331,6 +331,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
           ) : (
             <TextField
               label={intl.formatMessage({ id: 'invite.phone.code' })}
+              required
               hint={intl.formatMessage({ id: 'invite.phone.codeHint' })}
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -353,6 +354,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
       ) : (
         <form
           className="flex flex-col gap-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
             join('in')
@@ -360,6 +362,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
         >
           <TextField
             label={intl.formatMessage({ id: 'invite.name.label' })}
+            required
             placeholder={intl.formatMessage({ id: 'invite.name.placeholder' })}
             value={name}
             onChange={(event) => {

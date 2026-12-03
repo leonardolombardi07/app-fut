@@ -220,6 +220,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <TextField
                 label={intl.formatMessage({ id: 'competitions.create.name' })}
+                required
                 value={name}
                 maxLength={60}
                 data-testid="championship-name"

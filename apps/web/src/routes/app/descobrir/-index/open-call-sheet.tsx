@@ -182,6 +182,7 @@ export function OpenCallSheet({
           ) : (
             <Combobox
               label={intl.formatMessage({ id: 'discover.open.session' })}
+              required
               value={sessionId}
               options={sessions.map((session) => ({
                 value: session.id,
@@ -193,6 +194,7 @@ export function OpenCallSheet({
         ) : (
           <Combobox
             label={intl.formatMessage({ id: 'discover.open.competition' })}
+            required
             value={competitionId}
             options={competitions.map((row) => ({ value: row.id, label: row.name }))}
             onValueChange={(next) => {
@@ -205,6 +207,7 @@ export function OpenCallSheet({
         {kind === 'competitionTeam' && competition !== undefined ? (
           <Combobox
             label={intl.formatMessage({ id: 'discover.open.team' })}
+            required
             value={teamId}
             options={competition.teams.map((team) => ({ value: team.id, label: team.name }))}
             onValueChange={setTeamId}

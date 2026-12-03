@@ -143,6 +143,7 @@ export function AutoScheduleSheet({
           <TextField
             type="date"
             label={intl.formatMessage({ id: 'game.day' })}
+            required
             value={date}
             onChange={(event) => {
               setDate(event.target.value)
@@ -151,6 +152,7 @@ export function AutoScheduleSheet({
           <TextField
             type="time"
             label={intl.formatMessage({ id: 'schedule.auto.from' })}
+            required
             value={from}
             onChange={(event) => {
               setFrom(event.target.value)
@@ -159,6 +161,7 @@ export function AutoScheduleSheet({
           <TextField
             type="time"
             label={intl.formatMessage({ id: 'schedule.auto.to' })}
+            required
             value={to}
             onChange={(event) => {
               setTo(event.target.value)

@@ -65,6 +65,7 @@ export function NewVenueSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -93,6 +94,7 @@ export function NewVenueSheet({
       >
         <TextField
           label={intl.formatMessage({ id: 'venue.field.name' })}
+          required
           value={name}
           maxLength={60}
           ref={nameField}
@@ -105,6 +107,7 @@ export function NewVenueSheet({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <TextField
             label={intl.formatMessage({ id: 'venue.field.neighborhood' })}
+            required
             value={neighborhood}
             maxLength={60}
             onChange={(event) => {
@@ -114,6 +117,7 @@ export function NewVenueSheet({
           />
           <TextField
             label={intl.formatMessage({ id: 'venue.field.city' })}
+            required
             value={shownCity}
             maxLength={60}
             onChange={(event) => {

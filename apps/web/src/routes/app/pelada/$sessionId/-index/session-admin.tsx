@@ -142,6 +142,7 @@ export function SessionEditor({ session }: { session: Session }) {
         }
       >
         <form
+          noValidate
           id={formId}
           className="flex flex-col gap-4"
           onSubmit={(event) => {
@@ -170,6 +171,7 @@ export function SessionEditor({ session }: { session: Session }) {
         >
           <TextField
             label={intl.formatMessage({ id: 'schedule.when' })}
+            required
             type="datetime-local"
             value={when}
             onChange={(event) => {

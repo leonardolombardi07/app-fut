@@ -195,6 +195,7 @@ function StaffSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -206,6 +207,7 @@ function StaffSheet({
       >
         <TextField
           label={intl.formatMessage({ id: 'venue.court.name' })}
+          required
           value={draft.name}
           maxLength={60}
           data-testid="staff-name"
@@ -218,6 +220,7 @@ function StaffSheet({
         />
         <Combobox<StaffRole>
           label={intl.formatMessage({ id: 'venue.staff.role' })}
+          required
           value={draft.role}
           options={StaffRole.options.map((role) => ({
             value: role,
