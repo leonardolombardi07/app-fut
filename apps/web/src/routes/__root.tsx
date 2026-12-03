@@ -1,6 +1,13 @@
 import { defaultLocale } from '@repo/i18n'
-import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+  useRouterState,
+} from '@tanstack/react-router'
 import { type ReactNode } from 'react'
+import { NavigationProgress } from '@/components/ui/navigation-progress'
 import { TooltipProvider } from '@/components/ui/tooltip'
 /* Not the barrel: this layout is on every page, and the barrel is the whole data layer. */
 import { FailureNotice } from '@/lib/data/failure-notice'
@@ -29,11 +36,18 @@ function RootComponent() {
       <IntlProvider>
         <TooltipProvider>
           <FailureNotice />
+          <RouteProgress />
           <Outlet />
         </TooltipProvider>
       </IntlProvider>
     </RootDocument>
   )
+}
+
+/** Its own leaf, so a navigation starting or ending re-renders only the bar, never the page. */
+function RouteProgress() {
+  const pending = useRouterState({ select: (state) => state.status === 'pending' })
+  return <NavigationProgress active={pending} />
 }
 
 function RootDocument({ children }: Readonly<{ children: ReactNode }>) {

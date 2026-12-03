@@ -5,12 +5,12 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
-import { SidePanel } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { needlesOf } from '@/lib/search'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
+import { SideView } from '../side-view'
 import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
 
@@ -224,15 +224,10 @@ export function RankingPanel({
   const intl = useIntl()
   const tableLabel = intl.formatMessage({ id: 'stats.ranking.table' })
   return (
-    <SidePanel
-      open
+    <SideView
       onClose={onClose}
       title={intl.formatMessage({ id: board.title })}
       kicker={periodLabel}
-      labels={{
-        close: intl.formatMessage({ id: 'common.close' }),
-        resize: intl.formatMessage({ id: 'stats.ranking.resize' }),
-      }}
       {...(onOpenTable === undefined
         ? {}
         : {
@@ -253,6 +248,6 @@ export function RankingPanel({
           mine={mine}
         />
       </div>
-    </SidePanel>
+    </SideView>
   )
 }

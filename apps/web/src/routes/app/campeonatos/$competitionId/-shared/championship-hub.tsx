@@ -21,6 +21,7 @@ import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { ScrollTop } from '../../../-shared/scroll-top'
 import { DeleteCompetition } from './delete-competition'
 
 export type ChampionshipArea =
@@ -166,14 +167,18 @@ export function ChampionshipHub({
   const preset = presetIds.find((id) => id === competition.preset)
 
   return (
-    <div className={cn(fill && 'md:flex md:h-dvh md:flex-col')}>
+    <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
+      {/*
+       * The hub lays out for the width it gets, not the window's: a side panel
+       * beside it can leave a wide window with a narrow column.
+       */}
       <GroupPaint
         colour={group?.colour}
         className="z-20 shrink-0 border-b border-border bg-surface"
       >
         <header>
-          <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
+          <div className="flex w-full flex-col gap-1 pb-2">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
               <BackLink
                 {...(competition.groupId === undefined
                   ? { to: '/app' as const }
@@ -183,7 +188,7 @@ export function ChampionshipHub({
                     })}
               />
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
-              {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
+              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
               <div className="min-w-0 flex-1">
                 <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
                   <span className="truncate">{competition.name}</span>
@@ -230,8 +235,11 @@ export function ChampionshipHub({
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}
-              /* A phone scrolls the areas sideways in one row instead of stacking them into a tall header. */
-              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+              /*
+               * A phone scrolls the areas sideways in one row instead of stacking them into a tall header.
+               * There are too many to sit beside the title at any width: they always go under it.
+               */
+              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap @2xl/hub:px-8"
             >
               {shown.map((item) => (
                 <Link
@@ -251,12 +259,13 @@ export function ChampionshipHub({
       </GroupPaint>
       <main
         className={cn(
-          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 md:px-8 md:pb-10',
+          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
           fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
         )}
       >
         {children}
       </main>
+      {fill ? null : <ScrollTop />}
     </div>
   )
 }

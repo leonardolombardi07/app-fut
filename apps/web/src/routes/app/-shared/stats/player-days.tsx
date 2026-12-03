@@ -8,13 +8,14 @@ import {
   type PlayerStats,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { unknownValue } from '@/lib/punctuation'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
+import { reveal } from '../reveal'
 import { Section } from '../screen'
 import { DayChart, type DayBar } from './day-chart'
 import { type BackFrom } from './back-to-player'
@@ -162,6 +163,7 @@ export function PlayerDays({
   const format = useFormat()
   /* A measure with bars, so the chart is there from the start; presence is one tap away. */
   const [measure, setMeasure] = useState<Measure>('goals')
+  const days = useRef<HTMLDivElement>(null)
   const row = stats.players.get(playerId)
   const openDay = useOpenDay(stats.days, backFrom)
 
@@ -337,6 +339,7 @@ export function PlayerDays({
                 )}
                 onClick={() => {
                   setMeasure(trend.id)
+                  reveal(days)
                 }}
               >
                 <span className="truncate text-sm font-semibold text-text-muted">
@@ -350,21 +353,24 @@ export function PlayerDays({
             </li>
           ))}
         </ul>
-        <DaysLayout
-          calendar={
-            <Heatmap
-              cells={cells}
-              from={range.from}
-              to={range.to}
-              {...(openDay === undefined ? {} : { openDay })}
-            />
-          }
-          chart={
-            measure === 'presence' || bars.length === 0 ? null : (
-              <DayChart bars={bars} {...(openDay === undefined ? {} : { openDay })} />
-            )
-          }
-        />
+        {/* What the numbers above re-measure: brought into view when one is pressed. */}
+        <div ref={days} className="scroll-mt-4">
+          <DaysLayout
+            calendar={
+              <Heatmap
+                cells={cells}
+                from={range.from}
+                to={range.to}
+                {...(openDay === undefined ? {} : { openDay })}
+              />
+            }
+            chart={
+              measure === 'presence' || bars.length === 0 ? null : (
+                <DayChart bars={bars} {...(openDay === undefined ? {} : { openDay })} />
+              )
+            }
+          />
+        </div>
       </Card>
     </Section>
   )

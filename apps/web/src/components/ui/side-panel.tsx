@@ -119,7 +119,7 @@ function AsSheet({
       labels={{ close: labels.close }}
       {...(footer === undefined ? {} : { footer })}
     >
-      <div data-testid={testId} className="flex flex-col gap-4">
+      <div data-testid={testId} className="@container flex flex-col gap-4">
         {/* A sheet's header has no room for it: the way back leads the body instead. */}
         {back === undefined ? null : (
           <Button
@@ -306,7 +306,8 @@ function Column({
             <X aria-hidden="true" />
           </IconButton>
         </div>
-        <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+        {/* A container, so what is inside lays out for the panel's width, not the window's. */}
+        <div className="scroll-thin @container flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
           {children}
         </div>
         {footer === undefined ? null : (
