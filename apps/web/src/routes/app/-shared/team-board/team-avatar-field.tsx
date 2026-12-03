@@ -16,11 +16,14 @@ import { PhotoField } from '../photo/photo-field'
 export function TeamAvatarField({
   team,
   groupId,
+  bare = false,
   onChange,
 }: {
   team: TeamSheet
   /** Whose files the picture joins. */
   groupId: GroupId
+  /** Leave out the field's name, when what holds it already says it. */
+  bare?: boolean
   /** The team with its new picture, or none. */
   onChange: (avatar: MediaFileId | undefined) => void
 }) {
@@ -35,7 +38,7 @@ export function TeamAvatarField({
   return (
     <PhotoField
       initials={teamAbbreviation(team.name)}
-      label={<FormattedMessage id="team.avatar" />}
+      label={bare ? false : <FormattedMessage id="team.avatar" />}
       fallback={
         <TeamBadge
           colours={team.colours}
