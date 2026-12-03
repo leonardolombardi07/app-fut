@@ -368,10 +368,12 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
   return change === null ? (
     input
   ) : (
-    <span className="flex items-center justify-center gap-1">
-      {input}
-      {change}
-    </span>
+    <OverallTooltip attributes={row.original.attributes} position={player.position}>
+      <span className="flex items-center justify-center gap-1">
+        {input}
+        {change}
+      </span>
+    </OverallTooltip>
   )
 }
 

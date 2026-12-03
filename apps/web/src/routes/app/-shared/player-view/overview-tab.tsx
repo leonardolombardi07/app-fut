@@ -34,6 +34,7 @@ import { Flag } from '../country'
 import { DetailsEditor } from '../details-editor'
 import { ContactCard } from '../hiring/contact-card'
 import { ContactEditor } from '../hiring/contact-editor'
+import { sectionOf } from '../roster-section'
 import { Section } from '../screen'
 import { shownScore } from '../skill/score-chip'
 import { MemberEditor } from './member-editor'
@@ -54,9 +55,11 @@ const peerOptions: readonly { value: PeerChoice; label: string }[] = peerChoices
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <dt className="text-sm text-text-muted">{label}</dt>
-      <dd className="flex min-w-0 items-center gap-2 text-lg font-semibold">{children}</dd>
+    <div className="flex min-w-0 flex-col gap-0.5 @xl:gap-1">
+      <dt className="truncate text-xs text-text-muted @xl:text-sm">{label}</dt>
+      <dd className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold @xl:text-lg">
+        {children}
+      </dd>
     </div>
   )
 }
@@ -87,7 +90,8 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
   return (
     <Card>
       <dl
-        className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @5xl:grid-cols-3"
+        /* Two short facts a line even on a phone: name and position side by side. */
+        className="grid grid-cols-2 gap-x-4 gap-y-3 @xl:gap-y-4 @5xl:grid-cols-3"
         data-testid="profile-facts"
       >
         {player.nickname === undefined ? null : (
@@ -177,7 +181,7 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
         {membership ? (
           <>
             <Fact label={intl.formatMessage({ id: 'profile.fact.role' })}>
-              <FormattedMessage id={`member.role.${membership.role}`} />
+              <FormattedMessage id={`profile.standing.${sectionOf(membership)}`} />
             </Fact>
             <Fact label={intl.formatMessage({ id: 'profile.fact.billing' })}>
               <FormattedMessage id={`billing.${membership.billing}`} />

@@ -14,7 +14,6 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useSplitView } from '@/components/ui/side-panel'
-import { TextField } from '@/components/ui/field'
 import {
   useGroup,
   useGroupInsights,
@@ -25,6 +24,8 @@ import {
 } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
+import { CountBadge } from '../../../-shared/data-table/count-badge'
+import { ExpandingSearch } from '../../../-shared/data-table/expanding-search'
 import { PlayerRow } from '../../../-shared/player-row'
 import {
   rosterSectionTitle,
@@ -206,20 +207,25 @@ function OutsiderRoster({
 
   return (
     <>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="roster.count" values={{ count: rows.length }} />
-      </p>
-      <div className="md:w-80">
-        <TextField
-          label={intl.formatMessage({ id: 'roster.search' })}
-          placeholder={intl.formatMessage({ id: 'roster.searchPlaceholder' })}
-          type="search"
-          value={search}
-          onChange={(event) => {
-            onSearchChange(event.target.value)
-          }}
-          data-testid="roster-search"
+      {/* The compact line every list has: the count as a badge, the search on the right. */}
+      <div className="@container flex items-center gap-2">
+        <CountBadge
+          shown={visible}
+          total={rows.length}
+          sentence={intl.formatMessage(
+            { id: 'attribute.table.count' },
+            { shown: visible, total: rows.length },
+          )}
+          testId="roster-count"
         />
+        <div className="ml-auto flex min-w-0 flex-1 items-center justify-end">
+          <ExpandingSearch
+            query={search}
+            onQueryChange={onSearchChange}
+            testId="roster-search"
+            className="@2xl:max-w-xs"
+          />
+        </div>
       </div>
       {visible === 0 ? (
         <EmptyState title={intl.formatMessage({ id: 'roster.empty' })} />
