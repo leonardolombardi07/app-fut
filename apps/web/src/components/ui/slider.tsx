@@ -1,11 +1,16 @@
 import { useId, useState } from 'react'
 import { cn } from '@/lib/cn'
+import { FieldHelp, RequiredMark } from './field'
 
 /** An unset value is a dash, never a zero. */
 const unsetMark = '-'
 
 type SliderProps = {
   label: string
+  /** An explanation behind a "?" beside the label. */
+  help?: string
+  /** Marks the label as required: the form cannot be sent without this value. */
+  required?: boolean
   /** `null` is unset: shown as a dash and never as zero. */
   value: number | null
   onValueChange: (value: number) => void
@@ -24,6 +29,8 @@ type SliderProps = {
  */
 export function Slider({
   label,
+  help,
+  required = false,
   value,
   onValueChange,
   min = 0,
@@ -43,12 +50,16 @@ export function Slider({
         size === 'sm' ? 'min-h-11' : 'min-h-12',
       )}
     >
-      <label
-        htmlFor={id}
-        className={cn('col-span-2 break-words', size === 'sm' ? 'text-sm' : 'font-semibold')}
-      >
-        {label}
-      </label>
+      <span className="col-span-2 flex min-w-0 items-center gap-1">
+        <label
+          htmlFor={id}
+          className={cn('min-w-0 break-words', size === 'sm' ? 'text-sm' : 'font-semibold')}
+        >
+          {label}
+          {required ? <RequiredMark /> : null}
+        </label>
+        {help === undefined ? null : <FieldHelp label={label} help={help} />}
+      </span>
       <input
         id={id}
         type="range"
