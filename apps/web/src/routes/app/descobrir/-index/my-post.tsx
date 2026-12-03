@@ -175,6 +175,8 @@ function PostSheet({
       >
         <Segmented
           label={intl.formatMessage({ id: 'discover.mine.role' })}
+          showLabel
+          required
           value={role}
           onValueChange={setRole}
           options={[

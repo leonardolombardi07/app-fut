@@ -132,9 +132,7 @@ function DetailsSheet({ venue, onClose }: { venue: Venue; onClose: () => void })
             <TextField
               key={`${field}:${current}`}
               label={intl.formatMessage({ id: detailLabel[field] })}
-              {...(field === 'address'
-                ? { hint: intl.formatMessage({ id: 'venue.field.optional' }) }
-                : {})}
+              required={field !== 'address'}
               defaultValue={current}
               maxLength={field === 'address' ? 120 : 60}
               data-testid={`venue-${field}`}

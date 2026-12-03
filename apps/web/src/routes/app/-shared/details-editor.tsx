@@ -185,12 +185,10 @@ export function DetailsFields({
         />
       </div>
 
-      <div className="flex flex-col gap-2" data-testid={`${testId}-foot`}>
-        <p className="text-sm font-semibold">
-          <FormattedMessage id="details.foot" />
-        </p>
+      <div data-testid={`${testId}-foot`}>
         <Segmented<FootChoice>
           label={intl.formatMessage({ id: 'details.foot' })}
+          showLabel
           value={details.foot ?? 'none'}
           onValueChange={(value) => {
             if (value !== 'none') onChange({ foot: value })

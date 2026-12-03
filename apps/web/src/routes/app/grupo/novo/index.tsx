@@ -99,6 +99,8 @@ function NewGroupScreen() {
         <HeaderColourPicker value={colour} onChange={setColour} />
         <Segmented
           label={intl.formatMessage({ id: 'newGroup.format' })}
+          showLabel
+          required
           value={format}
           onValueChange={setFormat}
           options={formats.map((value) => ({
@@ -109,6 +111,7 @@ function NewGroupScreen() {
         <div className="grid grid-cols-2 gap-3">
           <Combobox
             label={intl.formatMessage({ id: 'newGroup.weekday' })}
+            required
             value={String(weekday)}
             options={weekdays.map((day) => ({
               value: String(day),
@@ -121,6 +124,7 @@ function NewGroupScreen() {
           />
           <TextField
             label={intl.formatMessage({ id: 'newGroup.time' })}
+            required
             type="time"
             value={time}
             onChange={(event) => {

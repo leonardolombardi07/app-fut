@@ -49,6 +49,7 @@ export function TeamFormations<Team extends BoardTeam>({
     <div className="flex flex-col gap-3" data-testid="team-formations">
       <Stepper
         label={intl.formatMessage({ id: 'team.size' })}
+        required
         decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
         increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
         min={2}

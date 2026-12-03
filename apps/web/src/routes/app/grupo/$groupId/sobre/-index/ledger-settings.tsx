@@ -16,35 +16,30 @@ export function LedgerSettings({ group, editable }: { group: Group; editable: bo
 
   return (
     <Card className="flex flex-col gap-4" data-testid="ledger-settings">
-      <div className="flex flex-col gap-1.5">
-        <p className="text-sm font-semibold">
-          {intl.formatMessage({ id: 'ledger.settings.recording' })}
-        </p>
-        <fieldset disabled={!editable}>
-          <Segmented
-            label={intl.formatMessage({ id: 'ledger.settings.recording' })}
-            value={settings.recording}
-            onValueChange={(recording) => {
-              void setLedgerSettings({ groupId: group.id, settings: { ...settings, recording } })
-            }}
-            options={[
-              {
-                value: 'organizers',
-                label: intl.formatMessage({ id: 'ledger.settings.recording.organizers' }),
-              },
-              {
-                value: 'members',
-                label: intl.formatMessage({ id: 'ledger.settings.recording.members' }),
-              },
-            ]}
-          />
-        </fieldset>
-        <p className="text-sm text-text-muted">
-          {intl.formatMessage({ id: 'ledger.settings.recordingHint' })}
-        </p>
-      </div>
+      <Segmented
+        label={intl.formatMessage({ id: 'ledger.settings.recording' })}
+        showLabel
+        required
+        help={intl.formatMessage({ id: 'ledger.settings.recordingHint' })}
+        disabled={!editable}
+        value={settings.recording}
+        onValueChange={(recording) => {
+          void setLedgerSettings({ groupId: group.id, settings: { ...settings, recording } })
+        }}
+        options={[
+          {
+            value: 'organizers',
+            label: intl.formatMessage({ id: 'ledger.settings.recording.organizers' }),
+          },
+          {
+            value: 'members',
+            label: intl.formatMessage({ id: 'ledger.settings.recording.members' }),
+          },
+        ]}
+      />
       <Combobox
         label={intl.formatMessage({ id: 'ledger.settings.visibility' })}
+        required
         value={settings.visibility}
         disabled={!editable}
         options={visibilities.map((visibility) => ({

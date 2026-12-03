@@ -377,6 +377,7 @@ function GameBody({
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Combobox
               label={intl.formatMessage({ id: 'game.home' })}
+              required
               value={match.homeTeamId}
               data-testid="game-home"
               options={teamOptions}
@@ -388,6 +389,7 @@ function GameBody({
             />
             <Combobox
               label={intl.formatMessage({ id: 'game.away' })}
+              required
               value={match.awayTeamId}
               data-testid="game-away"
               options={teamOptions}
@@ -399,6 +401,7 @@ function GameBody({
             />
             <Stepper
               label={intl.formatMessage({ id: 'game.round' })}
+              required
               decreaseLabel={intl.formatMessage({ id: 'game.round.less' })}
               increaseLabel={intl.formatMessage({ id: 'game.round.more' })}
               min={1}

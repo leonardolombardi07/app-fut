@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { Combobox } from '@/components/ui/combobox'
-import { TextField } from '@/components/ui/field'
+import { RequiredMark, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { newRateId, removeCourtRate, setCourtRate } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -221,6 +221,7 @@ function RateSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -232,6 +233,7 @@ function RateSheet({
       >
         <Combobox<CourtId | 'all'>
           label={intl.formatMessage({ id: 'venue.book.court' })}
+          required
           value={draft.court}
           options={[
             { value: 'all', label: intl.formatMessage({ id: 'venue.rate.allCourts' }) },
@@ -244,6 +246,7 @@ function RateSheet({
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-semibold">
             <FormattedMessage id="venue.rate.weekdays" />
+            <RequiredMark />
           </legend>
           <div className="flex flex-wrap gap-1.5">
             {order.map((day) => {
@@ -298,6 +301,7 @@ function RateSheet({
         </div>
         <TextField
           label={intl.formatMessage({ id: 'venue.rate.price' })}
+          required
           inputMode="decimal"
           placeholder="0,00"
           value={draft.price}

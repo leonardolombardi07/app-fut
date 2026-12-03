@@ -121,19 +121,19 @@ function MeScreen() {
             <Card className="divide-y divide-border py-1">
               <Switch
                 label={intl.formatMessage({ id: 'me.notifications.push' })}
-                description={intl.formatMessage({ id: 'me.notifications.push.hint' })}
+                help={intl.formatMessage({ id: 'me.notifications.push.hint' })}
                 checked={push}
                 onCheckedChange={setPush}
               />
               <Switch
                 label={intl.formatMessage({ id: 'me.notifications.whatsapp' })}
-                description={intl.formatMessage({ id: 'me.notifications.whatsapp.hint' })}
+                help={intl.formatMessage({ id: 'me.notifications.whatsapp.hint' })}
                 checked={whatsapp}
                 onCheckedChange={setWhatsapp}
               />
               <Switch
                 label={intl.formatMessage({ id: 'me.notifications.sms' })}
-                description={intl.formatMessage({ id: 'me.notifications.sms.hint' })}
+                help={intl.formatMessage({ id: 'me.notifications.sms.hint' })}
                 checked={sms}
                 onCheckedChange={setSms}
               />

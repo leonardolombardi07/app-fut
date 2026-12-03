@@ -329,6 +329,7 @@ function AdjustForm({
     teamId !== undefined && playerId !== undefined && games !== 0 && reason.trim() !== ''
   return (
     <form
+      noValidate
       id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
@@ -347,6 +348,7 @@ function AdjustForm({
     >
       <Combobox
         label={intl.formatMessage({ id: 'rules.team' })}
+        required
         value={teamId}
         data-testid="adjust-team"
         options={competition.teams.map((row) => ({ value: row.id, label: row.name }))}
@@ -358,6 +360,7 @@ function AdjustForm({
       />
       <Combobox
         label={intl.formatMessage({ id: 'discipline.player' })}
+        required
         value={playerId}
         data-testid="adjust-player"
         options={roster.map((id) => {
@@ -374,6 +377,7 @@ function AdjustForm({
       />
       <Stepper
         label={intl.formatMessage({ id: 'discipline.games' })}
+        required
         decreaseLabel={intl.formatMessage({ id: 'discipline.games.less' })}
         increaseLabel={intl.formatMessage({ id: 'discipline.games.more' })}
         min={-10}
@@ -384,6 +388,7 @@ function AdjustForm({
       />
       <TextArea
         label={intl.formatMessage({ id: 'ruling.reason' })}
+        required
         value={reason}
         maxLength={280}
         data-testid="adjust-reason"

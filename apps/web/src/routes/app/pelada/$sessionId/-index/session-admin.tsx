@@ -182,6 +182,7 @@ export function SessionEditor({ session }: { session: Session }) {
             }}
           />
           <PlaceSelect
+            required
             venues={venues}
             value={place}
             onValueChange={(next, court) => {

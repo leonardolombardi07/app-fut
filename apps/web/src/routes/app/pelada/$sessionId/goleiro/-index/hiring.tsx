@@ -156,11 +156,14 @@ function OpenOffer({ session }: { session: Session }) {
           </p>
           <TextField
             label={intl.formatMessage({ id: 'hire.open.price' })}
-            hint={
-              pays !== undefined && pays > 0
-                ? intl.formatMessage({ id: 'hire.open.priceHint' }, { price: format.money(pays) })
-                : intl.formatMessage({ id: 'hire.open.priceNone' })
-            }
+            {...(pays !== undefined && pays > 0
+              ? {
+                  help: intl.formatMessage(
+                    { id: 'hire.open.priceHint' },
+                    { price: format.money(pays) },
+                  ),
+                }
+              : { hint: intl.formatMessage({ id: 'hire.open.priceNone' }) })}
             inputMode="decimal"
             value={price}
             data-testid="keeper-offer-price"
@@ -171,6 +174,7 @@ function OpenOffer({ session }: { session: Session }) {
           />
           <Stepper
             label={intl.formatMessage({ id: 'hire.open.spots' })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'discover.open.spots.less' })}
             increaseLabel={intl.formatMessage({ id: 'discover.open.spots.more' })}
             value={spots}
@@ -181,6 +185,9 @@ function OpenOffer({ session }: { session: Session }) {
           />
           <Segmented
             label={intl.formatMessage({ id: 'discover.open.policy' })}
+            showLabel
+            required
+            help={intl.formatMessage({ id: 'discover.open.policy.hint' })}
             value={policy}
             onValueChange={setPolicy}
             options={policyKeys.map((key) => ({

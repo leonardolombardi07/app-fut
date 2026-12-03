@@ -60,6 +60,7 @@ export function TeamSettings({
         /* A name changed elsewhere, or by undo, replaces what this field started with. */
         key={team.name}
         label={intl.formatMessage({ id: 'team.name' })}
+        required
         defaultValue={team.name}
         maxLength={24}
         data-testid="team-name"

@@ -25,7 +25,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, RequiredMark, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -357,6 +357,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         />
         <Stepper
           label={intl.formatMessage({ id: 'competitions.create.teams' })}
+          required
           decreaseLabel={intl.formatMessage({ id: 'championship.new.teams.less' })}
           increaseLabel={intl.formatMessage({ id: 'championship.new.teams.more' })}
           min={fewest}
@@ -370,7 +371,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         {draft.copied === undefined ? null : (
           <Switch
             label={intl.formatMessage({ id: 'create.championship.copyTeams' })}
-            description={intl.formatMessage(
+            help={intl.formatMessage(
               { id: 'create.championship.copyTeams.hint' },
               { name: draft.copied.source.name },
             )}
@@ -403,7 +404,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             />
             <Switch
               label={intl.formatMessage({ id: 'championship.new.twoLegs' })}
-              description={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
+              help={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
               checked={draft.twoLegs}
               onCheckedChange={(next) => {
                 change({ twoLegs: next })
@@ -428,11 +429,19 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         />
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">
-            <FormattedMessage id="create.championship.rules" />
-          </h3>
+          <div className="flex items-center gap-1">
+            <h3 className="text-sm font-semibold">
+              <FormattedMessage id="create.championship.rules" />
+            </h3>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'create.championship.rules' })}
+              help={intl.formatMessage({ id: 'championship.new.later' })}
+            />
+          </div>
           <Segmented
             label={intl.formatMessage({ id: 'championship.new.gameFormat' })}
+            showLabel
+            required
             value={draft.format}
             onValueChange={(next) => {
               change({ format: next, playersPerTeam: formatTeamSize[next] })
@@ -444,6 +453,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           />
           <Stepper
             label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
             increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
             min={2}
@@ -455,6 +465,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           />
           <Stepper
             label={intl.formatMessage({ id: 'championship.new.minutes' })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
             increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
             min={5}
@@ -467,6 +478,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           />
           <Stepper
             label={intl.formatMessage({ id: 'championship.new.rest' })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
             increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
             min={0}
@@ -478,9 +490,6 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             }}
           />
         </section>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="championship.new.later" />
-        </p>
       </form>
       <FormatPicker
         open={choosingFormat}
@@ -524,6 +533,7 @@ function FormatField({
     <div className="flex flex-col gap-1.5">
       <span id={labelId} className="text-sm font-semibold">
         <FormattedMessage id="championship.new.format" />
+        <RequiredMark />
       </span>
       <button
         type="button"

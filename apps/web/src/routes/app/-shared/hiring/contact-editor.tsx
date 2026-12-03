@@ -9,7 +9,7 @@ import {
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { setContact, type ContactChange } from '@/lib/data'
 import { Section } from '../screen'
@@ -46,7 +46,17 @@ function changeFor(
 export function ContactEditor({ player }: { player: Player }) {
   const intl = useIntl()
   return (
-    <Section title={intl.formatMessage({ id: 'contact.edit.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'contact.edit.title' })}
+      action={
+        player.ageBand === 'teen' ? null : (
+          <FieldHelp
+            label={intl.formatMessage({ id: 'contact.edit.title' })}
+            help={intl.formatMessage({ id: 'contact.edit.hint' })}
+          />
+        )
+      }
+    >
       <Card className="flex flex-col gap-5" data-testid="contact-editor">
         {player.ageBand === 'teen' ? (
           <p className="text-sm text-text-muted">
@@ -54,9 +64,6 @@ export function ContactEditor({ player }: { player: Player }) {
           </p>
         ) : (
           <>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="contact.edit.hint" />
-            </p>
             {/* Keyed by what is stored, so an undo or another tab's edit resets the field. */}
             {channels.map((channel) => (
               <ChannelRow

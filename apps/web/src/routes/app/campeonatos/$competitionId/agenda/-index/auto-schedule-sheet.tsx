@@ -124,6 +124,7 @@ export function AutoScheduleSheet({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
           <Combobox
             label={intl.formatMessage({ id: 'schedule.auto.which' })}
+            required
             value={round}
             onValueChange={setRound}
             options={[

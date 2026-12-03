@@ -59,6 +59,7 @@ export function TeamShape({
     <div className="flex flex-col gap-3">
       <Stepper
         label={intl.formatMessage({ id: 'team.size' })}
+        required
         decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
         increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
         min={2}

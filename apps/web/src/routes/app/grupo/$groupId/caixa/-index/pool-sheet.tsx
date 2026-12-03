@@ -3,7 +3,7 @@ import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, RequiredMark, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { createPool, editPool } from '@/lib/data'
 import { type NameOf } from '../../../../-shared/ledger/parties'
@@ -54,7 +54,6 @@ export function PoolSheet({
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: pool ? 'ledger.pool.edit' : 'ledger.pool.new' })}
-      description={intl.formatMessage({ id: 'ledger.pool.membersHint' })}
       footer={
         <Button type="submit" form={formId} fullWidth pending={sending} data-testid="pool-submit">
           <FormattedMessage id={pool ? 'ledger.pool.submit.edit' : 'ledger.pool.submit.new'} />
@@ -103,11 +102,17 @@ export function PoolSheet({
             : {})}
         />
         <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1.5 text-sm font-semibold">
+          <legend className="mb-1.5 flex items-center gap-1 text-sm font-semibold">
             <FormattedMessage id="ledger.pool.members" />
-            <span className="ml-2 font-normal text-text-muted">
+            <RequiredMark />
+            <span className="ml-1 font-normal text-text-muted">
               <FormattedMessage id="ledger.pool.membersCount" values={{ count: members.length }} />
             </span>
+            {/* Inside the legend: a fieldset's legend must be its first child. */}
+            <FieldHelp
+              label={intl.formatMessage({ id: 'ledger.pool.members' })}
+              help={intl.formatMessage({ id: 'ledger.pool.membersHint' })}
+            />
           </legend>
           <div className="flex flex-wrap gap-2">
             <Chip

@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -145,6 +145,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             <div className="max-w-sm">
               <Stepper
                 label={intl.formatMessage({ id: 'competitions.create.teams' })}
+                required
                 decreaseLabel={intl.formatMessage({ id: 'championship.new.teams.less' })}
                 increaseLabel={intl.formatMessage({ id: 'championship.new.teams.more' })}
                 min={3}
@@ -215,7 +216,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                 />
                 <Switch
                   label={intl.formatMessage({ id: 'championship.new.twoLegs' })}
-                  description={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
+                  help={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
                   checked={twoLegs}
                   onCheckedChange={setTwoLegs}
                 />
@@ -240,6 +241,8 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               />
               <Segmented
                 label={intl.formatMessage({ id: 'championship.new.gameFormat' })}
+                showLabel
+                required
                 value={format}
                 onValueChange={(next) => {
                   setFormat(next)
@@ -252,6 +255,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               />
               <Stepper
                 label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
+                required
                 decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
                 increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
                 min={2}
@@ -261,6 +265,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               />
               <Stepper
                 label={intl.formatMessage({ id: 'championship.new.minutes' })}
+                required
                 decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
                 increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
                 min={5}
@@ -271,6 +276,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               />
               <Stepper
                 label={intl.formatMessage({ id: 'championship.new.rest' })}
+                required
                 decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
                 increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
                 min={0}
@@ -282,10 +288,15 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             </div>
           </Section>
 
-          <Section title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="championship.new.teamsHint" />
-            </p>
+          <Section
+            title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
+            action={
+              <FieldHelp
+                label={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
+                help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
+              />
+            }
+          >
             <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {teams.map((team, index) => (
                 <li key={index} className="grid grid-cols-3 items-end gap-2">
@@ -307,6 +318,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                   </div>
                   <Combobox
                     label={intl.formatMessage({ id: 'team.colour' })}
+                    required
                     value={team.shirt}
                     options={teamPalette.map((option) => ({
                       value: option.name,

@@ -80,7 +80,7 @@ export function EntryPolicyEditor({ group, editable }: { group: Group; editable:
           <Switch
             key={toggle}
             label={intl.formatMessage({ id: `settings.entry.${toggle}` })}
-            description={intl.formatMessage({ id: `settings.entry.${toggle}.hint` })}
+            help={intl.formatMessage({ id: `settings.entry.${toggle}.hint` })}
             checked={active.has(toggle)}
             disabled={!editable}
             onCheckedChange={(checked) => {

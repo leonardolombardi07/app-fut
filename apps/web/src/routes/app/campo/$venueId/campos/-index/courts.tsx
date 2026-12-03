@@ -191,6 +191,7 @@ function CourtSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -212,6 +213,7 @@ function CourtSheet({
           /* A new court's field follows the typing, so Enter sends what is in the box. */
           key={court ? value.name : 'new'}
           label={intl.formatMessage({ id: 'venue.court.name' })}
+          required
           defaultValue={value.name}
           maxLength={40}
           data-testid="court-name"
@@ -230,6 +232,8 @@ function CourtSheet({
         />
         <Segmented
           label={intl.formatMessage({ id: 'venue.court.format' })}
+          showLabel
+          required
           value={value.format}
           onValueChange={(format) => {
             change({ ...value, format, playersPerTeam: sizeOf[format] })
@@ -241,6 +245,7 @@ function CourtSheet({
         />
         <Stepper
           label={intl.formatMessage({ id: 'rules.size' })}
+          required
           decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
           increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
           min={2}
@@ -266,6 +271,7 @@ function CourtSheet({
         />
         <Segmented<Roof>
           label={intl.formatMessage({ id: 'venue.court.roof' })}
+          showLabel
           value={roof}
           onValueChange={(next) => {
             change(

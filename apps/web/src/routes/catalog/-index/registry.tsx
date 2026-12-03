@@ -364,8 +364,10 @@ function SegmentedDemo({ media = false }: { media?: boolean }) {
 /** A form's controls with a shown label, the required mark and a "?". */
 function FieldControlsDemo({
   control,
+  disabled = false,
 }: {
   control: 'segmented' | 'switch' | 'stepper' | 'slider'
+  disabled?: boolean
 }) {
   const [side, setSide] = useState<'home' | 'away'>('home')
   const [on, setOn] = useState(true)
@@ -380,6 +382,7 @@ function FieldControlsDemo({
             showLabel
             required
             help={help}
+            disabled={disabled}
             value={side}
             onValueChange={setSide}
             options={[
@@ -1328,6 +1331,10 @@ export const catalog: CatalogEntry[] = [
       {
         name: 'shown label, required, help',
         render: () => <FieldControlsDemo control="segmented" />,
+      },
+      {
+        name: 'disabled, help still opens',
+        render: () => <FieldControlsDemo control="segmented" disabled />,
       },
     ],
   },

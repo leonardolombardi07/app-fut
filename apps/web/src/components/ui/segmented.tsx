@@ -11,6 +11,8 @@ type SegmentedProps<Value extends string> = {
   help?: string
   /** Marks the shown label as required: the form cannot be sent without a choice. */
   required?: boolean
+  /** Options cannot be changed; the label's "?" still opens. */
+  disabled?: boolean
   value: Value
   onValueChange: (value: Value) => void
   /** `media` sits before the label and is decorative: the label alone names the option. */
@@ -23,6 +25,7 @@ export function Segmented<Value extends string>({
   showLabel = false,
   help,
   required = false,
+  disabled = false,
   value,
   onValueChange,
   options,
@@ -57,6 +60,7 @@ export function Segmented<Value extends string>({
               'flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold',
               'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action',
               option.value === value ? 'bg-action text-on-action' : 'text-text',
+              disabled && 'cursor-default opacity-60',
             )}
           >
             <input
@@ -64,6 +68,7 @@ export function Segmented<Value extends string>({
               name={name}
               value={option.value}
               checked={option.value === value}
+              disabled={disabled}
               onChange={() => {
                 onValueChange(option.value)
               }}

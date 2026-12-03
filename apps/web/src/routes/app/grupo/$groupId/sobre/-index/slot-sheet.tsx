@@ -3,7 +3,7 @@ import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { TextField } from '@/components/ui/field'
+import { RequiredMark, TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { newSlotId, setGroupSlot, useVenues } from '@/lib/data'
 import { weekdays } from '@/lib/weekday'
@@ -99,6 +99,7 @@ export function SlotSheet({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-2 text-sm font-semibold">
               <FormattedMessage id="group.slot.weekday" />
+              <RequiredMark />
             </legend>
             <div className="flex flex-wrap gap-2">
               {weekdays.map((day) => (
@@ -144,6 +145,7 @@ export function SlotSheet({
           />
           <div className="flex flex-col gap-2">
             <PlaceSelect
+              required
               venues={venues}
               value={placeOf(value)}
               onValueChange={(place) => {

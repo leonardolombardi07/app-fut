@@ -1,6 +1,6 @@
 import { displayName, type Group, type MembershipId } from '@repo/domain'
 import { UserMinus } from 'lucide-react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
@@ -57,6 +57,7 @@ export function Organizers({ group, editable }: { group: Group; editable: boolea
         <>
           <Combobox<MembershipId>
             label={intl.formatMessage({ id: 'group.overview.organizers.add' })}
+            help={intl.formatMessage({ id: 'group.overview.organizers.hint' })}
             placeholder={intl.formatMessage({ id: 'group.overview.organizers.pick' })}
             value={undefined}
             options={others.map(({ membership, player, name }) => ({
@@ -69,9 +70,6 @@ export function Organizers({ group, editable }: { group: Group; editable: boolea
             }}
             data-testid="organizer-add"
           />
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="group.overview.organizers.hint" />
-          </p>
         </>
       ) : null}
     </Section>

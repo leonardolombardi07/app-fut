@@ -231,6 +231,7 @@ export function BookingSheet({
         {forOptions.length > 1 ? (
           <Combobox<For>
             label={intl.formatMessage({ id: 'venue.book.for' })}
+            required
             value={draft.for}
             options={forOptions}
             data-testid="booking-for"
@@ -242,6 +243,7 @@ export function BookingSheet({
         {groupId === undefined ? null : (
           <Combobox
             label={intl.formatMessage({ id: 'venue.book.purpose' })}
+            required
             value={draft.purpose}
             data-testid="booking-purpose"
             onValueChange={choosePurpose}
@@ -290,6 +292,7 @@ export function BookingSheet({
         {venue.courts.length > 1 ? (
           <Combobox<CourtId>
             label={intl.formatMessage({ id: 'venue.book.court' })}
+            required
             value={draft.courtId}
             data-testid="booking-court"
             options={venue.courts.map((court) => ({ value: court.id, label: court.name }))}
@@ -355,6 +358,7 @@ export function BookingSheet({
         {draft.purpose.startsWith('session:') ? null : (
           <Stepper
             label={intl.formatMessage({ id: 'venue.book.weeks' })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'venue.book.weeks.less' })}
             increaseLabel={intl.formatMessage({ id: 'venue.book.weeks.more' })}
             min={1}

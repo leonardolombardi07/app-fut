@@ -335,6 +335,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
             />
             <Combobox
               label={intl.formatMessage({ id: 'create.player.position' })}
+              required
               value={position}
               data-testid="person-position"
               options={Position.options.map((value) => ({
