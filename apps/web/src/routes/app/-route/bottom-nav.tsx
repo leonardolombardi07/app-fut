@@ -37,6 +37,9 @@ const SessionsMenu = lazy(() =>
 const CompetitionsMenu = lazy(() =>
   import('./recent-menu').then((module) => ({ default: module.CompetitionsMenu })),
 )
+const TopPlayersMenu = lazy(() =>
+  import('./top-players-menu').then((module) => ({ default: module.TopPlayersMenu })),
+)
 
 /**
  * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
@@ -201,6 +204,10 @@ export function BottomNav({
         glyph: <SlideTackle aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/elenco', params },
         place: 'both',
+        preview: {
+          path: `${home}/elenco`,
+          content: () => <TopPlayersMenu groupId={shown.id} />,
+        },
       },
       {
         id: 'nav-stats',

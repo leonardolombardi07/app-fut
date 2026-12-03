@@ -45,6 +45,7 @@ import {
   recentSessions,
   type RecentSession,
 } from '../../../-shared/recent/recent'
+import { topRated } from '../../../-shared/top-rated/top-rated'
 import { QuickLinks } from '../../../-shared/recent/recent-row'
 import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { Recent } from './recent'
@@ -196,18 +197,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       (row) => row.playerId === viewerId && row.answer === 'in' && row.present !== false,
     )
 
-  const top = useMemo(
-    () =>
-      [...insights.ratings]
-        .filter(([, rating]) => !rating.provisional)
-        .sort(([, a], [, b]) => b.value - a.value)
-        .slice(0, 3)
-        .flatMap(([playerId, rating]) => {
-          const player = players.get(playerId)
-          return player ? [{ player, rating }] : []
-        }),
-    [insights.ratings, players],
-  )
+  const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
 
   const viewer = players.get(viewerId)
   const manages = can('session.manage')
