@@ -24,6 +24,8 @@ export const common = {
   'combobox.search': 'Buscar em {label}',
   'combobox.search.placeholder': 'Buscar',
   'combobox.empty': 'Nada encontrado',
+  'field.help': 'Sobre {label}',
+  'field.required': '(obrigatório)',
   'rating.value': '{stars, plural, one {# estrela} other {# estrelas}} de 5',
   'rating.short': '{stars}/5',
   'common.seeAll': 'Ver tudo',

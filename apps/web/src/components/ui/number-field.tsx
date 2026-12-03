@@ -13,6 +13,8 @@ import { IconButton } from './icon-button'
 export function NumberField({
   label,
   hint,
+  help,
+  required = false,
   error,
   value,
   onValueChange,
@@ -72,7 +74,9 @@ export function NumberField({
     <Chrome
       id={id}
       label={label}
+      required={required}
       {...(hint === undefined ? {} : { hint })}
+      {...(help === undefined ? {} : { help })}
       {...(error === undefined ? {} : { error })}
     >
       <div
@@ -102,6 +106,7 @@ export function NumberField({
           disabled={disabled}
           value={draft ?? (value === undefined ? '' : String(value))}
           aria-invalid={error !== undefined || undefined}
+          aria-required={required || undefined}
           aria-describedby={described ? `${id}-message` : undefined}
           data-testid={testId}
           className="min-w-0 flex-1 bg-transparent text-center text-base tabular-nums outline-none placeholder:text-text-muted"

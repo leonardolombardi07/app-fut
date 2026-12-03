@@ -949,6 +949,31 @@ export const catalog: CatalogEntry[] = [
         render: () => <TextField label="Seu nome" error="Digite seu nome para confirmar." />,
       },
       {
+        name: 'required',
+        render: () => <TextField label="Nome da pelada" required />,
+      },
+      {
+        name: 'with help',
+        render: () => (
+          <TextField
+            label="Custo do campo"
+            help="Entra no caixa desta pelada. No fim do dia, dá para dividir entre quem foi."
+            placeholder="R$ 0,00"
+          />
+        ),
+      },
+      {
+        name: 'required with help and error',
+        render: () => (
+          <TextField
+            label="Vagas"
+            required
+            help="Quantas pessoas cabem. Sem limite deixa a lista aberta."
+            error="Escolha quantas vagas."
+          />
+        ),
+      },
+      {
         name: 'disabled',
         render: () => <TextField label="Grupo" defaultValue="Pelada de Quinta" disabled />,
       },

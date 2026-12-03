@@ -222,6 +222,8 @@ function Item<Value extends string>({
 export function Combobox<Value extends string>({
   label,
   hint,
+  help,
+  required = false,
   error,
   options,
   value,
@@ -252,7 +254,9 @@ export function Combobox<Value extends string>({
       id={id}
       labelId={labelId}
       label={label}
+      required={required}
       {...(hint === undefined ? {} : { hint })}
+      {...(help === undefined ? {} : { help })}
       {...(error === undefined ? {} : { error })}
     >
       <Picker
@@ -269,6 +273,7 @@ export function Combobox<Value extends string>({
             id={id}
             aria-labelledby={`${labelId} ${valueId}`}
             aria-invalid={error !== undefined || undefined}
+            aria-required={required || undefined}
             aria-describedby={described ? `${id}-message` : undefined}
             data-testid={testId}
             onKeyDown={onKeyDown}
