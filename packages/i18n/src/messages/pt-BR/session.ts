@@ -92,6 +92,8 @@ export const session = {
   'session.manage.boardHint': 'Presença, times, placar e resenha',
   'session.manage.addGuest': 'Adicionar convidado',
   'session.manage.call': 'Pedir reforço na rede',
+  'session.manage.called':
+    'Reforço pedido · {count, plural, =0 {ninguém se candidatou} one {# candidato} other {# candidatos}}',
   'session.addGuest.title': 'Adicionar convidado',
   'session.addGuest.description': 'Entra na lista agora e cria o perfil depois, se quiser.',
   'session.addGuest.name': 'Nome',

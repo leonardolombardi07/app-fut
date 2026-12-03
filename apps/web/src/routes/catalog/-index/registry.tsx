@@ -1,5 +1,5 @@
 import { cardNames, kitColour, kitNames, namedColour } from '@repo/design-tokens'
-import { BarChart3, List, Share2, Undo2 } from 'lucide-react'
+import { BarChart3, ExternalLink, List, Share2, Undo2 } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -595,7 +595,8 @@ function SheetDemo({
   size?: 'base' | 'wide'
   phone?: 'sheet' | 'full'
   /** `slot`: the actions come from inside the body, through `SheetFooter`. */
-  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot'
+  /** `header`: a kicker above the title and a control beside the close button. */
+  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header'
 }) {
   const [open, setOpen] = useState(false)
   function close() {
@@ -645,6 +646,16 @@ function SheetDemo({
           description="Pedro Henrique"
           labels={{ close: 'Fechar' }}
           {...(variant === 'footer' || variant === 'long' ? { footer: action } : {})}
+          {...(variant === 'header'
+            ? {
+                kicker: 'Caixa',
+                actions: (
+                  <IconButton label="Abrir página">
+                    <ExternalLink aria-hidden="true" className="size-4" />
+                  </IconButton>
+                ),
+              }
+            : {})}
         >
           <div className="flex flex-col gap-4">
             <ComboboxDemo options={players} initial="Rafael Gomes" label="De" />
@@ -1240,6 +1251,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'footer from the body', render: () => <SheetDemo variant="slot" /> },
       { name: 'answers only, no body', render: () => <SheetDemo variant="only" /> },
       { name: 'no footer', render: () => <SheetDemo variant="none" /> },
+      { name: 'kicker and header actions', render: () => <SheetDemo variant="header" /> },
       {
         name: 'full screen on a phone (filters)',
         render: () => <SheetDemo phone="full" variant="long" />,

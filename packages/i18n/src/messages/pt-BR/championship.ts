@@ -309,4 +309,6 @@ export const championship = {
   'game.hire.keeper': 'Pedir goleiro',
   'game.hire.outfield': 'Pedir jogador de linha',
   'game.hire.see': 'Ver pedidos em Descobrir',
+  'game.hire.open':
+    '{role, select, goalkeeper {Goleiro} other {Jogador de linha}} para {team} · {count, plural, =0 {ninguém se candidatou} one {# candidato} other {# candidatos}}',
 } as const
