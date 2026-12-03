@@ -82,6 +82,10 @@ export const pelada = {
   'rules.size.hint': 'É o padrão do dia. Cada time pode jogar com mais ou menos.',
   'rules.timed': 'Partida com tempo',
   'rules.minutes': 'Minutos',
+  'rules.defaults':
+    'São o padrão desta pelada: uma partida pode ter outro tempo e um time pode jogar com mais ou menos gente. Dá para mudar até durante o jogo.',
+  'rules.minutes.default': 'Minutos por partida (padrão)',
+  'rules.size.default': 'Jogadores por time (padrão)',
 
   'settings.session.title': 'Pelada',
   'settings.session.hint':

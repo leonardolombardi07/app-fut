@@ -411,11 +411,16 @@ function ScheduleDrawer({
         />
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">
-            <FormattedMessage id="create.session.rules" />
-          </h3>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-sm font-semibold">
+              <FormattedMessage id="create.session.rules" />
+            </h3>
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="rules.defaults" />
+            </p>
+          </div>
           <Stepper
-            label={intl.formatMessage({ id: 'rules.size' })}
+            label={intl.formatMessage({ id: 'rules.size.default' })}
             decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
             increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
             min={2}
@@ -435,7 +440,7 @@ function ScheduleDrawer({
           />
           {draft.matchMinutes === null ? null : (
             <Stepper
-              label={intl.formatMessage({ id: 'rules.minutes' })}
+              label={intl.formatMessage({ id: 'rules.minutes.default' })}
               decreaseLabel={intl.formatMessage({ id: 'create.session.minutes.less' })}
               increaseLabel={intl.formatMessage({ id: 'create.session.minutes.more' })}
               min={1}
