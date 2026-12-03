@@ -15,13 +15,12 @@ import {
   type MatchPlan,
   type TeamId,
 } from '@repo/domain'
-import { CalendarX2, CloudLightning, Ellipsis, Flag, RotateCcw, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { CalendarX2, CloudLightning, Flag, RotateCcw, Trash2 } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { IconButton } from '@/components/ui/icon-button'
 import { TextField } from '@/components/ui/field'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
@@ -74,6 +73,7 @@ export function GameSheet({
       size="wide"
       title={intl.formatMessage({ id: 'game.sheet' })}
       {...(match ? { description: describe(championship, match) } : {})}
+      footer={match ? gameFooter(championship, match) : undefined}
     >
       {match ? <GameBody championship={championship} match={match} courts={courts} /> : null}
     </Sheet>
@@ -203,7 +203,6 @@ function GameBody({
             </Badge>
           ) : null}
         </span>
-        <GameMenu championship={championship} match={match} played={played} />
       </div>
 
       <p className="flex items-center justify-center gap-4 text-center" data-testid="game-score">
@@ -586,50 +585,41 @@ function GameBody({
   )
 }
 
-/** Taking a game out of the championship, or back in. */
-function GameMenu({
-  championship,
-  match,
-  played,
-}: {
-  championship: Championship
-  match: Match
-  played: boolean
-}) {
-  const intl = useIntl()
-  const edits = matchEdits(championship.competition, match, played)
-  if (!edits.has('discard') && !edits.has('restore')) return null
+/**
+ * Taking a game out of the championship, or back in, in words at the foot of
+ * the sheet where it is found. A discarded game stays listed as such and the
+ * change history undoes it, so it does not ask first. Nothing to do, no footer.
+ */
+function gameFooter(championship: Championship, match: Match): ReactNode {
+  const edits = matchEdits(championship.competition, match, championship.played(match))
+  if (!edits.has('discard') && !edits.has('restore')) return undefined
   return (
-    <Menu
-      trigger={
-        <IconButton label={intl.formatMessage({ id: 'game.menu' })} data-testid="game-menu">
-          <Ellipsis aria-hidden="true" />
-        </IconButton>
-      }
-    >
+    <div className="flex sm:justify-end">
       {edits.has('discard') ? (
-        <MenuItem
-          tone="danger"
-          testId="game-discard"
-          icon={<Trash2 className="size-4" />}
-          onSelect={() => {
+        <Button
+          variant="danger"
+          className="w-full sm:w-auto"
+          data-testid="game-discard"
+          onClick={() => {
             void discardMatch({ matchId: match.id })
           }}
         >
+          <Trash2 aria-hidden="true" className="size-4" />
           <FormattedMessage id="game.discard" />
-        </MenuItem>
-      ) : null}
-      {edits.has('restore') ? (
-        <MenuItem
-          testId="game-restore"
-          icon={<RotateCcw className="size-4" />}
-          onSelect={() => {
+        </Button>
+      ) : (
+        <Button
+          variant="secondary"
+          className="w-full sm:w-auto"
+          data-testid="game-restore"
+          onClick={() => {
             void restoreGame({ matchId: match.id })
           }}
         >
+          <RotateCcw aria-hidden="true" className="size-4" />
           <FormattedMessage id="game.restore" />
-        </MenuItem>
-      ) : null}
-    </Menu>
+        </Button>
+      )}
+    </div>
   )
 }

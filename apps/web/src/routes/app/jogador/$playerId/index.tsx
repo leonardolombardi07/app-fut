@@ -1,10 +1,18 @@
-import { PlayerId, attributeKey, displayName, type AttributeRef, type GroupId, type Player } from '@repo/domain'
+import {
+  PlayerId,
+  attributeKey,
+  displayName,
+  type AttributeRef,
+  type GroupId,
+  type Player,
+} from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
 import { useGroup, useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
 import { CompareLink } from '../../-shared/compare-link'
+import { MemberMenu } from '../../-shared/player-view/member-menu'
 import { NotFound } from '../../-shared/not-found'
 import { PlayerView } from '../../-shared/player-view/player-view'
 import { ProfileTab } from '../../-shared/player-view/profile-tab'
@@ -54,7 +62,16 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
           back={{ to: '/app/grupo/$groupId/elenco', params: { groupId } }}
           actions={
             viewerStanding.standing === 'outsider' ? undefined : (
-              <CompareLink groupId={groupId} playerId={player.id} />
+              <>
+                <CompareLink groupId={groupId} playerId={player.id} />
+                <MemberMenu
+                  groupId={groupId}
+                  player={player}
+                  onRemoved={() => {
+                    void navigate({ to: '/app/grupo/$groupId/elenco', params: { groupId } })
+                  }}
+                />
+              </>
             )
           }
         >

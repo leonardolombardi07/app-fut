@@ -11,6 +11,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Palette, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { discardMatch, useGroup, useMediaOfMatch, useSession } from '@/lib/data'
@@ -197,6 +198,23 @@ function MatchDetail({
             </section>
           ) : null}
         </div>
+
+        {/* Also in words at the end, where a page's delete is looked for; the header icon is the shortcut. */}
+        {editable && match.status !== 'discarded' ? (
+          <div className="border-t border-border pt-4">
+            <Button
+              variant="danger"
+              size="sm"
+              data-testid="match-discard-bottom"
+              onClick={() => {
+                setDeleting(true)
+              }}
+            >
+              <Trash2 aria-hidden="true" className="size-4" />
+              <FormattedMessage id="match.discard" />
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       <aside

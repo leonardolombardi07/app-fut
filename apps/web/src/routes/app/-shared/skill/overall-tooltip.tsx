@@ -27,10 +27,8 @@ export function OverallTooltip({
   return (
     <Tooltip
       card={
-        <div className="flex flex-col gap-1.5" data-testid="overall-tooltip">
-          <p className="text-xs font-semibold text-text-muted">
-            <FormattedMessage id="overall.summary" />
-          </p>
+        <div data-testid="overall-tooltip">
+          {/* Its name is what it hovers, so the numbers need no heading. */}
           <dl className="grid grid-cols-3 gap-x-4 gap-y-1">
             {faces.map((face) => (
               <div key={face.key} className="flex items-baseline justify-between gap-2">

@@ -54,8 +54,9 @@ import {
   scoreColumnOf,
   standings as allStandings,
   toggled,
+  useLayout,
   visibilityOf,
-  defaultLayout,
+  withShown,
   type Filters,
   type Layout,
   type Standing,
@@ -97,6 +98,7 @@ export function AttributeTable({
   onOpenPlayer,
   openId,
   onAttributeInfo,
+  tableKey = 'players',
 }: {
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
@@ -117,12 +119,17 @@ export function AttributeTable({
   openId?: Player['id'] | undefined
   /** Shows everything about an attribute beside the table. Left out, its card says it all. */
   onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
+  /**
+   * Names the table, so its columns and rows per page are remembered on this
+   * device. Tables of the same people share the default.
+   */
+  tableKey?: string
 }) {
   const intl = useIntl()
   const [ownSearch, setOwnSearch] = useState('')
   const query = search ?? ownSearch
   const [filters, setFilters] = useState<Filters>(noFilters)
-  const [layout, setLayout] = useState<Layout>(defaultLayout)
+  const [layout, setLayout] = useLayout(tableKey)
   const [sorting, setSorting] = useState<SortingState>(defaultSorting)
   const [sheet, setSheet] = useState<'filters' | 'columns'>()
   const [fullscreen, setFullscreen] = useState(false)
@@ -151,7 +158,10 @@ export function AttributeTable({
 
   async function save(): Promise<void> {
     /* A table is one group's; grouped anyway, so a save never mixes two. */
-    const byGroup = new Map<Membership['groupId'], { membershipId: string; attributes: Attributes }[]>()
+    const byGroup = new Map<
+      Membership['groupId'],
+      { membershipId: string; attributes: Attributes }[]
+    >()
     for (const row of rows) {
       const attributes = row.membership && draft.get(row.membership.id)
       if (!row.membership || !attributes) continue
@@ -193,7 +203,10 @@ export function AttributeTable({
       rows
         .map((row): TableRow => ({
           ...row,
-          attributes: (row.membership && draft.get(row.membership.id)) ?? row.membership?.attributes ?? unrated,
+          attributes:
+            (row.membership && draft.get(row.membership.id)) ??
+            row.membership?.attributes ??
+            unrated,
           saved: row.membership?.attributes ?? unrated,
           pending: row.membership !== undefined && draft.has(row.membership.id),
           diff: diffs?.get(row.player.id),
@@ -251,7 +264,7 @@ export function AttributeTable({
       changeLayout({ ...layout, open: toggled(layout.open, group) })
     },
     hide: (id) => {
-      changeLayout({ ...layout, hidden: new Set([...layout.hidden, id]) })
+      changeLayout(withShown(layout, id, false))
     },
     filter: (id) => {
       if (id !== 'position' && !filters.scores.has(id)) {
@@ -338,7 +351,11 @@ export function AttributeTable({
 
   /* Places and ranks above count the whole list; a page only cuts what is drawn. */
   const region = useRef<HTMLDivElement>(null)
-  const pages = usePages(shown, { resetOn: [query, filters, sorting], scroller: region })
+  const pages = usePages(shown, {
+    resetOn: [query, filters, sorting],
+    scroller: region,
+    table: tableKey,
+  })
   const virtual = useVirtualRows({ count: pages.rows.length, scroller: region, estimate: 45 })
   const columnCount = table.getVisibleLeafColumns().length
 
@@ -373,8 +390,6 @@ export function AttributeTable({
           }}
           fullscreen={fullscreen}
           onFullscreenChange={setFullscreen}
-          shown={shown.length}
-          total={data.length}
         />
         {draft.size > 0 ? (
           <BulkBar
@@ -404,13 +419,13 @@ export function AttributeTable({
           </p>
         ) : null}
       </div>
-      {/* Focusable, so the columns off screen can be reached with the keyboard. */}
+      {/*
+       * Focusable, so the columns off screen can be reached with the keyboard.
+       * It grows no taller than its rows, so the pages sit right under them.
+       */}
       <div
         ref={region}
-        className={cn(
-          'scroll-thin relative min-h-0 flex-1 overflow-auto',
-          !fullscreen && '-mx-4 md:mx-0',
-        )}
+        className={cn('scroll-thin relative min-h-0 overflow-auto', !fullscreen && '-mx-4 md:mx-0')}
         role="region"
         aria-label={caption}
         tabIndex={0}
@@ -492,7 +507,7 @@ export function AttributeTable({
           </tbody>
         </table>
       </div>
-      <Pager pages={pages} testId="attribute" />
+      <Pager pages={pages} unfiltered={data.length} testId="attribute" />
       {shown.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'attribute.table.empty' })}

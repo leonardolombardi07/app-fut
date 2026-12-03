@@ -23,7 +23,7 @@ export const snapshots = {
   'snapshot.history.title': 'Histórico de atributos',
   'snapshot.history.open': 'Ver histórico',
   'snapshot.history.hint':
-    'Cada vez que os atributos são salvos fica uma foto com a data. A diferença é sempre contra a foto anterior.',
+    'Cada vez que os atributos são salvos fica uma versão com a data. A diferença é sempre contra a versão anterior.',
   'snapshot.history.what': 'Atributo no gráfico',
   'snapshot.history.details': 'Detalhes de {group}',
   'snapshot.history.compare': 'Comparar com',
@@ -31,8 +31,9 @@ export const snapshots = {
   'snapshot.history.compare.remove': 'Tirar {name} da comparação',
   'snapshot.history.compare.full': 'Até duas pessoas na comparação',
   'snapshot.history.legend': 'Legenda',
-  'snapshot.history.saves': 'Fotos salvas',
-  'snapshot.history.count': '{count, plural, =0 {Nenhuma foto salva} one {# foto} other {# fotos}}',
+  'snapshot.history.saves': 'Versões',
+  'snapshot.history.count':
+    '{count, plural, =0 {Nenhuma versão salva} one {# versão} other {# versões}}',
   'snapshot.history.empty': 'Os atributos ainda não foram salvos nenhuma vez.',
   'snapshot.history.current': 'Hoje: {value}',
   'snapshot.history.initial': 'Nota inicial',
