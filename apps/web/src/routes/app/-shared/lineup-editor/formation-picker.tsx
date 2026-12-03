@@ -12,6 +12,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { Popover } from '@/components/ui/popover'
 import { Stepper } from '@/components/ui/stepper'
+import { space } from '@/lib/punctuation'
 import { useFormationOptions } from './team-shape'
 
 /**
@@ -51,6 +52,7 @@ export function FormationPicker<Team extends BoardTeam>({
           <span className="inline-flex items-center gap-1 rounded-full bg-position py-0.5 pr-1.5 pl-2.5 text-xs font-bold text-on-position">
             <span className="sr-only">
               <FormattedMessage id="team.formation" />
+              {space}
             </span>
             {current}
             <ChevronDown aria-hidden="true" className="size-3.5" />

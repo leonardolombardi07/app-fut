@@ -239,7 +239,6 @@ export function TeamMenu({
         open={colouring}
         onOpenChange={setColouring}
         title={intl.formatMessage({ id: 'board.team.colour' }, { team: team.name })}
-        description={intl.formatMessage({ id: 'colours.hint' })}
       >
         <div className="pb-4">
           <ColourChoices team={team} teams={teams} onEdit={onEdit} />
