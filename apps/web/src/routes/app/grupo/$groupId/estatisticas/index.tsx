@@ -520,7 +520,12 @@ function Stats({ groupId }: { groupId: GroupId }) {
                 ) : (
                   <>
                     <TabPanel value="geral">
-                      <Overview stats={stats} players={players} range={range} />
+                      <Overview
+                        stats={stats}
+                        players={players}
+                        range={range}
+                        periodLabel={periodLabel}
+                      />
                     </TabPanel>
                     <TabPanel value="voce" className="@container flex flex-col gap-4">
                       <You

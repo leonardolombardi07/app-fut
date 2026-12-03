@@ -19,7 +19,9 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { space, unknownValue, versus } from '@/lib/punctuation'
+import { useOpenSide } from '../player-peek'
 import { Section } from '../screen'
+import { DaysPanel } from './days-panel'
 import { Sparkline } from './sparkline'
 import { DayChart, type DayBar } from './day-chart'
 import { DaysLayout, MeasureChips } from './days-layout'
@@ -36,6 +38,7 @@ function Tile({
   detail,
   trend,
   testId,
+  onOpen,
 }: {
   icon: ReactNode
   label: string
@@ -43,9 +46,11 @@ function Tile({
   detail?: ReactNode
   trend?: readonly (number | null)[]
   testId: string
+  /** Opens what the number counts beside the screen; the whole card is the button. */
+  onOpen?: () => void
 }) {
-  return (
-    <Card className="flex min-w-0 flex-col gap-2" data-testid={testId}>
+  const body = (
+    <>
       <p className="flex items-center gap-2 text-sm font-semibold text-text-muted">
         <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
           {icon}
@@ -55,13 +60,40 @@ function Tile({
       <p className="font-display text-4xl leading-none tabular-nums md:text-5xl">{value}</p>
       {detail === undefined ? null : <p className="text-sm text-text-muted">{detail}</p>}
       {trend === undefined ? null : <Sparkline values={trend} />}
+    </>
+  )
+  if (onOpen !== undefined) {
+    return (
+      <button
+        type="button"
+        data-testid={testId}
+        aria-haspopup="dialog"
+        onClick={onOpen}
+        className="flex min-w-0 flex-col gap-2 rounded-2xl border border-border bg-surface p-4 text-left hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+      >
+        {body}
+      </button>
+    )
+  }
+  return (
+    <Card className="flex min-w-0 flex-col gap-2" data-testid={testId}>
+      {body}
     </Card>
   )
 }
 
 /** `oneDay`: a single pelada, where a count of days and trend lines say nothing. */
-function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
+function Tiles({
+  stats,
+  oneDay,
+  periodLabel,
+}: {
+  stats: GroupStats
+  oneDay: boolean
+  periodLabel: string | undefined
+}) {
   const intl = useIntl()
+  const openSide = useOpenSide()
   const format = useFormat()
   const { totals, days } = stats
   const average = averageMatchMinutes(totals)
@@ -90,6 +122,15 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
             )
           }
           trend={days.map((day) => day.players)}
+          {...(openSide === undefined || days.length === 0
+            ? {}
+            : {
+                onOpen: () => {
+                  openSide('stats-days', (close) => (
+                    <DaysPanel days={days} periodLabel={periodLabel} onClose={close} />
+                  ))
+                },
+              })}
         />
       )}
       <Tile
@@ -518,15 +559,18 @@ export function Overview({
   stats,
   players,
   range,
+  periodLabel,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
   /** The calendar the period covers; without it (one pelada) there are no days to compare. */
   range: DayRange | undefined
+  /** What the numbers cover, said again on what a card opens. */
+  periodLabel?: string
 }) {
   return (
     <div className="flex flex-col gap-6">
-      <Tiles stats={stats} oneDay={range === undefined} />
+      <Tiles stats={stats} oneDay={range === undefined} periodLabel={periodLabel} />
       {range === undefined ? null : <DayByDay days={stats.days} range={range} />}
       <Records stats={stats} players={players} />
       {range === undefined ? null : <Logging days={stats.days} />}

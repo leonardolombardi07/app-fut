@@ -282,6 +282,10 @@ export const stats = {
 
   'stats.tile.days': 'Dias de jogo',
   'stats.tile.days.detail': '{count} pessoas por dia',
+  'stats.days.panel.count': '{count, plural, one {# dia} other {# dias}} no período',
+  'stats.days.panel.players': '{count, plural, one {# pessoa} other {# pessoas}}',
+  'stats.days.panel.matches': '{count, plural, one {# jogo} other {# jogos}}',
+  'stats.days.panel.undated': 'Sem data',
   'stats.tile.matches': 'Jogos',
   'stats.tile.matches.detail':
     '{draws, plural, =0 {Nenhum empate} one {# empate} other {# empates}}',

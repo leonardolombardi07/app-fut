@@ -25,6 +25,7 @@ export const common = {
   'combobox.search.placeholder': 'Buscar',
   'combobox.empty': 'Nada encontrado',
   'field.help': 'Sobre {label}',
+  'panel.resize': 'Largura do painel',
   'field.required': '(obrigatório)',
   'rating.value': '{stars, plural, one {# estrela} other {# estrelas}} de 5',
   'rating.short': '{stars}/5',

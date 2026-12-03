@@ -1,6 +1,7 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
+  Fragment,
   createContext,
   useContext,
   useEffect,
@@ -34,6 +35,27 @@ export type PeekOptions = {
 export type Peek = (playerId: PlayerId, options?: PeekOptions) => void
 
 const PeekContext = createContext<Peek | undefined>(undefined)
+
+/**
+ * Draws a view in the shell's panel: usually a `SideView` (or a panel of its
+ * own, like the ranking) closed with `close`. A function, so what it reads is
+ * only read while it is shown.
+ */
+export type SideRender = (close: () => void) => ReactNode
+
+/**
+ * Opens anything beside the screen: a list behind a number, a ranking, a
+ * form. `key` names what is shown, so opening the same thing again redraws it
+ * fresh and opening something else replaces it.
+ */
+export type OpenSide = (key: string, render: SideRender) => void
+
+const SideContext = createContext<OpenSide | undefined>(undefined)
+
+/** How to open a view beside the screen; `undefined` outside the signed-in shell. */
+export function useOpenSide(): OpenSide | undefined {
+  return useContext(SideContext)
+}
 
 /** A screen's own way to open a player, over the shell's. */
 export function PeekProvider({ peek, children }: { peek: Peek; children: ReactNode }) {
@@ -119,21 +141,26 @@ type Shown = OpenPlayer & { tab: ProfileTab; full: boolean }
  * The shell's panel. Beside the screen on a desktop; over it on a phone, or
  * on a screen that owns the whole window (`full`), where there is no column
  * to share. Going to another screen closes it.
+ *
+ * It holds one view and, over it, a player: someone opened from a list in
+ * the panel shows instead of the list, and closing them goes back to it.
  */
 export function PeekHost({
   groupId,
   full,
   children,
 }: {
-  /** Whose view of the player: the group on screen, else the viewer's. None: no panel. */
+  /** Whose view of a player: the group on screen, else the viewer's. None: no players. */
   groupId: GroupId | undefined
   full: boolean
   children: ReactNode
 }) {
   const [shown, setShown] = useState<Shown>()
+  const [side, setSide] = useState<{ key: string; render: SideRender }>()
   const { pathname } = useLocation()
   useEffect(() => {
     setShown(undefined)
+    setSide(undefined)
   }, [pathname])
 
   function peek(playerId: PlayerId, options: PeekOptions = {}): void {
@@ -144,22 +171,37 @@ export function PeekHost({
     }))
   }
 
-  if (groupId === undefined) return children
+  function openSide(key: string, render: SideRender): void {
+    setShown(undefined)
+    setSide({ key, render })
+  }
+
+  function closeSide(): void {
+    setSide(undefined)
+  }
+
+  const player =
+    groupId === undefined || shown === undefined ? null : (
+      <OpenPeek
+        groupId={groupId}
+        shown={shown}
+        full={full}
+        onChange={setShown}
+        onClose={() => {
+          setShown(undefined)
+        }}
+      />
+    )
   return (
-    <PeekContext value={peek}>
-      {children}
-      {shown === undefined ? null : (
-        <OpenPeek
-          groupId={groupId}
-          shown={shown}
-          full={full}
-          onChange={setShown}
-          onClose={() => {
-            setShown(undefined)
-          }}
-        />
-      )}
-    </PeekContext>
+    <SideContext value={openSide}>
+      <PeekContext value={groupId === undefined ? undefined : peek}>
+        {children}
+        {player ??
+          (side === undefined ? null : (
+            <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
+          ))}
+      </PeekContext>
+    </SideContext>
   )
 }
 
