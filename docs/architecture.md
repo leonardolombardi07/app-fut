@@ -480,6 +480,18 @@ Decided 2026-11-22, when the session (pelada) was designed. The most abstract vi
 - Nothing about the past reads session teams. Stats, claims, the recap and "who played together" use `sideStart`, `sideNow` and `participantsOf`.
 - A fix to a past lineup is an appended `lineup` event. Substitutions apply on top of it.
 - A **Lineup** is one value: formation, one nullable slot per place, bench. Membership and position cannot disagree.
+- **People stand where they are put; the zones number the formation** (2026-12-03, `pitch-zones.ts`). A lineup may carry `spots`, one per slot, in the team's own frame: `x` 0 to 100 from its left touchline, `y` 0 to 100 from its own goal line to halfway, whole numbers. The half is cut into the goal (`y` < 12, the goalkeeper's only) and five depth bands, which are the lines a formation counts (defence 12-32, holding 32-46, midfield 46-62, attacking 62-76, attack 76-100), and three lanes (left under 30, right over 70). Each zone is one of the thirteen positions:
+
+  | Band | Left | Centre | Right |
+  | --- | --- | --- | --- |
+  | Attack (76-100) | PE | CA, or SA below 82 | PD |
+  | Attacking (62-76) | PE | MEI | PD |
+  | Midfield (46-62) | ME | MC | MD |
+  | Holding (32-46) | ME | VOL | MD |
+  | Defence (12-32) | LE | ZAG | LD |
+  | Goal (0-12) | | GOL | |
+
+  The formation is how many stand in each band, empty bands left out, so moving someone renumbers it (three at the back, one holding, one ahead, one up front is 3-1-1-1). After every move the places are put back in order (the goal, then by band from the back, each from the left), so slot order follows where people stand and everything that reads slots (lineups, substitutions by player id) is unchanged. A move that would put more than five in a band is refused. Without spots a formation is laid out in its bands (`defaultSpots`; one line in the midfield, two in defence and attack, three in defence, midfield and attack, four skip the midfield, five use all), and every formation the app offers lays out and reads back to itself. Spots that disagree with their formation (a writer changed the formation and left them) are not read, never refused; writers that change the formation drop them. Calibrated on the positions the Fut Macacos group placed in its earlier app: their 7-a-side 3-2-1s keep both midfielders in the middle band. Placing is drag (a mouse from anywhere on the player, a finger after a hold), or tap the player then the grass, or the arrow keys on the selected player (a run of presses is one step of undo); dropping on another player still trades places. While someone is placed, the zones and their positions show on the pitch.
 - **A team keeps several formations** (2026-12-03, `team-formations.ts`). The lineup is the one in use; `BoardTeam.formations` stores only the others and where the lineup's own sits among them (`at`), so the formation in use is never stored twice and every writer of `lineup` (a match start, rotation, a balance) stays correct without knowing about the list. The first of the list is the **default**: a fresh arrangement of the team (a suggestion or balance) lines up in it and keeps the others. Players keep their slot index across formations. The list is read tolerantly (an index past the end is the end; a formation of another size is left out), never refused, so an edit made elsewhere cannot make a team unreadable. Up to six (`maxShapes`). Matches copy the lineup only. Edited on the team page, live and undoable like any team edit; the board's Campo view keeps one formation per team (22.8).
 - A player may be in two session teams (the floating goalkeeper), never on both sides of one match.
 

@@ -161,6 +161,47 @@
   --pitch-direction: to right;
 }
 
+/*
+ * A place on a team's half at its spot (`--spot-x`, `--spot-y`: 0 to 100 in the
+ * team's own frame, set on the element from data). Upright the team attacks
+ * up; flipped it attacks down; lying down (`flat:`) the upright one attacks
+ * left and the flipped one right.
+ */
+@utility spot-at {
+  position: absolute;
+  left: calc(var(--spot-x) * 1%);
+  top: calc((100 - var(--spot-y)) * 1%);
+  translate: -50% -50%;
+}
+
+@utility spot-flipped {
+  left: calc((100 - var(--spot-x)) * 1%);
+  top: calc(var(--spot-y) * 1%);
+}
+
+@utility spot-lying {
+  left: calc((100 - var(--spot-y)) * 1%);
+  top: calc((100 - var(--spot-x)) * 1%);
+}
+
+/* The zones' edges on an upright half, while people are being placed. */
+@utility band-edge {
+  position: absolute;
+  inset-inline: 0;
+  top: calc((100 - var(--spot-y)) * 1%);
+}
+
+@utility lane-edge {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--spot-x) * 1%);
+}
+
+@utility spot-lying-flipped {
+  left: calc(var(--spot-y) * 1%);
+  top: calc(var(--spot-x) * 1%);
+}
+
 /* Celebration register: hard offset shadow in volt, and faint broadcast scanlines. */
 @utility shadow-volt {
   box-shadow: 6px 6px 0 var(--token-volt);

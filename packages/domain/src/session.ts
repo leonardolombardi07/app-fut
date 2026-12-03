@@ -12,7 +12,7 @@ import {
   TeamId,
   VenueId,
 } from './ids'
-import { Lineup, Shape, TeamSize, maxShapes } from './lineup'
+import { Lineup, Shape, TeamSize, maxShapes, type Spot } from './lineup'
 import { Markdown } from './markdown'
 import { Centavos } from './money'
 
@@ -266,7 +266,18 @@ function sameFormations(a: BoardTeam['formations'], b: BoardTeam['formations']):
 }
 
 function sameShape(a: Shape, b: Shape | undefined): boolean {
-  return b !== undefined && sameList(a.formation, b.formation)
+  return b !== undefined && sameList(a.formation, b.formation) && sameSpots(a.spots, b.spots)
+}
+
+function sameSpots(a: readonly Spot[] | undefined, b: readonly Spot[] | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return (
+    a.length === b.length &&
+    a.every((spot, index) => {
+      const other = b.at(index)
+      return spot.x === other?.x && spot.y === other.y
+    })
+  )
 }
 
 /** Whether two versions of a team are the same: what compare-and-set compares. */
@@ -282,7 +293,8 @@ export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean
     sameFormations(a.formations, b.formations) &&
     sameList(a.lineup.formation, b.lineup.formation) &&
     sameList(a.lineup.slots, b.lineup.slots) &&
-    sameList(a.lineup.bench, b.lineup.bench)
+    sameList(a.lineup.bench, b.lineup.bench) &&
+    sameSpots(a.lineup.spots, b.lineup.spots)
   )
 }
 

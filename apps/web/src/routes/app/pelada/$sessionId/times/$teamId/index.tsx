@@ -65,8 +65,8 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
       )}
       back={{ to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }}
     >
-      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-4 lg:gap-6" data-testid="team-page">
-        <aside className="contents lg:flex lg:flex-col lg:gap-4">
+      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-4 xl:gap-6" data-testid="team-page">
+        <aside className="contents xl:flex xl:flex-col xl:gap-4">
           <nav
             aria-label={intl.formatMessage({ id: 'team.switch' })}
             className="flex flex-wrap gap-1.5"
@@ -92,7 +92,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
             ))}
           </nav>
           {editable ? (
-            <div className="order-last lg:order-none">
+            <div className="order-last xl:order-none">
               <TeamSettings
                 key={team.id}
                 team={team}
@@ -103,7 +103,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
             </div>
           ) : null}
         </aside>
-        <div className="min-w-0 lg:col-span-3">
+        <div className="min-w-0 xl:col-span-3">
           <h2 className="sr-only">
             <FormattedMessage id="team.lineup" />
           </h2>

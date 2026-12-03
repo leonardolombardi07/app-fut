@@ -12,6 +12,8 @@ import {
   paletteColours,
   type Lineup,
   type MediaFileId,
+  type Spot,
+  placeAt,
   type PlayerId,
   type TeamId,
   sameColours,
@@ -66,6 +68,37 @@ export function moved<Team extends TeamSheet>(
 ): Edit<Team> | undefined {
   const next = movePlayer(teams, pick, target, { keeper: isKeeper(squad, pick) })
   return next === teams ? undefined : { teams: next, label: moveLabel(teams, squad, pick, target) }
+}
+
+/**
+ * A player put at a spot on a team's half. Someone from elsewhere (the bench,
+ * another team, the waiting list) joins the team first, as a drop on the team
+ * would, and then stands there: one edit, one step of undo. The formation is
+ * read again from where people stand. `undefined` when nothing changes or the
+ * spot would crowd a line past what a pitch can draw.
+ */
+export function placed<Team extends TeamSheet>(
+  teams: Team[],
+  squad: Squad,
+  pick: BoardPick,
+  teamId: TeamId,
+  spot: Spot,
+): Edit<Team> | undefined {
+  const own = teams.find((team) => team.id === teamId)
+  if (!own) return undefined
+  const joined = own.lineup.slots.includes(pick.playerId)
+    ? teams
+    : moved(teams, squad, pick, { kind: 'team', teamId })?.teams
+  const team = joined?.find((row) => row.id === teamId)
+  const index = team?.lineup.slots.indexOf(pick.playerId) ?? -1
+  if (!joined || !team || index < 0) return undefined
+  const lineup = placeAt(team.lineup, index, spot)
+  if (!lineup) return undefined
+  const name = nameOf(squad, pick.playerId)
+  return {
+    teams: joined.map((row) => (row.id === teamId ? { ...row, lineup } : row)),
+    label: { id: 'change.team.position', values: { name } },
+  }
 }
 
 /** A card dropped among a team's cards. */

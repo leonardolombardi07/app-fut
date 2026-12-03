@@ -1,15 +1,17 @@
 import {
+  spotsOf,
   squadOf,
   waitingOf,
   type BoardPick,
   type BoardTarget,
   type Bonds,
   type PlayerId,
+  type Spot,
   type TeamId,
   type TeamSheet,
 } from '@repo/domain'
 import { X } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { type GroupInsights } from '@/lib/data'
@@ -26,13 +28,39 @@ import { PlayerLink } from '../player-peek'
 import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
-import { moved, reshaped, type Edit } from '../team-board/team-actions'
+import { moved, placed, reshaped, type Edit } from '../team-board/team-actions'
+import { useSettled } from '../use-settled'
 import { type Squad } from '../use-squad'
 import { PitchHeading } from './pitch-heading'
 import { TeamShape } from './team-shape'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
+
+/* How far an arrow key moves a selected player, in hundredths of the half; with Shift, further. */
+const nudge = 4
+const bigNudge = 12
+
+const arrows: Partial<Record<string, Spot>> = {
+  ArrowUp: { x: 0, y: 1 },
+  ArrowDown: { x: 0, y: -1 },
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+}
+
+/** Where a point lands on a team's upright half, in the team's frame; past an edge is the edge. */
+function spotIn(area: HTMLElement, point: Point): Spot | undefined {
+  const box = area.getBoundingClientRect()
+  if (box.width === 0 || box.height === 0) return undefined
+  const x = ((point.x - box.left) / box.width) * 100
+  const y = ((box.bottom - point.y) / box.height) * 100
+  return {
+    x: Math.round(Math.min(100, Math.max(0, x))),
+    y: Math.round(Math.min(100, Math.max(0, y))),
+  }
+}
+
+type Drop = { key: string; spot?: { teamId: TeamId; spot: Spot } }
 
 const keyOf = {
   player: (pick: BoardPick) => `player/${pick.teamId ?? 'waiting'}/${pick.playerId}`,
@@ -68,8 +96,11 @@ function targetsOf(
 
 /**
  * Lineups on the grass, with their benches and who waits. Here a drop is about
- * places: onto a free one to take it, onto a player to trade. Drag, or tap a
- * player and then where they go: both end in the same domain move.
+ * places: onto a free one to take it, onto a player to trade, onto the grass
+ * to stand there. Editing, people stand where they are put, and the formation
+ * follows the zones they stand in. Drag; or tap a player and then where they
+ * go; or, with a player selected, the arrow keys: all end in the same domain
+ * move.
  */
 export function LineupEditor<Team extends TeamSheet>({
   teams,
@@ -131,23 +162,72 @@ export function LineupEditor<Team extends TeamSheet>({
     onEdit(edit)
   }
 
-  function locate(_pick: BoardPick, point: Point): { key: string } | undefined {
+  /** Put someone at a spot on a team's half. The selection stays, so arrows can carry on. */
+  function stand(pick: BoardPick, teamId: TeamId, spot: Spot): void {
+    if (!onEdit) return
+    const edit = placed(teams, squad, pick, teamId, spot)
+    if (!edit) return
+    setTapped({ playerId: pick.playerId, teamId })
+    onEdit(edit)
+  }
+
+  /* The box each team's spots are measured in. */
+  const areas = useRef(new Map<TeamId, HTMLElement>())
+
+  function locate(_pick: BoardPick, point: Point): Drop | undefined {
     const under = document.elementFromPoint(point.x, point.y)
     const key = under?.closest<HTMLElement>('[data-drop]')?.dataset.drop
+    /* A player or a free place wins: the grass is what lies between them. */
+    if (key !== undefined && !key.startsWith('team/')) return { key }
+    for (const [teamId, area] of areas.current) {
+      /* The grass around the box counts too: it stands at the edge. */
+      if (!under || !area.parentElement?.contains(under)) continue
+      const spot = spotIn(area, point)
+      if (spot) return { key: keyOf.team(teamId), spot: { teamId, spot } }
+    }
     return key === undefined ? undefined : { key }
   }
 
-  const drag = useDrag<BoardPick, { key: string }>({
+  const drag = useDrag<BoardPick, Drop>({
     locate,
-    onDrop(pick, { key }) {
-      apply(pick, key)
+    onDrop(pick, { key, spot }) {
+      if (spot) stand(pick, spot.teamId, spot.spot)
+      else apply(pick, key)
     },
   })
+
+  /* Arrow keys move the selected player a step; a run of steps is one edit. */
+  const [nudged, setNudged] = useState<{ pick: BoardPick; spot: Spot }>()
+  const settleNudge = useSettled(function settled(at: { pick: BoardPick; spot: Spot }): void {
+    setNudged(undefined)
+    if (at.pick.teamId !== null) stand(at.pick, at.pick.teamId, at.spot)
+  })
+
+  function onArrow(event: KeyboardEvent, pick: BoardPick, team: Team): void {
+    const direction = arrows[event.key]
+    const index = team.lineup.slots.indexOf(pick.playerId)
+    if (!direction || index < 0) return
+    event.preventDefault()
+    const from =
+      nudged?.pick.playerId === pick.playerId
+        ? nudged.spot
+        : (spotsOf(team.lineup)[index] ?? { x: 50, y: 50 })
+    const step = event.shiftKey ? bigNudge : nudge
+    const spot = {
+      x: Math.min(100, Math.max(0, from.x + direction.x * step)),
+      y: Math.min(100, Math.max(0, from.y + direction.y * step)),
+    }
+    setNudged({ pick, spot })
+    settleNudge({ pick, spot })
+  }
   const held = drag.active?.item
   const over = drag.active?.drop?.key
   const focus = held ?? picked
   const relationTo = useRelationTo(focus?.playerId, bonds, squad.poolIds)
   const heldPerson = held && squad.byId.get(held.playerId)
+  /* The team whose zones show: where the player in hand or selected would stand. */
+  const placing: TeamId | undefined =
+    drag.active?.drop?.spot?.teamId ?? (held ?? picked)?.teamId ?? undefined
 
   function tap(pick: BoardPick): void {
     if (picked?.playerId === pick.playerId && picked.teamId === pick.teamId) setTapped(undefined)
@@ -195,6 +275,9 @@ export function LineupEditor<Team extends TeamSheet>({
         onClick={() => {
           tap(pick)
         }}
+        onKeyDown={(event) => {
+          if (selected && team) onArrow(event, pick, team)
+        }}
         onPointerDown={(event) => {
           drag.press(event, pick)
         }}
@@ -210,7 +293,7 @@ export function LineupEditor<Team extends TeamSheet>({
     )
   }
 
-  function place(team: Team, { index, role, playerId }: PitchPlace) {
+  function place(team: Team, { index, role, position, playerId }: PitchPlace) {
     if (playerId !== null) return marker({ playerId, teamId: team.id }, team)
     const key = keyOf.slot(team.id, index)
     const className = cn(
@@ -219,7 +302,11 @@ export function LineupEditor<Team extends TeamSheet>({
     )
     const label = (
       <>
-        <FormattedMessage id={`slot.${role}`} />
+        {editable ? (
+          <FormattedMessage id={`position.short.${position}`} />
+        ) : (
+          <FormattedMessage id={`slot.${role}`} />
+        )}
         <span className="sr-only">
           {space}
           <FormattedMessage id="board.place.free" values={{ team: team.name }} />
@@ -385,7 +472,30 @@ export function LineupEditor<Team extends TeamSheet>({
                 <Pitch
                   lineup={team.lineup}
                   renderPlace={(spot) => place(team, spot)}
-                  {...(focused ? { className: 'min-h-128' } : {})}
+                  free={editable}
+                  zones={placing === team.id}
+                  areaRef={(element) => {
+                    if (element) areas.current.set(team.id, element)
+                    else areas.current.delete(team.id)
+                  }}
+                  moving={
+                    nudged?.pick.teamId === team.id
+                      ? {
+                          index: team.lineup.slots.indexOf(nudged.pick.playerId),
+                          spot: nudged.spot,
+                        }
+                      : undefined
+                  }
+                  onAreaClick={
+                    picked
+                      ? (point) => {
+                          const area = areas.current.get(team.id)
+                          const spot = area && spotIn(area, point)
+                          if (spot) stand(picked, team.id, spot)
+                        }
+                      : undefined
+                  }
+                  {...(focused ? { className: 'min-h-144' } : {})}
                 />
                 {focused ? null : <div className="bg-surface-muted">{bench(team)}</div>}
               </div>

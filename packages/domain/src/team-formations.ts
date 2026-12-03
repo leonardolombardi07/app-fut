@@ -22,7 +22,10 @@ import { type BoardTeam } from './session'
 
 /** The lineup's own shape. */
 export function shapeOfLineup(lineup: Lineup): Shape {
-  return { formation: [...lineup.formation] }
+  return {
+    formation: [...lineup.formation],
+    ...(lineup.spots === undefined ? {} : { spots: lineup.spots }),
+  }
 }
 
 export type TeamFormations = {
@@ -47,7 +50,8 @@ export function formationsOf(team: Pick<BoardTeam, 'lineup' | 'formations'>): Te
 function withFormations<Team extends BoardTeam>(team: Team, list: Shape[], active: number): Team {
   const chosen = list[active]
   if (chosen === undefined) return team
-  const lineup = reshapeLineup(team.lineup, chosen.formation)
+  const reshaped = reshapeLineup(team.lineup, chosen.formation)
+  const lineup = chosen.spots === undefined ? reshaped : { ...reshaped, spots: chosen.spots }
   const saved = list.filter((_, index) => index !== active)
   const [first, ...rest] = saved
   const next: Team = { ...team, lineup }

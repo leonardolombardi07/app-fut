@@ -44,7 +44,10 @@ export function TeamSettings({
 }) {
   const intl = useIntl()
   return (
-    <div className="flex flex-col gap-3" data-testid="team-settings">
+    <div
+      className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-1"
+      data-testid="team-settings"
+    >
       <TeamAvatarField
         team={team}
         groupId={groupId}
