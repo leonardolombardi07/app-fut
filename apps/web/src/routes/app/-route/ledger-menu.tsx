@@ -67,7 +67,7 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
             <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
           )}
           {owed < 0 ? (
-            <FormattedMessage id="nav.card.ledger.owed" values={{ amount: format.money(-owed) }} />
+            <FormattedMessage id="nav.card.ledger.owed" values={{ amount: format.money(Math.abs(owed)) }} />
           ) : (
             <FormattedMessage id="nav.card.ledger.settled" />
           )}
