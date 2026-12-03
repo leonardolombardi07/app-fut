@@ -14,7 +14,7 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
-import { SidePanel, useSplitView } from '@/components/ui/side-panel'
+import { useSplitView } from '@/components/ui/side-panel'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
   now as clockNow,
@@ -31,6 +31,7 @@ import {
 } from '@/lib/data'
 import { CompareIcon } from '../-shared/compare-icon'
 import { Screen } from '../-shared/screen'
+import { SideView } from '../-shared/side-view'
 import { CallDetails } from './-index/call-details'
 import { Feed, type FeedItem } from './-index/feed'
 import { Inbox, type InboxCall } from './-index/inbox'
@@ -328,19 +329,17 @@ function Discover({
           )}
         </Screen>
       </div>
-      <SidePanel
-        open={panel !== undefined && (split || sheetShown)}
-        onClose={closePanel}
-        title={panel?.title ?? ''}
-        {...(panel?.kicker === undefined ? {} : { kicker: panel.kicker })}
-        labels={{
-          close: intl.formatMessage({ id: 'discover.panel.close' }),
-          resize: intl.formatMessage({ id: 'discover.panel.resize' }),
-        }}
-        testId="discover-panel"
-      >
-        {panel?.content}
-      </SidePanel>
+      {/* A comparison reads best on the whole screen too, so it is a side view like any other. */}
+      {panel !== undefined && (split || sheetShown) ? (
+        <SideView
+          onClose={closePanel}
+          title={panel.title}
+          kicker={panel.kicker}
+          testId="discover-panel"
+        >
+          {panel.content}
+        </SideView>
+      ) : null}
       {split || sheetShown || gathered.length === 0 ? null : (
         <div className="fixed inset-x-4 bottom-20 z-30 md:bottom-6">
           <Button

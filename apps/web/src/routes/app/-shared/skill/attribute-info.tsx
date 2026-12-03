@@ -11,12 +11,12 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Popover } from '@/components/ui/popover'
-import { SidePanel } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useMemberships, usePlayers } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useOpenSide, useSideGroupId } from '../player-peek'
 import { PlayerRow } from '../player-row'
+import { SideView } from '../side-view'
 import { ScoreChip } from './score-chip'
 
 /** The attribute's name as shown everywhere else. */
@@ -298,18 +298,13 @@ export function AttributePanel({
 }) {
   const intl = useIntl()
   return (
-    <SidePanel
-      open
+    <SideView
       onClose={onClose}
       title={attributeName(intl, attribute)}
       kicker={attributeKicker(intl, attribute)}
-      labels={{
-        close: intl.formatMessage({ id: 'common.close' }),
-        resize: intl.formatMessage({ id: 'attribute.info.resize' }),
-      }}
       testId="attribute-panel"
     >
       <AttributeDetails groupId={groupId} attribute={attribute} highlight={highlight} />
-    </SidePanel>
+    </SideView>
   )
 }

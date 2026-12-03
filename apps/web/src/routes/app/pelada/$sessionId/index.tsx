@@ -239,7 +239,7 @@ function SessionDetail({ session }: { session: Session }) {
     >
       {ahead ? null : strip}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">
+      <div className="grid grid-cols-1 items-start gap-4 @3xl/hub:grid-cols-2 @6xl/hub:grid-cols-3 [&>*]:min-w-0">
         {cards}
       </div>
 

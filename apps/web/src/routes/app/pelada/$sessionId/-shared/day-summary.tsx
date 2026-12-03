@@ -19,6 +19,7 @@ import { cn } from '@/lib/cn'
 import { dot, scoreText } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
+import { reveal } from '../../../-shared/reveal'
 import { nameOf, type Squad } from '../../../-shared/use-squad'
 import { type SessionPlay } from './use-session-play'
 
@@ -88,11 +89,14 @@ export function DaySummaryCard({
   )
   const switchable = stats.length > 1
   const listId = useId()
+  const rankingBox = useRef<HTMLDivElement>(null)
   const items = dayNumbers(play, intl)
 
   function choose(stat: DayStat) {
     setChosen(stat)
     setExpanded(false)
+    /* On a phone the ranking can sit below the fold: show it changing. */
+    reveal(rankingBox)
   }
 
   /** Whether pressing a number ranks by its stat. */
@@ -195,7 +199,12 @@ export function DaySummaryCard({
         </NumbersRail>
       </div>
       {active === undefined || ranking.length === 0 ? null : (
-        <div id={listId} className="flex flex-col gap-1" aria-live="polite">
+        <div
+          ref={rankingBox}
+          id={listId}
+          className="flex scroll-mt-4 flex-col gap-1"
+          aria-live="polite"
+        >
           {switchable ? (
             <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
               <FormattedMessage id={captionOf[active]} />

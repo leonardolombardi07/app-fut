@@ -30,6 +30,7 @@ import {
   MenuRadioItem,
 } from '@/components/ui/menu'
 import { Meter } from '@/components/ui/meter'
+import { NavigationProgress } from '@/components/ui/navigation-progress'
 import { NumberField } from '@/components/ui/number-field'
 import { Popover } from '@/components/ui/popover'
 import { Rating } from '@/components/ui/rating'
@@ -479,6 +480,49 @@ function TabsDemo({ width = 'w-96' }: { width?: 'w-96' | 'w-60' }) {
         <TabPanel value="stats">Jogos, gols e assistências.</TabPanel>
         <TabPanel value="similar">Quem joga parecido.</TabPanel>
       </Tabs>
+    </div>
+  )
+}
+
+/** A navigation of a chosen length; one under 150ms shows nothing. */
+function NavigationProgressDemo({ initiallyActive = false }: { initiallyActive?: boolean }) {
+  const [active, setActive] = useState(initiallyActive)
+  function navigate(ms: number) {
+    setActive(true)
+    window.setTimeout(() => {
+      setActive(false)
+    }, ms)
+  }
+  return (
+    <div className="relative flex w-full flex-wrap gap-2 overflow-hidden rounded-xl border border-border p-4 pt-5">
+      <NavigationProgress active={active} fill="parent" />
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          navigate(100)
+        }}
+      >
+        Fast (100ms)
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          navigate(1500)
+        }}
+      >
+        Slow (1.5s)
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => {
+          setActive(!active)
+        }}
+      >
+        {active ? 'Finish' : 'Start'}
+      </Button>
     </div>
   )
 }
@@ -1175,6 +1219,14 @@ export const catalog: CatalogEntry[] = [
           </div>
         ),
       },
+    ],
+  },
+  {
+    id: 'navigation-progress',
+    title: 'NavigationProgress',
+    states: [
+      { name: 'idle (try a fast and a slow navigation)', render: () => <NavigationProgressDemo /> },
+      { name: 'loading, trickling', render: () => <NavigationProgressDemo initiallyActive /> },
     ],
   },
   {

@@ -10,6 +10,7 @@ import { now, useBookings } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { ScrollTop } from '../../../-shared/scroll-top'
 import { DeleteVenue } from './delete-venue'
 import { type VenueAccess } from './access'
 
@@ -50,10 +51,14 @@ export function VenueHub({
     : 0
 
   return (
-    <div className={cn(fill && 'flex h-dvh flex-col')}>
+    <div className={cn('@container/hub', fill && 'flex h-dvh flex-col')}>
+      {/*
+       * The hub lays out for the width it gets, not the window's: a side panel
+       * beside it can leave a wide window with a narrow column.
+       */}
       <header className="z-20 shrink-0 border-b border-border bg-surface">
-        <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
-          <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
+        <div className="flex w-full flex-col gap-1 pb-2 @5xl/hub:flex-row @5xl/hub:items-center @5xl/hub:gap-6 @5xl/hub:py-2 @5xl/hub:pr-8">
+          <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
             <BackLink to="/app" />
             <div className="min-w-0 flex-1">
               <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
@@ -61,7 +66,7 @@ export function VenueHub({
                   {venue.name}
                 </span>
                 {venue.claim.kind === 'claimed' ? (
-                  <Badge tone="positive" className="max-sm:hidden">
+                  <Badge tone="positive" className="@max-lg/hub:hidden">
                     <FormattedMessage id="venue.claim.official" />
                   </Badge>
                 ) : null}
@@ -81,7 +86,7 @@ export function VenueHub({
           <nav
             aria-label={intl.formatMessage({ id: 'venue.areas' })}
             /* A phone scrolls the areas sideways in one row instead of stacking them. */
-            className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:justify-end lg:px-0"
+            className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap @2xl/hub:px-8 @5xl/hub:flex-nowrap @5xl/hub:px-0"
           >
             {areas.map((item) => (
               <Link
@@ -108,12 +113,13 @@ export function VenueHub({
       </header>
       <main
         className={cn(
-          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 md:px-8 md:pb-10',
+          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
           fill && 'min-h-0 flex-1 md:pb-3',
         )}
       >
         {children}
       </main>
+      {fill ? null : <ScrollTop />}
     </div>
   )
 }

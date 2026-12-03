@@ -14,6 +14,7 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
+import { ScrollTop } from '../../../-shared/scroll-top'
 import { SessionRulesSheet } from './session-rules'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
@@ -74,15 +75,15 @@ export function SessionHub({
   const court = courtOf(venues, session)
 
   return (
-    <div className={cn(fill && 'md:flex md:h-dvh md:flex-col')}>
+    <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
       {/* On a phone it scrolls away: with its chips it is too tall to keep. */}
       <GroupPaint
         colour={group?.colour}
         className="z-20 shrink-0 border-b border-border bg-surface"
       >
         <header>
-          <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
+          <div className="flex w-full flex-col gap-1 pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
               <BackLink
                 {...(access === 'member'
                   ? {
@@ -92,7 +93,7 @@ export function SessionHub({
                   : { to: '/app' as const })}
               />
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
-              {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
+              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
               <div className="min-w-0 flex-1">
                 {/* Share and settings ride on the title, so they are found where the pelada is named. */}
                 <div className="flex min-w-0 items-center gap-0.5">
@@ -165,7 +166,7 @@ export function SessionHub({
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
               /* A phone scrolls the areas sideways in one row instead of stacking them into a tall header. */
-              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap @2xl/hub:px-8 @6xl/hub:flex-nowrap @6xl/hub:px-0"
             >
               {shownTabs.map((item) => (
                 <Link
@@ -185,12 +186,13 @@ export function SessionHub({
       </GroupPaint>
       <main
         className={cn(
-          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 md:px-8 md:pb-10',
+          'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
           fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
         )}
       >
         {children}
       </main>
+      {fill ? null : <ScrollTop />}
       <SessionRulesSheet open={editing} onOpenChange={setEditing} session={session} />
     </div>
   )

@@ -85,7 +85,7 @@ export function SideView({
               </IconButton>
             </div>
             <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
-              <div className="mx-auto flex w-full max-w-5xl flex-col gap-4 px-8 py-6">
+              <div className="@container mx-auto flex w-full max-w-5xl flex-col gap-4 px-8 py-6">
                 {children}
               </div>
             </div>
