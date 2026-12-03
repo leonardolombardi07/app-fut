@@ -37,7 +37,7 @@ import { metrics, qualifies, rank, type MetricId } from './metrics'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
-import { PointsHelp, pointsOf, usePointsText } from './points'
+import { PointsHelp, pointsOf, usePointsText, type PointsNote } from './points'
 import { PosterShare, posterFace } from './poster-share'
 import { type OpenRanking } from './ranking-panel'
 import { type Board } from './use-boards'
@@ -225,6 +225,7 @@ export function Personal({
     detail: string,
     total: number,
     record?: ResultCounts,
+    points?: PointsNote,
   ): void {
     facts.push({
       id: `me-${id}`,
@@ -234,6 +235,7 @@ export function Personal({
       value,
       detail,
       ...(record === undefined ? {} : { record }),
+      ...(points === undefined ? {} : { points }),
       tied: total - subjects.length,
     })
   }
@@ -262,6 +264,7 @@ export function Personal({
       ].join(dot),
       story.bestPartners.length,
       countsOf(partner),
+      { kind: 'rate' },
     )
   }
   const [closest] = story.closestPartners
@@ -295,6 +298,7 @@ export function Personal({
       /* Equal trios are not "and more people": the card names one trio. */
       trio.playerIds.length,
       countsOf(trio),
+      { kind: 'rate' },
     )
   }
   const [nemesis] = story.nemeses
@@ -368,9 +372,8 @@ export function Personal({
     if (last) last.occasion = bestDay.occasion
   }
   /* The place in the highlights' own ranking, so the two cannot disagree. */
-  const charm = boards
-    .find((board) => board.id === 'charm')
-    ?.rows.find((ranked) => ranked.playerIds[0] === playerId)
+  const charmBoard = boards.find((board) => board.id === 'charm')
+  const charm = charmBoard?.rows.find((ranked) => ranked.playerIds[0] === playerId)
   if (charm) {
     add(
       'charm',
@@ -380,6 +383,8 @@ export function Personal({
       charm.value,
       charm.detail,
       1,
+      undefined,
+      charmBoard?.points,
     )
   }
 
@@ -468,7 +473,11 @@ export function Personal({
               const tileClass =
                 'flex w-full min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3 text-left'
               return (
-                <li key={tile.id} className="flex min-w-0" data-testid={`me-tile-${tile.id}`}>
+                <li
+                  key={tile.id}
+                  className="flex min-w-0 flex-col gap-1"
+                  data-testid={`me-tile-${tile.id}`}
+                >
                   {open === undefined ? (
                     <div className={tileClass}>{body}</div>
                   ) : (
@@ -485,15 +494,15 @@ export function Personal({
                       {body}
                     </button>
                   )}
+                  {/* Right under the percentage: what it is of was not obvious. */}
+                  {tile.id === 'pointsRate' ? (
+                    <PointsHelp record={row} tone="stage" testId="me-points-help" short />
+                  ) : null}
                 </li>
               )
             })}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stage-line pt-3">
-            {/* Beside the numbers, labelled: the aproveitamento's points were not obvious. */}
-            <span className="relative z-10">
-              <PointsHelp record={row} tone="stage" testId="me-points-help" />
-            </span>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stage-line pt-3">
             <PosterShare
               testId="me-share"
               fileName="resumo"

@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
-import { dot, scoreText } from '@/lib/punctuation'
+import { dot, scoreText, space } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { reveal } from '../../../-shared/reveal'
@@ -43,6 +43,29 @@ const captionOf: Record<DayStat, MessageKey> = {
   woodwork: 'day.stat.woodwork',
 }
 
+/** Each number's label as it fits under it; the full one is still read out. */
+const shortOf = {
+  'day.goals': 'day.short.goals',
+  'day.matches': 'day.short.matches',
+  'day.assists': 'day.short.assists',
+  'day.players': 'day.short.players',
+  'day.scorers': 'day.short.scorers',
+  'day.goalsPerMatch': 'day.short.goalsPerMatch',
+  'day.biggestWin': 'day.short.biggestWin',
+  'day.minutes': 'day.short.minutes',
+  'day.draws': 'day.short.draws',
+  'day.cards': 'day.short.cards',
+  'day.yellow': 'day.short.yellow',
+  'day.red': 'day.short.red',
+  'day.penalties': 'day.short.penalties',
+  'day.ownGoals': 'day.short.ownGoals',
+  'day.saves': 'day.short.saves',
+  'day.woodwork': 'day.short.woodwork',
+  'day.penaltiesMissed': 'day.short.penaltiesMissed',
+} as const satisfies Partial<Record<MessageKey, MessageKey>>
+
+type DayLabel = keyof typeof shortOf
+
 const pressableClass =
   'cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
 
@@ -51,7 +74,7 @@ type Play = Pick<SessionPlay, 'day' | 'leaders' | 'numbers' | 'table' | 'matches
 /** A number of the day, and what pressing it does: rank players by a stat, or open a match. */
 type Item = {
   key: string
-  label: MessageKey
+  label: DayLabel
   value: string
   hint?: string
   stat?: DayStat
@@ -106,43 +129,59 @@ export function DaySummaryCard({
 
   function tile(item: Item) {
     const testId = item.testId ?? `day-number-${item.key}`
-    const content = (
-      <>
-        <span className="text-xs text-text-muted">
-          <FormattedMessage id={item.label} />
-          {item.hint === undefined ? null : <span className="block truncate">{item.hint}</span>}
-        </span>
-        <span className="flex items-center justify-between gap-1 font-display text-2xl leading-none tabular-nums">
-          {item.value}
-          {item.match ? (
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
-          ) : null}
-        </span>
-      </>
-    )
-    const tileClass =
-      'flex h-full min-h-16 w-full flex-col-reverse justify-end gap-1 rounded-lg border px-2.5 py-2'
+    const shortText = intl.formatMessage({ id: shortOf[item.label] })
+    const fullText = intl.formatMessage({ id: item.label })
+    /* A plain number over a short label: no card, so many more fit in view. */
+    function content(pressed: boolean) {
+      return (
+        <>
+          <span
+            className={cn(
+              'flex items-center gap-0.5 font-display text-2xl leading-none whitespace-nowrap tabular-nums',
+              pressed && 'text-action',
+            )}
+          >
+            {item.value}
+            {item.match ? (
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+            ) : null}
+          </span>
+          <span className="text-xs leading-tight text-text-muted">
+            {/* Read out as shown, then in full where the short one cuts it. */}
+            <span className="whitespace-nowrap">{shortText}</span>
+            {fullText === shortText ? null : (
+              <span className="sr-only">
+                {space}
+                {fullText}
+              </span>
+            )}
+            {item.hint === undefined ? null : (
+              <span className="block max-w-24 truncate">{item.hint}</span>
+            )}
+          </span>
+        </>
+      )
+    }
+    /* Still a 44px target; the pressed one is marked by its colour and a line under it. */
+    const numberClass =
+      'flex h-full min-h-14 min-w-12 flex-col justify-start gap-1 rounded-md border-b-2 px-1.5 py-1.5'
     if (item.match) {
       return (
         <Link
           to="/app/pelada/$sessionId/partidas/$matchId"
           params={item.match}
           data-testid={testId}
-          className={cn(
-            pressableClass,
-            tileClass,
-            'border-transparent bg-surface-muted hover:border-border',
-          )}
+          className={cn(pressableClass, numberClass, 'border-transparent hover:bg-surface-muted')}
         >
-          {content}
+          {content(false)}
         </Link>
       )
     }
     const stat = item.stat
     if (!ranks(stat)) {
       return (
-        <div className={cn(tileClass, 'border-transparent bg-surface-muted')} data-testid={testId}>
-          {content}
+        <div className={cn(numberClass, 'border-transparent')} data-testid={testId}>
+          {content(false)}
         </div>
       )
     }
@@ -158,13 +197,11 @@ export function DaySummaryCard({
         }}
         className={cn(
           pressableClass,
-          tileClass,
-          pressed
-            ? 'border-action bg-surface-muted'
-            : 'border-transparent bg-surface-muted hover:border-border',
+          numberClass,
+          pressed ? 'border-action' : 'border-transparent hover:bg-surface-muted',
         )}
       >
-        {content}
+        {content(pressed)}
       </button>
     )
   }
@@ -192,8 +229,8 @@ export function DaySummaryCard({
           }
         >
           {items.map((item) => (
-            /* Dense, so more numbers are in sight; still well over a 44px target. */
-            <li key={item.key} className="w-24 shrink-0 snap-start @lg:w-28">
+            /* As wide as its number: dense, so most days fit without scrolling. */
+            <li key={item.key} className="shrink-0 snap-start">
               {tile(item)}
             </li>
           ))}
@@ -350,7 +387,7 @@ function NumbersRail({
       <ul
         ref={list}
         aria-label={label}
-        className="scroll-strip -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-2 overflow-x-auto px-4 pb-1"
+        className="scroll-strip -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 @lg:gap-3"
         data-testid="day-numbers"
       >
         {children}
@@ -366,7 +403,7 @@ function NumbersRail({
 function dayNumbers(play: Play, intl: IntlShape): Item[] {
   const { numbers, day, leaders } = play
   const items: Item[] = []
-  function count(key: string, label: MessageKey, value: number, stat: DayStat) {
+  function count(key: string, label: DayLabel, value: number, stat: DayStat) {
     if (value > 0) items.push({ key, label, value: intl.formatNumber(value), stat })
   }
   items.push({

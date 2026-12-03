@@ -22,6 +22,7 @@ import { StageCard } from '@/components/ui/card'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { normalize } from '@/lib/search'
 import { dot, space, unknownValue } from '@/lib/punctuation'
@@ -30,6 +31,8 @@ import { Pitch } from '../pitch'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { type CardOrigin } from './highlight-card'
+import { useMetricFormat } from './metric-format'
+import { metrics, type MetricId } from './metrics'
 import { type PosterPlace } from './poster'
 import { PosterShare, posterFace } from './poster-share'
 import { type Board } from './use-boards'
@@ -142,15 +145,7 @@ export function BestTeam({
     { type: 'conjunction' },
   )
 
-  const numbers = [
-    { id: 'goals', label: 'stats.team.numbers.goals', value: total(stats, lineup.slots, 'goals') },
-    {
-      id: 'assists',
-      label: 'stats.team.numbers.assists',
-      value: total(stats, lineup.slots, 'assists'),
-    },
-    { id: 'wins', label: 'stats.team.numbers.wins', value: total(stats, lineup.slots, 'won') },
-  ] as const
+  const picked = lineup.slots.flatMap((id) => (id === null ? [] : [id]))
 
   return (
     <section aria-label={title}>
@@ -165,7 +160,7 @@ export function BestTeam({
       >
         <Pitch
           lineup={lineup}
-          className="relative z-10 w-full rounded-xl @4xl:w-1/2 @4xl:shrink-0 @4xl:self-start @7xl:w-1/3"
+          className="relative z-10 w-full rounded-xl @4xl:w-2/5 @4xl:shrink-0 @4xl:self-start @7xl:w-1/3"
           renderPlace={(place) =>
             place.playerId === null ? (
               /* Focusable, so the reason is reached by keyboard too; a phone has it beside the pitch. */
@@ -218,7 +213,10 @@ export function BestTeam({
               <span className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
                 {title}
               </span>
-              <span className="truncate text-sm text-on-stage-muted" data-testid="best-team-context">
+              <span
+                className="truncate text-sm text-on-stage-muted"
+                data-testid="best-team-context"
+              >
                 {context}
               </span>
             </p>
@@ -295,29 +293,18 @@ export function BestTeam({
             </div>
           </div>
           <div className="flex min-w-0 flex-col gap-4 @4xl:flex-1">
-            <h3 className="font-stencil text-3xl leading-none break-words uppercase">{everyone}</h3>
             {open === 0 ? null : (
               <p className="text-sm font-semibold text-on-stage" data-testid="best-team-missing">
                 <FormattedMessage id="stats.team.missing" values={{ count: minGames, open }} />
               </p>
             )}
-            {/* What the selection adds up to in the period: the stage's room put to use. */}
-            <dl
-              className="grid grid-cols-3 gap-3 border-t border-stage-line pt-3"
-              aria-label={intl.formatMessage({ id: 'stats.team.numbers' })}
-              data-testid="best-team-numbers"
-            >
-              {numbers.map((number) => (
-                <div key={number.id} className="flex min-w-0 flex-col gap-1">
-                  <dt className="truncate text-xs text-on-stage-muted">
-                    <FormattedMessage id={number.label} />
-                  </dt>
-                  <dd className="font-stencil text-3xl leading-none text-volt tabular-nums">
-                    {intl.formatNumber(number.value)}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <TeamTable
+              stats={stats}
+              players={players}
+              picked={picked}
+              keeperId={keeperId}
+              noteOf={noteOf}
+            />
             <p className="text-sm text-on-stage-muted">{rule}</p>
             <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
               {/* The period is said under the title already. */}
@@ -433,10 +420,197 @@ export function useTeamBoard(
 /** What the players on the pitch did in the period, added up. */
 function total(
   stats: GroupStats,
-  slots: readonly (PlayerId | null)[],
-  field: 'goals' | 'assists' | 'won',
+  picked: readonly PlayerId[],
+  field: 'goals' | 'assists' | 'won' | 'crowns',
 ): number {
   let sum = 0
-  for (const id of slots) if (id !== null) sum += stats.players.get(id)?.[field] ?? 0
+  for (const id of picked) sum += stats.players.get(id)?.[field] ?? 0
   return sum
+}
+
+/**
+ * What each one of the selection did in the period, beyond the note that
+ * picked them. Columns come in as the card gets room: a phone keeps the few
+ * that matter most, a wide card shows the rest. Summed where a sum means
+ * something, as the selection's own numbers.
+ */
+const columns = [
+  { id: 'goals', from: 'base', sum: 'goals' },
+  { id: 'assists', from: 'base', sum: 'assists' },
+  { id: 'won', from: 'sm', sum: 'won' },
+  { id: 'games', from: 'sm', sum: undefined },
+  { id: 'pointsRate', from: 'md', sum: undefined },
+  { id: 'goalsPerGame', from: 'lg', sum: undefined },
+  { id: 'days', from: 'xl', sum: undefined },
+  { id: 'crowns', from: 'xl', sum: 'crowns' },
+  { id: 'cleanSheets', from: '2xl', sum: undefined },
+] as const satisfies readonly {
+  id: MetricId
+  from: 'base' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  sum: 'goals' | 'assists' | 'won' | 'crowns' | undefined
+}[]
+
+/* Whole class names, so the build sees them. */
+const shownFrom = {
+  base: 'table-cell',
+  sm: 'hidden @sm:table-cell',
+  md: 'hidden @md:table-cell',
+  lg: 'hidden @lg:table-cell',
+  xl: 'hidden @xl:table-cell',
+  '2xl': 'hidden @2xl:table-cell',
+} as const
+
+/* The same numbers under the name until their column has room, so none is out of reach. */
+const underNameUntil = {
+  base: 'hidden',
+  sm: '@sm:hidden',
+  md: '@md:hidden',
+  lg: '@lg:hidden',
+  xl: '@xl:hidden',
+  '2xl': '@2xl:hidden',
+} as const
+
+function TeamTable({
+  stats,
+  players,
+  picked,
+  keeperId,
+  noteOf,
+}: {
+  stats: GroupStats
+  players: ReadonlyMap<PlayerId, Player>
+  /** From the goal up, as the lineup lists them. */
+  picked: readonly PlayerId[]
+  keeperId: PlayerId | null
+  noteOf: (id: PlayerId) => string
+}) {
+  const intl = useIntl()
+  const formatValue = useMetricFormat()
+  if (picked.length === 0) return null
+  const cell = 'px-1.5 py-1.5 text-right tabular-nums'
+  return (
+    /* Over the card's ranking button: each name opens its player. */
+    <div className="@container relative z-10 -mx-1 overflow-x-auto">
+      <table className="w-full text-sm" data-testid="best-team-table">
+        <caption className="sr-only">
+          <FormattedMessage id="stats.team.numbers" />
+        </caption>
+        <thead>
+          <tr className="border-b border-stage-line text-xs text-on-stage-muted">
+            <th scope="col" className="px-1.5 py-1 text-left font-normal">
+              <FormattedMessage id="stats.team.player" />
+            </th>
+            <th scope="col" className="px-1.5 py-1 text-right font-normal">
+              <FormattedMessage id="stats.team.score" />
+            </th>
+            {columns.map((column) => (
+              <th
+                key={column.id}
+                scope="col"
+                className={cn('px-1.5 py-1 text-right font-normal', shownFrom[column.from])}
+              >
+                <span aria-hidden="true">
+                  <FormattedMessage id={metrics[column.id].short} />
+                </span>
+                <span className="sr-only">
+                  <FormattedMessage id={metrics[column.id].label} />
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {picked.map((id) => {
+            const player = players.get(id)
+            const row = stats.players.get(id)
+            const keeper = id === keeperId
+            return (
+              <tr key={id} className="border-b border-stage-line" data-testid="best-team-row">
+                <th scope="row" className="py-1 pr-1.5 text-left font-semibold">
+                  <PlayerLink
+                    playerId={id}
+                    tab="estatisticas"
+                    className="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-1.5 hover:bg-stage-line focus-visible:outline-2 focus-visible:outline-volt"
+                  >
+                    {player === undefined ? null : (
+                      <PlayerAvatar player={player} size="sm" zoomable={false} />
+                    )}
+                    <span className="flex min-w-0 flex-col">
+                      <span className="max-w-24 truncate @md:max-w-36 @2xl:max-w-48">
+                        {player === undefined ? '' : displayName(player)}
+                      </span>
+                      <span className="flex max-w-36 flex-wrap gap-x-2 text-xs font-normal text-on-stage-muted @md:max-w-48 @2xl:hidden">
+                        {columns.map((column) => {
+                          if (column.from === 'base' || row === undefined) return null
+                          if (column.id === 'cleanSheets' && !keeper) return null
+                          const metric = metrics[column.id]
+                          return (
+                            <span
+                              key={column.id}
+                              className={cn('whitespace-nowrap', underNameUntil[column.from])}
+                            >
+                              <FormattedMessage id={metric.short} />
+                              {space}
+                              <span className="text-on-stage tabular-nums">
+                                {formatValue(metric, metric.value(row))}
+                              </span>
+                            </span>
+                          )
+                        })}
+                      </span>
+                    </span>
+                  </PlayerLink>
+                </th>
+                <td className={cn(cell, 'font-teletext text-base text-volt')}>
+                  {/* The keeper is picked by the goals let in, not by the note. */}
+                  {keeper ? (
+                    <span className="sr-only">
+                      <FormattedMessage id="stats.team.conceded" />
+                      {space}
+                    </span>
+                  ) : null}
+                  {noteOf(id) === '' ? unknownValue : noteOf(id)}
+                  {keeper ? (
+                    <span aria-hidden="true" className="ml-1 text-xs text-on-stage-muted">
+                      <FormattedMessage id="stats.metric.concededPerGame.short" />
+                    </span>
+                  ) : null}
+                </td>
+                {columns.map((column) => {
+                  const metric = metrics[column.id]
+                  /* Clean sheets are a keeper's: blank for the others, not a zero. */
+                  const blank = column.id === 'cleanSheets' && !keeper
+                  return (
+                    <td key={column.id} className={cn(cell, shownFrom[column.from])}>
+                      {blank || row === undefined
+                        ? unknownValue
+                        : formatValue(metric, metric.value(row))}
+                    </td>
+                  )
+                })}
+              </tr>
+            )
+          })}
+        </tbody>
+        <tfoot>
+          <tr className="text-on-stage-muted">
+            <th scope="row" className="px-1.5 py-2 text-left text-xs font-normal">
+              <FormattedMessage id="stats.team.sum" />
+            </th>
+            <td className={cell} />
+            {columns.map((column) => (
+              <td
+                key={column.id}
+                className={cn(cell, 'font-stencil text-xl text-volt', shownFrom[column.from])}
+              >
+                {column.sum === undefined
+                  ? null
+                  : intl.formatNumber(total(stats, picked, column.sum))}
+              </td>
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  )
 }

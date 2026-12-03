@@ -1,6 +1,9 @@
 /* Wave 3 additions to the statistics screens. ICU message syntax. */
 export const statsMore = {
   'stats.games.help': 'Quem conta?',
+  'stats.games.oneDay.title': 'Quem entra nas listas',
+  'stats.games.oneDay':
+    'Numa pelada só, todo mundo que jogou conta, com qualquer número de jogos: {count, plural, =0 {ninguém ainda} one {# jogador} other {# jogadores}}. Nas estatísticas do grupo ou de um campeonato dá para escolher quantas peladas alguém precisa ter jogado para entrar.',
 
   'ranking.tab.attributes': 'Atributos',
   'ranking.tab.position': 'Posição',
@@ -15,10 +18,33 @@ export const statsMore = {
 
   'stats.points.of': '{points} de {max, plural, one {# ponto} other {# pontos}}',
   'stats.points.help': 'Como contam os pontos?',
+  'stats.points.help.short': 'Como contam?',
   'stats.points.rule':
     'Vitória vale {won} pontos, empate vale {drawn} e derrota não vale nada. O aproveitamento é a parte dos pontos possíveis que foi feita.',
   'stats.points.yours':
     'Em {games, plural, one {# jogo} other {# jogos}} dava para fazer {max} pontos. Com {won, plural, one {# vitória} other {# vitórias}} e {drawn, plural, one {# empate} other {# empates}} vieram {points}: {rate} de aproveitamento.',
+  'day.short.goals': 'Gols',
+  'day.short.matches': 'Partidas',
+  'day.short.assists': 'Assist.',
+  'day.short.players': 'Jogadores',
+  'day.short.scorers': 'Artilheiros',
+  'day.short.goalsPerMatch': 'Gols/part.',
+  'day.short.biggestWin': 'Maior vitória',
+  'day.short.minutes': 'Jogados',
+  'day.short.draws': 'Empates',
+  'day.short.cards': 'Cartões',
+  'day.short.yellow': 'Amarelos',
+  'day.short.red': 'Vermelhos',
+  'day.short.penalties': 'Pênaltis',
+  'day.short.ownGoals': 'Contra',
+  'day.short.saves': 'Defesas',
+  'day.short.woodwork': 'Traves',
+  'day.short.penaltiesMissed': 'Pên. perdidos',
+  'stats.team.player': 'Jogador',
+  'stats.team.sum': 'Somados',
+  'stats.points.lift.title': 'O que é pp',
+  'stats.points.lift':
+    'pp são pontos percentuais, a diferença entre dois aproveitamentos: não são pontos de jogo somados.',
   'stats.me.trio': 'Seu trio de sempre',
   'stats.me.trio.of': 'Trio de sempre de {name}',
   'stats.me.trio.detail': 'Os três no mesmo time · {points} · {rate}',

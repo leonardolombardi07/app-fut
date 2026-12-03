@@ -24,6 +24,7 @@ import {
   type PeekOptions,
 } from '../player-peek'
 import { BestTeam, shapeOf, teamBoardId, useTeamBoard, type TeamShape } from './best-team'
+import { FilterHelp } from './filter-help'
 import { automaticGames } from './games-filter'
 import { type CardOrigin } from './highlight-card'
 import { Highlights } from './highlights'
@@ -167,7 +168,22 @@ export function ScopedStats({
 
   /* One subject has no period or sources to pick: only who has played enough, on the tabs that rank. */
   function gamesControl() {
-    if (!gamesFilter) return null
+    /* No range to pick on one pelada, but who counts is asked there too: the same labelled "?". */
+    if (!gamesFilter) {
+      return (
+        <div className="-ml-2 flex">
+          <FilterHelp
+            label={intl.formatMessage({ id: 'stats.games.help' })}
+            title={intl.formatMessage({ id: 'stats.games.oneDay.title' })}
+            testId="stats-filters-games-help"
+          >
+            <p className="text-text-muted" data-testid="stats-filters-games-summary">
+              {intl.formatMessage({ id: 'stats.games.oneDay' }, { count: stats.players.size })}
+            </p>
+          </FilterHelp>
+        </div>
+      )
+    }
     return (
       <StatsFilters
         games={{ stats, filter: games, range: needed, onChange: setGames }}
