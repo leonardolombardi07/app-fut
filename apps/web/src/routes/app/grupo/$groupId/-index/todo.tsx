@@ -31,7 +31,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now, useCompetitions, useMatches, useOpenCalls, type GroupInsights } from '@/lib/data'
+import { now, useCompetitions, useMatches, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { Section } from '../../../-shared/screen'
@@ -66,7 +66,6 @@ export function useTodos({
   unrecorded,
   memberships,
   ledger,
-  insights,
   lastPoll,
   lastSession,
   keeper,
@@ -81,7 +80,6 @@ export function useTodos({
   unrecorded: Session | undefined
   memberships: readonly Membership[]
   ledger: readonly LedgerEntry[]
-  insights: GroupInsights
   /** The best-player poll of the last finished pelada, if still open. */
   lastPoll: Poll | undefined
   lastSession: Session | undefined
@@ -100,18 +98,7 @@ export function useTodos({
     const at = Date.parse(now())
     const groupId = group.id
 
-    /* Money first: what the person owes, then (for who sees it) what the group is owed. */
-    const mine = insights.balances.get(viewerId) ?? 0
-    if (mine > 0) {
-      todos.push({
-        id: 'debt',
-        icon: CircleDollarSign,
-        text: intl.formatMessage({ id: 'home.debt.title' }, { amount: format.money(mine) }),
-        action: 'home.debt.action',
-        link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
-        tone: 'money',
-      })
-    }
+    /* What the person owes has its own banner at the top of the home; here, what the group is owed. */
     if (access.sees === 'everything') {
       const summary = summarize(ledger)
       if (summary.outstanding > 0) {
@@ -292,7 +279,6 @@ export function useTodos({
     unrecorded,
     memberships,
     ledger,
-    insights.balances,
     lastPoll,
     lastSession,
     keeper,

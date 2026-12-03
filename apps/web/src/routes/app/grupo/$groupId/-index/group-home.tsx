@@ -49,6 +49,7 @@ import { topRated } from '../../../-shared/top-rated/top-rated'
 import { QuickLinks } from '../../../-shared/recent/recent-row'
 import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { Recent } from './recent'
+import { DebtBanner } from './debt-banner'
 import { Explore } from './explore'
 import { KeeperCard } from '../../../-shared/keeper-card'
 import { MyNumbers } from './my-numbers'
@@ -200,6 +201,8 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
 
   const viewer = players.get(viewerId)
+  /* Positive: the person owes the group. */
+  const owed = insights.balances.get(viewerId)
   const manages = can('session.manage')
   const isKeeper = viewer !== undefined && lineOf(viewer.position) === 'goalkeeper'
   const pastChampionships = useMemo(
@@ -216,7 +219,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     unrecorded,
     memberships,
     ledger,
-    insights,
     lastPoll: ranksLast ? lastPoll : undefined,
     lastSession: last,
     keeper: isKeeper,
@@ -273,6 +275,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         {/* On a phone one column in priority order; from desktop, the person's corner sits beside. */}
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
           <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6">
+            {owed !== undefined && owed > 0 ? (
+              <div className="order-first lg:order-none">
+                <DebtBanner groupId={groupId} owed={owed} />
+              </div>
+            ) : null}
             <div className="order-1 lg:order-none">
               <Section title={intl.formatMessage({ id: 'home.recent.title' })}>
                 {lead === undefined && recent.length === 0 ? (

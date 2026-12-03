@@ -24,6 +24,7 @@ import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
 import { useMyGroups } from '../-shared/my-groups'
+import { NavDebt } from './nav-debt'
 import { NavPreview } from './nav-preview'
 import { StatsMenu } from './stats-menu'
 import { useRail } from './use-rail'
@@ -67,6 +68,8 @@ type Item = {
    * while the screen is already inside `path`: it would only repeat the page.
    */
   preview?: { path: string; content: () => ReactNode; wide?: boolean }
+  /** Something the person must act on, drawn on the icon's corner and at the end of an open row. */
+  badge?: (place: 'corner' | 'end') => ReactNode
 }
 
 const placeClass: Record<Place, string> = {
@@ -197,6 +200,9 @@ export function BottomNav({
         glyph: <CircleDollarSign aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/caixa', params },
         place: 'both',
+        badge: (place) => (
+          <NavDebt groupId={shown.id} viewerId={viewerId} place={place} railOpen={rail.open} />
+        ),
       },
       {
         id: 'nav-roster',
@@ -249,9 +255,17 @@ export function BottomNav({
         )}
         {...(item.onClick === undefined ? {} : { onClick: item.onClick })}
       >
-        {item.glyph}
+        {item.badge === undefined ? (
+          item.glyph
+        ) : (
+          <span className="relative inline-flex">
+            {item.glyph}
+            {item.badge('corner')}
+          </span>
+        )}
         {/* Closed, the name is still there for screen readers, and in a tooltip. */}
         <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>{item.label}</span>
+        {item.badge?.('end')}
       </Link>
     )
     const preview =

@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { DebtBadge } from '../ledger/debt'
 import { ScopedLedger } from '../ledger/scoped-ledger'
 import { ScoreChange } from '../skill/score-change'
 import { shownScore } from '../skill/score-chip'
@@ -23,7 +24,6 @@ import { PlayerCard } from './player-card'
 import { PlaystylesTab } from './playstyles-tab'
 import { SimilarTab } from './similar-tab'
 import { StatsTab } from './stats-tab'
-
 
 /** Name, how they are known here, and the four numbers people ask about first. */
 function Heading({
@@ -62,6 +62,7 @@ function Heading({
               <FormattedMessage id={`member.role.${membership.role}`} />
             </Badge>
           ) : null}
+          <DebtBadge groupId={groupId} playerId={player.id} />
           {player.account.kind === 'guest' ? (
             <Badge>
               <FormattedMessage id="profile.guest" />
