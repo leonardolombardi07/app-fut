@@ -146,10 +146,10 @@ function Tiles({
       return sum
     })
   }, [days])
-  /* Dense, so more numbers fit in view on every width. */
+  /* Dense, so more numbers fit in view: eight tiles, so two, four or eight across. */
   return (
     <div
-      className="grid grid-cols-2 gap-2 @xl:grid-cols-3 @3xl:grid-cols-4 @6xl:grid-cols-6"
+      className="grid grid-cols-2 gap-2 @2xl:grid-cols-4 @6xl:grid-cols-8"
       data-testid="stats-tiles"
     >
       {oneDay ? null : (
