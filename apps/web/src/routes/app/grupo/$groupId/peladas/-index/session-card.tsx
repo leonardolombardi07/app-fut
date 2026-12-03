@@ -15,10 +15,11 @@ import { PlayerLink } from '../../../../-shared/player-peek'
 
 /**
  * A fact that leads to the screen that has it in full. Above the title's
- * stretched link, so it is its own target; 44px tall where a finger points.
+ * stretched link, so it is its own target; 44px tall where a finger points,
+ * the reference's line height with a mouse.
  */
 const factLinkClass =
-  'relative z-10 inline-flex min-h-11 max-w-full min-w-0 items-center rounded underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-action md:min-h-7'
+  'relative z-10 inline-flex min-h-11 max-w-full min-w-0 items-center rounded underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-action md:min-h-0'
 
 function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -172,13 +173,13 @@ export function SessionCard({
               <ul className="flex flex-col text-sm md:gap-1">
                 {/* The day itself: the title already leads there. */}
                 <Fact icon={<CalendarDays />}>
-                  <span className="flex min-h-11 items-center truncate md:min-h-7">
+                  <span className="flex min-h-11 items-center truncate md:min-h-0">
                     {named ? (
                       <>
                         <span className="first-letter:uppercase">
                           {format.shortDay(session.startsAt)}
                         </span>
-                        {dot}
+                        <span className="whitespace-pre">{dot}</span>
                       </>
                     ) : null}
                     {format.time(session.startsAt)}

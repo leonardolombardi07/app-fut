@@ -51,10 +51,9 @@ function deltaFor(target: Element, scroller: Element): number {
  * as far as needed: nothing moves if it is already in sight. Smooth, and at
  * once under reduced motion.
  *
- * Not `scrollIntoView`: it moves every box around the target, the page behind
- * a sticky panel included, and its smooth scroll inside a panel's body was
- * seen not to happen. Scrolling the one box that holds the target is
- * predictable in a column, a sheet and a full-screen view alike.
+ * Not `scrollIntoView`: that moves every box around the target, the page
+ * behind a sticky panel included. Scrolling only the box that holds the
+ * target behaves the same in a column, a sheet and a full-screen view.
  *
  * Call it from the press itself, never on hover or focus. It waits a frame so
  * the target shows what the press changed before it is measured. Give the
