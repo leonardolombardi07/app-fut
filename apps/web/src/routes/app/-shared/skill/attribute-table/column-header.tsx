@@ -23,7 +23,32 @@ import { useFormat } from '@/lib/format'
 import { AttributeHelp } from '../attribute-info'
 import { ResizeHandle, widthStep } from '../../data-table/resize-handle'
 import { labelOf, type ColumnInfo, type Features, type TableRow } from './columns'
-import { type HideableColumnId } from './filters'
+import { scoreColumnOf, type Fact, type HideableColumnId, type ScoreColumnId } from './filters'
+
+/** Ages and dates go by time; a choice goes in the order the app lists it. */
+function factSortLabels(fact: Fact) {
+  switch (fact) {
+    case 'age':
+      return {
+        first: 'attribute.table.sort.youngest',
+        second: 'attribute.table.sort.oldest',
+      } as const
+    case 'joined':
+      return {
+        first: 'attribute.table.sort.earliest',
+        second: 'attribute.table.sort.latest',
+      } as const
+    case 'country':
+      return { first: 'attribute.table.sort.az', second: 'attribute.table.sort.za' } as const
+    case 'standing':
+    case 'billing':
+    case 'foot':
+      return {
+        first: 'attribute.table.sort.listed',
+        second: 'attribute.table.sort.reversed',
+      } as const
+  }
+}
 
 /** What each way of sorting is called: scores go best or worst first, names A to Z. */
 function sortLabels(info: ColumnInfo) {
@@ -36,6 +61,8 @@ function sortLabels(info: ColumnInfo) {
         first: 'attribute.table.sort.keepersFirst',
         second: 'attribute.table.sort.forwardsFirst',
       } as const
+    case 'fact':
+      return factSortLabels(info.fact)
     case 'overall':
     case 'general':
     case 'group':
@@ -44,8 +71,8 @@ function sortLabels(info: ColumnInfo) {
   }
 }
 
-/** The column's id where it can be filtered and hidden: not the name, which always stays. */
-function filterableId(info: ColumnInfo): HideableColumnId | undefined {
+/** The column's id where it can be hidden: not the name, which always stays. */
+function hideableId(info: ColumnInfo): HideableColumnId | undefined {
   switch (info.kind) {
     case 'position':
     case 'overall':
@@ -55,10 +82,18 @@ function filterableId(info: ColumnInfo): HideableColumnId | undefined {
       return info.group
     case 'detail':
       return info.name
+    case 'fact':
+      return info.fact
     case 'player':
     case 'facet':
       return undefined
   }
+}
+
+/** The column's id where it has a filter of its own: a position or a score. */
+function filterableId(info: ColumnInfo): ScoreColumnId | 'position' | undefined {
+  const id = hideableId(info)
+  return id === undefined || info.kind === 'fact' ? undefined : (scoreColumnOf(id) ?? 'position')
 }
 
 /**
@@ -84,6 +119,7 @@ export function ColumnHeader<Value>({
   const firstDesc = column.columnDef.sortDescFirst === true
   const labels = sortLabels(info)
   const filterId = filterableId(info)
+  const hideId = hideableId(info)
   const group = info.kind === 'group' ? info.group : undefined
   const open = group !== undefined && meta.isOpen(group)
   const groupName = group === undefined ? '' : label
@@ -210,12 +246,12 @@ export function ColumnHeader<Value>({
                 />
               </MenuItem>
             )}
-            {filterId === undefined ? null : (
+            {hideId === undefined ? null : (
               <MenuItem
                 icon={<EyeOff className="size-4" />}
                 testId={`hide-${column.id}`}
                 onSelect={() => {
-                  meta.hide(filterId)
+                  meta.hide(hideId)
                 }}
               >
                 <FormattedMessage id="attribute.table.column.hide" />

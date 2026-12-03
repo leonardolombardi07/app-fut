@@ -135,6 +135,7 @@ function RosterScreen() {
                 diffs={insights.attributeDiffs}
                 editable={can('ratings.edit')}
                 caption={intl.formatMessage({ id: 'roster.title' })}
+                tableKey="roster"
                 search={search}
                 onSearchChange={setSearch}
                 onOpenPlayer={openFromPage}

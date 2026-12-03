@@ -20,6 +20,7 @@ import { defaultFocus, focusParam, type CompareFocus } from './compare/focus'
 import { ManoAMano } from './compare/mano-a-mano'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
+import { MemberMenu } from './player-view/member-menu'
 import { PlayerGames } from './player-view/player-games'
 import { PlayerView } from './player-view/player-view'
 import { type ProfileTab } from './player-view/profile-tab'
@@ -325,6 +326,7 @@ export function PlayerPanel({
               </div>
               {compare}
               <PageLink groupId={groupId} playerId={player.id} view={view} />
+              <MemberMenu groupId={groupId} player={player} onRemoved={onClose} />
               {canCollapse ? (
                 <IconButton
                   label={intl.formatMessage({ id: 'roster.panel.collapse' })}
@@ -373,6 +375,7 @@ export function PlayerPanel({
         <>
           {compare}
           <PageLink groupId={groupId} playerId={player.id} view={view} />
+          <MemberMenu groupId={groupId} player={player} onRemoved={onClose} />
           <IconButton
             label={intl.formatMessage({ id: 'roster.panel.expand' })}
             data-testid="player-panel-expand"

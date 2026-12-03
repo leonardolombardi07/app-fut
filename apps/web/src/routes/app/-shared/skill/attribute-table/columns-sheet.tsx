@@ -5,7 +5,16 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
-import { defaultLayout, toggled, type HideableColumnId, type Layout } from './filters'
+import { factLabel } from './columns'
+import {
+  defaultLayout,
+  facts,
+  isShown,
+  toggled,
+  withShown,
+  type HideableColumnId,
+  type Layout,
+} from './filters'
 
 function Section({
   title,
@@ -50,9 +59,9 @@ export function ColumnsSheet({
       <div key={id} data-testid={`column-toggle-${id}`}>
         <Switch
           label={label}
-          checked={!layout.hidden.has(id)}
-          onCheckedChange={() => {
-            onChange({ ...layout, hidden: toggled(layout.hidden, id) })
+          checked={isShown(layout, id)}
+          onCheckedChange={(checked) => {
+            onChange(withShown(layout, id, checked))
           }}
         />
       </div>
@@ -99,6 +108,15 @@ export function ColumnsSheet({
             {AttributeGroup.options.map((group) =>
               shown(group, intl.formatMessage({ id: `attribute.group.${group}` })),
             )}
+          </div>
+        </Section>
+
+        <Section
+          title={<FormattedMessage id="attribute.table.columns.facts" />}
+          description={<FormattedMessage id="attribute.table.columns.facts.description" />}
+        >
+          <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2">
+            {facts.map((fact) => shown(fact, intl.formatMessage({ id: factLabel[fact] })))}
           </div>
         </Section>
 

@@ -6,7 +6,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { ActiveFilter, ChipDivider, SmallChip } from '../../data-table/chips'
-import { CountBadge } from '../../data-table/count-badge'
 import { ExpandingSearch } from '../../data-table/expanding-search'
 import { scoreLabel } from './filter-sheet'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
@@ -23,9 +22,9 @@ const standingShort: Record<Standing, MessageKey> = {
 const iconClass = 'size-11 md:size-9'
 
 /**
- * The count, the common filters and the table's controls, as icons with
- * tooltips, laid out by the room it gets. The count is a badge on the left;
- * the search and the icons sit together on the right, and on a narrow
+ * The common filters and the table's controls, as icons with tooltips, laid
+ * out by the room it gets. The count is in the pages under the table. The
+ * search and the icons sit together on the right, and on a narrow
  * toolbar the search is an icon that opens leftwards into the field. There
  * the chips stay in the filter sheet (which has all of them), so the table
  * starts right under one line. Only when there is room for all of it do the
@@ -46,8 +45,6 @@ export function Toolbar({
   onOpenColumns,
   fullscreen,
   onFullscreenChange,
-  shown,
-  total,
 }: {
   query: string
   onQueryChange: (query: string) => void
@@ -62,8 +59,6 @@ export function Toolbar({
   onOpenColumns: () => void
   fullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
-  shown: number
-  total: number
 }) {
   const intl = useIntl()
   const filtered = activeCount > 0 || query.trim() !== ''
@@ -71,15 +66,6 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="attribute-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
-        <div className="order-1 flex shrink-0 items-center">
-          <CountBadge
-            shown={shown}
-            total={total}
-            sentence={intl.formatMessage({ id: 'attribute.table.count' }, { shown, total })}
-            testId="attribute-count"
-          />
-        </div>
-
         <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end @7xl:order-3 @7xl:flex-none">
           <ExpandingSearch
             query={query}

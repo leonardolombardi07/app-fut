@@ -8,12 +8,16 @@ import {
   overallOf,
   otherPositionsOf,
   scoreAt,
+  shownAge,
+  Billing,
+  Foot,
   type AttributeDiff,
   type AttributeKey,
   type AttributeName,
   type AttributeRef,
   type Attributes,
-  type Billing,
+  type CountryCode,
+  type Instant,
   type Membership,
   type OverallChange,
   type Player,
@@ -45,10 +49,11 @@ import {
 } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
 import { Eye, Pencil, SlidersHorizontal, Sparkles, Trophy, UserPen } from 'lucide-react'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
+import { now } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { needlesOf } from '@/lib/search'
@@ -58,7 +63,14 @@ import { ScoreChip } from '../score-chip'
 import { ColumnHeader } from './column-header'
 import { PositionChip } from './position-chip'
 import { ScoreInput } from './score-input'
-import { type HideableColumnId, type ScoreColumnId, type Standing } from './filters'
+import {
+  standings,
+  type Fact,
+  type HideableColumnId,
+  type ScoreColumnId,
+  type Standing,
+} from './filters'
+import { Flag } from '../../country'
 import { PlayerAvatar } from '../../player-avatar'
 import { peekOnClick, usePeek } from '../../player-peek'
 
@@ -87,6 +99,8 @@ export type ColumnInfo =
   | { kind: 'position' }
   /** Only there to filter by: never shown. */
   | { kind: 'facet' }
+  /** Something about the person, shown when asked for in the columns sheet. */
+  | { kind: 'fact'; fact: Fact }
   | { kind: 'overall' }
   /** The organizers' own overall of the attributes, which they type over. */
   | { kind: 'general' }
@@ -177,6 +191,78 @@ function byPosition(a: Row<Features, TableRow>, b: Row<Features, TableRow>): num
   )
 }
 
+/** The words for each fact, as the profile names them. */
+export const factLabel: Record<Fact, MessageKey> = {
+  standing: 'profile.fact.role',
+  billing: 'profile.fact.billing',
+  country: 'profile.fact.country',
+  age: 'profile.fact.age',
+  foot: 'profile.fact.foot',
+  joined: 'profile.fact.joined',
+}
+
+const standingLabel: Record<Standing, MessageKey> = {
+  admins: 'profile.standing.admins',
+  members: 'profile.standing.members',
+  hired: 'profile.standing.hired',
+  guests: 'profile.standing.guests',
+  outside: 'attribute.table.who.outside',
+}
+
+/** Sorts a list of choices in the order the list gives them; unknown last. */
+function inOrder<Value>(order: readonly Value[], of: (row: TableRow) => Value | undefined) {
+  return function byOrder(a: Row<Features, TableRow>, b: Row<Features, TableRow>): number {
+    const left = of(a.original)
+    const right = of(b.original)
+    return (
+      (left === undefined ? Infinity : order.indexOf(left)) -
+      (right === undefined ? Infinity : order.indexOf(right))
+    )
+  }
+}
+
+/** A fact about the person; a dash when it is not known or not shown. */
+function FactCell({ row, column }: CellContext<Features, TableRow>) {
+  const intl = useIntl()
+  const info = column.columnDef.meta?.info
+  if (info?.kind !== 'fact') return null
+  const { player, membership } = row.original
+  switch (info.fact) {
+    case 'standing':
+      return <FormattedMessage id={standingLabel[row.original.standing]} />
+    case 'billing':
+      return membership ? <FormattedMessage id={`billing.${membership.billing}`} /> : unknownValue
+    case 'country':
+      return player.country === undefined ? (
+        unknownValue
+      ) : (
+        <span
+          className="inline-flex items-center gap-1.5"
+          title={intl.formatDisplayName(player.country, { type: 'region' })}
+        >
+          <Flag code={player.country} />
+          {player.country}
+        </span>
+      )
+    case 'age': {
+      const age = shownAge(player, now())
+      return age === null ? unknownValue : intl.formatNumber(age)
+    }
+    case 'foot':
+      return player.foot === undefined ? (
+        unknownValue
+      ) : (
+        <FormattedMessage id={`foot.${player.foot}`} />
+      )
+    case 'joined':
+      return membership
+        ? intl.formatDate(membership.joinedAt, { month: 'short', year: 'numeric' })
+        : unknownValue
+  }
+}
+
+const factClass = 'h-11 truncate px-2 text-center text-xs text-text-muted md:h-9'
+
 /** The words that name a column, in its header and its menus. */
 export function labelOf(info: ColumnInfo): MessageKey {
   switch (info.kind) {
@@ -185,6 +271,8 @@ export function labelOf(info: ColumnInfo): MessageKey {
       return 'attribute.player'
     case 'position':
       return 'attribute.table.position'
+    case 'fact':
+      return factLabel[info.fact]
     case 'overall':
       return 'attribute.rating'
     case 'general':
@@ -336,6 +424,7 @@ function keyOf(info: ColumnInfo | undefined): AttributeKey | undefined {
     case 'player':
     case 'position':
     case 'facet':
+    case 'fact':
     case 'overall':
     case undefined:
       return undefined
@@ -369,8 +458,7 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
   const info = column.columnDef.meta?.info
   const { membership, player } = row.original
   const key = keyOf(info)
-  const savedValue =
-    key === undefined ? null : scoreAt(row.original.saved, key, player.position)
+  const savedValue = key === undefined ? null : scoreAt(row.original.saved, key, player.position)
   const pending = row.original.pending && savedValue !== value
   const moved =
     info?.kind === 'general'
@@ -389,16 +477,20 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
     !membership ||
     (info?.kind !== 'general' && info?.kind !== 'group' && info?.kind !== 'detail')
   ) {
-    return change === null ? (
-      format.score(value)
-    ) : (
-      /* Hovering the overall shows what it is made of. */
+    if (change === null) return format.score(value)
+    const shown = (
+      <span className="inline-flex items-center justify-center gap-1">
+        {format.score(value)}
+        {change}
+      </span>
+    )
+    /* Only the overall says what it is made of: a group or detail is already one thing. */
+    return info?.kind === 'general' ? (
       <OverallTooltip attributes={row.original.attributes} position={player.position}>
-        <span className="inline-flex items-center justify-center gap-1">
-          {format.score(value)}
-          {change}
-        </span>
+        {shown}
       </OverallTooltip>
+    ) : (
+      shown
     )
   }
   const input = (
@@ -417,15 +509,19 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
       }}
     />
   )
-  return change === null ? (
-    input
-  ) : (
+  if (change === null) return input
+  const edited = (
+    <span className="flex items-center justify-center gap-1">
+      {input}
+      {change}
+    </span>
+  )
+  return info.kind === 'general' ? (
     <OverallTooltip attributes={row.original.attributes} position={player.position}>
-      <span className="flex items-center justify-center gap-1">
-        {input}
-        {change}
-      </span>
+      {edited}
     </OverallTooltip>
+  ) : (
+    edited
   )
 }
 
@@ -490,17 +586,85 @@ export const columns = helper.columns([
       meta: { info: { kind: 'facet' }, headClass: '', cellClass: '' },
     },
   ),
+  /* About the person: off until chosen. Role and payment also filter, as before. */
   helper.accessor((row): Standing => row.standing, {
     id: 'standing',
+    size: 128,
+    minSize: 72,
+    maxSize: 240,
+    header: ColumnHeader,
+    cell: FactCell,
     filterFn: 'arrHas',
-    enableSorting: false,
-    meta: { info: { kind: 'facet' }, headClass: '', cellClass: '' },
+    sortFn: inOrder(standings, (row) => row.standing),
+    sortDescFirst: false,
+    meta: { info: { kind: 'fact', fact: 'standing' }, headClass, cellClass: factClass },
   }),
   helper.accessor((row): Billing | undefined => row.membership?.billing, {
     id: 'billing',
+    size: 128,
+    minSize: 72,
+    maxSize: 240,
+    header: ColumnHeader,
+    cell: FactCell,
     filterFn: 'arrHas',
-    enableSorting: false,
-    meta: { info: { kind: 'facet' }, headClass: '', cellClass: '' },
+    sortFn: inOrder(Billing.options, (row) => row.membership?.billing),
+    sortDescFirst: false,
+    meta: { info: { kind: 'fact', fact: 'billing' }, headClass, cellClass: factClass },
+  }),
+  helper.accessor((row): CountryCode | undefined => row.player.country, {
+    id: 'country',
+    size: 96,
+    minSize: 64,
+    maxSize: 200,
+    header: ColumnHeader,
+    cell: FactCell,
+    sortFn: sortFn_basic,
+    sortUndefined: 'last',
+    sortDescFirst: false,
+    meta: { info: { kind: 'fact', fact: 'country' }, headClass, cellClass: factClass },
+  }),
+  helper.accessor((row): number | undefined => shownAge(row.player, now()) ?? undefined, {
+    id: 'age',
+    size: 80,
+    minSize: 56,
+    maxSize: 160,
+    header: ColumnHeader,
+    cell: FactCell,
+    sortFn: sortFn_basic,
+    sortUndefined: 'last',
+    sortDescFirst: false,
+    meta: {
+      info: { kind: 'fact', fact: 'age' },
+      headClass,
+      cellClass: cn(factClass, 'tabular-nums'),
+    },
+  }),
+  helper.accessor((row): Foot | undefined => row.player.foot, {
+    id: 'foot',
+    size: 104,
+    minSize: 64,
+    maxSize: 200,
+    header: ColumnHeader,
+    cell: FactCell,
+    sortFn: inOrder(Foot.options, (row) => row.player.foot),
+    sortDescFirst: false,
+    meta: { info: { kind: 'fact', fact: 'foot' }, headClass, cellClass: factClass },
+  }),
+  helper.accessor((row): Instant | undefined => row.membership?.joinedAt, {
+    id: 'joined',
+    size: 112,
+    minSize: 72,
+    maxSize: 200,
+    header: ColumnHeader,
+    cell: FactCell,
+    sortFn: sortFn_basic,
+    sortUndefined: 'last',
+    sortDescFirst: false,
+    meta: {
+      info: { kind: 'fact', fact: 'joined' },
+      headClass,
+      cellClass: cn(factClass, 'tabular-nums'),
+    },
   }),
   helper.accessor((row): Score => row.rating ?? undefined, {
     id: 'overall',

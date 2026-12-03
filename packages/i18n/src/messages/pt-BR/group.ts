@@ -19,11 +19,11 @@ export const group = {
   'member.edit.role': 'Papel',
   'member.edit.billing': 'Como paga',
   'member.edit.position': 'Posição',
-  'member.remove': 'Tirar do grupo',
-  'member.remove.title': 'Tirar {name} do grupo?',
+  'member.remove': 'Remover do grupo',
+  'member.remove.title': 'Remover {name} do grupo?',
   'member.remove.description':
     'O histórico de jogos e o caixa ficam guardados. Dá para chamar de volta depois.',
-  'member.remove.confirm': 'Tirar do grupo',
+  'member.remove.confirm': 'Remover do grupo',
   'member.remove.keep': 'Manter',
   'settings.overrides.title': 'Liberações',
   'settings.overrides.description':
