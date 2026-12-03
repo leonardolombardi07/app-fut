@@ -118,6 +118,7 @@ export function LineupEditor<Team extends TeamSheet>({
   hiddenTeams,
   teamMenu,
   teamBadge,
+  teamFormation,
   sessionId,
 }: {
   teams: Team[]
@@ -141,6 +142,8 @@ export function LineupEditor<Team extends TeamSheet>({
   teamMenu?: ((team: Team) => ReactNode) | undefined
   /** In place of a team's badge over its pitch, such as its colours to edit. */
   teamBadge?: ((team: Team) => ReactNode) | undefined
+  /** In place of a team's formation over its pitch, such as a control to change it. */
+  teamFormation?: ((team: Team) => ReactNode) | undefined
   /** The session these teams play: with it, a selected player can be compared with another. */
   sessionId?: SessionId | undefined
 }) {
@@ -489,7 +492,12 @@ export function LineupEditor<Team extends TeamSheet>({
               className={cn('min-w-0', focused && 'lg:col-span-3')}
             >
               <div className="overflow-hidden rounded-2xl">
-                <PitchHeading team={team} menu={teamMenu?.(team)} badge={teamBadge?.(team)}>
+                <PitchHeading
+                  team={team}
+                  menu={teamMenu?.(team)}
+                  badge={teamBadge?.(team)}
+                  formation={teamFormation?.(team)}
+                >
                   {average === null ? null : (
                     <span className="font-display text-xl leading-none">
                       <span className="sr-only">

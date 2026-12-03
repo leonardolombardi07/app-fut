@@ -36,7 +36,7 @@ function Badges({
   return (
     <div data-no-drag className="absolute -top-3.5 right-2 z-10 flex items-center gap-1">
       {onEdit ? (
-        <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
+        <TeamColourEditor team={team} teams={teams} onEdit={onEdit} cue />
       ) : (
         <TeamBadge
           colours={team.colours}

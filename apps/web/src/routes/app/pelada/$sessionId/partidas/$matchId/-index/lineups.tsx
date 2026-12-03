@@ -8,13 +8,15 @@ import {
   type PlayerId,
   type TeamSheet,
 } from '@repo/domain'
-import { Pencil, RectangleHorizontal, RectangleVertical } from 'lucide-react'
+import { Palette, Pencil, RectangleHorizontal, RectangleVertical } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
-import { correctLineups } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
+import { Tooltip } from '@/components/ui/tooltip'
+import { correctLineups, teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { LineupEditor } from '../../../../../-shared/lineup-editor/lineup-editor'
 import { PitchHeading } from '../../../../../-shared/lineup-editor/pitch-heading'
@@ -69,11 +71,14 @@ export function Lineups({
   day,
   editable,
   member,
+  onColours,
 }: {
   match: Match
   events: readonly MatchEvent[]
   day: SessionDay
   editable: boolean
+  /** Opens what each side wore, from its badge over the pitch. */
+  onColours?: (() => void) | undefined
   /** Outsiders see what happened in the match, never the group's numbers. */
   member: boolean
 }) {
@@ -238,7 +243,11 @@ export function Lineups({
             data-testid="lineups-pitch"
             className="flex flex-col overflow-hidden rounded-2xl flat:grid flat:grid-cols-2"
           >
-            <PitchHeading team={home} className="flat:order-1" />
+            <PitchHeading
+              team={home}
+              className="flat:order-1"
+              badge={onColours ? <ColoursCue team={home} onOpen={onColours} /> : undefined}
+            />
             <div
               className="flex flex-col flat:order-3 flat:col-span-2 flat:flex-row"
               data-testid="field"
@@ -246,7 +255,11 @@ export function Lineups({
               {half(home, true)}
               {half(away, false)}
             </div>
-            <PitchHeading team={away} className="flat:order-2" />
+            <PitchHeading
+              team={away}
+              className="flat:order-2"
+              badge={onColours ? <ColoursCue team={away} onOpen={onColours} /> : undefined}
+            />
           </div>
 
           {home.lineup.bench.length + away.lineup.bench.length === 0 ? null : (
@@ -299,6 +312,34 @@ export function Lineups({
         </Button>
       ) : null}
     </div>
+  )
+}
+
+/** A side's badge with a brush: what it wore in this match, to change. */
+function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
+  const intl = useIntl()
+  const label = intl.formatMessage({ id: 'match.colours.edit' }, { team: team.name })
+  return (
+    <Tooltip label={label}>
+      <button
+        type="button"
+        data-testid={`match-colours-cue-${team.id}`}
+        className="-my-1 inline-flex min-h-11 shrink-0 items-center rounded-full focus-visible:outline-2 focus-visible:outline-on-pitch"
+        onClick={onOpen}
+      >
+        <span className="flex h-7 items-center gap-0.5 rounded-full border border-border bg-surface pr-1.5 text-text">
+          <TeamBadge
+            colours={team.colours}
+            picture={teamPicture(team)}
+            name={team.name}
+            size="sm"
+            className="-my-px -ml-px size-7 rounded-full"
+          />
+          <Palette aria-hidden="true" className="size-3.5" />
+        </span>
+        <span className="sr-only">{label}</span>
+      </button>
+    </Tooltip>
   )
 }
 
