@@ -24,6 +24,7 @@ import { useDrag, type Point } from '../drag/use-drag'
 import { usePan } from '../drag/use-pan'
 import { nameOf, type Squad } from '../use-squad'
 import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
+import { usePeek } from '../player-peek'
 import { PlayerMenu, PlayerPanelActions, type PlayerCommands } from './player-actions'
 import { CardGhost, CardShadow, PlayerCard, type CardFacts } from './player-card'
 import { PlayerFacts } from './player-facts'
@@ -74,6 +75,7 @@ export function TeamBoard({
   onDuplicate,
   matches,
   hiddenTeams,
+  onParticipants,
   fill,
 }: {
   groupId: GroupId
@@ -94,6 +96,8 @@ export function TeamBoard({
   matches?: ((playerId: PlayerId) => boolean) | undefined
   /** Columns out of sight, from the board's filter. */
   hiddenTeams?: ReadonlySet<TeamId> | undefined
+  /** Shows the list of who is going; without it the waiting column links to the session's page. */
+  onParticipants?: (() => void) | undefined
   /** Takes the height that is left. Otherwise it is as tall as its tallest column. */
   fill: boolean
 }) {
@@ -101,6 +105,7 @@ export function TeamBoard({
   const board = useRef<HTMLDivElement>(null)
   const pan = usePan()
   const [openPick, setOpenPick] = useState<BoardPick>()
+  const peek = usePeek()
   /* Kept in sight while the others scroll. This person's view, so never saved. */
   const [pinnedId, setPinnedId] = useState<TeamId>()
   const editable = onEdit !== undefined
@@ -320,7 +325,13 @@ export function TeamBoard({
                     />
                   }
                   onOpen={() => {
-                    setOpenPick(pick)
+                    /*
+                     * A tap is to look at the player, beside the board; what can be done
+                     * with them stays in the card's menu. Where nothing can show them
+                     * beside it, the actions sheet still opens.
+                     */
+                    if (peek) peek(playerId)
+                    else setOpenPick(pick)
                   }}
                   onPress={(event) => {
                     drag.press(event, { kind: 'card', pick })
@@ -391,7 +402,20 @@ export function TeamBoard({
               ) : null}
             </div>
             {cardList(null, waiting)}
-            {sessionId === undefined ? null : (
+            {onParticipants ? (
+              <div className="p-1">
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  data-testid="board-participants"
+                  onClick={onParticipants}
+                  className={footerClass}
+                >
+                  <UserPlus aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="board.participants" />
+                </button>
+              </div>
+            ) : sessionId === undefined ? null : (
               <div className="p-1">
                 <Link to="/app/pelada/$sessionId" params={{ sessionId }} className={footerClass}>
                   <UserPlus aria-hidden="true" className="size-4" />
