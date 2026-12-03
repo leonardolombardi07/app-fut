@@ -7,5 +7,5 @@ export const playerView = {
   'profile.standing.members': 'Membro',
   'profile.standing.guests': 'Convidado',
   'profile.standing.hired': 'Goleiro contratado',
-  'overall.summary': 'Geral e grupos de atributos',
+  'overall.summary': 'O que forma o geral',
 } as const

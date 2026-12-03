@@ -24,6 +24,7 @@ import { type MatchFilter } from '../stats/match-history'
 import { allSources } from '../stats/scope'
 import { useStats } from '../stats/use-stats'
 import { ScopedLedger } from '../ledger/scoped-ledger'
+import { OverallTooltip } from '../skill/overall-tooltip'
 import { ScoreChange } from '../skill/score-change'
 import { shownScore } from '../skill/score-chip'
 import { AttributesTab } from './attributes-tab'
@@ -104,17 +105,19 @@ function Heading({
               <FormattedMessage id="profile.guest" />
             </Badge>
           ) : null}
-          {overall === null ? null : (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 text-sm leading-6"
-              data-testid="profile-overall"
-            >
-              <span className="text-text-muted">
-                <FormattedMessage id="attribute.table.general" />
+          {overall === null || membership === undefined ? null : (
+            <OverallTooltip attributes={membership.attributes} position={player.position}>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 text-sm leading-6"
+                data-testid="profile-overall"
+              >
+                <span className="text-text-muted">
+                  <FormattedMessage id="attribute.table.general" />
+                </span>
+                <span className="font-semibold tabular-nums">{format.score(overall)}</span>
+                <ScoreChange change={insights.overallChanges.get(player.id)} />
               </span>
-              <span className="font-semibold tabular-nums">{format.score(overall)}</span>
-              <ScoreChange change={insights.overallChanges.get(player.id)} />
-            </span>
+            </OverallTooltip>
           )}
         </div>
       </div>

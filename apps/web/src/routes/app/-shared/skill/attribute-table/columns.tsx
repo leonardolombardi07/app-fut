@@ -49,6 +49,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { needlesOf } from '@/lib/search'
+import { OverallTooltip } from '../overall-tooltip'
 import { ScoreChange } from '../score-change'
 import { ScoreChip } from '../score-chip'
 import { ColumnHeader } from './column-header'
@@ -340,10 +341,13 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
     return change === null ? (
       format.score(value)
     ) : (
-      <span className="inline-flex items-center justify-center gap-1">
-        {format.score(value)}
-        {change}
-      </span>
+      /* Hovering the overall shows what it is made of. */
+      <OverallTooltip attributes={row.original.attributes} position={player.position}>
+        <span className="inline-flex items-center justify-center gap-1">
+          {format.score(value)}
+          {change}
+        </span>
+      </OverallTooltip>
     )
   }
   const input = (
