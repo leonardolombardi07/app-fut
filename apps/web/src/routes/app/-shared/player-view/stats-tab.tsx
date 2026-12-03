@@ -8,11 +8,12 @@ import { unknownValue } from '@/lib/punctuation'
 import { ResultRecord } from '../result-disc'
 import { useMetricFormat } from '../stats/metric-format'
 import { metrics, type MetricId } from '../stats/metrics'
-import { rangeOf, type Period } from '../stats/period'
+import { rangeOf } from '../stats/period'
 import { PlayerDays } from '../stats/player-days'
 import { allSources, type Sources } from '../stats/scope'
 import { StatsFilters } from '../stats/stats-filters'
-import { useStats } from '../stats/use-stats'
+import { useStats, type StatsView } from '../stats/use-stats'
+import { wholeHistory } from './player-games'
 
 function Tile({
   label,
@@ -34,34 +35,78 @@ function Tile({
   )
 }
 
-/** A player's numbers in the group cover their whole history there. */
-const wholeHistory: Period = { kind: 'all' }
+/** What the tab reads: the whole history, narrowed by its filters. */
+type View = Omit<StatsView, 'allTime'>
 
 /**
  * What the player did in the group: totals, rates and the days they played.
  * Peladas and the group's championships both count, narrowed by the same
  * filters as the group's statistics: which peladas, championships and weekdays.
+ * Unfiltered it reads the profile's own projection (`whole`), so opening the
+ * tab computes nothing again; only a filter projects anew.
  */
 export function StatsTab({
   playerId,
   groupId,
   insights,
+  whole,
 }: {
   playerId: PlayerId
   groupId: GroupId
   insights: GroupInsights
+  /** The player's whole history in the group, as the profile computed it. */
+  whole: View
+}) {
+  const [sources, setSources] = useState<Sources>(allSources)
+  return sources === allSources ? (
+    <Body playerId={playerId} view={whole} sources={sources} onSourcesChange={setSources} />
+  ) : (
+    <Filtered
+      playerId={playerId}
+      groupId={groupId}
+      insights={insights}
+      sources={sources}
+      onSourcesChange={setSources}
+    />
+  )
+}
+
+/** The tab with some peladas, championships or weekdays left out. */
+function Filtered({
+  playerId,
+  groupId,
+  insights,
+  sources,
+  onSourcesChange,
+}: {
+  playerId: PlayerId
+  groupId: GroupId
+  insights: GroupInsights
+  sources: Sources
+  onSourcesChange: (sources: Sources) => void
+}) {
+  const view = useStats(groupId, insights, wholeHistory, sources, 'players')
+  return (
+    <Body playerId={playerId} view={view} sources={sources} onSourcesChange={onSourcesChange} />
+  )
+}
+
+function Body({
+  playerId,
+  view,
+  sources,
+  onSourcesChange,
+}: {
+  playerId: PlayerId
+  view: View
+  sources: Sources
+  onSourcesChange: (sources: Sources) => void
 }) {
   const intl = useIntl()
   const format = useFormat()
   const formatValue = useMetricFormat()
-  const [sources, setSources] = useState<Sources>(allSources)
-  const { stats, hasCompetitions, options } = useStats(
-    groupId,
-    insights,
-    wholeHistory,
-    sources,
-    'players',
-  )
+  const setSources = onSourcesChange
+  const { stats, hasCompetitions, options } = view
   const row = stats.players.get(playerId)
   const firstDay = stats.days.find((day) => day.startsAt !== null)?.startsAt ?? undefined
   const range = useMemo(

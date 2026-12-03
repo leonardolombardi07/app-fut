@@ -19,7 +19,6 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { useOpenSide } from '../player-peek'
 import { sectionOf } from '../roster-section'
-import { SideView } from '../side-view'
 import { type MatchFilter } from '../stats/match-history'
 import { allSources } from '../stats/scope'
 import { useStats } from '../stats/use-stats'
@@ -30,7 +29,7 @@ import { shownScore } from '../skill/score-chip'
 import { AttributesTab } from './attributes-tab'
 import { OverviewTab } from './overview-tab'
 import { PlayerCard } from './player-card'
-import { PlayerGames, wholeHistory } from './player-games'
+import { PlayerGamesSide, wholeHistory } from './player-games'
 import { PlaystylesTab } from './playstyles-tab'
 import { SimilarTab } from './similar-tab'
 import { StatsTab } from './stats-tab'
@@ -186,8 +185,9 @@ export function PlayerView({
   const viewer = useViewer()
   /* Computed once here and passed down: every tab reads the same history. */
   const insights = useGroupInsights(groupId)
-  const { stats } = useStats(groupId, insights, wholeHistory, allSources, 'players')
-  const record = stats.players.get(player.id)
+  /* The whole history, read once: the heading's counts and the statistics tab unfiltered. */
+  const whole = useStats(groupId, insights, wholeHistory, allSources, 'players')
+  const record = whole.stats.players.get(player.id)
   const openSide = useOpenSide()
   const openGames =
     onOpenGames ??
@@ -195,19 +195,12 @@ export function PlayerView({
       ? undefined
       : (filter: MatchFilter) => {
           openSide(`player-games:${player.id}:${filter}`, (close) => (
-            <SideView
-              kicker={displayName(player)}
-              title={intl.formatMessage({ id: 'profile.games' })}
+            <PlayerGamesSide
+              groupId={groupId}
+              playerId={player.id}
+              filter={filter}
               onClose={close}
-              testId="player-games-panel"
-            >
-              <PlayerGames
-                groupId={groupId}
-                insights={insights}
-                playerId={player.id}
-                filter={filter}
-              />
-            </SideView>
+            />
           ))
         })
   const viewerStanding = useStanding(groupId, viewer.playerId)
@@ -308,7 +301,7 @@ export function PlayerView({
           />
         </TabPanel>
         <TabPanel value="estatisticas">
-          <StatsTab playerId={player.id} groupId={groupId} insights={insights} />
+          <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
         </TabPanel>
         {seesMoney ? (
           <TabPanel value="caixa">
