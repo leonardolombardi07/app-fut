@@ -73,7 +73,7 @@ import { applyTeamChanges, currentTeams, teamsStandAt } from './team-commands'
 
 /* ---------------------------- Groups and members --------------------------- */
 
-/** Not undoable: there is no deleting a group. */
+/** Not undoable: deleting it (`deleteGroup`) is the explicit, confirmed way back. */
 export async function createGroup(input: {
   name: string
   icon?: GroupIcon
@@ -572,7 +572,7 @@ export async function joinByInvite(input: {
 
 /* --------------------------------- Sessions -------------------------------- */
 
-/** Not undoable: calling a session off is the explicit, announced way. */
+/** Not undoable: calling it off, or deleting it, is the explicit, confirmed way back. */
 export async function createSession(input: {
   groupId: string
   name?: string

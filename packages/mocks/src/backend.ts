@@ -57,6 +57,7 @@ import {
   calendarDay,
   can,
   effectiveEntries,
+  standingEntriesFor,
   ledgerAccess,
   mayEditPool,
   paidCharges,
@@ -173,6 +174,7 @@ import {
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
+import { hiddenOf, isHidden, namesHidden, visibleRows } from './deletions'
 
 /*
  * The mock server's behaviour: reads and commands over the store, with the
@@ -1790,22 +1792,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (session.status !== 'scheduled')
       refuse('conflict', 'Only a scheduled session can be cancelled')
     ctx.db.put('sessions', { ...session, status: 'cancelled' })
-    /* A court held for a pelada that will not happen is given back. */
-    const actor = signedIn(ctx)
-    for (const booking of ctx.db.rows('bookings')) {
-      if (
-        booking.purpose.kind === 'session' &&
-        booking.purpose.sessionId === session.id &&
-        holdsCourt(booking)
-      ) {
-        ctx.db.put('bookings', {
-          ...booking,
-          status: 'cancelled',
-          decidedBy: actor,
-          decidedAt: ctx.now,
-        })
-      }
-    }
+    releaseCourts(ctx, signedIn(ctx), forSession(session.id))
   },
 
   answerSession(ctx, input) {
@@ -3412,6 +3399,174 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       settleCompetition(ctx, next.id)
     })
   },
+
+  /* Deleting: tombstones the reads skip (deletions.ts). */
+  deleteSession(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    const actor = allow(ctx, session.groupId, 'session.manage')
+    refuseStandingMoney(ctx, session.groupId, { sessionId: session.id })
+    releaseCourts(ctx, actor, forSession(session.id))
+    ctx.db.markDeleted({ kind: 'session', id: session.id, by: actor, at: ctx.now })
+  },
+
+  restoreSession(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    if (!ctx.db.deletion('session', session.id)) return
+    allow(ctx, session.groupId, 'session.manage')
+    if (ctx.db.deletion('group', session.groupId)) refuse('notFound', 'Group not found')
+    if (ctx.db.deletion('venue', session.venueId)) refuse('conflict', 'Its venue was deleted')
+    ctx.db.unmarkDeleted('session', session.id)
+  },
+
+  deleteCompetition(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    const actor = signedIn(ctx)
+    if (competition.series !== undefined) {
+      refuse('conflict', 'A division of a series is not deleted')
+    }
+    const groupId = competition.groupId
+    if (groupId !== undefined) {
+      refuseStandingMoney(ctx, groupId, { competitionId: competition.id })
+    }
+    releaseCourts(
+      ctx,
+      actor,
+      (booking) =>
+        booking.purpose.kind === 'competition' && booking.purpose.competitionId === competition.id,
+    )
+    ctx.db.markDeleted({ kind: 'competition', id: competition.id, by: actor, at: ctx.now })
+  },
+
+  restoreCompetition(ctx, input) {
+    const competition = found(ctx.db.get('competitions', input.competitionId), 'Competition')
+    if (!ctx.db.deletion('competition', competition.id)) return
+    managedCompetition(ctx, competition.id)
+    if (competition.groupId !== undefined && ctx.db.deletion('group', competition.groupId)) {
+      refuse('notFound', 'Group not found')
+    }
+    ctx.db.unmarkDeleted('competition', competition.id)
+  },
+
+  deleteGroup(ctx, input) {
+    found(ctx.db.get('groups', input.groupId), 'Group')
+    const actor = allow(ctx, input.groupId, 'group.edit')
+    const sessions = new Set(
+      ctx.db
+        .rows('sessions')
+        .filter((row) => row.groupId === input.groupId)
+        .map((row) => row.id),
+    )
+    const competitions = new Set(
+      ctx.db
+        .rows('competitions')
+        .filter((row) => row.groupId === input.groupId)
+        .map((row) => row.id),
+    )
+    releaseCourts(
+      ctx,
+      actor,
+      (booking) =>
+        booking.groupId === input.groupId ||
+        (booking.purpose.kind === 'session' && sessions.has(booking.purpose.sessionId)) ||
+        (booking.purpose.kind === 'competition' && competitions.has(booking.purpose.competitionId)),
+    )
+    ctx.db.markDeleted({ kind: 'group', id: input.groupId, by: actor, at: ctx.now })
+  },
+
+  restoreGroup(ctx, input) {
+    found(ctx.db.get('groups', input.groupId), 'Group')
+    if (!ctx.db.deletion('group', input.groupId)) return
+    allow(ctx, input.groupId, 'group.edit')
+    ctx.db.unmarkDeleted('group', input.groupId)
+  },
+
+  deleteVenue(ctx, input) {
+    const actor = signedIn(ctx)
+    const venue = found(ctx.db.get('venues', input.venueId), 'Venue')
+    if (!mayDeleteVenue(ctx, venue, actor)) refuse('forbidden', 'Not allowed to delete this venue')
+    if (venueInUse(ctx, venue.id)) refuse('conflict', 'This venue is in use')
+    ctx.db.markDeleted({ kind: 'venue', id: venue.id, by: actor, at: ctx.now })
+  },
+
+  restoreVenue(ctx, input) {
+    const actor = signedIn(ctx)
+    const venue = found(ctx.db.get('venues', input.venueId), 'Venue')
+    if (!ctx.db.deletion('venue', venue.id)) return
+    if (!mayDeleteVenue(ctx, venue, actor)) refuse('forbidden', 'Not allowed to restore this venue')
+    ctx.db.unmarkDeleted('venue', venue.id)
+  },
+
+  revokeInvite(ctx, input) {
+    const invite = found(ctx.db.get('invites', input.inviteId), 'Invite')
+    allow(ctx, invite.groupId, 'session.manage')
+    if (invite.expiresAt <= ctx.now) return
+    ctx.db.put('invites', { ...invite, expiresAt: ctx.now })
+  },
+}
+
+/* --------------------------------- Deleting --------------------------------- */
+
+/** Money is never deleted with what it was for: it is reversed in the caixa first. */
+function refuseStandingMoney(
+  ctx: Context,
+  groupId: GroupId,
+  target: { sessionId: SessionId } | { competitionId: CompetitionId },
+): void {
+  if (standingEntriesFor(groupLedger(ctx, groupId), target).length > 0) {
+    refuse('conflict', 'Its caixa entries still count: reverse them first')
+  }
+}
+
+/** Courts held for what will not happen are given back. */
+function releaseCourts(ctx: Context, actor: PlayerId, held: (booking: Booking) => boolean): void {
+  for (const booking of ctx.db.rows('bookings')) {
+    if (holdsCourt(booking) && held(booking)) {
+      ctx.db.put('bookings', {
+        ...booking,
+        status: 'cancelled',
+        decidedBy: actor,
+        decidedAt: ctx.now,
+      })
+    }
+  }
+}
+
+function forSession(sessionId: SessionId) {
+  return function held(booking: Booking): boolean {
+    return booking.purpose.kind === 'session' && booking.purpose.sessionId === sessionId
+  }
+}
+
+/** Who added the venue, or who may edit it now. */
+function mayDeleteVenue(ctx: Context, venue: Venue, actor: PlayerId): boolean {
+  const added = ctx.db
+    .rows('venueChanges')
+    .some(
+      (change) => change.venueId === venue.id && change.kind === 'created' && change.by === actor,
+    )
+  if (added) return true
+  const reach = reachOf(ctx, actor)
+  return mayEditVenue(venue, reach.adminOf, reach.managerOf)
+}
+
+/** Whether anything still in sight points at the venue. */
+function venueInUse(ctx: Context, venueId: VenueId): boolean {
+  const hidden = hiddenOf(ctx.db)
+  function visible<Name extends ResourceName>(name: Name, row: Row<Name>): boolean {
+    return !isHidden(name, row, hidden)
+  }
+  return (
+    ctx.db.rows('sessions').some((row) => row.venueId === venueId && visible('sessions', row)) ||
+    ctx.db
+      .rows('groups')
+      .some(
+        (row) => row.slots.some((slot) => slot.venueId === venueId) && visible('groups', row),
+      ) ||
+    ctx.db
+      .rows('competitions')
+      .some((row) => row.venueId === venueId && visible('competitions', row)) ||
+    ctx.db.rows('bookings').some((row) => row.venueId === venueId && holdsCourt(row))
+  )
 }
 
 /** Whether a game has happened: finished, live, or decided by W.O. */
@@ -3759,6 +3914,14 @@ function isCommand(name: string): name is CommandName {
  * produced `data`, and it selects the matching handler here.
  */
 /** Run a command, then bring every championship it touched up to date. Returns what else changed. */
+/** The commands that take a tombstone away, which name what is out of sight on purpose. */
+const restores: ReadonlySet<CommandName> = new Set([
+  'restoreSession',
+  'restoreCompetition',
+  'restoreGroup',
+  'restoreVenue',
+])
+
 function run(name: CommandName, ctx: Context, data: unknown): ResourceName[] {
   const competitions = competitionsTouched(ctx, data)
   const before: Before = {
@@ -4003,8 +4166,8 @@ export function createMockBackend(options: {
     list(resource) {
       if (!isResource(resource)) return refusal('notFound', `Unknown resource: ${resource}`)
       db.sync()
-      /* Read scoping by actor is NOT simulated: every row is returned. */
-      const rows: Row<ResourceName>[] = db.rows(resource)
+      /* Read scoping by actor is NOT simulated: every row in sight is returned. */
+      const rows: Row<ResourceName>[] = visibleRows(db, resource)
       return { status: 200, body: { rows } }
     },
 
@@ -4026,6 +4189,10 @@ export function createMockBackend(options: {
       }
       /* Idempotency: a command id that was already applied is acknowledged, not repeated. */
       if (db.wasProcessed(envelope.data.commandId)) return { status: 204 }
+      /* What was deleted is not there for anyone; restoring looks at its own target. */
+      if (!restores.has(name) && namesHidden(input.data, hiddenOf(db))) {
+        return refusal('notFound', 'Not found: it was deleted')
+      }
       let alsoChanged: ResourceName[]
       try {
         alsoChanged = run(

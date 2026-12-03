@@ -583,3 +583,19 @@ export function mayAmend(access: LedgerAccess, actor: PlayerId, entry: LedgerEnt
   if (access.manage) return true
   return access.recordOwn && entry.recordedBy === actor && entry.kind !== 'charge'
 }
+
+/**
+ * The entries that still count for a pelada or a championship. While there
+ * are any, it is not deleted: money is reversed in the caixa, where it is
+ * seen, and never goes away with what it was for.
+ */
+export function standingEntriesFor(
+  entries: readonly LedgerEntry[],
+  target: { sessionId: SessionId } | { competitionId: CompetitionId },
+): MoneyEntry[] {
+  return effectiveEntries(entries).filter((entry) =>
+    'sessionId' in target
+      ? 'sessionId' in entry && entry.sessionId === target.sessionId
+      : 'competitionId' in entry && entry.competitionId === target.competitionId,
+  )
+}

@@ -1,5 +1,7 @@
 import {
+  Instant,
   Membership,
+  PlayerId,
   resourceNames,
   resources,
   rowKey,
@@ -34,7 +36,21 @@ const Snapshot = z.object({
   processed: z.array(z.string()),
   /** Removed memberships, for putting back. Stands in for soft deletion. */
   removed: z.array(Membership).default([]),
+  /** Tombstones: what was deleted, by whom and when. The rows stay in their tables. */
+  deleted: z
+    .array(
+      z.object({
+        kind: z.enum(['session', 'competition', 'group', 'venue']),
+        id: z.string(),
+        by: PlayerId,
+        at: Instant,
+      }),
+    )
+    .default([]),
 })
+
+export type Deletion = z.infer<typeof Snapshot>['deleted'][number]
+export type DeletionKind = Deletion['kind']
 
 export type Db = {
   rows: <Name extends ResourceName>(name: Name) => Row<Name>[]
@@ -45,6 +61,11 @@ export type Db = {
   markProcessed: (commandId: string) => void
   archiveMembership: (membership: Membership) => void
   archivedMembership: (id: string) => Membership | undefined
+  /** Every tombstone, for reads to skip what they cover. */
+  deletions: () => Deletion[]
+  deletion: (kind: DeletionKind, id: string) => Deletion | undefined
+  markDeleted: (deletion: Deletion) => void
+  unmarkDeleted: (kind: DeletionKind, id: string) => void
   /** Take in what another tab saved. Every request starts here: the tabs share one storage. */
   sync: () => void
   /** Persist the current state. Called once per successful command. */
@@ -73,6 +94,10 @@ function upgraded(value: unknown): unknown {
   return bib === undefined ? rest : { ...rest, colours: [bib.colour] }
 }
 
+function deletionKey(kind: DeletionKind, id: string): string {
+  return `${kind}:${id}`
+}
+
 function emptyTables(): Tables {
   return Object.fromEntries(resourceNames.map((name) => [name, new Map()])) as Tables
 }
@@ -86,6 +111,7 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
   const tables = emptyTables()
   const processed = new Set<string>()
   const removed = new Map<string, Membership>()
+  const deleted = new Map<string, Deletion>()
   /** The blob as this tab last saw it. */
   let seen: string | null = null
 
@@ -105,6 +131,9 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
     for (const id of snapshot.processed) processed.add(id)
     removed.clear()
     for (const membership of snapshot.removed) removed.set(membership.id, membership)
+    deleted.clear()
+    for (const deletion of snapshot.deleted)
+      deleted.set(deletionKey(deletion.kind, deletion.id), deletion)
     return true
   }
 
@@ -114,6 +143,7 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
       tables: Object.fromEntries(resourceNames.map((name) => [name, [...tables[name].values()]])),
       processed: [...processed],
       removed: [...removed.values()],
+      deleted: [...deleted.values()],
     })
     options.storage.save(blob)
     seen = blob
@@ -146,6 +176,14 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
       removed.set(membership.id, membership)
     },
     archivedMembership: (id) => removed.get(id),
+    deletions: () => [...deleted.values()],
+    deletion: (kind, id) => deleted.get(deletionKey(kind, id)),
+    markDeleted(deletion) {
+      deleted.set(deletionKey(deletion.kind, deletion.id), deletion)
+    },
+    unmarkDeleted(kind, id) {
+      deleted.delete(deletionKey(kind, id))
+    },
     sync() {
       const current = options.storage?.load() ?? null
       if (current === null || current === seen) return

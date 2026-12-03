@@ -10,6 +10,7 @@ import { now, useBookings } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { DeleteVenue } from './delete-venue'
 import { type VenueAccess } from './access'
 
 export type VenueArea = 'overview' | 'agenda' | 'courts' | 'team' | 'media'
@@ -75,6 +76,7 @@ export function VenueHub({
               </p>
             </div>
             <HistoryControls />
+            <DeleteVenue venue={venue} access={access} />
           </div>
           <nav
             aria-label={intl.formatMessage({ id: 'venue.areas' })}

@@ -99,8 +99,8 @@ export function newCourtId(): CourtId {
 }
 
 /**
- * Not undoable: once in the app, another group may already have picked it,
- * and there is no deleting a venue.
+ * Not undoable: once in the app, another group may already have picked it.
+ * Deleting it (`deleteVenue`) is confirmed, and refused while anything uses it.
  */
 export async function createVenue(input: {
   name: string

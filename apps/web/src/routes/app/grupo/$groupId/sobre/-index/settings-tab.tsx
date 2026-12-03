@@ -11,6 +11,7 @@ import { EntryPolicyEditor } from './entry-policy'
 import { Identity } from './identity'
 import { LedgerSettings } from './ledger-settings'
 import { OverridesLog } from './overrides-log'
+import { RevokeInvite } from './revoke-invite'
 import { type Can } from './tabs'
 
 const requirementLabel: Record<InviteRequirement, MessageKey> = {
@@ -77,6 +78,7 @@ export function SettingsTab({ group, can }: { group: Group; can: Can }) {
                   >
                     <FormattedMessage id="settings.invites.open" />
                   </Link>
+                  {managesSessions && state === 'open' ? <RevokeInvite invite={invite} /> : null}
                 </Card>
               </li>
             )
