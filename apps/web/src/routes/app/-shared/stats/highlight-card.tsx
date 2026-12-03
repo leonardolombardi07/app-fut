@@ -9,6 +9,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord, type ResultCounts } from '../result-disc'
 import { occasionLink } from './occasion'
+import { CardPointsHelp, type PointsNote } from './points'
 import { PosterShare, posterFace } from './poster-share'
 
 /** Who or what a card is about: a player, with their photo and a way to them, or a team, a day. */
@@ -48,6 +49,8 @@ export type CardFact = {
   tied: number
   /** The day it happened on, when it is one game or one night: the card leads there. */
   occasion?: Occasion
+  /** When its number is points: a "?" beside it says how they are counted. Not shared. */
+  points?: PointsNote
 }
 
 /** Where a card is from, for what leaves the app. */
@@ -166,11 +169,21 @@ export function HighlightCard({
             {fact.value}
           </p>
         </div>
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-on-stage-muted empty:hidden">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-on-stage-muted empty:hidden">
           {fact.detail === '' ? null : <span>{fact.detail}</span>}
           {fact.record === undefined ? null : <ResultRecord record={fact.record} />}
           {tied === '' ? null : <span>{tied}</span>}
-        </p>
+          {fact.points === undefined ? null : (
+            /* Over the card's ranking button, which covers the rest of it. */
+            <span className="relative z-10 -ml-2">
+              <CardPointsHelp
+                note={fact.points}
+                record={fact.record}
+                testId={`highlight-${fact.id}-points`}
+              />
+            </span>
+          )}
+        </div>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
           {onOpenRanking ? (
             /* Covers the card: a tap anywhere but on a player or a share opens the ranking. */

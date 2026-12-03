@@ -73,8 +73,11 @@ export function StatsFilters({
   games?: GamesFacet
   /** Everything back to its default, in one step: several changes at once would race. */
   onClear: () => void
-  /** The help saying what the games range comes to, beside its facet. Off in a condensed header. */
-  summary?: boolean
+  /**
+   * The help saying what the games range comes to, beside its facet. `wide`
+   * keeps it off the phone's strip, where a condensed header has no room.
+   */
+  summary?: boolean | 'wide'
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -94,7 +97,7 @@ export function StatsFilters({
    * once, then it is noise. A bare icon was not found, so it says what it is.
    */
   const gamesHelp =
-    summary && games && games.range.days > 0 ? (
+    summary !== false && games && games.range.days > 0 ? (
       <GamesHelp stats={games.stats} range={games.range} label={labels.games} />
     ) : null
 
@@ -174,7 +177,6 @@ export function StatsFilters({
           [...value.weekdays].sort().map((day) => weekdayName(day, 'short')),
           { type: 'conjunction', style: 'narrow' },
         )
-
 
   function periodPanel(close: () => void): ReactNode {
     if (!period) return null
@@ -430,7 +432,7 @@ export function StatsFilters({
           ) : null}
         </button>
         {/* Right after the button, so the strip never scrolls it out of sight. */}
-        {gamesHelp}
+        {summary === true ? gamesHelp : null}
         {period && !periodOn ? (
           /* The period in force is always in sight, even the default one. */
           <button

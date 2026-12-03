@@ -79,7 +79,8 @@ function Line({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
-          {mine ? (
+          {/* With two faces or more, the viewer's own is right there: the word would repeat it. */}
+          {mine && row.playerIds.length === 1 ? (
             <span className="font-semibold text-text">
               <FormattedMessage id="stats.board.you" />
             </span>

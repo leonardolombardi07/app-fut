@@ -37,7 +37,7 @@ import { metrics, qualifies, rank, type MetricId } from './metrics'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
-import { PointsHelp, pointsOf, usePointsText } from './points'
+import { PointsHelp, pointsOf, usePointsText, type PointsNote } from './points'
 import { PosterShare, posterFace } from './poster-share'
 import { type OpenRanking } from './ranking-panel'
 import { type Board } from './use-boards'
@@ -225,6 +225,7 @@ export function Personal({
     detail: string,
     total: number,
     record?: ResultCounts,
+    points?: PointsNote,
   ): void {
     facts.push({
       id: `me-${id}`,
@@ -234,6 +235,7 @@ export function Personal({
       value,
       detail,
       ...(record === undefined ? {} : { record }),
+      ...(points === undefined ? {} : { points }),
       tied: total - subjects.length,
     })
   }
@@ -262,6 +264,7 @@ export function Personal({
       ].join(dot),
       story.bestPartners.length,
       countsOf(partner),
+      { kind: 'rate' },
     )
   }
   const [closest] = story.closestPartners
@@ -295,6 +298,7 @@ export function Personal({
       /* Equal trios are not "and more people": the card names one trio. */
       trio.playerIds.length,
       countsOf(trio),
+      { kind: 'rate' },
     )
   }
   const [nemesis] = story.nemeses
@@ -368,9 +372,8 @@ export function Personal({
     if (last) last.occasion = bestDay.occasion
   }
   /* The place in the highlights' own ranking, so the two cannot disagree. */
-  const charm = boards
-    .find((board) => board.id === 'charm')
-    ?.rows.find((ranked) => ranked.playerIds[0] === playerId)
+  const charmBoard = boards.find((board) => board.id === 'charm')
+  const charm = charmBoard?.rows.find((ranked) => ranked.playerIds[0] === playerId)
   if (charm) {
     add(
       'charm',
@@ -380,6 +383,8 @@ export function Personal({
       charm.value,
       charm.detail,
       1,
+      undefined,
+      charmBoard?.points,
     )
   }
 

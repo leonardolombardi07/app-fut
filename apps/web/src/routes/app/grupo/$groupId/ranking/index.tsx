@@ -100,9 +100,7 @@ type Row = {
 }
 
 /** Best first; equal values share a place (1, 2, 2, 4), then the rating orders them. */
-function placed(
-  entries: readonly Omit<Row, 'place'>[],
-): Row[] {
+function placed(entries: readonly Omit<Row, 'place'>[]): Row[] {
   const sorted = [...entries].sort(
     (a, b) => b.value - a.value || (b.rating ?? -1) - (a.rating ?? -1),
   )
@@ -184,7 +182,12 @@ function RankingScreen() {
   }
 
   return (
-    <Screen group={group} title={intl.formatMessage({ id: 'ranking.title' })}>
+    <Screen
+      group={group}
+      title={intl.formatMessage({ id: 'ranking.title' })}
+      /* Back to where it was opened from; a shared link lands back on the statistics it hangs off. */
+      back={{ to: '/app/grupo/$groupId/estatisticas', params: { groupId } }}
+    >
       <Tabs
         label={intl.formatMessage({ id: 'ranking.sort' })}
         value={view}

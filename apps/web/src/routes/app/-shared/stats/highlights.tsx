@@ -115,6 +115,7 @@ export function Highlights({
               value: card.value,
               detail: card.detail,
               ...(card.record === undefined ? {} : { record: card.record }),
+              ...(card.board.points === undefined ? {} : { points: card.board.points }),
               tied: card.tied,
             }}
             onOpenRanking={() => {

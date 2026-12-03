@@ -22,6 +22,7 @@ import { normalize } from '@/lib/search'
 import { countsOf, type ResultCounts } from '../result-disc'
 import { metrics, rank, type MetricId } from './metrics'
 import { useMetricFormat } from './metric-format'
+import { type PointsNote } from './points'
 
 /*
  * Every highlight is the top of a full ranking: the card shows who is first,
@@ -61,6 +62,8 @@ export type Board = {
   missing?: string
   /** The rule the ranking follows, for the sheet's description. */
   rule: string
+  /** When its numbers are points: the card says how they are counted. */
+  points?: PointsNote
 }
 
 type Unplaced = Omit<RankRow, 'place' | 'haystack'>
@@ -172,7 +175,13 @@ export function useBoards(
       amount: (row: PlayerStats) => number,
       value: (row: PlayerStats) => string,
       detail: (row: PlayerStats) => string,
-      options: { least?: number; rule: string; missing?: string; record?: boolean },
+      options: {
+        least?: number
+        rule: string
+        missing?: string
+        record?: boolean
+        points?: PointsNote
+      },
     ): void {
       boards.push({
         id,
@@ -180,6 +189,7 @@ export function useBoards(
         shape: 'one',
         least: options.least ?? 1,
         rule: options.rule,
+        ...(options.points === undefined ? {} : { points: options.points }),
         ...(options.missing === undefined || items.length > 0 ? {} : { missing: options.missing }),
         rows: placed(items, compare, (row) => ({
           key: row.playerId,
@@ -216,6 +226,7 @@ export function useBoards(
         least: Number.MIN_VALUE,
         rule: rule('stats.rule.pointsRate'),
         missing: rule('stats.highlight.missing.games'),
+        points: { kind: 'rate' },
       },
     )
 
@@ -232,6 +243,7 @@ export function useBoards(
       shape: 'one',
       least: Number.MIN_VALUE,
       rule: rule('stats.rule.charm'),
+      points: { kind: 'lift', rule: rule('stats.rule.charm') },
       ...(charms.length > 0 ? {} : { missing: rule('stats.highlight.missing.charm') }),
       rows: placed(
         charms,
@@ -261,6 +273,7 @@ export function useBoards(
         shape: 'group',
         least: Number.MIN_VALUE,
         rule: rule('stats.rule.combo'),
+        points: { kind: 'rate' },
         ...(kept.some((combo) => combo.won > 0)
           ? {}
           : { missing: rule('stats.highlight.missing.together') }),

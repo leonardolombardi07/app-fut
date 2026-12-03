@@ -416,7 +416,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
   }
 
   const today = new Date(now())
-  function filtersBar(summary: boolean) {
+  function filtersBar(summary: boolean | 'wide') {
     return (
       <StatsFilters
         summary={summary}
@@ -532,7 +532,8 @@ function Stats({ groupId }: { groupId: GroupId }) {
         window.scrollTo({ top: 0 })
       }}
       kicker={condensedKicker}
-      filters={filtersBar(false)}
+      /* Who counts is asked while reading the lists too: the help stays once scrolled, where there is room. */
+      filters={filtersBar('wide')}
     >
       {condensedTitle}
     </TabHeader>
