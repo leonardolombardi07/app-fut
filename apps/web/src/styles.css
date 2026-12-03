@@ -275,6 +275,17 @@
 }
 
 /*
+ * A row that never shows a bar, at any width: for rows that bring their own
+ * < and > for a mouse, so the bar would only repeat them.
+ */
+@utility scroll-bare {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
  * Room for the fixed bottom navigation, then a gap so the last card does not
  * touch it. The bar is its 1px border, pt-1, a min-h-14 item and pb-safe;
  * keep these in step with bottom-nav.tsx.
