@@ -18,6 +18,7 @@ import { Card } from '@/components/ui/card'
 import { CardMark } from '@/components/ui/card-mark'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -342,7 +343,7 @@ function TeamName({
         mine ? 'font-semibold text-text' : 'text-text-muted',
       )}
     >
-      <TeamBadge colours={team.colours} name={team.name} size="sm" />
+      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="sm" />
       <span className="min-w-0 truncate">{team.name}</span>
     </span>
   )

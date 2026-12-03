@@ -12,7 +12,7 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { setMatchColours } from '@/lib/data'
+import { setMatchColours, teamPicture } from '@/lib/data'
 import { ColoursEditor } from '../../../../../-shared/colours-editor'
 
 /* One name per shirt, in the team's order. */
@@ -88,7 +88,12 @@ function SideColours({
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid={`match-colours-${side}`}>
       <h3 className="flex min-w-0 items-center gap-2 font-semibold">
-        <TeamBadge colours={sheet.colours} name={sheet.name} size="sm" />
+        <TeamBadge
+          colours={sheet.colours}
+          picture={teamPicture(sheet)}
+          name={sheet.name}
+          size="sm"
+        />
         <span className="truncate">{sheet.name}</span>
       </h3>
       {shirts.length > 0 && team ? (

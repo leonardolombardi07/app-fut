@@ -66,6 +66,7 @@ export const squad = {
     '{teams} times de {size}{waiting, plural, =0 {} one {, # espera} other {, # esperam}}',
 
   'team.name': 'Nome',
+  'team.avatar': 'Imagem do time',
   'team.colour': 'Cor da camisa',
   'team.size': 'Em campo',
   'team.size.less': 'Um jogador a menos',

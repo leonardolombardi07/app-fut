@@ -12,6 +12,7 @@ import {
 import { AlertTriangle } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -77,7 +78,13 @@ function Bar({
         <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-danger" />
       ) : null}
       {home ? (
-        <TeamBadge colours={home.colours} name={home.name} size="sm" className="size-4" />
+        <TeamBadge
+          colours={home.colours}
+          picture={teamPicture(home)}
+          name={home.name}
+          size="sm"
+          className="size-4"
+        />
       ) : null}
       <span className="truncate">{home?.name}</span>
       <span className="text-text-muted">

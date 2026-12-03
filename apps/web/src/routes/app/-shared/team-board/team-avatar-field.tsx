@@ -1,0 +1,73 @@
+import { type GroupId, type MediaFileId, type TeamSheet } from '@repo/domain'
+import { useState } from 'react'
+import { FormattedMessage } from 'react-intl'
+import { type Crop } from '@/components/ui/image-cropper'
+import { TeamBadge, teamAbbreviation } from '@/components/ui/team-badge'
+import { teamPicture, uploadTeamPicture } from '@/lib/data'
+import { PhotoField } from '../photo/photo-field'
+
+/**
+ * A team's picture, with the same controls as a player's photo: take, choose,
+ * drop or paste one, then frame the square. Saved as soon as it is framed, as
+ * one of the group's files set on the team by an edit of teams, so it is
+ * undoable like a name. Without one, the team shows its abbreviation on its
+ * colours, which the field previews.
+ */
+export function TeamAvatarField({
+  team,
+  groupId,
+  onChange,
+}: {
+  team: TeamSheet
+  /** Whose files the picture joins. */
+  groupId: GroupId
+  /** The team with its new picture, or none. */
+  onChange: (avatar: MediaFileId | undefined) => void
+}) {
+  const [pending, setPending] = useState(false)
+  /* What the current picture was cut from, when it was framed here, so adjusting keeps the full picture. */
+  const [source, setSource] = useState<{
+    avatar: MediaFileId
+    picture: ImageBitmap
+    crop: Crop
+  }>()
+  const src = teamPicture(team)
+  return (
+    <PhotoField
+      initials={teamAbbreviation(team.name)}
+      label={<FormattedMessage id="team.avatar" />}
+      fallback={
+        <TeamBadge
+          colours={team.colours}
+          name={team.name}
+          size="lg"
+          className="size-full rounded-full text-4xl"
+        />
+      }
+      value={
+        src === undefined || team.avatar === undefined
+          ? undefined
+          : {
+              src,
+              ...(source?.avatar === team.avatar
+                ? { source: { picture: source.picture, crop: source.crop } }
+                : {}),
+            }
+      }
+      pending={pending}
+      testId="team-avatar"
+      onChange={({ blob, picture, crop }) => {
+        setPending(true)
+        void uploadTeamPicture(groupId, blob).then((avatar) => {
+          setPending(false)
+          if (avatar === undefined) return
+          setSource({ avatar, picture, crop })
+          onChange(avatar)
+        })
+      }}
+      onRemove={() => {
+        onChange(undefined)
+      }}
+    />
+  )
+}

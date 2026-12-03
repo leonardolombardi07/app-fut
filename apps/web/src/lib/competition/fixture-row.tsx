@@ -8,6 +8,7 @@ import {
 import { AlertTriangle } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -23,7 +24,12 @@ function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'star
     >
       {team ? (
         <>
-          <TeamBadge colours={team.colours} name={team.name} size="sm" />
+          <TeamBadge
+            colours={team.colours}
+            picture={teamPicture(team)}
+            name={team.name}
+            size="sm"
+          />
           <span className="truncate font-semibold">{team.name}</span>
         </>
       ) : (

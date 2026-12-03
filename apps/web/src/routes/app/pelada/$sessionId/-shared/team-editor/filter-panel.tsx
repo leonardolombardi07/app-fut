@@ -4,6 +4,7 @@ import { useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import {
   activeCount,
@@ -156,6 +157,7 @@ export function FilterPanel({
               >
                 <TeamBadge
                   colours={team.colours}
+                  picture={teamPicture(team)}
                   name={team.name}
                   size="sm"
                   className="rounded-full"

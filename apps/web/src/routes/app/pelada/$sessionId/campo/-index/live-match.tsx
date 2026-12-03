@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
-import { amendGoal, finishMatch, recordGoal, undoLastEvent } from '@/lib/data'
+import { amendGoal, finishMatch, recordGoal, undoLastEvent, teamPicture } from '@/lib/data'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { scoreText } from '@/lib/punctuation'
@@ -108,7 +108,7 @@ export function LiveMatch({
             pages={teamPages}
             className="flex min-w-0 items-center gap-2"
           >
-            <TeamBadge colours={home.colours} name={home.name} />
+            <TeamBadge colours={home.colours} picture={teamPicture(home)} name={home.name} />
             <span className="truncate font-semibold">{home.name}</span>
           </TeamLink>
           <span className="shrink-0 font-display text-7xl leading-none" data-testid="score">
@@ -121,7 +121,7 @@ export function LiveMatch({
             className="flex min-w-0 items-center gap-2"
           >
             <span className="truncate font-semibold">{away.name}</span>
-            <TeamBadge colours={away.colours} name={away.name} />
+            <TeamBadge colours={away.colours} picture={teamPicture(away)} name={away.name} />
           </TeamLink>
         </div>
         {/* Screen readers hear the score change; the big digits are for the eyes. */}

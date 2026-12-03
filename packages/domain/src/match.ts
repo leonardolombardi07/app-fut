@@ -24,6 +24,7 @@ export function sideOf(team: TeamSheet): MatchSide {
   return {
     name: team.name,
     ...(team.colours === undefined ? {} : { colours: team.colours }),
+    ...(team.avatar === undefined ? {} : { avatar: team.avatar }),
     lineup: team.lineup,
   }
 }

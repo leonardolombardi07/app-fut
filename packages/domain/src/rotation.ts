@@ -227,6 +227,7 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
     const incoming: TeamSheet = {
       id: identity.id,
       name: identity.name,
+      ...(identity.avatar === undefined ? {} : { avatar: identity.avatar }),
       ...(dress.colours === undefined ? {} : { colours: dress.colours }),
       lineup: lineupFor(
         members,

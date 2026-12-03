@@ -11,6 +11,7 @@ import {
   freePaletteEntry,
   paletteColours,
   type Lineup,
+  type MediaFileId,
   type PlayerId,
   type TeamId,
   sameColours,
@@ -137,6 +138,25 @@ export function painted<Team extends TeamSheet>(
   return {
     teams: teams.map((row) => (row.id === team.id ? paint(row) : row)),
     label: { id: 'change.team.colour', values: { team: team.name } },
+  }
+}
+
+/** A team's own picture, or `undefined` for none: its abbreviation on its colours. */
+export function pictured<Team extends TeamSheet>(
+  teams: Team[],
+  team: Team,
+  avatar: MediaFileId | undefined,
+): Edit<Team> | undefined {
+  if (avatar === team.avatar) return undefined
+  function picture(row: Team): Team {
+    const next: Team = { ...row }
+    if (avatar === undefined) delete next.avatar
+    else next.avatar = avatar
+    return next
+  }
+  return {
+    teams: teams.map((row) => (row.id === team.id ? picture(row) : row)),
+    label: { id: 'change.team.avatar', values: { team: team.name } },
   }
 }
 

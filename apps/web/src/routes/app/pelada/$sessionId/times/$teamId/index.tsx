@@ -3,7 +3,7 @@ import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { TeamBadge } from '@/components/ui/team-badge'
-import { editTeams, useGroup, useSession } from '@/lib/data'
+import { editTeams, useGroup, useSession, teamPicture } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
@@ -82,6 +82,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
               >
                 <TeamBadge
                   colours={row.colours}
+                  picture={teamPicture(row)}
                   name={row.name}
                   size="sm"
                   className="size-4 rounded-full"
@@ -92,7 +93,13 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
           </nav>
           {editable ? (
             <div className="order-last lg:order-none">
-              <TeamSettings key={team.id} team={team} teams={teams} onEdit={commit} />
+              <TeamSettings
+                key={team.id}
+                team={team}
+                teams={teams}
+                groupId={session.groupId}
+                onEdit={commit}
+              />
             </div>
           ) : null}
         </aside>

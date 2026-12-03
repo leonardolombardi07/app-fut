@@ -85,6 +85,7 @@ export function suggestTeams(input: {
       id,
       name: before?.name ?? intl.formatMessage({ id: `colour.${entry.name}` }),
       ...(colours === undefined ? {} : { colours }),
+      ...(before?.avatar === undefined ? {} : { avatar: before.avatar }),
       lineup,
       order: index,
       cardOrder: squadOf(lineup),

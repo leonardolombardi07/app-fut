@@ -3925,6 +3925,10 @@
                               "pattern": "^#[0-9a-f]{6}$"
                             }
                           },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "lineup": {
                             "type": "object",
                             "properties": {
@@ -4331,6 +4335,10 @@
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
                                           },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
                                           "lineup": {
                                             "type": "object",
                                             "properties": {
@@ -4395,6 +4403,10 @@
                                               "type": "string",
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
+                                          },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
                                           },
                                           "lineup": {
                                             "type": "object",
@@ -4554,6 +4566,10 @@
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
                                           },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
                                           "lineup": {
                                             "type": "object",
                                             "properties": {
@@ -4618,6 +4634,10 @@
                                               "type": "string",
                                               "pattern": "^#[0-9a-f]{6}$"
                                             }
+                                          },
+                                          "avatar": {
+                                            "type": "string",
+                                            "minLength": 1
                                           },
                                           "lineup": {
                                             "type": "object",
@@ -8658,6 +8678,10 @@
                                     "type": "string",
                                     "pattern": "^#[0-9a-f]{6}$"
                                   }
+                                },
+                                "avatar": {
+                                  "type": "string",
+                                  "minLength": 1
                                 },
                                 "lineup": {
                                   "type": "object",
@@ -25329,6 +25353,10 @@
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
                                     },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
                                     "lineup": {
                                       "type": "object",
                                       "properties": {
@@ -25420,6 +25448,10 @@
                                         "type": "string",
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
+                                    },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
                                     },
                                     "lineup": {
                                       "type": "object",
@@ -25772,6 +25804,10 @@
                               "pattern": "^#[0-9a-f]{6}$"
                             }
                           },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "lineup": {
                             "type": "object",
                             "properties": {
@@ -25841,6 +25877,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -26177,6 +26217,10 @@
                               "pattern": "^#[0-9a-f]{6}$"
                             }
                           },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "lineup": {
                             "type": "object",
                             "properties": {
@@ -26246,6 +26290,10 @@
                               "type": "string",
                               "pattern": "^#[0-9a-f]{6}$"
                             }
+                          },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
                           },
                           "lineup": {
                             "type": "object",
@@ -40883,6 +40931,10 @@
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
                                     },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
                                     "lineup": {
                                       "type": "object",
                                       "properties": {
@@ -40974,6 +41026,10 @@
                                         "type": "string",
                                         "pattern": "^#[0-9a-f]{6}$"
                                       }
+                                    },
+                                    "avatar": {
+                                      "type": "string",
+                                      "minLength": 1
                                     },
                                     "lineup": {
                                       "type": "object",

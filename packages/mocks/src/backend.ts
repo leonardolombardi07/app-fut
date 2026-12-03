@@ -133,6 +133,8 @@ import {
   type Stage,
   type MatchPlan,
   type GroupId,
+  type TeamChange,
+  MediaImageType,
   type Lineup,
   type Match,
   type MatchEvent,
@@ -476,10 +478,12 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
     const others = ctx.db.rows('teams').filter((other) => other.sessionId === session.id)
     /* A team keeps its own colours: a match's own (other shirts in a clash) never follow it back. */
     const colours = row ? row.colours : team.colours
+    const avatar = row ? row.avatar : team.avatar
     ctx.db.put('teams', {
       id: team.id,
       name: team.name,
       ...(colours === undefined ? {} : { colours }),
+      ...(avatar === undefined ? {} : { avatar }),
       lineup: team.lineup,
       sessionId: session.id,
       /* A mix keeps the column where it was. */
@@ -828,6 +832,21 @@ function admitPlayer(
 }
 
 /** Enter an accepted team with its captain on the bench, in the first free palette colour. */
+/**
+ * A team's new picture must be an image the team's group keeps. One it already
+ * had is not checked again, so an undo can always put it back.
+ */
+function teamAvatar(ctx: Context, groupId: GroupId | undefined, change: TeamChange): void {
+  const avatar = change.after?.avatar
+  if (avatar === undefined || avatar === change.before?.avatar) return
+  if (groupId === undefined) refuse('invalid', 'A team without a group has no picture')
+  const file = found(ctx.db.get('mediaFiles', avatar), 'Picture')
+  if (file.owner.kind !== 'group' || file.owner.groupId !== groupId) {
+    refuse('invalid', 'A picture of another group')
+  }
+  if (!MediaImageType.safeParse(file.contentType).success) refuse('invalid', 'Not a picture')
+}
+
 function admitTeam(
   ctx: Context,
   call: Extract<OpenCall, { kind: 'competitionEntry' }>,
@@ -1855,6 +1874,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   },
 
   changeTeams(ctx, input) {
+    /* Pictures are checked first: a team's picture is one of its group's files. */
+    const sessionRow = ctx.db.get('sessions', input.sessionId)
+    if (sessionRow) for (const change of input.changes) teamAvatar(ctx, sessionRow.groupId, change)
+
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
@@ -2987,6 +3010,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   changeCompetitionTeams(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
+    for (const change of input.changes) teamAvatar(ctx, competition.groupId, change)
     if (competition.status === 'finished') refuse('conflict', 'This competition is over')
     const matches = competitionMatches(ctx, competition.id)
     const teams = [...competition.teams]

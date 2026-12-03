@@ -4,7 +4,7 @@ import { X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useGroup, useSession } from '@/lib/data'
+import { useGroup, useSession, teamPicture } from '@/lib/data'
 import { scoreText } from '@/lib/punctuation'
 import { NotFound } from '../../../-shared/not-found'
 import { useMatchClock } from '../-shared/match-clock'
@@ -83,7 +83,12 @@ function Scoreboard({ session }: { session: Session }) {
               pages={teamPages}
               className="flex max-w-full min-w-0 items-center gap-3"
             >
-              <TeamBadge colours={home.colours} name={home.name} size="lg" />
+              <TeamBadge
+                colours={home.colours}
+                picture={teamPicture(home)}
+                name={home.name}
+                size="lg"
+              />
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {home.name}
               </span>
@@ -97,7 +102,12 @@ function Scoreboard({ session }: { session: Session }) {
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {away.name}
               </span>
-              <TeamBadge colours={away.colours} name={away.name} size="lg" />
+              <TeamBadge
+                colours={away.colours}
+                picture={teamPicture(away)}
+                name={away.name}
+                size="lg"
+              />
             </TeamLink>
           </div>
         </div>

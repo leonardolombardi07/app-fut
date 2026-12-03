@@ -24,7 +24,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
-import { isEditable, removeEvent } from '@/lib/data'
+import { isEditable, removeEvent, teamPicture } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
 import { type SessionDay } from '../../../-shared/use-session-day'
 import { describe, LookIcon, lookOf } from '../../-shared/event-look'
@@ -141,7 +141,12 @@ export function Timeline({
                 <span className="flex min-h-8 w-6 shrink-0 items-center">
                   {team === undefined ? null : (
                     <>
-                      <TeamBadge colours={team.colours} name={team.name} size="sm" />
+                      <TeamBadge
+                        colours={team.colours}
+                        picture={teamPicture(team)}
+                        name={team.name}
+                        size="sm"
+                      />
                       <span className="sr-only">{team.name}</span>
                     </>
                   )}

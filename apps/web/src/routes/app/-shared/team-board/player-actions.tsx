@@ -21,6 +21,7 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
 import { CompareIcon } from '../compare-icon'
@@ -138,7 +139,13 @@ export function PlayerMenu({
               key={team.id}
               testId={`menu-move-${team.id}`}
               icon={
-                <TeamBadge colours={team.colours} name={team.name} size="sm" className="size-4" />
+                <TeamBadge
+                  colours={team.colours}
+                  picture={teamPicture(team)}
+                  name={team.name}
+                  size="sm"
+                  className="size-4"
+                />
               }
               onSelect={() => {
                 move(pick, { kind: 'team', teamId: team.id })
@@ -238,7 +245,12 @@ export function PlayerPanelActions({
                 act({ kind: 'team', teamId: team.id })
               }}
             >
-              <TeamBadge colours={team.colours} name={team.name} size="sm" />
+              <TeamBadge
+                colours={team.colours}
+                picture={teamPicture(team)}
+                name={team.name}
+                size="sm"
+              />
               <FormattedMessage id="board.move.team" values={{ team: team.name }} />
             </Button>
           ))}

@@ -4,6 +4,7 @@ import { LayoutPanelTop, Pin, PinOff } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -37,7 +38,13 @@ function Badges({
       {onEdit ? (
         <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
       ) : (
-        <TeamBadge colours={team.colours} name={team.name} size="sm" className="rounded-full" />
+        <TeamBadge
+          colours={team.colours}
+          picture={teamPicture(team)}
+          name={team.name}
+          size="sm"
+          className="rounded-full"
+        />
       )}
       <span className={cn(badgeClass, 'bg-surface')}>
         <span aria-hidden="true">{squadOf(team.lineup).length}</span>

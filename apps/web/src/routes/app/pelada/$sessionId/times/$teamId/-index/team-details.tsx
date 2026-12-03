@@ -7,10 +7,12 @@ import {
   sideStart,
   squadOf,
   type BoardTeam,
+  type GroupId,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TextField } from '@/components/ui/field'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
@@ -19,22 +21,38 @@ import { Section } from '../../../../../-shared/screen'
 import { TeamColourEditor } from '../../../../../-shared/team-board/team-colour'
 import { TeamShape } from '../../../../../-shared/lineup-editor/team-shape'
 import { relationOf } from '../../../../../-shared/team-board/board-state'
-import { renamed, reshaped, type Edit } from '../../../../../-shared/team-board/team-actions'
+import {
+  pictured,
+  renamed,
+  reshaped,
+  type Edit,
+} from '../../../../../-shared/team-board/team-actions'
+import { TeamAvatarField } from '../../../../../-shared/team-board/team-avatar-field'
 import { type SessionDay } from '../../../-shared/use-session-day'
 
-/** Name, colours, size and formation. Each applies as it is set. */
+/** Picture, name, colours, size and formation. Each applies as it is set. */
 export function TeamSettings({
   team,
   teams,
+  groupId,
   onEdit,
 }: {
   team: BoardTeam
   teams: BoardTeam[]
+  groupId: GroupId
   onEdit: (edit: Edit) => void
 }) {
   const intl = useIntl()
   return (
     <div className="flex flex-col gap-3" data-testid="team-settings">
+      <TeamAvatarField
+        team={team}
+        groupId={groupId}
+        onChange={(avatar) => {
+          const edit = pictured(teams, team, avatar)
+          if (edit) onEdit(edit)
+        }}
+      />
       <TextField
         /* A name changed elsewhere, or by undo, replaces what this field started with. */
         key={team.name}
@@ -165,12 +183,22 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
                   <span className="w-20 shrink-0 text-text-muted">
                     <FormattedMessage id="match.title" values={{ number }} />
                   </span>
-                  <TeamBadge colours={home.colours} name={home.name} size="sm" />
+                  <TeamBadge
+                    colours={home.colours}
+                    picture={teamPicture(home)}
+                    name={home.name}
+                    size="sm"
+                  />
                   <span className="sr-only">{home.name}</span>
                   <span className="font-display text-xl">
                     {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
                   </span>
-                  <TeamBadge colours={away.colours} name={away.name} size="sm" />
+                  <TeamBadge
+                    colours={away.colours}
+                    picture={teamPicture(away)}
+                    name={away.name}
+                    size="sm"
+                  />
                   <span className="sr-only">{away.name}</span>
                 </Link>
               </li>

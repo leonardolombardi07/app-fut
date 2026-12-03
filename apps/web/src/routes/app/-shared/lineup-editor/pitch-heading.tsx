@@ -1,5 +1,6 @@
 import { formationText, type TeamSheet } from '@repo/domain'
 import { type ReactNode } from 'react'
+import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 
@@ -23,7 +24,13 @@ export function PitchHeading({
         className,
       )}
     >
-      <TeamBadge colours={team.colours} name={team.name} size="sm" className="rounded-full" />
+      <TeamBadge
+        colours={team.colours}
+        picture={teamPicture(team)}
+        name={team.name}
+        size="sm"
+        className="rounded-full"
+      />
       <h3 className="min-w-0 flex-1 truncate font-semibold">{team.name}</h3>
       {children}
       <span className="rounded-full bg-position px-2.5 py-0.5 text-xs font-bold text-on-position">

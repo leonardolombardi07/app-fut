@@ -196,6 +196,7 @@ export function useMatchUp({
       return {
         id: from?.id ?? id,
         ...(colours === undefined ? {} : { colours }),
+        ...(team?.avatar === undefined ? {} : { avatar: team.avatar }),
         name: from?.name ?? intl.formatMessage({ id: `colour.${entry.name}` }),
         lineup: emptyLineup(session.playersPerTeam),
       }

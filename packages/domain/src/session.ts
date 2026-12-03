@@ -4,6 +4,7 @@ import {
   CourtId,
   GroupId,
   Instant,
+  MediaFileId,
   OpenCallId,
   PlayerId,
   SessionId,
@@ -205,6 +206,11 @@ export const TeamSheet = z.object({
   name: z.string().trim().min(1).max(24),
   /** Absent: no colours of its own, shown plain. */
   colours: TeamColours.optional(),
+  /**
+   * A picture for the team: a square the device cropped, kept as one of the
+   * group's media files. Absent: its abbreviation on its colours.
+   */
+  avatar: MediaFileId.optional(),
   lineup: Lineup,
 })
 export type TeamSheet = z.infer<typeof TeamSheet>
@@ -239,6 +245,7 @@ export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean
     a.id === b.id &&
     a.name === b.name &&
     sameColours(a.colours, b.colours) &&
+    a.avatar === b.avatar &&
     a.order === b.order &&
     sameList(a.cardOrder, b.cardOrder) &&
     sameList(a.lineup.formation, b.lineup.formation) &&
