@@ -9,6 +9,7 @@ import {
   Copy,
   Ellipsis,
   Image as ImageIcon,
+  Palette,
   LayoutPanelTop,
   Shield,
   Swords,
@@ -25,6 +26,7 @@ import { Menu, MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { type Squad } from '../use-squad'
 import { TeamAvatarField } from './team-avatar-field'
+import { ColourChoices } from './team-colour'
 import {
   cardSortLabels,
   cardSorts,
@@ -79,6 +81,7 @@ export function TeamMenu({
   const index = teams.findIndex((row) => row.id === team.id)
   const cards = cardsOf(team)
   const [picturing, setPicturing] = useState(false)
+  const [colouring, setColouring] = useState(false)
   const others = teams.filter((row) => row.id !== team.id)
 
   function shift(to: number): void {
@@ -174,6 +177,15 @@ export function TeamMenu({
           </MenuGroup>
         ) : null}
         <MenuGroup heading={<FormattedMessage id="board.team.more" />}>
+          <MenuItem
+            icon={<Palette />}
+            testId="team-colours-open"
+            onSelect={() => {
+              setColouring(true)
+            }}
+          >
+            <FormattedMessage id="board.team.colours" />
+          </MenuItem>
           {groupId === undefined ? null : (
             <MenuItem
               icon={<ImageIcon />}
@@ -222,6 +234,16 @@ export function TeamMenu({
           </MenuItem>
         </MenuGroup>
       </Menu>
+      <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+        open={colouring}
+        onOpenChange={setColouring}
+        title={intl.formatMessage({ id: 'board.team.colour' }, { team: team.name })}
+      >
+        <div className="pb-4">
+          <ColourChoices team={team} teams={teams} onEdit={onEdit} />
+        </div>
+      </Sheet>
       {groupId === undefined ? null : (
         <Sheet
           labels={{ close: intl.formatMessage({ id: 'common.close' }) }}

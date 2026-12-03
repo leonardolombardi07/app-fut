@@ -19,6 +19,7 @@ import { editTeams, markPresence, newTeamId } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { teamLenses, type Lens } from '../../../../-shared/lens/lens'
 import { LensMenu } from '../../../../-shared/lens/lens-menu'
+import { FormationPicker } from '../../../../-shared/lineup-editor/formation-picker'
 import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
 import {
   activeCount,
@@ -30,6 +31,8 @@ import {
   duplicated,
   newTeamLook,
   sortedAll,
+  reformed,
+  sortedTeams,
   type Edit,
 } from '../../../../-shared/team-board/team-actions'
 import { TeamBoard } from '../../../../-shared/team-board/team-board'
@@ -260,13 +263,21 @@ export function TeamEditor({
             ties={can('ties.view')}
             onEdit={editable ? (edit) => void commit(edit) : undefined}
           />
-          {/* Card order shows only on the board: on the pitch, places decide. */}
-          {editable && view === 'board' ? (
+          {editable ? (
             <SortMenu
-              onSort={(sort) => {
-                const edit = sortedAll(intl, teams, squad, sort)
+              onSortTeams={(sort) => {
+                const edit = sortedTeams(intl, teams, squad, sort)
                 if (edit) void commit(edit)
               }}
+              /* Card order shows only on the board: on the pitch, places decide. */
+              onSortCards={
+                view === 'board'
+                  ? (sort) => {
+                      const edit = sortedAll(intl, teams, squad, sort)
+                      if (edit) void commit(edit)
+                    }
+                  : undefined
+              }
             />
           ) : null}
           <FilterPanel
@@ -377,6 +388,17 @@ export function TeamEditor({
                     team={team}
                     teams={teams}
                     onEdit={(edit) => void commit(edit)}
+                    cue
+                  />
+                )
+              : undefined
+          }
+          teamFormation={
+            editable
+              ? (team) => (
+                  <FormationPicker
+                    team={team}
+                    onChange={(next) => void commit(reformed(teams, next))}
                   />
                 )
               : undefined

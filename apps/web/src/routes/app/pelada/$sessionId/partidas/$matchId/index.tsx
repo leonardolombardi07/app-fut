@@ -14,6 +14,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
+import { Tooltip } from '@/components/ui/tooltip'
 import { discardMatch, useGroup, useMediaOfMatch, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -112,15 +113,22 @@ function MatchDetail({
         ? {
             actions: (
               <>
-                <IconButton
-                  label={intl.formatMessage({ id: 'match.colours' })}
-                  data-testid="match-colours"
-                  onClick={() => {
-                    setColouring(true)
-                  }}
-                >
-                  <Palette aria-hidden="true" />
-                </IconButton>
+                {/* Named in words from a tablet up: the colours are easy to miss as an icon. */}
+                <Tooltip label={intl.formatMessage({ id: 'match.colours' })}>
+                  <button
+                    type="button"
+                    data-testid="match-colours"
+                    className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3 font-semibold hover:bg-surface-muted max-md:w-11 max-md:px-0 max-md:justify-center"
+                    onClick={() => {
+                      setColouring(true)
+                    }}
+                  >
+                    <Palette aria-hidden="true" className="size-5" />
+                    <span className="max-md:sr-only">
+                      <FormattedMessage id="match.colours" />
+                    </span>
+                  </button>
+                </Tooltip>
                 <IconButton
                   label={intl.formatMessage({ id: 'match.discard' })}
                   data-testid="match-discard"
@@ -184,7 +192,20 @@ function MatchDetail({
             className={cn('flex-col gap-3', shown === 'lineups' ? 'flex' : 'hidden lg:flex')}
           >
             <Heading id="match-lineups-heading" view="lineups" />
-            <Lineups match={match} events={events} day={day} editable={editable} member={member} />
+            <Lineups
+              match={match}
+              events={events}
+              day={day}
+              editable={editable}
+              member={member}
+              onColours={
+                editable
+                  ? () => {
+                      setColouring(true)
+                    }
+                  : undefined
+              }
+            />
           </section>
           {counted ? (
             <section

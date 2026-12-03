@@ -68,6 +68,7 @@ export const change = {
   'change.team.formation': 'formação do {team}',
   'change.team.sort': 'ordem dos cartões do {team}',
   'change.team.sortAll': 'ordem dos cartões de todos os times',
+  'change.team.sortTeams': 'ordem dos times',
   'change.team.duplicate': 'cópia do {team}',
   'change.team.empty': '{team} esvaziado',
   'change.team.balance': 'times montados',

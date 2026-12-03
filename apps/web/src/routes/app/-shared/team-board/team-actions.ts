@@ -25,6 +25,7 @@ import { type MessageKey } from '@repo/i18n'
 import { type IntlShape } from 'react-intl'
 import { type ChangeLabel } from '@/lib/data'
 import { nameOf, type Squad } from '../use-squad'
+import { levelOf } from './board-state'
 
 /*
  * Every edit of teams as the next teams and what to call it in the history.
@@ -315,6 +316,54 @@ export function sortedAll(
   const next = teams.map((team) => inOrder(team, compare))
   if (next.every((team, index) => team === teams[index])) return undefined
   return { teams: next, label: { id: 'change.team.sortAll' } }
+}
+
+/** Ways to order the teams themselves, from the board's header. */
+export const teamSorts = ['ratingDown', 'ratingUp', 'name'] as const
+export type TeamSort = (typeof teamSorts)[number]
+
+export const teamSortLabels: Record<TeamSort, MessageKey> = {
+  ratingDown: 'board.sortTeams.ratingDown',
+  ratingUp: 'board.sortTeams.ratingUp',
+  name: 'board.sort.name',
+}
+
+/**
+ * The teams in a sort's order, as moving columns by hand would leave them:
+ * `order` from 0. By the average the header shows; a team with nobody has
+ * none and goes last; ties keep the order they had. `undefined` when they
+ * already are in that order.
+ */
+export function sortedTeams(
+  intl: IntlShape,
+  teams: BoardTeam[],
+  squad: Squad,
+  sort: TeamSort,
+): Edit | undefined {
+  const collator = new Intl.Collator(intl.locale)
+  const current = [...teams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
+  const rank = new Map(current.map((team, index) => [team.id, index]))
+  const averages = new Map(teams.map((team) => [team.id, levelOf(team.lineup, squad).average]))
+  function compare(a: BoardTeam, b: BoardTeam): number {
+    const kept = (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)
+    if (sort === 'name') return collator.compare(a.name, b.name) || kept
+    const x = averages.get(a.id) ?? null
+    const y = averages.get(b.id) ?? null
+    if (x === null || y === null) return x === y ? kept : x === null ? 1 : -1
+    return (sort === 'ratingDown' ? y - x : x - y) || kept
+  }
+  const next = [...current].sort(compare)
+  if (next.every((team, index) => team === current[index] && team.order === index)) {
+    return undefined
+  }
+  const order = new Map(next.map((team, index) => [team.id, index]))
+  return {
+    teams: teams.map((team) => {
+      const at = order.get(team.id) ?? team.order
+      return at === team.order ? team : { ...team, order: at }
+    }),
+    label: { id: 'change.team.sortTeams' },
+  }
 }
 
 /**
