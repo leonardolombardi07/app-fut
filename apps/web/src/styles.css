@@ -240,6 +240,15 @@
  */
 @utility pb-nav {
   padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)) + 1.5rem);
+  /*
+   * A screen that ends in a table pane (`data-flush-end`) runs it down to the
+   * bar on a phone: a gap there is only lost rows.
+   */
+  @media (width < 48rem) {
+    &:has([data-flush-end]) {
+      padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)));
+    }
+  }
 }
 
 /*
@@ -252,6 +261,13 @@
   max-height: calc(
     100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom)) - 1.5rem
   );
+  @media (width < 48rem) {
+    &[data-flush-end] {
+      max-height: calc(
+        100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom))
+      );
+    }
+  }
   @media (width >= 48rem) {
     max-height: calc(100svh - 4rem - 1px - 1.5rem - 2.5rem);
   }

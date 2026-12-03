@@ -42,7 +42,8 @@ export function TablePane({
       </Dialog.Portal>
     </Dialog.Root>
   ) : (
-    <div className="max-h-pane flex flex-col gap-3" data-testid={`${testId}-pane`}>
+    /* The screen's last thing: on a phone it runs down to the bottom bar (`pb-nav`). */
+    <div className="max-h-pane flex flex-col gap-3" data-flush-end data-testid={`${testId}-pane`}>
       {children}
     </div>
   )
