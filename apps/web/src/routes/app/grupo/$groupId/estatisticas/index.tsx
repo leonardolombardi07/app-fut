@@ -42,7 +42,13 @@ import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
 import { PeekProvider } from '../../../-shared/player-peek'
-import { BestTeam, shapeOf, type TeamShape } from '../../../-shared/stats/best-team'
+import {
+  BestTeam,
+  shapeOf,
+  teamBoardId,
+  useTeamBoard,
+  type TeamShape,
+} from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
 import { useContenders } from '../../../-shared/compare/use-contenders'
 import {
@@ -217,8 +223,14 @@ function Stats({ groupId }: { groupId: GroupId }) {
     minGames,
     capNote,
   )
+  const teamOpen = opened?.kind === 'highlight' && opened.id === teamBoardId
+  const teamBoard = useTeamBoard(listed, players, minGames, teamOpen)
   const openBoard =
-    opened?.kind === 'highlight' ? boards.find((board) => board.id === opened.id) : metricBoard
+    opened?.kind === 'highlight'
+      ? teamOpen
+        ? teamBoard
+        : boards.find((board) => board.id === opened.id)
+      : metricBoard
 
   function go(next: {
     aba?: Tab
@@ -602,6 +614,9 @@ function Stats({ groupId }: { groupId: GroupId }) {
                             }}
                             minGames={minGames}
                             origin={originOf('destaques')}
+                            onOpenRanking={() => {
+                              setOpened({ kind: 'highlight', id: teamBoardId })
+                            }}
                           />
                         )}
                       </Highlights>

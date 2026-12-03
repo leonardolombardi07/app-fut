@@ -16,7 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { dot } from '@/lib/punctuation'
 import { PeekProvider, usePeek, type PeekOptions } from '../player-peek'
-import { BestTeam, shapeOf, type TeamShape } from './best-team'
+import { BestTeam, shapeOf, teamBoardId, useTeamBoard, type TeamShape } from './best-team'
 import { automaticGames } from './games-filter'
 import { type CardOrigin } from './highlight-card'
 import { Highlights } from './highlights'
@@ -105,8 +105,14 @@ export function ScopedStats({
     needed.min,
     capNote,
   )
+  const teamOpen = opened?.kind === 'highlight' && opened.id === teamBoardId
+  const teamBoard = useTeamBoard(listed, players, needed.min, teamOpen)
   const openBoard =
-    opened?.kind === 'highlight' ? boards.find((board) => board.id === opened.id) : metricBoard
+    opened?.kind === 'highlight'
+      ? teamOpen
+        ? teamBoard
+        : boards.find((board) => board.id === opened.id)
+      : metricBoard
   const listsOrigin: CardOrigin =
     needed.max === undefined
       ? origin
@@ -196,6 +202,9 @@ export function ScopedStats({
                     onShapeChange={setChosenShape}
                     minGames={needed.min}
                     origin={listsOrigin}
+                    onOpenRanking={() => {
+                      setOpened({ kind: 'highlight', id: teamBoardId })
+                    }}
                   />
                 )}
               </Highlights>

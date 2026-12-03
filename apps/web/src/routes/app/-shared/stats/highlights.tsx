@@ -117,13 +117,9 @@ export function Highlights({
               ...(card.record === undefined ? {} : { record: card.record }),
               tied: card.tied,
             }}
-            {...(card.board.rows.length > 1
-              ? {
-                  onOpenRanking: () => {
-                    onOpenRanking({ kind: 'highlight', id: card.board.id })
-                  },
-                }
-              : {})}
+            onOpenRanking={() => {
+              onOpenRanking({ kind: 'highlight', id: card.board.id })
+            }}
           />
         ))}
       </ul>

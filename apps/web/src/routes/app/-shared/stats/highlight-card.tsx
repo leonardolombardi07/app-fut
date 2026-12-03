@@ -101,7 +101,7 @@ export function HighlightCard({
       <StageCard
         /* A slight, alternating tilt where there is room; straight on a phone. */
         className={cn(
-          'flex w-full flex-col gap-3',
+          'relative flex w-full flex-col gap-3',
           index % 2 === 0 ? '@xl:-rotate-1' : '@xl:rotate-1',
         )}
         data-testid={`highlight-${fact.id}`}
@@ -111,7 +111,10 @@ export function HighlightCard({
         </p>
         {people.length === 0 ? null : (
           /* Faces first: the group knows them before it reads them. Each opens its player. */
-          <ul className="flex flex-wrap gap-2" data-testid={`highlight-${fact.id}-faces`}>
+          <ul
+            className="relative z-10 flex flex-wrap gap-2"
+            data-testid={`highlight-${fact.id}-faces`}
+          >
             {people.map((player) => (
               <li key={player.id}>
                 <PlayerLink
@@ -147,7 +150,7 @@ export function HighlightCard({
                     playerId={subject.player.id}
                     tab="estatisticas"
                     testId={`highlight-${fact.id}-player`}
-                    className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-volt"
+                    className="relative z-10 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-volt"
                   >
                     {displayName(subject.player)}
                   </PlayerLink>
@@ -170,10 +173,11 @@ export function HighlightCard({
         </p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
           {onOpenRanking ? (
+            /* Covers the card: a tap anywhere but on a player or a share opens the ranking. */
             <button
               type="button"
               data-testid={`highlight-${fact.id}-ranking`}
-              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stage-line px-4 text-sm font-semibold text-on-stage hover:border-volt"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stage-line px-4 text-sm font-semibold text-on-stage after:absolute after:inset-0 after:rounded-2xl hover:border-volt focus-visible:outline-2 focus-visible:outline-volt"
               onClick={onOpenRanking}
             >
               <ListOrdered aria-hidden="true" className="size-4" />
@@ -193,23 +197,25 @@ export function HighlightCard({
               <FormattedMessage id="stats.historic.open" />
             </Link>
           )}
-          <PosterShare
-            testId={`highlight-${fact.id}-share`}
-            fileName={fact.id}
-            text={shareText}
-            url={origin.url}
-            poster={() => ({
-              kind: 'award',
-              group: origin.groupName,
-              period: origin.periodLabel,
-              app: intl.formatMessage({ id: 'app.name' }),
-              title,
-              names,
-              value: fact.value,
-              detail,
-              faces: people.map(posterFace),
-            })}
-          />
+          <span className="relative z-10">
+            <PosterShare
+              testId={`highlight-${fact.id}-share`}
+              fileName={fact.id}
+              text={shareText}
+              url={origin.url}
+              poster={() => ({
+                kind: 'award',
+                group: origin.groupName,
+                period: origin.periodLabel,
+                app: intl.formatMessage({ id: 'app.name' }),
+                title,
+                names,
+                value: fact.value,
+                detail,
+                faces: people.map(posterFace),
+              })}
+            />
+          </span>
         </div>
       </StageCard>
     </li>
