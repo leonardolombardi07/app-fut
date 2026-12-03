@@ -16,7 +16,6 @@ import {
   LayoutDashboard,
   ListOrdered,
   Sparkles,
-  Swords,
   Table2,
   Trophy,
   UserRound,

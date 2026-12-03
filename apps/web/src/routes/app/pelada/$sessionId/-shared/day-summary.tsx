@@ -20,7 +20,6 @@ import { dot, scoreText } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { nameOf, type Squad } from '../../../-shared/use-squad'
-import { PlayerLink } from '../../../-shared/player-peek'
 import { type SessionPlay } from './use-session-play'
 
 const shownRows = 5

@@ -15,10 +15,11 @@ import { useMemo, type MouseEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { buttonClass } from '@/components/ui/button'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import {
   groupEventsByMatch,
+  teamPicture,
   useCompetition,
   useMatchEvents,
   useMatches,
@@ -197,7 +198,12 @@ function MatchLine({
           const won = outcome === (index === 0 ? 'home' : 'away')
           return (
             <span key={side.id} className="flex items-center gap-2">
-              <KitBadge kit={side.kit} colours={side.colours} name={side.name} size="sm" />
+              <TeamBadge
+                colours={side.colours}
+                picture={teamPicture(side)}
+                name={side.name}
+                size="sm"
+              />
               <span className={cn('min-w-0 flex-1 truncate', won && 'font-semibold')}>
                 {side.name}
               </span>
