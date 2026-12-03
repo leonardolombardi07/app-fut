@@ -43,7 +43,7 @@ function NameField({ session }: { session: Session }) {
     <TextField
       key={stored}
       label={intl.formatMessage({ id: 'schedule.name' })}
-      hint={intl.formatMessage({ id: 'schedule.nameHint' })}
+      help={intl.formatMessage({ id: 'schedule.nameHint' })}
       defaultValue={stored}
       maxLength={60}
       data-testid="rules-name"

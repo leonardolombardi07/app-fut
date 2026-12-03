@@ -12,8 +12,8 @@ export const session = {
   'schedule.title': 'Marcar pelada',
   'schedule.description': 'Já vem com o dia e o horário de sempre.',
   'schedule.when': 'Quando',
-  'schedule.name': 'Nome (opcional)',
-  'schedule.nameHint': 'Ex.: Final do ano. Sem nome, a pelada é chamada pela data.',
+  'schedule.name': 'Nome da pelada',
+  'schedule.nameHint': 'Opcional. Ex.: Final do ano. Sem nome, a pelada é chamada pela data.',
   'schedule.capacity': 'Vagas',
   'schedule.capacityHint': 'Quem responder depois disso entra na espera.',
   'schedule.capacity.editHelp':

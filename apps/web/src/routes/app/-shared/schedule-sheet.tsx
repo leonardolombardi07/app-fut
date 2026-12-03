@@ -496,7 +496,7 @@ function ScheduleDrawer({
           />
           <TextField
             label={intl.formatMessage({ id: 'schedule.name' })}
-            hint={intl.formatMessage({ id: 'schedule.nameHint' })}
+            help={intl.formatMessage({ id: 'schedule.nameHint' })}
             value={draft.name}
             maxLength={60}
             onChange={(event) => {
