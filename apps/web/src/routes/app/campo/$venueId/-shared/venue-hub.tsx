@@ -50,7 +50,7 @@ export function VenueHub({
 
   return (
     <div className={cn(fill && 'flex h-dvh flex-col')}>
-      <header className="z-20 shrink-0 border-b border-border bg-surface md:sticky md:top-0">
+      <header className="z-20 shrink-0 border-b border-border bg-surface">
         <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">
           <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 md:px-8">
             <BackLink to="/app" />

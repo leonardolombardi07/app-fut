@@ -51,6 +51,7 @@ import {
   PeriodParam,
   defaultPeriod,
   periodOf,
+  quickRange,
   rangeOf,
   samePeriod,
   searchOf,
@@ -264,6 +265,15 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const thisYear = new Date(now()).getFullYear()
   const periods: readonly { period: Period; label: string }[] = [
     { period: { kind: 'year', year: thisYear }, label: String(thisYear) },
+    /* The month just played and the one before: what people ask about after a game day. */
+    {
+      period: quickRange('thisMonth', new Date(now())),
+      label: intl.formatMessage({ id: 'stats.period.thisMonth' }),
+    },
+    {
+      period: quickRange('lastMonth', new Date(now())),
+      label: intl.formatMessage({ id: 'stats.period.lastMonth' }),
+    },
     { period: { kind: 'lastYear' }, label: intl.formatMessage({ id: 'stats.period.lastYear' }) },
     ...years
       .filter((year) => year < thisYear)
@@ -278,7 +288,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
         )
       : undefined
   const onlyPeriod =
-    rangeLabel ?? periods.find((option) => samePeriod(option.period, period))?.label ?? ''
+    periods.find((option) => samePeriod(option.period, period))?.label ?? rangeLabel ?? ''
   /* A card shared from a selection says so, or it would pass for the whole group. */
   const periodLabel = sourcesLabel === undefined ? onlyPeriod : `${onlyPeriod}${dot}${sourcesLabel}`
   /* What a list read with a cap says about itself, so a shared card does not pass for the whole group. */

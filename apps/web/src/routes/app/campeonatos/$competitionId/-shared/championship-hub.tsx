@@ -160,7 +160,7 @@ export function ChampionshipHub({
     <div className={cn(fill && 'md:flex md:h-dvh md:flex-col')}>
       <GroupPaint
         colour={group?.colour}
-        className="z-20 shrink-0 border-b border-border bg-surface md:sticky md:top-0"
+        className="z-20 shrink-0 border-b border-border bg-surface"
       >
         <header>
           <div className="flex w-full flex-col gap-1 pb-2 lg:flex-row lg:items-center lg:gap-6 lg:py-2 lg:pr-8">

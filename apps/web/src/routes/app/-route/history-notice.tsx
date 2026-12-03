@@ -1,4 +1,5 @@
-import { X } from 'lucide-react'
+import { CircleCheck, Undo2, X } from 'lucide-react'
+import { cn } from '@/lib/cn'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -38,7 +39,11 @@ function Bar({ notice }: { notice: HistoryNotice }) {
   return (
     <div
       data-testid="history-notice"
-      className="pointer-events-auto flex min-h-12 max-w-md items-center gap-1 rounded-xl bg-action pl-4 text-on-action shadow-lg"
+      /* Done is a success; undone and redone only report, so they stay neutral. */
+      className={cn(
+        'pointer-events-auto flex min-h-12 max-w-md items-center gap-2 rounded-xl border-2 bg-surface pl-3 text-text shadow-lg',
+        notice.kind === 'done' ? 'border-positive' : 'border-border',
+      )}
       onPointerEnter={() => {
         setHeld(true)
       }}
@@ -52,6 +57,11 @@ function Bar({ notice }: { notice: HistoryNotice }) {
         setHeld(false)
       }}
     >
+      {notice.kind === 'done' ? (
+        <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
+      ) : (
+        <Undo2 aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+      )}
       <p className="min-w-0 text-sm font-semibold first-letter:uppercase">
         {notice.kind === 'done' ? (
           what
@@ -74,7 +84,6 @@ function Bar({ notice }: { notice: HistoryNotice }) {
       ) : null}
       <IconButton
         label={intl.formatMessage({ id: 'history.dismiss' })}
-        className="text-on-action hover:bg-action"
         onClick={dismissHistoryNotice}
       >
         <X aria-hidden="true" className="size-4" />

@@ -161,6 +161,10 @@ export function StatsFilters({
 
   function periodPanel(close: () => void): ReactNode {
     if (!period) return null
+    /* A month preset is a range too, but it is picked by its own chip. */
+    const customRange =
+      period.value.kind === 'range' &&
+      !period.options.some((option) => samePeriod(option.period, period.value))
     return (
       <div className="flex flex-wrap gap-2" data-testid="stats-filter-period-options">
         {period.options.map((option) => {
@@ -183,17 +187,17 @@ export function StatsFilters({
         })}
         <button
           type="button"
-          aria-pressed={period.value.kind === 'range'}
+          aria-pressed={customRange}
           aria-haspopup="dialog"
           data-testid="stats-period-custom"
-          className={chipClass(period.value.kind === 'range')}
+          className={chipClass(customRange)}
           onClick={() => {
             close()
             setCustom(true)
           }}
         >
           <CalendarRange aria-hidden="true" className="size-4" />
-          {period.value.kind === 'range'
+          {customRange
             ? period.label
             : intl.formatMessage({ id: 'stats.period.custom' })}
         </button>

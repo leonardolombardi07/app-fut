@@ -215,10 +215,21 @@ export function displayName(player: Pick<Player, 'firstName' | 'lastName' | 'nic
   return player.nickname ?? fullName(player)
 }
 
-/** Up to two initials, for generated avatars. */
+/** Portuguese name particles: "Maria da Silva" is MS, not MD. */
+const particles = new Set(['da', 'das', 'de', 'do', 'dos', 'e', 'di', 'du', 'van', 'von'])
+
+/**
+ * Up to two initials, for generated avatars: the first and last real words.
+ * Anything in brackets is an aside ("Felipe Souza (Santos)" is FS), and
+ * punctuation never becomes an initial.
+ */
 export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
-  const first = words[0]?.[0] ?? ''
-  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? '') : ''
-  return (first + last).toUpperCase()
+  const words = name
+    .replace(/[([{].*?[)\]}]/gu, ' ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+  const named = words.filter((word, index) => index === 0 || !particles.has(word.toLowerCase()))
+  const first = named[0]?.[0] ?? ''
+  const last = named.length > 1 ? (named[named.length - 1]?.[0] ?? '') : ''
+  return (first + last).toLocaleUpperCase('pt-BR')
 }

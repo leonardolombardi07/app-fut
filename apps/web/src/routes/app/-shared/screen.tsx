@@ -79,7 +79,8 @@ export function Screen({
   const above = kicker ?? group?.name
   return (
     <div className={cn(columns && 'lg:flex lg:h-dvh lg:flex-col')}>
-      <div className="sticky top-0 z-20">
+      {/* Headers scroll away with the page; only a condensed summary is worth keeping in view. */}
+      <div className={cn('z-20', condensed !== undefined && 'sticky top-0')}>
         <GroupPaint colour={group?.colour} className="border-b border-border bg-surface">
           <header
             data-testid="screen-header"

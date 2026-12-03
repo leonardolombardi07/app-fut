@@ -20,6 +20,7 @@ import {
   PeriodParam,
   paramOf,
   periodOf,
+  quickRange,
   rangeOf,
   samePeriod,
   type Period,
@@ -129,6 +130,14 @@ function CareerScreen() {
   const thisYear = new Date(now()).getFullYear()
   const periods: readonly { period: Period; label: string }[] = [
     { period: everything, label: intl.formatMessage({ id: 'stats.period.all' }) },
+    {
+      period: quickRange('thisMonth', new Date(now())),
+      label: intl.formatMessage({ id: 'stats.period.thisMonth' }),
+    },
+    {
+      period: quickRange('lastMonth', new Date(now())),
+      label: intl.formatMessage({ id: 'stats.period.lastMonth' }),
+    },
     ...career.years.map((year) => ({
       period: { kind: 'year', year } as const,
       label: String(year),
@@ -150,7 +159,7 @@ function CareerScreen() {
         )
       : undefined
   const periodLabel =
-    rangeLabel ?? periods.find((option) => samePeriod(option.period, period))?.label ?? ''
+    periods.find((option) => samePeriod(option.period, period))?.label ?? rangeLabel ?? ''
   const pickedGroup = grupo === undefined ? undefined : groupById.get(grupo)
   const kicker = `${periodLabel}${dot}${pickedGroup?.name ?? intl.formatMessage({ id: 'career.kicker.all' })}`
 
