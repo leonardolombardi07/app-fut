@@ -1,8 +1,10 @@
 import { type LinkProps } from '@tanstack/react-router'
 import { fullName, initials, type GroupId } from '@repo/domain'
 import { ChevronsUpDown } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
+import { Button, type ButtonVariant } from '@/components/ui/button'
+import { Tooltip } from '@/components/ui/tooltip'
 import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { BackLink } from './back-link'
@@ -213,5 +215,56 @@ export function Section({
       </div>
       {children}
     </section>
+  )
+}
+
+const phoneQuery = '(width < 48rem)'
+
+function subscribePhone(listener: () => void): () => void {
+  const media = window.matchMedia(phoneQuery)
+  media.addEventListener('change', listener)
+  return function unsubscribe() {
+    media.removeEventListener('change', listener)
+  }
+}
+
+/**
+ * A screen's main action in its header. On a phone it is a round icon with
+ * its words as the tooltip and as hidden text, so the title beside it keeps
+ * the width; from tablets up it shows its words beside the icon.
+ */
+export function HeaderAction({
+  icon,
+  label,
+  onClick,
+  variant = 'primary',
+  testId,
+}: {
+  icon: ReactNode
+  label: string
+  onClick: () => void
+  variant?: ButtonVariant
+  testId?: string
+}) {
+  const phone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(phoneQuery).matches,
+    () => false,
+  )
+  return (
+    <Tooltip label={label} disabled={!phone}>
+      <Button
+        size="sm"
+        variant={variant}
+        data-testid={testId}
+        className="max-md:size-11 max-md:px-0"
+        onClick={onClick}
+      >
+        <span aria-hidden="true" className="flex size-4 items-center justify-center">
+          {icon}
+        </span>
+        <span className="max-md:sr-only">{label}</span>
+      </Button>
+    </Tooltip>
   )
 }

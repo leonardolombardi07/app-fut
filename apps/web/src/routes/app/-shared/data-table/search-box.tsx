@@ -11,6 +11,8 @@ export function SearchBox({
   inputRef,
   onBlur,
   onKeyDown,
+  label,
+  placeholder,
 }: {
   query: string
   onQueryChange: (query: string) => void
@@ -18,6 +20,9 @@ export function SearchBox({
   inputRef?: Ref<HTMLInputElement>
   onBlur?: (event: FocusEvent<HTMLInputElement>) => void
   onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
+  /** Names the field; people tables leave it out. */
+  label?: string
+  placeholder?: string
 }) {
   const intl = useIntl()
   const id = useId()
@@ -25,7 +30,7 @@ export function SearchBox({
   return (
     <>
       <label htmlFor={id} className="sr-only">
-        {intl.formatMessage({ id: 'roster.search' })}
+        {label ?? intl.formatMessage({ id: 'roster.search' })}
       </label>
       <Search
         aria-hidden="true"
@@ -42,7 +47,7 @@ export function SearchBox({
         enterKeyHint="search"
         autoComplete="off"
         value={query}
-        placeholder={intl.formatMessage({ id: 'roster.searchPlaceholder' })}
+        placeholder={placeholder ?? intl.formatMessage({ id: 'roster.searchPlaceholder' })}
         data-testid={testId}
         className="min-h-11 w-full rounded-full border border-border bg-surface pr-10 pl-9 text-base text-text placeholder:text-text-muted md:min-h-9 md:text-sm"
         onChange={(event) => {

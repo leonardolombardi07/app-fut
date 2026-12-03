@@ -12,7 +12,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useSplitView } from '@/components/ui/side-panel'
 import { TextField } from '@/components/ui/field'
@@ -33,7 +32,7 @@ import {
   sectionOf,
   type RosterSection,
 } from '../../../-shared/roster-section'
-import { Screen, Section } from '../../../-shared/screen'
+import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { AttributePanel } from '../../../-shared/skill/attribute-info'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
@@ -87,16 +86,14 @@ function RosterScreen() {
 
   const actions = can('roster.edit') ? (
     <>
-      <Button
-        size="sm"
-        data-testid="roster-add"
+      <HeaderAction
+        icon={<UserPlus />}
+        label={intl.formatMessage({ id: 'roster.add.title' })}
+        testId="roster-add"
         onClick={() => {
           setAdding(true)
         }}
-      >
-        <UserPlus aria-hidden="true" className="size-4" />
-        <FormattedMessage id="roster.add.title" />
-      </Button>
+      />
       <AddPersonSheet
         groupId={groupId}
         open={adding}
