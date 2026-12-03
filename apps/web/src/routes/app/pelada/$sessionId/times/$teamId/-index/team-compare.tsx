@@ -1,0 +1,214 @@
+import { type BoardTeam, type SessionId, type TeamId } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { Link } from '@tanstack/react-router'
+import { X } from 'lucide-react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { chipClass } from '@/components/ui/chip'
+import { TeamBadge } from '@/components/ui/team-badge'
+import { cn } from '@/lib/cn'
+import { teamPicture } from '@/lib/data'
+import { useFormat } from '@/lib/format'
+import { space } from '@/lib/punctuation'
+import { Section } from '../../../../../-shared/screen'
+import { levelOf } from '../../../../../-shared/team-board/board-state'
+import { type SessionDay } from '../../../-shared/use-session-day'
+import { teamFacts } from './team-details'
+
+/**
+ * The other teams of the day, to see one beside this team. Kept in the
+ * address, so the pair can be shared and Back undoes the choice.
+ */
+export function CompareWith({
+  sessionId,
+  team,
+  teams,
+  compared,
+}: {
+  sessionId: SessionId
+  team: BoardTeam
+  teams: readonly BoardTeam[]
+  compared: TeamId | undefined
+}) {
+  const intl = useIntl()
+  const others = teams.filter((row) => row.id !== team.id)
+  if (others.length === 0) return null
+  return (
+    <nav
+      aria-label={intl.formatMessage({ id: 'team.compare' })}
+      className="flex flex-wrap items-center gap-1.5"
+      data-testid="team-compare-with"
+    >
+      <span className="text-sm font-semibold">
+        <FormattedMessage id="team.compare" />
+      </span>
+      {others.map((row) => {
+        const chosen = row.id === compared
+        return (
+          <Link
+            key={row.id}
+            to="/app/pelada/$sessionId/times/$teamId"
+            params={{ sessionId, teamId: team.id }}
+            search={chosen ? {} : { com: row.id }}
+            aria-current={chosen ? 'true' : undefined}
+            data-testid={`team-compare-${row.id}`}
+            className={chipClass(chosen)}
+          >
+            <TeamBadge
+              colours={row.colours}
+              picture={teamPicture(row)}
+              name={row.name}
+              size="sm"
+              className="size-4 rounded-full"
+            />
+            {row.name}
+            {chosen ? (
+              <>
+                <X aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">
+                  <FormattedMessage id="team.compare.stop" />
+                </span>
+              </>
+            ) : null}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+type Row = {
+  key: string
+  label: MessageKey
+  /** How each team reads, for the screen. */
+  values: readonly [string, string]
+  /** What is compared: higher leads. `null`: not known for that team. */
+  scores: readonly [number | null, number | null]
+}
+
+/** Which side leads a row, if either. */
+function leaderOf([a, b]: readonly [number | null, number | null]): 0 | 1 | undefined {
+  if (a === null || b === null || a === b) return undefined
+  return a > b ? 0 : 1
+}
+
+/**
+ * Two teams' numbers side by side: their level, their strength per group of
+ * attributes and how well they know each other. The better of each row is
+ * marked in its team's colours, with its word for screen readers.
+ */
+export function TeamComparison({
+  teams,
+  day,
+}: {
+  teams: readonly [BoardTeam, BoardTeam]
+  day: SessionDay
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const facts = [teamFacts(teams[0], day), teamFacts(teams[1], day)] as const
+  const levels = [levelOf(teams[0].lineup, day.squad), levelOf(teams[1].lineup, day.squad)] as const
+
+  function percent(acquainted: number, pairs: number): number | null {
+    return pairs === 0 ? null : Math.round((acquainted / pairs) * 100)
+  }
+  const known = [
+    percent(facts[0].acquainted, facts[0].pairs),
+    percent(facts[1].acquainted, facts[1].pairs),
+  ] as const
+
+  const rows: Row[] = [
+    {
+      key: 'average',
+      label: 'board.average',
+      values: [
+        levels[0].average === null ? format.score(null) : format.average(levels[0].average),
+        levels[1].average === null ? format.score(null) : format.average(levels[1].average),
+      ],
+      scores: [levels[0].average, levels[1].average],
+    },
+    ...facts[0].groups.map(({ group, value }, index): Row => {
+      const other = facts[1].groups[index]?.value ?? null
+      return {
+        key: group,
+        label: `attribute.group.${group}`,
+        values: [format.score(value), format.score(other)],
+        scores: [value, other],
+      }
+    }),
+    {
+      key: 'known',
+      label: 'team.compare.known',
+      values: [
+        known[0] === null ? format.score(null) : format.percent(known[0]),
+        known[1] === null ? format.score(null) : format.percent(known[1]),
+      ],
+      scores: known,
+    },
+    {
+      key: 'players',
+      label: 'team.compare.players',
+      values: [format.score(facts[0].members.length), format.score(facts[1].members.length)],
+      /* More people is not better: nobody leads this row. */
+      scores: [null, null],
+    },
+  ]
+
+  return (
+    <Section title={intl.formatMessage({ id: 'team.compare.numbers' })}>
+      <table className="w-full text-sm" data-testid="team-comparison">
+        <thead>
+          <tr className="border-b border-border">
+            <th scope="col" className="py-2 text-left font-semibold">
+              <span className="sr-only">
+                <FormattedMessage id="team.compare.what" />
+              </span>
+            </th>
+            {teams.map((team) => (
+              <th key={team.id} scope="col" className="w-1/4 py-2 text-right font-semibold">
+                <span className="inline-flex max-w-full items-center justify-end gap-1.5">
+                  <TeamBadge
+                    colours={team.colours}
+                    picture={teamPicture(team)}
+                    name={team.name}
+                    size="sm"
+                  />
+                  <span className="truncate">{team.name}</span>
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row) => {
+            const leader = leaderOf(row.scores)
+            return (
+              <tr key={row.key} className="border-b border-border last:border-0">
+                <th scope="row" className="py-2 text-left font-normal text-text-muted">
+                  <FormattedMessage id={row.label} />
+                </th>
+                {row.values.map((value, index) => (
+                  <td key={teams[index]?.id} className="py-2 text-right tabular-nums">
+                    <span
+                      className={cn(
+                        'inline-flex min-w-12 justify-end rounded-full px-2 py-0.5',
+                        leader === index && 'font-bold ring-2 ring-text',
+                      )}
+                    >
+                      {value}
+                      {leader === index ? (
+                        <span className="sr-only">
+                          {space}
+                          <FormattedMessage id="team.compare.leads" />
+                        </span>
+                      ) : null}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </Section>
+  )
+}

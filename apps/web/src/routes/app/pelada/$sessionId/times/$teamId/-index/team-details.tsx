@@ -87,13 +87,10 @@ export function TeamSettings({
   )
 }
 
-/** Below the lineup: what the team is good at, who knows whom, and what it played today. */
-export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay }) {
-  const intl = useIntl()
-  const format = useFormat()
-  const { squad, bonds, play } = day
+/** What a team is made of: its strength per group of attributes and who knows whom. */
+export function teamFacts(team: BoardTeam, day: SessionDay) {
+  const { squad, bonds } = day
   const members = squadOf(team.lineup)
-
   const groups = fieldGroups.map((group) => {
     const scores = members.flatMap((id) => {
       const person = squad.byId.get(id)
@@ -119,6 +116,15 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
       if (relationOf(bonds, a, b) === 'friend') friends += 1
     }
   })
+  return { members, groups, pairs, acquainted, friends }
+}
+
+/** Below the lineup: what the team is good at, who knows whom, and what it played today. */
+export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const { play } = day
+  const { groups, pairs, acquainted, friends } = teamFacts(team, day)
 
   const matches = play.matches.flatMap((match, index) => {
     if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []

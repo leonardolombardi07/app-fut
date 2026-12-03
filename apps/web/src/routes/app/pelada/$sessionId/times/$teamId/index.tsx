@@ -1,4 +1,5 @@
 import { TeamId, type Session } from '@repo/domain'
+import { z } from 'zod'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
@@ -11,12 +12,20 @@ import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
 import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
+import { CompareWith, TeamComparison } from './-index/team-compare'
 import { TeamSettings, TeamSummary } from './-index/team-details'
 import { pageHead } from '@/lib/head'
+
+/* A stale link to a team that is gone still opens the page, without the comparison. */
+const Search = z.object({
+  /** Another team of the day, shown beside this one. */
+  com: TeamId.optional().catch(undefined),
+})
 
 export const Route = createFileRoute('/app/pelada/$sessionId/times/$teamId/')({
   head: () => pageHead({ title: 'meta.session.team.title' }),
   params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },
+  validateSearch: Search,
   component: TeamScreen,
 })
 
@@ -42,8 +51,10 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
   const format = useFormat()
   const day = useSessionDay(session)
   const teams = day.play.teams
+  const { com } = Route.useSearch()
   const team = teams.find((row) => row.id === teamId)
   if (!team) return <NotFound />
+  const compared = com === teamId ? undefined : teams.find((row) => row.id === com)
 
   const editable = day.can('board.operate') && session.status !== 'cancelled'
   function commit(edit: Edit): void {
@@ -91,6 +102,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
               </Link>
             ))}
           </nav>
+          <CompareWith sessionId={session.id} team={team} teams={teams} compared={compared?.id} />
           {editable ? (
             <div className="order-last xl:order-none">
               <TeamSettings
@@ -107,18 +119,41 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
           <h2 className="sr-only">
             <FormattedMessage id="team.lineup" />
           </h2>
-          <LineupEditor
-            key={team.id}
-            teams={teams}
-            focusId={team.id}
-            squad={day.squad}
-            bonds={day.bonds}
-            insights={day.insights}
-            onEdit={editable ? commit : undefined}
-          />
+          {compared ? (
+            /* Both teams side by side: everyone else out of sight, but still known to be busy. */
+            <LineupEditor
+              key={`${team.id}:${compared.id}`}
+              teams={teams}
+              hiddenTeams={
+                new Set(
+                  teams.flatMap((row) =>
+                    row.id === team.id || row.id === compared.id ? [] : [row.id],
+                  ),
+                )
+              }
+              squad={day.squad}
+              bonds={day.bonds}
+              insights={day.insights}
+              onEdit={editable ? commit : undefined}
+            />
+          ) : (
+            <LineupEditor
+              key={team.id}
+              teams={teams}
+              focusId={team.id}
+              squad={day.squad}
+              bonds={day.bonds}
+              insights={day.insights}
+              onEdit={editable ? commit : undefined}
+            />
+          )}
         </div>
       </div>
-      <TeamSummary team={team} day={day} />
+      {compared ? (
+        <TeamComparison teams={[team, compared]} day={day} />
+      ) : (
+        <TeamSummary team={team} day={day} />
+      )}
     </Screen>
   )
 }
