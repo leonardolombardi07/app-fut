@@ -31,7 +31,13 @@ export function NavPreview({
     <PreviewCard.Root>
       <PreviewCard.Trigger render={children} delay={openDelay} closeDelay={closeDelay} />
       <PreviewCard.Portal>
-        <PreviewCard.Positioner side="right" align="start" sideOffset={12} className="z-50">
+        {/* Hidden below the rail's width: a mouse on a narrow window hovers the bar, which has no side to open to. */}
+        <PreviewCard.Positioner
+          side="right"
+          align="start"
+          sideOffset={12}
+          className="z-50 hidden md:block"
+        >
           <PreviewCard.Popup
             data-testid="nav-preview"
             className={cn(

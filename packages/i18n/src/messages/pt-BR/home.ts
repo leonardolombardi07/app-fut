@@ -40,12 +40,13 @@ export const home = {
   'home.mine.open': 'Ver tudo',
 
   'home.recent.title': 'Peladas e campeonatos',
+  'home.noSession.player': 'Quando o organizador marcar a próxima, ela aparece aqui.',
   'home.recent.empty': 'Nenhuma pelada ou campeonato por aqui ainda.',
   'home.recent.allSessions': 'Todas as peladas',
   'home.recent.allCompetitions': 'Todos os campeonatos',
   'recent.when': '{day} · {time}',
   'recent.phase':
-    '{kind, select, session {{phase, select, ongoing {Acontecendo} upcoming {Marcada} other {Encerrada}}} other {{phase, select, ongoing {Em andamento} upcoming {Vai começar} other {Encerrado}}}}',
+    '{kind, select, session {{phase, select, ongoing {Acontecendo} upcoming {Marcada} unrecorded {Não lançada} other {Encerrada}}} other {{phase, select, ongoing {Em andamento} upcoming {Vai começar} other {Encerrado}}}}',
   'recent.links': 'Atalhos de {name}',
   'recent.link.overview': 'Visão geral',
   'recent.link.matches': 'Partidas',

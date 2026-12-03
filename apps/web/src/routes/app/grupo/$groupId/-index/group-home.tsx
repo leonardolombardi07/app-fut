@@ -46,7 +46,7 @@ import {
   type RecentSession,
 } from '../../../-shared/recent/recent'
 import { topRated } from '../../../-shared/top-rated/top-rated'
-import { QuickLinks } from '../../../-shared/recent/recent-row'
+import { phaseValues, QuickLinks } from '../../../-shared/recent/recent-row'
 import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { Recent } from './recent'
 import { DebtBanner } from './debt-banner'
@@ -80,7 +80,7 @@ function NextSession({
   return (
     <Card className="flex flex-col gap-4" data-testid="next-session">
       <Badge tone={item.phase === 'ongoing' ? 'positive' : 'neutral'} className="self-start">
-        <FormattedMessage id="recent.phase" values={{ kind: 'session', phase: item.phase }} />
+        <FormattedMessage id="recent.phase" values={phaseValues(item)} />
       </Badge>
       <div className="-mt-2">
         <SessionSummary
@@ -120,6 +120,27 @@ function NextSession({
         </div>
       ) : null}
       <QuickLinks item={item} />
+    </Card>
+  )
+}
+
+/** In the lead's place when nothing is coming: says so, and lets an organizer fix it. */
+function NoneScheduled({ manages, onSchedule }: { manages: boolean; onSchedule: () => void }) {
+  return (
+    <Card className="flex flex-col gap-3" data-testid="next-session-none">
+      <div>
+        <p className="font-semibold">
+          <FormattedMessage id="home.noSession.title" />
+        </p>
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id={manages ? 'home.noSession.description' : 'home.noSession.player'} />
+        </p>
+      </div>
+      {manages ? (
+        <Button className="self-start" data-testid="schedule-open" onClick={onSchedule}>
+          <FormattedMessage id="home.schedule" />
+        </Button>
+      ) : null}
     </Card>
   )
 }
@@ -303,7 +324,14 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                   />
                 ) : (
                   <Recent groupId={groupId} items={recent}>
-                    {lead === undefined ? null : (
+                    {lead === undefined ? (
+                      <NoneScheduled
+                        manages={manages}
+                        onSchedule={() => {
+                          setCreating('session')
+                        }}
+                      />
+                    ) : (
                       <NextSession
                         item={lead}
                         viewerId={viewerId}

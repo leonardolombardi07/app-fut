@@ -57,9 +57,7 @@ export function RecentRow({
   /** Below the links: what the row asks of the person, for the pelada the home leads with. */
   children?: ReactNode
 }) {
-  const phase = (
-    <FormattedMessage id="recent.phase" values={{ kind: item.kind, phase: item.phase }} />
-  )
+  const phase = <FormattedMessage id="recent.phase" values={phaseValues(item)} />
   /* A card is narrow: the phase leads the muted line instead of taking the date's room. */
   const prefix =
     density === 'menu' ? (
@@ -161,6 +159,16 @@ export function QuickLinks({
           ))}
     </nav>
   )
+}
+
+/**
+ * The phase as worded: a day past its time that was never closed is not
+ * "Encerrada" but still waiting to be recorded.
+ */
+export function phaseValues(item: RecentItem) {
+  const unrecorded =
+    item.kind === 'session' && item.phase === 'history' && item.session.status !== 'finished'
+  return { kind: item.kind, phase: unrecorded ? 'unrecorded' : item.phase }
 }
 
 function testIdOf(item: RecentItem) {
