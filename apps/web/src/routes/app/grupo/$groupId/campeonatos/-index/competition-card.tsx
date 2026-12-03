@@ -1,5 +1,4 @@
 import { isTableStage, presetIds, type Competition } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import {
   CalendarDays,
@@ -14,7 +13,6 @@ import {
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
-import { chipClass } from '@/components/ui/chip'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
@@ -23,31 +21,12 @@ import { useFormat } from '@/lib/format'
 import { dot, space } from '@/lib/punctuation'
 import { type CompetitionFacts } from './use-competition-facts'
 
-type Area = { label: MessageKey; to: string; testId: string }
-
-/* The overview is the card itself: its title leads there. */
-const tableArea = {
-  label: 'championship.area.table',
-  to: '/app/campeonatos/$competitionId/tabela',
-  testId: 'table',
-} as const satisfies Area
-const bracketArea = {
-  label: 'championship.area.bracket',
-  to: '/app/campeonatos/$competitionId/chave',
-  testId: 'bracket',
-} as const satisfies Area
-const otherAreas = [
-  {
-    label: 'championship.area.games',
-    to: '/app/campeonatos/$competitionId/jogos',
-    testId: 'games',
-  },
-  {
-    label: 'championship.area.scorers',
-    to: '/app/campeonatos/$competitionId/artilharia',
-    testId: 'scorers',
-  },
-] as const satisfies readonly Area[]
+/**
+ * A fact that leads to the screen that has it in full. Above the title's
+ * stretched link, so it is its own target; 44px tall where a finger points.
+ */
+const factLinkClass =
+  'relative z-10 inline-flex min-h-11 max-w-full min-w-0 items-center rounded underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-action md:min-h-7'
 
 function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -55,7 +34,7 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <span aria-hidden="true" className="flex size-4 shrink-0 text-text-muted *:size-4">
         {icon}
       </span>
-      <span className="min-w-0 truncate">{children}</span>
+      <span className="flex min-w-0 flex-1 items-center">{children}</span>
     </li>
   )
 }
@@ -130,10 +109,13 @@ const steps = [
 
 /**
  * One championship in the list: its name and shape, when and where it is
- * played, how far it has gone, a way into its main areas, and its champion.
+ * played, how far it has gone, and its champion. The information is the
+ * navigation: the shape leads to the table or the bracket, the dates to the
+ * schedule, the venue to the venue, the teams to the teams, the progress to
+ * the games, the league to the league; so the card needs no row of area chips.
  *
  * The whole card opens the championship: the title's link stretches over it,
- * and the area chips sit above that layer as links of their own.
+ * and the facts sit above that layer as links of their own.
  */
 export function CompetitionCard({
   competition,
@@ -150,10 +132,7 @@ export function CompetitionCard({
   const intl = useIntl()
   const format = useFormat()
   const preset = presetIds.find((id) => id === competition.preset)
-  const areas: readonly Area[] = [
-    competition.stages.some(isTableStage) ? tableArea : bracketArea,
-    ...otherAreas,
-  ]
+  const table = competition.stages.some(isTableStage)
   const params = { competitionId: competition.id }
 
   return (
@@ -174,10 +153,28 @@ export function CompetitionCard({
               </h3>
               {/* The status sits on this line, not beside the name, so a long name keeps the width. */}
               <span className="flex min-w-0 items-center gap-2 text-sm text-text-muted">
-                <FormatPreview stages={competition.stages} teams={competition.teams.length} />
-                <span className="min-w-0">
-                  {preset ? <FormattedMessage id={`preset.${preset}.name`} /> : null}
-                </span>
+                {/* Its shape, and where the shape is played out: the table or the bracket. */}
+                <Link
+                  to={
+                    table
+                      ? '/app/campeonatos/$competitionId/tabela'
+                      : '/app/campeonatos/$competitionId/chave'
+                  }
+                  params={params}
+                  data-testid={`competition-${competition.id}-${table ? 'table' : 'bracket'}`}
+                  className={cn(factLinkClass, 'gap-2')}
+                >
+                  <FormatPreview stages={competition.stages} teams={competition.teams.length} />
+                  <span className="min-w-0">
+                    {preset ? (
+                      <FormattedMessage id={`preset.${preset}.name`} />
+                    ) : (
+                      <FormattedMessage
+                        id={table ? 'championship.area.table' : 'championship.area.bracket'}
+                      />
+                    )}
+                  </span>
+                </Link>
                 <span className="ml-auto shrink-0">
                   <Status facts={facts} />
                 </span>
@@ -186,79 +183,119 @@ export function CompetitionCard({
             <ChevronRight aria-hidden="true" className="mt-1 size-5 shrink-0 text-text-muted" />
           </div>
 
-          <ul className="flex flex-col gap-1 text-sm">
-            <Fact icon={<CalendarDays />}>
-              {facts.span === undefined ? (
-                <FormattedMessage id="competitions.dates.none" />
-              ) : format.date(facts.span.from) === format.date(facts.span.to) ? (
-                <span className="first-letter:uppercase">{format.shortDay(facts.span.from)}</span>
-              ) : (
-                <FormattedMessage
-                  id="competitions.dates"
-                  values={{ from: format.date(facts.span.from), to: format.date(facts.span.to) }}
-                />
-              )}
-            </Fact>
-            {facts.phase !== 'finished' && facts.next !== undefined ? (
-              <Fact icon={<Clock />}>
-                <FormattedMessage
-                  id="competitions.next"
-                  values={{
-                    date: format.shortDay(facts.next),
-                    time: format.time(facts.next),
-                  }}
-                />
-              </Fact>
-            ) : null}
-            {venueName === undefined ? null : <Fact icon={<MapPin />}>{venueName}</Fact>}
-            <Fact icon={<Users />}>
-              <FormattedMessage
-                id="competitions.teams"
-                values={{ count: competition.teams.length }}
-              />
-              {dot}
-              <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
-              {dot}
-              <FormattedMessage id={`format.${competition.format}`} />
-            </Fact>
-            <Fact icon={<ListChecks />}>
-              <Progress facts={facts} />
-            </Fact>
-          </ul>
-
           <nav
             /* Named after its championship: a list of cards has many of these. */
             aria-label={intl.formatMessage(
               { id: 'competitions.areas' },
               { name: competition.name },
             )}
-            className="relative z-10 mt-auto flex flex-wrap gap-1.5"
           >
-            {areas.map((area) => (
-              <Link
-                key={area.testId}
-                to={area.to}
-                params={params}
-                data-testid={`competition-${competition.id}-${area.testId}`}
-                className={cn(chipClass(false), 'px-3')}
-              >
-                <FormattedMessage id={area.label} />
-              </Link>
-            ))}
-            {competition.series && seriesName !== undefined ? (
-              <Link
-                to="/app/ligas/$seriesId"
-                params={{ seriesId: competition.series.seriesId }}
-                data-testid={`competition-${competition.id}-series`}
-                className={cn(chipClass(false), 'px-3')}
-              >
-                <Layers aria-hidden="true" className="size-4" />
-                <FormattedMessage
-                  id="series.place"
-                  values={{ name: seriesName, division: competition.series.division }}
-                />
-              </Link>
-            ) : null}
+            <ul className="flex flex-col text-sm md:gap-1">
+              <Fact icon={<CalendarDays />}>
+                <Link
+                  to="/app/campeonatos/$competitionId/agenda"
+                  params={params}
+                  data-testid={`competition-${competition.id}-schedule`}
+                  className={factLinkClass}
+                >
+                  <span className="truncate">
+                    {facts.span === undefined ? (
+                      <FormattedMessage id="competitions.dates.none" />
+                    ) : format.date(facts.span.from) === format.date(facts.span.to) ? (
+                      <span className="first-letter:uppercase">
+                        {format.shortDay(facts.span.from)}
+                      </span>
+                    ) : (
+                      <FormattedMessage
+                        id="competitions.dates"
+                        values={{
+                          from: format.date(facts.span.from),
+                          to: format.date(facts.span.to),
+                        }}
+                      />
+                    )}
+                  </span>
+                </Link>
+              </Fact>
+              {facts.phase !== 'finished' && facts.next !== undefined ? (
+                <Fact icon={<Clock />}>
+                  <Link
+                    to="/app/campeonatos/$competitionId/jogos"
+                    params={params}
+                    data-testid={`competition-${competition.id}-next`}
+                    className={factLinkClass}
+                  >
+                    <span className="truncate">
+                      <FormattedMessage
+                        id="competitions.next"
+                        values={{
+                          date: format.shortDay(facts.next),
+                          time: format.time(facts.next),
+                        }}
+                      />
+                    </span>
+                  </Link>
+                </Fact>
+              ) : null}
+              {venueName === undefined || competition.venueId === undefined ? null : (
+                <Fact icon={<MapPin />}>
+                  <Link
+                    to="/app/campo/$venueId"
+                    params={{ venueId: competition.venueId }}
+                    data-testid={`competition-${competition.id}-venue`}
+                    className={factLinkClass}
+                  >
+                    <span className="truncate">{venueName}</span>
+                  </Link>
+                </Fact>
+              )}
+              <Fact icon={<Users />}>
+                <Link
+                  to="/app/campeonatos/$competitionId/times"
+                  params={params}
+                  data-testid={`competition-${competition.id}-teams`}
+                  className={cn(factLinkClass, 'shrink-0')}
+                >
+                  <FormattedMessage
+                    id="competitions.teams"
+                    values={{ count: competition.teams.length }}
+                  />
+                </Link>
+                <span className="whitespace-pre text-text-muted">{dot}</span>
+                <span className="truncate text-text-muted">
+                  <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
+                  {dot}
+                  <FormattedMessage id={`format.${competition.format}`} />
+                </span>
+              </Fact>
+              <Fact icon={<ListChecks />}>
+                <Link
+                  to="/app/campeonatos/$competitionId/jogos"
+                  params={params}
+                  data-testid={`competition-${competition.id}-games`}
+                  className={cn(factLinkClass, 'flex-1')}
+                >
+                  <Progress facts={facts} />
+                </Link>
+              </Fact>
+              {competition.series && seriesName !== undefined ? (
+                <Fact icon={<Layers />}>
+                  <Link
+                    to="/app/ligas/$seriesId"
+                    params={{ seriesId: competition.series.seriesId }}
+                    data-testid={`competition-${competition.id}-series`}
+                    className={factLinkClass}
+                  >
+                    <span className="truncate">
+                      <FormattedMessage
+                        id="series.place"
+                        values={{ name: seriesName, division: competition.series.division }}
+                      />
+                    </span>
+                  </Link>
+                </Fact>
+              ) : null}
+            </ul>
           </nav>
         </div>
 

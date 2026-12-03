@@ -1,12 +1,10 @@
 import { displayName, type Player, type Session, type SkillScore } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { CalendarDays, Goal, MapPin, Trophy, Users } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { Badge } from '@/components/ui/badge'
-import { chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, space, unknownValue } from '@/lib/punctuation'
@@ -15,12 +13,12 @@ import { type SessionFacts } from './use-session-facts'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
 
-/* The overview is the card itself: its title leads there. */
-const areas = [
-  { label: 'hub.matches', to: '/app/pelada/$sessionId/partidas', testId: 'matches' },
-  { label: 'hub.teams', to: '/app/pelada/$sessionId/times', testId: 'teams' },
-  { label: 'hub.players', to: '/app/pelada/$sessionId/jogadores', testId: 'players' },
-] as const satisfies readonly { label: MessageKey; to: string; testId: string }[]
+/**
+ * A fact that leads to the screen that has it in full. Above the title's
+ * stretched link, so it is its own target; 44px tall where a finger points.
+ */
+const factLinkClass =
+  'relative z-10 inline-flex min-h-11 max-w-full min-w-0 items-center rounded underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-action md:min-h-7'
 
 function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -28,19 +26,25 @@ function Fact({ icon, children }: { icon: ReactNode; children: ReactNode }) {
       <span aria-hidden="true" className="flex size-4 shrink-0 text-text-muted *:size-4">
         {icon}
       </span>
-      <span className="min-w-0 truncate">{children}</span>
+      <span className="flex min-w-0 items-center truncate">{children}</span>
     </li>
   )
 }
 
-/** The day's average level, in the same box as a team's on the board. */
-function Level({ value }: { value: number | null }) {
+/**
+ * The day's average level, in the same box as a team's on the board, and the
+ * way to those teams: the level is theirs.
+ */
+function Level({ value, session }: { value: number | null; session: Session }) {
   const intl = useIntl()
   const format = useFormat()
   return (
-    <span
+    <Link
+      to="/app/pelada/$sessionId/times"
+      params={{ sessionId: session.id }}
+      data-testid={`session-${session.id}-teams`}
       className={cn(
-        'flex min-w-14 shrink-0 flex-col items-center rounded-lg border px-2 py-1 leading-none',
+        'relative z-10 flex min-h-11 min-w-14 shrink-0 flex-col items-center justify-center rounded-lg border px-2 py-1 leading-none transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
         value === null
           ? 'border-dashed border-border bg-surface'
           : 'border-transparent bg-linear-to-br from-rating-from to-rating-to text-on-rating',
@@ -56,7 +60,11 @@ function Level({ value }: { value: number | null }) {
       <span className="text-xl font-bold tabular-nums">
         {value === null ? unknownValue : format.average(value)}
       </span>
-    </span>
+      <span className="sr-only">
+        {space}
+        {intl.formatMessage({ id: 'sessions.level.teams' })}
+      </span>
+    </Link>
   )
 }
 
@@ -81,10 +89,13 @@ function Status({ session }: { session: Session }) {
 
 /**
  * One day in the list: its name or date, the facts that tell days apart, its
- * average level, a way into each area, and who the group crowned.
+ * average level, and who the group crowned. The information is the
+ * navigation: each fact leads where it is told in full (the venue, the
+ * players, the goals, the matches, the teams behind the level), so the card
+ * needs no row of area chips.
  *
  * The whole card opens the day: the title's link stretches over it, and the
- * area chips and the winner sit above that layer as links of their own.
+ * facts and the winner sit above that layer as links of their own.
  */
 export function SessionCard({
   session,
@@ -150,77 +161,106 @@ export function SessionCard({
           </div>
 
           <div className="flex items-start gap-3">
-            <ul className="flex min-w-0 flex-1 flex-col gap-1 text-sm">
-              <Fact icon={<CalendarDays />}>
-                {named ? (
-                  <>
-                    <span className="first-letter:uppercase">
-                      {format.shortDay(session.startsAt)}
-                    </span>
-                    {dot}
-                  </>
-                ) : null}
-                {format.time(session.startsAt)}
-              </Fact>
-              {venueName === undefined ? null : <Fact icon={<MapPin />}>{venueName}</Fact>}
-              <Fact icon={<Users />}>
-                {played || cancelled ? (
-                  <FormattedMessage
-                    id="sessions.players"
-                    values={{ count: facts.players.length }}
-                  />
-                ) : session.capacity === undefined ? (
-                  <FormattedMessage
-                    id="sessions.confirmed.open"
-                    values={{ count: facts.confirmed }}
-                  />
-                ) : (
-                  <FormattedMessage
-                    id="sessions.confirmed"
-                    values={{ count: facts.confirmed, capacity: session.capacity }}
-                  />
-                )}
-              </Fact>
-              {played && (facts.day.goals > 0 || facts.day.matches > 0) ? (
-                <Fact icon={<Goal />}>
-                  <FormattedMessage id="common.goals" values={{ count: facts.day.goals }} />
-                  {facts.day.matches > 0 ? (
-                    <>
-                      {dot}
-                      <FormattedMessage
-                        id="sessions.matches"
-                        values={{ count: facts.day.matches }}
-                      />
-                    </>
-                  ) : null}
-                </Fact>
-              ) : null}
-            </ul>
-            {cancelled ? null : <Level value={facts.level} />}
-          </div>
-
-          {cancelled ? null : (
             <nav
               /* Named after its day: a list of cards has many of these, and landmarks must differ. */
               aria-label={intl.formatMessage(
                 { id: 'sessions.areas' },
                 { date: format.shortDay(session.startsAt), time: format.time(session.startsAt) },
               )}
-              className="relative z-10 mt-auto flex flex-wrap gap-1.5"
+              className="min-w-0 flex-1"
             >
-              {areas.map((area) => (
-                <Link
-                  key={area.testId}
-                  to={area.to}
-                  params={{ sessionId: session.id }}
-                  data-testid={`session-${session.id}-${area.testId}`}
-                  className={cn(chipClass(false), 'px-3')}
-                >
-                  <FormattedMessage id={area.label} />
-                </Link>
-              ))}
+              <ul className="flex flex-col text-sm md:gap-1">
+                {/* The day itself: the title already leads there. */}
+                <Fact icon={<CalendarDays />}>
+                  <span className="flex min-h-11 items-center truncate md:min-h-7">
+                    {named ? (
+                      <>
+                        <span className="first-letter:uppercase">
+                          {format.shortDay(session.startsAt)}
+                        </span>
+                        {dot}
+                      </>
+                    ) : null}
+                    {format.time(session.startsAt)}
+                  </span>
+                </Fact>
+                {venueName === undefined ? null : (
+                  <Fact icon={<MapPin />}>
+                    <Link
+                      to="/app/campo/$venueId"
+                      params={{ venueId: session.venueId }}
+                      data-testid={`session-${session.id}-venue`}
+                      className={factLinkClass}
+                    >
+                      <span className="truncate">{venueName}</span>
+                    </Link>
+                  </Fact>
+                )}
+                <Fact icon={<Users />}>
+                  <Link
+                    to="/app/pelada/$sessionId/jogadores"
+                    params={{ sessionId: session.id }}
+                    data-testid={`session-${session.id}-players`}
+                    className={factLinkClass}
+                  >
+                    <span className="truncate">
+                      {played || cancelled ? (
+                        <FormattedMessage
+                          id="sessions.players"
+                          values={{ count: facts.players.length }}
+                        />
+                      ) : session.capacity === undefined ? (
+                        <FormattedMessage
+                          id="sessions.confirmed.open"
+                          values={{ count: facts.confirmed }}
+                        />
+                      ) : (
+                        <FormattedMessage
+                          id="sessions.confirmed"
+                          values={{ count: facts.confirmed, capacity: session.capacity }}
+                        />
+                      )}
+                    </span>
+                  </Link>
+                </Fact>
+                {played && (facts.day.goals > 0 || facts.day.matches > 0) ? (
+                  <Fact icon={<Goal />}>
+                    <Link
+                      to="/app/pelada/$sessionId/estatisticas"
+                      params={{ sessionId: session.id }}
+                      data-testid={`session-${session.id}-goals`}
+                      className={factLinkClass}
+                    >
+                      <span className="truncate">
+                        <FormattedMessage id="common.goals" values={{ count: facts.day.goals }} />
+                      </span>
+                    </Link>
+                    {facts.day.matches > 0 ? (
+                      <>
+                        <span aria-hidden="true" className="whitespace-pre">
+                          {dot}
+                        </span>
+                        <Link
+                          to="/app/pelada/$sessionId/partidas"
+                          params={{ sessionId: session.id }}
+                          data-testid={`session-${session.id}-matches`}
+                          className={factLinkClass}
+                        >
+                          <span className="truncate">
+                            <FormattedMessage
+                              id="sessions.matches"
+                              values={{ count: facts.day.matches }}
+                            />
+                          </span>
+                        </Link>
+                      </>
+                    ) : null}
+                  </Fact>
+                ) : null}
+              </ul>
             </nav>
-          )}
+            {cancelled ? null : <Level value={facts.level} session={session} />}
+          </div>
         </div>
 
         {mvp ? (

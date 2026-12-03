@@ -2,10 +2,12 @@ import { type GroupId, type Match } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { Check, UserRound } from 'lucide-react'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { keyOf, useFacts, useRecent, type RecentItem } from '../-shared/recent/recent'
 import { RecentRow } from '../-shared/recent/recent-row'
 import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
+import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
 /*
  * The rail cards for Peladas and Campeonatos. Loaded on its own, the first
@@ -18,11 +20,16 @@ function List({
   items,
   matches,
   empty,
+  label,
+  actions,
   all,
 }: {
   items: readonly RecentItem[] | undefined
   matches: readonly Match[]
   empty: MessageKey
+  /** Names the actions for screen readers. */
+  label: string
+  actions: ReactNode
   all: ReactNode
 }) {
   const facts = useFacts(items ?? none, matches)
@@ -42,7 +49,9 @@ function List({
           ))}
         </ul>
       )}
-      <div className="mt-1 border-t border-border pt-1">{all}</div>
+      <CardActions label={label} open={all}>
+        {actions}
+      </CardActions>
     </div>
   )
 }
@@ -50,13 +59,45 @@ function List({
 const none: readonly RecentItem[] = []
 const noMatches: readonly Match[] = []
 
-const allClass =
-  'flex min-h-10 items-center justify-center rounded-lg text-sm font-semibold hover:bg-surface-muted'
-
 export function SessionsMenu({ groupId }: { groupId: GroupId }) {
+  const intl = useIntl()
   const recent = useRecent(groupId)
   return (
     <List
+      label={intl.formatMessage({ id: 'nav.card.sessions.actions' })}
+      /* Shortcuts into the list already filtered, through the list's own address. */
+      actions={
+        <>
+          <li>
+            <Link
+              to="/app/grupo/$groupId/peladas"
+              params={{ groupId }}
+              search={{ minhas: true }}
+              data-testid="nav-sessions-mine"
+              className={actionClass}
+            >
+              <UserRound aria-hidden="true" className={actionIconClass} />
+              <span className="truncate">
+                <FormattedMessage id="nav.card.sessions.mine" />
+              </span>
+            </Link>
+          </li>
+          <li>
+            <Link
+              to="/app/grupo/$groupId/peladas"
+              params={{ groupId }}
+              search={{ mostrar: 'past' }}
+              data-testid="nav-sessions-past"
+              className={actionClass}
+            >
+              <Check aria-hidden="true" className={actionIconClass} />
+              <span className="truncate">
+                <FormattedMessage id="nav.card.sessions.past" />
+              </span>
+            </Link>
+          </li>
+        </>
+      }
       items={recent.status === 'ready' ? recent.sessions : undefined}
       matches={recent.status === 'ready' ? recent.matches : noMatches}
       empty="recent.sessions.empty"
@@ -65,7 +106,7 @@ export function SessionsMenu({ groupId }: { groupId: GroupId }) {
           to="/app/grupo/$groupId/peladas"
           params={{ groupId }}
           data-testid="nav-sessions-all"
-          className={allClass}
+          className={openClass}
         >
           <FormattedMessage id="recent.seeAll" />
         </Link>
@@ -75,9 +116,43 @@ export function SessionsMenu({ groupId }: { groupId: GroupId }) {
 }
 
 export function CompetitionsMenu({ groupId }: { groupId: GroupId }) {
+  const intl = useIntl()
   const recent = useRecent(groupId)
   return (
     <List
+      label={intl.formatMessage({ id: 'nav.card.competitions.actions' })}
+      actions={
+        <>
+          <li>
+            <Link
+              to="/app/grupo/$groupId/campeonatos"
+              params={{ groupId }}
+              search={{ meus: true }}
+              data-testid="nav-competitions-mine"
+              className={actionClass}
+            >
+              <UserRound aria-hidden="true" className={actionIconClass} />
+              <span className="truncate">
+                <FormattedMessage id="nav.card.competitions.mine" />
+              </span>
+            </Link>
+          </li>
+          <li>
+            <Link
+              to="/app/grupo/$groupId/campeonatos"
+              params={{ groupId }}
+              search={{ mostrar: 'finished' }}
+              data-testid="nav-competitions-finished"
+              className={actionClass}
+            >
+              <Check aria-hidden="true" className={actionIconClass} />
+              <span className="truncate">
+                <FormattedMessage id="nav.card.competitions.finished" />
+              </span>
+            </Link>
+          </li>
+        </>
+      }
       items={recent.status === 'ready' ? recent.competitions : undefined}
       matches={recent.status === 'ready' ? recent.matches : noMatches}
       empty="recent.competitions.empty"
@@ -86,7 +161,7 @@ export function CompetitionsMenu({ groupId }: { groupId: GroupId }) {
           to="/app/grupo/$groupId/campeonatos"
           params={{ groupId }}
           data-testid="nav-competitions-all"
-          className={allClass}
+          className={openClass}
         >
           <FormattedMessage id="recent.seeAll" />
         </Link>

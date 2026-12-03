@@ -106,23 +106,43 @@ export function ComingUp({ venue }: { venue: Venue }) {
     <Section title={intl.formatMessage({ id: 'venue.upcoming' })}>
       <Card className="py-1">
         <ul className="divide-y divide-border" data-testid="venue-upcoming">
-          {upcoming.map((session) => (
-            <li key={session.id}>
-              <Link to="/app/pelada/$sessionId" params={{ sessionId: session.id }} className={row}>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold first-letter:uppercase">
-                    {format.day(session.startsAt)}
-                    {dot}
-                    {format.time(session.startsAt)}
-                  </p>
-                  <p className="truncate text-sm text-text-muted">
-                    {session.name ?? groupName.get(session.groupId)}
-                  </p>
+          {upcoming.map((session) => {
+            const group = groupName.get(session.groupId)
+            return (
+              /* The row opens the pelada; its group, named below, is a way of its own. */
+              <li key={session.id} className="relative">
+                <div className={row}>
+                  <div className="min-w-0 flex-1">
+                    <Link
+                      to="/app/pelada/$sessionId"
+                      params={{ sessionId: session.id }}
+                      data-testid={`venue-upcoming-${session.id}`}
+                      className="block truncate font-semibold outline-none first-letter:uppercase after:absolute after:inset-0 after:rounded-xl focus-visible:after:outline-2 focus-visible:after:outline-action"
+                    >
+                      {format.day(session.startsAt)}
+                      {dot}
+                      {format.time(session.startsAt)}
+                    </Link>
+                    <p className="truncate text-sm text-text-muted">
+                      {group === undefined ? null : (
+                        <Link
+                          to="/app/grupo/$groupId"
+                          params={{ groupId: session.groupId }}
+                          data-testid={`venue-upcoming-${session.id}-group`}
+                          className="relative z-10 rounded underline decoration-border underline-offset-4 hover:text-text hover:decoration-current focus-visible:outline-2 focus-visible:outline-action"
+                        >
+                          {group}
+                        </Link>
+                      )}
+                      {group !== undefined && session.name !== undefined ? dot : null}
+                      {session.name}
+                    </p>
+                  </div>
+                  <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
                 </div>
-                <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-              </Link>
-            </li>
-          ))}
+              </li>
+            )
+          })}
           {running.map((competition) => (
             <li key={competition.id}>
               <Link

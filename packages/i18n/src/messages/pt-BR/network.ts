@@ -29,7 +29,7 @@ export const network = {
   'competitions.games': '{total, plural, one {{played} de # jogo} other {{played} de # jogos}}',
   'competitions.games.none': 'Nenhum jogo na tabela ainda',
   'competitions.champion': 'Campeão',
-  'competitions.areas': 'Áreas de {name}',
+  'competitions.areas': 'Sobre {name}',
   'competitions.template.league': 'Pontos corridos',
   'competitions.template.cup': 'Mata-mata',
   'competitions.create.title': 'Novo campeonato',

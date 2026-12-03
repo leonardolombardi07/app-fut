@@ -5,7 +5,7 @@ import { Section } from '../../../../-shared/screen'
 import { EntryPolicySummary } from './entry-policy'
 import { HowWePlay } from './how-we-play'
 import { Organizers } from './organizers'
-import { type Can } from './tabs'
+import { type Can } from '../../../../-shared/group-tabs'
 import { UsualDays } from './usual-days'
 
 const linkClass = 'text-sm font-semibold text-action underline-offset-4 hover:underline'
@@ -40,12 +40,7 @@ export function OverviewTab({ group, can }: { group: Group; can: Can }) {
         title={intl.formatMessage({ id: 'settings.entry.title' })}
         action={
           can('policy.edit') ? (
-            <Link
-              to="."
-              search={{ aba: 'ajustes' }}
-              className={linkClass}
-              data-testid="entry-edit"
-            >
+            <Link to="." search={{ aba: 'ajustes' }} className={linkClass} data-testid="entry-edit">
               <FormattedMessage id="group.overview.editEntry" />
             </Link>
           ) : null
