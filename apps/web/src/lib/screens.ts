@@ -293,6 +293,7 @@ export const screenGroups: ScreenGroup[] = [
           ['Games', 'jogos'],
           ['Schedule (Gantt)', 'agenda'],
           ['Teams board', 'times'],
+          ['Players and their attributes', 'jogadores'],
           ['Scorers', 'artilharia'],
           ['Discipline and suspensions', 'disciplina'],
           ['Statistics of the championship', 'estatisticas'],
