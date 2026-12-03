@@ -31,6 +31,10 @@ export const stats = {
   'stats.team.score': 'Nota',
   'stats.team.conceded': 'Gols sofridos por jogo',
   'stats.team.shareText': 'Seleção do período: {names}. {group}, {period}.',
+  'stats.team.numbers': 'A seleção somada',
+  'stats.team.numbers.goals': 'Gols',
+  'stats.team.numbers.assists': 'Assistências',
+  'stats.team.numbers.wins': 'Vitórias',
 
   'stats.poster.title': 'Imagem para compartilhar',
   'stats.poster.hint': 'No tamanho de um story. Compartilhe, baixe ou copie.',

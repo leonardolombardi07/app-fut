@@ -12,13 +12,13 @@ import {
   type Position,
   type TeamSize,
 } from '@repo/domain'
-import { ChevronsUpDown } from 'lucide-react'
+import { ChevronsUpDown, Minus, Plus } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { StageCard } from '@/components/ui/card'
 import { ComboboxMenu } from '@/components/ui/combobox'
-import { Stepper } from '@/components/ui/stepper'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
@@ -133,68 +133,103 @@ export function BestTeam({
     { type: 'conjunction' },
   )
 
+  const numbers = [
+    { id: 'goals', label: 'stats.team.numbers.goals', value: total(stats, lineup.slots, 'goals') },
+    {
+      id: 'assists',
+      label: 'stats.team.numbers.assists',
+      value: total(stats, lineup.slots, 'assists'),
+    },
+    { id: 'wins', label: 'stats.team.numbers.wins', value: total(stats, lineup.slots, 'won') },
+  ] as const
+
   return (
-    <section className="flex flex-col gap-3" aria-label={title}>
-      {/* Operating controls, so in the calm register above the stage. */}
+    <section aria-label={title}>
       {/*
-       * One row, centred over the pitch: each label on the left of its
-       * control at the same height. A phone stacks them, full width.
+       * One stage: the title with its controls beside it, small, then the
+       * pitch. Wide, the pitch takes the left half and the title, the names
+       * and what the selection adds up to stand on the right.
        */}
-      <div
-        className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-center sm:gap-x-10"
-        data-testid="best-team-shape"
+      <StageCard
+        className="grid grid-cols-1 gap-4 @4xl:grid-cols-2 @4xl:items-start @7xl:grid-cols-3"
+        data-testid="best-team"
       >
-        <Stepper
-          label={intl.formatMessage({ id: 'team.size' })}
-          decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-          increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-          min={2}
-          max={11}
-          value={shape.size}
-          testId="best-team-size"
-          onValueChange={(next) => {
-            onShapeChange({ size: next, formation: defaultFormation(next) })
-          }}
-        />
-        <div className="flex min-h-12 items-center justify-between gap-3">
-          <span aria-hidden="true" className="font-semibold">
-            {formationLabel}
-          </span>
-          <ComboboxMenu
-            label={formationLabel}
-            value={formationText(shape.formation)}
-            testId="best-team-formation"
-            options={options}
-            align="end"
-            onValueChange={(text) => {
-              onShapeChange(shapeOf(shape.size, text))
-            }}
-            trigger={
-              <button
-                type="button"
-                data-testid="best-team-formation"
-                className="flex min-h-11 min-w-32 items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 font-semibold tabular-nums hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action data-popup-open:border-action"
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 @4xl:col-start-2 @7xl:col-span-2">
+          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+            {title}
+          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1" data-testid="best-team-shape">
+            <div className="flex items-center gap-1">
+              <span aria-hidden="true" className="text-xs text-on-stage-muted">
+                {intl.formatMessage({ id: 'team.size' })}
+              </span>
+              <IconButton
+                tone="onStage"
+                label={intl.formatMessage({ id: 'team.size.less' })}
+                disabled={shape.size <= 2}
+                className="border border-stage-line hover:border-volt md:size-8"
+                data-testid="best-team-size-less"
+                onClick={() => {
+                  const next = Math.max(2, shape.size - 1)
+                  onShapeChange({ size: next, formation: defaultFormation(next) })
+                }}
               >
-                <span>
+                <Minus aria-hidden="true" className="size-4" />
+              </IconButton>
+              <output
+                className="min-w-6 text-center font-stencil text-xl leading-none tabular-nums"
+                data-testid="best-team-size"
+              >
+                <span className="sr-only">
+                  {intl.formatMessage({ id: 'team.size' })}
+                  {space}
+                </span>
+                {shape.size}
+              </output>
+              <IconButton
+                tone="onStage"
+                label={intl.formatMessage({ id: 'team.size.more' })}
+                disabled={shape.size >= 11}
+                className="border border-stage-line hover:border-volt md:size-8"
+                data-testid="best-team-size-more"
+                onClick={() => {
+                  const next = Math.min(11, shape.size + 1)
+                  onShapeChange({ size: next, formation: defaultFormation(next) })
+                }}
+              >
+                <Plus aria-hidden="true" className="size-4" />
+              </IconButton>
+            </div>
+            <ComboboxMenu
+              label={formationLabel}
+              value={formationText(shape.formation)}
+              testId="best-team-formation"
+              options={options}
+              align="end"
+              onValueChange={(text) => {
+                onShapeChange(shapeOf(shape.size, text))
+              }}
+              trigger={
+                <button
+                  type="button"
+                  data-testid="best-team-formation"
+                  className="flex min-h-11 items-center gap-1.5 rounded-full border border-stage-line px-3 text-sm font-semibold text-on-stage tabular-nums hover:border-volt focus-visible:outline-2 focus-visible:outline-volt md:min-h-8"
+                >
+                  {/* "3-2-1" says it is a formation: the word only for screen readers. */}
                   <span className="sr-only">
                     {formationLabel}
                     {space}
                   </span>
                   {formationText(shape.formation)}
-                </span>
-                <ChevronsUpDown aria-hidden="true" className="size-4 text-text-muted" />
-              </button>
-            }
-          />
+                  <ChevronsUpDown aria-hidden="true" className="size-3.5 text-on-stage-muted" />
+                </button>
+              }
+            />
+          </div>
         </div>
-      </div>
-      <StageCard
-        className="flex flex-col gap-4 @4xl:flex-row @4xl:items-stretch"
-        data-testid="best-team"
-      >
         <Pitch
           lineup={lineup}
-          className="w-full rounded-xl @4xl:max-w-md"
+          className="w-full rounded-xl @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1"
           renderPlace={(place) =>
             place.playerId === null ? (
               /* Focusable, so the reason is reached by keyboard too; a phone has it beside the pitch. */
@@ -239,16 +274,30 @@ export function BestTeam({
             )
           }
         />
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
-          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
-            {title}
-          </p>
+        <div className="flex min-w-0 flex-col gap-4 @4xl:col-start-2 @4xl:self-stretch @7xl:col-span-2">
           <h3 className="font-stencil text-3xl leading-none break-words uppercase">{everyone}</h3>
           {open === 0 ? null : (
             <p className="text-sm font-semibold text-on-stage" data-testid="best-team-missing">
               <FormattedMessage id="stats.team.missing" values={{ count: minGames, open }} />
             </p>
           )}
+          {/* What the selection adds up to in the period: the stage's room put to use. */}
+          <dl
+            className="grid grid-cols-3 gap-3 border-t border-stage-line pt-3"
+            aria-label={intl.formatMessage({ id: 'stats.team.numbers' })}
+            data-testid="best-team-numbers"
+          >
+            {numbers.map((number) => (
+              <div key={number.id} className="flex min-w-0 flex-col gap-1">
+                <dt className="truncate text-xs text-on-stage-muted">
+                  <FormattedMessage id={number.label} />
+                </dt>
+                <dd className="font-stencil text-3xl leading-none text-volt tabular-nums">
+                  {intl.formatNumber(number.value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
           <p className="text-sm text-on-stage-muted">{rule}</p>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
             <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
@@ -280,4 +329,15 @@ export function BestTeam({
       </StageCard>
     </section>
   )
+}
+
+/** What the players on the pitch did in the period, added up. */
+function total(
+  stats: GroupStats,
+  slots: readonly (PlayerId | null)[],
+  field: 'goals' | 'assists' | 'won',
+): number {
+  let sum = 0
+  for (const id of slots) if (id !== null) sum += stats.players.get(id)?.[field] ?? 0
+  return sum
 }
