@@ -12,7 +12,7 @@ import {
   TeamId,
   VenueId,
 } from './ids'
-import { Lineup, TeamSize } from './lineup'
+import { Lineup, Shape, TeamSize, maxShapes } from './lineup'
 import { Markdown } from './markdown'
 import { Centavos } from './money'
 
@@ -228,6 +228,24 @@ export const BoardTeam = TeamSheet.extend({
    * left is ignored.
    */
   cardOrder: z.array(PlayerId).max(99),
+  /**
+   * The team's other formations (`team-formations.ts`): those not in use, and
+   * where the lineup's own sits among them (`at`). The lineup is the one in
+   * use, so it is never stored twice. Absent: the lineup's is the only one.
+   */
+  formations: z
+    .object({
+      saved: z
+        .array(Shape)
+        .min(1)
+        .max(maxShapes - 1),
+      at: z
+        .number()
+        .int()
+        .min(0)
+        .max(maxShapes - 1),
+    })
+    .optional(),
 })
 export type BoardTeam = z.infer<typeof BoardTeam>
 
@@ -236,6 +254,19 @@ export type SessionTeam = z.infer<typeof SessionTeam>
 
 function sameList<T>(a: readonly T[], b: readonly T[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index])
+}
+
+function sameFormations(a: BoardTeam['formations'], b: BoardTeam['formations']): boolean {
+  if (a === undefined || b === undefined) return a === b
+  return (
+    a.at === b.at &&
+    a.saved.length === b.saved.length &&
+    a.saved.every((shape, index) => sameShape(shape, b.saved[index]))
+  )
+}
+
+function sameShape(a: Shape, b: Shape | undefined): boolean {
+  return b !== undefined && sameList(a.formation, b.formation)
 }
 
 /** Whether two versions of a team are the same: what compare-and-set compares. */
@@ -248,6 +279,7 @@ export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean
     a.avatar === b.avatar &&
     a.order === b.order &&
     sameList(a.cardOrder, b.cardOrder) &&
+    sameFormations(a.formations, b.formations) &&
     sameList(a.lineup.formation, b.lineup.formation) &&
     sameList(a.lineup.slots, b.lineup.slots) &&
     sameList(a.lineup.bench, b.lineup.bench)

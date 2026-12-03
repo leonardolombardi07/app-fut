@@ -31,6 +31,7 @@ export function boardTeam({
   lineup,
   order,
   cardOrder,
+  formations,
 }: BoardTeam): BoardTeam {
   return {
     id,
@@ -40,6 +41,7 @@ export function boardTeam({
     lineup,
     order,
     cardOrder,
+    ...(formations === undefined ? {} : { formations }),
   }
 }
 

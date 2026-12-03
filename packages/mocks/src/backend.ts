@@ -484,6 +484,8 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
       name: team.name,
       ...(colours === undefined ? {} : { colours }),
       ...(avatar === undefined ? {} : { avatar }),
+      /* A match plays the lineup in use; the formations kept beside it stay the team's. */
+      ...(row?.formations === undefined ? {} : { formations: row.formations }),
       lineup: team.lineup,
       sessionId: session.id,
       /* A mix keeps the column where it was. */

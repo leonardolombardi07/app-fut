@@ -1,8 +1,8 @@
 import {
-  freePaletteEntry,
   maxBoardTeams,
-  paletteColours,
   arrangeLineup,
+  defaultFormationOf,
+  formationsAtDefault,
   balanceTeams,
   bondOf,
   closenessOf,
@@ -15,6 +15,7 @@ import {
   type TeamSetup,
 } from '@repo/domain'
 import { type IntlShape } from 'react-intl'
+import { newTeamLook } from '../../../../-shared/team-board/team-actions'
 import { type Squad } from '../../../../-shared/use-squad'
 
 /** How much friendship may cost in balance. The organizer's call. */
@@ -74,21 +75,27 @@ export function suggestTeams(input: {
     const before = current[index]
     const id = before?.id ?? unused[index]
     if (id === undefined) return
-    const entry = freePaletteEntry([...current, ...teams])
-    const colours = before ? before.colours : paletteColours(entry)
+    const look = newTeamLook(intl, [...current, ...teams])
+    const colours = before ? before.colours : look.colours
     const lineup = arrangeLineup(
       balanced.playerIds.flatMap((playerId) => squad.byId.get(playerId) ?? []),
       setup.size,
-      before?.lineup.formation,
+      before ? defaultFormationOf(before) : undefined,
     )
+    /* A fresh arrangement lines up in the team's default formation; the others are kept. */
+    const formations =
+      before?.lineup.slots.length === lineup.slots.length
+        ? formationsAtDefault(before)
+        : undefined
     teams.push({
       id,
-      name: before?.name ?? intl.formatMessage({ id: `colour.${entry.name}` }),
+      name: before?.name ?? look.name,
       ...(colours === undefined ? {} : { colours }),
       ...(before?.avatar === undefined ? {} : { avatar: before.avatar }),
       lineup,
       order: index,
       cardOrder: squadOf(lineup),
+      ...(formations === undefined ? {} : { formations }),
     })
   })
   return teams

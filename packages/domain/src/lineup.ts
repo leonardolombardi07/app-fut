@@ -25,6 +25,17 @@ export const Formation = z
   .refine((lines) => lines.reduce((sum, count) => sum + count, 0) <= 10, 'Too many players')
 export type Formation = z.infer<typeof Formation>
 
+/**
+ * How a team lines up, apart from who: one of the formations a team keeps.
+ * Players keep their slot index from one shape to another, so slot 3 of every
+ * shape is the same person.
+ */
+export const Shape = z.object({ formation: Formation })
+export type Shape = z.infer<typeof Shape>
+
+/** The most formations a team keeps, the one in use included. */
+export const maxShapes = 6
+
 export function outfieldCount(formation: Formation): number {
   return formation.reduce((sum, count) => sum + count, 0)
 }

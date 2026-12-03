@@ -123,7 +123,7 @@ export function PhotoField({
       onDrop={onDrop}
     >
       <span className="font-semibold">{label ?? <FormattedMessage id="photo.field.label" />}</span>
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         {/* The avatar is also the drop target, and choosing a picture by tapping it. */}
         <button
           type="button"
@@ -156,7 +156,7 @@ export function PhotoField({
             {value === undefined ? <Camera className="size-4" /> : <CropIcon className="size-4" />}
           </span>
         </button>
-        <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-48 flex-1 flex-col gap-2">
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"

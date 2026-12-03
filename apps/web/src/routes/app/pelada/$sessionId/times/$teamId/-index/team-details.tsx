@@ -19,12 +19,12 @@ import { useFormat } from '@/lib/format'
 import { scoreText, versus } from '@/lib/punctuation'
 import { Section } from '../../../../../-shared/screen'
 import { TeamColourEditor } from '../../../../../-shared/team-board/team-colour'
-import { TeamShape } from '../../../../../-shared/lineup-editor/team-shape'
+import { TeamFormations } from '../../../../../-shared/lineup-editor/team-formations'
 import { relationOf } from '../../../../../-shared/team-board/board-state'
 import {
   pictured,
+  reformed,
   renamed,
-  reshaped,
   type Edit,
 } from '../../../../../-shared/team-board/team-actions'
 import { TeamAvatarField } from '../../../../../-shared/team-board/team-avatar-field'
@@ -74,10 +74,10 @@ export function TeamSettings({
         </span>
         <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
       </div>
-      <TeamShape
-        lineup={team.lineup}
-        onChange={(lineup) => {
-          onEdit(reshaped(teams, team, lineup))
+      <TeamFormations
+        team={team}
+        onChange={(next) => {
+          onEdit(reformed(teams, next))
         }}
       />
     </div>

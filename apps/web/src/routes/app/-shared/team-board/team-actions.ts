@@ -109,17 +109,24 @@ export function renamed(teams: BoardTeam[], team: BoardTeam, text: string): Edit
 
 /**
  * How a new team starts: the first palette colour no team wears, and that
- * colour's name, so the board tells teams apart before anyone picks.
+ * colour's name, so the board tells teams apart before anyone picks. Past the
+ * palette a colour comes round again, so the name is a number nobody has.
  */
 export function newTeamLook(
   intl: IntlShape,
   teams: readonly TeamSheet[],
 ): { name: string; colours: TeamColours } {
   const entry = freePaletteEntry(teams)
-  return {
-    name: intl.formatMessage({ id: `colour.${entry.name}` }),
-    colours: paletteColours(entry),
+  const colours = paletteColours(entry)
+  const worn = teams.some((team) => team.colours?.[0] === entry.colour)
+  if (!worn) return { name: intl.formatMessage({ id: `colour.${entry.name}` }), colours }
+  const names = new Set(teams.map((team) => team.name))
+  let number = teams.length + 1
+  function numbered(at: number): string {
+    return intl.formatMessage({ id: 'competitions.create.teamName' }, { number: at })
   }
+  while (names.has(numbered(number))) number += 1
+  return { name: numbered(number), colours }
 }
 
 /** Colours picked for a team, primary first, or `undefined` for none of its own. */
@@ -157,6 +164,14 @@ export function pictured<Team extends TeamSheet>(
   return {
     teams: teams.map((row) => (row.id === team.id ? picture(row) : row)),
     label: { id: 'change.team.avatar', values: { team: team.name } },
+  }
+}
+
+/** A team's size or formations, as a whole new version of it. */
+export function reformed<Team extends TeamSheet>(teams: Team[], next: Team): Edit<Team> {
+  return {
+    teams: teams.map((row) => (row.id === next.id ? next : row)),
+    label: { id: 'change.team.formation', values: { team: next.name } },
   }
 }
 
