@@ -1,4 +1,4 @@
-import { type PlayerId } from '@repo/domain'
+import { type Player, type PlayerId } from '@repo/domain'
 import { Search, Table2, Trophy, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -7,9 +7,11 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { usePlayers } from '@/lib/data'
 import { needlesOf } from '@/lib/search'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
+import { Faces } from './faces'
 import { SideView } from '../side-view'
 import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
@@ -25,7 +27,15 @@ const page = 50
 
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
 
-function Line({ row, mine }: { row: RankRow; mine: boolean }) {
+function Line({
+  row,
+  mine,
+  players,
+}: {
+  row: RankRow
+  mine: boolean
+  players: ReadonlyMap<PlayerId, Player>
+}) {
   const intl = useIntl()
   const medal = medals[row.place - 1]
   return (
@@ -45,6 +55,7 @@ function Line({ row, mine }: { row: RankRow; mine: boolean }) {
           </>
         )}
       </span>
+      <Faces ids={row.playerIds} players={players} />
       <span className="min-w-0 flex-1">
         <span className="block font-semibold break-words">
           {intl.formatList(
@@ -96,6 +107,8 @@ function Ranking({
   viewerId: PlayerId
   mine?: boolean
 }) {
+  /* Read here, not passed in: the panel is one at a time, and its callers stay as they were. */
+  const players = usePlayers()
   const intl = useIntl()
   const searchId = useId()
   const [query, setQuery] = useState('')
@@ -177,7 +190,12 @@ function Ranking({
       ) : (
         <ol className="flex flex-col">
           {rows.slice(0, shown).map((row) => (
-            <Line key={row.key} row={row} mine={row.playerIds.includes(viewerId)} />
+            <Line
+              key={row.key}
+              row={row}
+              mine={row.playerIds.includes(viewerId)}
+              players={players}
+            />
           ))}
         </ol>
       )}

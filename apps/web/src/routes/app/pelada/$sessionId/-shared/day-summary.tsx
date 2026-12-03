@@ -112,7 +112,7 @@ export function DaySummaryCard({
           <FormattedMessage id={item.label} />
           {item.hint === undefined ? null : <span className="block truncate">{item.hint}</span>}
         </span>
-        <span className="flex items-center justify-between gap-1 font-display text-3xl leading-none tabular-nums">
+        <span className="flex items-center justify-between gap-1 font-display text-2xl leading-none tabular-nums">
           {item.value}
           {item.match ? (
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
@@ -121,7 +121,7 @@ export function DaySummaryCard({
       </>
     )
     const tileClass =
-      'flex h-full min-h-20 w-full flex-col-reverse justify-end gap-1 rounded-xl border px-3 py-2'
+      'flex h-full min-h-16 w-full flex-col-reverse justify-end gap-1 rounded-lg border px-2.5 py-2'
     if (item.match) {
       return (
         <Link
@@ -192,7 +192,8 @@ export function DaySummaryCard({
           }
         >
           {items.map((item) => (
-            <li key={item.key} className="w-32 shrink-0 snap-start @lg:w-36">
+            /* Dense, so more numbers are in sight; still well over a 44px target. */
+            <li key={item.key} className="w-24 shrink-0 snap-start @lg:w-28">
               {tile(item)}
             </li>
           ))}

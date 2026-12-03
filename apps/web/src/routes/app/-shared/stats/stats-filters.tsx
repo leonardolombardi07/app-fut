@@ -5,7 +5,7 @@ import {
   type GroupStats,
   type Session,
 } from '@repo/domain'
-import { CalendarRange, ChevronDown, CircleHelp, Search, SlidersHorizontal } from 'lucide-react'
+import { CalendarRange, ChevronDown, Search, SlidersHorizontal } from 'lucide-react'
 import { useId, useMemo, useState, type ReactElement, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { colon, dot, space } from '@/lib/punctuation'
 import { ActiveFilter, SmallChip } from '../data-table/chips'
+import { FilterHelp } from './filter-help'
 import { GamesOptions, GamesSheet, useGamesLabel, useSummaryText } from './games-control'
 import { automaticGames, sameGames } from './games-filter'
 import { paramOf, samePeriod, type Period } from './period'
@@ -88,7 +89,10 @@ export function StatsFilters({
     games: intl.formatMessage({ id: 'stats.games' }),
   }
   const gamesLabel = useGamesLabel(games?.filter ?? automaticGames, games?.range ?? emptyRange)
-  /* Behind a help button, not a line always in sight: it is read once, then it is noise. */
+  /*
+   * Behind a labelled help button, not a line always in sight: it is read
+   * once, then it is noise. A bare icon was not found, so it says what it is.
+   */
   const gamesHelp =
     summary && games && games.range.days > 0 ? (
       <GamesHelp stats={games.stats} range={games.range} label={labels.games} />
@@ -425,6 +429,8 @@ export function StatsFilters({
             </span>
           ) : null}
         </button>
+        {/* Right after the button, so the strip never scrolls it out of sight. */}
+        {gamesHelp}
         {period && !periodOn ? (
           /* The period in force is always in sight, even the default one. */
           <button
@@ -452,7 +458,6 @@ export function StatsFilters({
             {filter.text}
           </ActiveFilter>
         ))}
-        {gamesHelp}
       </div>
 
       <Sheet
@@ -533,7 +538,7 @@ export function StatsFilters({
   )
 }
 
-/** What the games range comes to, a tap away: who it counts, out of how many. */
+/** What the games range comes to, labelled beside the facet: who it counts, out of how many. */
 function GamesHelp({
   stats,
   range,
@@ -546,26 +551,15 @@ function GamesHelp({
   const intl = useIntl()
   const text = useSummaryText(stats, range)
   return (
-    <Popover
-      openOnHover
-      align="start"
+    <FilterHelp
+      label={intl.formatMessage({ id: 'stats.games.help' })}
       title={label}
-      className="w-72 text-sm leading-relaxed"
-      trigger={
-        <button
-          type="button"
-          data-testid="stats-filters-games-help"
-          className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-text-muted hover:bg-surface-muted hover:text-text focus-visible:text-text md:size-9"
-        >
-          <CircleHelp aria-hidden="true" className="size-4" />
-          <span className="sr-only">{intl.formatMessage({ id: 'field.help' }, { label })}</span>
-        </button>
-      }
+      testId="stats-filters-games-help"
     >
       <p className="text-text-muted" data-testid="stats-filters-games-summary">
         {text}
       </p>
-    </Popover>
+    </FilterHelp>
   )
 }
 

@@ -24,6 +24,7 @@ import { session } from './session'
 import { snapshots } from './snapshots'
 import { squad } from './squad'
 import { stats } from './stats'
+import { statsMore } from './stats-more'
 import { teams } from './teams'
 import { venue } from './venue'
 
@@ -55,6 +56,7 @@ export const ptBR = {
   ...playerView,
   ...squad,
   ...stats,
+  ...statsMore,
   ...teams,
   ...venue,
 } as const
