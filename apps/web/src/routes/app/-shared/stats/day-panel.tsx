@@ -28,6 +28,7 @@ import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
 import { useOpenSide } from '../player-peek'
 import { SideView } from '../side-view'
+import { type Back, type BackFrom } from './back-to-player'
 import { occasionLink } from './occasion'
 
 /*
@@ -49,7 +50,7 @@ export type OpenDay = (occasion: Occasion, match?: Match) => (event: MouseEvent)
  * when it can and the click asks for nothing else. The link stays a real link
  * to the pelada, so it can be opened in a new tab or copied.
  */
-export function useOpenDay(days: readonly DayStats[]): OpenDay | undefined {
+export function useOpenDay(days: readonly DayStats[], backFrom?: BackFrom): OpenDay | undefined {
   const openSide = useOpenSide()
   return useMemo(() => {
     if (openSide === undefined) return undefined
@@ -59,12 +60,18 @@ export function useOpenDay(days: readonly DayStats[]): OpenDay | undefined {
         const day = dayOf(days, occasion)
         if (day === undefined) return
         event.preventDefault()
+        const back = backFrom?.(event)
         openSide(`day-${occasionKey(occasion)}-${match?.id ?? ''}`, (close) => (
-          <DayPanel day={day} {...(match === undefined ? {} : { match })} onClose={close} />
+          <DayPanel
+            day={day}
+            {...(match === undefined ? {} : { match })}
+            {...(back === undefined ? {} : { back })}
+            onClose={close}
+          />
         ))
       }
     }
-  }, [openSide, days])
+  }, [openSide, days, backFrom])
 }
 
 /** The heading of a day: its name, else its date, in the pelada list's words. */
@@ -393,10 +400,13 @@ export function DayBody({ day, match }: { day: DayStats; match?: Match | undefin
 export function DayPanel({
   day,
   match,
+  back,
   onClose,
 }: {
   day: DayStats
   match?: Match
+  /** Opened from a player's panel: the way back to them. */
+  back?: Back
   onClose: () => void
 }) {
   const intl = useIntl()
@@ -407,6 +417,7 @@ export function DayPanel({
       {...(day.startsAt === null ? {} : { kicker: format.shortDay(day.startsAt) })}
       onClose={onClose}
       testId="stats-day-panel"
+      {...(back === undefined ? {} : { back })}
       footer={<DayFooter day={day} />}
     >
       <DayBody day={day} match={match} />

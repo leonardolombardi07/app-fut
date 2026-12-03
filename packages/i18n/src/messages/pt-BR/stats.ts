@@ -288,6 +288,7 @@ export const stats = {
   'stats.days.panel.undated': 'Sem data',
   'stats.dayPanel.title': 'O dia',
   'stats.dayPanel.back': 'Voltar à lista',
+  'stats.backTo.player': 'Voltar para {name}',
   'stats.dayPanel.matches': 'Partidas',
   'stats.dayPanel.noMatches': 'Nenhuma partida anotada neste dia.',
   'stats.dayPanel.competitionMatches': 'Os jogos deste dia estão na página do campeonato.',

@@ -14,6 +14,7 @@ export const history = {
   'matchHistory.filter.drawn': 'Empates',
   'matchHistory.filter.lost': 'Derrotas',
   'matchHistory.filter.scored': 'Com gol',
+  'matchHistory.filter.assisted': 'Com assistência',
   'matchHistory.filter.empty': 'Nenhum jogo com este filtro',
   'matchHistory.filter.clear': 'Ver todos os jogos',
   'matchHistory.summary':
