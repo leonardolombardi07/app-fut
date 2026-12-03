@@ -482,7 +482,7 @@ function ScheduleDrawer({
           )}
           <TextField
             label={intl.formatMessage({ id: 'create.session.cost' })}
-            hint={intl.formatMessage({ id: 'create.session.cost.hint' })}
+            hint={intl.formatMessage({ id: 'create.session.cost.caixa' })}
             inputMode="decimal"
             placeholder="0,00"
             value={draft.cost}
