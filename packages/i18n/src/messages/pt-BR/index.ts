@@ -17,6 +17,7 @@ import { network } from './network'
 import { pelada } from './pelada'
 import { photo } from './photo'
 import { session } from './session'
+import { snapshots } from './snapshots'
 import { squad } from './squad'
 import { stats } from './stats'
 import { teams } from './teams'
@@ -31,6 +32,7 @@ export const ptBR = {
   ...create,
   ...embedded,
   ...session,
+  ...snapshots,
   ...group,
   ...home,
   ...hiring,

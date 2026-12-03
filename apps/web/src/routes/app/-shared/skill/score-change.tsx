@@ -19,13 +19,14 @@ export function ScoreChange({
   size = 'base',
   className,
 }: {
-  change: OverallChange | undefined
+  /** The overall's last change, or any number's move from one snapshot to the next. */
+  change: Pick<OverallChange, 'from' | 'delta'> | undefined
   size?: keyof typeof sizes
   className?: string | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
-  if (!change) return null
+  if (!change || change.delta === 0) return null
   const up = change.delta > 0
   const Arrow = up ? ArrowUpRight : ArrowDownRight
   const points = Math.abs(change.delta)

@@ -11,6 +11,8 @@ import {
   type Player,
   Position,
   otherPositionsOf,
+  type AttributeDiff,
+  type Membership,
   type OverallChange,
   type Rating,
 } from '@repo/domain'
@@ -20,12 +22,12 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
-import { setAttributes, setPlaystyles } from '@/lib/data'
+import { saveAttributes, setPlaystyles } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
 import { TablePane } from '../../data-table/table-pane'
 import { sectionOf } from '../../roster-section'
-import { AttributeEditor } from '../attribute-editor'
+import { AttributeFields } from '../attribute-editor'
 import { AttributeList } from '../attribute-list'
 import { PlaystyleEditor } from '../playstyle-editor'
 import { shownScore } from '../score-chip'
@@ -38,6 +40,7 @@ import {
   type TableMeta,
   type TableRow,
 } from './columns'
+import { BulkBar, LeaveGuard } from './bulk-edit'
 import { ColumnsSheet } from './columns-sheet'
 import { FilterSheet, type Counts } from './filter-sheet'
 import {
@@ -61,6 +64,7 @@ import { Toolbar } from './toolbar'
 export type { AttributeRow } from './columns'
 
 const unrated: Attributes = {}
+const noDraft: ReadonlyMap<Membership['id'], Attributes> = new Map()
 
 /** The order to fall back to when the columns it used are gone. */
 function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
@@ -74,13 +78,15 @@ function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
  * Everyone side by side: the overall, the groups and, opened, their details.
  * It searches, filters by who, position, payment and score ranges, sorts by
  * any column either way (and by several), hides columns and goes full screen.
- * An organizer types scores straight into it. No virtualization: a group is a
- * few dozen people.
+ * An organizer types scores straight into it: the edits are a draft, shown in
+ * place, until saved together as one snapshot each (a bar in the header says
+ * so). No virtualization: a group is a few dozen people.
  */
 export function AttributeTable({
   rows,
   ratings,
   changes,
+  diffs,
   editable,
   caption,
   search,
@@ -94,6 +100,8 @@ export function AttributeTable({
   ratings: ReadonlyMap<Player['id'], Rating>
   /** How each overall moved the last time it was changed, shown beside it. */
   changes: ReadonlyMap<Player['id'], OverallChange>
+  /** Each player's last snapshot against the one before, shown beside every number. */
+  diffs?: ReadonlyMap<Player['id'], AttributeDiff> | undefined
   editable: boolean
   /** Names the table. */
   caption: string
@@ -126,6 +134,35 @@ export function AttributeTable({
    * or search lets them move again.
    */
   const [frozen, setFrozen] = useState<readonly string[]>()
+  /*
+   * A bulk edit: everyone changed here and not saved yet, by membership. Kept
+   * here and laid over the rows, not in the cells, so it outlives any row
+   * that scrolls or filters out of view.
+   */
+  const [draft, setDraft] = useState(noDraft)
+  const [saving, setSaving] = useState(false)
+
+  function edit(membership: Membership, attributes: Attributes): void {
+    setDraft((current) => new Map(current).set(membership.id, attributes))
+  }
+
+  async function save(): Promise<void> {
+    /* A table is one group's; grouped anyway, so a save never mixes two. */
+    const byGroup = new Map<Membership['groupId'], { membershipId: string; attributes: Attributes }[]>()
+    for (const row of rows) {
+      const attributes = row.membership && draft.get(row.membership.id)
+      if (!row.membership || !attributes) continue
+      const list = byGroup.get(row.membership.groupId) ?? []
+      list.push({ membershipId: row.membership.id, attributes })
+      byGroup.set(row.membership.groupId, list)
+    }
+    setSaving(true)
+    const results = await Promise.all(
+      [...byGroup].map(([groupId, entries]) => saveAttributes({ groupId, entries })),
+    )
+    setSaving(false)
+    if (results.every(Boolean)) setDraft(noDraft)
+  }
 
   function changeQuery(next: string): void {
     setFrozen(undefined)
@@ -147,14 +184,17 @@ export function AttributeTable({
       rows
         .map((row): TableRow => ({
           ...row,
-          attributes: row.membership?.attributes ?? unrated,
+          attributes: (row.membership && draft.get(row.membership.id)) ?? row.membership?.attributes ?? unrated,
+          saved: row.membership?.attributes ?? unrated,
+          pending: row.membership !== undefined && draft.has(row.membership.id),
+          diff: diffs?.get(row.player.id),
           rating: shownScore(ratings.get(row.player.id)),
           change: changes.get(row.player.id),
           standing: row.membership ? sectionOf(row.membership) : 'outside',
           haystack: normalize(`${fullName(row.player)} ${row.player.nickname ?? ''}`),
         }))
         .sort((a, b) => displayName(a.player).localeCompare(displayName(b.player), 'pt-BR')),
-    [rows, ratings, changes],
+    [rows, ratings, changes, diffs, draft],
   )
   const columnFilters = useMemo(() => columnFiltersOf(filters), [filters])
   const columnVisibility = useMemo(() => visibilityOf(layout), [layout])
@@ -212,7 +252,7 @@ export function AttributeTable({
     },
     commit: (row: TableRow, info: EditableInfo, value: number) => {
       if (!row.membership) return
-      const from = row.membership.attributes
+      const from = row.attributes
       const score = skillScore(value)
       const attributes =
         info.kind === 'general'
@@ -221,7 +261,7 @@ export function AttributeTable({
             ? setGroup(from, info.group, score)
             : setDetail(from, info.group, info.name, score)
       setFrozen((current) => current ?? shown.map((each) => each.id))
-      void setAttributes({ membershipId: row.membership.id, attributes })
+      edit(row.membership, attributes)
     },
   }
 
@@ -321,6 +361,18 @@ export function AttributeTable({
           shown={shown.length}
           total={data.length}
         />
+        {draft.size > 0 ? (
+          <BulkBar
+            count={draft.size}
+            saving={saving}
+            onSave={() => {
+              void save()
+            }}
+            onDiscard={() => {
+              setDraft(noDraft)
+            }}
+          />
+        ) : null}
         {frozen ? (
           <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-muted">
             <FormattedMessage id="attribute.table.frozen" />
@@ -489,14 +541,37 @@ export function AttributeTable({
           if (!open) setEditing(undefined)
         }}
         title={selected ? displayName(selected.player) : ''}
-        description={intl.formatMessage({ id: 'attribute.sheet' })}
+        description={intl.formatMessage({
+          id: editable && selected?.membership ? 'snapshot.sheet.description' : 'attribute.sheet',
+        })}
+        footer={
+          editable && selected?.membership ? (
+            <div className="flex sm:justify-end">
+              <Button
+                className="w-full sm:w-auto"
+                data-testid="attribute-sheet-done"
+                onClick={() => {
+                  setEditing(undefined)
+                }}
+              >
+                <FormattedMessage id="snapshot.sheet.done" />
+              </Button>
+            </div>
+          ) : undefined
+        }
       >
         {selected ? (
           editable && selected.membership ? (
-            <AttributeEditor
+            /* Part of the table's draft, like a typed cell: saved with the rest. */
+            <AttributeFields
               key={selected.player.id}
-              membership={selected.membership}
-              player={selected.player}
+              attributes={draft.get(selected.membership.id) ?? selected.membership.attributes}
+              position={selected.player.position}
+              onChange={(next) => {
+                if (!selected.membership) return
+                setFrozen((current) => current ?? shown.map((each) => each.id))
+                edit(selected.membership, next)
+              }}
             />
           ) : (
             <AttributeList
@@ -506,6 +581,7 @@ export function AttributeTable({
           )
         ) : null}
       </Sheet>
+      <LeaveGuard count={draft.size} />
     </>
   )
 

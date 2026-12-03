@@ -7,6 +7,9 @@ import {
   groupValue,
   overallOf,
   otherPositionsOf,
+  scoreAt,
+  type AttributeDiff,
+  type AttributeKey,
   type AttributeName,
   type AttributeRef,
   type Attributes,
@@ -61,7 +64,14 @@ import { peekOnClick, usePeek } from '../../player-peek'
 export type AttributeRow = { player: Player; membership: Membership | undefined }
 
 export type TableRow = AttributeRow & {
+  /** What the table shows: the draft of a bulk edit where there is one, else what is saved. */
   attributes: Attributes
+  /** What is saved, to tell what the draft changed. */
+  saved: Attributes
+  /** Changed in the table and not saved yet. */
+  pending: boolean
+  /** The last snapshot against the one before, shown beside each number. */
+  diff: AttributeDiff | undefined
   rating: SkillScore | null
   /** How the overall moved the last time it was changed. */
   change: OverallChange | undefined
@@ -114,7 +124,7 @@ export type TableMeta = {
   /** The positions the table is filtered to. */
   positions: ReadonlySet<Position>
   togglePosition: (position: Position) => void
-  /** Saves a score typed into a group or detail cell. */
+  /** Puts a score typed into a group or detail cell in the table's draft. */
   commit: (row: TableRow, info: EditableInfo, value: number) => void
 }
 
@@ -314,7 +324,42 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
   )
 }
 
-/** A group or detail score. The organizer types over it; everyone else reads it. */
+function keyOf(info: ColumnInfo | undefined): AttributeKey | undefined {
+  switch (info?.kind) {
+    case 'general':
+      return 'overall'
+    case 'group':
+      return info.group
+    case 'detail':
+      return info.name
+    case 'player':
+    case 'position':
+    case 'facet':
+    case 'overall':
+    case undefined:
+      return undefined
+  }
+}
+
+/** Changed in the table and not saved yet: a dot, and what it was in words. */
+function PendingMark({ from }: { from: SkillScore | null }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const words = intl.formatMessage({ id: 'snapshot.pending' }, { from: format.score(from) })
+  return (
+    <span className="inline-flex size-3.5 items-center justify-center" title={words}>
+      <span aria-hidden="true" className="size-2 rounded-full bg-warning" />
+      <span className="sr-only">{words}</span>
+    </span>
+  )
+}
+
+/**
+ * A group or detail score. The organizer types over it; everyone else reads it.
+ * Beside it, in a slot of its own on every row so the numbers line up: how it
+ * moved in the player's last snapshot or, changed in the table and not saved,
+ * a mark saying so.
+ */
 function ScoreCell({ getValue, row, column, table }: CellContext<Features, TableRow, Score>) {
   const intl = useIntl()
   const format = useFormat()
@@ -322,16 +367,22 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
   const meta = table.options.meta
   const info = column.columnDef.meta?.info
   const { membership, player } = row.original
-  /*
-   * The organizers' overall carries its last rise or fall beside it, in a slot
-   * of its own on every row so the numbers line up whether it moved or not.
-   */
+  const key = keyOf(info)
+  const savedValue =
+    key === undefined ? null : scoreAt(row.original.saved, key, player.position)
+  const pending = row.original.pending && savedValue !== value
+  const moved =
+    info?.kind === 'general'
+      ? row.original.change
+      : key === undefined
+        ? undefined
+        : row.original.diff?.get(key)
   const change =
-    info?.kind === 'general' ? (
+    key === undefined ? null : (
       <span className="inline-flex w-8 shrink-0 justify-start">
-        <ScoreChange change={row.original.change} size="sm" />
+        {pending ? <PendingMark from={savedValue} /> : <ScoreChange change={moved} size="sm" />}
       </span>
-    ) : null
+    )
   if (
     !meta?.editable ||
     !membership ||
@@ -355,6 +406,7 @@ function ScoreCell({ getValue, row, column, table }: CellContext<Features, Table
       )}
       rowIndex={meta.shownIndex.get(row.id) ?? 0}
       columnId={column.id}
+      pending={pending}
       testId={`edit-${player.id}-${column.id}`}
       onCommit={(next) => {
         meta.commit(row.original, info, next)

@@ -134,6 +134,7 @@ function RosterScreen() {
                 rows={everyone}
                 ratings={insights.ratings}
                 changes={insights.overallChanges}
+                diffs={insights.attributeDiffs}
                 editable={can('ratings.edit')}
                 caption={intl.formatMessage({ id: 'roster.title' })}
                 search={search}

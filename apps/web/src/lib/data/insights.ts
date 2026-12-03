@@ -6,6 +6,7 @@ import {
   computeRecords,
   currentTallies,
   defaultPosition,
+  lastDiffs,
   lastOverallChanges,
   overallOf,
   reliabilityOf,
@@ -21,7 +22,9 @@ import {
   type Match,
   type MatchEvent,
   type MatchId,
+  type AttributeDiff,
   type OverallChange,
+  type Position,
   type Player,
   type PlayerId,
   type PlayerRecord,
@@ -67,6 +70,8 @@ export type GroupInsights = {
   ratings: Map<PlayerId, Rating>
   /** How each player's overall moved the last time the organizers changed it. */
   overallChanges: Map<PlayerId, OverallChange>
+  /** Each player's last snapshot against the one before: every number, zero moves included. */
+  attributeDiffs: Map<PlayerId, AttributeDiff>
   /** Show-up rate in percent; absent when a player has no history. */
   reliability: Map<PlayerId, number>
   /** What each player owes (positive) or is owed (negative), to the pot and to each other. */
@@ -152,13 +157,15 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
       const rate = reliabilityOf(showUpHistory(membership.playerId, attendances, finished))
       if (rate !== null) reliability.set(membership.playerId, rate)
     }
+    /* Members only: the log outlives a membership, and a removed player is not news. */
+    function positionOfMember(playerId: PlayerId): Position | undefined {
+      return memberIds.has(playerId) ? players.get(playerId)?.position : undefined
+    }
     return {
       records,
       ratings,
-      /* Members only: the log outlives a membership, and a removed player is not news. */
-      overallChanges: lastOverallChanges(attributeChanges, (playerId) =>
-        memberIds.has(playerId) ? players.get(playerId)?.position : undefined,
-      ),
+      overallChanges: lastOverallChanges(attributeChanges, positionOfMember),
+      attributeDiffs: lastDiffs(attributeChanges, positionOfMember),
       reliability,
       balances: balances(ledger),
       history: { matches, eventsByMatch, tallies, attendances, finished },
