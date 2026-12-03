@@ -156,12 +156,18 @@ export function AttributeTable({
       list.push({ membershipId: row.membership.id, attributes })
       byGroup.set(row.membership.groupId, list)
     }
+    const sent = draft
     setSaving(true)
     const results = await Promise.all(
       [...byGroup].map(([groupId, entries]) => saveAttributes({ groupId, entries })),
     )
     setSaving(false)
-    if (results.every(Boolean)) setDraft(noDraft)
+    if (!results.every(Boolean)) return
+    /* What was typed while it saved stays in the draft, for the next save. */
+    setDraft((current) => {
+      const left = new Map([...current].filter(([id, attributes]) => sent.get(id) !== attributes))
+      return left.size === 0 ? noDraft : left
+    })
   }
 
   function changeQuery(next: string): void {

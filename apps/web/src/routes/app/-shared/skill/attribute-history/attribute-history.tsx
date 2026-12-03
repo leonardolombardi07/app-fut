@@ -360,7 +360,9 @@ export function AttributeHistoryView({
             ))}
           </ul>
           <div className="@2xl:w-64">
+            {/* Drawn anew after each pick: it chooses someone to add, and holds no value. */}
             <Combobox
+              key={compare.join(' ')}
               label={intl.formatMessage({ id: 'snapshot.history.compare' })}
               {...(compare.length >= 2
                 ? { hint: intl.formatMessage({ id: 'snapshot.history.compare.full' }) }

@@ -144,7 +144,8 @@ export function BulkBar({
 export function LeaveGuard({ count }: { count: number }) {
   const intl = useIntl()
   const blocker = useBlocker({
-    shouldBlockFn: () => count > 0,
+    /* Only leaving the screen: a search, a filter or an opened player stay on it. */
+    shouldBlockFn: ({ current, next }) => count > 0 && current.pathname !== next.pathname,
     enableBeforeUnload: count > 0,
     withResolver: true,
   })
