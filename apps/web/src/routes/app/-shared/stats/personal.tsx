@@ -473,7 +473,11 @@ export function Personal({
               const tileClass =
                 'flex w-full min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3 text-left'
               return (
-                <li key={tile.id} className="flex min-w-0" data-testid={`me-tile-${tile.id}`}>
+                <li
+                  key={tile.id}
+                  className="flex min-w-0 flex-col gap-1"
+                  data-testid={`me-tile-${tile.id}`}
+                >
                   {open === undefined ? (
                     <div className={tileClass}>{body}</div>
                   ) : (
@@ -490,15 +494,15 @@ export function Personal({
                       {body}
                     </button>
                   )}
+                  {/* Right under the percentage: what it is of was not obvious. */}
+                  {tile.id === 'pointsRate' ? (
+                    <PointsHelp record={row} tone="stage" testId="me-points-help" short />
+                  ) : null}
                 </li>
               )
             })}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stage-line pt-3">
-            {/* Beside the numbers, labelled: the aproveitamento's points were not obvious. */}
-            <span className="relative z-10">
-              <PointsHelp record={row} tone="stage" testId="me-points-help" />
-            </span>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-stage-line pt-3">
             <PosterShare
               testId="me-share"
               fileName="resumo"

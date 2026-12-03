@@ -267,7 +267,11 @@ export function Summary({
               const tileClass =
                 'flex w-full min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3 text-left'
               return (
-                <li key={tile.id} className="flex min-w-0" data-testid={`career-tile-${tile.id}`}>
+                <li
+                  key={tile.id}
+                  className="flex min-w-0 flex-col gap-1"
+                  data-testid={`career-tile-${tile.id}`}
+                >
                   {open === undefined ? (
                     <div className={tileClass}>{body}</div>
                   ) : (
@@ -284,14 +288,14 @@ export function Summary({
                       {body}
                     </button>
                   )}
+                  {/* Right under the percentage: what it is of was not obvious. */}
+                  {tile.id === 'pointsRate' ? (
+                    <PointsHelp record={row} tone="stage" testId="career-points-help" short />
+                  ) : null}
                 </li>
               )
             })}
           </ul>
-          {/* Labelled, beside the numbers: the aproveitamento's points were not obvious. */}
-          <div className="border-t border-stage-line pt-3">
-            <PointsHelp record={row} tone="stage" testId="career-points-help" />
-          </div>
         </StageCard>
         <div className="@4xl:w-80 @4xl:shrink-0 @6xl:w-96">
           <RecentMatches days={days} onSeeAll={onSeeGames} fill />

@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
-import { dot, scoreText } from '@/lib/punctuation'
+import { dot, scoreText, space } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { reveal } from '../../../-shared/reveal'
@@ -129,6 +129,8 @@ export function DaySummaryCard({
 
   function tile(item: Item) {
     const testId = item.testId ?? `day-number-${item.key}`
+    const shortText = intl.formatMessage({ id: shortOf[item.label] })
+    const fullText = intl.formatMessage({ id: item.label })
     /* A plain number over a short label: no card, so many more fit in view. */
     function content(pressed: boolean) {
       return (
@@ -145,12 +147,14 @@ export function DaySummaryCard({
             ) : null}
           </span>
           <span className="text-xs leading-tight text-text-muted">
-            <span aria-hidden="true" className="whitespace-nowrap">
-              <FormattedMessage id={shortOf[item.label]} />
-            </span>
-            <span className="sr-only">
-              <FormattedMessage id={item.label} />
-            </span>
+            {/* Read out as shown, then in full where the short one cuts it. */}
+            <span className="whitespace-nowrap">{shortText}</span>
+            {fullText === shortText ? null : (
+              <span className="sr-only">
+                {space}
+                {fullText}
+              </span>
+            )}
             {item.hint === undefined ? null : (
               <span className="block max-w-24 truncate">{item.hint}</span>
             )}

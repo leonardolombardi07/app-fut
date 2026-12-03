@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn'
 import { metrics, rank, type MetricId, type Ranked } from './metrics'
 import { type OpenRanking } from './ranking-panel'
 import { useMetricFormat } from './metric-format'
+import { PointsHelp } from './points'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
@@ -182,6 +183,12 @@ function Board({
           <ChevronRight aria-hidden="true" className="mr-2 size-5 shrink-0 text-text-muted" />
         </button>
       </h3>
+      {/* Beside the header, not in it: the header is the ranking's button. */}
+      {metricId === 'points' || metricId === 'pointsRate' ? (
+        <div className="-mt-2 flex">
+          <PointsHelp testId={`board-${metricId}-points`} />
+        </div>
+      ) : null}
       <ol className="flex flex-col">{top.map(line)}</ol>
       {alsoTied > 0 ? (
         <p className="px-2 text-xs text-text-muted">

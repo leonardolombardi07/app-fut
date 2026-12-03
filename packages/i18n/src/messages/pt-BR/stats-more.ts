@@ -18,6 +18,7 @@ export const statsMore = {
 
   'stats.points.of': '{points} de {max, plural, one {# ponto} other {# pontos}}',
   'stats.points.help': 'Como contam os pontos?',
+  'stats.points.help.short': 'Como contam?',
   'stats.points.rule':
     'Vitória vale {won} pontos, empate vale {drawn} e derrota não vale nada. O aproveitamento é a parte dos pontos possíveis que foi feita.',
   'stats.points.yours':

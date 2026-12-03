@@ -41,17 +41,20 @@ export function PointsHelp({
   record,
   tone = 'base',
   testId,
+  short = false,
 }: {
   /** Whose numbers to work through; left out, only the rule is said. */
   record?: Played | undefined
   tone?: 'base' | 'stage'
   testId: string
+  /** On a narrow tile: "Como contam?" alone. */
+  short?: boolean
 }) {
   const intl = useIntl()
   const format = useFormat()
   return (
     <FilterHelp
-      label={intl.formatMessage({ id: 'stats.points.help' })}
+      label={intl.formatMessage({ id: short ? 'stats.points.help.short' : 'stats.points.help' })}
       title={intl.formatMessage({ id: 'stats.metric.pointsRate' })}
       testId={testId}
       tone={tone}

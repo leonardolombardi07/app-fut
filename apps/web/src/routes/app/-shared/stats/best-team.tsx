@@ -437,7 +437,7 @@ function total(
 const columns = [
   { id: 'goals', from: 'base', sum: 'goals' },
   { id: 'assists', from: 'base', sum: 'assists' },
-  { id: 'won', from: 'base', sum: 'won' },
+  { id: 'won', from: 'sm', sum: 'won' },
   { id: 'games', from: 'sm', sum: undefined },
   { id: 'pointsRate', from: 'md', sum: undefined },
   { id: 'goalsPerGame', from: 'lg', sum: undefined },
@@ -458,6 +458,16 @@ const shownFrom = {
   lg: 'hidden @lg:table-cell',
   xl: 'hidden @xl:table-cell',
   '2xl': 'hidden @2xl:table-cell',
+} as const
+
+/* The same numbers under the name until their column has room, so none is out of reach. */
+const underNameUntil = {
+  base: 'hidden',
+  sm: '@sm:hidden',
+  md: '@md:hidden',
+  lg: '@lg:hidden',
+  xl: '@xl:hidden',
+  '2xl': '@2xl:hidden',
 } as const
 
 function TeamTable({
@@ -525,8 +535,29 @@ function TeamTable({
                     {player === undefined ? null : (
                       <PlayerAvatar player={player} size="sm" zoomable={false} />
                     )}
-                    <span className="max-w-24 truncate @md:max-w-36 @2xl:max-w-48">
-                      {player === undefined ? '' : displayName(player)}
+                    <span className="flex min-w-0 flex-col">
+                      <span className="max-w-24 truncate @md:max-w-36 @2xl:max-w-48">
+                        {player === undefined ? '' : displayName(player)}
+                      </span>
+                      <span className="flex max-w-36 flex-wrap gap-x-2 text-xs font-normal text-on-stage-muted @md:max-w-48 @2xl:hidden">
+                        {columns.map((column) => {
+                          if (column.from === 'base' || row === undefined) return null
+                          if (column.id === 'cleanSheets' && !keeper) return null
+                          const metric = metrics[column.id]
+                          return (
+                            <span
+                              key={column.id}
+                              className={cn('whitespace-nowrap', underNameUntil[column.from])}
+                            >
+                              <FormattedMessage id={metric.short} />
+                              {space}
+                              <span className="text-on-stage tabular-nums">
+                                {formatValue(metric, metric.value(row))}
+                              </span>
+                            </span>
+                          )
+                        })}
+                      </span>
                     </span>
                   </PlayerLink>
                 </th>
