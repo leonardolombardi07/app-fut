@@ -2,7 +2,8 @@ import { type DayStats } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { DayFacts, DayHeading, DayIcon, DayPanel } from './day-panel'
+import { useFormat } from '@/lib/format'
+import { DayBody, DayFacts, DayFooter, DayHeading, DayIcon } from './day-panel'
 import { SideView } from '../side-view'
 import { dayKey, occasionLink } from './occasion'
 
@@ -54,42 +55,58 @@ export function DaysPanel({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const [open, setOpen] = useState<DayStats>()
-  if (open !== undefined) {
-    return (
-      <DayPanel
-        day={open}
-        onBack={() => {
-          setOpen(undefined)
-        }}
-        onClose={onClose}
-      />
-    )
-  }
   const newest = [...days].sort((a, b) => (b.startsAt ?? '').localeCompare(a.startsAt ?? ''))
+  /* One panel for the list and a day picked from it: picking one never redraws the panel. */
+  const kicker =
+    open === undefined
+      ? periodLabel
+      : open.startsAt === null
+        ? undefined
+        : format.shortDay(open.startsAt)
   return (
     <SideView
-      title={title ?? intl.formatMessage({ id: 'stats.tile.days' })}
-      {...(periodLabel === undefined ? {} : { kicker: periodLabel })}
+      title={
+        open === undefined
+          ? (title ?? intl.formatMessage({ id: 'stats.tile.days' }))
+          : intl.formatMessage({ id: 'stats.dayPanel.title' })
+      }
+      {...(kicker === undefined ? {} : { kicker })}
       onClose={onClose}
-      testId="stats-days-panel"
+      testId={open === undefined ? 'stats-days-panel' : 'stats-day-panel'}
+      {...(open === undefined
+        ? {}
+        : {
+            back: {
+              label: intl.formatMessage({ id: 'stats.dayPanel.back' }),
+              onBack: () => {
+                setOpen(undefined)
+              },
+            },
+            footer: <DayFooter day={open} />,
+          })}
     >
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="stats.days.panel.count" values={{ count: days.length }} />
-        </p>
-        <ul className="flex flex-col gap-2">
-          {newest.map((day) => (
-            <DayCard
-              key={dayKey(day)}
-              day={day}
-              onOpen={() => {
-                setOpen(day)
-              }}
-            />
-          ))}
-        </ul>
-      </div>
+      {open === undefined ? (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="stats.days.panel.count" values={{ count: days.length }} />
+          </p>
+          <ul className="flex flex-col gap-2">
+            {newest.map((day) => (
+              <DayCard
+                key={dayKey(day)}
+                day={day}
+                onOpen={() => {
+                  setOpen(day)
+                }}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <DayBody key={dayKey(open)} day={open} />
+      )}
     </SideView>
   )
 }

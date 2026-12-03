@@ -10,12 +10,11 @@ import {
   type Occasion,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, CalendarDays, ChevronRight, Goal, MapPin, Trophy, Users } from 'lucide-react'
+import { CalendarDays, ChevronRight, Goal, MapPin, Trophy, Users } from 'lucide-react'
 import { useMemo, type MouseEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { buttonClass } from '@/components/ui/button'
-import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { cn } from '@/lib/cn'
 import {
@@ -297,21 +296,28 @@ function OneMatch({ match }: { match: Match }) {
   return <MatchLine match={match} number={undefined} events={events} marked />
 }
 
-/**
- * One day beside the screen. With `onBack` it was opened from a list and
- * leads back to it; with `match` a record pointed at that match.
- */
-export function DayPanel({
-  day,
-  match,
-  onBack,
-  onClose,
-}: {
-  day: DayStats
-  match?: Match
-  onBack?: () => void
-  onClose: () => void
-}) {
+/** The way to a day's own page: the pelada, or the championship's games. */
+export function DayFooter({ day }: { day: DayStats }) {
+  return (
+    <Link
+      {...occasionLink(day.occasion)}
+      data-testid="stats-day-panel-open"
+      className={buttonClass({ variant: 'secondary', fullWidth: true })}
+    >
+      <FormattedMessage
+        id={
+          day.occasion.kind === 'session'
+            ? 'stats.dayPanel.openSession'
+            : 'stats.dayPanel.openCompetition'
+        }
+      />
+      <ChevronRight aria-hidden="true" className="size-4" />
+    </Link>
+  )
+}
+
+/** What a day was: its heading and facts, its numbers and its matches. */
+export function DayBody({ day, match }: { day: DayStats; match?: Match | undefined }) {
   const intl = useIntl()
   const format = useFormat()
   const numbers: { key: string; label: string; value: string }[] = [
@@ -349,69 +355,61 @@ export function DayPanel({
           },
         ]),
   ]
-  const backLabel = intl.formatMessage({ id: 'stats.dayPanel.back' })
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex items-start gap-3">
+        <DayIcon day={day} className="mt-0.5 size-5 shrink-0 text-text-muted" />
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h3 className="text-lg leading-tight font-semibold first-letter:uppercase">
+            <DayHeading day={day} />
+          </h3>
+          <DayFacts day={day} />
+        </div>
+      </div>
+      <dl className="grid grid-cols-2 gap-2 @xs:grid-cols-3">
+        {numbers.map((number) => (
+          <Figure key={number.key} label={number.label} value={number.value} />
+        ))}
+      </dl>
+      <section className="flex flex-col gap-2">
+        <h4 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="stats.dayPanel.matches" />
+        </h4>
+        {day.occasion.kind === 'session' ? (
+          <SessionMatches day={day} marked={match?.id} />
+        ) : match === undefined ? (
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="stats.dayPanel.competitionMatches" />
+          </p>
+        ) : (
+          <OneMatch match={match} />
+        )}
+      </section>
+    </div>
+  )
+}
+
+/** One day beside the screen; with `match` a record pointed at that match. */
+export function DayPanel({
+  day,
+  match,
+  onClose,
+}: {
+  day: DayStats
+  match?: Match
+  onClose: () => void
+}) {
+  const intl = useIntl()
+  const format = useFormat()
   return (
     <SideView
       title={intl.formatMessage({ id: 'stats.dayPanel.title' })}
       {...(day.startsAt === null ? {} : { kicker: format.shortDay(day.startsAt) })}
       onClose={onClose}
       testId="stats-day-panel"
-      {...(onBack === undefined
-        ? {}
-        : {
-            actions: (
-              <IconButton label={backLabel} onClick={onBack} data-testid="stats-day-panel-back">
-                <ArrowLeft aria-hidden="true" className="size-4" />
-              </IconButton>
-            ),
-          })}
-      footer={
-        <Link
-          {...occasionLink(day.occasion)}
-          data-testid="stats-day-panel-open"
-          className={buttonClass({ variant: 'secondary', fullWidth: true })}
-        >
-          <FormattedMessage
-            id={
-              day.occasion.kind === 'session'
-                ? 'stats.dayPanel.openSession'
-                : 'stats.dayPanel.openCompetition'
-            }
-          />
-          <ChevronRight aria-hidden="true" className="size-4" />
-        </Link>
-      }
+      footer={<DayFooter day={day} />}
     >
-      <div className="flex flex-col gap-4">
-        <div className="flex items-start gap-3">
-          <DayIcon day={day} className="mt-0.5 size-5 shrink-0 text-text-muted" />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <h3 className="text-lg leading-tight font-semibold first-letter:uppercase">
-              <DayHeading day={day} />
-            </h3>
-            <DayFacts day={day} />
-          </div>
-        </div>
-        <dl className="grid grid-cols-2 gap-2 @xs:grid-cols-3">
-          {numbers.map((number) => (
-            <Figure key={number.key} label={number.label} value={number.value} />
-          ))}
-        </dl>
-        <section className="flex flex-col gap-2">
-          <h4 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-            <FormattedMessage id="stats.dayPanel.matches" />
-          </h4>
-          {day.occasion.kind === 'session' ? (
-            <SessionMatches day={day} marked={match?.id} />
-          ) : match === undefined ? (
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="stats.dayPanel.competitionMatches" />
-            </p>
-          ) : (
-            <OneMatch match={match} />
-          )}
-        </section>
-      </div>
+      <DayBody day={day} match={match} />
     </SideView>
   )
 }

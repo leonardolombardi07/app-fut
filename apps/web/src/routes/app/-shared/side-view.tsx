@@ -10,6 +10,7 @@ export function SideView({
   title,
   kicker,
   actions,
+  back,
   footer,
   onClose,
   testId,
@@ -18,6 +19,8 @@ export function SideView({
   title: string
   kicker?: string
   actions?: ReactNode
+  /** Opened from a list in the same panel: the way back to it. */
+  back?: { label: string; onBack: () => void }
   footer?: ReactNode
   onClose: () => void
   testId?: string
@@ -31,6 +34,7 @@ export function SideView({
       title={title}
       {...(kicker === undefined ? {} : { kicker })}
       {...(actions === undefined ? {} : { actions })}
+      {...(back === undefined ? {} : { back })}
       {...(footer === undefined ? {} : { footer })}
       {...(testId === undefined ? {} : { testId })}
       labels={{

@@ -75,9 +75,21 @@ export function SideProvider({ open, children }: { open: OpenSide; children: Rea
   return <SideContext value={open}>{children}</SideContext>
 }
 
-/** A screen's own way to open a player, over the shell's. */
-export function PeekProvider({ peek, children }: { peek: Peek; children: ReactNode }) {
-  return <PeekContext value={peek}>{children}</PeekContext>
+/**
+ * A screen's own way to open a player, over the shell's; with `side`, its own
+ * way to open any view too (see `SideProvider`).
+ */
+export function PeekProvider({
+  peek,
+  side,
+  children,
+}: {
+  peek: Peek
+  side?: OpenSide
+  children: ReactNode
+}) {
+  const opened = <PeekContext value={peek}>{children}</PeekContext>
+  return side === undefined ? opened : <SideContext value={side}>{opened}</SideContext>
 }
 
 /** How to open a player here, or `undefined` where only the player's page can show them. */

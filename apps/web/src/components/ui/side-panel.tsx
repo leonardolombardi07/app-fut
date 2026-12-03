@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { cn } from '@/lib/cn'
+import { Button } from './button'
 import { IconButton } from './icon-button'
 import { Sheet } from './sheet'
 
@@ -93,7 +94,7 @@ export function SidePanel(props: SidePanelProps) {
   return split || props.fill === 'parent' ? <Column {...props} /> : <AsSheet {...props} />
 }
 
-function AsSheet({ open, onClose, title, labels, children, footer, testId }: SidePanelProps) {
+function AsSheet({ open, onClose, title, back, labels, children, footer, testId }: SidePanelProps) {
   return (
     <Sheet
       open={open}
@@ -105,6 +106,19 @@ function AsSheet({ open, onClose, title, labels, children, footer, testId }: Sid
       {...(footer === undefined ? {} : { footer })}
     >
       <div data-testid={testId} className="flex flex-col gap-4">
+        {/* A sheet's header has no room for it: the way back leads the body instead. */}
+        {back === undefined ? null : (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 self-start"
+            onClick={back.onBack}
+            data-testid="side-panel-back"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {back.label}
+          </Button>
+        )}
         {children}
       </div>
     </Sheet>

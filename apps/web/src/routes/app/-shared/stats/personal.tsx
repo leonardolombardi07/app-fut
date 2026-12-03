@@ -68,11 +68,11 @@ const tileRanking: Partial<Record<string, MetricId>> = {
 /**
  * The Destaques board each of the viewer's cards is their line of: their
  * partners among the duos, their rivals among the dominations, their passes
- * among the links.
+ * among the links. "Closest" has none: the duos are ranked by results, not
+ * by games together, so its list would contradict the card.
  */
 const factBoard: Partial<Record<string, string>> = {
   'me-partner': 'combo-2',
-  'me-closest': 'combo-2',
   'me-nemesis': 'executioner',
   'me-victim': 'executioner',
   'me-feeder': 'link',
@@ -381,10 +381,14 @@ export function Personal({
   function rankingOf(fact: CardFact): (() => void) | undefined {
     const id = factBoard[fact.id]
     if (id === undefined || onOpenRanking === undefined) return undefined
+    /* Only when the list has the card's own line: the viewer with whom the card names first. */
+    const named = fact.subjects.at(0)
+    const other = named?.kind === 'player' ? named.player.id : playerId
     const board = boards.find((each) => each.id === id)
-    if (board?.rows.some((ranked) => ranked.playerIds.includes(playerId)) !== true) {
-      return undefined
-    }
+    const listed = board?.rows.some(
+      (ranked) => ranked.playerIds.includes(playerId) && ranked.playerIds.includes(other),
+    )
+    if (listed !== true) return undefined
     return () => {
       onOpenRanking({ kind: 'highlight', id, mine: true })
     }
