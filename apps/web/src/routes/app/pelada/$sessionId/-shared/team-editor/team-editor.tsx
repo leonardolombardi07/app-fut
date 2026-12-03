@@ -33,6 +33,7 @@ import {
   type Edit,
 } from '../../../../-shared/team-board/team-actions'
 import { TeamBoard } from '../../../../-shared/team-board/team-board'
+import { TeamColourEditor } from '../../../../-shared/team-board/team-colour'
 import { TeamMenu } from '../../../../-shared/team-board/team-menu'
 import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
@@ -363,6 +364,18 @@ export function TeamEditor({
           onEdit={editable ? (edit) => void commit(edit) : undefined}
           matches={matches}
           hiddenTeams={hiddenTeams}
+          sessionId={session.id}
+          teamBadge={
+            editable
+              ? (team) => (
+                  <TeamColourEditor
+                    team={team}
+                    teams={teams}
+                    onEdit={(edit) => void commit(edit)}
+                  />
+                )
+              : undefined
+          }
           teamMenu={
             editable
               ? (team) => (
@@ -371,6 +384,7 @@ export function TeamEditor({
                     teams={teams}
                     squad={squad}
                     sessionId={session.id}
+                    groupId={session.groupId}
                     onEdit={(edit) => void commit(edit)}
                     onDuplicate={onDuplicate}
                     sortable={false}

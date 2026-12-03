@@ -437,6 +437,7 @@ export function TeamBoard({
                     teams={teams}
                     squad={squad}
                     sessionId={sessionId}
+                    groupId={groupId}
                     pinned={pinnedId === team.id}
                     onPin={() => {
                       setPinnedId(pinnedId === team.id ? undefined : team.id)

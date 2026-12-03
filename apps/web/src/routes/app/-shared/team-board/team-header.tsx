@@ -1,4 +1,4 @@
-import { formationText, squadOf, type BoardTeam, type SessionId } from '@repo/domain'
+import { formationText, squadOf, type BoardTeam, type GroupId, type SessionId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { LayoutPanelTop, Pin, PinOff } from 'lucide-react'
 import { useState } from 'react'
@@ -141,6 +141,7 @@ export function TeamHeader({
   teams,
   squad,
   sessionId,
+  groupId,
   pinned,
   onPin,
   onEdit,
@@ -152,6 +153,8 @@ export function TeamHeader({
   squad: Squad
   /** A session's team has a page of its own; a championship's teams live on the board. */
   sessionId: SessionId | undefined
+  /** Whose files a team's picture joins. */
+  groupId?: GroupId | undefined
   pinned: boolean
   onPin: () => void
   onEdit: ((edit: Edit) => void) | undefined
@@ -209,6 +212,7 @@ export function TeamHeader({
               teams={teams}
               squad={squad}
               sessionId={sessionId}
+              groupId={groupId}
               onEdit={onEdit}
               onDuplicate={onDuplicate}
               sortable

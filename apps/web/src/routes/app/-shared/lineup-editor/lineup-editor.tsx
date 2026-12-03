@@ -6,6 +6,7 @@ import {
   type BoardTarget,
   type Bonds,
   type PlayerId,
+  type SessionId,
   type Spot,
   type TeamId,
   type TeamSheet,
@@ -13,6 +14,7 @@ import {
 import { X } from 'lucide-react'
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -24,13 +26,14 @@ import { teamLenses, useLens, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
 import { Pitch, type PitchPlace } from '../pitch'
 import { PlayerMarker } from '../player-marker'
-import { PlayerLink } from '../player-peek'
+import { PlayerLink, usePeek } from '../player-peek'
 import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
 import { moved, placed, reshaped, type Edit } from '../team-board/team-actions'
 import { useSettled } from '../use-settled'
 import { type Squad } from '../use-squad'
+import { CompareIcon } from '../compare-icon'
 import { PitchHeading } from './pitch-heading'
 import { TeamShape } from './team-shape'
 
@@ -114,6 +117,8 @@ export function LineupEditor<Team extends TeamSheet>({
   matches,
   hiddenTeams,
   teamMenu,
+  teamBadge,
+  sessionId,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -134,10 +139,17 @@ export function LineupEditor<Team extends TeamSheet>({
   hiddenTeams?: ReadonlySet<TeamId> | undefined
   /** What a team can do, in the bar over its pitch. */
   teamMenu?: ((team: Team) => ReactNode) | undefined
+  /** In place of a team's badge over its pitch, such as its colours to edit. */
+  teamBadge?: ((team: Team) => ReactNode) | undefined
+  /** The session these teams play: with it, a selected player can be compared with another. */
+  sessionId?: SessionId | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
   const [tapped, setTapped] = useState<BoardPick>()
+  /* The selected player waits for whom to be compared with. */
+  const [comparing, setComparing] = useState(false)
+  const peek = usePeek()
   const [ownLens, setLens] = useState<Lens>('rating')
   const lens = shownLens ?? ownLens
   const read = useLens(lens, squad, insights)
@@ -230,6 +242,18 @@ export function LineupEditor<Team extends TeamSheet>({
     drag.active?.drop?.spot?.teamId ?? (held ?? picked)?.teamId ?? undefined
 
   function tap(pick: BoardPick): void {
+    /* Choosing whom to compare with: the tap picks them, it moves nobody. */
+    if (comparing && picked) {
+      setComparing(false)
+      if (pick.playerId !== picked.playerId) {
+        peek?.(picked.playerId, {
+          compareWith: pick.playerId,
+          ...(sessionId === undefined ? {} : { sessionId }),
+        })
+        setTapped(undefined)
+      }
+      return
+    }
     if (picked?.playerId === pick.playerId && picked.teamId === pick.teamId) setTapped(undefined)
     else if (picked && !(picked.teamId === null && pick.teamId === null)) {
       apply(picked, keyOf.player(pick))
@@ -458,7 +482,7 @@ export function LineupEditor<Team extends TeamSheet>({
               className={cn('min-w-0', focused && 'lg:col-span-3')}
             >
               <div className="overflow-hidden rounded-2xl">
-                <PitchHeading team={team} menu={teamMenu?.(team)}>
+                <PitchHeading team={team} menu={teamMenu?.(team)} badge={teamBadge?.(team)}>
                   {average === null ? null : (
                     <span className="font-display text-xl leading-none">
                       <span className="sr-only">
@@ -548,13 +572,30 @@ export function LineupEditor<Team extends TeamSheet>({
             <p className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{pickedPerson.name}</span>
               <span role="status" className="block text-xs text-text-muted">
-                <FormattedMessage id="board.selected.hint" />
+                <FormattedMessage
+                  id={comparing ? 'board.selected.compareHint' : 'board.selected.hint'}
+                />
               </span>
             </p>
+            {sessionId !== undefined && peek !== undefined ? (
+              <Button
+                variant={comparing ? 'primary' : 'secondary'}
+                size="sm"
+                aria-pressed={comparing}
+                data-testid="board-selection-compare"
+                onClick={() => {
+                  setComparing(!comparing)
+                }}
+              >
+                <CompareIcon className="size-4" />
+                <FormattedMessage id="board.selected.compare" />
+              </Button>
+            ) : null}
             <IconButton
               label={intl.formatMessage({ id: 'board.selected.close' })}
               onClick={() => {
                 setTapped(undefined)
+                setComparing(false)
               }}
             >
               <X aria-hidden="true" />

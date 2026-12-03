@@ -139,6 +139,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
                 squad={day.squad}
                 bonds={day.bonds}
                 insights={day.insights}
+                sessionId={session.id}
                 onEdit={editable ? commit : undefined}
               />
             ) : (
@@ -149,6 +150,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
                 squad={day.squad}
                 bonds={day.bonds}
                 insights={day.insights}
+                sessionId={session.id}
                 onEdit={editable ? commit : undefined}
               />
             )}

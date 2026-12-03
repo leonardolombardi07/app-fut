@@ -10,12 +10,15 @@ export function PitchHeading({
   className,
   children,
   menu,
+  badge,
 }: {
   team: TeamSheet
   className?: string
   children?: ReactNode
   /** What the team can do, last in the bar. */
   menu?: ReactNode
+  /** In place of the team's badge, such as its colours to edit. */
+  badge?: ReactNode
 }) {
   return (
     <div
@@ -24,13 +27,15 @@ export function PitchHeading({
         className,
       )}
     >
-      <TeamBadge
-        colours={team.colours}
-        picture={teamPicture(team)}
-        name={team.name}
-        size="sm"
-        className="rounded-full"
-      />
+      {badge ?? (
+        <TeamBadge
+          colours={team.colours}
+          picture={teamPicture(team)}
+          name={team.name}
+          size="sm"
+          className="rounded-full"
+        />
+      )}
       <h3 className="min-w-0 flex-1 truncate font-semibold">{team.name}</h3>
       {children}
       <span className="rounded-full bg-position px-2.5 py-0.5 text-xs font-bold text-on-position">

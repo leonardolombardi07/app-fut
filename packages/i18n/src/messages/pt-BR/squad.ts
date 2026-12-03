@@ -104,6 +104,8 @@ export const squad = {
   'board.selected': '{name} selecionado',
   'board.selected.hint': 'Toque em um lugar, em um time ou em alguém para trocar.',
   'board.selected.close': 'Tirar a seleção',
+  'board.selected.compare': 'Comparar',
+  'board.selected.compareHint': 'Toque em outro jogador para comparar.',
   'board.selected.friends': 'Amigos:',
   'board.selected.friendsIn': '{count} no {team}',
   'board.ties': 'Afinidade',
