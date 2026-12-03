@@ -106,6 +106,7 @@ export const board = {
   'recap.goalsPerMatch': 'Gols por jogo',
   'recap.players': 'Jogaram',
   'recap.names.more': '{count, plural, one {mais # pessoa} other {mais # pessoas}}',
+  'recap.names.summary': '{name} e mais {count, plural, one {# pessoa} other {# pessoas}}',
   'recap.players.count': '{count, plural, one {# pessoa} other {# pessoas}}',
   'recap.side.match.open': 'Abrir página da partida',
   'recap.side.team.kicker': 'Time do dia',
