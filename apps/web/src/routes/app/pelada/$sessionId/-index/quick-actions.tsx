@@ -1,4 +1,4 @@
-import { type InviteId } from '@repo/domain'
+import { type CallRole, type InviteId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import {
   ClipboardList,
@@ -18,11 +18,13 @@ import { finishSession, now, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
+import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { type SessionDay } from '../-shared/use-session-day'
+import { QuickExpense } from './quick-expense'
 import { SessionEditor } from './session-admin'
 
 const tileClass = cn(
-  'flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-left text-sm font-semibold',
+  'flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-left text-sm font-semibold break-words',
   'hover:bg-surface-muted disabled:cursor-default disabled:opacity-50 disabled:hover:bg-surface',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
 )
@@ -57,8 +59,16 @@ export function QuickActions({
   onAddGuest: () => void
 }) {
   const { session, can, play } = day
-  const [calling, setCalling] = useState(false)
+  /* Which call is being opened here, if any: a player or a goalkeeper for the day. */
+  const [calling, setCalling] = useState<CallRole>()
+  const [spending, setSpending] = useState(false)
   const calls = useOpenCalls()
+  const keeperCalls = useKeeperCalls(session.id)
+  /* A keeper offer already out, or a keeper booked: the tile leads to who answered instead. */
+  const keeperAsked = keeperCalls.some(
+    (call) =>
+      call.status !== 'closed' || call.applications.some((row) => row.status === 'accepted'),
+  )
   /* An outfield call already open for the day: the tile follows it instead of asking twice. */
   const called = calls.find(
     (call) =>
@@ -79,7 +89,8 @@ export function QuickActions({
   const hires = can('call.manage') && session.status === 'scheduled'
 
   return (
-    <Card className="flex flex-col gap-3" data-testid="quick-actions">
+    /* Sized by its own box: in a narrow column of the overview the tiles stack instead of crushing their labels. */
+    <Card className="@container flex flex-col gap-3" data-testid="quick-actions">
       <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
         <FormattedMessage id="session.quick.title" />
       </h2>
@@ -103,7 +114,7 @@ export function QuickActions({
           <FormattedMessage id="session.quick.record" />
         </p>
       ) : null}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 @2xs:grid-cols-2">
         {records && started ? (
           <>
             <button
@@ -152,15 +163,30 @@ export function QuickActions({
         ) : null}
         {hires ? (
           <>
-            <Link
-              to="/app/pelada/$sessionId/goleiro"
-              params={{ sessionId }}
-              className={tileClass}
-              data-testid="quick-hire-keeper"
-            >
-              <Hand aria-hidden="true" className={iconClass} />
-              <FormattedMessage id="hire.card.hire" />
-            </Link>
+            {keeperAsked ? (
+              <Link
+                to="/app/pelada/$sessionId/goleiro"
+                params={{ sessionId }}
+                className={tileClass}
+                data-testid="quick-hire-keeper"
+              >
+                <Hand aria-hidden="true" className={iconClass} />
+                <FormattedMessage id="hire.card.review" />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className={tileClass}
+                data-testid="quick-hire-keeper"
+                onClick={() => {
+                  setCalling('goalkeeper')
+                }}
+              >
+                <Hand aria-hidden="true" className={iconClass} />
+                <FormattedMessage id="hire.card.hire" />
+              </button>
+            )}
             {called ? (
               <Link
                 to="/app/descobrir"
@@ -183,7 +209,7 @@ export function QuickActions({
                 className={tileClass}
                 data-testid="quick-call"
                 onClick={() => {
-                  setCalling(true)
+                  setCalling('outfield')
                 }}
               >
                 <Megaphone aria-hidden="true" className={iconClass} />
@@ -204,15 +230,18 @@ export function QuickActions({
           </Link>
         ) : null}
         {money ? (
-          <Link
-            to="/app/pelada/$sessionId/caixa"
-            params={{ sessionId }}
+          <button
+            type="button"
+            aria-haspopup="dialog"
             className={tileClass}
             data-testid="quick-expense"
+            onClick={() => {
+              setSpending(true)
+            }}
           >
             <Receipt aria-hidden="true" className={iconClass} />
             <FormattedMessage id="session.quick.expense" />
-          </Link>
+          </button>
         ) : null}
       </div>
       {/* Closing the day tells people and has no way back: apart from the shortcuts, like editing and calling off. */}
@@ -246,13 +275,21 @@ export function QuickActions({
           <FormattedMessage id="session.share.preview" />
         </Link>
       ) : null}
-      {calling ? (
+      {calling === undefined ? null : (
         <OpenCallSheet
           groupId={session.groupId}
           now={now()}
-          preset={{ kind: 'session', sessionId, role: 'outfield' }}
+          preset={{ kind: 'session', sessionId, role: calling }}
           onClose={() => {
-            setCalling(false)
+            setCalling(undefined)
+          }}
+        />
+      )}
+      {spending ? (
+        <QuickExpense
+          session={session}
+          onClose={() => {
+            setSpending(false)
           }}
         />
       ) : null}

@@ -9,8 +9,6 @@ import {
   scoreOf,
   sideStart,
   tallyPoll,
-  type DayLeader,
-  type Player,
   type PlayerId,
   type Poll,
   type Session,
@@ -44,6 +42,7 @@ import { useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { BestOfCard } from './-index/best-of-card'
 import { Claims } from './-index/claims'
+import { LeaderFact } from './-index/leader-fact'
 import { useResenhaSide } from './-index/side-views'
 import { dot } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
@@ -58,45 +57,6 @@ function RecapScreen() {
   const session = useSession(sessionId)
   if (!session) return <NotFound />
   return <Recap session={session} />
-}
-
-/** A long tie names its first few and counts the rest. */
-const shownNames = 3
-
-/** Who leads a fact, each name opening the player beside the resenha. */
-function Names({ leader, players }: { leader: DayLeader; players: ReadonlyMap<PlayerId, Player> }) {
-  const intl = useIntl()
-  return (
-    <>
-      {intl.formatList(
-        [
-          ...leader.playerIds.slice(0, shownNames).flatMap((playerId) => {
-            const player = players.get(playerId)
-            return player
-              ? [
-                  <PlayerLink
-                    key={playerId}
-                    playerId={playerId}
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {displayName(player)}
-                  </PlayerLink>,
-                ]
-              : []
-          }),
-          ...(leader.playerIds.length > shownNames
-            ? [
-                intl.formatMessage(
-                  { id: 'recap.names.more' },
-                  { count: leader.playerIds.length - shownNames },
-                ),
-              ]
-            : []),
-        ],
-        { type: 'conjunction' },
-      )}
-    </>
-  )
 }
 
 /** One line of the resenha's card: what it is, and who or how much. */
@@ -358,47 +318,56 @@ function Recap({ session }: { session: Session }) {
                 </Fact>
               ) : null}
               {scorers ? (
-                <Fact label={<FormattedMessage id="recap.topScorer" />} testId="recap-top-scorer">
-                  <Names leader={scorers} players={players} />
-                  {dot}
+                <LeaderFact
+                  label={<FormattedMessage id="recap.topScorer" />}
+                  testId="recap-top-scorer"
+                  leader={scorers}
+                  players={players}
+                >
                   <FormattedMessage id="recap.goals" values={{ count: scorers.value }} />
-                </Fact>
+                </LeaderFact>
               ) : null}
               {assisters ? (
-                <Fact label={<FormattedMessage id="recap.topAssists" />} testId="recap-top-assists">
-                  <Names leader={assisters} players={players} />
-                  {dot}
+                <LeaderFact
+                  label={<FormattedMessage id="recap.topAssists" />}
+                  testId="recap-top-assists"
+                  leader={assisters}
+                  players={players}
+                >
                   <FormattedMessage id="recap.assists" values={{ count: assisters.value }} />
-                </Fact>
+                </LeaderFact>
               ) : null}
               {busiest?.all === undefined ? null : sameLeaders(busiest.all, busiest.outfield) ? (
-                <Fact label={<FormattedMessage id="recap.mostGames" />} testId="recap-most-games">
-                  <Names leader={busiest.all} players={players} />
-                  {dot}
+                <LeaderFact
+                  label={<FormattedMessage id="recap.mostGames" />}
+                  testId="recap-most-games"
+                  leader={busiest.all}
+                  players={players}
+                >
                   <FormattedMessage id="recap.games" values={{ count: busiest.all.value }} />
-                </Fact>
+                </LeaderFact>
               ) : (
                 <>
-                  <Fact
+                  <LeaderFact
                     label={<FormattedMessage id="recap.mostGames.all" />}
                     testId="recap-most-games"
+                    leader={busiest.all}
+                    players={players}
                   >
-                    <Names leader={busiest.all} players={players} />
-                    {dot}
                     <FormattedMessage id="recap.games" values={{ count: busiest.all.value }} />
-                  </Fact>
+                  </LeaderFact>
                   {busiest.outfield ? (
-                    <Fact
+                    <LeaderFact
                       label={<FormattedMessage id="recap.mostGames.outfield" />}
                       testId="recap-most-games-outfield"
+                      leader={busiest.outfield}
+                      players={players}
                     >
-                      <Names leader={busiest.outfield} players={players} />
-                      {dot}
                       <FormattedMessage
                         id="recap.games"
                         values={{ count: busiest.outfield.value }}
                       />
-                    </Fact>
+                    </LeaderFact>
                   ) : null}
                 </>
               )}

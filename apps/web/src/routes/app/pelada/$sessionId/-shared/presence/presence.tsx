@@ -5,16 +5,25 @@ import {
   type PlayerId,
   type Roster,
   type Session,
+  type SessionId,
 } from '@repo/domain'
 import { ChevronRight } from 'lucide-react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { useMemberships, usePlayers } from '@/lib/data'
+import {
+  useMemberships,
+  usePlayers,
+  useRoster,
+  useSession,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { PlayerRow } from '../../../../-shared/player-row'
 import { Section } from '../../../../-shared/screen'
+import { SideView } from '../../../../-shared/side-view'
 import { Unanswered } from './unanswered'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
@@ -22,7 +31,7 @@ const shownFaces = 5
 
 /**
  * The way into the list of who is going: a few faces and one line of text.
- * The list itself lives in a sheet, so the overview keeps its room for the day.
+ * The list itself opens beside the screen, so the overview keeps its room for the day.
  */
 export function PresenceButton({
   roster,
@@ -131,27 +140,33 @@ function RosterList({
   )
 }
 
+/** "20 de 20 confirmados", or the count alone when the day has no cap. */
+function progressOf(intl: IntlShape, session: Session, roster: Roster): string {
+  return session.capacity === undefined
+    ? intl.formatMessage({ id: 'session.progress.open' }, { confirmed: roster.confirmed.length })
+    : intl.formatMessage(
+        { id: 'session.progress' },
+        { confirmed: roster.confirmed.length, capacity: session.capacity },
+      )
+}
+
 /**
  * Who is going, who waits and who is out; an organizer also sees who has not
- * answered and can confirm them there. Two columns once there is room and
- * something to put in the second.
+ * answered and can confirm them there. Two columns once its box has room and
+ * there is something to put in the second: the box, not the window, since a
+ * side column on a wide screen is as narrow as a phone.
  */
-export function PresenceSheet({
-  open,
-  onOpenChange,
+function PresenceBody({
   session,
   roster,
   players,
   memberships,
   unanswered,
 }: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
   session: Session
   roster: Roster
   players: Map<PlayerId, Player>
   memberships: Membership[]
-  /** How many have not answered, when the viewer may confirm them; otherwise undefined. */
   unanswered: number | undefined
 }) {
   const intl = useIntl()
@@ -162,26 +177,9 @@ export function PresenceSheet({
   const others = roster.waitlist.length + roster.out.length + (unanswered ?? 0) > 0
   const two = others && roster.confirmed.length > 0
   return (
-    <Sheet
-      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-      open={open}
-      onOpenChange={onOpenChange}
-      title={intl.formatMessage({ id: 'session.presence.title' })}
-      description={
-        session.capacity === undefined
-          ? intl.formatMessage(
-              { id: 'session.progress.open' },
-              { confirmed: roster.confirmed.length },
-            )
-          : intl.formatMessage(
-              { id: 'session.progress' },
-              { confirmed: roster.confirmed.length, capacity: session.capacity },
-            )
-      }
-      size={two ? 'wide' : 'base'}
-    >
+    <div className="@container">
       <div
-        className={cn('grid grid-cols-1 items-start gap-6', two && 'md:grid-cols-2')}
+        className={cn('grid grid-cols-1 items-start gap-6', two && '@2xl:grid-cols-2')}
         data-testid="presence"
       >
         {empty ? (
@@ -198,11 +196,11 @@ export function PresenceSheet({
           numbered
         />
         {others ? (
-          /* On a phone, who an organizer still has to chase comes before the long list of who is in. */
+          /* In one column, who an organizer still has to chase comes before the long list of who is in. */
           <div
             className={cn(
               'flex min-w-0 flex-col gap-6',
-              unanswered !== undefined && unanswered > 0 && 'max-md:order-first',
+              unanswered !== undefined && unanswered > 0 && '@max-2xl:order-first',
             )}
           >
             {unanswered === undefined ? null : (
@@ -230,7 +228,97 @@ export function PresenceSheet({
           </div>
         ) : null}
       </div>
+    </div>
+  )
+}
+
+/**
+ * The list of who is going in a sheet over the screen, for a screen that owns
+ * the window (the board), where a column beside it would be hidden.
+ */
+export function PresenceSheet({
+  open,
+  onOpenChange,
+  session,
+  roster,
+  players,
+  memberships,
+  unanswered,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  session: Session
+  roster: Roster
+  players: Map<PlayerId, Player>
+  memberships: Membership[]
+  /** How many have not answered, when the viewer may confirm them; otherwise undefined. */
+  unanswered: number | undefined
+}) {
+  const intl = useIntl()
+  const two =
+    roster.confirmed.length > 0 &&
+    roster.waitlist.length + roster.out.length + (unanswered ?? 0) > 0
+  return (
+    <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+      open={open}
+      onOpenChange={onOpenChange}
+      title={intl.formatMessage({ id: 'session.presence.title' })}
+      description={progressOf(intl, session, roster)}
+      size={two ? 'wide' : 'base'}
+    >
+      <PresenceBody
+        session={session}
+        roster={roster}
+        players={players}
+        memberships={memberships}
+        unanswered={unanswered}
+      />
     </Sheet>
+  )
+}
+
+/**
+ * The list of who is going beside the screen, opened with `useOpenSide`: the
+ * overview stays usable while it is open, and on a phone it is a sheet. It
+ * reads the day itself, so confirming someone here shows at once.
+ */
+export function PresenceSide({
+  sessionId,
+  onClose,
+}: {
+  sessionId: SessionId
+  onClose: () => void
+}) {
+  const session = useSession(sessionId)
+  if (session === undefined) return null
+  return <OpenPresenceSide session={session} onClose={onClose} />
+}
+
+function OpenPresenceSide({ session, onClose }: { session: Session; onClose: () => void }) {
+  const intl = useIntl()
+  const viewer = useViewer()
+  const { can } = useStanding(session.groupId, viewer.playerId)
+  const roster = useRoster(session.id, session.capacity)
+  const players = usePlayers()
+  const memberships = useMemberships(session.groupId)
+  /* Only an organizer can confirm for someone, and only while answers are open. */
+  const confirms = can('session.manage') && session.status === 'scheduled'
+  return (
+    <SideView
+      title={intl.formatMessage({ id: 'session.presence.title' })}
+      kicker={progressOf(intl, session, roster)}
+      onClose={onClose}
+      testId="presence-side"
+    >
+      <PresenceBody
+        session={session}
+        roster={roster}
+        players={players}
+        memberships={memberships}
+        unanswered={confirms ? unansweredCount(roster, memberships) : undefined}
+      />
+    </SideView>
   )
 }
 

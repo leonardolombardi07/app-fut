@@ -21,6 +21,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
+import { useOpenSide } from '../../-shared/player-peek'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
 import { AttributeTable } from '../../-shared/skill/attribute-table/attribute-table'
@@ -36,7 +37,12 @@ import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
 import { SessionMenu } from './-index/delete-session'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
-import { PresenceButton, PresenceSheet, unansweredCount } from './-shared/presence/presence'
+import {
+  PresenceButton,
+  PresenceSheet,
+  PresenceSide,
+  unansweredCount,
+} from './-shared/presence/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
 import { pageHead } from '@/lib/head'
 
@@ -56,7 +62,7 @@ function SessionScreen() {
  * The pelada at a glance, and the way into each of its areas. What leads
  * follows the day: before it, the answer and who comes; while it is played,
  * the match rolling; afterwards, how it went. The list of who comes is one tap
- * away instead of a column, so the day's cards have the room.
+ * away, beside the screen, so the day's cards have the room.
  */
 function SessionDetail({ session }: { session: Session }) {
   const { id: sessionId, groupId } = session
@@ -76,6 +82,7 @@ function SessionDetail({ session }: { session: Session }) {
   const media = useMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
   const [presenceOpen, setPresenceOpen] = useState(false)
+  const openSide = useOpenSide()
   const tableRows = useMemo(() => {
     const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
     return squad.pool.map(({ player }) => ({ player, membership: byPlayer.get(player.id) }))
@@ -102,8 +109,15 @@ function SessionDetail({ session }: { session: Session }) {
           { id: 'session.progress' },
           { confirmed: roster.confirmed.length, capacity: session.capacity },
         )
+  /* Beside the screen where the shell has a panel, so the overview stays usable; else a sheet. */
   function openPresence() {
-    setPresenceOpen(true)
+    if (openSide === undefined) {
+      setPresenceOpen(true)
+      return
+    }
+    openSide(`presence:${sessionId}`, (close) => (
+      <PresenceSide sessionId={sessionId} onClose={close} />
+    ))
   }
 
   /* Before the day: the answer leads, in full. */
@@ -239,8 +253,11 @@ function SessionDetail({ session }: { session: Session }) {
     >
       {ahead ? null : strip}
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">
-        {cards}
+      {/* Columns follow the room the screen gets, which a side panel open beside it narrows. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-4 @3xl:grid-cols-2 @7xl:grid-cols-3 [&>*]:min-w-0">
+          {cards}
+        </div>
       </div>
 
       {/* The day's best moments across the page, under the cards an organizer runs the day with. */}
