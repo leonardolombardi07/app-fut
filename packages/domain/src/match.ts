@@ -23,7 +23,6 @@ export type MatchSide = z.infer<typeof MatchSide>
 export function sideOf(team: TeamSheet): MatchSide {
   return {
     name: team.name,
-    kit: team.kit,
     ...(team.colours === undefined ? {} : { colours: team.colours }),
     lineup: team.lineup,
   }

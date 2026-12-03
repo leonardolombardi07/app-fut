@@ -2,7 +2,7 @@ import { scoreOf, sideStart, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroup, useSession } from '@/lib/data'
 import { scoreText } from '@/lib/punctuation'
@@ -83,7 +83,7 @@ function Scoreboard({ session }: { session: Session }) {
               pages={teamPages}
               className="flex max-w-full min-w-0 items-center gap-3"
             >
-              <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="lg" />
+              <TeamBadge colours={home.colours} name={home.name} size="lg" />
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {home.name}
               </span>
@@ -97,7 +97,7 @@ function Scoreboard({ session }: { session: Session }) {
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {away.name}
               </span>
-              <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="lg" />
+              <TeamBadge colours={away.colours} name={away.name} size="lg" />
             </TeamLink>
           </div>
         </div>

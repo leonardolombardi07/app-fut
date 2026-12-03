@@ -2,7 +2,7 @@ import { TeamId, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { editTeams, useGroup, useSession } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { NotFound } from '../../../../-shared/not-found'
@@ -77,11 +77,10 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
                 to="/app/pelada/$sessionId/times/$teamId"
                 params={{ sessionId: session.id, teamId: row.id }}
                 aria-current={row.id === team.id ? 'page' : undefined}
-                data-testid={`team-switch-${row.kit}`}
+                data-testid={`team-switch-${row.id}`}
                 className={chipClass(row.id === team.id)}
               >
-                <KitBadge
-                  kit={row.kit}
+                <TeamBadge
                   colours={row.colours}
                   name={row.name}
                   size="sm"

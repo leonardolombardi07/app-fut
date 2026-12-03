@@ -43,7 +43,7 @@ export const LogBody = z.discriminatedUnion('kind', [
     kind: z.literal('teams'),
     added: teamIds,
     removed: teamIds,
-    /** Teams whose name, kit, colour or roster changed. */
+    /** Teams whose name, colours or roster changed. */
     edited: teamIds,
   }),
   z.object({ kind: z.literal('gameAdded'), matchId: MatchId }),

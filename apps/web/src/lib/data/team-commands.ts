@@ -23,16 +23,8 @@ export function newTeamId(): TeamId {
 }
 
 /** A stored team without the session it belongs to. */
-export function boardTeam({
-  id,
-  name,
-  kit,
-  colours,
-  lineup,
-  order,
-  cardOrder,
-}: BoardTeam): BoardTeam {
-  return { id, name, kit, ...(colours === undefined ? {} : { colours }), lineup, order, cardOrder }
+export function boardTeam({ id, name, colours, lineup, order, cardOrder }: BoardTeam): BoardTeam {
+  return { id, name, ...(colours === undefined ? {} : { colours }), lineup, order, cardOrder }
 }
 
 /** A session's teams as they are stored now, in board order. */

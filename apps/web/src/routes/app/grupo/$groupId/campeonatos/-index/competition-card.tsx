@@ -15,7 +15,7 @@ import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 import { useFormat } from '@/lib/format'
@@ -268,12 +268,7 @@ export function CompetitionCard({
             data-testid={`competition-${competition.id}-champion`}
           >
             <Trophy aria-hidden="true" className="size-5 shrink-0" />
-            <KitBadge
-              kit={facts.champion.kit}
-              colours={facts.champion.colours}
-              name={facts.champion.name}
-              size="sm"
-            />
+            <TeamBadge colours={facts.champion.colours} name={facts.champion.name} size="sm" />
             <span className="min-w-0 flex-1 truncate font-semibold">
               <span className="sr-only">
                 {intl.formatMessage({ id: 'competitions.champion' })}

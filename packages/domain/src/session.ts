@@ -103,18 +103,58 @@ export function placeOf(roster: Roster, playerId: PlayerId): RosterPlace {
   return { status: 'unanswered' }
 }
 
-export const Kit = z.enum(['blue', 'orange', 'green', 'yellow', 'white', 'black', 'red', 'purple'])
-export type Kit = z.infer<typeof Kit>
-
-/**
- * A colour someone picked for a team, as `#rrggbb` in lower case. The kit stays
- * the team's key (one bib each, default names); this only changes how it looks.
- */
+/** A colour someone picked for a team, as `#rrggbb` in lower case. */
 export const TeamColour = z
   .string()
   .regex(/^#[0-9a-f]{6}$/, 'A colour is #rrggbb')
   .brand<'TeamColour'>()
 export type TeamColour = z.infer<typeof TeamColour>
+
+/**
+ * The colours a new team is given, one per team in order, so a board's teams
+ * tell apart from the start. Each has a name the screens word (`colour.<name>`),
+ * which is also a new team's default name. Only a suggestion: any colour can be
+ * picked afterwards, and two teams may wear the same.
+ */
+export const teamPalette = [
+  { name: 'blue', colour: '#1f57e0' },
+  { name: 'orange', colour: '#ff6a13' },
+  { name: 'green', colour: '#0a7d3c' },
+  { name: 'yellow', colour: '#ffd60a' },
+  { name: 'white', colour: '#ffffff' },
+  { name: 'black', colour: '#1c1c1c' },
+  { name: 'red', colour: '#c8101e' },
+  { name: 'purple', colour: '#6b2fb5' },
+] as const satisfies readonly { name: string; colour: string }[]
+export type PaletteName = (typeof teamPalette)[number]['name']
+
+/** The most teams a session or a championship board edits at once. */
+export const maxBoardTeams = 16
+
+/**
+ * The palette entry a new team takes: the first whose colour no team wears as
+ * its first, else the next in turn. Always one.
+ */
+export function freePaletteEntry(
+  teams: readonly { colours?: readonly string[] | undefined }[],
+): (typeof teamPalette)[number] {
+  const worn = new Set(teams.map((team) => team.colours?.[0]))
+  return (
+    teamPalette.find((entry) => !worn.has(entry.colour)) ??
+    teamPalette[teams.length % teamPalette.length] ??
+    teamPalette[0]
+  )
+}
+
+/** The palette entry's colour. */
+export function paletteColour(entry: (typeof teamPalette)[number]): TeamColour {
+  return TeamColour.parse(entry.colour)
+}
+
+/** The palette entry's colours, as a team stores them. */
+export function paletteColours(entry: (typeof teamPalette)[number]): TeamColours {
+  return [paletteColour(entry)]
+}
 
 /** How many colours a team may wear: primary, secondary and tertiary. */
 export const maxTeamColours = 3
@@ -126,7 +166,7 @@ export const maxTeamColours = 3
 export const TeamColours = z.array(TeamColour).min(1).max(maxTeamColours)
 export type TeamColours = z.infer<typeof TeamColours>
 
-/** Whether two teams' colours are the same, absent being the kit's own. */
+/** Whether two teams' colours are the same; absent is no colours of its own. */
 export function sameColours(
   a: readonly TeamColour[] | undefined,
   b: readonly TeamColour[] | undefined,
@@ -139,15 +179,14 @@ export function sameColours(
 export const TeamSheet = z.object({
   id: TeamId,
   name: z.string().trim().min(1).max(24),
-  kit: Kit,
-  /** Absent: the kit's own colour. */
+  /** Absent: no colours of its own, shown plain. */
   colours: TeamColours.optional(),
   lineup: Lineup,
 })
 export type TeamSheet = z.infer<typeof TeamSheet>
 
 /**
- * A team within a session as it is right now: a bib and whoever wears it. It
+ * A team within a session as it is right now: its name, colours and whoever is in it. It
  * changes all evening. Matches never read it: each keeps its own lineups.
  */
 export const BoardTeam = TeamSheet.extend({
@@ -175,7 +214,6 @@ export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean
   return (
     a.id === b.id &&
     a.name === b.name &&
-    a.kit === b.kit &&
     sameColours(a.colours, b.colours) &&
     a.order === b.order &&
     sameList(a.cardOrder, b.cardOrder) &&

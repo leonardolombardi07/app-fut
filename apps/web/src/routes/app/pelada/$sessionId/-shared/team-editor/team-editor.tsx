@@ -1,5 +1,5 @@
 import {
-  Kit,
+  maxBoardTeams,
   emptyLineup,
   squadOf,
   teamSetups,
@@ -26,7 +26,12 @@ import {
   playerMatcher,
   type BoardFilter,
 } from '../../../../-shared/team-board/board-filter'
-import { duplicated, sortedAll, type Edit } from '../../../../-shared/team-board/team-actions'
+import {
+  duplicated,
+  newTeamLook,
+  sortedAll,
+  type Edit,
+} from '../../../../-shared/team-board/team-actions'
 import { TeamBoard } from '../../../../-shared/team-board/team-board'
 import { TeamMenu } from '../../../../-shared/team-board/team-menu'
 import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
@@ -37,7 +42,7 @@ import { GenerateSheet } from './generate-sheet'
 import { SetupChoices } from './setup-choices'
 import { SortMenu } from './sort-menu'
 import { SuggestionsPanel } from './suggestions-panel'
-import { freeKit, suggestTeams, type Friendship } from './suggest-teams'
+import { suggestTeams, type Friendship } from './suggest-teams'
 
 type TeamsView = 'board' | 'pitch'
 
@@ -77,7 +82,7 @@ export function TeamEditor({
   /* What this person looks at: never saved, never part of an edit. */
   const [filter, setFilter] = useState<BoardFilter>(noFilter)
   /* Ids for suggested teams, so they are the same team from render to render. */
-  const [teamIds] = useState(() => Kit.options.map(() => newTeamId()))
+  const [teamIds] = useState(() => Array.from({ length: maxBoardTeams }, () => newTeamId()))
 
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -139,13 +144,12 @@ export function TeamEditor({
   }
 
   function addTeam(): void {
-    const kit = freeKit(teams)
-    if (!kit) return
-    const name = intl.formatMessage({ id: `kit.${kit}` })
+    if (teams.length >= maxBoardTeams) return
+    const { name, colours } = newTeamLook(intl, teams)
     const team: BoardTeam = {
       id: newTeamId(),
-      kit,
       name,
+      colours,
       lineup: emptyLineup(session.playersPerTeam),
       order: Math.min(99, Math.max(-1, ...teams.map((row) => row.order)) + 1),
       cardOrder: [],
@@ -174,10 +178,10 @@ export function TeamEditor({
   }
 
   function duplicate(team: BoardTeam): void {
-    const kit = freeKit(teams)
-    if (kit) void commit(duplicated(intl, teams, team, newTeamId(), kit))
+    void commit(duplicated(intl, teams, team, newTeamId()))
   }
-  const onDuplicate = editable && freeKit(teams) ? duplicate : undefined
+  const room = teams.length < maxBoardTeams
+  const onDuplicate = editable && room ? duplicate : undefined
 
   function markAbsent(playerId: PlayerId): void {
     const attendance = roster.confirmed.find((row) => row.playerId === playerId)
@@ -342,7 +346,7 @@ export function TeamEditor({
           squad={squad}
           bonds={bonds}
           onEdit={editable ? (edit) => void commit(edit) : undefined}
-          onAddTeam={editable && freeKit(teams) ? addTeam : undefined}
+          onAddTeam={editable && room ? addTeam : undefined}
           onAbsent={editable ? markAbsent : undefined}
           onEditTies={can('ties.edit') ? setTiesOf : undefined}
           onDuplicate={onDuplicate}
@@ -423,7 +427,7 @@ export function TeamEditor({
               friendship,
               variant: nextVariant,
               /* Ids no team has: deleting and adding must not bring one back twice. */
-              teamIds: Kit.options.map(() => newTeamId()),
+              teamIds: Array.from({ length: maxBoardTeams }, () => newTeamId()),
               current: teams,
             }),
             label: { id: 'change.team.balance' },

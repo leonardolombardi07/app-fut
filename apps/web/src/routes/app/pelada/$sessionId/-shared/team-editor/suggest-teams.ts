@@ -1,5 +1,7 @@
 import {
-  Kit,
+  freePaletteEntry,
+  maxBoardTeams,
+  paletteColours,
   arrangeLineup,
   balanceTeams,
   bondOf,
@@ -11,7 +13,6 @@ import {
   type PlayerId,
   type TeamId,
   type TeamSetup,
-  type TeamSheet,
 } from '@repo/domain'
 import { type IntlShape } from 'react-intl'
 import { type Squad } from '../../../../-shared/use-squad'
@@ -45,11 +46,6 @@ export function balanceRules(
   return { keepApart, prefer }
 }
 
-/** The first bib nobody is wearing. */
-export function freeKit(teams: readonly Pick<TeamSheet, 'kit'>[]): Kit | undefined {
-  return Kit.options.find((kit) => !teams.some((team) => team.kit === kit))
-}
-
 export function suggestTeams(input: {
   intl: IntlShape
   squad: Squad
@@ -59,12 +55,12 @@ export function suggestTeams(input: {
   variant: number
   /** Ids to wear, in order, so the same teams keep their identity across suggestions. */
   teamIds: readonly TeamId[]
-  /** Teams that exist keep their names and bibs. */
+  /** Teams that exist keep their names and colours. */
   current: readonly BoardTeam[]
 }): BoardTeam[] {
   const { squad, setup, current, intl } = input
   if (squad.pool.length < 4) return []
-  const count = Math.min(setup.teamCount, Kit.options.length)
+  const count = Math.min(setup.teamCount, maxBoardTeams)
   const result = balanceTeams({
     players: squad.pool,
     teamCount: count,
@@ -77,8 +73,9 @@ export function suggestTeams(input: {
   result.teams.forEach((balanced, index) => {
     const before = current[index]
     const id = before?.id ?? unused[index]
-    const kit = before?.kit ?? freeKit([...current, ...teams]) ?? freeKit(teams)
-    if (id === undefined || kit === undefined) return
+    if (id === undefined) return
+    const entry = freePaletteEntry([...current, ...teams])
+    const colours = before ? before.colours : paletteColours(entry)
     const lineup = arrangeLineup(
       balanced.playerIds.flatMap((playerId) => squad.byId.get(playerId) ?? []),
       setup.size,
@@ -86,8 +83,8 @@ export function suggestTeams(input: {
     )
     teams.push({
       id,
-      kit,
-      name: before?.name ?? intl.formatMessage({ id: `kit.${kit}` }),
+      name: before?.name ?? intl.formatMessage({ id: `colour.${entry.name}` }),
+      ...(colours === undefined ? {} : { colours }),
       lineup,
       order: index,
       cardOrder: squadOf(lineup),

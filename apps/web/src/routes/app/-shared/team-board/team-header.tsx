@@ -4,7 +4,7 @@ import { LayoutPanelTop, Pin, PinOff } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -18,7 +18,7 @@ import { TeamMenu } from './team-menu'
 const badgeClass =
   'flex h-7 min-w-7 items-center justify-center rounded-full border border-border px-1.5 text-xs font-bold'
 
-/** The bib, how many and their average: overlapping the column's top corner. */
+/** The colours, how many and their average: overlapping the column's top corner. */
 function Badges({
   team,
   teams,
@@ -37,13 +37,7 @@ function Badges({
       {onEdit ? (
         <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
       ) : (
-        <KitBadge
-          kit={team.kit}
-          colours={team.colours}
-          name={team.name}
-          size="sm"
-          className="rounded-full"
-        />
+        <TeamBadge colours={team.colours} name={team.name} size="sm" className="rounded-full" />
       )}
       <span className={cn(badgeClass, 'bg-surface')}>
         <span aria-hidden="true">{squadOf(team.lineup).length}</span>
@@ -64,7 +58,7 @@ function Badges({
           <FormattedMessage id="board.average" />
           {space}
         </span>
-        <span data-testid={`average-${team.kit}`}>
+        <span data-testid={`average-${team.id}`}>
           {level.average === null ? unknownValue : format.average(level.average)}
         </span>
       </span>
@@ -91,7 +85,7 @@ function Name({
       <h3 className="min-w-0">
         <button
           type="button"
-          data-testid={`team-rename-${team.kit}`}
+          data-testid={`team-rename-${team.id}`}
           className={cn(nameClass, 'min-h-9 cursor-grab text-left')}
           onClick={() => {
             setEditing(true)
@@ -183,7 +177,7 @@ export function TeamHeader({
                 to="/app/pelada/$sessionId/times/$teamId"
                 params={{ sessionId, teamId: team.id }}
                 aria-label={openLabel}
-                data-testid={`team-open-${team.kit}`}
+                data-testid={`team-open-${team.id}`}
                 className="inline-flex size-9 items-center justify-center rounded-full hover:bg-surface"
               >
                 <LayoutPanelTop aria-hidden="true" className="size-4.5" />

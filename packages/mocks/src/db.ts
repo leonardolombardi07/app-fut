@@ -3,6 +3,7 @@ import {
   resourceNames,
   resources,
   rowKey,
+  teamPalette,
   type ResourceName,
   type Row,
 } from '@repo/domain'
@@ -51,9 +52,10 @@ export type Db = {
 }
 
 /**
- * Blobs saved before teams had a list of colours: a team's one `colour`
- * becomes its primary. Teams sit in sessions, competitions and match sides,
- * so every object with a kit is looked at.
+ * Blobs saved before teams lost their bib (`kit`): a team's one `colour`
+ * becomes its first, a team with neither takes its bib's colour, and the bib
+ * goes. Teams sit in sessions, competitions and match sides, so every object
+ * with a kit is looked at.
  */
 function upgraded(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(upgraded)
@@ -63,9 +65,12 @@ function upgraded(value: unknown): unknown {
     upgraded(inner),
   ])
   const row = Object.fromEntries(entries)
-  if (!('kit' in row) || typeof row.colour !== 'string') return row
-  const { colour, ...rest } = row
-  return { ...rest, colours: [colour] }
+  if (!('kit' in row)) return row
+  const { kit, colour, ...rest } = row
+  if (Array.isArray(rest.colours)) return rest
+  if (typeof colour === 'string') return { ...rest, colours: [colour] }
+  const bib = teamPalette.find((entry) => entry.name === kit)
+  return bib === undefined ? rest : { ...rest, colours: [bib.colour] }
 }
 
 function emptyTables(): Tables {

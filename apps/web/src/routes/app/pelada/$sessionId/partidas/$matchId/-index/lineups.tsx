@@ -102,7 +102,7 @@ export function Lineups({
         <p className="text-sm text-text-muted">
           <FormattedMessage id="match.lineups.editing" />
         </p>
-        {/* A draft on purpose: both sides become one correction. Names and bibs are history. */}
+        {/* A draft on purpose: both sides become one correction. Names and colours are history. */}
         <LineupEditor
           teams={draft}
           squad={squad}
@@ -155,7 +155,6 @@ export function Lineups({
       >
         <PlayerMarker
           person={person}
-          kit={team.kit}
           colours={team.colours}
           lens={lens}
           value={read(playerId)}

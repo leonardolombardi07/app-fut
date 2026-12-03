@@ -15,7 +15,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
-import { KitBadge, kitClass } from '@/components/ui/kit-badge'
+import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
 import { amendGoal, finishMatch, recordGoal, undoLastEvent } from '@/lib/data'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
@@ -108,7 +108,7 @@ export function LiveMatch({
             pages={teamPages}
             className="flex min-w-0 items-center gap-2"
           >
-            <KitBadge kit={home.kit} colours={home.colours} name={home.name} />
+            <TeamBadge colours={home.colours} name={home.name} />
             <span className="truncate font-semibold">{home.name}</span>
           </TeamLink>
           <span className="shrink-0 font-display text-7xl leading-none" data-testid="score">
@@ -121,7 +121,7 @@ export function LiveMatch({
             className="flex min-w-0 items-center gap-2"
           >
             <span className="truncate font-semibold">{away.name}</span>
-            <KitBadge kit={away.kit} colours={away.colours} name={away.name} />
+            <TeamBadge colours={away.colours} name={away.name} />
           </TeamLink>
         </div>
         {/* Screen readers hear the score change; the big digits are for the eyes. */}
@@ -143,13 +143,13 @@ export function LiveMatch({
           <TeamPaint key={team.id} colours={team.colours}>
             <button
               type="button"
-              data-testid={`goal-${team.kit}`}
+              data-testid={`goal-${team.id}`}
               onClick={() => {
                 goal(team)
               }}
               className={cn(
                 'flex min-h-28 items-center justify-center rounded-3xl border-2 border-text px-2 font-display text-4xl break-words uppercase transition-transform active:scale-95',
-                kitClass(team.kit),
+                teamSurface,
               )}
             >
               <FormattedMessage id="play.goal" values={{ team: team.name }} />

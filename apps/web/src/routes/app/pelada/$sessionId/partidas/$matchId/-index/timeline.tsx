@@ -22,7 +22,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
 import { isEditable, removeEvent } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
@@ -141,7 +141,7 @@ export function Timeline({
                 <span className="flex min-h-8 w-6 shrink-0 items-center">
                   {team === undefined ? null : (
                     <>
-                      <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+                      <TeamBadge colours={team.colours} name={team.name} size="sm" />
                       <span className="sr-only">{team.name}</span>
                     </>
                   )}

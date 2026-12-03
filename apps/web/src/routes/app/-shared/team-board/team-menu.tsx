@@ -58,7 +58,7 @@ export function TeamMenu({
   squad: Squad
   sessionId: SessionId | undefined
   onEdit: (edit: Edit) => void
-  /** Absent where a copy makes no sense, or when every bib is taken. */
+  /** Absent where a copy makes no sense, or when the board is full. */
   onDuplicate: ((team: BoardTeam) => void) | undefined
   /** Card order shows only on the board: on the pitch, places decide. */
   sortable: boolean
@@ -78,7 +78,7 @@ export function TeamMenu({
       trigger={
         <IconButton
           label={intl.formatMessage({ id: 'board.team.edit' }, { team: team.name })}
-          data-testid={`team-menu-${team.kit}`}
+          data-testid={`team-menu-${team.id}`}
           className={cn('size-9', tone === 'onPitch' && 'text-on-pitch hover:bg-pitch')}
         >
           <Ellipsis aria-hidden="true" className="size-5" />

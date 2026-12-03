@@ -1,6 +1,6 @@
-import { kitColour } from '@repo/design-tokens'
 import {
-  TeamColour,
+  freePaletteEntry,
+  paletteColour,
   sameColours,
   type BoardTeam,
   type Match,
@@ -9,14 +9,14 @@ import {
 } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { Sheet } from '@/components/ui/sheet'
 import { setMatchColours } from '@/lib/data'
 import { ColoursEditor } from '../../../../../-shared/colours-editor'
 
 /**
- * The colours each side wore in this match, such as bibs over shirts when
- * two teams clash. Only this match changes: the teams keep their own colours.
+ * The colours each side wore in this match, such as other shirts when two
+ * teams clash. Only this match changes: the teams keep their own colours.
  * Side by side from a tablet up, one under the other on a phone.
  */
 export function MatchColoursSheet({
@@ -77,12 +77,12 @@ function SideColours({
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid={`match-colours-${side}`}>
       <h3 className="flex min-w-0 items-center gap-2 font-semibold">
-        <KitBadge kit={sheet.kit} colours={sheet.colours} name={sheet.name} size="sm" />
+        <TeamBadge colours={sheet.colours} name={sheet.name} size="sm" />
         <span className="truncate">{sheet.name}</span>
       </h3>
       <ColoursEditor
         colours={sheet.colours}
-        base={TeamColour.parse(kitColour(sheet.kit))}
+        base={team?.colours?.[0] ?? paletteColour(freePaletteEntry([]))}
         testId={`match-colours-${side}-list`}
         onChange={(colours) => {
           void setMatchColours({ matchId: match.id, side, colours })
@@ -105,12 +105,12 @@ function SideColours({
           <Button
             variant="ghost"
             size="sm"
-            data-testid={`match-colours-${side}-kit`}
+            data-testid={`match-colours-${side}-none`}
             onClick={() => {
               void setMatchColours({ matchId: match.id, side, colours: null })
             }}
           >
-            <FormattedMessage id="match.colours.kit" />
+            <FormattedMessage id="match.colours.none" />
           </Button>
         )}
       </div>

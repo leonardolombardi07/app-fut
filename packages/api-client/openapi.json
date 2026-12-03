@@ -3916,19 +3916,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -4001,7 +3988,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup",
                           "order",
                           "cardOrder",
@@ -4336,19 +4322,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4403,7 +4376,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       },
@@ -4415,19 +4387,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4482,7 +4441,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       }
@@ -4587,19 +4545,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4654,7 +4599,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       },
@@ -4666,19 +4610,6 @@
                                             "minLength": 1,
                                             "maxLength": 24
                                           },
-                                          "kit": {
-                                            "type": "string",
-                                            "enum": [
-                                              "blue",
-                                              "orange",
-                                              "green",
-                                              "yellow",
-                                              "white",
-                                              "black",
-                                              "red",
-                                              "purple"
-                                            ]
-                                          },
                                           "colours": {
                                             "minItems": 1,
                                             "maxItems": 3,
@@ -4733,7 +4664,6 @@
                                         },
                                         "required": [
                                           "name",
-                                          "kit",
                                           "lineup"
                                         ]
                                       }
@@ -8720,19 +8650,6 @@
                                   "minLength": 1,
                                   "maxLength": 24
                                 },
-                                "kit": {
-                                  "type": "string",
-                                  "enum": [
-                                    "blue",
-                                    "orange",
-                                    "green",
-                                    "yellow",
-                                    "white",
-                                    "black",
-                                    "red",
-                                    "purple"
-                                  ]
-                                },
                                 "colours": {
                                   "minItems": 1,
                                   "maxItems": 3,
@@ -8801,7 +8718,6 @@
                               "required": [
                                 "id",
                                 "name",
-                                "kit",
                                 "lineup",
                                 "order",
                                 "cardOrder"
@@ -25404,19 +25320,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -25485,7 +25388,6 @@
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -25510,19 +25412,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -25591,7 +25480,6 @@
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -25875,19 +25763,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -25943,7 +25818,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -25959,19 +25833,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -26027,7 +25888,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -26308,19 +26168,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -26376,7 +26223,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -26392,19 +26238,6 @@
                             "minLength": 1,
                             "maxLength": 24
                           },
-                          "kit": {
-                            "type": "string",
-                            "enum": [
-                              "blue",
-                              "orange",
-                              "green",
-                              "yellow",
-                              "white",
-                              "black",
-                              "red",
-                              "purple"
-                            ]
-                          },
                           "colours": {
                             "minItems": 1,
                             "maxItems": 3,
@@ -26460,7 +26293,6 @@
                         "required": [
                           "id",
                           "name",
-                          "kit",
                           "lineup"
                         ]
                       },
@@ -40749,19 +40581,6 @@
                               "type": "string",
                               "minLength": 2
                             },
-                            "kit": {
-                              "type": "string",
-                              "enum": [
-                                "blue",
-                                "orange",
-                                "green",
-                                "yellow",
-                                "white",
-                                "black",
-                                "red",
-                                "purple"
-                              ]
-                            },
                             "colours": {
                               "minItems": 1,
                               "maxItems": 3,
@@ -40774,8 +40593,7 @@
                           },
                           "required": [
                             "teamId",
-                            "name",
-                            "kit"
+                            "name"
                           ]
                         }
                       }
@@ -41056,19 +40874,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -41137,7 +40942,6 @@
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -41162,19 +40966,6 @@
                                       "minLength": 1,
                                       "maxLength": 24
                                     },
-                                    "kit": {
-                                      "type": "string",
-                                      "enum": [
-                                        "blue",
-                                        "orange",
-                                        "green",
-                                        "yellow",
-                                        "white",
-                                        "black",
-                                        "red",
-                                        "purple"
-                                      ]
-                                    },
                                     "colours": {
                                       "minItems": 1,
                                       "maxItems": 3,
@@ -41243,7 +41034,6 @@
                                   "required": [
                                     "id",
                                     "name",
-                                    "kit",
                                     "lineup",
                                     "order",
                                     "cardOrder"

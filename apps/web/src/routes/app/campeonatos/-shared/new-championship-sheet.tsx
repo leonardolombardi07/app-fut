@@ -1,6 +1,7 @@
 import {
   GameFormat,
-  Kit,
+  paletteColours,
+  teamPalette,
   TeamSize,
   estimate,
   formatTeamSize,
@@ -206,24 +207,23 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const hasKnockout = choice.kind === 'preset' && Boolean(presetStages?.some(isBracketStage))
   const nameError = draft.name.trim().length < 2
 
-  function teams(): { name: string; kit: Kit; colours?: TeamColours }[] {
+  function teams(): { name: string; colours?: TeamColours }[] {
     const copiedTeams = draft.copied?.teams === true ? draft.copied.source.teams : []
     return Array.from({ length: teamCount }, (_, index) => {
       const copiedTeam = copiedTeams[index]
       if (copiedTeam) {
         return {
           name: copiedTeam.name,
-          kit: copiedTeam.kit,
           ...(copiedTeam.colours === undefined ? {} : { colours: copiedTeam.colours }),
         }
       }
-      const kit = Kit.options[index % Kit.options.length] ?? 'blue'
+      const entry = teamPalette[index % teamPalette.length] ?? teamPalette[0]
       return {
         name:
-          index < Kit.options.length
-            ? intl.formatMessage({ id: `kit.${kit}` })
+          index < teamPalette.length
+            ? intl.formatMessage({ id: `colour.${entry.name}` })
             : intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 }),
-        kit,
+        colours: paletteColours(entry),
       }
     })
   }

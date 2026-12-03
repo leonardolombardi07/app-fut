@@ -157,7 +157,6 @@ import {
 import { Playstyles } from './playstyle'
 import {
   Attendance,
-  Kit,
   MatchLength,
   Session,
   SessionName,
@@ -166,6 +165,7 @@ import {
   TallyBody,
   TeamChange,
   TeamColours,
+  maxBoardTeams,
   TeamSheet,
   tallyProblem,
 } from './session'
@@ -736,7 +736,7 @@ export const commands = {
       changes: z
         .array(TeamChange)
         .min(1)
-        .max(Kit.options.length * 2)
+        .max(maxBoardTeams)
         .refine(
           (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
           {
@@ -787,9 +787,9 @@ export const commands = {
     touches: ['matches', 'competitions', 'competitionLog'],
   }),
   /**
-   * The colours one side wore in this match, such as bibs over shirts in a
-   * clash. Written on the match's copy of the side, so the team keeps its own.
-   * `null`: the kit's colour. Only a match that has its sides (a championship
+   * The colours one side wore in this match, such as other shirts in a clash.
+   * Written on the match's copy of the side, so the team keeps its own.
+   * `null`: no colours of its own in this match. Only a match that has its sides (a championship
    * game once it started).
    */
   setMatchColours: command({
@@ -1233,7 +1233,7 @@ export const commands = {
         .refine((stages) => stagesProblem(stages) === undefined, 'Stages that cannot run'),
       /** In seed order, best first: in a knockout the best seeds get the byes. */
       teams: z
-        .array(z.object({ teamId: TeamId, name, kit: Kit, colours: TeamColours.optional() }))
+        .array(z.object({ teamId: TeamId, name, colours: TeamColours.optional() }))
         .min(2)
         .max(maxCompetitionTeams),
     }),

@@ -1,5 +1,4 @@
 import {
-  Kit,
   bondOf,
   fieldGroups,
   groupValue,
@@ -11,9 +10,8 @@ import {
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
 import { scoreText, versus } from '@/lib/punctuation'
@@ -21,15 +19,10 @@ import { Section } from '../../../../../-shared/screen'
 import { TeamColourEditor } from '../../../../../-shared/team-board/team-colour'
 import { TeamShape } from '../../../../../-shared/lineup-editor/team-shape'
 import { relationOf } from '../../../../../-shared/team-board/board-state'
-import {
-  recoloured,
-  renamed,
-  reshaped,
-  type Edit,
-} from '../../../../../-shared/team-board/team-actions'
+import { renamed, reshaped, type Edit } from '../../../../../-shared/team-board/team-actions'
 import { type SessionDay } from '../../../-shared/use-session-day'
 
-/** Name, bib, size and formation. Each applies as it is set. */
+/** Name, colours, size and formation. Each applies as it is set. */
 export function TeamSettings({
   team,
   teams,
@@ -55,19 +48,6 @@ export function TeamSettings({
         }}
         onKeyDown={(event) => {
           if (event.key === 'Enter') event.currentTarget.blur()
-        }}
-      />
-      <Combobox
-        label={intl.formatMessage({ id: 'team.kit' })}
-        value={team.kit}
-        data-testid="team-kit"
-        options={Kit.options.map((kit) => ({
-          value: kit,
-          label: intl.formatMessage({ id: `kit.${kit}` }),
-        }))}
-        onValueChange={(kit) => {
-          const edit = recoloured(intl, teams, team, kit)
-          if (edit) onEdit(edit)
         }}
       />
       <div className="flex min-h-11 items-center justify-between gap-3">
@@ -185,12 +165,12 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
                   <span className="w-20 shrink-0 text-text-muted">
                     <FormattedMessage id="match.title" values={{ number }} />
                   </span>
-                  <KitBadge kit={home.kit} colours={home.colours} name={home.name} size="sm" />
+                  <TeamBadge colours={home.colours} name={home.name} size="sm" />
                   <span className="sr-only">{home.name}</span>
                   <span className="font-display text-xl">
                     {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
                   </span>
-                  <KitBadge kit={away.kit} colours={away.colours} name={away.name} size="sm" />
+                  <TeamBadge colours={away.colours} name={away.name} size="sm" />
                   <span className="sr-only">{away.name}</span>
                 </Link>
               </li>

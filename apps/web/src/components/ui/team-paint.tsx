@@ -13,7 +13,7 @@ function paintOf([primary, ...rest]: readonly [string, ...string[]]): CSSPropert
 
 /**
  * Paints what is inside with the colours someone picked for a team, primary
- * first. Kit classes carry `painted:` alternatives, so without picked colours
+ * first. Team surfaces carry `painted:` alternatives, so without picked colours
  * nothing changes. It renders no box of its own.
  */
 export function TeamPaint({

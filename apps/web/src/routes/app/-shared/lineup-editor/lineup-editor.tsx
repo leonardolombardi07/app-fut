@@ -164,7 +164,6 @@ export function LineupEditor<Team extends TeamSheet>({
     const body = (
       <PlayerMarker
         person={person}
-        kit={team?.kit}
         colours={team?.colours}
         lens={lens}
         value={read(person.id)}
@@ -231,7 +230,7 @@ export function LineupEditor<Team extends TeamSheet>({
       <button
         type="button"
         data-drop={key}
-        data-testid={`place-${team.kit}-${index}`}
+        data-testid={`place-${team.id}-${index}`}
         className={className}
         onClick={() => {
           apply(picked, key)
@@ -274,7 +273,7 @@ export function LineupEditor<Team extends TeamSheet>({
         {picked && toBench ? (
           <button
             type="button"
-            data-testid={`move-to-bench-${team.kit}`}
+            data-testid={`move-to-bench-${team.id}`}
             className={dropButton}
             onClick={() => {
               apply(picked, key)
@@ -368,7 +367,7 @@ export function LineupEditor<Team extends TeamSheet>({
               key={team.id}
               aria-label={team.name}
               data-drop={editable ? keyOf.team(team.id) : undefined}
-              data-testid={`team-${team.kit}`}
+              data-testid={`team-${team.id}`}
               className={cn('min-w-0', focused && 'lg:col-span-3')}
             >
               <div className="overflow-hidden rounded-2xl">
@@ -379,7 +378,7 @@ export function LineupEditor<Team extends TeamSheet>({
                         <FormattedMessage id="board.average" />
                         {space}
                       </span>
-                      <span data-testid={`average-${team.kit}`}>{format.average(average)}</span>
+                      <span data-testid={`average-${team.id}`}>{format.average(average)}</span>
                     </span>
                   )}
                 </PitchHeading>
@@ -394,7 +393,7 @@ export function LineupEditor<Team extends TeamSheet>({
                 {picked && canReceive ? (
                   <button
                     type="button"
-                    data-testid={`move-to-${team.kit}`}
+                    data-testid={`move-to-${team.id}`}
                     className={dropButton}
                     onClick={() => {
                       apply(picked, keyOf.team(team.id))
@@ -404,7 +403,7 @@ export function LineupEditor<Team extends TeamSheet>({
                   </button>
                 ) : null}
                 {shapes && onEdit ? (
-                  <div data-testid={`shape-${team.kit}`}>
+                  <div data-testid={`shape-${team.id}`}>
                     <TeamShape
                       lineup={team.lineup}
                       onChange={(lineup) => {
@@ -460,7 +459,6 @@ export function LineupEditor<Team extends TeamSheet>({
           <div className="w-24 rounded-xl bg-pitch py-2 text-on-pitch shadow-xl">
             <PlayerMarker
               person={heldPerson}
-              kit={teams.find((team) => team.id === held.teamId)?.kit}
               colours={teams.find((team) => team.id === held.teamId)?.colours}
               lens={lens}
               value={read(held.playerId)}

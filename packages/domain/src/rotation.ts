@@ -81,7 +81,7 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
   if (!last) return []
   /*
    * A side wears its team's colours now, not what it wore last time: a
-   * match's own colours (bibs in a clash) were for that match only.
+   * match's own colours (other shirts in a clash) were for that match only.
    */
   function dressed(side: TeamSheet | undefined): TeamSheet | undefined {
     const team = input.teams.find((row) => row.id === side?.id)
@@ -217,12 +217,15 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
     )
     if (members.length === 0) return undefined
     const identity = challenger?.team ?? outgoing
-    /* Colours go with the kit: a team in the stayer's bib takes the one leaving, and its colours. */
-    const dress = identity.kit === staying.kit ? outgoing : identity
+    /* A team that would wear the stayer's colours takes the colours of the one leaving. */
+    const clash =
+      identity.colours !== undefined &&
+      staying.colours !== undefined &&
+      identity.colours[0] === staying.colours[0]
+    const dress = clash ? outgoing : identity
     const incoming: TeamSheet = {
       id: identity.id,
       name: identity.name,
-      kit: dress.kit,
       ...(dress.colours === undefined ? {} : { colours: dress.colours }),
       lineup: lineupFor(
         members,

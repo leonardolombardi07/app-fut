@@ -8,7 +8,8 @@ import {
   type BoardPick,
   type BoardTarget,
   type BoardTeam,
-  type Kit,
+  freePaletteEntry,
+  paletteColours,
   type Lineup,
   type PlayerId,
   type TeamId,
@@ -106,36 +107,21 @@ export function renamed(teams: BoardTeam[], team: BoardTeam, text: string): Edit
 }
 
 /**
- * Two teams never share a bib: the other takes the one just freed. A team
- * named after its bib follows it.
+ * How a new team starts: the first palette colour no team wears, and that
+ * colour's name, so the board tells teams apart before anyone picks.
  */
-export function recoloured(
+export function newTeamLook(
   intl: IntlShape,
-  teams: BoardTeam[],
-  team: BoardTeam,
-  kit: Kit,
-): Edit | undefined {
-  if (kit === team.kit) return undefined
-  /* A bib is a colour: putting one on takes off colours picked by hand. */
-  function dressed(row: BoardTeam, next: Kit): BoardTeam {
-    const follows = row.name === intl.formatMessage({ id: `kit.${row.kit}` })
-    const dressedRow: BoardTeam = {
-      ...row,
-      kit: next,
-      name: follows ? intl.formatMessage({ id: `kit.${next}` }) : row.name,
-    }
-    delete dressedRow.colours
-    return dressedRow
-  }
+  teams: readonly TeamSheet[],
+): { name: string; colours: TeamColours } {
+  const entry = freePaletteEntry(teams)
   return {
-    teams: teams.map((row) =>
-      row.id === team.id ? dressed(row, kit) : row.kit === kit ? dressed(row, team.kit) : row,
-    ),
-    label: { id: 'change.team.edit', values: { team: team.name } },
+    name: intl.formatMessage({ id: `colour.${entry.name}` }),
+    colours: paletteColours(entry),
   }
 }
 
-/** Colours picked for a team, primary first, or `undefined` for its bib's own. */
+/** Colours picked for a team, primary first, or `undefined` for none of its own. */
 export function painted<Team extends TeamSheet>(
   teams: Team[],
   team: Team,
@@ -250,20 +236,14 @@ export function sortedAll(
 
 /**
  * Another team of the same shape, right after this one, in the next free
- * bib. Its places start empty: only a goalkeeper may be in two teams.
+ * colour. Its places start empty: only a goalkeeper may be in two teams.
  */
-export function duplicated(
-  intl: IntlShape,
-  teams: BoardTeam[],
-  team: BoardTeam,
-  id: TeamId,
-  kit: Kit,
-): Edit {
-  const name = intl.formatMessage({ id: `kit.${kit}` })
+export function duplicated(intl: IntlShape, teams: BoardTeam[], team: BoardTeam, id: TeamId): Edit {
+  const { name, colours } = newTeamLook(intl, teams)
   const copy: BoardTeam = {
     id,
-    kit,
     name,
+    colours,
     lineup: {
       formation: [...team.lineup.formation],
       slots: team.lineup.slots.map(() => null),

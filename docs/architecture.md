@@ -358,8 +358,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Membership` | A Player's role and rating within a Group |
 | `Match` | The shared atom produced by sessions and championships |
 | `Lineup` | A formation, its slots and a bench. A match keeps one per side: who actually played it |
-| `SessionTeam` | A bib and whoever wears it right now. Throwaway; history never reads it |
-| `MatchSide` | A team as it lined up for one match: name, kit and lineup, copied into the match |
+| `SessionTeam` | A team of the day and whoever is in it right now. Throwaway; history never reads it |
+| `MatchSide` | A team as it lined up for one match: name, colours and lineup, copied into the match |
 | `Substitution` | An event that changes who is on the pitch (in, out, swap or trade of places) |
 | `BoardTeam` | A session team as the board stores it: the sheet, the column's place and the order of its cards |
 | `Performance` | How someone did in one match, derived from what was logged; feeds nothing |
@@ -471,9 +471,9 @@ Decided 2026-11-22, when the session (pelada) was designed. The most abstract vi
 
 ### Teams now and lineups then are different data
 
-- A **SessionTeam** is mutable: a bib and who wears it now, the column's place on the board and the order of its cards. Card order is for reading only: where someone plays is the lineup's, so re-ordering cards never changes a position.
-- A **session match** carries a **copy of both sides** (name, kit, colours, lineup) taken when it starts or is recorded.
-- **A team's colours are an ordered list**, primary first, up to three; absent means the kit's own. The kit stays the team's key (one bib each, default names). **A match may wear other colours** than its teams, such as bibs over shirts in a clash: `setMatchColours` rewrites the colours on the match's copy of one side, so the team keeps its own and the match keeps what was worn. A championship game has no sides until it starts, so its colours can only change from then (2026-11-26).
+- A **SessionTeam** is mutable: a team of the day and who is in it now, the column's place on the board and the order of its cards. Card order is for reading only: where someone plays is the lineup's, so re-ordering cards never changes a position.
+- A **session match** carries a **copy of both sides** (name, colours, lineup) taken when it starts or is recorded.
+- **Only colours identify a team (2026-12-03).** There is no bib (colete) any more: a team is its id, its name and its colours. **A team's colours are an ordered list**, primary first, up to three; absent means none of its own, shown plain. A new team takes the first colour of a fixed palette (`teamPalette`: blue, orange, green, yellow, white, black, red, purple) that no team wears first, and that colour's name as its default name; two teams may wear the same colours, and the board's tips say so. What a bib's uniqueness used to guard (two organizers accepting the same suggestion at once) is now refused when a team is added beside one of the same name and first colour. **A match may wear other colours** than its teams, such as other shirts in a clash: `setMatchColours` rewrites the colours on the match's copy of one side, so the team keeps its own and the match keeps what was worn. A championship game has no sides until it starts, so its colours can only change from then (2026-11-26).
 - Team names on match screens, lists and the scoreboard lead to the team's page in the session while that team still exists, and only for the group; otherwise they are plain text. The page shows the team as it is now, not as it played.
 - Nothing about the past reads session teams. Stats, claims, the recap and "who played together" use `sideStart`, `sideNow` and `participantsOf`.
 - A fix to a past lineup is an appended `lineup` event. Substitutions apply on top of it.
@@ -617,7 +617,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 
 | In the history | Not in it, and why |
 | --- | --- |
-| Teams: moves, order, names, bibs, colours, formations, add, delete, balance | Money: corrected by an appended reversal |
+| Teams: moves, order, names, colours, formations, add, delete, balance | Money: corrected by an appended reversal |
 | Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
@@ -639,7 +639,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Media: adding (undone by taking it down), its title, description, match, lines and people, taking it down and putting it back | Uploading a file: nothing shows it until a media item names it |
 | Notes on media: adding, moving, retiming, rewriting, removing | |
 
-Rejected: last write wins for teams (silent loss); CRDTs (heavy for a handful of organizers, and teams have rules such as one bib each); snapshot-based undo (erases other people's work); a history on the server.
+Rejected: last write wins for teams (silent loss); CRDTs (heavy for a handful of organizers, and teams have rules such as the size of a lineup); snapshot-based undo (erases other people's work); a history on the server.
 
 ## 20. The caixa: parties, expenses and splits
 

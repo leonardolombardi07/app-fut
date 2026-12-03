@@ -264,7 +264,7 @@ export const network = {
   'discover.mine.area': 'Onde você consegue ir',
   'discover.mine.area.placeholder': 'Zona Sul, Tijuca, Centro...',
   'discover.mine.note': 'Recado (opcional)',
-  'discover.mine.note.hint': 'Seu nível, a posição que prefere, se tem colete.',
+  'discover.mine.note.hint': 'Seu nível, a posição que prefere, onde costuma jogar.',
   'discover.mine.missing.days': 'Escolha pelo menos um dia.',
   'discover.mine.missing.periods': 'Escolha pelo menos um horário.',
   'discover.mine.missing.area': 'Diga onde você consegue ir.',

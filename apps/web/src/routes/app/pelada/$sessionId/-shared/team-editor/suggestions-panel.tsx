@@ -1,4 +1,4 @@
-import { type BoardTeam, type Bonds } from '@repo/domain'
+import { paletteColours, type BoardTeam, type Bonds } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import {
   CircleAlert,
@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { BalanceTable } from '../../../../-shared/team-board/balance-table'
-import { recoloured, type Edit } from '../../../../-shared/team-board/team-actions'
+import { painted, type Edit } from '../../../../-shared/team-board/team-actions'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import {
   groupOf,
@@ -154,20 +154,20 @@ export function SuggestionsPanel({
 
   function action(item: Suggestion): ReactNode {
     if (item.kind !== 'colours' || !onEdit || item.swap === undefined) return null
-    const kit = item.swap
+    const entry = item.swap
     return (
       <Button
         variant="secondary"
         size="sm"
-        data-testid={`tip-swap-${item.b.kit}`}
+        data-testid={`tip-swap-${item.b.id}`}
         onClick={() => {
-          const edit = recoloured(intl, teams, item.b, kit)
+          const edit = painted(teams, item.b, paletteColours(entry))
           if (edit) onEdit(edit)
         }}
       >
         <FormattedMessage
           id="teams.tips.colours.swap"
-          values={{ team: item.b.name, kit: intl.formatMessage({ id: `kit.${kit}` }) }}
+          values={{ team: item.b.name, colour: intl.formatMessage({ id: `colour.${entry.name}` }) }}
         />
       </Button>
     )

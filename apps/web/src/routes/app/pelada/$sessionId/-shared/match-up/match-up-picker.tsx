@@ -10,7 +10,7 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { levelOf } from '../../../../-shared/team-board/board-state'
@@ -52,7 +52,7 @@ function SidePreview({
   return (
     <div className="min-w-0 rounded-2xl border-2 border-border p-2">
       <p className="flex items-center gap-1.5">
-        <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+        <TeamBadge colours={team.colours} name={team.name} size="sm" />
         <span className="min-w-0 flex-1 truncate font-display text-xl leading-none uppercase">
           {team.name}
         </span>

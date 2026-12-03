@@ -1,8 +1,5 @@
 /* Building teams: the board, the balancer, ties and player attributes. */
 export const squad = {
-  'kit.red': 'Vermelho',
-  'kit.purple': 'Roxo',
-
   'position.short.goalkeeper': 'GOL',
   'position.short.centreBack': 'ZAG',
   'position.short.rightBack': 'LD',
@@ -69,7 +66,7 @@ export const squad = {
     '{teams} times de {size}{waiting, plural, =0 {} one {, # espera} other {, # esperam}}',
 
   'team.name': 'Nome',
-  'team.kit': 'Colete',
+  'team.colour': 'Cor da camisa',
   'team.size': 'Em campo',
   'team.size.less': 'Um jogador a menos',
   'team.size.more': 'Um jogador a mais',

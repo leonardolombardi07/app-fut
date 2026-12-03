@@ -1,5 +1,7 @@
 import {
   emptyLineup,
+  paletteColours,
+  teamPalette,
   proposeNextMatches,
   repeatMatch,
   sharedPlayers,
@@ -182,21 +184,21 @@ export function useMatchUp({
     }
     const lastHome = last && sideStart(last.match, last.events, 'home')
     const lastAway = last && sideStart(last.match, last.events, 'away')
-    function bare(from: TeamSheet | undefined, id: TeamId, kit: 'blue' | 'orange'): TeamSheet {
+    function bare(from: TeamSheet | undefined, id: TeamId, place: 0 | 1): TeamSheet {
       /* The team's colours now, not what it wore in an earlier match. */
       const team = teams.find((row) => row.id === (from?.id ?? id))
-      const colours = team ? team.colours : from?.colours
+      const entry = teamPalette[place]
+      const colours = team ? team.colours : (from?.colours ?? paletteColours(entry))
       return {
         id: from?.id ?? id,
-        kit: from?.kit ?? kit,
         ...(colours === undefined ? {} : { colours }),
-        name: from?.name ?? intl.formatMessage({ id: `kit.${kit}` }),
+        name: from?.name ?? intl.formatMessage({ id: `colour.${entry.name}` }),
         lineup: emptyLineup(session.playersPerTeam),
       }
     }
     return {
-      home: bare(lastHome ?? teams[0], bareIds[0], 'blue'),
-      away: bare(lastAway ?? teams[1], bareIds[1], 'orange'),
+      home: bare(lastHome ?? teams[0], bareIds[0], 0),
+      away: bare(lastAway ?? teams[1], bareIds[1], 1),
       keepAsTeams: false,
     }
   }, [selected, proposals, repeats, picks, squad, last, teams, bareIds, intl, session])

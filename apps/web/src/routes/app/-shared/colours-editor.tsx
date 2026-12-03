@@ -1,5 +1,11 @@
 import { readableOn } from '@repo/design-tokens'
-import { TeamColour, maxTeamColours, sameColours, type TeamColours } from '@repo/domain'
+import {
+  TeamColour,
+  maxTeamColours,
+  sameColours,
+  teamPalette,
+  type TeamColours,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -11,7 +17,7 @@ import { cn } from '@/lib/cn'
 import { colourByName } from '@/lib/colour-names'
 import { useSettled } from './use-settled'
 
-/* Shirts people ask for that no bib has. */
+/* Shirts people ask for beyond the palette new teams start from. */
 const extraColours: readonly { name: string; label: MessageKey }[] = [
   { name: 'vinho', label: 'colour.wine' },
   { name: 'celeste', label: 'colour.sky' },
@@ -90,10 +96,16 @@ export function ColoursEditor({
   })
 
   const current = live[selected] ?? base
-  const presets: ColourPreset[] = extraColours.flatMap(({ name, label }) => {
-    const hex = colourByName(name)
-    return hex === undefined ? [] : [{ label: intl.formatMessage({ id: label }), hex }]
-  })
+  const presets: ColourPreset[] = [
+    ...teamPalette.map((entry) => ({
+      label: intl.formatMessage({ id: `colour.${entry.name}` }),
+      hex: entry.colour,
+    })),
+    ...extraColours.flatMap(({ name, label }) => {
+      const hex = colourByName(name)
+      return hex === undefined ? [] : [{ label: intl.formatMessage({ id: label }), hex }]
+    }),
+  ]
 
   return (
     <div className="flex flex-col gap-3" data-testid={testId}>

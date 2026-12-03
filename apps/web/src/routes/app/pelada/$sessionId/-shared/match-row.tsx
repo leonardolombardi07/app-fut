@@ -9,7 +9,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { Play } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
-import { KitBadge } from '@/components/ui/kit-badge'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { TeamLink, type TeamPages } from './team-link'
 
@@ -129,12 +129,7 @@ function SideLine({
 }) {
   const team = (
     <>
-      <KitBadge
-        kit={side.kit}
-        colours={side.colours}
-        name={side.name}
-        size={featured ? 'base' : 'sm'}
-      />
+      <TeamBadge colours={side.colours} name={side.name} size={featured ? 'base' : 'sm'} />
       <span className={cn('min-w-0 truncate font-semibold', featured && 'text-lg')}>
         {side.name}
       </span>

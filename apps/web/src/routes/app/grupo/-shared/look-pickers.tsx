@@ -1,5 +1,4 @@
-import { kitColour } from '@repo/design-tokens'
-import { GroupColour, GroupIcon, Kit } from '@repo/domain'
+import { GroupColour, GroupIcon, teamPalette } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Ban, Palette } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -17,7 +16,7 @@ import { useSettled } from '../../-shared/use-settled'
  * pickers only report a choice: the screen decides whether it is saved now.
  */
 
-/* Colours people often pick for a group, past the bibs. */
+/* Colours people often pick for a group, past the team palette. */
 const extraColours: readonly { name: string; label: MessageKey }[] = [
   { name: 'vinho', label: 'colour.wine' },
   { name: 'azul marinho', label: 'colour.navy' },
@@ -27,12 +26,12 @@ const extraColours: readonly { name: string; label: MessageKey }[] = [
   { name: 'cinza', label: 'colour.grey' },
 ]
 
-/* The bibs as header colours. A token that is not plain hex is left out rather than thrown. */
-const kitSwatches = Kit.options.flatMap((kit) => {
-  const hex = GroupColour.safeParse(kitColour(kit))
-  return hex.success ? [{ kit, hex: hex.data }] : []
+/* The team palette as header colours. A token that is not plain hex is left out rather than thrown. */
+const swatches = teamPalette.flatMap((entry) => {
+  const hex = GroupColour.safeParse(entry.colour)
+  return hex.success ? [{ name: entry.name, hex: hex.data }] : []
 })
-const fallbackColour = kitSwatches[0]?.hex
+const fallbackColour = swatches[0]?.hex
 
 const swatch = 'size-11 shrink-0 rounded-full border border-border'
 const picked = 'ring-2 ring-text ring-offset-2 ring-offset-surface'
@@ -127,13 +126,13 @@ export function HeaderColourPicker({
             <FormattedMessage id="settings.identity.colour.none" />
           </span>
         </button>
-        {kitSwatches.map(({ kit, hex }) => (
+        {swatches.map(({ name, hex }) => (
           <Swatch
-            key={kit}
+            key={name}
             hex={hex}
-            label={intl.formatMessage({ id: `kit.${kit}` })}
+            label={intl.formatMessage({ id: `colour.${name}` })}
             current={value}
-            testId={`group-colour-${kit}`}
+            testId={`group-colour-${name}`}
             onPick={onChange}
           />
         ))}
@@ -214,7 +213,7 @@ function CustomColour({
   onPick: (colour: GroupColour) => void
 }) {
   const intl = useIntl()
-  const stored: string = current ?? fallbackColour ?? kitColour('green')
+  const stored: string = current ?? fallbackColour ?? teamPalette[2].colour
   const [live, setLive] = useState<string>(stored)
   /* What this picker last reported: an undo or someone else's change is anything else. */
   const sent = useRef<string>(stored)
@@ -231,7 +230,7 @@ function CustomColour({
     const hex = colourByName(name)
     return hex === undefined ? [] : [{ label: intl.formatMessage({ id: label }), hex }]
   })
-  const own = current !== null && !kitSwatches.some(({ hex }) => hex === current)
+  const own = current !== null && !swatches.some(({ hex }) => hex === current)
   const label = intl.formatMessage({ id: 'settings.identity.colour.custom' })
 
   return (
