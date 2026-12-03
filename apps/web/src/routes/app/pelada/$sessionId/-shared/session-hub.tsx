@@ -15,6 +15,7 @@ import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
 import { SessionRulesSheet } from './session-rules'
+import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
 
 export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'stats' | 'media' | 'ledger'
@@ -93,20 +94,36 @@ export function SessionHub({
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
               {group ? <GroupMark group={group} onHeader className="max-sm:hidden" /> : null}
               <div className="min-w-0 flex-1">
-                <h1
-                  className="truncate font-display text-2xl leading-tight uppercase"
-                  data-testid="hub-title"
-                >
-                  {session.name ?? (
-                    <FormattedMessage
-                      id="hub.title"
-                      values={{
-                        date: format.date(session.startsAt),
-                        time: format.time(session.startsAt),
+                {/* Share and settings ride on the title, so they are found where the pelada is named. */}
+                <div className="flex min-w-0 items-center gap-0.5">
+                  <h1
+                    className="min-w-0 truncate font-display text-2xl leading-tight uppercase"
+                    data-testid="hub-title"
+                  >
+                    {session.name ?? (
+                      <FormattedMessage
+                        id="hub.title"
+                        values={{
+                          date: format.date(session.startsAt),
+                          time: format.time(session.startsAt),
+                        }}
+                      />
+                    )}
+                  </h1>
+                  <ShareSession session={session} />
+                  {can('session.manage') && session.status !== 'cancelled' ? (
+                    <IconButton
+                      label={intl.formatMessage({ id: 'rules.title' })}
+                      data-testid="session-rules"
+                      className="sm:size-9 [&>svg]:size-4.5"
+                      onClick={() => {
+                        setEditing(true)
                       }}
-                    />
-                  )}
-                </h1>
+                    >
+                      <Settings aria-hidden="true" />
+                    </IconButton>
+                  ) : null}
+                </div>
                 <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
                   {/* A named day still says when it is. */}
                   {session.name === undefined ? null : (
@@ -143,17 +160,6 @@ export function SessionHub({
                 </p>
               </div>
               <HistoryControls />
-              {can('session.manage') && session.status !== 'cancelled' ? (
-                <IconButton
-                  label={intl.formatMessage({ id: 'rules.title' })}
-                  data-testid="session-rules"
-                  onClick={() => {
-                    setEditing(true)
-                  }}
-                >
-                  <Settings aria-hidden="true" />
-                </IconButton>
-              ) : null}
               {actions}
             </div>
             <nav
