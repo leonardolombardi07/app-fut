@@ -40,7 +40,12 @@ export function OverviewTab({ group, can }: { group: Group; can: Can }) {
         title={intl.formatMessage({ id: 'settings.entry.title' })}
         action={
           can('policy.edit') ? (
-            <Link to="." search={{ aba: 'ajustes' }} className={linkClass} data-testid="entry-edit">
+            <Link
+              to="."
+              search={{ aba: 'ajustes' }}
+              className={linkClass}
+              data-testid="entry-edit"
+            >
               <FormattedMessage id="group.overview.editEntry" />
             </Link>
           ) : null
