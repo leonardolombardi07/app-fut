@@ -37,7 +37,7 @@ function Players({ session }: { session: Session }) {
     const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
     return squad.pool.map(({ player }) => ({ player, membership: byPlayer.get(player.id) }))
   }, [memberships, squad.pool])
-  const title = intl.formatMessage({ id: 'players.title' }, { count: rows.length })
+  const title = intl.formatMessage({ id: 'players.title' })
 
   return (
     <SessionHub session={session} tab="players">

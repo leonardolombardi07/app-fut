@@ -82,15 +82,30 @@ export function ConfirmDelete({
 }
 
 /**
- * The "more" button of a screen's header, for what is done rarely, such as
- * deleting the thing the screen is about.
+ * The "more" button of a screen's header, or of a card or row, for what is
+ * done rarely, such as deleting the thing it is about.
  */
-export function MoreMenu({ children, testId }: { children: ReactNode; testId: string }) {
+export function MoreMenu({
+  children,
+  testId,
+  label,
+  className,
+}: {
+  children: ReactNode
+  testId: string
+  /** Names the thing, where several sit side by side (a list of cards). */
+  label?: string
+  className?: string
+}) {
   const intl = useIntl()
   return (
     <Menu
       trigger={
-        <IconButton label={intl.formatMessage({ id: 'delete.more' })} data-testid={testId}>
+        <IconButton
+          label={label ?? intl.formatMessage({ id: 'delete.more' })}
+          data-testid={testId}
+          {...(className === undefined ? {} : { className })}
+        >
           <Ellipsis aria-hidden="true" />
         </IconButton>
       }

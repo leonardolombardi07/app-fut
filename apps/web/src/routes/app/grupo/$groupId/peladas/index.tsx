@@ -40,6 +40,7 @@ import {
   type Phase,
 } from './-index/filters'
 import { SessionCard } from './-index/session-card'
+import { SessionMenu } from '../../../-shared/session-menu'
 import { Toolbar } from './-index/toolbar'
 import { useSessionFacts, type SessionFacts } from './-index/use-session-facts'
 import { pageHead } from '@/lib/head'
@@ -208,6 +209,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
               players={players}
               venueNames={venueNames}
               insights={insights}
+              manages={can('session.manage')}
             />
           )}
         </>
@@ -259,14 +261,18 @@ function Results({
   players,
   venueNames,
   insights,
+  manages,
 }: {
   rows: readonly Row[]
   sectioned: boolean
   players: ReadonlyMap<PlayerId, Player>
+  /** Whoever manages the group's peladas: each card gets a menu to delete it. */
+  manages: boolean
   venueNames: ReadonlyMap<VenueId, string>
   insights: GroupInsights
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const [shown, setShown] = useState(pageSize)
   const visible = rows.slice(0, shown)
 
@@ -284,6 +290,19 @@ function Results({
               mvp={
                 mvp ? { player: mvp, score: shownScore(insights.ratings.get(mvp.id)) } : undefined
               }
+              {...(manages
+                ? {
+                    menu: (
+                      <SessionMenu
+                        session={session}
+                        label={intl.formatMessage(
+                          { id: 'sessions.card.more' },
+                          { day: session.name ?? format.date(session.startsAt) },
+                        )}
+                      />
+                    ),
+                  }
+                : {})}
             />
           )
         })}

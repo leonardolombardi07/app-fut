@@ -27,6 +27,7 @@ import { ChampionshipScreen } from '../-shared/championship-screen'
 import { GameSheet } from '../-shared/game-sheet'
 import { groupLetter } from '../-shared/group-letter'
 import { AddGameSheet } from './-index/add-game-sheet'
+import { GameMenu } from './-index/game-menu'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
@@ -233,7 +234,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
             </div>
             <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-3">
               {section.games.map((match) => (
-                <li key={match.id} className="min-w-0">
+                <li key={match.id} className="flex min-w-0 items-start gap-1">
                   {match.context.kind === 'competition' && match.context.group !== undefined ? (
                     <p className="sr-only">
                       <FormattedMessage
@@ -264,6 +265,14 @@ function Games({ championship, manages }: { championship: Championship; manages:
                         }
                       : {})}
                   />
+                  {manages ? (
+                    <GameMenu
+                      championship={championship}
+                      match={match}
+                      home={teams.get(match.homeTeamId)?.name ?? ''}
+                      away={teams.get(match.awayTeamId)?.name ?? ''}
+                    />
+                  ) : null}
                 </li>
               ))}
             </ul>

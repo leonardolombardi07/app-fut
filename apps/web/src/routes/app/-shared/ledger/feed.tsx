@@ -1,6 +1,6 @@
 import { type LedgerEntryId, type Party, type PlayerId } from '@repo/domain'
 import { MessageSquare, Paperclip } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
@@ -117,6 +117,7 @@ function Row({
   paid,
   context,
   onOpen,
+  menu,
 }: {
   item: FeedItem
   title: string
@@ -126,6 +127,8 @@ function Row({
   /** The pelada or championship it belongs to, when the view spans several. */
   context: string | undefined
   onOpen: () => void
+  /** The row's "more" menu, beside it rather than inside the button. */
+  menu: ReactNode
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -137,11 +140,11 @@ function Row({
   const day = `${item.day}T12:00:00Z`
 
   return (
-    <li>
+    <li className="flex items-center gap-1">
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-16 w-full items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-surface-muted"
+        className="flex min-h-16 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-surface-muted"
         data-testid={`ledger-item-${item.key}`}
       >
         <span className="flex w-9 shrink-0 flex-col items-center text-text-muted">
@@ -193,6 +196,7 @@ function Row({
           <Effect item={item} viewer={viewer} />
         </span>
       </button>
+      {menu}
     </li>
   )
 }
@@ -207,6 +211,7 @@ export function Feed({
   paid,
   onOpen,
   grouped = true,
+  menu,
 }: {
   items: readonly FeedItem[]
   viewer: PlayerId
@@ -218,6 +223,8 @@ export function Feed({
   onOpen: (item: FeedItem) => void
   /** By month, with headers. The summary shows a few lines without them. */
   grouped?: boolean
+  /** A row's "more" menu, such as reversing it, where the caixa offers one. */
+  menu?: (item: FeedItem, title: string) => ReactNode
 }) {
   const monthName = useMonthName()
   /* A page at a time: a long-running group's history is not drawn at once. */
@@ -225,11 +232,13 @@ export function Feed({
   const shown = items.slice(0, limit)
 
   function row(item: FeedItem) {
+    const title = describe(item)
     return (
       <Row
         key={item.key}
         item={item}
-        title={describe(item)}
+        title={title}
+        menu={menu?.(item, title)}
         viewer={viewer}
         nameOf={nameOf}
         paid={paid}

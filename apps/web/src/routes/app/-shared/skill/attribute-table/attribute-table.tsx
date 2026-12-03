@@ -22,11 +22,12 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
-import { saveAttributes, setPlaystyles } from '@/lib/data'
+import { removeMember, saveAttributes, setPlaystyles, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
 import { Pager, usePages } from '../../data-table/pages'
 import { TablePane } from '../../data-table/table-pane'
+import { ConfirmDelete } from '../../confirm-delete'
 import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
 import { AttributeFields } from '../attribute-editor'
@@ -99,6 +100,7 @@ export function AttributeTable({
   openId,
   onAttributeInfo,
   tableKey = 'players',
+  removable = false,
 }: {
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
@@ -124,8 +126,14 @@ export function AttributeTable({
    * device. Tables of the same people share the default.
    */
   tableKey?: string
+  /**
+   * The viewer may take members out of the group, from each row's menu. Only
+   * the group's own table offers it: a pelada's or championship's is about play.
+   */
+  removable?: boolean
 }) {
   const intl = useIntl()
+  const viewer = useViewer()
   const [ownSearch, setOwnSearch] = useState('')
   const query = search ?? ownSearch
   const [filters, setFilters] = useState<Filters>(noFilters)
@@ -136,7 +144,7 @@ export function AttributeTable({
   /* Which sheet is open, for whom: the scores, or what an organizer edits about the player. */
   const [editing, setEditing] = useState<{
     playerId: Player['id']
-    what: 'attributes' | 'playstyles' | 'player'
+    what: 'attributes' | 'playstyles' | 'player' | 'remove'
   }>()
   /*
    * While the organizer types scores, rows stay where they are: a row that
@@ -256,6 +264,12 @@ export function AttributeTable({
     editPlayer: (playerId) => {
       setEditing({ playerId, what: 'player' })
     },
+    removeMember: removable
+      ? (playerId) => {
+          if (playerId !== viewer.playerId) setEditing({ playerId, what: 'remove' })
+        }
+      : undefined,
+    viewerId: viewer.playerId,
     openPlayer: onOpenPlayer,
     openId,
     aboutAttribute: onAttributeInfo,
@@ -421,11 +435,16 @@ export function AttributeTable({
       </div>
       {/*
        * Focusable, so the columns off screen can be reached with the keyboard.
-       * It grows no taller than its rows, so the pages sit right under them.
+       * It takes the pane's room, so the pages sit right under it at the
+       * bottom of the screen; with nothing to show, the empty state does.
        */}
       <div
         ref={region}
-        className={cn('scroll-thin relative min-h-0 overflow-auto', !fullscreen && '-mx-4 md:mx-0')}
+        className={cn(
+          'scroll-thin relative min-h-0 overflow-auto',
+          shown.length > 0 && 'flex-1',
+          !fullscreen && '-mx-4 md:mx-0',
+        )}
         role="region"
         aria-label={caption}
         tabIndex={0}
@@ -554,6 +573,26 @@ export function AttributeTable({
         player={selected?.player}
         membership={selected?.membership}
       />
+      {removable ? (
+        <ConfirmDelete
+          open={editing?.what === 'remove' && selected?.membership !== undefined}
+          onOpenChange={(open) => {
+            if (!open) setEditing(undefined)
+          }}
+          title={intl.formatMessage(
+            { id: 'member.remove.title' },
+            { name: selected ? displayName(selected.player) : '' },
+          )}
+          description={intl.formatMessage({ id: 'member.remove.description' })}
+          confirm={intl.formatMessage({ id: 'member.remove.confirm' })}
+          testId="row-remove-dialog"
+          onConfirm={() =>
+            selected?.membership
+              ? removeMember({ membershipId: selected.membership.id })
+              : Promise.resolve(false)
+          }
+        />
+      ) : null}
       <Sheet
         labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={editing?.what === 'playstyles' && selected?.membership !== undefined}

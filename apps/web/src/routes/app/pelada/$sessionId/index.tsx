@@ -35,7 +35,7 @@ import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
-import { SessionMenu } from './-index/delete-session'
+import { SessionMenu } from '../../-shared/session-menu'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
 import {
   PresenceButton,
@@ -249,7 +249,7 @@ function SessionDetail({ session }: { session: Session }) {
     <SessionHub
       session={session}
       tab="overview"
-      {...(can('session.manage') ? { actions: <SessionMenu session={session} /> } : {})}
+      {...(can('session.manage') ? { actions: <SessionMenu session={session} leave /> } : {})}
     >
       {ahead ? null : strip}
 
@@ -269,7 +269,7 @@ function SessionDetail({ session }: { session: Session }) {
       ) : null}
 
       {member ? (
-        <Section title={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}>
+        <Section title={intl.formatMessage({ id: 'players.title' })}>
           <p className="text-sm text-text-muted">
             <FormattedMessage
               id={can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view'}
@@ -284,7 +284,7 @@ function SessionDetail({ session }: { session: Session }) {
               changes={insights.overallChanges}
               diffs={insights.attributeDiffs}
               editable={can('ratings.edit')}
-              caption={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}
+              caption={intl.formatMessage({ id: 'players.title' })}
             />
           )}
         </Section>

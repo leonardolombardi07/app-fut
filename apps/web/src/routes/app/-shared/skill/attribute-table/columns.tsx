@@ -48,7 +48,7 @@ import {
   type Row,
 } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
-import { Eye, Pencil, SlidersHorizontal, Sparkles, Trophy, UserPen } from 'lucide-react'
+import { Eye, Pencil, SlidersHorizontal, Sparkles, Trophy, UserMinus, UserPen } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
@@ -123,6 +123,10 @@ export type TableMeta = {
   editPlaystyles: (playerId: Player['id']) => void
   /** Opens what an organizer edits about the player: position, role, payment, details. */
   editPlayer: (playerId: Player['id']) => void
+  /** Asks to take the member out of the group; absent where the table does not offer it. */
+  removeMember: ((playerId: Player['id']) => void) | undefined
+  /** Who is looking: nobody removes themselves from a row. */
+  viewerId: Player['id']
   /** When the screen shows a player beside the table instead of going to the profile. */
   openPlayer: ((playerId: Player['id']) => void) | undefined
   /** The player shown beside the table, if any. */
@@ -396,6 +400,18 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
               {intl.formatMessage({ id: 'attribute.table.editPlayer' })}
             </MenuItem>
           </MenuGroup>
+          {meta?.removeMember && meta.viewerId !== player.id ? (
+            <MenuItem
+              tone="danger"
+              icon={<UserMinus className="size-4" />}
+              testId={`player-remove-${player.id}`}
+              onSelect={() => {
+                meta.removeMember?.(player.id)
+              }}
+            >
+              {intl.formatMessage({ id: 'member.remove' })}
+            </MenuItem>
+          ) : null}
         </Menu>
       ) : (
         <IconButton

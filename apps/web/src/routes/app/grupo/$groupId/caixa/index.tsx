@@ -63,6 +63,7 @@ import {
   type SessionChoice,
 } from '../../../-shared/ledger/expense-sheet'
 import { Feed } from '../../../-shared/ledger/feed'
+import { EntryMenu } from '../../../-shared/ledger/entry-menu'
 import { FilterBar } from './-index/filter-bar'
 import {
   LedgerSearch,
@@ -770,6 +771,9 @@ function LedgerScreen() {
           onOpen={(item) => {
             setOpenKey(item.key)
           }}
+          menu={(item, title) => (
+            <EntryMenu item={item} title={title} access={access} viewer={viewer} />
+          )}
         />
       )}
     </div>

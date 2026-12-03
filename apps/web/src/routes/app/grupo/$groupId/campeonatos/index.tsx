@@ -27,6 +27,7 @@ import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-champions
 import { NotFound } from '../../../-shared/not-found'
 import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { CompetitionCard } from './-index/competition-card'
+import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { CompetitionsSearch, filtersOf, isFiltered, searchOf, type Filters } from './-index/filters'
 import { Toolbar } from './-index/toolbar'
 import {
@@ -241,6 +242,8 @@ function Competitions({ groupId }: { groupId: GroupId }) {
               sectioned={filters.sort === 'date'}
               venueNames={venueNames}
               seriesNames={seriesNames}
+              groupId={groupId}
+              manages={can('competition.manage')}
             />
           )}
         </>
@@ -309,9 +312,14 @@ function Results({
   sectioned,
   venueNames,
   seriesNames,
+  groupId,
+  manages,
 }: {
   rows: readonly Row[]
   sectioned: boolean
+  groupId: GroupId
+  /** The group's organizers: each card gets a menu to delete it. */
+  manages: boolean
   venueNames: ReadonlyMap<VenueId, string>
   seriesNames: ReadonlyMap<SeriesId, string>
 }) {
@@ -335,6 +343,20 @@ function Results({
                 ? undefined
                 : seriesNames.get(competition.series.seriesId)
             }
+            {...(manages
+              ? {
+                  menu: (
+                    <CompetitionMenu
+                      competition={competition}
+                      groupId={groupId}
+                      label={intl.formatMessage(
+                        { id: 'competitions.card.more' },
+                        { name: competition.name },
+                      )}
+                    />
+                  ),
+                }
+              : {})}
           />
         ))}
       </ul>

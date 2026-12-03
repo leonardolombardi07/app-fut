@@ -122,7 +122,7 @@ export const squad = {
   'ties.evidence.sessions': '{count, plural, one {# pelada em comum} other {# peladas em comum}}',
   'ties.evidence.none': 'Sem histórico juntos',
 
-  'players.title': 'Confirmados ({count})',
+  'players.title': 'Confirmados',
   'players.hint.edit':
     'Toque em um nome para editar. A nota mistura atributos, colegas e resultados.',
   'players.hint.view':
