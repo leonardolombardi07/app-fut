@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
 import { Flag } from '../country'
+import { PlayerAvatar } from '../player-avatar'
 import { sectionOf } from '../roster-section'
 import { AttributeHelp } from '../skill/attribute-info'
 import { seriesStyle } from './radar'
@@ -114,16 +115,29 @@ function Row({
   )
 }
 
+/** A column's owner: their face and name. */
+function Face({ player, name }: { player: Player; name: string }) {
+  return (
+    <span className="flex min-w-0 items-center justify-center gap-2 text-sm">
+      <PlayerAvatar player={player} size="sm" zoomable={false} />
+      <span className="min-w-0 truncate font-semibold">{name}</span>
+    </span>
+  )
+}
+
 function Table({
   caption,
   captionHidden = false,
   names,
+  faces,
   children,
 }: {
   caption: ReactNode
   /** Where a heading above already says it. */
   captionHidden?: boolean
   names: Pair<string>
+  /** Shown over the columns, where no key above is in sight to say whose side is whose. */
+  faces?: Pair<Player>
   children: ReactNode
 }) {
   return (
@@ -136,11 +150,15 @@ function Table({
       >
         {caption}
       </caption>
-      <thead className="sr-only">
+      <thead className={faces === undefined ? 'sr-only' : undefined}>
         <tr>
-          <th scope="col">{names[0]}</th>
+          <th scope="col" className="w-1/3 pb-2 font-normal">
+            {faces === undefined ? names[0] : <Face player={faces[0]} name={names[0]} />}
+          </th>
           <td />
-          <th scope="col">{names[1]}</th>
+          <th scope="col" className="w-1/3 pb-2 font-normal">
+            {faces === undefined ? names[1] : <Face player={faces[1]} name={names[1]} />}
+          </th>
         </tr>
       </thead>
       {children}
@@ -387,7 +405,11 @@ export function AboutTable({ pair }: { pair: Pair<Contender> }) {
     return values[0] === null && values[1] === null ? [] : [{ ...fact, values }]
   })
   return (
-    <Table caption={<FormattedMessage id="compare.about" />} names={[a.name, b.name]}>
+    <Table
+      caption={<FormattedMessage id="compare.about" />}
+      names={[a.name, b.name]}
+      faces={[a.player, b.player]}
+    >
       <tbody>
         {rows.map((row) => (
           <tr
