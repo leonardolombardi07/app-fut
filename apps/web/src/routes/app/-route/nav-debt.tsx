@@ -1,8 +1,37 @@
-import { type GroupId, type PlayerId } from '@repo/domain'
-import { FormattedMessage } from 'react-intl'
+import { balances, type Centavos, type GroupId, type PlayerId } from '@repo/domain'
+import { useMemo } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
+import { useLedger } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { useOwed, useShortMoney } from '../-shared/ledger/debt'
+
+/*
+ * Self-contained on purpose: the shell is in every page's first script, so
+ * this shares no module with the screens (the profile's debt badge reads the
+ * same projection on its own).
+ */
+
+/** What the viewer owes the group: zero when settled or owed money back. */
+function useOwed(groupId: GroupId, playerId: PlayerId): Centavos | 0 {
+  const ledger = useLedger(groupId)
+  return useMemo(() => {
+    const amount = balances(ledger).get(playerId) ?? 0
+    return amount > 0 ? amount : 0
+  }, [ledger, playerId])
+}
+
+/** Whole reais, rounded up, for a badge too small for cents: never less than is owed. */
+function useShortMoney() {
+  const intl = useIntl()
+  return function shortMoney(amount: Centavos): string {
+    return intl.formatNumber(Math.ceil(amount / 100), {
+      style: 'currency',
+      currency: 'BRL',
+      maximumFractionDigits: 0,
+      minimumFractionDigits: 0,
+    })
+  }
+}
 
 /**
  * The Caixa item's nudge while the viewer owes: assertive (filled, with the
@@ -10,7 +39,7 @@ import { useOwed, useShortMoney } from '../-shared/ledger/debt'
  * amount in whole reais on the icon's corner; on a closed rail, which has no
  * room for it, a dot there, the amount being in the tooltip and the name; on
  * an open rail, the exact amount at the end of the row. Screen readers hear
- * "Você deve" before the amount, inside the link's own name.
+ * "Voce deve" before the amount, inside the link's own name.
  */
 export function NavDebt({
   groupId,
