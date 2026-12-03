@@ -166,8 +166,16 @@ function Table({
   )
 }
 
-function GroupRows({ group, pair }: { group: AttributeGroup; pair: Pair<Contender> }) {
-  const [open, setOpen] = useState(false)
+function GroupRows({
+  group,
+  pair,
+  initiallyOpen,
+}: {
+  group: AttributeGroup
+  pair: Pair<Contender>
+  initiallyOpen: boolean
+}) {
+  const [open, setOpen] = useState(initiallyOpen)
   const [a, b] = pair
   return (
     <>
@@ -223,10 +231,13 @@ export function SkillsTable({
   pair,
   groups,
   captionHidden = false,
+  open = false,
 }: {
   pair: Pair<Contender>
   groups: readonly AttributeGroup[]
   captionHidden?: boolean
+  /** Every group starts open, as under a radar of every attribute. */
+  open?: boolean
 }) {
   const [a, b] = pair
   return (
@@ -238,7 +249,7 @@ export function SkillsTable({
       <tbody>
         <Row bars label={<FormattedMessage id="attribute.overall" />} values={[a.score, b.score]} />
         {groups.map((group) => (
-          <GroupRows key={group} group={group} pair={pair} />
+          <GroupRows key={group} group={group} pair={pair} initiallyOpen={open} />
         ))}
       </tbody>
     </Table>
