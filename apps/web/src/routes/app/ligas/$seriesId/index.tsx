@@ -221,6 +221,7 @@ function NextSeason({
                   { id: 'series.next.name' },
                   { division: division.division },
                 )}
+                required
                 value={names[index] ?? ''}
                 maxLength={60}
                 onChange={(event) => {

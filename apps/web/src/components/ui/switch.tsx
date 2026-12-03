@@ -40,7 +40,7 @@ export function Switch({
     </BaseSwitch.Root>
   )
   const text = (
-    <span className="flex min-w-0 flex-col">
+    <span className="flex min-w-0 flex-col justify-center">
       <span id={labelId} className="font-semibold">
         {label}
       </span>
@@ -56,15 +56,20 @@ export function Switch({
       /*
        * The "?" is a button and must not sit inside the label, or the label
        * would name it and a tap on the row would open the help. The label
-       * takes the row's display, so its text and switch still lay out in it
-       * and a tap on either toggles.
+       * takes the row's display, so its text and switch still lay out in it:
+       * the text and the space from the "?" to the switch fill the row's
+       * height, and a tap on either toggles.
        */
-      <div className="flex min-h-11 items-center gap-1 py-2">
+      <div className="flex min-h-11 items-stretch gap-1">
         <label className="contents">
           {text}
-          <span className="order-last ml-auto pl-3">{control}</span>
+          <span className="order-last flex min-h-11 flex-1 items-center justify-end py-2 pl-3">
+            {control}
+          </span>
         </label>
-        <FieldHelp label={label} help={help} />
+        <span className="flex items-center">
+          <FieldHelp label={label} help={help} />
+        </span>
       </div>
     )
   }

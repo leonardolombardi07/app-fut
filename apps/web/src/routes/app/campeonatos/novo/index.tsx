@@ -20,7 +20,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { FieldHelp, TextField } from '@/components/ui/field'
+import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -290,12 +290,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
 
           <Section
             title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
-            action={
-              <FieldHelp
-                label={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
-                help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
-              />
-            }
+            help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
           >
             <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
               {teams.map((team, index) => (

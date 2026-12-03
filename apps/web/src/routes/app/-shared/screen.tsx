@@ -4,6 +4,7 @@ import { ChevronsUpDown } from 'lucide-react'
 import { useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, type ButtonVariant } from '@/components/ui/button'
+import { FieldHelp } from '@/components/ui/field'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -202,10 +203,13 @@ function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
 /** A titled group of content inside a screen. */
 export function Section({
   title,
+  help,
   action,
   children,
 }: {
   title: string
+  /** An explanation of the whole section behind a "?" beside its title. */
+  help?: string
   /** A link or button aligned with the title, e.g. "Ver tudo". */
   action?: ReactNode
   children: ReactNode
@@ -213,7 +217,16 @@ export function Section({
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">{title}</h2>
+        {help === undefined ? (
+          <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">{title}</h2>
+        ) : (
+          <div className="flex items-center gap-1">
+            <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+              {title}
+            </h2>
+            <FieldHelp label={title} help={help} />
+          </div>
+        )}
         {action}
       </div>
       {children}

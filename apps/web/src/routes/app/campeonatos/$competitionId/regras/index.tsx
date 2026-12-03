@@ -20,7 +20,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { FieldHelp, TextArea, TextField } from '@/components/ui/field'
+import { TextArea, TextField } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -131,6 +131,7 @@ function Rules({ championship }: { championship: Championship }) {
             />
             <Combobox
               label={intl.formatMessage({ id: 'rules.timeZone' })}
+              required
               help={intl.formatMessage({ id: 'rules.timeZone.hint' })}
               value={settings.timeZone}
               options={timeZones.map((zone) => ({
@@ -565,12 +566,7 @@ function Availability({ championship, settings, save }: SectionProps) {
   return (
     <Section
       title={intl.formatMessage({ id: 'rules.availability' })}
-      action={
-        <FieldHelp
-          label={intl.formatMessage({ id: 'rules.availability' })}
-          help={intl.formatMessage({ id: 'rules.availability.hint' })}
-        />
-      }
+      help={intl.formatMessage({ id: 'rules.availability.hint' })}
     >
       <Card>
         <h3 className="font-semibold">

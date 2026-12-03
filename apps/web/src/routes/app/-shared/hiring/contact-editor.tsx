@@ -9,7 +9,7 @@ import {
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { FieldHelp, TextField } from '@/components/ui/field'
+import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { setContact, type ContactChange } from '@/lib/data'
 import { Section } from '../screen'
@@ -48,14 +48,9 @@ export function ContactEditor({ player }: { player: Player }) {
   return (
     <Section
       title={intl.formatMessage({ id: 'contact.edit.title' })}
-      action={
-        player.ageBand === 'teen' ? null : (
-          <FieldHelp
-            label={intl.formatMessage({ id: 'contact.edit.title' })}
-            help={intl.formatMessage({ id: 'contact.edit.hint' })}
-          />
-        )
-      }
+      {...(player.ageBand === 'teen'
+        ? {}
+        : { help: intl.formatMessage({ id: 'contact.edit.hint' }) })}
     >
       <Card className="flex flex-col gap-5" data-testid="contact-editor">
         {player.ageBand === 'teen' ? (

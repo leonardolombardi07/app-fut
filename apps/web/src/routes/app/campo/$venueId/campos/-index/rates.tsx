@@ -221,7 +221,6 @@ function RateSheet({
       }
     >
       <form
-        noValidate
         id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
