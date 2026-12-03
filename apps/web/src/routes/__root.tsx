@@ -20,7 +20,6 @@ export const Route = createRootRoute({
       links: [{ rel: 'stylesheet', href: appCss }, ...site.links],
     }
   },
-  headers: () => ({ 'Document-Policy': 'js-profiling' }),
   component: RootComponent,
 })
 

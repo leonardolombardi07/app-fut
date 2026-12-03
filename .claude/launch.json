@@ -36,14 +36,6 @@
         "--strictPort"
       ],
       "port": 3200
-    },
-    {
-      "name": "web-prod",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "apps/web/.output/server/index.mjs"
-      ],
-      "port": 3300
     }
   ]
 }
