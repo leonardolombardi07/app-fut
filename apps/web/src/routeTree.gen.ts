@@ -42,6 +42,7 @@ import { Route as AppCampeonatosCompetitionIdDisciplinaIndexRouteImport } from '
 import { Route as AppCampeonatosCompetitionIdEstatisticasIndexRouteImport } from './routes/app/campeonatos/$competitionId/estatisticas/index'
 import { Route as AppCampeonatosCompetitionIdFormatoIndexRouteImport } from './routes/app/campeonatos/$competitionId/formato/index'
 import { Route as AppCampeonatosCompetitionIdHistoricoIndexRouteImport } from './routes/app/campeonatos/$competitionId/historico/index'
+import { Route as AppCampeonatosCompetitionIdJogadoresIndexRouteImport } from './routes/app/campeonatos/$competitionId/jogadores/index'
 import { Route as AppCampeonatosCompetitionIdJogosIndexRouteImport } from './routes/app/campeonatos/$competitionId/jogos/index'
 import { Route as AppCampeonatosCompetitionIdMidiaIndexRouteImport } from './routes/app/campeonatos/$competitionId/midia/index'
 import { Route as AppCampeonatosCompetitionIdRegrasIndexRouteImport } from './routes/app/campeonatos/$competitionId/regras/index'
@@ -246,6 +247,12 @@ const AppCampeonatosCompetitionIdHistoricoIndexRoute =
   AppCampeonatosCompetitionIdHistoricoIndexRouteImport.update({
     id: '/historico/',
     path: '/historico/',
+    getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
+  } as any)
+const AppCampeonatosCompetitionIdJogadoresIndexRoute =
+  AppCampeonatosCompetitionIdJogadoresIndexRouteImport.update({
+    id: '/jogadores/',
+    path: '/jogadores/',
     getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
   } as any)
 const AppCampeonatosCompetitionIdJogosIndexRoute =
@@ -457,6 +464,7 @@ export interface FileRoutesByFullPath {
   '/app/campeonatos/$competitionId/estatisticas/': typeof AppCampeonatosCompetitionIdEstatisticasIndexRoute
   '/app/campeonatos/$competitionId/formato/': typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   '/app/campeonatos/$competitionId/historico/': typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
+  '/app/campeonatos/$competitionId/jogadores/': typeof AppCampeonatosCompetitionIdJogadoresIndexRoute
   '/app/campeonatos/$competitionId/jogos/': typeof AppCampeonatosCompetitionIdJogosIndexRoute
   '/app/campeonatos/$competitionId/midia/': typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   '/app/campeonatos/$competitionId/regras/': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
@@ -516,6 +524,7 @@ export interface FileRoutesByTo {
   '/app/campeonatos/$competitionId/estatisticas': typeof AppCampeonatosCompetitionIdEstatisticasIndexRoute
   '/app/campeonatos/$competitionId/formato': typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   '/app/campeonatos/$competitionId/historico': typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
+  '/app/campeonatos/$competitionId/jogadores': typeof AppCampeonatosCompetitionIdJogadoresIndexRoute
   '/app/campeonatos/$competitionId/jogos': typeof AppCampeonatosCompetitionIdJogosIndexRoute
   '/app/campeonatos/$competitionId/midia': typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   '/app/campeonatos/$competitionId/regras': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
@@ -581,6 +590,7 @@ export interface FileRoutesById {
   '/app/campeonatos/$competitionId/estatisticas/': typeof AppCampeonatosCompetitionIdEstatisticasIndexRoute
   '/app/campeonatos/$competitionId/formato/': typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   '/app/campeonatos/$competitionId/historico/': typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
+  '/app/campeonatos/$competitionId/jogadores/': typeof AppCampeonatosCompetitionIdJogadoresIndexRoute
   '/app/campeonatos/$competitionId/jogos/': typeof AppCampeonatosCompetitionIdJogosIndexRoute
   '/app/campeonatos/$competitionId/midia/': typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   '/app/campeonatos/$competitionId/regras/': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
@@ -647,6 +657,7 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/estatisticas/'
     | '/app/campeonatos/$competitionId/formato/'
     | '/app/campeonatos/$competitionId/historico/'
+    | '/app/campeonatos/$competitionId/jogadores/'
     | '/app/campeonatos/$competitionId/jogos/'
     | '/app/campeonatos/$competitionId/midia/'
     | '/app/campeonatos/$competitionId/regras/'
@@ -706,6 +717,7 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/estatisticas'
     | '/app/campeonatos/$competitionId/formato'
     | '/app/campeonatos/$competitionId/historico'
+    | '/app/campeonatos/$competitionId/jogadores'
     | '/app/campeonatos/$competitionId/jogos'
     | '/app/campeonatos/$competitionId/midia'
     | '/app/campeonatos/$competitionId/regras'
@@ -770,6 +782,7 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/estatisticas/'
     | '/app/campeonatos/$competitionId/formato/'
     | '/app/campeonatos/$competitionId/historico/'
+    | '/app/campeonatos/$competitionId/jogadores/'
     | '/app/campeonatos/$competitionId/jogos/'
     | '/app/campeonatos/$competitionId/midia/'
     | '/app/campeonatos/$competitionId/regras/'
@@ -1044,6 +1057,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCampeonatosCompetitionIdHistoricoIndexRouteImport
       parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
     }
+    '/app/campeonatos/$competitionId/jogadores/': {
+      id: '/app/campeonatos/$competitionId/jogadores/'
+      path: '/jogadores'
+      fullPath: '/app/campeonatos/$competitionId/jogadores/'
+      preLoaderRoute: typeof AppCampeonatosCompetitionIdJogadoresIndexRouteImport
+      parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
+    }
     '/app/campeonatos/$competitionId/jogos/': {
       id: '/app/campeonatos/$competitionId/jogos/'
       path: '/jogos'
@@ -1260,6 +1280,7 @@ interface AppCampeonatosCompetitionIdRouteRouteChildren {
   AppCampeonatosCompetitionIdEstatisticasIndexRoute: typeof AppCampeonatosCompetitionIdEstatisticasIndexRoute
   AppCampeonatosCompetitionIdFormatoIndexRoute: typeof AppCampeonatosCompetitionIdFormatoIndexRoute
   AppCampeonatosCompetitionIdHistoricoIndexRoute: typeof AppCampeonatosCompetitionIdHistoricoIndexRoute
+  AppCampeonatosCompetitionIdJogadoresIndexRoute: typeof AppCampeonatosCompetitionIdJogadoresIndexRoute
   AppCampeonatosCompetitionIdJogosIndexRoute: typeof AppCampeonatosCompetitionIdJogosIndexRoute
   AppCampeonatosCompetitionIdMidiaIndexRoute: typeof AppCampeonatosCompetitionIdMidiaIndexRoute
   AppCampeonatosCompetitionIdRegrasIndexRoute: typeof AppCampeonatosCompetitionIdRegrasIndexRoute
@@ -1287,6 +1308,8 @@ const AppCampeonatosCompetitionIdRouteRouteChildren: AppCampeonatosCompetitionId
       AppCampeonatosCompetitionIdFormatoIndexRoute,
     AppCampeonatosCompetitionIdHistoricoIndexRoute:
       AppCampeonatosCompetitionIdHistoricoIndexRoute,
+    AppCampeonatosCompetitionIdJogadoresIndexRoute:
+      AppCampeonatosCompetitionIdJogadoresIndexRoute,
     AppCampeonatosCompetitionIdJogosIndexRoute:
       AppCampeonatosCompetitionIdJogosIndexRoute,
     AppCampeonatosCompetitionIdMidiaIndexRoute:

@@ -30,6 +30,7 @@ export type ChampionshipArea =
   | 'games'
   | 'schedule'
   | 'teams'
+  | 'players'
   | 'scorers'
   | 'discipline'
   | 'stats'
@@ -54,6 +55,11 @@ const areas = [
     to: '/app/campeonatos/$competitionId/agenda',
   },
   { area: 'teams', label: 'championship.area.teams', to: '/app/campeonatos/$competitionId/times' },
+  {
+    area: 'players',
+    label: 'championship.area.players',
+    to: '/app/campeonatos/$competitionId/jogadores',
+  },
   {
     area: 'scorers',
     label: 'championship.area.scorers',
@@ -149,6 +155,8 @@ export function ChampionshipHub({
     (item) =>
       (item.area !== 'table' || hasTable) &&
       (item.area !== 'ledger' || inGroup) &&
+      /* Attributes are the group's, like its caixa. */
+      (item.area !== 'players' || inGroup) &&
       /* Files are kept by a group: a championship without one has no media. Its people see them. */
       (item.area !== 'media' || (competition.groupId !== undefined && seesMedia)) &&
       (item.area !== 'bracket' || hasBracket) &&

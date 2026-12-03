@@ -17,6 +17,9 @@ export const snapshots = {
     'O que mudar aqui entra na edição da tabela e é salvo junto com o resto.',
   'snapshot.sheet.done': 'Pronto',
   'snapshot.pending': 'Não salvo: era {from}',
+  'championship.area.players': 'Jogadores',
+  'competition.players.title': 'Jogadores dos times ({count})',
+  'competition.players.empty': 'Nenhum time tem jogadores ainda.',
   'snapshot.history.title': 'Histórico de atributos',
   'snapshot.history.open': 'Ver histórico',
   'snapshot.history.hint':
