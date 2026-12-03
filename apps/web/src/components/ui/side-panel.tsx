@@ -94,9 +94,23 @@ export function SidePanel(props: SidePanelProps) {
   return split || props.fill === 'parent' ? <Column {...props} /> : <AsSheet {...props} />
 }
 
-function AsSheet({ open, onClose, title, back, labels, children, footer, testId }: SidePanelProps) {
+function AsSheet({
+  open,
+  onClose,
+  title,
+  kicker,
+  actions,
+  back,
+  labels,
+  children,
+  footer,
+  testId,
+}: SidePanelProps) {
   return (
     <Sheet
+      openOver
+      {...(kicker === undefined ? {} : { kicker })}
+      {...(actions === undefined ? {} : { actions })}
       open={open}
       onOpenChange={(next) => {
         if (!next) onClose()

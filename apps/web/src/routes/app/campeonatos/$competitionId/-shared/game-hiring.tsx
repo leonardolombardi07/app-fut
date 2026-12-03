@@ -1,10 +1,10 @@
 import { type CallRole, type Competition, type GroupId, type Match } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Hand, Megaphone } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { now, useStanding, useViewer } from '@/lib/data'
+import { now, useOpenCalls, useStanding, useViewer } from '@/lib/data'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 
 /**
@@ -33,6 +33,20 @@ function Hiring({
   const viewer = useViewer()
   const { can } = useStanding(groupId, viewer.playerId)
   const [role, setRole] = useState<CallRole>()
+  const allCalls = useOpenCalls()
+  /* What was already asked for these two teams: shown, so nobody asks twice. */
+  const open = useMemo(
+    () =>
+      allCalls.flatMap((call) =>
+        call.kind === 'competitionTeam' &&
+        call.competitionId === competition.id &&
+        call.status === 'open' &&
+        (call.teamId === match.homeTeamId || call.teamId === match.awayTeamId)
+          ? [call]
+          : [],
+      ),
+    [allCalls, competition.id, match.homeTeamId, match.awayTeamId],
+  )
   if (!can('call.manage')) return null
   return (
     <section className="flex flex-col gap-3" data-testid="game-hiring">
@@ -42,6 +56,27 @@ function Hiring({
       <p className="text-sm text-text-muted">
         <FormattedMessage id="game.hire.hint" />
       </p>
+      {open.length === 0 ? null : (
+        <ul className="flex flex-col gap-1 text-sm" data-testid="game-hiring-open">
+          {open.map((call) => (
+            <li key={call.id} className="flex items-center gap-2 font-semibold">
+              {call.role === 'goalkeeper' ? (
+                <Hand aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+              ) : (
+                <Megaphone aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+              )}
+              <FormattedMessage
+                id="game.hire.open"
+                values={{
+                  role: call.role,
+                  team: competition.teams.find((team) => team.id === call.teamId)?.name ?? '',
+                  count: call.applications.filter((row) => row.status === 'pending').length,
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <Button
           variant="secondary"

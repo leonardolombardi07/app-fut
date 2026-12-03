@@ -177,7 +177,14 @@ function PollCard({
           if (!player) return null
           const voted = mine === playerId
           return (
-            <li key={playerId}>
+            /* The row votes; the name above it opens the player, the two never nested. */
+            <li
+              key={playerId}
+              className={cn(
+                'relative flex min-h-12 items-center justify-between gap-3 rounded-xl border px-3 font-semibold',
+                voted ? 'border-volt bg-volt text-on-volt' : 'border-stage-line bg-stage-raised',
+              )}
+            >
               <button
                 type="button"
                 disabled={poll.status !== 'open'}
@@ -186,22 +193,35 @@ function PollCard({
                 onClick={() => {
                   void castVote({ pollId: poll.id, choiceId: playerId })
                 }}
-                className={cn(
-                  'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border px-3 text-left font-semibold',
-                  voted ? 'border-volt bg-volt text-on-volt' : 'border-stage-line bg-stage-raised',
-                )}
+                className="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-volt"
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  {voted ? <Check aria-hidden="true" className="size-5 shrink-0" /> : null}
-                  <span className="truncate">{displayName(player)}</span>
-                </span>
-                <span className="shrink-0 font-teletext text-xl">
+                <span className="sr-only">
+                  {displayName(player)}
+                  {dot}
                   <FormattedMessage
                     id="recap.poll.votes"
                     values={{ count: tally.get(playerId) ?? 0 }}
                   />
                 </span>
               </button>
+              <span className="pointer-events-none relative flex min-w-0 items-center gap-2">
+                {voted ? <Check aria-hidden="true" className="size-5 shrink-0" /> : null}
+                <PlayerLink
+                  playerId={playerId}
+                  className="pointer-events-auto truncate underline-offset-4 hover:underline"
+                >
+                  {displayName(player)}
+                </PlayerLink>
+              </span>
+              <span
+                aria-hidden="true"
+                className="pointer-events-none relative shrink-0 font-teletext text-xl"
+              >
+                <FormattedMessage
+                  id="recap.poll.votes"
+                  values={{ count: tally.get(playerId) ?? 0 }}
+                />
+              </span>
             </li>
           )
         })}

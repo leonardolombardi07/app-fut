@@ -9,8 +9,17 @@ type SheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
+  /** Small caps above the title, e.g. what kind of thing this is. */
+  kicker?: string
   /** One line under the title, when the title alone is not enough. */
   description?: string
+  /** Controls at the right of the title, before the close button. */
+  actions?: ReactNode
+  /**
+   * Details shown in a sheet (a side panel on a phone): a link inside may open
+   * its target over it, as the side panel would, instead of following the link.
+   */
+  openOver?: boolean
   /** For what needs two columns on a wide screen. */
   size?: 'base' | 'wide'
   /**
@@ -60,7 +69,10 @@ export function Sheet({
   open,
   onOpenChange,
   title,
+  kicker,
   description,
+  actions,
+  openOver = false,
   size = 'base',
   phone = 'sheet',
   labels,
@@ -76,6 +88,7 @@ export function Sheet({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-action opacity-40 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup
           data-testid={testId}
+          {...(openOver ? { 'data-peek-over': '' } : {})}
           {...(initialFocus === undefined ? {} : { initialFocus })}
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-dvh w-full max-w-md flex-col rounded-t-3xl border border-border bg-surface text-text transition-transform',
@@ -98,6 +111,11 @@ export function Sheet({
           )}
           <div className="flex shrink-0 items-start gap-2 pt-2 pr-3 pl-5 md:pt-4 md:pl-6">
             <div className="min-w-0 flex-1 pt-2">
+              {kicker === undefined ? null : (
+                <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+                  {kicker}
+                </p>
+              )}
               <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
               {description === undefined ? null : (
                 <Dialog.Description className="mt-1 text-sm text-text-muted">
@@ -105,6 +123,7 @@ export function Sheet({
                 </Dialog.Description>
               )}
             </div>
+            {actions}
             <IconButton
               label={labels.close}
               data-testid="sheet-close"

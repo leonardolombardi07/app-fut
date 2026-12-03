@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { finishSession, now } from '@/lib/data'
+import { finishSession, now, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
@@ -58,6 +58,15 @@ export function QuickActions({
 }) {
   const { session, can, play } = day
   const [calling, setCalling] = useState(false)
+  const calls = useOpenCalls()
+  /* An outfield call already open for the day: the tile follows it instead of asking twice. */
+  const called = calls.find(
+    (call) =>
+      call.kind === 'session' &&
+      call.sessionId === session.id &&
+      call.role === 'outfield' &&
+      call.status === 'open',
+  )
   if (!hasQuickActions(day, money)) return null
   const sessionId = session.id
   const manages = can('session.manage')
@@ -152,18 +161,35 @@ export function QuickActions({
               <Hand aria-hidden="true" className={iconClass} />
               <FormattedMessage id="hire.card.hire" />
             </Link>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              className={tileClass}
-              data-testid="quick-call"
-              onClick={() => {
-                setCalling(true)
-              }}
-            >
-              <Megaphone aria-hidden="true" className={iconClass} />
-              <FormattedMessage id="session.manage.call" />
-            </button>
+            {called ? (
+              <Link
+                to="/app/descobrir"
+                search={{ aba: 'reforcos' }}
+                className={tileClass}
+                data-testid="quick-called"
+              >
+                <Megaphone aria-hidden="true" className={iconClass} />
+                <FormattedMessage
+                  id="session.manage.called"
+                  values={{
+                    count: called.applications.filter((row) => row.status === 'pending').length,
+                  }}
+                />
+              </Link>
+            ) : (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className={tileClass}
+                data-testid="quick-call"
+                onClick={() => {
+                  setCalling(true)
+                }}
+              >
+                <Megaphone aria-hidden="true" className={iconClass} />
+                <FormattedMessage id="session.manage.call" />
+              </button>
+            )}
           </>
         ) : null}
         {records && open ? (

@@ -13,6 +13,7 @@ import { dot, space, unknownValue } from '@/lib/punctuation'
 import { ScoreChip } from '../../../../-shared/skill/score-chip'
 import { type SessionFacts } from './use-session-facts'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
+import { PlayerLink } from '../../../../-shared/player-peek'
 
 /* The overview is the card itself: its title leads there. */
 const areas = [
@@ -224,23 +225,36 @@ export function SessionCard({
 
         {mvp ? (
           /* The day's crowning: celebration register, so gold and never near money. */
-          <Link
-            to="/app/pelada/$sessionId/resenha"
-            params={{ sessionId: session.id }}
-            data-testid={`session-${session.id}-mvp`}
-            className="relative z-10 flex min-h-14 items-center gap-3 bg-linear-to-r from-award-edge via-award-shine to-award-edge px-4 py-2 text-on-award"
-          >
-            <Trophy aria-hidden="true" className="size-5 shrink-0" />
-            <PlayerAvatar player={mvp.player} size="sm" zoomable={false} />
-            <span className="min-w-0 flex-1 truncate font-semibold">
+          /* The strip leads to the resenha; the name above it opens the player. */
+          <div className="relative z-10 flex min-h-14 items-center gap-3 bg-linear-to-r from-award-edge via-award-shine to-award-edge px-4 py-2 text-on-award">
+            <Link
+              to="/app/pelada/$sessionId/resenha"
+              params={{ sessionId: session.id }}
+              data-testid={`session-${session.id}-mvp`}
+              className="absolute inset-0 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-text"
+            >
               <span className="sr-only">
                 {intl.formatMessage({ id: 'recap.best.title' })}
                 {space}
+                {displayName(mvp.player)}
               </span>
-              {displayName(mvp.player)}
+            </Link>
+            <Trophy aria-hidden="true" className="pointer-events-none relative size-5 shrink-0" />
+            <span className="pointer-events-none relative">
+              <PlayerAvatar player={mvp.player} size="sm" zoomable={false} />
             </span>
-            <ScoreChip value={mvp.score} size="sm" />
-          </Link>
+            <span className="pointer-events-none relative min-w-0 flex-1 truncate font-semibold">
+              <PlayerLink
+                playerId={mvp.player.id}
+                className="pointer-events-auto underline-offset-4 hover:underline"
+              >
+                {displayName(mvp.player)}
+              </PlayerLink>
+            </span>
+            <span className="pointer-events-none relative">
+              <ScoreChip value={mvp.score} size="sm" />
+            </span>
+          </div>
         ) : null}
       </article>
     </li>
