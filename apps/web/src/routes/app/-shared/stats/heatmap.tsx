@@ -5,6 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { localDay } from '@/lib/local-time'
+import { type OpenDay } from './day-panel'
 import { occasionLink } from './occasion'
 
 /* Sequential, one hue: more is darker. Level 0 is a day with nothing to count. */
@@ -66,10 +67,13 @@ export function Heatmap({
   cells,
   from,
   to,
+  openDay,
 }: {
   cells: ReadonlyMap<string, HeatCell>
   from: Date
   to: Date
+  /** Opens a cell's day beside the screen; else the cell leads to its page. */
+  openDay?: OpenDay
 }) {
   const intl = useIntl()
   const scroller = useRef<HTMLDivElement>(null)
@@ -130,6 +134,7 @@ export function Heatmap({
                     <Tooltip key={slot.key} label={cell.label}>
                       <Link
                         {...occasionLink(cell.occasion)}
+                        {...(openDay === undefined ? {} : { onClick: openDay(cell.occasion) })}
                         aria-label={cell.label}
                         data-testid={`heatmap-${slot.key}`}
                         data-day={value.kind}

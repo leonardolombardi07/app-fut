@@ -11,7 +11,7 @@ import {
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
-import { Fragment, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -39,6 +39,8 @@ import { occasionLink } from './occasion'
  */
 
 type Filter = 'all' | PlayResult | 'scored'
+/** Which of a player's games a list starts on. */
+export type HistoryFilter = Filter
 const filters: readonly Filter[] = ['all', 'won', 'drawn', 'lost', 'scored']
 
 const filterLabel: Record<Filter, MessageKey> = {
@@ -78,14 +80,17 @@ function groupIdOf(day: PlayerHistoryDay): GroupId | undefined {
 export function MatchHistory({
   days,
   groups,
+  initialFilter = 'all',
 }: {
   /** Oldest first, as `playerHistory` gives them. */
   days: readonly PlayerHistoryDay[]
   /** Names each day's group, on a list that crosses groups. */
   groups?: ReadonlyMap<GroupId, Group> | undefined
+  /** Opened from a number: the games it counts, e.g. those they scored in. */
+  initialFilter?: Filter
 }) {
   const intl = useIntl()
-  const [filter, setFilter] = useState<Filter>('all')
+  const [filter, setFilter] = useState<Filter>(initialFilter)
   const [shown, setShown] = useState(pageSize)
 
   const counts = useMemo(() => {
@@ -473,31 +478,86 @@ function MatchLine({
   )
 }
 
+/** The most a summary's column lists, however tall it is. */
+const mostRecent = 12
+
+/** The fewest a column that fills its row lists: below that it grows instead. */
+const fewestRecent = 3
+
 /**
  * The last few matches, newest first, for a summary: each with its date, and
- * a way to the whole history.
+ * a way to the whole history. With `fill`, where its summary (a
+ * `@container/summary`) is wide enough to set it beside the numbers, it takes
+ * the height of its row and lists as many as fit whole, so the column is never
+ * half empty; stacked, it lists `count`.
  */
 export function RecentMatches({
   days,
   onSeeAll,
   count = 5,
+  fill = false,
 }: {
   days: readonly PlayerHistoryDay[]
   onSeeAll: () => void
   count?: number
+  fill?: boolean
 }) {
   const intl = useIntl()
   const dayLabel = useDayLabel()
+  const most = fill ? mostRecent : count
   const recent = useMemo(
     () =>
       [...days]
         .reverse()
         .flatMap((day) => [...day.matches].reverse().map((item) => ({ day, item })))
-        .slice(0, count),
-    [days, count],
+        .slice(0, most),
+    [days, most],
+  )
+  const region = useRef<HTMLDivElement>(null)
+  const [fits, setFits] = useState(count)
+  useEffect(() => {
+    const element = region.current
+    if (!fill || !element) return
+    function measure() {
+      if (!element) return
+      const list = element.querySelector('ul')
+      const first = element.querySelector('li')
+      const line = first?.getBoundingClientRect().height ?? 0
+      if (list === null || line === 0) return
+      /* Stacked, the list is in the flow and sets its own height. */
+      if (getComputedStyle(list).position !== 'absolute') {
+        setFits(count)
+        return
+      }
+      setFits(Math.max(fewestRecent, Math.floor(element.clientHeight / line)))
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+    }
+  }, [fill, count, recent.length])
+  const shown = fill ? recent.slice(0, fits) : recent
+  const list = (
+    <ul
+      className={cn(
+        'divide-y divide-border',
+        fill && '@4xl/summary:absolute @4xl/summary:inset-x-0 @4xl/summary:top-0',
+      )}
+    >
+      {shown.map(({ day, item }) => (
+        <li key={lineKey(item)}>
+          <MatchLine item={item} kicker={dayLabel(day)} />
+        </li>
+      ))}
+    </ul>
   )
   return (
-    <Card className="@container flex flex-col p-0" data-testid="recent-matches">
+    <Card
+      className={cn('@container flex flex-col p-0', fill && '@4xl/summary:h-full')}
+      data-testid="recent-matches"
+    >
       <div className="flex items-center justify-between gap-4 px-4 pt-4 pb-2">
         <h3 className="text-lg font-semibold">
           <FormattedMessage id="matchHistory.recent.title" />
@@ -510,14 +570,16 @@ export function RecentMatches({
         <p className="px-4 pb-4 text-sm text-text-muted">
           <FormattedMessage id="matchHistory.recent.none" />
         </p>
+      ) : fill ? (
+        /* Out of the flow: the row's height comes from the card beside it, not from the list. */
+        <div
+          ref={region}
+          className="@4xl/summary:relative @4xl/summary:min-h-60 @4xl/summary:flex-1 @4xl/summary:overflow-hidden"
+        >
+          {list}
+        </div>
       ) : (
-        <ul className="divide-y divide-border">
-          {recent.map(({ day, item }) => (
-            <li key={lineKey(item)}>
-              <MatchLine item={item} kicker={dayLabel(day)} />
-            </li>
-          ))}
-        </ul>
+        list
       )}
     </Card>
   )

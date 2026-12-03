@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { Maximize2, Minimize2, X } from 'lucide-react'
+import { ArrowLeft, Maximize2, Minimize2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
@@ -15,6 +15,7 @@ export function SideView({
   title,
   kicker,
   actions,
+  back,
   footer,
   onClose,
   testId,
@@ -23,6 +24,8 @@ export function SideView({
   title: string
   kicker?: string
   actions?: ReactNode
+  /** Opened from a list in the same panel: the way back to it. */
+  back?: { label: string; onBack: () => void }
   footer?: ReactNode
   onClose: () => void
   testId?: string
@@ -49,6 +52,16 @@ export function SideView({
             className="fixed inset-0 z-30 flex flex-col bg-surface text-text"
           >
             <div className="flex min-h-16 items-center gap-1 border-b border-border px-8">
+              {back === undefined ? null : (
+                <IconButton
+                  label={back.label}
+                  className="-ml-2"
+                  data-testid="side-view-back"
+                  onClick={back.onBack}
+                >
+                  <ArrowLeft aria-hidden="true" />
+                </IconButton>
+              )}
               <div className="min-w-0 flex-1">
                 {kicker === undefined ? null : (
                   <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
@@ -91,6 +104,7 @@ export function SideView({
       onClose={onClose}
       title={title}
       {...(kicker === undefined ? {} : { kicker })}
+      {...(back === undefined ? {} : { back })}
       {...(footer === undefined ? {} : { footer })}
       {...(testId === undefined ? {} : { testId })}
       actions={

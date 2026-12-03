@@ -17,6 +17,7 @@ import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { Section } from '../screen'
 import { DayChart, type DayBar } from './day-chart'
+import { useOpenDay } from './day-panel'
 import { DaysLayout } from './days-layout'
 import { Heatmap, type HeatCell, type HeatValue } from './heatmap'
 import { isDated, type DatedDay } from './occasion'
@@ -158,6 +159,7 @@ export function PlayerDays({
   /* A measure with bars, so the chart is there from the start; presence is one tap away. */
   const [measure, setMeasure] = useState<Measure>('goals')
   const row = stats.players.get(playerId)
+  const openDay = useOpenDay(stats.days)
 
   /* Each date's days, oldest first, and what the player did on each. */
   const dates = useMemo(() => {
@@ -345,8 +347,19 @@ export function PlayerDays({
           ))}
         </ul>
         <DaysLayout
-          calendar={<Heatmap cells={cells} from={range.from} to={range.to} />}
-          chart={measure === 'presence' || bars.length === 0 ? null : <DayChart bars={bars} />}
+          calendar={
+            <Heatmap
+              cells={cells}
+              from={range.from}
+              to={range.to}
+              {...(openDay === undefined ? {} : { openDay })}
+            />
+          }
+          chart={
+            measure === 'presence' || bars.length === 0 ? null : (
+              <DayChart bars={bars} {...(openDay === undefined ? {} : { openDay })} />
+            )
+          }
         />
       </Card>
     </Section>

@@ -1,4 +1,5 @@
 import {
+  occasionKey,
   pointsRate,
   recordRate,
   resultPoints,
@@ -19,7 +20,10 @@ import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { GroupMark } from '../../../-shared/group-mark'
 import { ResultRecord } from '../../../-shared/result-disc'
+import { useOpenSide } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
+import { DaysPanel } from '../../../-shared/stats/days-panel'
+import { GamesPanel } from '../../../-shared/stats/games-panel'
 import { RecentMatches } from '../../../-shared/stats/match-history'
 import { useMetricFormat } from '../../../-shared/stats/metric-format'
 import { metrics, type MetricId } from '../../../-shared/stats/metrics'
@@ -27,6 +31,18 @@ import { type DayRange } from '../../../-shared/stats/overview'
 import { PlayerDays } from '../../../-shared/stats/player-days'
 
 type Tile = { id: string; label: string; value: string; note: ReactNode }
+
+/**
+ * The games a number counts, from the person's own: the ones they scored in
+ * for what is made of goals, all of them otherwise. Their days open the days.
+ * Never a ranking: this page crosses groups, and places are a group's.
+ */
+const scoredTiles: ReadonlySet<string> = new Set([
+  'goals',
+  'hatTricks',
+  'goalsPerGame',
+  'minutesPerGoal',
+])
 
 /** One group's share of the period, added up from the person's days there. */
 type GroupShare = {
@@ -113,6 +129,33 @@ export function Summary({
   const format = useFormat()
   const formatValue = useMetricFormat()
   const shares = useMemo(() => sharesOf(days, groups), [days, groups])
+  const openSide = useOpenSide()
+
+  function openerOf(tile: Tile): (() => void) | undefined {
+    if (openSide === undefined) return undefined
+    if (tile.id === 'days') {
+      if (row.days === 0) return undefined
+      const mine = stats.days.filter((day) => row.occasions.has(occasionKey(day.occasion)))
+      return () => {
+        openSide('career-days', (close) => (
+          <DaysPanel days={mine} title={tile.label} periodLabel={kicker} onClose={close} />
+        ))
+      }
+    }
+    if (row.games === 0) return undefined
+    return () => {
+      openSide(`career-games-${tile.id}`, (close) => (
+        <GamesPanel
+          title={tile.label}
+          kicker={kicker}
+          days={days}
+          groups={byGroup ? groups : undefined}
+          filter={scoredTiles.has(tile.id) ? 'scored' : 'all'}
+          onClose={close}
+        />
+      ))
+    }
+  }
 
   const rate = pointsRate(row)
   function perGame(count: number): ReactNode {
@@ -138,9 +181,11 @@ export function Summary({
       label: intl.formatMessage({ id: 'stats.metric.games' }),
       value: intl.formatNumber(row.games),
       note:
-        row.games === 0
-          ? intl.formatMessage({ id: 'career.tile.noGames' })
-          : <ResultRecord record={row} />,
+        row.games === 0 ? (
+          intl.formatMessage({ id: 'career.tile.noGames' })
+        ) : (
+          <ResultRecord record={row} />
+        ),
     },
     {
       id: 'pointsRate',
@@ -194,35 +239,55 @@ export function Summary({
   ]
 
   return (
-    <div className="flex flex-col gap-6" data-testid="career-summary">
-      <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start">
+    <div className="@container/summary flex flex-col gap-6" data-testid="career-summary">
+      {/* The last games stand as tall as the numbers beside them and list what fits. */}
+      <div className="flex flex-col gap-6 @4xl:flex-row">
         <StageCard className="@container flex min-w-0 flex-1 flex-col gap-4">
           <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
             {kicker}
           </p>
           <h2 className="font-stencil text-5xl leading-none break-words uppercase">{name}</h2>
-          <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-6">
-            {tiles.map((tile) => (
-              <div
-                key={tile.id}
-                className="flex min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3"
-                data-testid={`career-tile-${tile.id}`}
-              >
-                <dt className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
-                  {tile.label}
-                </dt>
-                <dd className="flex flex-col gap-1">
+          <ul className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-6">
+            {tiles.map((tile) => {
+              const open = openerOf(tile)
+              const body = (
+                <>
+                  <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
+                    {tile.label}
+                  </span>
                   <span className="font-stencil text-4xl leading-none text-volt tabular-nums">
                     {tile.value}
                   </span>
                   <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
-                </dd>
-              </div>
-            ))}
-          </dl>
+                </>
+              )
+              const tileClass =
+                'flex w-full min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3 text-left'
+              return (
+                <li key={tile.id} className="flex min-w-0" data-testid={`career-tile-${tile.id}`}>
+                  {open === undefined ? (
+                    <div className={tileClass}>{body}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={open}
+                      data-testid={`career-tile-${tile.id}-open`}
+                      className={cn(
+                        tileClass,
+                        'hover:border-volt focus-visible:outline-2 focus-visible:outline-volt',
+                      )}
+                    >
+                      {body}
+                    </button>
+                  )}
+                </li>
+              )
+            })}
+          </ul>
         </StageCard>
         <div className="@4xl:w-80 @4xl:shrink-0 @6xl:w-96">
-          <RecentMatches days={days} onSeeAll={onSeeGames} />
+          <RecentMatches days={days} onSeeAll={onSeeGames} fill />
         </div>
       </div>
 
@@ -314,9 +379,7 @@ function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
           }
         />
       </span>
-      {share.games === 0 ? null : (
-        <ResultRecord record={share} />
-      )}
+      {share.games === 0 ? null : <ResultRecord record={share} />}
     </>
   )
   const cardClass =

@@ -15,7 +15,14 @@ import { type ScopedStatsTab } from './scoped-stats-tab'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { dot } from '@/lib/punctuation'
-import { PeekProvider, usePeek, type PeekOptions } from '../player-peek'
+import {
+  PeekProvider,
+  SideProvider,
+  useCloseSide,
+  useOpenSide,
+  usePeek,
+  type PeekOptions,
+} from '../player-peek'
 import { BestTeam, shapeOf, teamBoardId, useTeamBoard, type TeamShape } from './best-team'
 import { automaticGames } from './games-filter'
 import { type CardOrigin } from './highlight-card'
@@ -82,7 +89,14 @@ export function ScopedStats({
       ? undefined
       : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
   const boards = useBoards(listed, players, needed.min, capNote)
-  const [opened, setOpened] = useState<OpenRanking>()
+  const [opened, setOpenedHere] = useState<OpenRanking>()
+  const openSide = useOpenSide()
+  const closeSide = useCloseSide()
+  /* The ranking takes this screen's column: whatever the shell shows beside it goes. */
+  function setOpened(ranking: OpenRanking | undefined): void {
+    if (ranking !== undefined) closeSide?.()
+    setOpenedHere(ranking)
+  }
   const [sort, setSort] = useState<MetricId>('goals')
   const [tableFull, setTableFull] = useState(false)
   /* Another team than the usual is a look for now, not a setting: it is not kept. */
@@ -164,6 +178,20 @@ export function ScopedStats({
     )
   }
 
+  const overview = (
+    <Overview
+      stats={stats}
+      players={players}
+      range={range}
+      onOpenRanking={(id) => {
+        setOpened({ kind: 'metric', id })
+      }}
+      onOpenTable={() => {
+        onTabChange('tabela')
+      }}
+    />
+  )
+
   if (stats.totals.matches === 0 && stats.totals.goals === 0 && stats.players.size === 0) {
     return <div data-testid="scoped-stats-empty">{empty}</div>
   }
@@ -183,7 +211,18 @@ export function ScopedStats({
             items={items}
           >
             <TabPanel value="geral">
-              <Overview stats={stats} players={players} range={range} />
+              {openSide === undefined ? (
+                overview
+              ) : (
+                <SideProvider
+                  open={(key, render) => {
+                    setOpenedHere(undefined)
+                    openSide(key, render)
+                  }}
+                >
+                  {overview}
+                </SideProvider>
+              )}
             </TabPanel>
             {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
             <TabPanel value="destaques" className="@container flex flex-col gap-4">

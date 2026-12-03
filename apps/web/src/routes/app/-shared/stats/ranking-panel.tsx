@@ -15,7 +15,10 @@ import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
 
 /** Which ranking is open beside the page: a statistic's, or a highlight's. */
-export type OpenRanking = { kind: 'metric'; id: MetricId } | { kind: 'highlight'; id: string }
+export type OpenRanking =
+  | { kind: 'metric'; id: MetricId }
+  /* `mine`: opened from the viewer's own card, so their lines come first. */
+  | { kind: 'highlight'; id: string; mine?: boolean }
 
 /** Rows shown before "show more": a group can have thousands of quartets. */
 const page = 50
@@ -84,12 +87,20 @@ function Line({ row, mine }: { row: RankRow; mine: boolean }) {
  * The filter finds the groups and rivalries a player is in, so "my best
  * partners" is a name away.
  */
-function Ranking({ board, viewerId }: { board: Board; viewerId: PlayerId }) {
+function Ranking({
+  board,
+  viewerId,
+  mine = false,
+}: {
+  board: Board
+  viewerId: PlayerId
+  mine?: boolean
+}) {
   const intl = useIntl()
   const searchId = useId()
   const [query, setQuery] = useState('')
   const [shown, setShown] = useState(page)
-  const [mineOnly, setMineOnly] = useState(false)
+  const [mineOnly, setMineOnly] = useState(mine)
   const rows = useMemo(() => {
     const needles = needlesOf(query)
     return board.rows.filter(
@@ -199,11 +210,14 @@ export function RankingPanel({
   periodLabel,
   onClose,
   onOpenTable,
+  mine = false,
 }: {
   board: Board
   viewerId: PlayerId
   periodLabel: string
   onClose: () => void
+  /** Opened from the viewer's own card: only their lines at first. */
+  mine?: boolean
   /** Only for a statistic: the same order with every other column beside it. */
   onOpenTable?: () => void
 }) {
@@ -232,7 +246,12 @@ export function RankingPanel({
     >
       <div className="flex flex-col gap-3">
         <p className="text-sm text-text-muted">{board.rule}</p>
-        <Ranking key={board.id} board={board} viewerId={viewerId} />
+        <Ranking
+          key={`${board.id}:${String(mine)}`}
+          board={board}
+          viewerId={viewerId}
+          mine={mine}
+        />
       </div>
     </SidePanel>
   )

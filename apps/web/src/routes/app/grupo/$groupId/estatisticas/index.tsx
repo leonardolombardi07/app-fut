@@ -16,11 +16,12 @@ import {
   LayoutDashboard,
   ListOrdered,
   Sparkles,
+  Swords,
   Table2,
   Trophy,
   UserRound,
 } from 'lucide-react'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -41,7 +42,7 @@ import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
 import { CompareIcon } from '../../../-shared/compare-icon'
-import { PeekProvider } from '../../../-shared/player-peek'
+import { PeekProvider, type SideRender } from '../../../-shared/player-peek'
 import {
   BestTeam,
   shapeOf,
@@ -139,7 +140,11 @@ function StatsScreen() {
 }
 
 /** What is open beside the screen: one at a time, so they never stack. */
-type Side = { kind: 'ranking'; ranking: OpenRanking } | { kind: 'player'; open: OpenPlayer }
+type Side =
+  | { kind: 'ranking'; ranking: OpenRanking }
+  | { kind: 'player'; open: OpenPlayer }
+  /* What a number opens: the days behind it, a day. */
+  | { kind: 'view'; key: string; render: SideRender }
 
 /**
  * The screen, and beside it on a wide window the ranking someone opened, or
@@ -191,6 +196,9 @@ function Stats({ groupId }: { groupId: GroupId }) {
   }
   function setOpened(ranking: OpenRanking | undefined): void {
     setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
+  }
+  function openView(key: string, render: SideRender): void {
+    setSide({ kind: 'view', key, render })
   }
 
   const usualSize = group?.playersPerTeam
@@ -516,7 +524,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
 
   /* A player opened from any tab takes this page's column, in place of a ranking. */
   return (
-    <PeekProvider peek={openFromPage}>
+    <PeekProvider peek={openFromPage} side={openView}>
       <div className="lg:flex lg:items-start">
         <div className="min-w-0 flex-1">
           <Screen
@@ -560,6 +568,12 @@ function Stats({ groupId }: { groupId: GroupId }) {
                         players={players}
                         range={range}
                         periodLabel={periodLabel}
+                        onOpenRanking={(id) => {
+                          setOpened({ kind: 'metric', id })
+                        }}
+                        onOpenTable={() => {
+                          go({ aba: 'tabela' })
+                        }}
                       />
                     </TabPanel>
                     <TabPanel value="voce" className="@container flex flex-col gap-4">
@@ -571,16 +585,20 @@ function Stats({ groupId }: { groupId: GroupId }) {
                         input={input}
                         row={stats.players.get(viewer.playerId)}
                       >
-                        <Personal
-                          stats={stats}
-                          allTime={allTime}
-                          players={players}
-                          playerId={viewer.playerId}
-                          minGames={minGames}
-                          boards={boards}
-                          origin={originOf('voce')}
-                          range={range}
-                        />
+                        {(recent) => (
+                          <Personal
+                            stats={stats}
+                            allTime={allTime}
+                            players={players}
+                            playerId={viewer.playerId}
+                            minGames={minGames}
+                            boards={boards}
+                            origin={originOf('voce')}
+                            range={range}
+                            recent={recent}
+                            onOpenRanking={setOpened}
+                          />
+                        )}
                       </You>
                     </TabPanel>
                     <TabPanel value="duelo" className="@container flex flex-col gap-4">
@@ -683,6 +701,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
             board={openBoard}
             viewerId={viewer.playerId}
             periodLabel={listsLabel}
+            mine={opened?.kind === 'highlight' && opened.mine === true}
             onClose={() => {
               setOpened(undefined)
             }}
@@ -697,6 +716,13 @@ function Stats({ groupId }: { groupId: GroupId }) {
               : {})}
           />
         )}
+        {side?.kind === 'view' ? (
+          <Fragment key={side.key}>
+            {side.render(() => {
+              setSide(undefined)
+            })}
+          </Fragment>
+        ) : null}
       </div>
     </PeekProvider>
   )

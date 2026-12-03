@@ -5,19 +5,22 @@ import {
   pointsRate,
   recordRate,
   resultPoints,
+  occasionKey,
   type GroupStats,
   type Player,
   type PlayerId,
   type StoryRecord,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card, StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
+import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../player-avatar'
+import { useOpenSide } from '../player-peek'
 import { countsOf, ResultRecord, type ResultCounts } from '../result-disc'
 import {
   HighlightCard,
@@ -28,12 +31,14 @@ import {
   type CardOrigin,
   type CardSubject,
 } from './highlight-card'
+import { DaysPanel } from './days-panel'
 import { useMetricFormat } from './metric-format'
 import { metrics, qualifies, rank, type MetricId } from './metrics'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
 import { PosterShare, posterFace } from './poster-share'
+import { type OpenRanking } from './ranking-panel'
 import { type Board } from './use-boards'
 
 /*
@@ -44,6 +49,36 @@ import { type Board } from './use-boards'
 
 /** `note` is the text a poster prints; on screen a record shows as discs instead. */
 type Tile = { id: string; label: string; value: string; note: string; record?: ResultCounts }
+
+/** The ranking each of the viewer's numbers is a place in; days open the viewer's days instead. */
+const tileRanking: Partial<Record<string, MetricId>> = {
+  games: 'games',
+  pointsRate: 'pointsRate',
+  goals: 'goals',
+  assists: 'assists',
+  bestRun: 'bestRun',
+  goalsPerGame: 'goalsPerGame',
+  minutes: 'minutes',
+  minutesPerGoal: 'minutesPerGoal',
+  minutesPerAssist: 'minutesPerAssist',
+  minutesPerContribution: 'minutesPerContribution',
+  hatTricks: 'hatTricks',
+}
+
+/**
+ * The Destaques board each of the viewer's cards is their line of: their
+ * partners among the duos, their rivals among the dominations, their passes
+ * among the links. "Closest" has none: the duos are ranked by results, not
+ * by games together, so its list would contradict the card.
+ */
+const factBoard: Partial<Record<string, string>> = {
+  'me-partner': 'combo-2',
+  'me-nemesis': 'executioner',
+  'me-victim': 'executioner',
+  'me-feeder': 'link',
+  'me-target': 'link',
+  'me-charm': 'charm',
+}
 
 /** Equal partners or rivals named on one card before the rest are counted. */
 const named = 3
@@ -59,6 +94,8 @@ export function Personal({
   boards,
   origin,
   range,
+  recent,
+  onOpenRanking,
 }: {
   stats: GroupStats
   /** The whole history, for the marks coming up: they do not restart with the period. */
@@ -71,7 +108,12 @@ export function Personal({
   origin: CardOrigin
   /** The period's calendar, for the player's days. */
   range: DayRange
+  /** Set beside the numbers where there is room, as tall as they are: the last games. */
+  recent?: ReactNode
+  /** Opens a ranking in the screen's column; without it the numbers open only the days. */
+  onOpenRanking?: (ranking: OpenRanking) => void
 }) {
+  const openSide = useOpenSide()
   const intl = useIntl()
   const format = useFormat()
   const formatValue = useMetricFormat()
@@ -293,6 +335,9 @@ export function Personal({
       intl.formatMessage({ id: 'stats.me.bestDay.detail' }),
       1,
     )
+    /* The day itself is what this card points at. */
+    const last = facts.at(-1)
+    if (last) last.occasion = bestDay.occasion
   }
   /* The place in the highlights' own ranking, so the two cannot disagree. */
   const charm = boards
@@ -310,6 +355,45 @@ export function Personal({
     )
   }
 
+  /** What pressing a number opens: its ranking, with the viewer marked; or their days. */
+  function openerOf(tile: Tile): (() => void) | undefined {
+    if (tile.id === 'days') {
+      if (openSide === undefined || ownRow.days === 0) return undefined
+      const mine = stats.days.filter((day) => ownRow.occasions.has(occasionKey(day.occasion)))
+      return () => {
+        openSide('me-days', (close) => (
+          <DaysPanel
+            days={mine}
+            title={tile.label}
+            periodLabel={origin.periodLabel}
+            onClose={close}
+          />
+        ))
+      }
+    }
+    const metric = tileRanking[tile.id]
+    if (metric === undefined || onOpenRanking === undefined) return undefined
+    return () => {
+      onOpenRanking({ kind: 'metric', id: metric })
+    }
+  }
+  /** A card leads to the board it is the viewer's line of, showing only their lines. */
+  function rankingOf(fact: CardFact): (() => void) | undefined {
+    const id = factBoard[fact.id]
+    if (id === undefined || onOpenRanking === undefined) return undefined
+    /* Only when the list has the card's own line: the viewer with whom the card names first. */
+    const named = fact.subjects.at(0)
+    const other = named?.kind === 'player' ? named.player.id : playerId
+    const board = boards.find((each) => each.id === id)
+    const listed = board?.rows.some(
+      (ranked) => ranked.playerIds.includes(playerId) && ranked.playerIds.includes(other),
+    )
+    if (listed !== true) return undefined
+    return () => {
+      onOpenRanking({ kind: 'highlight', id, mine: true })
+    }
+  }
+
   const all = allTime.players.get(playerId)
   const marks =
     all === undefined
@@ -317,78 +401,109 @@ export function Personal({
       : markKinds.map((kind) => ({ kind, count: all[kind], mark: nextMilestone(all[kind]) }))
 
   return (
-    <div className="flex flex-col gap-6" data-testid="stats-me">
-      <StageCard className="flex flex-col gap-4">
-        <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
-          {origin.periodLabel}
-        </p>
-        <div className="flex min-w-0 items-center gap-4">
-          {player === undefined ? null : (
-            <PlayerAvatar
-              player={player}
-              size="lg"
-              className="border-stage-line @xl:size-20 @xl:text-2xl"
-            />
-          )}
-          <h3 className="min-w-0 font-stencil text-5xl leading-none break-words uppercase">
-            {name}
-          </h3>
-        </div>
-        <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-6">
-          {tiles.map((tile) => (
-            <div
-              key={tile.id}
-              className="flex min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3"
-              data-testid={`me-tile-${tile.id}`}
-            >
-              <dt className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
-                {tile.label}
-              </dt>
-              <dd className="flex flex-col gap-1">
-                <span className="font-stencil text-4xl leading-none text-volt tabular-nums">
-                  {tile.value}
-                </span>
-                {tile.record === undefined ? (
-                  <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
-                ) : (
-                  <ResultRecord record={tile.record} className="self-start" />
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <div className="flex justify-end border-t border-stage-line pt-3">
-          <PosterShare
-            testId="me-share"
-            fileName="resumo"
-            text={intl.formatMessage(
-              { id: 'stats.me.shareText' },
-              { name, group: origin.groupName, period: origin.periodLabel },
+    <div className="@container/summary flex flex-col gap-6" data-testid="stats-me">
+      <div className="flex flex-col gap-6 @4xl:flex-row">
+        <StageCard className="@container flex min-w-0 flex-1 flex-col gap-4">
+          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+            {origin.periodLabel}
+          </p>
+          <div className="flex min-w-0 items-center gap-4">
+            {player === undefined ? null : (
+              <PlayerAvatar
+                player={player}
+                size="lg"
+                className="border-stage-line @xl:size-20 @xl:text-2xl"
+              />
             )}
-            url={origin.url}
-            poster={() => ({
-              kind: 'summary',
-              ...(player === undefined ? {} : { face: posterFace(player) }),
-              group: origin.groupName,
-              period: origin.periodLabel,
-              app: intl.formatMessage({ id: 'app.name' }),
-              title: intl.formatMessage({ id: 'stats.me.title' }),
-              name,
-              tiles,
-              facts: facts.map((fact) => ({
-                label: fact.shareTitle ?? fact.title,
-                value: `${intl.formatList(fact.subjects.map(subjectName), { type: 'conjunction' })}${dot}${fact.value}`,
-              })),
+            <h3 className="min-w-0 font-stencil text-5xl leading-none break-words uppercase">
+              {name}
+            </h3>
+          </div>
+          <ul className="grid grid-cols-2 gap-3 @lg:grid-cols-3 @4xl:grid-cols-4 @6xl:grid-cols-6">
+            {tiles.map((tile) => {
+              const open = openerOf(tile)
+              const body = (
+                <>
+                  <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
+                    {tile.label}
+                  </span>
+                  <span className="font-stencil text-4xl leading-none text-volt tabular-nums">
+                    {tile.value}
+                  </span>
+                  {tile.record === undefined ? (
+                    <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
+                  ) : (
+                    <ResultRecord record={tile.record} className="self-start" />
+                  )}
+                </>
+              )
+              const tileClass =
+                'flex w-full min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3 text-left'
+              return (
+                <li key={tile.id} className="flex min-w-0" data-testid={`me-tile-${tile.id}`}>
+                  {open === undefined ? (
+                    <div className={tileClass}>{body}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={open}
+                      data-testid={`me-tile-${tile.id}-open`}
+                      className={cn(
+                        tileClass,
+                        'hover:border-volt focus-visible:outline-2 focus-visible:outline-volt',
+                      )}
+                    >
+                      {body}
+                    </button>
+                  )}
+                </li>
+              )
             })}
-          />
-        </div>
-      </StageCard>
+          </ul>
+          <div className="flex justify-end border-t border-stage-line pt-3">
+            <PosterShare
+              testId="me-share"
+              fileName="resumo"
+              text={intl.formatMessage(
+                { id: 'stats.me.shareText' },
+                { name, group: origin.groupName, period: origin.periodLabel },
+              )}
+              url={origin.url}
+              poster={() => ({
+                kind: 'summary',
+                ...(player === undefined ? {} : { face: posterFace(player) }),
+                group: origin.groupName,
+                period: origin.periodLabel,
+                app: intl.formatMessage({ id: 'app.name' }),
+                title: intl.formatMessage({ id: 'stats.me.title' }),
+                name,
+                tiles,
+                facts: facts.map((fact) => ({
+                  label: fact.shareTitle ?? fact.title,
+                  value: `${intl.formatList(fact.subjects.map(subjectName), { type: 'conjunction' })}${dot}${fact.value}`,
+                })),
+              })}
+            />
+          </div>
+        </StageCard>
+        {recent}
+      </div>
 
       {facts.length === 0 ? null : (
         <ul className="grid grid-cols-1 gap-4 @xl:grid-cols-2 @xl:gap-6 @4xl:grid-cols-3 @7xl:grid-cols-4">
-          {facts.map((fact, index) => (
-            <HighlightCard key={fact.id} fact={fact} index={index} origin={origin} />
-          ))}
+          {facts.map((fact, index) => {
+            const open = rankingOf(fact)
+            return (
+              <HighlightCard
+                key={fact.id}
+                fact={fact}
+                index={index}
+                origin={origin}
+                {...(open === undefined ? {} : { onOpenRanking: open })}
+              />
+            )
+          })}
         </ul>
       )}
 
