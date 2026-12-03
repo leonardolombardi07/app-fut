@@ -234,7 +234,7 @@ function PostSheet({
         />
         <TextArea
           label={intl.formatMessage({ id: 'discover.mine.note' })}
-          hint={intl.formatMessage({ id: 'discover.mine.note.hint' })}
+          help={intl.formatMessage({ id: 'discover.mine.note.hint' })}
           value={note}
           maxLength={280}
           onChange={(event) => {

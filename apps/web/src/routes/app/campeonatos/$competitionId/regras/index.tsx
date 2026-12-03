@@ -129,7 +129,7 @@ function Rules({ championship }: { championship: Championship }) {
             />
             <Combobox
               label={intl.formatMessage({ id: 'rules.timeZone' })}
-              hint={intl.formatMessage({ id: 'rules.timeZone.hint' })}
+              help={intl.formatMessage({ id: 'rules.timeZone.hint' })}
               value={settings.timeZone}
               options={timeZones.map((zone) => ({
                 value: zone,

@@ -261,7 +261,7 @@ export function OpenCallSheet({
 
         <Combobox
           label={intl.formatMessage({ id: 'discover.open.policy' })}
-          hint={intl.formatMessage({ id: 'discover.open.policy.hint' })}
+          help={intl.formatMessage({ id: 'discover.open.policy.hint' })}
           value={policy}
           options={policyKeys.map((key) => ({
             value: key,
@@ -272,7 +272,7 @@ export function OpenCallSheet({
 
         <TextArea
           label={intl.formatMessage({ id: 'discover.open.note' })}
-          hint={intl.formatMessage({ id: 'discover.open.note.hint' })}
+          help={intl.formatMessage({ id: 'discover.open.note.hint' })}
           value={note}
           maxLength={280}
           onChange={(event) => {

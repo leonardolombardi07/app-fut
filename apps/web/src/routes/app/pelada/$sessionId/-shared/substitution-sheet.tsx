@@ -123,7 +123,7 @@ function Form({
       {live ? null : (
         <TextField
           label={intl.formatMessage({ id: 'event.minute' })}
-          hint={intl.formatMessage({ id: 'event.minute.hint' })}
+          help={intl.formatMessage({ id: 'event.minute.hint' })}
           inputMode="numeric"
           value={minute}
           data-testid="sub-minute"

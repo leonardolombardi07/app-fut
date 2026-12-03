@@ -52,6 +52,7 @@ export function HowWePlay({ group, can }: { group: Group; can: Can }) {
             </div>
             <Stepper
               label={intl.formatMessage({ id: 'rules.size' })}
+              help={intl.formatMessage({ id: 'settings.session.hint' })}
               decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
               increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
               min={2}
@@ -62,9 +63,6 @@ export function HowWePlay({ group, can }: { group: Group; can: Can }) {
                 void setGroupDefaults({ groupId: group.id, playersPerTeam })
               }}
             />
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="settings.session.hint" />
-            </p>
           </>
         ) : (
           <p className="text-sm text-text-muted">

@@ -41,7 +41,7 @@ export function Identity({ group, editable }: { group: Group; editable: boolean 
       <TextField
         key={`short-${group.shortName ?? ''}`}
         label={intl.formatMessage({ id: 'settings.identity.shortName' })}
-        hint={intl.formatMessage({ id: 'settings.identity.shortName.hint' })}
+        help={intl.formatMessage({ id: 'settings.identity.shortName.hint' })}
         defaultValue={group.shortName ?? ''}
         maxLength={10}
         disabled={!editable}

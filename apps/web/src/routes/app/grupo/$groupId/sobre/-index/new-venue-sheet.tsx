@@ -124,7 +124,6 @@ export function NewVenueSheet({
         </div>
         <TextField
           label={intl.formatMessage({ id: 'venue.field.address' })}
-          hint={intl.formatMessage({ id: 'venue.field.optional' })}
           value={address}
           maxLength={120}
           onChange={(event) => {

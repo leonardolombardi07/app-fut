@@ -279,7 +279,6 @@ export function BookingSheet({
             label={intl.formatMessage({
               id: groupId === undefined ? 'venue.book.note.venue' : 'venue.book.note',
             })}
-            hint={intl.formatMessage({ id: 'venue.field.optional' })}
             value={draft.note}
             maxLength={80}
             data-testid="booking-note"

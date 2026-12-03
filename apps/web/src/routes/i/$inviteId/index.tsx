@@ -374,7 +374,6 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
           />
           <TextField
             label={intl.formatMessage({ id: 'person.lastName' })}
-            hint={intl.formatMessage({ id: 'person.lastName.hint' })}
             value={lastName}
             maxLength={40}
             onChange={(event) => {

@@ -1,9 +1,12 @@
 import { Minus, Plus } from 'lucide-react'
+import { FieldHelp } from './field'
 import { IconButton } from './icon-button'
 
 type StepperProps = {
   /** Names what is being counted. Shown next to the control. */
   label: string
+  /** An explanation behind a "?" beside the label. */
+  help?: string
   /** Name of the minus button, e.g. "One goal fewer for Azul". */
   decreaseLabel: string
   /** Name of the plus button. */
@@ -21,6 +24,7 @@ type StepperProps = {
 /** A small whole number changed one tap at a time: goals, team size, minutes. */
 export function Stepper({
   label,
+  help,
   decreaseLabel,
   increaseLabel,
   value,
@@ -33,7 +37,10 @@ export function Stepper({
 }: StepperProps) {
   return (
     <div className="flex min-h-12 items-center justify-between gap-3">
-      <span className="min-w-0 font-semibold break-words">{label}</span>
+      <span className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 font-semibold break-words">{label}</span>
+        {help === undefined ? null : <FieldHelp label={label} help={help} />}
+      </span>
       <span className="flex shrink-0 items-center gap-1">
         <IconButton
           label={decreaseLabel}

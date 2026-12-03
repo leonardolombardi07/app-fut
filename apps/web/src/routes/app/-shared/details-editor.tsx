@@ -82,7 +82,7 @@ export type DetailsChange = {
  */
 function LeaveField<Value extends string | number>({
   label,
-  hint,
+  help,
   stored,
   schema,
   type,
@@ -93,7 +93,8 @@ function LeaveField<Value extends string | number>({
   onSave,
 }: {
   label: string
-  hint?: string
+  /** Behind the label's "?". */
+  help?: string
   stored: Value | undefined
   schema: z.ZodType<Value>
   type: 'number' | 'text'
@@ -111,7 +112,7 @@ function LeaveField<Value extends string | number>({
       {...(min === undefined ? {} : { min })}
       {...(max === undefined ? {} : { max })}
       {...(maxLength === undefined ? {} : { maxLength })}
-      {...(hint === undefined ? {} : { hint })}
+      {...(help === undefined ? {} : { help })}
       label={label}
       defaultValue={stored ?? ''}
       data-testid={testId}
@@ -260,7 +261,7 @@ export function DetailsFields({
       <LeaveField
         type="text"
         label={intl.formatMessage({ id: 'person.club' })}
-        hint={intl.formatMessage({ id: 'person.club.hint' })}
+        help={intl.formatMessage({ id: 'person.club.hint' })}
         stored={details.club}
         schema={ClubName}
         maxLength={40}
@@ -355,7 +356,7 @@ export function DetailsEditor({ player }: { player: Player }) {
       <LeaveField
         type="text"
         label={intl.formatMessage({ id: 'person.displayName' })}
-        hint={intl.formatMessage({ id: 'person.displayName.hint' })}
+        help={intl.formatMessage({ id: 'person.displayName.hint' })}
         stored={player.nickname}
         schema={DisplayName}
         maxLength={24}

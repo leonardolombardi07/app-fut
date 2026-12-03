@@ -278,7 +278,7 @@ function TeamEntryForm({ callId }: { callId: string }) {
     >
       <TextField
         label={intl.formatMessage({ id: 'discover.team.name' })}
-        hint={intl.formatMessage({ id: 'discover.team.hint' })}
+        help={intl.formatMessage({ id: 'discover.team.hint' })}
         value={name}
         maxLength={24}
         required
