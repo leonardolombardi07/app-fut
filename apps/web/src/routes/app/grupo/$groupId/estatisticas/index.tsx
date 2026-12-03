@@ -51,6 +51,7 @@ import {
 } from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
 import { WithBonds } from '../../../-shared/compare/mano-a-mano'
+import { CompareFocus, defaultFocus, focusParam } from '../../../-shared/compare/focus'
 import { useContenders } from '../../../-shared/compare/use-contenders'
 import {
   GamesParam,
@@ -121,6 +122,8 @@ const Search = z.object({
   /** The two sides of the mano a mano. Without the first, it is the viewer. */
   a: PlayerId.optional().catch(undefined),
   b: PlayerId.optional().catch(undefined),
+  /** What the mano a mano compares; without it, both. */
+  foco: CompareFocus.optional().catch(undefined),
   /** The best team's players on the pitch; without it, the group's usual team. */
   jogadores: TeamSize.optional().catch(undefined),
   /** The best team's formation, as "3-2-1"; without it, the usual one for its size. */
@@ -156,8 +159,21 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const groupName = group?.name ?? ''
   const navigate = Route.useNavigate()
-  const { aba, ver, periodo, peladas, campeonatos, dias, jogos, ordem, a, b, jogadores, formacao } =
-    Route.useSearch()
+  const {
+    aba,
+    ver,
+    periodo,
+    peladas,
+    campeonatos,
+    dias,
+    jogos,
+    ordem,
+    a,
+    b,
+    foco,
+    jogadores,
+    formacao,
+  } = Route.useSearch()
   /* Stable while the address is, so the statistics are not recomputed on every render. */
   const sources = useMemo(
     () => sourcesOf({ peladas, campeonatos, dias }),
@@ -248,6 +264,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
     games?: GamesFilter
     ordem?: MetricId
     duel?: { a: PlayerId | undefined; b: PlayerId | undefined }
+    focus?: CompareFocus
     team?: TeamShape
   }): void {
     const nextTab = next.aba ?? tab
@@ -274,6 +291,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
         ordem: next.ordem ?? (nextTab === 'tabela' ? ordem : undefined),
         a: nextTab === 'duelo' ? sides.a : undefined,
         b: nextTab === 'duelo' ? sides.b : undefined,
+        foco: nextTab === 'duelo' ? focusParam(next.focus ?? foco ?? defaultFocus) : undefined,
         ...custom,
       },
       replace: true,
@@ -519,7 +537,11 @@ function Stats({ groupId }: { groupId: GroupId }) {
       {condensedTitle}
     </TabHeader>
   ) : undefined
-  const duelOrigin = originOf('duelo', { a: first, ...(b === undefined ? {} : { b }) })
+  const duelOrigin = originOf('duelo', {
+    a: first,
+    ...(b === undefined ? {} : { b }),
+    ...(foco === undefined ? {} : { foco }),
+  })
 
   /* A player opened from any tab takes this page's column, in place of a ranking. */
   return (
@@ -615,6 +637,10 @@ function Stats({ groupId }: { groupId: GroupId }) {
                             origin={duelOrigin}
                             skills={standing === 'outsider' ? undefined : contenders}
                             {...(bonds === undefined ? {} : { bonds })}
+                            focus={foco ?? defaultFocus}
+                            onFocusChange={(focus) => {
+                              go({ focus })
+                            }}
                           />
                         )}
                       </WithBonds>

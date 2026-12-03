@@ -16,6 +16,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
 import { usePlayer, type GroupInsights } from '@/lib/data'
+import { defaultFocus, focusParam, type CompareFocus } from './compare/focus'
 import { ManoAMano } from './compare/mano-a-mano'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
@@ -37,6 +38,8 @@ export type PanelView =
       other: PlayerId | undefined
       /** Opened from a session: its guests can be compared too, and come first. */
       sessionId?: SessionId
+      /** What is compared; without it, both. Kept while other rows are pressed. */
+      focus?: CompareFocus
     }
   | { kind: 'attribute'; attribute: AttributeRef }
   /** Every save of the player's attributes, charted, against others if asked. */
@@ -94,7 +97,7 @@ function PageLink({
         <Link
           to="/app/grupo/$groupId/comparar"
           params={{ groupId }}
-          search={{ a: playerId, b: view.other }}
+          search={{ a: playerId, b: view.other, foco: focusParam(view.focus ?? defaultFocus) }}
           aria-label={label}
           data-testid="player-panel-compare-page"
           className={cornerLink}
@@ -115,6 +118,8 @@ function PanelCompare({
   sessionId,
   onOtherChange,
   hint,
+  focus,
+  onFocusChange,
 }: {
   groupId: GroupId
   insights: GroupInsights
@@ -124,6 +129,8 @@ function PanelCompare({
   onOtherChange: (other: PlayerId | undefined) => void
   /** Whether the table is in reach beside the panel. */
   hint: boolean
+  focus: CompareFocus
+  onFocusChange: (focus: CompareFocus) => void
 }) {
   return (
     <ManoAMano
@@ -137,6 +144,8 @@ function PanelCompare({
       place="panel"
       {...(sessionId === undefined ? {} : { sessionId })}
       hint={hint}
+      focus={focus}
+      onFocusChange={onFocusChange}
     />
   )
 }
@@ -216,7 +225,7 @@ export function PlayerPanel({
         ? intl.formatMessage({ id: 'snapshot.history.title' })
         : view.kind === 'games'
           ? intl.formatMessage({ id: 'profile.games' })
-        : name
+          : name
   const backLabel = intl.formatMessage({ id: 'common.back' })
 
   function goBack() {
@@ -246,6 +255,10 @@ export function PlayerPanel({
         sessionId={view.sessionId}
         onOtherChange={(other) => {
           onViewChange({ ...view, other })
+        }}
+        focus={view.focus ?? defaultFocus}
+        onFocusChange={(focus) => {
+          onViewChange({ ...view, focus })
         }}
         hint={!full}
       />

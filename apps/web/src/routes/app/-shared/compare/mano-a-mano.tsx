@@ -17,6 +17,7 @@ import { automaticGames } from '../stats/games-filter'
 import { type Period } from '../stats/period'
 import { allSources } from '../stats/scope'
 import { useStats } from '../stats/use-stats'
+import { focusParam, type CompareFocus } from './focus'
 import { useContenders, type Candidate } from './use-contenders'
 
 /** Chooses one side of the mano a mano. Choosing nobody clears it. */
@@ -105,6 +106,8 @@ export function ManoAMano({
   sessionId,
   extra,
   hint = false,
+  focus,
+  onFocusChange,
 }: {
   groupId: GroupId
   insights: GroupInsights
@@ -119,6 +122,9 @@ export function ManoAMano({
   extra?: ReactNode
   /** In the panel beside a table: another row pressed is the other side. */
   hint?: boolean
+  /** What is compared, kept by the caller: in the address, or in the panel's view. */
+  focus: CompareFocus
+  onFocusChange: (focus: CompareFocus) => void
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -132,9 +138,11 @@ export function ManoAMano({
   const minGames = useMemo(() => gamesRange(automaticGames, stats).min, [stats])
   const periodLabel = intl.formatMessage({ id: 'stats.period.all' })
   /* Shared from here, it leads to the statistics' tab, which anyone who played can open. */
+  const chosenFocus = focusParam(focus)
   const query = new URLSearchParams({
     aba: 'duelo',
     periodo: 'tudo',
+    ...(chosenFocus === undefined ? {} : { foco: chosenFocus }),
     ...(a === undefined ? {} : { a }),
     ...(b === undefined ? {} : { b }),
   })
@@ -199,6 +207,8 @@ export function ManoAMano({
         extra={extra}
         skillsFirst={sessionId !== undefined}
         scope={intl.formatMessage({ id: 'stats.duel.allTime' })}
+        focus={focus}
+        onFocusChange={onFocusChange}
       />
     </div>
   )

@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
 import { useGroup, useGroupInsights, useSession, useStanding, useViewer } from '@/lib/data'
+import { CompareFocus, defaultFocus, focusParam } from '../../../-shared/compare/focus'
 import { ManoAMano } from '../../../-shared/compare/mano-a-mano'
 import { NotFound } from '../../../-shared/not-found'
 import { Screen } from '../../../-shared/screen'
@@ -18,6 +19,8 @@ import { pageHead } from '@/lib/head'
 const Search = z.object({
   a: PlayerId.optional().catch(undefined),
   b: PlayerId.optional().catch(undefined),
+  /** What is compared; without it, both. */
+  foco: CompareFocus.optional().catch(undefined),
   /** The session it was opened from, whose players come first. */
   sessao: SessionId.optional().catch(undefined),
 })
@@ -41,7 +44,7 @@ const noSession = SessionId.parse('none')
 
 function Compare({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
-  const { a, b, sessao } = Route.useSearch()
+  const { a, b, sessao, foco } = Route.useSearch()
   const navigate = Route.useNavigate()
   const group = useGroup(groupId)
   const insights = useGroupInsights(groupId)
@@ -71,6 +74,14 @@ function Compare({ groupId }: { groupId: GroupId }) {
         a={a}
         b={b}
         onChange={choose}
+        focus={foco ?? defaultFocus}
+        onFocusChange={(focus) => {
+          void navigate({
+            search: (current) => ({ ...current, foco: focusParam(focus) }),
+            replace: true,
+            resetScroll: false,
+          })
+        }}
         place="page"
         {...(session === undefined ? {} : { sessionId: session.id })}
         extra={

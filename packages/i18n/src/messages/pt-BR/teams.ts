@@ -176,6 +176,13 @@ export const teams = {
   'compare.days':
     '{count, plural, =0 {Nenhuma pelada juntos} one {# pelada juntos} other {# peladas juntos}}',
   'compare.trade': 'Trocar os dois entre {a} e {b}',
+  'compare.focus': 'O que comparar',
+  'compare.focus.atributos': 'Atributos',
+  'compare.focus.estatisticas': 'Estatísticas',
+  'compare.focus.ambos': 'Ambos',
+  'compare.today': 'Hoje',
+  'compare.today.hint': 'Os atributos de hoje no grupo, não só do período.',
+  'compare.legend': 'Cores do gráfico',
 
   'details.title': 'Sobre o jogador',
   'details.foot': 'Pé preferido',

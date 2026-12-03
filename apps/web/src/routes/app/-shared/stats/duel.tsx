@@ -15,6 +15,7 @@ import {
 } from '@repo/domain'
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge } from '@/components/ui/badge'
 import { Card, StageCard } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -29,6 +30,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
 import { AboutTable, SkillsTable, type Contender } from '../compare/comparison'
+import { FocusControl, defaultFocus, type CompareFocus } from '../compare/focus'
 import { Radar, seriesStyle } from '../compare/radar'
 
 /*
@@ -116,6 +118,8 @@ export function Duel({
   extra,
   skillsFirst = false,
   scope,
+  focus = defaultFocus,
+  onFocusChange,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -137,6 +141,9 @@ export function Duel({
   skillsFirst?: boolean
   /** What the numbers cover, said above them where no filter says it. */
   scope?: string
+  /** Attributes, statistics or both. Without attributes to see, statistics only. */
+  focus?: CompareFocus
+  onFocusChange?: (focus: CompareFocus) => void
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -161,7 +168,16 @@ export function Duel({
     [stats, a, b],
   )
 
-  const shownPickers = pickers ?? (
+  /* Who may not see the group's attributes has only the numbers to compare. */
+  const shown: CompareFocus = skills === undefined ? 'estatisticas' : focus
+  const showStats = shown !== 'atributos'
+  const showSkills = shown !== 'estatisticas'
+  const control =
+    skills === undefined || onFocusChange === undefined ? null : (
+      <FocusControl value={shown} onChange={onFocusChange} />
+    )
+
+  const choosers = pickers ?? (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Picker
         side="a"
@@ -182,6 +198,13 @@ export function Duel({
         }}
       />
     </div>
+  )
+  /* What is compared first, as the way in; then who. */
+  const shownPickers = (
+    <>
+      {control}
+      {choosers}
+    </>
   )
 
   if (!leftPlayer || !rightPlayer) {
@@ -307,7 +330,7 @@ export function Duel({
               className={cn(
                 'compare-bar hidden h-2 min-w-0 flex-1 @xl:block',
                 side === 'left' && '-scale-x-100',
-                ahead ? 'text-text' : 'text-text-muted',
+                ahead ? seriesStyle[side === 'left' ? 0 : 1].bar : 'text-text-muted',
               )}
             />
           )}
@@ -321,7 +344,9 @@ export function Duel({
     const known = skills?.get(id)
     if (known) return known
     const player = players.get(id)
-    return player ? { player, name, score: null, attributes: {}, record: undefined } : undefined
+    return player
+      ? { player, name, score: null, attributes: {}, record: undefined, membership: undefined }
+      : undefined
   }
   const leftSkills = skills === undefined ? undefined : contender(leftPlayer.id, leftName)
   const rightSkills = skills === undefined ? undefined : contender(rightPlayer.id, rightName)
@@ -344,116 +369,109 @@ export function Duel({
   return (
     <div className="flex flex-col gap-4" data-testid="stats-duel">
       {shownPickers}
-      {scope === undefined ? null : <p className="text-sm text-text-muted">{scope}</p>}
-      <StageCard className="flex flex-col gap-4" data-testid="duel-card">
-        <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
-          <FormattedMessage id="stats.tab.duel" />
-        </p>
-        {/* Face to face on every width: the count between them, as on a scoreboard. */}
-        <div className="flex items-center gap-3 @xl:gap-6 [&>*]:min-w-0">
-          {[leftPlayer, rightPlayer].map((player, index) => {
-            const name = index === 0 ? leftName : rightName
-            const side = (
-              <div
-                key={player.id}
-                className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center gap-2 text-center @2xl:flex-row @2xl:gap-4',
-                  index === 0 ? '@2xl:text-left' : '@2xl:flex-row-reverse @2xl:text-right',
-                )}
-                data-testid={`duel-side-${index === 0 ? 'a' : 'b'}`}
-              >
-                <PlayerAvatar
-                  player={player}
-                  size="lg"
-                  className="border-stage-line @4xl:size-24 @4xl:text-3xl"
-                />
-                <div className="flex min-w-0 flex-col items-center gap-1.5 @2xl:items-start">
-                  <h3
-                    className={cn(
-                      'w-full font-stencil text-2xl leading-none break-words uppercase @xl:text-4xl',
-                      index === 1 && '@2xl:text-right',
-                    )}
-                  >
-                    {name}
-                  </h3>
-                  {/* The radar's legend: each side's line. */}
-                  {rated?.some(Boolean) === true ? (
-                    <span
-                      aria-hidden="true"
+      {scope === undefined || !showStats ? null : (
+        <p className="text-sm text-text-muted">{scope}</p>
+      )}
+      {showStats ? (
+        <StageCard className="flex flex-col gap-4" data-testid="duel-card">
+          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+            <FormattedMessage id="stats.tab.duel" />
+          </p>
+          {/* Face to face on every width: the count between them, as on a scoreboard. */}
+          <div className="flex items-center gap-3 @xl:gap-6 [&>*]:min-w-0">
+            {[leftPlayer, rightPlayer].map((player, index) => {
+              const name = index === 0 ? leftName : rightName
+              const side = (
+                <div
+                  key={player.id}
+                  className={cn(
+                    'flex min-w-0 flex-1 flex-col items-center gap-2 text-center @2xl:flex-row @2xl:gap-4',
+                    index === 0 ? '@2xl:text-left' : '@2xl:flex-row-reverse @2xl:text-right',
+                  )}
+                  data-testid={`duel-side-${index === 0 ? 'a' : 'b'}`}
+                >
+                  <PlayerAvatar
+                    player={player}
+                    size="lg"
+                    className="border-stage-line @4xl:size-24 @4xl:text-3xl"
+                  />
+                  <div className="flex min-w-0 flex-col items-center gap-1.5 @2xl:items-start">
+                    <h3
                       className={cn(
-                        'block w-10 border-t-4',
-                        seriesStyle[index]?.swatch,
-                        index === 1 && '@2xl:self-end',
+                        'w-full font-stencil text-2xl leading-none break-words uppercase @xl:text-4xl',
+                        index === 1 && '@2xl:text-right',
                       )}
-                    />
-                  ) : null}
+                    >
+                      {name}
+                    </h3>
+                  </div>
                 </div>
-              </div>
-            )
-            return index === 0 ? (
-              side
+              )
+              return index === 0 ? (
+                side
+              ) : (
+                <div key="score-and-right" className="contents">
+                  <p className="shrink-0 text-center font-stencil text-5xl leading-none text-volt tabular-nums @xl:text-7xl">
+                    {tally}
+                  </p>
+                  {side}
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-sm text-on-stage-muted">
+            {played ? (
+              <FormattedMessage id="stats.duel.rule" values={{ count: lines.length }} />
             ) : (
-              <div key="score-and-right" className="contents">
-                <p className="shrink-0 text-center font-stencil text-5xl leading-none text-volt tabular-nums @xl:text-7xl">
-                  {tally}
-                </p>
-                {side}
-              </div>
-            )
-          })}
-        </div>
-        <p className="text-sm text-on-stage-muted">
-          {played ? (
-            <FormattedMessage id="stats.duel.rule" values={{ count: lines.length }} />
-          ) : (
-            intl.formatList(
-              absent.map((name) => intl.formatMessage({ id: 'stats.duel.noGames' }, { name })),
-              { type: 'conjunction' },
-            )
-          )}
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
-          <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
-            {origin.periodLabel}
-          </span>
-          {played ? (
-            <PosterShare
-              testId="duel-share"
-              fileName="mano-a-mano"
-              text={intl.formatMessage(
-                { id: 'stats.duel.shareText' },
-                {
-                  a: leftName,
-                  b: rightName,
-                  score: tally,
+              intl.formatList(
+                absent.map((name) => intl.formatMessage({ id: 'stats.duel.noGames' }, { name })),
+                { type: 'conjunction' },
+              )
+            )}
+          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
+            <span className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
+              {origin.periodLabel}
+            </span>
+            {played ? (
+              <PosterShare
+                testId="duel-share"
+                fileName="mano-a-mano"
+                text={intl.formatMessage(
+                  { id: 'stats.duel.shareText' },
+                  {
+                    a: leftName,
+                    b: rightName,
+                    score: tally,
+                    group: origin.groupName,
+                    period: origin.periodLabel,
+                  },
+                )}
+                url={origin.url}
+                poster={() => ({
+                  kind: 'duel',
                   group: origin.groupName,
                   period: origin.periodLabel,
-                },
-              )}
-              url={origin.url}
-              poster={() => ({
-                kind: 'duel',
-                group: origin.groupName,
-                period: origin.periodLabel,
-                app: intl.formatMessage({ id: 'app.name' }),
-                title: intl.formatMessage({ id: 'stats.tab.duel' }),
-                left: leftName,
-                right: rightName,
-                leftFace: posterFace(leftPlayer),
-                rightFace: posterFace(rightPlayer),
-                score: tally,
-                rows: lines.map((line) => ({
-                  label: line.label,
-                  left: line.leftText,
-                  right: line.rightText,
-                  lead: line.lead,
-                })),
-                detail: againstText,
-              })}
-            />
-          ) : null}
-        </div>
-      </StageCard>
+                  app: intl.formatMessage({ id: 'app.name' }),
+                  title: intl.formatMessage({ id: 'stats.tab.duel' }),
+                  left: leftName,
+                  right: rightName,
+                  leftFace: posterFace(leftPlayer),
+                  rightFace: posterFace(rightPlayer),
+                  score: tally,
+                  rows: lines.map((line) => ({
+                    label: line.label,
+                    left: line.leftText,
+                    right: line.rightText,
+                    lead: line.lead,
+                  })),
+                  detail: againstText,
+                })}
+              />
+            ) : null}
+          </div>
+        </StageCard>
+      ) : null}
 
       {/*
        * Wide: the numbers on the left, what is between them and their
@@ -461,7 +479,7 @@ export function Duel({
        * attributes first where it is about building teams.
        */}
       <div className="grid grid-cols-1 items-start gap-4 @5xl:grid-cols-5">
-        {played ? (
+        {played && showStats ? (
           <Card className={cn('@5xl:col-span-3', skillsFirst && 'order-last @5xl:order-none')}>
             <table className="w-full table-fixed">
               <caption className="sr-only">
@@ -515,17 +533,17 @@ export function Duel({
         <div
           className={cn(
             'flex min-w-0 flex-col gap-4',
-            played ? '@5xl:col-span-2' : '@5xl:col-span-5',
+            played && showStats ? '@5xl:col-span-2' : '@5xl:col-span-5',
           )}
         >
-          {played || acquainted !== undefined ? (
+          {(played && showStats) || acquainted !== undefined ? (
             <Card className="flex flex-col gap-4" data-testid="duel-between">
               {acquainted === undefined ? null : (
                 <p className="font-semibold" data-testid="duel-acquainted">
                   <FormattedMessage id={acquainted ? 'stats.duel.know' : 'stats.duel.dontKnow'} />
                 </p>
               )}
-              {played ? (
+              {played && showStats ? (
                 <>
                   <div className="flex flex-col gap-1">
                     <h3 className="font-semibold">
@@ -547,22 +565,29 @@ export function Duel({
             </Card>
           ) : null}
           {extra}
-          {pair === undefined || rated === undefined ? null : (
+          {pair === undefined || rated === undefined || !showSkills ? null : (
             <Card className="@container flex min-w-0 flex-col gap-3" data-testid="duel-skills">
-              <div className="flex flex-col gap-1">
-                <h3 className="font-semibold">
-                  <FormattedMessage id="compare.skills" />
-                </h3>
-                <p className="text-sm text-text-muted">
-                  <FormattedMessage id="stats.duel.skills.hint" />
-                </p>
-              </div>
+              {/* As they stand today, whatever the period above says. */}
+              <h3 className="flex items-center gap-2 font-semibold">
+                <FormattedMessage id="compare.skills" />
+                <Badge>
+                  <FormattedMessage id="compare.today" />
+                </Badge>
+                <span className="sr-only">
+                  <FormattedMessage id="compare.today.hint" />
+                </span>
+              </h3>
+              {rated.some(Boolean) ? <Legend pair={pair} /> : null}
               {rated.some(Boolean) ? (
                 /* Side by side where the card is wide (a tablet), stacked in the column. */
                 <div className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2">
                   <div className="mx-auto w-full max-w-sm">
                     <Radar
                       axes={groups.map((id) => intl.formatMessage({ id: `attribute.short.${id}` }))}
+                      titles={groups.map((id) =>
+                        intl.formatMessage({ id: `attribute.group.${id}` }),
+                      )}
+                      names={pair.map((person) => person.name)}
                       series={pair.map((person) =>
                         groups.map((id) => groupValue(person.attributes, id)),
                       )}
@@ -584,6 +609,39 @@ export function Duel({
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * The radar's key, over the two columns of the table under it: each side's
+ * face, name and line, the left one on the left.
+ */
+function Legend({ pair }: { pair: readonly [Contender, Contender] }) {
+  const intl = useIntl()
+  return (
+    <ul
+      aria-label={intl.formatMessage({ id: 'compare.legend' })}
+      className="grid grid-cols-2 gap-3"
+      data-testid="duel-legend"
+    >
+      {pair.map((person, index) => (
+        <li
+          key={person.player.id}
+          className={cn('flex min-w-0 items-center gap-2', index === 1 && 'flex-row-reverse')}
+        >
+          <PlayerAvatar player={person.player} size="sm" zoomable={false} />
+          <span
+            className={cn('flex min-w-0 flex-col gap-1', index === 1 ? 'items-end' : 'items-start')}
+          >
+            <span className="max-w-full truncate text-sm font-semibold">{person.name}</span>
+            <span
+              aria-hidden="true"
+              className={cn('block w-10 border-t-4', seriesStyle[index]?.swatch)}
+            />
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
