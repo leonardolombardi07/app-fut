@@ -3,7 +3,6 @@ import { Trophy } from 'lucide-react'
 import { useMemo, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
-import { type Sources } from './scope'
 import { type SourceOptions } from './use-stats'
 
 /** What one side of the group's games adds up to in the period. */
@@ -18,11 +17,9 @@ const none: Side = { count: 0, days: 0, matches: 0, goals: 0 }
  */
 export function SourcesSplit({
   stats,
-  sources,
   options,
 }: {
   stats: GroupStats
-  sources: Sources
   /** What the period holds before the filters, to tell "none played" from "filtered out". */
   options: SourceOptions
 }) {
@@ -45,10 +42,10 @@ export function SourcesSplit({
   }, [stats.days])
 
   function detail(kind: 'sessions' | 'competitions', side: Side): string {
-    const choice = kind === 'sessions' ? sources.sessions : sources.competitions
+    /* The period has some, and none counted: a filter (which ones, a weekday) left them out. */
     const exists =
       kind === 'sessions' ? options.sessions.length > 0 : options.competitions.length > 0
-    if (side.count === 0 && exists && choice.kind !== 'all') {
+    if (side.count === 0 && exists) {
       return intl.formatMessage({ id: 'stats.sources.filteredOut' })
     }
     if (side.count === 0) {

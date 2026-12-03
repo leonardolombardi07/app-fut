@@ -554,7 +554,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                 ) : (
                   <>
                     <TabPanel value="geral" className="flex flex-col gap-6">
-                      <SourcesSplit stats={stats} sources={sources} options={options} />
+                      <SourcesSplit stats={stats} options={options} />
                       <Overview
                         stats={stats}
                         players={players}
