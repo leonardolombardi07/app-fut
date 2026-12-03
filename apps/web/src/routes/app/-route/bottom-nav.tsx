@@ -12,7 +12,7 @@ import {
   PanelLeftOpen,
   Trophy,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { lazy, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { SoccerBall } from '@/components/icons/soccer-ball'
@@ -29,6 +29,14 @@ import { StatsMenu } from './stats-menu'
 import { useRail } from './use-rail'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { UserSwitcher } from '../-shared/user-switcher'
+
+/* The cards that read the group's data load on their first open, outside the first script. */
+const SessionsMenu = lazy(() =>
+  import('./recent-menu').then((module) => ({ default: module.SessionsMenu })),
+)
+const CompetitionsMenu = lazy(() =>
+  import('./recent-menu').then((module) => ({ default: module.CompetitionsMenu })),
+)
 
 /**
  * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
@@ -55,7 +63,7 @@ type Item = {
    * A card shown on the rail while the pointer rests on the item. Left out
    * while the screen is already inside `path`: it would only repeat the page.
    */
-  preview?: { path: string; content: () => ReactNode }
+  preview?: { path: string; content: () => ReactNode; wide?: boolean }
 }
 
 const placeClass: Record<Place, string> = {
@@ -162,6 +170,11 @@ export function BottomNav({
         glyph: <SoccerBall aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/peladas', params },
         place: 'both',
+        preview: {
+          path: `${home}/peladas`,
+          content: () => <SessionsMenu groupId={shown.id} />,
+          wide: true,
+        },
       },
       {
         id: 'nav-competitions',
@@ -169,6 +182,11 @@ export function BottomNav({
         glyph: <Trophy aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/campeonatos', params },
         place: 'rail',
+        preview: {
+          path: `${home}/campeonatos`,
+          content: () => <CompetitionsMenu groupId={shown.id} />,
+          wide: true,
+        },
       },
       {
         id: 'nav-ledger',
@@ -236,7 +254,12 @@ export function BottomNav({
     /* The card is headed by the item's name, so on a closed rail it stands in for the tooltip. */
     if (preview !== undefined) {
       return (
-        <NavPreview key={item.id} title={item.label} content={preview.content}>
+        <NavPreview
+          key={item.id}
+          title={item.label}
+          content={preview.content}
+          wide={preview.wide ?? false}
+        >
           {link}
         </NavPreview>
       )
