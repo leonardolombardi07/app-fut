@@ -159,7 +159,7 @@ export function ColumnsSheet({
           <div data-testid="column-wrap">
             <Switch
               label={intl.formatMessage({ id: 'attribute.table.wrap' })}
-              description={intl.formatMessage({ id: 'attribute.table.wrap.description' })}
+              help={intl.formatMessage({ id: 'attribute.table.wrap.description' })}
               checked={layout.wrap}
               onCheckedChange={(wrap) => {
                 onChange({ ...layout, wrap })

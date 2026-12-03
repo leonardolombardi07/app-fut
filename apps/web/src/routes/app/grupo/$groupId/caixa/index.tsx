@@ -783,7 +783,7 @@ function LedgerScreen() {
       {plan.length > 1 ? (
         <Switch
           label={intl.formatMessage({ id: 'ledger.simplify' })}
-          description={intl.formatMessage({ id: 'ledger.simplify.hint' })}
+          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
           checked={simplify}
           onCheckedChange={setSimplify}
         />

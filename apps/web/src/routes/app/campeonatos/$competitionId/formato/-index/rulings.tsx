@@ -218,6 +218,7 @@ function RulingSheet({
       <div className="flex flex-col gap-4">
         <Combobox
           label={intl.formatMessage({ id: 'ruling.team' })}
+          required
           value={teamId}
           data-testid="ruling-team"
           options={candidates.map((team) => ({ value: team.id, label: team.name }))}
@@ -261,6 +262,7 @@ function RulingSheet({
             {tableStages.length > 1 ? (
               <Combobox
                 label={intl.formatMessage({ id: 'games.stage' })}
+                required
                 value={stageId}
                 options={tableStages.map((stage) => ({ value: stage.id, label: stage.name }))}
                 onValueChange={setStageId}
@@ -268,6 +270,7 @@ function RulingSheet({
             ) : null}
             <Stepper
               label={intl.formatMessage({ id: 'ruling.points.amount' })}
+              required
               decreaseLabel={intl.formatMessage({ id: 'ruling.points.less' })}
               increaseLabel={intl.formatMessage({ id: 'ruling.points.more' })}
               min={-30}
@@ -315,6 +318,7 @@ function RulingSheet({
 
         <TextArea
           label={intl.formatMessage({ id: 'ruling.reason' })}
+          required
           value={reason}
           maxLength={280}
           data-testid="ruling-reason"
@@ -378,6 +382,7 @@ function VoidSheet({
       <div className="flex flex-col gap-4">
         <TextArea
           label={intl.formatMessage({ id: 'ruling.reason' })}
+          required
           value={reason}
           maxLength={280}
           onChange={(event) => {

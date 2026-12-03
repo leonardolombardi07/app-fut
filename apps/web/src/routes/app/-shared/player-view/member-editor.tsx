@@ -38,6 +38,8 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
       </p>
       <Segmented
         label={intl.formatMessage({ id: 'member.edit.role' })}
+        showLabel
+        required
         value={membership.role}
         onValueChange={(role) => {
           void updateMember({ membershipId: membership.id, role })
@@ -49,6 +51,8 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
       />
       <Segmented
         label={intl.formatMessage({ id: 'member.edit.billing' })}
+        showLabel
+        required
         value={membership.billing}
         onValueChange={(billing) => {
           void updateMember({ membershipId: membership.id, billing })
@@ -61,6 +65,7 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
       {/* Thirteen positions read faster grouped by line, in pitch order. */}
       <Combobox
         label={intl.formatMessage({ id: 'member.edit.position' })}
+        required
         value={player.position}
         data-testid="member-position"
         options={Line.options.flatMap((line) =>

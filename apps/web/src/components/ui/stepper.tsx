@@ -1,5 +1,5 @@
 import { Minus, Plus } from 'lucide-react'
-import { FieldHelp } from './field'
+import { FieldHelp, RequiredMark } from './field'
 import { IconButton } from './icon-button'
 
 type StepperProps = {
@@ -7,6 +7,8 @@ type StepperProps = {
   label: string
   /** An explanation behind a "?" beside the label. */
   help?: string
+  /** Marks the label as required: the form cannot be sent without this value. */
+  required?: boolean
   /** Name of the minus button, e.g. "One goal fewer for Azul". */
   decreaseLabel: string
   /** Name of the plus button. */
@@ -25,6 +27,7 @@ type StepperProps = {
 export function Stepper({
   label,
   help,
+  required = false,
   decreaseLabel,
   increaseLabel,
   value,
@@ -38,7 +41,10 @@ export function Stepper({
   return (
     <div className="flex min-h-12 items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 font-semibold break-words">{label}</span>
+        <span className="min-w-0 font-semibold break-words">
+          {label}
+          {required ? <RequiredMark /> : null}
+        </span>
         {help === undefined ? null : <FieldHelp label={label} help={help} />}
       </span>
       <span className="flex shrink-0 items-center gap-1">

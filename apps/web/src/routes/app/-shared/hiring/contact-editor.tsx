@@ -46,7 +46,12 @@ function changeFor(
 export function ContactEditor({ player }: { player: Player }) {
   const intl = useIntl()
   return (
-    <Section title={intl.formatMessage({ id: 'contact.edit.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'contact.edit.title' })}
+      {...(player.ageBand === 'teen'
+        ? {}
+        : { help: intl.formatMessage({ id: 'contact.edit.hint' }) })}
+    >
       <Card className="flex flex-col gap-5" data-testid="contact-editor">
         {player.ageBand === 'teen' ? (
           <p className="text-sm text-text-muted">
@@ -54,9 +59,6 @@ export function ContactEditor({ player }: { player: Player }) {
           </p>
         ) : (
           <>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="contact.edit.hint" />
-            </p>
             {/* Keyed by what is stored, so an undo or another tab's edit resets the field. */}
             {channels.map((channel) => (
               <ChannelRow

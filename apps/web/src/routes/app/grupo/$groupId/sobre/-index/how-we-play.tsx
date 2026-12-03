@@ -34,25 +34,23 @@ export function HowWePlay({ group, can }: { group: Group; can: Can }) {
       <Card className="flex flex-col gap-3" data-testid="overview-how">
         {defaults ? (
           <>
-            <div className="flex flex-col gap-1.5">
-              <p className="text-sm font-semibold">
-                <FormattedMessage id="group.overview.format" />
-              </p>
-              <Segmented
-                label={intl.formatMessage({ id: 'group.overview.format' })}
-                value={group.format}
-                options={GameFormat.options.map((value) => ({
-                  value,
-                  label: intl.formatMessage({ id: `format.${value}` }),
-                }))}
-                onValueChange={(next) => {
-                  void setGroupDefaults({ groupId: group.id, format: next })
-                }}
-              />
-            </div>
+            <Segmented
+              label={intl.formatMessage({ id: 'group.overview.format' })}
+              showLabel
+              required
+              value={group.format}
+              options={GameFormat.options.map((value) => ({
+                value,
+                label: intl.formatMessage({ id: `format.${value}` }),
+              }))}
+              onValueChange={(next) => {
+                void setGroupDefaults({ groupId: group.id, format: next })
+              }}
+            />
             <Stepper
               label={intl.formatMessage({ id: 'rules.size' })}
               help={intl.formatMessage({ id: 'settings.session.hint' })}
+              required
               decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
               increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
               min={2}
@@ -82,9 +80,6 @@ export function HowWePlay({ group, can }: { group: Group; can: Can }) {
               <FeeField group={group} fee="monthlyFee" />
               <FeeField group={group} fee="dropInFee" />
             </div>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="group.overview.fees.hint" />
-            </p>
           </div>
         ) : (
           <>
@@ -136,6 +131,7 @@ function FeeField({ group, fee }: { group: Group; fee: Fee }) {
       /* A change from elsewhere, or an undo, shows at once. */
       key={current}
       label={intl.formatMessage({ id: feeLabel[fee] })}
+      help={intl.formatMessage({ id: 'group.overview.fees.hint' })}
       inputMode="decimal"
       defaultValue={shown}
       data-testid={`group-${fee}`}

@@ -107,7 +107,7 @@ export function OfferAnswer({
             <TextField
               label={intl.formatMessage({ id: 'hire.answer.price' })}
               required
-              hint={intl.formatMessage({ id: 'hire.answer.priceHint' })}
+              help={intl.formatMessage({ id: 'hire.answer.priceHint' })}
               inputMode="decimal"
               value={typed}
               data-testid={`offer-price-${call.id}`}

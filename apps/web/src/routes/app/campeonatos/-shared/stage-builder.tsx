@@ -18,7 +18,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { TextField } from '@/components/ui/field'
+import { RequiredMark, TextField } from '@/components/ui/field'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
@@ -300,10 +300,14 @@ export function StageBuilder({
   )
 }
 
+/** Every choice labelled this way always has a value, which the stage needs: it carries the required mark. */
 function Labelled({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-sm font-semibold">{label}</span>
+      <span className="text-sm font-semibold">
+        {label}
+        <RequiredMark />
+      </span>
       {children}
     </div>
   )
@@ -384,6 +388,7 @@ function Entries({
           >
             <Combobox
               label={intl.formatMessage({ id: 'builder.entry.kind' })}
+              required
               value={entry.kind}
               data-testid={`entry-kind-${stage.id}-${String(index)}`}
               options={entryKinds.map((kind) => ({
@@ -399,6 +404,7 @@ function Entries({
             {entry.kind === 'registered' ? null : (
               <Combobox
                 label={intl.formatMessage({ id: 'builder.entry.stage' })}
+                required
                 value={entry.stageId}
                 options={sources.map((row) => ({ value: row.id, label: row.name }))}
                 onValueChange={(stageId) => {
@@ -410,6 +416,7 @@ function Entries({
               <>
                 <Stepper
                   label={intl.formatMessage({ id: 'builder.entry.from' })}
+                  required
                   decreaseLabel={intl.formatMessage({ id: 'rules.less' })}
                   increaseLabel={intl.formatMessage({ id: 'rules.more' })}
                   min={1}
@@ -421,6 +428,7 @@ function Entries({
                 />
                 <Stepper
                   label={intl.formatMessage({ id: 'builder.entry.to' })}
+                  required
                   decreaseLabel={intl.formatMessage({ id: 'rules.less' })}
                   increaseLabel={intl.formatMessage({ id: 'rules.more' })}
                   min={entry.from}
@@ -436,6 +444,7 @@ function Entries({
             {entry.kind === 'groupPlaces' ? (
               <Stepper
                 label={intl.formatMessage({ id: 'builder.entry.count' })}
+                required
                 decreaseLabel={intl.formatMessage({ id: 'rules.less' })}
                 increaseLabel={intl.formatMessage({ id: 'rules.more' })}
                 min={1}
@@ -453,6 +462,7 @@ function Entries({
               <>
                 <Stepper
                   label={intl.formatMessage({ id: 'builder.entry.place' })}
+                  required
                   decreaseLabel={intl.formatMessage({ id: 'rules.less' })}
                   increaseLabel={intl.formatMessage({ id: 'rules.more' })}
                   min={1}
@@ -464,6 +474,7 @@ function Entries({
                 />
                 <Stepper
                   label={intl.formatMessage({ id: 'builder.entry.count' })}
+                  required
                   decreaseLabel={intl.formatMessage({ id: 'rules.less' })}
                   increaseLabel={intl.formatMessage({ id: 'rules.more' })}
                   min={1}
@@ -535,6 +546,7 @@ function TieRuleFields({
       </Labelled>
       <Combobox
         label={intl.formatMessage({ id: 'builder.level' })}
+        required
         value={rule.level}
         data-testid={`${testId}-level`}
         options={(['penalties', 'betterPlaced'] as const).map((level) => ({
@@ -594,6 +606,7 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
   const walkoverField = (
     <Stepper
       label={intl.formatMessage({ id: 'format.walkover' })}
+      required
       {...stepper}
       min={0}
       max={20}
@@ -636,6 +649,7 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
               {stage.gamesEach === undefined ? null : (
                 <Stepper
                   label={intl.formatMessage({ id: 'builder.gamesEach' })}
+                  required
                   {...stepper}
                   min={1}
                   max={40}
@@ -657,6 +671,7 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Stepper
               label={intl.formatMessage({ id: 'builder.groupCount' })}
+              required
               {...stepper}
               min={1}
               max={16}
@@ -705,6 +720,7 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
           {seeding}
           <Stepper
             label={intl.formatMessage({ id: 'builder.rounds' })}
+            required
             {...stepper}
             min={1}
             max={31}
@@ -759,6 +775,7 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
               {stage.rounds === undefined ? null : (
                 <Stepper
                   label={intl.formatMessage({ id: 'builder.knockout.rounds' })}
+                  required
                   {...stepper}
                   min={1}
                   max={6}
@@ -824,6 +841,7 @@ function TableRules<Kind extends TableStage>({
           <Stepper
             key={result}
             label={intl.formatMessage({ id: `format.points.${result}` })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'format.points.less' })}
             increaseLabel={intl.formatMessage({ id: 'format.points.more' })}
             min={result === 'loss' ? -5 : 0}

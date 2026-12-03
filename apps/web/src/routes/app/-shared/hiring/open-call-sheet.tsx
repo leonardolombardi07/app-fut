@@ -196,6 +196,8 @@ export function OpenCallSheet({
         {preset === undefined && kinds.length > 1 ? (
           <Segmented
             label={intl.formatMessage({ id: 'discover.open.kind' })}
+            showLabel
+            required
             value={kind}
             onValueChange={setKind}
             options={kinds}
@@ -245,6 +247,8 @@ export function OpenCallSheet({
         {kind === 'competitionEntry' ? null : (
           <Segmented
             label={intl.formatMessage({ id: 'discover.open.role' })}
+            showLabel
+            required
             value={role}
             onValueChange={setRole}
             options={[
@@ -264,6 +268,7 @@ export function OpenCallSheet({
           label={intl.formatMessage({
             id: kind === 'competitionEntry' ? 'discover.open.teams' : 'discover.open.spots',
           })}
+          required
           decreaseLabel={intl.formatMessage({ id: 'discover.open.spots.less' })}
           increaseLabel={intl.formatMessage({ id: 'discover.open.spots.more' })}
           value={spots}
@@ -276,6 +281,7 @@ export function OpenCallSheet({
         {kind === 'session' && role === 'goalkeeper' ? (
           <Combobox
             label={intl.formatMessage({ id: 'discover.open.pays' })}
+            required
             value={String(pays)}
             options={payOptions.map((amount) => ({
               value: String(amount),
@@ -293,6 +299,7 @@ export function OpenCallSheet({
         <Combobox
           label={intl.formatMessage({ id: 'discover.open.policy' })}
           help={intl.formatMessage({ id: 'discover.open.policy.hint' })}
+          required
           value={policy}
           options={policyKeys.map((key) => ({
             value: key,

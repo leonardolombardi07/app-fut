@@ -136,6 +136,8 @@ export function NewVenueSheet({
         />
         <Segmented
           label={intl.formatMessage({ id: 'venue.court.format' })}
+          showLabel
+          required
           value={format}
           onValueChange={(next) => {
             setFormat(next)
@@ -148,6 +150,7 @@ export function NewVenueSheet({
         />
         <Stepper
           label={intl.formatMessage({ id: 'rules.size' })}
+          required
           decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
           increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
           min={2}

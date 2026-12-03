@@ -362,6 +362,76 @@ function SegmentedDemo({ media = false }: { media?: boolean }) {
   )
 }
 
+/** A form's controls with a shown label, the required mark and a "?". */
+function FieldControlsDemo({
+  control,
+  disabled = false,
+}: {
+  control: 'segmented' | 'switch' | 'stepper' | 'slider'
+  disabled?: boolean
+}) {
+  const [side, setSide] = useState<'home' | 'away'>('home')
+  const [on, setOn] = useState(true)
+  const [count, setCount] = useState(5)
+  const help = 'Vale para todas as partidas do dia; uma partida pode mudar.'
+  switch (control) {
+    case 'segmented':
+      return (
+        <div className="w-80">
+          <Segmented
+            label="Mando"
+            showLabel
+            required
+            help={help}
+            disabled={disabled}
+            value={side}
+            onValueChange={setSide}
+            options={[
+              { value: 'home', label: 'Em casa' },
+              { value: 'away', label: 'Fora' },
+            ]}
+          />
+        </div>
+      )
+    case 'switch':
+      return (
+        <div className="w-80">
+          <Switch label="Limite de vagas" help={help} checked={on} onCheckedChange={setOn} />
+        </div>
+      )
+    case 'stepper':
+      return (
+        <div className="w-80">
+          <Stepper
+            label="Jogadores por time"
+            required
+            help={help}
+            decreaseLabel="Um a menos"
+            increaseLabel="Um a mais"
+            value={count}
+            onValueChange={setCount}
+            min={2}
+            max={11}
+          />
+        </div>
+      )
+    case 'slider':
+      return (
+        <div className="w-80">
+          <Slider
+            label="Minutos"
+            required
+            help={help}
+            value={count}
+            onValueChange={setCount}
+            min={1}
+            max={90}
+          />
+        </div>
+      )
+  }
+}
+
 function SwitchDemo({ initial, disabled }: { initial: boolean; disabled?: boolean }) {
   const [checked, setChecked] = useState(initial)
   return (
@@ -1310,6 +1380,14 @@ export const catalog: CatalogEntry[] = [
     states: [
       { name: 'two options', render: () => <SegmentedDemo /> },
       { name: 'with media', render: () => <SegmentedDemo media /> },
+      {
+        name: 'shown label, required, help',
+        render: () => <FieldControlsDemo control="segmented" />,
+      },
+      {
+        name: 'disabled, help still opens',
+        render: () => <FieldControlsDemo control="segmented" disabled />,
+      },
     ],
   },
   {
@@ -1346,6 +1424,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'unset', render: () => <SliderDemo initial={null} /> },
       { name: 'small', render: () => <SliderDemo initial={92} size="sm" /> },
       { name: 'disabled', render: () => <SliderDemo initial={70} disabled /> },
+      { name: 'required, with help', render: () => <FieldControlsDemo control="slider" /> },
     ],
   },
   {
@@ -1360,6 +1439,7 @@ export const catalog: CatalogEntry[] = [
         name: 'with help',
         render: () => <StepperDemo initial={3} help="Conta só os gols da partida em andamento." />,
       },
+      { name: 'required, with help', render: () => <FieldControlsDemo control="stepper" /> },
     ],
   },
   {
@@ -1369,6 +1449,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'off', render: () => <SwitchDemo initial={false} /> },
       { name: 'on', render: () => <SwitchDemo initial /> },
       { name: 'disabled', render: () => <SwitchDemo initial={false} disabled /> },
+      { name: 'with help', render: () => <FieldControlsDemo control="switch" /> },
     ],
   },
   {

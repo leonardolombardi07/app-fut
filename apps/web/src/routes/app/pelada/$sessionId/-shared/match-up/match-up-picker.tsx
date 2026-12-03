@@ -189,6 +189,7 @@ export function MatchUpPicker({
         <div className="grid grid-cols-2 gap-2">
           <Combobox
             label={intl.formatMessage({ id: 'play.home' })}
+            required
             value={picks.home?.id}
             data-testid="pick-home"
             options={matchUp.teams.map((team) => ({ value: team.id, label: team.name }))}
@@ -199,6 +200,7 @@ export function MatchUpPicker({
           />
           <Combobox
             label={intl.formatMessage({ id: 'play.away' })}
+            required
             value={picks.away?.id}
             data-testid="pick-away"
             options={matchUp.teams

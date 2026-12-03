@@ -87,6 +87,16 @@ export const pelada = {
     'São o padrão desta pelada: uma partida pode ter outro tempo e um time pode jogar com mais ou menos gente. Dá para mudar até durante o jogo.',
   'rules.minutes.default': 'Minutos por partida (padrão)',
   'rules.size.default': 'Jogadores por time (padrão)',
+  'rules.size.help':
+    'É o padrão desta pelada. Na hora de montar os times, um time pode jogar com mais ou menos gente.',
+  'rules.timed.help':
+    'Ligado, cada partida tem uma duração padrão. Desligado, a partida não tem tempo e termina quando for encerrada.',
+  'rules.minutes.help':
+    'É a duração padrão das partidas desta pelada. Uma partida pode ter outro tempo, e dá para mudar até durante o jogo.',
+  'rules.capacity.limited.help':
+    'Ligado, quem confirmar depois que as vagas acabarem entra na espera. Desligado, todo mundo que confirmar joga.',
+  'rules.capacity.help':
+    'Quantas pessoas jogam, contando os reservas. Quem confirmar depois disso entra na espera.',
 
   'settings.session.title': 'Pelada',
   'settings.session.hint':

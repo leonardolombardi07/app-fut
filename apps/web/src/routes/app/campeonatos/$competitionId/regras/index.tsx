@@ -105,6 +105,7 @@ function Rules({ championship }: { championship: Championship }) {
           <Card>
             <Stepper
               label={intl.formatMessage({ id: 'championship.new.minutes' })}
+              required
               decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
               increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
               min={5}
@@ -118,6 +119,7 @@ function Rules({ championship }: { championship: Championship }) {
             />
             <Stepper
               label={intl.formatMessage({ id: 'championship.new.rest' })}
+              required
               {...stepper}
               min={0}
               max={600}
@@ -129,6 +131,7 @@ function Rules({ championship }: { championship: Championship }) {
             />
             <Combobox
               label={intl.formatMessage({ id: 'rules.timeZone' })}
+              required
               help={intl.formatMessage({ id: 'rules.timeZone.hint' })}
               value={settings.timeZone}
               options={timeZones.map((zone) => ({
@@ -146,6 +149,7 @@ function Rules({ championship }: { championship: Championship }) {
           <Card>
             <Stepper
               label={intl.formatMessage({ id: 'rules.discipline.yellows' })}
+              required
               {...stepper}
               min={0}
               max={10}
@@ -157,6 +161,7 @@ function Rules({ championship }: { championship: Championship }) {
             />
             <Stepper
               label={intl.formatMessage({ id: 'rules.discipline.yellowGames' })}
+              required
               {...stepper}
               min={1}
               max={10}
@@ -170,6 +175,7 @@ function Rules({ championship }: { championship: Championship }) {
             />
             <Stepper
               label={intl.formatMessage({ id: 'rules.discipline.redGames' })}
+              required
               {...stepper}
               min={1}
               max={10}
@@ -252,6 +258,7 @@ function Registration({ championship, settings, save }: SectionProps) {
             <TextField
               type="date"
               label={intl.formatMessage({ id: 'game.day' })}
+              required
               value={localDay(closesAt)}
               data-testid="rules-closes-day"
               onChange={(event) => {
@@ -266,6 +273,7 @@ function Registration({ championship, settings, save }: SectionProps) {
             <TextField
               type="time"
               label={intl.formatMessage({ id: 'game.time' })}
+              required
               value={localTime(closesAt)}
               onChange={(event) => {
                 const at = fromLocal(localDay(closesAt), event.target.value)
@@ -300,6 +308,7 @@ function Registration({ championship, settings, save }: SectionProps) {
             {registration[key] === null ? null : (
               <Stepper
                 label={intl.formatMessage({ id: 'rules.registration.limit' })}
+                required
                 {...stepper}
                 min={1}
                 max={60}
@@ -401,6 +410,7 @@ function LateEntryForm({
   const ready = playerId !== undefined && teamId !== undefined && reason.trim() !== ''
   return (
     <form
+      noValidate
       id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
@@ -419,6 +429,7 @@ function LateEntryForm({
     >
       <Combobox
         label={intl.formatMessage({ id: 'rules.registration.late.who' })}
+        required
         value={playerId}
         data-testid="late-player"
         options={candidates.map((row) => ({ value: row.id, label: row.name }))}
@@ -426,6 +437,7 @@ function LateEntryForm({
       />
       <Combobox
         label={intl.formatMessage({ id: 'rules.registration.late.team' })}
+        required
         value={teamId}
         data-testid="late-team"
         options={competition.teams.map((row) => ({ value: row.id, label: row.name }))}
@@ -433,6 +445,7 @@ function LateEntryForm({
       />
       <TextArea
         label={intl.formatMessage({ id: 'ruling.reason' })}
+        required
         value={reason}
         maxLength={280}
         data-testid="late-reason"
@@ -481,6 +494,7 @@ function PeriodFields({ period }: { period: ReturnType<typeof usePeriod> }) {
       <TextField
         type="date"
         label={intl.formatMessage({ id: 'rules.period.from' })}
+        required
         value={fields.fromDay}
         onChange={(event) => {
           fields.setFromDay(event.target.value)
@@ -489,6 +503,7 @@ function PeriodFields({ period }: { period: ReturnType<typeof usePeriod> }) {
       <TextField
         type="time"
         label={intl.formatMessage({ id: 'game.time' })}
+        required
         value={fields.fromTime}
         onChange={(event) => {
           fields.setFromTime(event.target.value)
@@ -497,6 +512,7 @@ function PeriodFields({ period }: { period: ReturnType<typeof usePeriod> }) {
       <TextField
         type="date"
         label={intl.formatMessage({ id: 'rules.period.to' })}
+        required
         value={fields.toDay}
         onChange={(event) => {
           fields.setToDay(event.target.value)
@@ -505,6 +521,7 @@ function PeriodFields({ period }: { period: ReturnType<typeof usePeriod> }) {
       <TextField
         type="time"
         label={intl.formatMessage({ id: 'game.time' })}
+        required
         value={fields.toTime}
         onChange={(event) => {
           fields.setToTime(event.target.value)
@@ -547,11 +564,10 @@ function Availability({ championship, settings, save }: SectionProps) {
   }))
 
   return (
-    <Section title={intl.formatMessage({ id: 'rules.availability' })}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="rules.availability.hint" />
-      </p>
-
+    <Section
+      title={intl.formatMessage({ id: 'rules.availability' })}
+      help={intl.formatMessage({ id: 'rules.availability.hint' })}
+    >
       <Card>
         <h3 className="font-semibold">
           <FormattedMessage id="rules.blackouts" />
@@ -615,6 +631,7 @@ function Availability({ championship, settings, save }: SectionProps) {
           <div className="flex flex-col gap-3 pt-2">
             <Combobox
               label={intl.formatMessage({ id: 'rules.blackout.court' })}
+              required
               value={courtId}
               options={[
                 { value: '', label: intl.formatMessage({ id: 'rules.blackout.all' }) },
@@ -708,6 +725,7 @@ function Availability({ championship, settings, save }: SectionProps) {
           <div className="flex flex-col gap-3 pt-2">
             <Combobox
               label={intl.formatMessage({ id: 'rules.team' })}
+              required
               value={absentTeam}
               options={teamOptions}
               onValueChange={setAbsentTeam}
@@ -786,6 +804,7 @@ function Availability({ championship, settings, save }: SectionProps) {
           <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
             <Combobox
               label={intl.formatMessage({ id: 'rules.team' })}
+              required
               value={hoursTeam}
               options={teamOptions}
               onValueChange={setHoursTeam}
@@ -793,6 +812,7 @@ function Availability({ championship, settings, save }: SectionProps) {
             <TextField
               type="time"
               label={intl.formatMessage({ id: 'rules.hours.earliest' })}
+              required
               value={earliest}
               onChange={(event) => {
                 setEarliest(event.target.value)
@@ -801,6 +821,7 @@ function Availability({ championship, settings, save }: SectionProps) {
             <TextField
               type="time"
               label={intl.formatMessage({ id: 'rules.hours.latest' })}
+              required
               value={latest}
               onChange={(event) => {
                 setLatest(event.target.value)
@@ -894,6 +915,7 @@ function Referees({ championship, settings, save }: SectionProps) {
           ))}
         </ul>
         <form
+          noValidate
           className="grid grid-cols-1 items-end gap-3 sm:grid-cols-3"
           onSubmit={(event) => {
             event.preventDefault()
@@ -911,6 +933,7 @@ function Referees({ championship, settings, save }: SectionProps) {
         >
           <TextField
             label={intl.formatMessage({ id: 'rules.referee.name' })}
+            required
             value={name}
             maxLength={60}
             data-testid="referee-name"
@@ -1038,6 +1061,7 @@ function CreateSeries({
   const left = others.filter((row) => !divisions.includes(row.id))
   return (
     <form
+      noValidate
       id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
@@ -1054,6 +1078,7 @@ function CreateSeries({
     >
       <TextField
         label={intl.formatMessage({ id: 'series.create.name' })}
+        required
         value={name}
         maxLength={60}
         data-testid="series-name"
@@ -1063,6 +1088,7 @@ function CreateSeries({
       />
       <Stepper
         label={intl.formatMessage({ id: 'series.create.movement' })}
+        required
         decreaseLabel={intl.formatMessage({ id: 'rules.less' })}
         increaseLabel={intl.formatMessage({ id: 'rules.more' })}
         min={0}

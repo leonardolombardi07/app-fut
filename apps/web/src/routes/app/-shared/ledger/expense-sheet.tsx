@@ -21,7 +21,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Combobox } from '@/components/ui/combobox'
-import { TextArea, TextField } from '@/components/ui/field'
+import { RequiredMark, TextArea, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { recordExpense, usePlayers } from '@/lib/data'
@@ -270,6 +270,7 @@ export function ExpenseSheet({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-semibold">
               <FormattedMessage id="ledger.expense.category" />
+              <RequiredMark />
             </legend>
             <div className="flex flex-wrap gap-2">
               {categories.map((category) => {
@@ -370,6 +371,7 @@ export function ExpenseSheet({
           )}
           <Combobox
             label={intl.formatMessage({ id: 'ledger.expense.paidBy' })}
+            required
             value={draft.paidBy}
             disabled={!access.manage}
             options={(access.manage ? parties : [viewer]).map((party) => ({
@@ -406,6 +408,7 @@ export function ExpenseSheet({
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1.5 text-sm font-semibold">
               <FormattedMessage id="ledger.expense.splitAmong" />
+              <RequiredMark />
             </legend>
             <div className="flex flex-wrap gap-2">
               {access.manage ? (
@@ -461,6 +464,8 @@ export function ExpenseSheet({
           </fieldset>
           <Segmented
             label={intl.formatMessage({ id: 'ledger.expense.method' })}
+            showLabel
+            required
             value={draft.method}
             onValueChange={(method) => {
               update({ method })

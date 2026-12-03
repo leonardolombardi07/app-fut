@@ -87,6 +87,7 @@ export function AddGameSheet({
         {stages.length > 1 ? (
           <Combobox
             label={intl.formatMessage({ id: 'games.stage' })}
+            required
             value={stageId}
             options={stages.map((stage) => ({ value: stage.id, label: stage.name }))}
             onValueChange={setStageId}
@@ -113,6 +114,7 @@ export function AddGameSheet({
         </div>
         <Stepper
           label={intl.formatMessage({ id: 'game.round' })}
+          required
           decreaseLabel={intl.formatMessage({ id: 'game.round.less' })}
           increaseLabel={intl.formatMessage({ id: 'game.round.more' })}
           min={1}
