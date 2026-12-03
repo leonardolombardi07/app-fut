@@ -159,7 +159,7 @@ function GroupRows({ group, pair }: { group: AttributeGroup; pair: Pair<Contende
               <FormattedMessage id={`attribute.group.${group}`} />
               <ChevronDown aria-hidden="true" className={cn('size-3.5', open && 'rotate-180')} />
             </button>
-            <AttributeHelp attribute={{ kind: 'group', group }} />
+            <AttributeHelp inline attribute={{ kind: 'group', group }} />
           </span>
         }
       />
@@ -176,7 +176,7 @@ function GroupRows({ group, pair }: { group: AttributeGroup; pair: Pair<Contende
               label={
                 <span className="inline-flex items-center gap-1.5">
                   <FormattedMessage id={`attribute.${detail.name}`} />
-                  <AttributeHelp attribute={{ kind: 'detail', group, name: detail.name }} />
+                  <AttributeHelp inline attribute={{ kind: 'detail', group, name: detail.name }} />
                 </span>
               }
             />

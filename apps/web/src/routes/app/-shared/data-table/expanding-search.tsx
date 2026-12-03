@@ -8,8 +8,10 @@ import { SearchBox } from './search-box'
 /**
  * A search that costs one icon on a narrow toolbar and opens into the field
  * on a tap; where the toolbar is wide (its `@container` at 2xl and up) it is
- * the field all along. It stays open while it holds a query, so what filters
- * the list is never hidden. Escape clears and closes it.
+ * the field all along. It sits first in the toolbar's group of icons on the
+ * right, so it opens leftwards over the room before them. It stays open
+ * while it holds a query, so what filters the list is never hidden. Escape
+ * clears and closes it.
  *
  * The parent must be a `@container` and give this a flex row to grow in.
  */
@@ -17,11 +19,16 @@ export function ExpandingSearch({
   query,
   onQueryChange,
   testId,
+  label,
+  placeholder,
   className,
 }: {
   query: string
   onQueryChange: (query: string) => void
   testId: string
+  /** Names the field and its icon; people tables leave it out. */
+  label?: string
+  placeholder?: string
   /** Sizing of the open field, such as a max width beside other controls. */
   className?: string
 }) {
@@ -38,9 +45,9 @@ export function ExpandingSearch({
   return (
     <>
       <IconButton
-        label={intl.formatMessage({ id: 'roster.search' })}
+        label={label ?? intl.formatMessage({ id: 'roster.search' })}
         data-testid={`${testId}-open`}
-        className={cn('size-11 shrink-0 @2xl:hidden', shown && 'hidden')}
+        className={cn('size-11 shrink-0 md:size-9 @2xl:hidden', shown && 'hidden')}
         onClick={() => {
           setOpen(true)
         }}
@@ -53,6 +60,8 @@ export function ExpandingSearch({
           onQueryChange={onQueryChange}
           testId={testId}
           inputRef={input}
+          {...(label === undefined ? {} : { label })}
+          {...(placeholder === undefined ? {} : { placeholder })}
           onBlur={() => {
             setOpen(false)
           }}

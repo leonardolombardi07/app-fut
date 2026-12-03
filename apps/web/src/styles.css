@@ -281,6 +281,15 @@
  */
 @utility pb-nav {
   padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)) + 1.5rem);
+  /*
+   * A screen that ends in a table pane (`data-flush-end`) runs it down to the
+   * bar on a phone: a gap there is only lost rows.
+   */
+  @media (width < 48rem) {
+    &:has([data-flush-end]) {
+      padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)));
+    }
+  }
 }
 
 /*
@@ -293,8 +302,43 @@
   max-height: calc(
     100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom)) - 1.5rem
   );
+  @media (width < 48rem) {
+    &[data-flush-end] {
+      max-height: calc(
+        100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom))
+      );
+    }
+  }
   @media (width >= 48rem) {
     max-height: calc(100svh - 4rem - 1px - 1.5rem - 2.5rem);
+  }
+}
+
+/*
+ * A drawing with things at fixed spots (the player card) shown smaller as a
+ * whole: zoom scales its layout box too, so no empty room is left around it.
+ */
+@utility zoom-75 {
+  zoom: 0.75;
+}
+@utility zoom-100 {
+  zoom: 1;
+}
+
+/*
+ * A small aid a mouse finds by hovering what it is about (its parent or the
+ * one above), or by keyboard focus. Touch has no hover, so there it always shows.
+ */
+@utility reveal-on-hover {
+  @media (hover: hover) and (pointer: fine) {
+    opacity: 0;
+    transition: opacity 150ms;
+    *:hover > &,
+    *:hover > * > &,
+    &:focus-visible,
+    &[data-popup-open] {
+      opacity: 1;
+    }
   }
 }
 

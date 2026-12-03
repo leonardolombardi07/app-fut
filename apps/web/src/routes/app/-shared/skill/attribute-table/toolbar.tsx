@@ -6,6 +6,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { ActiveFilter, ChipDivider, SmallChip } from '../../data-table/chips'
+import { CountBadge } from '../../data-table/count-badge'
 import { ExpandingSearch } from '../../data-table/expanding-search'
 import { scoreLabel } from './filter-sheet'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
@@ -22,15 +23,16 @@ const standingShort: Record<Standing, MessageKey> = {
 const iconClass = 'size-11 md:size-9'
 
 /**
- * Search, the common filters and the table's controls, as icons with
- * tooltips, laid out by the room it gets: the search with the icons, the
- * chips in one line that scrolls sideways, then the count with the filters
- * that are on. On a narrow toolbar the search is an icon until tapped and the
- * chips stay in the filter sheet (which has all of them), so the table starts
- * two lines higher; what is on still shows as removable chips by the count. Only when there is room for all of it do the first two share
- * a line; chips never wrap into a block. `relative` on the chips keeps their
- * hidden text inside the scrolling line, or it would widen the page. Filters that are on show
- * as chips that take themselves off.
+ * The count, the common filters and the table's controls, as icons with
+ * tooltips, laid out by the room it gets. The count is a badge on the left;
+ * the search and the icons sit together on the right, and on a narrow
+ * toolbar the search is an icon that opens leftwards into the field. There
+ * the chips stay in the filter sheet (which has all of them), so the table
+ * starts right under one line. Only when there is room for all of it do the
+ * chips share that line; they never wrap into a block. `relative` on the
+ * chips keeps their hidden text inside the scrolling line, or it would widen
+ * the page. Filters that are on show under it as chips that take themselves
+ * off.
  */
 export function Toolbar({
   query,
@@ -69,11 +71,22 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="attribute-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
-        <div className="order-1 flex min-w-0 flex-1 items-center @2xl:max-w-sm @7xl:w-64 @7xl:flex-none">
-          <ExpandingSearch query={query} onQueryChange={onQueryChange} testId="attribute-search" />
+        <div className="order-1 flex shrink-0 items-center">
+          <CountBadge
+            shown={shown}
+            total={total}
+            sentence={intl.formatMessage({ id: 'attribute.table.count' }, { shown, total })}
+            testId="attribute-count"
+          />
         </div>
 
-        <div className="order-2 ml-auto flex shrink-0 items-center @7xl:order-3">
+        <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end @7xl:order-3 @7xl:flex-none">
+          <ExpandingSearch
+            query={query}
+            onQueryChange={onQueryChange}
+            testId="attribute-search"
+            className="mr-1 @2xl:max-w-sm @7xl:w-64 @7xl:flex-none"
+          />
           <IconButton
             label={intl.formatMessage(
               { id: 'attribute.table.filtersCount' },
@@ -160,63 +173,55 @@ export function Toolbar({
         </div>
       </div>
 
-      {/*
-       * The count leads, so it holds the same place whatever is on; the filters
-       * that are on follow in one line that scrolls sideways on a phone.
-       */}
-      <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        <p
-          className="shrink-0 pr-1 text-xs text-text-muted"
-          aria-live="polite"
-          data-testid="attribute-count"
-        >
-          <FormattedMessage id="attribute.table.count" values={{ shown, total }} />
-        </p>
-        {[...filters.billing].map((billing) => (
-          <ActiveFilter
-            key={billing}
-            testId={`active-billing-${billing}`}
-            onRemove={() => {
-              onFiltersChange({ ...filters, billing: toggled(filters.billing, billing) })
-            }}
-          >
-            <FormattedMessage id={`billing.${billing}`} />
-          </ActiveFilter>
-        ))}
-        {[...filters.scores].map(([id, range]) => (
-          <ActiveFilter
-            key={id}
-            testId={`active-range-${id}`}
-            onRemove={() => {
-              const scores = new Map(filters.scores)
-              scores.delete(id)
-              onFiltersChange({ ...filters, scores })
-            }}
-          >
-            <FormattedMessage
-              id="attribute.table.range"
-              values={{
-                column: intl.formatMessage({ id: scoreLabel(id) }),
-                min: Math.min(range.min, range.max),
-                max: Math.max(range.min, range.max),
+      {/* The filters that are on, in one line that scrolls sideways on a phone; none, no line. */}
+      {activeCount === 0 ? null : (
+        <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+          {[...filters.billing].map((billing) => (
+            <ActiveFilter
+              key={billing}
+              testId={`active-billing-${billing}`}
+              onRemove={() => {
+                onFiltersChange({ ...filters, billing: toggled(filters.billing, billing) })
               }}
-            />
-          </ActiveFilter>
-        ))}
-        {filtered ? (
-          <button
-            type="button"
-            data-testid="attribute-clear"
-            className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-semibold underline underline-offset-4 md:min-h-7"
-            onClick={() => {
-              onFiltersChange(noFilters)
-              onQueryChange('')
-            }}
-          >
-            <FormattedMessage id="attribute.table.clear" />
-          </button>
-        ) : null}
-      </div>
+            >
+              <FormattedMessage id={`billing.${billing}`} />
+            </ActiveFilter>
+          ))}
+          {[...filters.scores].map(([id, range]) => (
+            <ActiveFilter
+              key={id}
+              testId={`active-range-${id}`}
+              onRemove={() => {
+                const scores = new Map(filters.scores)
+                scores.delete(id)
+                onFiltersChange({ ...filters, scores })
+              }}
+            >
+              <FormattedMessage
+                id="attribute.table.range"
+                values={{
+                  column: intl.formatMessage({ id: scoreLabel(id) }),
+                  min: Math.min(range.min, range.max),
+                  max: Math.max(range.min, range.max),
+                }}
+              />
+            </ActiveFilter>
+          ))}
+          {filtered ? (
+            <button
+              type="button"
+              data-testid="attribute-clear"
+              className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-semibold underline underline-offset-4 md:min-h-7"
+              onClick={() => {
+                onFiltersChange(noFilters)
+                onQueryChange('')
+              }}
+            >
+              <FormattedMessage id="attribute.table.clear" />
+            </button>
+          ) : null}
+        </div>
+      )}
     </div>
   )
 }

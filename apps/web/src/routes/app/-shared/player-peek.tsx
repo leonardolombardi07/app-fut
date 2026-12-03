@@ -96,6 +96,17 @@ export function PeekProvider({
   return side === undefined ? opened : <SideContext value={side}>{opened}</SideContext>
 }
 
+const SideGroupContext = createContext<GroupId | undefined>(undefined)
+
+/**
+ * The group the shell's panel reads (the one on screen, else the viewer's
+ * last), for a view beside the screen that is about the group, such as an
+ * attribute's ranking.
+ */
+export function useSideGroupId(): GroupId | undefined {
+  return useContext(SideGroupContext)
+}
+
 /** How to open a player here, or `undefined` where only the player's page can show them. */
 export function usePeek(): Peek | undefined {
   return useContext(PeekContext)
@@ -259,6 +270,7 @@ export function PeekHost({
   return (
     <SideContext value={openSide}>
       <CloseSideContext value={closeAll}>
+        <SideGroupContext value={groupId}>
         <PeekContext value={groupId === undefined ? undefined : peek}>
           {children}
           {player ??
@@ -266,6 +278,7 @@ export function PeekHost({
               <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
             ))}
         </PeekContext>
+        </SideGroupContext>
       </CloseSideContext>
     </SideContext>
   )

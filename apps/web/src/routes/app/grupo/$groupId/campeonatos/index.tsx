@@ -25,7 +25,7 @@ import {
 import { normalize } from '@/lib/search'
 import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { NotFound } from '../../../-shared/not-found'
-import { Screen, Section } from '../../../-shared/screen'
+import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { CompetitionCard } from './-index/competition-card'
 import { CompetitionsSearch, filtersOf, isFiltered, searchOf, type Filters } from './-index/filters'
 import { Toolbar } from './-index/toolbar'
@@ -179,16 +179,14 @@ function Competitions({ groupId }: { groupId: GroupId }) {
       actions={
         can('competition.manage') ? (
           <>
-            <Button
-              size="sm"
-              data-testid="competition-new"
+            <HeaderAction
+              icon={<Plus />}
+              label={intl.formatMessage({ id: 'competitions.new' })}
+              testId="competition-new"
               onClick={() => {
                 setCreating(true)
               }}
-            >
-              <Plus aria-hidden="true" className="size-4" />
-              <FormattedMessage id="competitions.new" />
-            </Button>
+            />
             {group ? (
               <NewChampionshipSheet
                 group={group}

@@ -25,7 +25,9 @@ import { Sheet } from '@/components/ui/sheet'
 import { saveAttributes, setPlaystyles } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
+import { Pager, usePages } from '../../data-table/pages'
 import { TablePane } from '../../data-table/table-pane'
+import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
 import { AttributeFields } from '../attribute-editor'
 import { AttributeList } from '../attribute-list'
@@ -80,7 +82,8 @@ function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
  * any column either way (and by several), hides columns and goes full screen.
  * An organizer types scores straight into it: the edits are a draft, shown in
  * place, until saved together as one snapshot each (a bar in the header says
- * so). No virtualization: a group is a few dozen people.
+ * so). Long lists come in pages, and only the rows of a page near the window
+ * are drawn.
  */
 export function AttributeTable({
   rows,
@@ -333,6 +336,12 @@ export function AttributeTable({
     previous = { value, rank }
   })
 
+  /* Places and ranks above count the whole list; a page only cuts what is drawn. */
+  const region = useRef<HTMLDivElement>(null)
+  const pages = usePages(shown, { resetOn: [query, filters, sorting], scroller: region })
+  const virtual = useVirtualRows({ count: pages.rows.length, scroller: region, estimate: 45 })
+  const columnCount = table.getVisibleLeafColumns().length
+
   function facet<Value>(id: string, values: readonly Value[]): ReadonlyMap<Value, number> {
     const counts = table.getColumn(id)?.getFacetedUniqueValues()
     return new Map(values.map((value) => [value, counts?.get(value) ?? 0]))
@@ -397,6 +406,7 @@ export function AttributeTable({
       </div>
       {/* Focusable, so the columns off screen can be reached with the keyboard. */}
       <div
+        ref={region}
         className={cn(
           'scroll-thin relative min-h-0 flex-1 overflow-auto',
           !fullscreen && '-mx-4 md:mx-0',
@@ -445,31 +455,44 @@ export function AttributeTable({
             ))}
           </thead>
           <tbody>
-            {shown.map((row) => (
-              <tr
-                key={row.id}
-                className={cn(
-                  'border-b border-border hover:bg-surface-muted',
-                  openId === row.id && 'bg-surface-muted',
-                )}
-              >
-                {row.getVisibleCells().map((cell) => {
-                  const cellMeta = cell.column.columnDef.meta
-                  return cellMeta?.info.kind === 'player' ? (
-                    <th key={cell.id} scope="row" className={cellMeta.cellClass}>
-                      <table.FlexRender cell={cell} />
-                    </th>
-                  ) : (
-                    <td key={cell.id} className={cellMeta?.cellClass} data-column={cell.column.id}>
-                      <table.FlexRender cell={cell} />
-                    </td>
-                  )
-                })}
-              </tr>
-            ))}
+            <SpacerRow height={virtual.before} columns={columnCount} />
+            {virtual.rows.map((item) => {
+              const row = pages.rows[item.index]
+              if (row === undefined) return null
+              return (
+                <tr
+                  key={row.id}
+                  ref={virtual.measure}
+                  data-index={item.index}
+                  className={cn(
+                    'border-b border-border hover:bg-surface-muted',
+                    openId === row.id && 'bg-surface-muted',
+                  )}
+                >
+                  {row.getVisibleCells().map((cell) => {
+                    const cellMeta = cell.column.columnDef.meta
+                    return cellMeta?.info.kind === 'player' ? (
+                      <th key={cell.id} scope="row" className={cellMeta.cellClass}>
+                        <table.FlexRender cell={cell} />
+                      </th>
+                    ) : (
+                      <td
+                        key={cell.id}
+                        className={cellMeta?.cellClass}
+                        data-column={cell.column.id}
+                      >
+                        <table.FlexRender cell={cell} />
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+            <SpacerRow height={virtual.after} columns={columnCount} />
           </tbody>
         </table>
       </div>
+      <Pager pages={pages} testId="attribute" />
       {shown.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'attribute.table.empty' })}

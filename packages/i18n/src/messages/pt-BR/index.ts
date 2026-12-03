@@ -5,6 +5,7 @@ import { championship } from './championship'
 import { common } from './common'
 import { create } from './create'
 import { deleting } from './deleting'
+import { dataTable } from './data-table'
 import { embedded } from './embedded'
 import { group } from './group'
 import { home } from './home'
@@ -17,6 +18,7 @@ import { media } from './media'
 import { network } from './network'
 import { pelada } from './pelada'
 import { photo } from './photo'
+import { playerView } from './player-view'
 import { session } from './session'
 import { snapshots } from './snapshots'
 import { squad } from './squad'
@@ -32,6 +34,7 @@ export const ptBR = {
   ...common,
   ...create,
   ...deleting,
+  ...dataTable,
   ...embedded,
   ...session,
   ...snapshots,
@@ -47,6 +50,7 @@ export const ptBR = {
   ...network,
   ...pelada,
   ...photo,
+  ...playerView,
   ...squad,
   ...stats,
   ...teams,

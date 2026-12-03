@@ -28,7 +28,7 @@ import { useFormat } from '@/lib/format'
 import { normalize } from '@/lib/search'
 import { NotFound } from '../../../-shared/not-found'
 import { ScheduleSheet } from '../../../-shared/schedule-sheet'
-import { Screen, Section } from '../../../-shared/screen'
+import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
 import {
   SessionsSearch,
@@ -160,16 +160,14 @@ function Sessions({ groupId }: { groupId: GroupId }) {
       title={intl.formatMessage({ id: 'sessions.title' })}
       actions={
         can('session.manage') ? (
-          <Button
-            size="sm"
-            data-testid="sessions-schedule"
+          <HeaderAction
+            icon={<Plus />}
+            label={intl.formatMessage({ id: 'home.schedule' })}
+            testId="sessions-schedule"
             onClick={() => {
               setScheduling(true)
             }}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            <FormattedMessage id="home.schedule" />
-          </Button>
+          />
         ) : null
       }
     >

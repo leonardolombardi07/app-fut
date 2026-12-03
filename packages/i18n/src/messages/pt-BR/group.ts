@@ -10,7 +10,7 @@ export const group = {
   'groups.you.hint': 'Sua semana e tudo que é seu, em todos os grupos',
   'groups.title': 'Seus grupos',
   'member.role.admin': 'Organizador',
-  'member.role.member': 'Jogador',
+  'member.role.member': 'Membro',
   'member.role.guest': 'Convidado',
   'member.billing.monthly': 'Mensal',
   'member.billing.dropIn': 'Avulso',

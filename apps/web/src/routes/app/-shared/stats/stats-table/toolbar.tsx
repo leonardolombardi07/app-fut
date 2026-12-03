@@ -6,7 +6,8 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { ActiveFilter, ChipDivider, SmallChip } from '../../data-table/chips'
-import { SearchBox } from '../../data-table/search-box'
+import { CountBadge } from '../../data-table/count-badge'
+import { ExpandingSearch } from '../../data-table/expanding-search'
 import { metrics } from '../metrics'
 import { useMetricFormat } from '../metric-format'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
@@ -23,10 +24,11 @@ const standingShort: Record<Standing, MessageKey> = {
 const iconClass = 'size-11 md:size-9'
 
 /**
- * Search, the common filters and the table's controls, laid out as the
- * roster's table lays them out: the search with the icons, the chips in one
- * line that scrolls sideways, then the count with the filters that are on,
- * which take themselves off when pressed.
+ * The count, the common filters and the table's controls, laid out as the
+ * roster's table lays them out: the count as a badge on the left, the search
+ * with the icons on the right (an icon opening leftwards on a narrow
+ * toolbar, where the chips stay in the filter sheet), then the filters that
+ * are on, which take themselves off when pressed.
  */
 export function Toolbar({
   query,
@@ -66,11 +68,22 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="stats-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
-        <div className="relative order-1 min-w-0 flex-1 @2xl:max-w-sm @7xl:w-64 @7xl:flex-none">
-          <SearchBox query={query} onQueryChange={onQueryChange} testId="stats-search" />
+        <div className="order-1 flex shrink-0 items-center">
+          <CountBadge
+            shown={shown}
+            total={total}
+            sentence={intl.formatMessage({ id: 'attribute.table.count' }, { shown, total })}
+            testId="stats-count"
+          />
         </div>
 
-        <div className="order-2 ml-auto flex shrink-0 items-center @7xl:order-3">
+        <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end @7xl:order-3 @7xl:flex-none">
+          <ExpandingSearch
+            query={query}
+            onQueryChange={onQueryChange}
+            testId="stats-search"
+            className="mr-1 @2xl:max-w-sm @7xl:w-64 @7xl:flex-none"
+          />
           <IconButton
             label={intl.formatMessage(
               { id: 'attribute.table.filtersCount' },
@@ -117,7 +130,7 @@ export function Toolbar({
         <div
           role="group"
           aria-label={intl.formatMessage({ id: 'attribute.table.filters' })}
-          className="scroll-strip order-3 -mx-4 flex w-full min-w-0 gap-1 overflow-x-auto px-4 md:mx-0 md:px-0 @7xl:order-2 @7xl:w-auto @7xl:flex-1"
+          className="scroll-strip order-3 hidden w-full min-w-0 gap-1 overflow-x-auto @2xl:flex @7xl:order-2 @7xl:w-auto @7xl:flex-1"
         >
           {standings.length > 1 ? (
             <>
@@ -157,52 +170,44 @@ export function Toolbar({
         </div>
       </div>
 
-      {/*
-       * The count leads, so it holds the same place whatever is on; the filters
-       * that are on follow in one line that scrolls sideways on a phone.
-       */}
-      <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-        <p
-          className="shrink-0 pr-1 text-xs text-text-muted"
-          aria-live="polite"
-          data-testid="stats-count"
-        >
-          <FormattedMessage id="attribute.table.count" values={{ shown, total }} />
-        </p>
-        {[...filters.ranges].map(([id, range]) => (
-          <ActiveFilter
-            key={id}
-            testId={`stats-active-range-${id}`}
-            onRemove={() => {
-              const ranges = new Map(filters.ranges)
-              ranges.delete(id)
-              onFiltersChange({ ...filters, ranges })
-            }}
-          >
-            <FormattedMessage
-              id="attribute.table.range"
-              values={{
-                column: intl.formatMessage({ id: metrics[id].label }),
-                min: formatValue(metrics[id], Math.min(range.min, range.max)),
-                max: formatValue(metrics[id], Math.max(range.min, range.max)),
+      {/* The filters that are on, in one line that scrolls sideways on a phone; none, no line. */}
+      {activeCount === 0 ? null : (
+        <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+          {[...filters.ranges].map(([id, range]) => (
+            <ActiveFilter
+              key={id}
+              testId={`stats-active-range-${id}`}
+              onRemove={() => {
+                const ranges = new Map(filters.ranges)
+                ranges.delete(id)
+                onFiltersChange({ ...filters, ranges })
               }}
-            />
-          </ActiveFilter>
-        ))}
-        {filtered ? (
-          <button
-            type="button"
-            data-testid="stats-clear"
-            className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-semibold underline underline-offset-4 md:min-h-7"
-            onClick={() => {
-              onFiltersChange(noFilters)
-              onQueryChange('')
-            }}
-          >
-            <FormattedMessage id="attribute.table.clear" />
-          </button>
-        ) : null}
-      </div>
+            >
+              <FormattedMessage
+                id="attribute.table.range"
+                values={{
+                  column: intl.formatMessage({ id: metrics[id].label }),
+                  min: formatValue(metrics[id], Math.min(range.min, range.max)),
+                  max: formatValue(metrics[id], Math.max(range.min, range.max)),
+                }}
+              />
+            </ActiveFilter>
+          ))}
+          {filtered ? (
+            <button
+              type="button"
+              data-testid="stats-clear"
+              className="inline-flex min-h-11 shrink-0 items-center px-1 text-xs font-semibold underline underline-offset-4 md:min-h-7"
+              onClick={() => {
+                onFiltersChange(noFilters)
+                onQueryChange('')
+              }}
+            >
+              <FormattedMessage id="attribute.table.clear" />
+            </button>
+          ) : null}
+        </div>
+      )}
     </div>
   )
 }

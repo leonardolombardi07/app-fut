@@ -15,7 +15,9 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
+import { Pager, usePages } from '../../data-table/pages'
 import { TablePane } from '../../data-table/table-pane'
+import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
 import { standings as allStandings } from '../../skill/attribute-table/filters'
 import { metricIds, metrics, qualifies, type MetricId } from '../metrics'
@@ -47,7 +49,8 @@ function phone(): boolean {
  * any column either way (and by several), hiding and sizing columns, and full
  * screen. The names stay in view while the numbers scroll sideways and the
  * headers stay on top while the rows scroll. A name opens the player beside
- * the table. A group is a few dozen people, so nothing is virtualized.
+ * the table. Long lists come in pages, and only the rows of a page near the
+ * window are drawn.
  */
 export function StatsTable({
   stats,
@@ -253,6 +256,10 @@ export function StatsTable({
     }
   }, [sortedId, fullscreen])
 
+  /* Places above count the whole list; a page only cuts what is drawn. */
+  const pages = usePages(rows, { resetOn: [query, filters, sorting], scroller: region })
+  const virtual = useVirtualRows({ count: pages.rows.length, scroller: region, estimate: 45 })
+
   function facet<Value>(id: string, values: readonly Value[]): ReadonlyMap<Value, number> {
     const counts = table.getColumn(id)?.getFacetedUniqueValues()
     return new Map(values.map((value) => [value, counts?.get(value) ?? 0]))
@@ -346,10 +353,18 @@ export function StatsTable({
             ))}
           </thead>
           <tbody>
-            {rows.map((row) => {
+            <SpacerRow height={virtual.before} columns={table.getVisibleLeafColumns().length} />
+            {virtual.rows.map((item) => {
+              const row = pages.rows[item.index]
+              if (row === undefined) return null
               const isOpen = openId === row.id
               return (
-                <tr key={row.id} className="group border-b border-border">
+                <tr
+                  key={row.id}
+                  ref={virtual.measure}
+                  data-index={item.index}
+                  className="group border-b border-border"
+                >
                   {row.getVisibleCells().map((cell) => {
                     const cellMeta = cell.column.columnDef.meta
                     /* Every cell paints the hover and the open row: the sticky names have a background of their own. */
@@ -379,9 +394,11 @@ export function StatsTable({
                 </tr>
               )
             })}
+            <SpacerRow height={virtual.after} columns={table.getVisibleLeafColumns().length} />
           </tbody>
         </table>
       </div>
+      <Pager pages={pages} testId="stats" />
       {rows.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'attribute.table.empty' })}

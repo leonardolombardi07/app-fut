@@ -6,60 +6,99 @@ import {
   type AttributeRef,
   type GroupId,
   type Player,
+  type PlayerStats,
 } from '@repo/domain'
 import { BarChart3, Gamepad2, List, SlidersHorizontal, Users, Wallet } from 'lucide-react'
+import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { type ProfileTab } from './profile-tab'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { DebtBadge } from '../ledger/debt'
+import { useOpenSide } from '../player-peek'
+import { sectionOf } from '../roster-section'
+import { SideView } from '../side-view'
+import { type MatchFilter } from '../stats/match-history'
+import { allSources } from '../stats/scope'
+import { useStats } from '../stats/use-stats'
 import { ScopedLedger } from '../ledger/scoped-ledger'
+import { OverallTooltip } from '../skill/overall-tooltip'
 import { ScoreChange } from '../skill/score-change'
 import { shownScore } from '../skill/score-chip'
 import { AttributesTab } from './attributes-tab'
 import { OverviewTab } from './overview-tab'
 import { PlayerCard } from './player-card'
+import { PlayerGames, wholeHistory } from './player-games'
 import { PlaystylesTab } from './playstyles-tab'
 import { SimilarTab } from './similar-tab'
 import { StatsTab } from './stats-tab'
 
-/** Name, how they are known here, and the four numbers people ask about first. */
+/** Each count on the profile opens the games behind it. */
+const counts = [
+  { id: 'games', label: 'profile.stats.games', filter: 'all' },
+  { id: 'wins', label: 'profile.stats.wins', filter: 'won' },
+  { id: 'goals', label: 'profile.stats.goals', filter: 'scored' },
+  { id: 'assists', label: 'profile.stats.assists', filter: 'assisted' },
+] as const satisfies readonly { id: string; label: MessageKey; filter: MatchFilter }[]
+
+function countOf(record: PlayerStats | undefined, id: (typeof counts)[number]['id']): number {
+  if (record === undefined) return 0
+  switch (id) {
+    case 'games':
+      return record.games
+    case 'wins':
+      return record.won
+    case 'goals':
+      return record.goals
+    case 'assists':
+      return record.assists
+  }
+}
+
+/**
+ * Name and position on one line, how they stand in the group, and the four
+ * numbers people ask about first, each a card that opens the games behind it.
+ * The numbers read the same projection as those games, so they agree.
+ */
 function Heading({
   player,
   groupId,
   insights,
+  record,
+  onOpenGames,
 }: {
   player: Player
   groupId: GroupId
   insights: GroupInsights
+  record: PlayerStats | undefined
+  onOpenGames: ((filter: MatchFilter) => void) | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
   const { membership } = useStanding(groupId, player.id)
-  const record = insights.records.get(player.id)
   /* The organizers' overall, with how it moved the last time they changed it. */
   const overall = membership ? overallOf(membership.attributes, player.position) : null
-  const stats = [
-    { id: 'games', label: 'profile.stats.games', value: record?.games ?? 0 },
-    { id: 'wins', label: 'profile.stats.wins', value: record?.won ?? 0 },
-    { id: 'goals', label: 'profile.stats.goals', value: record?.goals ?? 0 },
-    { id: 'assists', label: 'profile.stats.assists', value: record?.assists ?? 0 },
-  ] as const
   return (
-    <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-      <div className="flex min-w-0 flex-col gap-2">
-        <h2 className="truncate text-3xl font-semibold" data-testid="profile-name">
-          {displayName(player)}
-        </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position">
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-3 @xl:gap-4">
+      <div className="flex min-w-0 flex-col gap-1.5 @xl:gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2
+            className="min-w-0 truncate text-2xl font-semibold @xl:text-3xl"
+            data-testid="profile-name"
+          >
+            {displayName(player)}
+          </h2>
+          <span className="shrink-0 rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position">
             <FormattedMessage id={`position.${player.position}`} />
           </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           {membership ? (
             <Badge>
-              <FormattedMessage id={`member.role.${membership.role}`} />
+              <FormattedMessage id={`profile.standing.${sectionOf(membership)}`} />
             </Badge>
           ) : null}
           <DebtBadge groupId={groupId} playerId={player.id} />
@@ -68,33 +107,56 @@ function Heading({
               <FormattedMessage id="profile.guest" />
             </Badge>
           ) : null}
-          {overall === null ? null : (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 text-sm leading-6"
-              data-testid="profile-overall"
-            >
-              <span className="text-text-muted">
-                <FormattedMessage id="attribute.table.general" />
+          {overall === null || membership === undefined ? null : (
+            <OverallTooltip attributes={membership.attributes} position={player.position}>
+              <span
+                className="inline-flex items-center gap-1.5 rounded-full border border-border px-2 text-sm leading-6"
+                data-testid="profile-overall"
+              >
+                <span className="text-text-muted">
+                  <FormattedMessage id="attribute.table.general" />
+                </span>
+                <span className="font-semibold tabular-nums">{format.score(overall)}</span>
+                <ScoreChange change={insights.overallChanges.get(player.id)} />
               </span>
-              <span className="font-semibold tabular-nums">{format.score(overall)}</span>
-              <ScoreChange change={insights.overallChanges.get(player.id)} />
-            </span>
+            </OverallTooltip>
           )}
         </div>
       </div>
-      <dl className="grid max-w-md grid-cols-4 gap-2" data-testid="profile-stats">
-        {stats.map((stat) => (
-          <div
-            key={stat.id}
-            className="flex flex-col-reverse rounded-2xl border border-border p-3 text-center"
-          >
-            <dt className="mt-1 text-xs font-semibold tracking-wide text-text-muted uppercase">
-              <FormattedMessage id={stat.label} />
-            </dt>
-            <dd className="font-display text-4xl leading-none">{intl.formatNumber(stat.value)}</dd>
-          </div>
-        ))}
-      </dl>
+      <ul className="grid max-w-md grid-cols-4 gap-2" data-testid="profile-stats">
+        {counts.map((count) => {
+          const value = intl.formatNumber(countOf(record, count.id))
+          const label = <FormattedMessage id={count.label} />
+          const body = (
+            <>
+              <span className="font-display text-3xl leading-none @xl:text-4xl">{value}</span>
+              <span className="mt-1 text-xs font-semibold tracking-wide text-text-muted uppercase">
+                {label}
+              </span>
+            </>
+          )
+          const card =
+            'flex w-full flex-col items-center rounded-2xl border border-border p-2 @xl:p-3'
+          return (
+            <li key={count.id} className="flex min-w-0">
+              {onOpenGames === undefined ? (
+                <span className={card}>{body}</span>
+              ) : (
+                <button
+                  type="button"
+                  data-testid={`profile-stats-${count.id}`}
+                  className={cn(card, 'min-h-11 transition-colors hover:bg-surface-muted')}
+                  onClick={() => {
+                    onOpenGames(count.filter)
+                  }}
+                >
+                  {body}
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }
@@ -112,6 +174,7 @@ export function PlayerView({
   onTabChange,
   onAttributeInfo,
   onAttributeHistory,
+  onOpenGames,
 }: {
   player: Player
   groupId: GroupId
@@ -121,11 +184,37 @@ export function PlayerView({
   onAttributeInfo?: ((attribute: AttributeRef) => void) | undefined
   /** Opens every save of the attributes: beside the page, or stacked in the panel. */
   onAttributeHistory?: (() => void) | undefined
+  /** Opens the player's games stacked in the panel; left out, beside the screen. */
+  onOpenGames?: ((filter: MatchFilter) => void) | undefined
 }) {
   const intl = useIntl()
   const viewer = useViewer()
   /* Computed once here and passed down: every tab reads the same history. */
   const insights = useGroupInsights(groupId)
+  const { stats } = useStats(groupId, insights, wholeHistory, allSources, 'players')
+  const record = stats.players.get(player.id)
+  const openSide = useOpenSide()
+  const openGames =
+    onOpenGames ??
+    (openSide === undefined
+      ? undefined
+      : (filter: MatchFilter) => {
+          openSide(`player-games:${player.id}:${filter}`, (close) => (
+            <SideView
+              kicker={displayName(player)}
+              title={intl.formatMessage({ id: 'profile.games' })}
+              onClose={close}
+              testId="player-games-panel"
+            >
+              <PlayerGames
+                groupId={groupId}
+                insights={insights}
+                playerId={player.id}
+                filter={filter}
+              />
+            </SideView>
+          ))
+        })
   const viewerStanding = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, player.id)
   const rating = insights.ratings.get(player.id)
@@ -181,13 +270,22 @@ export function PlayerView({
 
   return (
     <div className="@container flex flex-col gap-6" data-testid="player-view">
-      <header className="flex flex-col items-center gap-6 @xl:flex-row @xl:items-start">
-        <PlayerCard
+      {/* The card is smaller where it stands above the heading, so the numbers come up sooner. */}
+      <header className="flex flex-col items-center gap-3 @xl:flex-row @xl:items-start @xl:gap-6">
+        <div className="zoom-75 -mb-6 @xl:zoom-100 @xl:mb-0">
+          <PlayerCard
+            player={player}
+            score={shownScore(rating)}
+            attributes={membership?.attributes ?? {}}
+          />
+        </div>
+        <Heading
           player={player}
-          score={shownScore(rating)}
-          attributes={membership?.attributes ?? {}}
+          groupId={groupId}
+          insights={insights}
+          record={record}
+          onOpenGames={openGames}
         />
-        <Heading player={player} groupId={groupId} insights={insights} />
       </header>
 
       <Tabs

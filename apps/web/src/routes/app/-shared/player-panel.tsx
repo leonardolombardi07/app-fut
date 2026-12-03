@@ -19,10 +19,12 @@ import { usePlayer, type GroupInsights } from '@/lib/data'
 import { ManoAMano } from './compare/mano-a-mano'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
+import { PlayerGames } from './player-view/player-games'
 import { PlayerView } from './player-view/player-view'
 import { type ProfileTab } from './player-view/profile-tab'
 import { AttributeHistoryView } from './skill/attribute-history/attribute-history'
 import { AttributeDetails, attributeKicker, attributeName } from './skill/attribute-info'
+import { type MatchFilter } from './stats/match-history'
 
 /**
  * What the panel shows: the player, or stacked over the player with a way
@@ -39,6 +41,7 @@ export type PanelView =
   | { kind: 'attribute'; attribute: AttributeRef }
   /** Every save of the player's attributes, charted, against others if asked. */
   | { kind: 'history' }
+  | { kind: 'games'; filter: MatchFilter }
 
 /** The player shown beside a table, and what of them. */
 export type OpenPlayer = { playerId: PlayerId; view: PanelView }
@@ -203,7 +206,7 @@ export function PlayerPanel({
   const kicker =
     view.kind === 'attribute'
       ? attributeKicker(intl, view.attribute)
-      : view.kind === 'history'
+      : view.kind === 'history' || view.kind === 'games'
         ? name
         : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
   const title =
@@ -211,6 +214,8 @@ export function PlayerPanel({
       ? attributeName(intl, view.attribute)
       : view.kind === 'history'
         ? intl.formatMessage({ id: 'snapshot.history.title' })
+        : view.kind === 'games'
+          ? intl.formatMessage({ id: 'profile.games' })
         : name
   const backLabel = intl.formatMessage({ id: 'common.back' })
 
@@ -248,6 +253,13 @@ export function PlayerPanel({
       <AttributeDetails groupId={groupId} attribute={view.attribute} highlight={player.id} />
     ) : view.kind === 'history' ? (
       <AttributeHistoryView groupId={groupId} playerId={player.id} />
+    ) : view.kind === 'games' ? (
+      <PlayerGames
+        groupId={groupId}
+        insights={insights}
+        playerId={player.id}
+        filter={view.filter}
+      />
     ) : (
       <PlayerView
         player={player}
@@ -259,6 +271,9 @@ export function PlayerPanel({
         }}
         onAttributeHistory={() => {
           onViewChange({ kind: 'history' })
+        }}
+        onOpenGames={(filter) => {
+          onViewChange({ kind: 'games', filter })
         }}
       />
     )
