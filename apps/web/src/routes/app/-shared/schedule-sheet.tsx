@@ -12,7 +12,7 @@ import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
@@ -307,7 +307,6 @@ function ScheduleDrawer({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'schedule.title' })}
-      description={intl.formatMessage({ id: 'create.session.description' })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="schedule-sheet"
       footer={
@@ -404,6 +403,7 @@ function ScheduleDrawer({
           </p>
         ) : null}
         <PlaceSelect
+          required
           venues={venues}
           value={draft.place}
           onValueChange={(place) => {
@@ -413,16 +413,19 @@ function ScheduleDrawer({
         />
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
-          <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-1">
             <h3 className="text-sm font-semibold">
               <FormattedMessage id="create.session.rules" />
             </h3>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="rules.defaults" />
-            </p>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'create.session.rules' })}
+              help={intl.formatMessage({ id: 'rules.defaults' })}
+            />
           </div>
           <Stepper
             label={intl.formatMessage({ id: 'rules.size.default' })}
+            help={intl.formatMessage({ id: 'rules.size.help' })}
+            required
             decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
             increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
             min={2}
@@ -435,6 +438,7 @@ function ScheduleDrawer({
           />
           <Switch
             label={intl.formatMessage({ id: 'rules.timed' })}
+            help={intl.formatMessage({ id: 'rules.timed.help' })}
             checked={draft.matchMinutes !== null}
             onCheckedChange={(timed) => {
               change({ matchMinutes: timed ? (usualMinutes(sessions) ?? 10) : null })
@@ -443,6 +447,8 @@ function ScheduleDrawer({
           {draft.matchMinutes === null ? null : (
             <Stepper
               label={intl.formatMessage({ id: 'rules.minutes.default' })}
+              help={intl.formatMessage({ id: 'rules.minutes.help' })}
+              required
               decreaseLabel={intl.formatMessage({ id: 'create.session.minutes.less' })}
               increaseLabel={intl.formatMessage({ id: 'create.session.minutes.more' })}
               min={1}
@@ -462,12 +468,7 @@ function ScheduleDrawer({
           </h3>
           <Switch
             label={intl.formatMessage({ id: 'create.session.capacity.limited' })}
-            description={intl.formatMessage({
-              id:
-                capacity === undefined
-                  ? 'create.session.capacity.open'
-                  : 'create.session.capacity.limitedHint',
-            })}
+            help={intl.formatMessage({ id: 'rules.capacity.limited.help' })}
             checked={capacity !== undefined}
             onCheckedChange={(limited) => {
               change({ capacity: limited ? { kind: 'follow' } : { kind: 'open' } })
@@ -476,6 +477,8 @@ function ScheduleDrawer({
           {capacity === undefined ? null : (
             <Stepper
               label={intl.formatMessage({ id: 'schedule.capacity' })}
+              help={intl.formatMessage({ id: 'create.session.capacity.help' })}
+              required
               decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
               increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
               min={2}
@@ -489,7 +492,7 @@ function ScheduleDrawer({
           )}
           <TextField
             label={intl.formatMessage({ id: 'create.session.cost' })}
-            hint={intl.formatMessage({ id: 'create.session.cost.caixa' })}
+            help={intl.formatMessage({ id: 'create.session.cost.help' })}
             inputMode="decimal"
             placeholder="0,00"
             value={draft.cost}

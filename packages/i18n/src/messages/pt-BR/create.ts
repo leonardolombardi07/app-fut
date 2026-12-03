@@ -51,6 +51,10 @@ export const create = {
   'create.session.cost.hint': 'Opcional. No fim do dia, dá para dividir entre quem foi.',
   'create.session.cost.caixa':
     'Opcional. O caixa desta pelada já traz este valor para lançar a despesa do campo e dividir entre quem foi.',
+  'create.session.cost.help':
+    'Este valor vira a despesa do campo no caixa desta pelada, dividida entre quem foi. Ela já vem preenchida com ele: no fim do dia, é só lançar.',
+  'create.session.capacity.help':
+    'Começa com dois times completos e dois reservas, seguindo os jogadores por time. Quem confirmar depois das vagas entra na espera.',
   'create.session.cost.error': 'Digite um valor, como 150,00.',
   'create.session.capacity.limited': 'Limite de vagas',
   'create.session.capacity.limitedHint': 'Quem responder depois do limite entra na espera.',

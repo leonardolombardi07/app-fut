@@ -23,10 +23,13 @@ export function PlaceSelect({
   venues,
   value,
   onValueChange,
+  required = false,
 }: {
   venues: readonly Venue[]
   value: Place
   onValueChange: (place: Place, court: Court | undefined) => void
+  /** Marks the field as required, in a form that cannot be sent without a place. */
+  required?: boolean
 }) {
   const intl = useIntl()
   const options = venues.flatMap((venue) => [
@@ -41,6 +44,7 @@ export function PlaceSelect({
   return (
     <Combobox
       label={intl.formatMessage({ id: 'place.label' })}
+      required={required}
       value={keyOf(value)}
       data-testid="place-select"
       options={options.map(({ venue, court, place }) => ({
