@@ -149,7 +149,7 @@ export const championship = {
   'game.annulled': 'Anulado',
   'game.annulled.why': 'Anulado por desistência: este jogo não conta para ninguém.',
   'game.discarded': 'Descartado',
-  'game.discard': 'Excluir jogo',
+  'game.discard': 'Descartar jogo',
   'game.restore': 'Trazer o jogo de volta',
   'game.clashes': '{count, plural, one {# conflito} other {# conflitos}}',
   'clash.team': '{team} está em outro jogo neste horário.',

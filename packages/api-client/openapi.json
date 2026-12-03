@@ -50482,7 +50482,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: competitions, matches, matchEvents, rulings, competitionLog, noticesSeen, media, mediaNotes, openCalls.",
+        "description": "Changes: bookings, competitions, matches, matchEvents, rulings, competitionLog, noticesSeen, media, mediaNotes, openCalls.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -50978,7 +50978,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, peerRatings, overrides.",
+        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, peerRatings, overrides, bookings.",
         "parameters": [
           {
             "name": "x-actor-id",

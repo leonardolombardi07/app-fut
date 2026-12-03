@@ -1,12 +1,17 @@
 import { standingEntriesFor, type Session } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
+import { Share2 } from 'lucide-react'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
+import { MenuItem } from '@/components/ui/menu'
 import { deleteSession, useAttendances, useLedger, useViewer } from '@/lib/data'
 import { ConfirmDelete, DeleteItem, MoreMenu } from '../../../-shared/confirm-delete'
 
-/** The pelada's "more" menu, with deleting it. For whoever manages it. */
-export function DeleteSession({ session }: { session: Session }) {
+/**
+ * The pelada's "more" menu, for whoever manages it: sharing it again (on a
+ * phone the header has no room for its own button) and deleting it.
+ */
+export function SessionMenu({ session, onShare }: { session: Session; onShare: () => void }) {
   const intl = useIntl()
   const navigate = useNavigate()
   const [asking, setAsking] = useState(false)
@@ -21,6 +26,9 @@ export function DeleteSession({ session }: { session: Session }) {
   return (
     <>
       <MoreMenu testId="session-more">
+        <MenuItem icon={<Share2 />} onSelect={onShare} testId="session-share-item">
+          {intl.formatMessage({ id: 'session.share.copy' })}
+        </MenuItem>
         <DeleteItem
           label={intl.formatMessage({ id: 'delete.session.action' })}
           testId="session-delete"

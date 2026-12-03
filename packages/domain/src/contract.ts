@@ -1529,12 +1529,14 @@ export const commands = {
     ],
   }),
   /**
-   * A championship, with its games, rulings and log. Refused while its caixa
-   * entries stand, and for a division of a series (the next season reads it).
+   * A championship, with its games, rulings and log. Courts booked for it are
+   * given back. Refused while its caixa entries stand, and for a division of a
+   * series (the next season reads it).
    */
   deleteCompetition: command({
     input: z.object({ competitionId: CompetitionId }),
     touches: [
+      'bookings',
       'competitions',
       'matches',
       'matchEvents',
@@ -1562,11 +1564,13 @@ export const commands = {
   }),
   /**
    * The whole group: its members, peladas, championships, caixa and media
-   * leave every screen. Nothing is erased, and players keep their profiles.
+   * leave every screen, and courts it booked are given back. Nothing is
+   * erased: the caixa comes back as it was with the group. Players keep their
+   * profiles.
    */
   deleteGroup: command({
     input: z.object({ groupId: GroupId }),
-    touches: groupScoped,
+    touches: [...groupScoped, 'bookings'],
   }),
   restoreGroup: command({
     input: z.object({ groupId: GroupId }),

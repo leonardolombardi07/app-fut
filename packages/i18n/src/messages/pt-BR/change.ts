@@ -32,7 +32,7 @@ export const change = {
   'change.presence': 'presença',
   'change.matchStarted': 'partida começada',
   'change.matchRecorded': 'partida lançada',
-  'change.matchDiscarded': 'partida excluída',
+  'change.matchDiscarded': 'partida descartada',
   'change.sessionDeleted': 'pelada excluída',
   'change.competitionDeleted': 'campeonato excluído',
   'change.groupDeleted': 'grupo excluído',

@@ -38,7 +38,7 @@ import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
-import { DeleteSession } from './-index/delete-session'
+import { SessionMenu } from './-index/delete-session'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
 import { PresenceButton, PresenceSheet, unansweredCount } from './-index/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
@@ -261,13 +261,22 @@ function SessionDetail({ session }: { session: Session }) {
           <IconButton
             label={intl.formatMessage({ id: 'session.share.copy' })}
             data-testid="session-share"
+            /* An organizer's phone shares from the menu beside it, which has the room. */
+            className={can('session.manage') ? 'max-sm:hidden' : undefined}
             onClick={() => {
               void share()
             }}
           >
             <Share2 aria-hidden="true" />
           </IconButton>
-          {can('session.manage') ? <DeleteSession session={session} /> : null}
+          {can('session.manage') ? (
+            <SessionMenu
+              session={session}
+              onShare={() => {
+                void share()
+              }}
+            />
+          ) : null}
         </>
       }
     >

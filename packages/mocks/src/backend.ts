@@ -1740,7 +1740,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (session.status !== 'scheduled')
       refuse('conflict', 'Only a scheduled session can be cancelled')
     ctx.db.put('sessions', { ...session, status: 'cancelled' })
-    releaseCourts(ctx, session.id, signedIn(ctx))
+    releaseCourts(ctx, signedIn(ctx), forSession(session.id))
   },
 
   answerSession(ctx, input) {
@@ -3334,7 +3334,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const actor = allow(ctx, session.groupId, 'session.manage')
     refuseStandingMoney(ctx, session.groupId, { sessionId: session.id })
-    releaseCourts(ctx, session.id, actor)
+    releaseCourts(ctx, actor, forSession(session.id))
     ctx.db.markDeleted({ kind: 'session', id: session.id, by: actor, at: ctx.now })
   },
 
@@ -3357,6 +3357,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (groupId !== undefined) {
       refuseStandingMoney(ctx, groupId, { competitionId: competition.id })
     }
+    releaseCourts(
+      ctx,
+      actor,
+      (booking) =>
+        booking.purpose.kind === 'competition' && booking.purpose.competitionId === competition.id,
+    )
     ctx.db.markDeleted({ kind: 'competition', id: competition.id, by: actor, at: ctx.now })
   },
 
@@ -3373,6 +3379,26 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   deleteGroup(ctx, input) {
     found(ctx.db.get('groups', input.groupId), 'Group')
     const actor = allow(ctx, input.groupId, 'group.edit')
+    const sessions = new Set(
+      ctx.db
+        .rows('sessions')
+        .filter((row) => row.groupId === input.groupId)
+        .map((row) => row.id),
+    )
+    const competitions = new Set(
+      ctx.db
+        .rows('competitions')
+        .filter((row) => row.groupId === input.groupId)
+        .map((row) => row.id),
+    )
+    releaseCourts(
+      ctx,
+      actor,
+      (booking) =>
+        booking.groupId === input.groupId ||
+        (booking.purpose.kind === 'session' && sessions.has(booking.purpose.sessionId)) ||
+        (booking.purpose.kind === 'competition' && competitions.has(booking.purpose.competitionId)),
+    )
     ctx.db.markDeleted({ kind: 'group', id: input.groupId, by: actor, at: ctx.now })
   },
 
@@ -3420,14 +3446,10 @@ function refuseStandingMoney(
   }
 }
 
-/** A court held for a pelada that will not happen is given back. */
-function releaseCourts(ctx: Context, sessionId: SessionId, actor: PlayerId): void {
+/** Courts held for what will not happen are given back. */
+function releaseCourts(ctx: Context, actor: PlayerId, held: (booking: Booking) => boolean): void {
   for (const booking of ctx.db.rows('bookings')) {
-    if (
-      booking.purpose.kind === 'session' &&
-      booking.purpose.sessionId === sessionId &&
-      holdsCourt(booking)
-    ) {
+    if (holdsCourt(booking) && held(booking)) {
       ctx.db.put('bookings', {
         ...booking,
         status: 'cancelled',
@@ -3435,6 +3457,12 @@ function releaseCourts(ctx: Context, sessionId: SessionId, actor: PlayerId): voi
         decidedAt: ctx.now,
       })
     }
+  }
+}
+
+function forSession(sessionId: SessionId) {
+  return function held(booking: Booking): boolean {
+    return booking.purpose.kind === 'session' && booking.purpose.sessionId === sessionId
   }
 }
 
