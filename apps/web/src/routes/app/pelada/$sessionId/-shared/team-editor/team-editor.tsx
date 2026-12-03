@@ -46,6 +46,7 @@ import { ParticipantsSheet } from '../presence/presence'
 import { GenerateSheet } from './generate-sheet'
 import { SetupChoices } from './setup-choices'
 import { SortMenu } from './sort-menu'
+import { TeamLink } from './team-link'
 import { SuggestionsPanel } from './suggestions-panel'
 import { suggestTeams, type Friendship } from './suggest-teams'
 
@@ -403,6 +404,7 @@ export function TeamEditor({
                 )
               : undefined
           }
+          teamName={(team) => <TeamLink team={team} sessionId={session.id} />}
           teamMenu={
             editable
               ? (team) => (

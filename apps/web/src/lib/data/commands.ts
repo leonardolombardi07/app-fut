@@ -636,6 +636,8 @@ export function setSessionRules(input: {
   sessionId: string
   playersPerTeam?: number
   matchMinutes?: MatchLength
+  /** `null` lifts the limit on places. */
+  capacity?: number | null
 }): Promise<boolean> {
   const { sessionId, ...next } = input
   const id = SessionId.parse(sessionId)
@@ -647,6 +649,7 @@ export function setSessionRules(input: {
       return {
         ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: session.playersPerTeam }),
         ...(input.matchMinutes === undefined ? {} : { matchMinutes: session.matchMinutes }),
+        ...(input.capacity === undefined ? {} : { capacity: session.capacity ?? null }),
       }
     },
     write: (value) => send('setSessionRules', { sessionId, ...value }),

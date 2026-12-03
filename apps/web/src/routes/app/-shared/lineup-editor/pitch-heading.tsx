@@ -12,6 +12,7 @@ export function PitchHeading({
   menu,
   badge,
   formation,
+  name,
 }: {
   team: TeamSheet
   className?: string
@@ -22,6 +23,8 @@ export function PitchHeading({
   badge?: ReactNode
   /** In place of the formation, such as a control to change it. */
   formation?: ReactNode
+  /** In place of the team's name, such as a link to its page. */
+  name?: ReactNode
 }) {
   return (
     <div
@@ -39,7 +42,7 @@ export function PitchHeading({
           className="rounded-full"
         />
       )}
-      <h3 className="min-w-0 flex-1 truncate font-semibold">{team.name}</h3>
+      <h3 className="min-w-0 flex-1 truncate font-semibold">{name ?? team.name}</h3>
       {children}
       {formation ?? (
         <span className="rounded-full bg-position px-2.5 py-0.5 text-xs font-bold text-on-position">

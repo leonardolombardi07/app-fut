@@ -8,7 +8,7 @@ import {
 import { type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
-import { Tooltip } from '@/components/ui/tooltip'
+import { IconButton } from '@/components/ui/icon-button'
 import { sortIcons } from '../../../../-shared/team-board/team-menu'
 import {
   cardSortLabels,
@@ -25,23 +25,18 @@ const teamIcons: Record<TeamSort, LucideIcon> = {
   name: ArrowUpAZ,
 }
 
-/** The menu's trigger: named in words from a tablet up, an icon with a tooltip on a phone. */
-function SortButton(props: Omit<ComponentProps<'button'>, 'children'>) {
+/** The menu's trigger: just the icon, named by its tooltip and accessible name. */
+function SortButton(props: Omit<ComponentProps<'button'>, 'children' | 'aria-label'>) {
   const intl = useIntl()
   return (
-    <Tooltip label={intl.formatMessage({ id: 'board.sortMenu' })}>
-      <button
-        type="button"
-        data-testid="teams-sort"
-        className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-semibold hover:bg-surface md:min-h-10"
-        {...props}
-      >
-        <ArrowDownUp aria-hidden="true" className="size-5" />
-        <span className="max-md:sr-only">
-          <FormattedMessage id="board.sortMenu" />
-        </span>
-      </button>
-    </Tooltip>
+    <IconButton
+      label={intl.formatMessage({ id: 'board.sortMenu' })}
+      data-testid="teams-sort"
+      className="md:size-10"
+      {...props}
+    >
+      <ArrowDownUp aria-hidden="true" className="size-5" />
+    </IconButton>
   )
 }
 

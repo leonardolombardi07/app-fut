@@ -6,7 +6,7 @@ import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/field'
-import { renameSession, setSessionRules, updateSession } from '@/lib/data'
+import { renameSession, setSessionRules } from '@/lib/data'
 import { useSettled } from '../../../-shared/use-settled'
 
 const fallbackMinutes = 10
@@ -121,8 +121,8 @@ function Rules({ session }: { session: Session }) {
           }}
         />
       )}
-      {/* Places change only before the day: after that, who played is what counts. */}
-      {session.status === 'scheduled' ? <Places session={session} /> : null}
+      {/* Places stay a rule through the day and after it: a list set too short is corrected. */}
+      {session.status === 'cancelled' ? null : <Places session={session} />}
     </div>
   )
 }
@@ -139,7 +139,7 @@ function Places({ session }: { session: Session }) {
   const [draft, setDraft] = useState<number | null>()
   const value = draft === undefined ? (session.capacity ?? null) : draft
   const settle = useSettled((next: number | null) => {
-    void updateSession({ sessionId: session.id, capacity: next }).then(() => {
+    void setSessionRules({ sessionId: session.id, capacity: next }).then(() => {
       setDraft((current) => (current === next ? undefined : current))
     })
   })

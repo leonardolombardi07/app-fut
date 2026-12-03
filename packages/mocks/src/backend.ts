@@ -1765,10 +1765,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
     if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const { capacity: was, ...rest } = session
+    /* `null` lifts the limit; absent keeps it. */
+    const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
     ctx.db.put('sessions', {
-      ...session,
+      ...rest,
       ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
       ...(input.matchMinutes === undefined ? {} : { matchMinutes: input.matchMinutes }),
+      ...(capacity === undefined ? {} : { capacity }),
     })
   },
 

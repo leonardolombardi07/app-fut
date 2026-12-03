@@ -207,11 +207,16 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
         label={intl.formatMessage({ id: 'teamPage.tabs' })}
         value={tab}
         items={tabs}
-        className="@container"
+        /*
+         * At least a screen tall, so a shorter tab cannot pull the page up from
+         * under the tab bar: switching keeps the reader where they were.
+         */
+        className="@container min-h-dvh"
         onValueChange={(next) => {
           void navigate({
             search: (previous) => ({ ...previous, aba: next === first ? undefined : next }),
             replace: true,
+            resetScroll: false,
           })
         }}
       >
