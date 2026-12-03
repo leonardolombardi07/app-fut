@@ -325,3 +325,29 @@ export function useOverrides(groupId: GroupId) {
     q.from({ row: collections().overrides }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
+
+/**
+ * What the group's home and the rail's Peladas and Campeonatos cards read:
+ * one source, so the two never load or derive the list differently. `ready`
+ * is false until all three reads have arrived, and both then show the same
+ * skeleton instead of mistaking "not yet" for "none".
+ */
+export function useRecentSource(groupId: GroupId) {
+  const sessions = useLiveQuery((q) =>
+    q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
+  )
+  const competitions = useLiveQuery((q) =>
+    q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
+  )
+  const matches = useLiveQuery((q) => q.from({ row: collections().matches }))
+  const ready = sessions.isReady && competitions.isReady && matches.isReady
+  return useMemo(
+    () => ({
+      ready,
+      sessions: sessions.data,
+      competitions: competitions.data,
+      matches: matches.data,
+    }),
+    [ready, sessions.data, competitions.data, matches.data],
+  )
+}

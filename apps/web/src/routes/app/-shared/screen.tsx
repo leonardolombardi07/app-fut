@@ -207,17 +207,20 @@ function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
 
 /** A titled group of content inside a screen. */
 export function Section({
+  id,
   title,
   action,
   children,
 }: {
+  /** An anchor a link can land on (`#id`); kept clear of the sticky header when it does. */
+  id?: string
   title: string
   /** A link or button aligned with the title, e.g. "Ver tudo". */
   action?: ReactNode
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-2">
+    <section id={id} className={cn('flex flex-col gap-2', id !== undefined && 'scroll-mt-24')}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">{title}</h2>
         {action}

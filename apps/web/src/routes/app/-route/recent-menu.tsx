@@ -1,26 +1,32 @@
-import { type GroupId } from '@repo/domain'
+import { type GroupId, type Match } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
-import { useRecentCompetitions, useRecentSessions, type RecentItem } from '../-shared/recent/recent'
+import { keyOf, useFacts, useRecent, type RecentItem } from '../-shared/recent/recent'
 import { RecentRow } from '../-shared/recent/recent-row'
+import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 
 /*
  * The rail cards for Peladas and Campeonatos. Loaded on its own, the first
  * time a card opens: it reads the matches and the hooks behind the home's
- * list, which the shell's first script must not carry.
+ * list, which the shell's first script must not carry. Same source, same
+ * order and same skeleton as the home's list (`useRecent`).
  */
 
 function List({
   items,
+  matches,
   empty,
   all,
 }: {
-  items: readonly RecentItem[]
+  items: readonly RecentItem[] | undefined
+  matches: readonly Match[]
   empty: MessageKey
   all: ReactNode
 }) {
+  const facts = useFacts(items ?? none, matches)
+  if (items === undefined) return <RecentSkeleton density="menu" />
   return (
     <div className="flex flex-col">
       {items.length === 0 ? (
@@ -30,11 +36,8 @@ function List({
       ) : (
         <ul className="flex flex-col divide-y divide-border">
           {items.map((item) => (
-            <li
-              key={item.kind === 'session' ? item.session.id : item.competition.id}
-              className="px-2 py-2"
-            >
-              <RecentRow item={item} density="menu" />
+            <li key={keyOf(item)} className="px-2 py-2">
+              <RecentRow item={item} facts={facts.get(keyOf(item))} density="menu" />
             </li>
           ))}
         </ul>
@@ -44,14 +47,18 @@ function List({
   )
 }
 
+const none: readonly RecentItem[] = []
+const noMatches: readonly Match[] = []
+
 const allClass =
   'flex min-h-10 items-center justify-center rounded-lg text-sm font-semibold hover:bg-surface-muted'
 
 export function SessionsMenu({ groupId }: { groupId: GroupId }) {
-  const items = useRecentSessions(groupId)
+  const recent = useRecent(groupId)
   return (
     <List
-      items={items}
+      items={recent.status === 'ready' ? recent.sessions : undefined}
+      matches={recent.status === 'ready' ? recent.matches : noMatches}
       empty="recent.sessions.empty"
       all={
         <Link
@@ -68,10 +75,11 @@ export function SessionsMenu({ groupId }: { groupId: GroupId }) {
 }
 
 export function CompetitionsMenu({ groupId }: { groupId: GroupId }) {
-  const items = useRecentCompetitions(groupId)
+  const recent = useRecent(groupId)
   return (
     <List
-      items={items}
+      items={recent.status === 'ready' ? recent.competitions : undefined}
+      matches={recent.status === 'ready' ? recent.matches : noMatches}
       empty="recent.competitions.empty"
       all={
         <Link

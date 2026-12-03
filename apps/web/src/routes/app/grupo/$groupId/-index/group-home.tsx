@@ -4,6 +4,7 @@ import {
   lineOf,
   rosterOf,
   type Group,
+  type Match,
   type GroupId,
   type PlayerId,
 } from '@repo/domain'
@@ -16,18 +17,15 @@ import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  now,
   useGroup,
   useGroupCompetitions,
   useGroupInsights,
-  useMatches,
   useLedger,
   useMemberships,
   usePlayers,
   usePollsOfSessions,
   useAttendancesOfSessions,
   useRoster,
-  useSessions,
   useStanding,
   useVenues,
   type GroupInsights,
@@ -40,13 +38,18 @@ import { AnswerPanel, SessionSummary } from '../../../-shared/session-panel'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
 import {
   byPhase,
-  competitionOf,
+  keyOf,
   recentCount,
-  recentSessions,
+  useFacts,
+  useRecent,
+  type Facts,
+  type RecentItem,
   type RecentSession,
 } from '../../../-shared/recent/recent'
 import { topRated } from '../../../-shared/top-rated/top-rated'
-import { phaseValues, QuickLinks } from '../../../-shared/recent/recent-row'
+import { FactLinks, phaseValues } from '../../../-shared/recent/recent-row'
+import { RecentSkeleton } from '../../../-shared/recent/recent-skeleton'
+import { homeSections } from '../../../-shared/home-sections'
 import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { Recent } from './recent'
 import { DebtBanner } from './debt-banner'
@@ -57,17 +60,21 @@ import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
 
+const noMatches: readonly Match[] = []
+
 const shortcutClass =
   'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
 /** The next pelada, with the answer right there: the first thing anyone comes to do. */
 function NextSession({
   item,
+  facts,
   viewerId,
   insights,
   manages,
 }: {
   item: RecentSession
+  facts: Facts | undefined
   viewerId: PlayerId
   insights: GroupInsights
   manages: boolean
@@ -119,7 +126,8 @@ function NextSession({
           </Link>
         </div>
       ) : null}
-      <QuickLinks item={item} />
+      {/* Its venue and its list are above; the facts lead on to the players, matches and goals. */}
+      <FactLinks item={item} facts={facts} venue={false} className="-mt-2" />
     </Card>
   )
 }
@@ -164,13 +172,13 @@ export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: P
 function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const intl = useIntl()
   const groupId = group.id
-  const sessions = useSessions(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   /* Computed once here and passed down. */
   const insights = useGroupInsights(groupId)
   const ledger = useLedger(groupId)
   const competitions = useGroupCompetitions(groupId)
+  const source = useRecent(groupId)
   const { can, standing } = useStanding(groupId, viewerId)
   const access = ledgerAccess(standing, group.ledger)
   const [creating, setCreating] = useState<'session' | 'person' | 'championship'>()
@@ -180,15 +188,18 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
    * played. The same rule picks the pelada the home leads with, the last one
    * played and the one never recorded, so the block and the to-do list agree.
    */
-  const matches = useMatches()
   const { lead, next, last, unrecorded, recent } = useMemo(() => {
-    const at = Date.parse(now())
-    const ordered = recentSessions(sessions, at)
+    if (source.status === 'loading') {
+      return {
+        lead: undefined,
+        next: undefined,
+        last: undefined,
+        unrecorded: undefined,
+        recent: [],
+      }
+    }
+    const { ordered } = source
     const lead = ordered.find((item) => item.phase !== 'history')
-    const championships = competitions
-      .map((competition) => competitionOf(competition, matches, at))
-      .sort(byPhase)
-      .slice(0, recentCount)
     return {
       lead,
       next: lead?.session,
@@ -197,11 +208,16 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         (item) => item.phase === 'history' && item.session.status !== 'finished',
       )?.session,
       /* The lead pelada has its own card; the rest share one list. */
-      recent: [...ordered.slice(0, recentCount), ...championships]
+      recent: [...source.sessions, ...source.competitions]
         .sort(byPhase)
         .filter((item) => item !== lead),
     }
-  }, [sessions, competitions, matches])
+  }, [source])
+  const shown = useMemo(
+    (): readonly RecentItem[] => (lead === undefined ? recent : [lead, ...recent]),
+    [lead, recent],
+  )
+  const facts = useFacts(shown, source.status === 'ready' ? source.matches : noMatches)
 
   const nextIds = useMemo(() => (next ? [next.id] : []), [next])
   const nextAnswers = useAttendancesOfSessions(nextIds)
@@ -302,8 +318,15 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               </div>
             ) : null}
             <div className="order-1 lg:order-none">
-              <Section title={intl.formatMessage({ id: 'home.recent.title' })}>
-                {lead === undefined && recent.length === 0 ? (
+              <Section
+                id={homeSections.recent}
+                title={intl.formatMessage({ id: 'home.recent.title' })}
+              >
+                {source.status === 'loading' ? (
+                  <Card className="p-0">
+                    <RecentSkeleton count={recentCount} />
+                  </Card>
+                ) : lead === undefined && recent.length === 0 ? (
                   <EmptyState
                     title={intl.formatMessage({ id: 'home.noSession.title' })}
                     description={intl.formatMessage({ id: 'home.noSession.description' })}
@@ -323,7 +346,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                       : {})}
                   />
                 ) : (
-                  <Recent groupId={groupId} items={recent}>
+                  <Recent groupId={groupId} items={recent} facts={facts}>
                     {lead === undefined ? (
                       <NoneScheduled
                         manages={manages}
@@ -334,6 +357,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                     ) : (
                       <NextSession
                         item={lead}
+                        facts={facts.get(keyOf(lead))}
                         viewerId={viewerId}
                         insights={insights}
                         manages={manages}

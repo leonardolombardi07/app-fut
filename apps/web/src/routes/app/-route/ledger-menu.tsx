@@ -1,0 +1,111 @@
+import { balances, ledgerAccess, summarize, type GroupId, type PlayerId } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { CircleCheck, CircleDollarSign } from 'lucide-react'
+import { useMemo } from 'react'
+import { FormattedMessage } from 'react-intl'
+import { cn } from '@/lib/cn'
+import { useGroup, useLedger, useStanding } from '@/lib/data'
+import { useFormat } from '@/lib/format'
+
+/*
+ * The Caixa card, loaded the first time it opens. What the viewer owes comes
+ * first and is impossible to miss (as on the home's banner and the rail's
+ * badge): the point is that they pay. Base register: no volt, plain words.
+ */
+
+const footClass =
+  'flex min-h-10 items-center justify-center rounded-lg text-sm font-semibold hover:bg-surface-muted'
+
+export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
+  const format = useFormat()
+  const group = useGroup(groupId)
+  const ledger = useLedger(groupId)
+  const { standing } = useStanding(groupId, viewerId)
+  /* Positive: the viewer owes the group; negative: the group owes them. */
+  const { owed, summary } = useMemo(
+    () => ({ owed: balances(ledger).get(viewerId) ?? 0, summary: summarize(ledger) }),
+    [ledger, viewerId],
+  )
+  if (!group) return null
+  const { sees } = ledgerAccess(standing, group.ledger)
+  /* A guest, or a member of a group that shows only one's own, sees no pot. */
+  const seesPot = sees !== 'own' && sees !== 'none'
+  return (
+    <div className="flex flex-col gap-2 px-2 pb-1">
+      {owed > 0 ? (
+        <div
+          data-testid="nav-ledger-card-debt"
+          className="flex flex-col gap-2 rounded-xl border-2 border-danger p-3"
+        >
+          <p className="flex items-center gap-2 text-lg font-semibold text-danger">
+            <CircleDollarSign aria-hidden="true" className="size-6 shrink-0" />
+            <FormattedMessage id="nav.card.ledger.owe" values={{ amount: format.money(owed) }} />
+          </p>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="nav.card.ledger.oweHint" />
+          </p>
+          <Link
+            to="/app/grupo/$groupId/caixa"
+            params={{ groupId }}
+            data-testid="nav-ledger-card-pay"
+            className="inline-flex min-h-10 items-center justify-center rounded-full bg-danger px-4 font-semibold text-surface hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+          >
+            <FormattedMessage id="nav.card.ledger.pay" />
+          </Link>
+        </div>
+      ) : (
+        <p
+          data-testid="nav-ledger-card-standing"
+          className={cn(
+            'flex items-center gap-2 rounded-xl bg-surface-muted p-3 font-semibold',
+            owed < 0 && 'text-positive',
+          )}
+        >
+          {owed < 0 ? (
+            <CircleDollarSign aria-hidden="true" className="size-5 shrink-0" />
+          ) : (
+            <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
+          )}
+          {owed < 0 ? (
+            <FormattedMessage id="nav.card.ledger.owed" values={{ amount: format.money(Math.abs(owed)) }} />
+          ) : (
+            <FormattedMessage id="nav.card.ledger.settled" />
+          )}
+        </p>
+      )}
+      {seesPot ? (
+        <dl className="grid grid-cols-2 gap-2" data-testid="nav-ledger-card-pot">
+          <div className="rounded-xl border border-border p-3">
+            <dt className="text-xs text-text-muted">
+              <FormattedMessage id="nav.card.ledger.cash" />
+            </dt>
+            <dd
+              className={cn(
+                'font-semibold tabular-nums',
+                summary.cash < 0 ? 'text-danger' : summary.cash > 0 && 'text-positive',
+              )}
+            >
+              {format.money(summary.cash)}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-border p-3">
+            <dt className="text-xs text-text-muted">
+              <FormattedMessage id="nav.card.ledger.outstanding" />
+            </dt>
+            <dd className="font-semibold tabular-nums">{format.money(summary.outstanding)}</dd>
+          </div>
+        </dl>
+      ) : null}
+      <div className="border-t border-border pt-1">
+        <Link
+          to="/app/grupo/$groupId/caixa"
+          params={{ groupId }}
+          data-testid="nav-ledger-card-open"
+          className={footClass}
+        >
+          <FormattedMessage id="nav.card.ledger.open" />
+        </Link>
+      </div>
+    </div>
+  )
+}

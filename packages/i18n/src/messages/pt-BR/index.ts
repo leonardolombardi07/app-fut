@@ -15,6 +15,7 @@ import { league } from './league'
 import { matchEvents } from './match-events'
 import { meta } from './meta'
 import { media } from './media'
+import { navCards } from './nav-cards'
 import { network } from './network'
 import { pelada } from './pelada'
 import { photo } from './photo'
@@ -47,6 +48,7 @@ export const ptBR = {
   ...meta,
   ...media,
   ...board,
+  ...navCards,
   ...network,
   ...pelada,
   ...photo,

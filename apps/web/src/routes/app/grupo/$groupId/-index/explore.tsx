@@ -16,6 +16,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { Section } from '../../../-shared/screen'
+import { homeSections } from '../../../-shared/home-sections'
 
 type Area = {
   id: string
@@ -124,7 +125,7 @@ export function Explore({
       : []),
   ]
   return (
-    <Section title={intl.formatMessage({ id: 'home.explore.title' })}>
+    <Section id={homeSections.explore} title={intl.formatMessage({ id: 'home.explore.title' })}>
       {/* Two per row on a phone, more as the room grows: whole tiles are the targets. */}
       <ul
         className="grid grid-cols-2 gap-2 @2xl:grid-cols-3 @5xl:grid-cols-5"

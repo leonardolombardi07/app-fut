@@ -9,6 +9,7 @@ import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
 import { useOpenSide } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
+import { homeSections } from '../../../-shared/home-sections'
 import { GamesPanel } from '../../../-shared/stats/games-panel'
 import { type HistoryFilter } from '../../../-shared/stats/match-history'
 import { type Period } from '../../../-shared/stats/period'
@@ -92,6 +93,7 @@ export function MyNumbers({
 
   return (
     <Section
+      id={homeSections.mine}
       title={intl.formatMessage({ id: 'home.mine.title' }, { year })}
       action={
         <Link

@@ -24,8 +24,10 @@ import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
 import { useMyGroups } from '../-shared/my-groups'
+import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { NavDebt } from './nav-debt'
 import { NavPreview } from './nav-preview'
+import { OverviewMenu } from './overview-menu'
 import { StatsMenu } from './stats-menu'
 import { useRail } from './use-rail'
 import { PlayerAvatar } from '../-shared/player-avatar'
@@ -40,6 +42,12 @@ const CompetitionsMenu = lazy(() =>
 )
 const TopPlayersMenu = lazy(() =>
   import('./top-players-menu').then((module) => ({ default: module.TopPlayersMenu })),
+)
+const LedgerMenu = lazy(() =>
+  import('./ledger-menu').then((module) => ({ default: module.LedgerMenu })),
+)
+const AboutMenu = lazy(() =>
+  import('./about-menu').then((module) => ({ default: module.AboutMenu })),
 )
 
 /**
@@ -67,7 +75,15 @@ type Item = {
    * A card shown on the rail while the pointer rests on the item. Left out
    * while the screen is already inside `path`: it would only repeat the page.
    */
-  preview?: { path: string; content: () => ReactNode; wide?: boolean }
+  preview?: {
+    path: string
+    /** Left out only on `path` itself, not below it: the group's home is above every area. */
+    exact?: boolean
+    content: () => ReactNode
+    wide?: boolean
+    /** While the card's code arrives, when its content has a shape worth holding. */
+    fallback?: ReactNode
+  }
   /** Something the person must act on, drawn on the icon's corner and at the end of an open row. */
   badge?: (place: 'corner' | 'end') => ReactNode
 }
@@ -76,6 +92,13 @@ const placeClass: Record<Place, string> = {
   both: 'flex',
   rail: 'hidden md:flex',
   bar: 'flex md:hidden',
+}
+
+/** Whether the screen is already where a card would lead, so the card would only repeat it. */
+function isWithin(pathname: string, preview: { path: string; exact?: boolean }): boolean {
+  return preview.exact === true
+    ? pathname === preview.path || pathname === `${preview.path}/`
+    : pathname.startsWith(preview.path)
 }
 
 const iconClass = 'size-6 shrink-0 md:size-5'
@@ -169,6 +192,7 @@ export function BottomNav({
         link: { to: '/app/grupo/$groupId', params },
         place: 'rail',
         exact: true,
+        preview: { path: home, exact: true, content: () => <OverviewMenu groupId={shown.id} /> },
       },
       {
         id: 'nav-sessions',
@@ -180,6 +204,7 @@ export function BottomNav({
           path: `${home}/peladas`,
           content: () => <SessionsMenu groupId={shown.id} />,
           wide: true,
+          fallback: <RecentSkeleton density="menu" />,
         },
       },
       {
@@ -192,6 +217,7 @@ export function BottomNav({
           path: `${home}/campeonatos`,
           content: () => <CompetitionsMenu groupId={shown.id} />,
           wide: true,
+          fallback: <RecentSkeleton density="menu" />,
         },
       },
       {
@@ -200,6 +226,10 @@ export function BottomNav({
         glyph: <CircleDollarSign aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/caixa', params },
         place: 'both',
+        preview: {
+          path: `${home}/caixa`,
+          content: () => <LedgerMenu groupId={shown.id} viewerId={viewerId} />,
+        },
         badge: (place) => (
           <NavDebt groupId={shown.id} viewerId={viewerId} place={place} railOpen={rail.open} />
         ),
@@ -232,6 +262,10 @@ export function BottomNav({
         glyph: <Info aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/sobre', params },
         place: 'rail',
+        preview: {
+          path: `${home}/sobre`,
+          content: () => <AboutMenu groupId={shown.id} />,
+        },
       },
     ]
   }
@@ -269,9 +303,7 @@ export function BottomNav({
       </Link>
     )
     const preview =
-      item.preview !== undefined && !pathname.startsWith(item.preview.path)
-        ? item.preview
-        : undefined
+      item.preview !== undefined && !isWithin(pathname, item.preview) ? item.preview : undefined
     /* The card is headed by the item's name, so on a closed rail it stands in for the tooltip. */
     if (preview !== undefined) {
       return (
@@ -280,6 +312,7 @@ export function BottomNav({
           title={item.label}
           content={preview.content}
           wide={preview.wide ?? false}
+          fallback={preview.fallback}
         >
           {link}
         </NavPreview>

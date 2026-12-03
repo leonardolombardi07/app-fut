@@ -1,6 +1,24 @@
-import { type Competition, type GroupId, type Match, type Session } from '@repo/domain'
+import {
+  currentTallies,
+  rosterOf,
+  scoringEvents,
+  summarizeDay,
+  type Competition,
+  type GroupId,
+  type Match,
+  type Session,
+  type Venue,
+} from '@repo/domain'
 import { useMemo } from 'react'
-import { now, useGroupCompetitions, useMatches, useSessions } from '@/lib/data'
+import {
+  groupEventsByMatch,
+  now,
+  useAttendancesOfSessions,
+  useMatchEvents,
+  useRecentSource,
+  useTallies,
+  useVenues,
+} from '@/lib/data'
 
 /**
  * Where a pelada or a championship stands from today: being played, still to
@@ -132,24 +150,145 @@ export function recentSessions(sessions: readonly Session[], at: number): Recent
     .sort(byPhase)
 }
 
-/** The group's latest peladas, in the order the home and the Peladas card show them. */
-export function useRecentSessions(groupId: GroupId): RecentSession[] {
-  const sessions = useSessions(groupId)
-  return useMemo(
-    () => recentSessions(sessions, Date.parse(now())).slice(0, recentCount),
-    [sessions],
-  )
+/**
+ * The group's peladas and championships as the home and the rail's cards
+ * show them: one derivation from one source, so the two never disagree.
+ * `ordered` is every pelada in order, for what the home picks beyond the
+ * latest few (the last one played, the one never recorded).
+ */
+export type Recent =
+  | { status: 'loading' }
+  | {
+      status: 'ready'
+      ordered: readonly RecentSession[]
+      sessions: readonly RecentSession[]
+      competitions: readonly RecentCompetition[]
+      /** Read once here for the facts of the rows, so they need no second query of their own. */
+      matches: readonly Match[]
+    }
+
+export function useRecent(groupId: GroupId): Recent {
+  const source = useRecentSource(groupId)
+  return useMemo((): Recent => {
+    if (!source.ready) return { status: 'loading' }
+    const at = Date.parse(now())
+    const ordered = recentSessions(source.sessions, at)
+    return {
+      status: 'ready',
+      ordered,
+      sessions: ordered.slice(0, recentCount),
+      competitions: source.competitions
+        .map((competition) => competitionOf(competition, source.matches, at))
+        .sort(byPhase)
+        .slice(0, recentCount),
+      matches: source.matches,
+    }
+  }, [source])
 }
 
-/** The group's latest championships, in the same order. */
-export function useRecentCompetitions(groupId: GroupId): RecentCompetition[] {
-  const competitions = useGroupCompetitions(groupId)
-  const matches = useMatches()
+/**
+ * What a row says about a pelada beyond its date, each fact a way into the
+ * pelada's own screen for it. A fact nobody recorded is absent, never 0.
+ */
+export type SessionFacts = {
+  kind: 'session'
+  venue: Venue | undefined
+  /** Confirmed for a day still to come or under way; who was on the list, once played. */
+  players: number
+  capacity: number | undefined
+  matches: number | undefined
+  goals: number | undefined
+}
+
+export type CompetitionFacts = {
+  kind: 'competition'
+  teams: number
+  goals: number | undefined
+}
+
+export type Facts = SessionFacts | CompetitionFacts
+
+export function keyOf(item: RecentItem): string {
+  return item.kind === 'session' ? item.session.id : item.competition.id
+}
+
+/**
+ * The facts of every row shown, read in one go for the whole list: narrow
+ * queries keyed to the shown peladas and games, never one per row.
+ */
+export function useFacts(
+  items: readonly RecentItem[],
+  matches: readonly Match[],
+): ReadonlyMap<string, Facts> {
+  const venues = useVenues()
+  const sessionIds = useMemo(
+    () => items.flatMap((item) => (item.kind === 'session' ? [item.session.id] : [])),
+    [items],
+  )
+  const competitionIds = useMemo(
+    () =>
+      new Set(items.flatMap((item) => (item.kind === 'competition' ? [item.competition.id] : []))),
+    [items],
+  )
+  const shownMatches = useMemo(() => {
+    const sessions = new Set<string>(sessionIds)
+    return matches.filter((match) =>
+      match.context.kind === 'session'
+        ? sessions.has(match.context.sessionId)
+        : competitionIds.has(match.context.competitionId),
+    )
+  }, [matches, sessionIds, competitionIds])
+  const matchIds = useMemo(() => shownMatches.map((match) => match.id), [shownMatches])
+  const answers = useAttendancesOfSessions(sessionIds)
+  const tallies = useTallies(sessionIds)
+  const events = useMatchEvents(matchIds)
   return useMemo(() => {
-    const at = Date.parse(now())
-    return competitions
-      .map((competition) => competitionOf(competition, matches, at))
-      .sort(byPhase)
-      .slice(0, recentCount)
-  }, [competitions, matches])
+    const eventsByMatch = groupEventsByMatch(events)
+    const current = currentTallies(tallies)
+    const facts = new Map<string, Facts>()
+    for (const item of items) {
+      if (item.kind === 'session') {
+        const { session } = item
+        const own = shownMatches.filter(
+          (match) => match.context.kind === 'session' && match.context.sessionId === session.id,
+        )
+        const roster = rosterOf(
+          session.capacity,
+          answers.filter((answer) => answer.sessionId === session.id),
+        )
+        const day = summarizeDay(own, eventsByMatch, current.get(session.id))
+        /* A day still to come has no matches or goals to speak of, not zero of them. */
+        const logged = item.phase !== 'upcoming' && day.detail !== 'none'
+        facts.set(session.id, {
+          kind: 'session',
+          venue: venues.find((venue) => venue.id === session.venueId),
+          players: roster.confirmed.length,
+          capacity: session.capacity,
+          matches: logged && day.matches > 0 ? day.matches : undefined,
+          goals: logged ? day.goals : undefined,
+        })
+      } else {
+        const { competition } = item
+        const counted = shownMatches.filter(
+          (match) =>
+            match.context.kind === 'competition' &&
+            match.context.competitionId === competition.id &&
+            match.context.shelved !== true &&
+            (match.status === 'finished' || match.status === 'live'),
+        )
+        facts.set(competition.id, {
+          kind: 'competition',
+          teams: competition.teams.length,
+          goals:
+            counted.length === 0
+              ? undefined
+              : counted.reduce(
+                  (sum, match) => sum + scoringEvents(eventsByMatch.get(match.id) ?? []).length,
+                  0,
+                ),
+        })
+      }
+    }
+    return facts
+  }, [items, shownMatches, answers, tallies, events, venues])
 }

@@ -1,10 +1,23 @@
 import { PreviewCard } from '@base-ui/react/preview-card'
 import { cn } from '@/lib/cn'
-import { Suspense, type ReactElement, type ReactNode } from 'react'
+import { Suspense, useRef, type ReactElement, type ReactNode } from 'react'
 
 /** Milliseconds: a pointer passing over the rail, or on its way to a click, opens nothing. */
 const openDelay = 700
 const closeDelay = 200
+/** Pixels between the rail's edge and the card. */
+const gap = 12
+
+/**
+ * How far from its item the card sits so that it clears the rail itself, not
+ * just the item: the item is inset by the rail's padding, which differs
+ * between the open and the closed rail.
+ */
+function offsetFrom(trigger: HTMLElement | null): number {
+  const rail = trigger?.closest('[data-rail]')
+  if (trigger === null || rail === null || rail === undefined) return gap
+  return rail.getBoundingClientRect().right - trigger.getBoundingClientRect().right + gap
+}
 
 /**
  * A card beside a rail item while the pointer rests on it: a shortcut into
@@ -17,6 +30,7 @@ export function NavPreview({
   title,
   content,
   wide = false,
+  fallback,
   children,
 }: {
   /** Heads the card: the area's name, which the closed rail shows nowhere else. */
@@ -24,18 +38,26 @@ export function NavPreview({
   content: () => ReactNode
   /** Room for rows with their own links, such as the latest peladas. */
   wide?: boolean
+  /** What holds the card's place while its code arrives: the shape of what is coming. */
+  fallback?: ReactNode
   /** The rail item's link. It receives the trigger props. */
   children: ReactElement<Record<string, unknown>>
 }) {
+  const trigger = useRef<HTMLAnchorElement>(null)
   return (
     <PreviewCard.Root>
-      <PreviewCard.Trigger render={children} delay={openDelay} closeDelay={closeDelay} />
+      <PreviewCard.Trigger
+        ref={trigger}
+        render={children}
+        delay={openDelay}
+        closeDelay={closeDelay}
+      />
       <PreviewCard.Portal>
         {/* Hidden below the rail's width: a mouse on a narrow window hovers the bar, which has no side to open to. */}
         <PreviewCard.Positioner
           side="right"
           align="start"
-          sideOffset={12}
+          sideOffset={() => offsetFrom(trigger.current)}
           className="z-50 hidden md:block"
         >
           <PreviewCard.Popup
@@ -49,7 +71,9 @@ export function NavPreview({
             {/* A card whose content loads on first open holds its place meanwhile. */}
             <Suspense
               fallback={
-                <div className="mx-2 mb-2 h-24 animate-pulse rounded-lg bg-surface-muted" />
+                fallback ?? (
+                  <div className="mx-2 mb-2 h-24 animate-pulse rounded-lg bg-surface-muted" />
+                )
               }
             >
               {content()}
