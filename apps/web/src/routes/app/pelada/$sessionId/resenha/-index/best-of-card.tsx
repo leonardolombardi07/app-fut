@@ -14,6 +14,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
+import { PlayerLink } from '../../../../-shared/player-peek'
 import { BallotSheet, Place } from './ballot-sheet'
 
 type View = 'all' | 'organizer' | 'player'
@@ -209,7 +210,12 @@ function Row({ standing, player }: { standing: BestStanding; player: Player | un
         {...(first ? { className: 'text-on-award' } : {})}
       />
       <Avatar initials={initials(name)} />
-      <span className="min-w-0 flex-1 truncate text-lg font-semibold">{name}</span>
+      <PlayerLink
+        playerId={player.id}
+        className="min-w-0 flex-1 truncate text-lg font-semibold underline-offset-4 hover:underline"
+      >
+        {name}
+      </PlayerLink>
       <span
         className={cn(
           'min-w-12 shrink-0 rounded-lg px-2 py-1 text-center font-teletext text-2xl tabular-nums',

@@ -91,6 +91,19 @@ export function peekOnClick(
 }
 
 /**
+ * A click handler for a link to a page that, where the screen can, opens
+ * what it leads to beside the screen instead (a match, a team). A modified
+ * click still follows the link, so it opens in a new tab as asked.
+ */
+export function besideOnClick(open: (() => void) | undefined): (event: MouseEvent) => void {
+  return function onClick(event) {
+    if (open === undefined || isModified(event)) return
+    event.preventDefault()
+    open()
+  }
+}
+
+/**
  * A link to a player that opens them beside the screen. It stays a real link
  * to their page, so it can be opened in a new tab, copied or shared.
  */

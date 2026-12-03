@@ -5,12 +5,14 @@ import {
   type Match,
   type MatchEvent,
   type SessionId,
+  type TeamId,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Play } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { KitBadge } from '@/components/ui/kit-badge'
 import { cn } from '@/lib/cn'
+import { besideOnClick } from '../../../-shared/player-peek'
 import { TeamLink, type TeamPages } from './team-link'
 
 type Side = NonNullable<ReturnType<typeof sideStart>>
@@ -29,14 +31,20 @@ export function MatchRow({
   events,
   open,
   pages,
+  onOpenTeam,
   featured = false,
 }: {
   match: Match
   number: number
   events: readonly MatchEvent[]
-  /** The card is a link to the match, with this test id. */
-  open?: { sessionId: SessionId; testId: string }
+  /**
+   * The card is a link to the match, with this test id; with `onOpen`, a
+   * plain click shows the match beside the screen instead.
+   */
+  open?: { sessionId: SessionId; testId: string; onOpen?: () => void }
   pages?: TeamPages | undefined
+  /** A team's name shows the team beside the screen instead of going to its page. */
+  onOpenTeam?: ((teamId: TeamId) => void) | undefined
   /** The day's only match: larger, as the one game everyone talks about. */
   featured?: boolean
 }) {
@@ -59,6 +67,7 @@ export function MatchRow({
           to="/app/pelada/$sessionId/partidas/$matchId"
           params={{ sessionId: open.sessionId, matchId: match.id }}
           data-testid={open.testId}
+          onClick={besideOnClick(open.onOpen)}
           className="absolute inset-0 rounded-xl hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
         >
           <span className="sr-only">
@@ -82,6 +91,7 @@ export function MatchRow({
             result={resultOf(outcome, index === 0 ? 'home' : 'away')}
             sessionId={sessionId}
             pages={pages}
+            onOpenTeam={onOpenTeam}
             featured={featured}
           />
         ))}
@@ -118,6 +128,7 @@ function SideLine({
   result,
   sessionId,
   pages,
+  onOpenTeam,
   featured,
 }: {
   side: Side
@@ -125,6 +136,7 @@ function SideLine({
   result: Result
   sessionId: SessionId | undefined
   pages: TeamPages | undefined
+  onOpenTeam: ((teamId: TeamId) => void) | undefined
   featured: boolean
 }) {
   const team = (
@@ -155,6 +167,13 @@ function SideLine({
             sessionId={sessionId}
             teamId={side.id}
             pages={pages}
+            onOpen={
+              onOpenTeam === undefined
+                ? undefined
+                : () => {
+                    onOpenTeam(side.id)
+                  }
+            }
             className="pointer-events-auto flex min-h-8 min-w-0 items-center gap-2"
           >
             {team}
