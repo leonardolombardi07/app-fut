@@ -378,7 +378,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `SessionTally` | The day's goals logged without matches (só os gols do dia) |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
 | `Rating` | The number used for teams: attributes, peers and results blended (nota) |
-| `AttributeChange` | One line of the append-only log of attribute edits: before, after, who, when |
+| `AttributeChange` | One line of the append-only log of attribute edits: before, after, who, when, and the save (`batchId`) it was part of |
+| Attribute snapshot | A player's attributes as saved at a date, projected from the log: one per save, or one per burst of live edits |
 | `OverallChange` | How a player's overall moved the last time the organizers changed it (projected) |
 | `Position` | Where a player plays, one of the thirteen Brazilian positions (GOL, ZAG, LD, LE, VOL, MC, MEI, MD, ME, PD, PE, SA, CA) |
 | `Line` | The broad line of a position (goalkeeper, defender, midfielder, forward); derived with `lineOf`, never stored. Ratings, the balancer and lineups read it |
@@ -543,11 +544,25 @@ Rejected: photos as group attachments (a player's picture would belong to one gr
 ### The overall's rise or fall (2026-11-27)
 
 - **Every attribute edit is logged** (`attributeChanges`, append-only): `setAttributes` carries a caller-made `changeId`, and the server adds a line with the attributes before and after, who and when. The membership keeps only the attributes as they are now. An undo or redo is one more line, like any command (section 19). `addPlayers` logs nothing: a first rating is not a change.
-- **The diff is projected, never stored** (`lastOverallChange`). Edits of one player less than 30 minutes apart are one change (`editBurstGapMs`): the editor saves on every slider step and keystroke. Both ends are read at the player's current position, so a new position is not a rise or a fall. A change that ended where it began (undone, or details that left the overall alone) is skipped for the one before it. A first rating (unknown before) is no change.
+- **The diff is projected, never stored** (`lastOverallChange`), from the player's last snapshot against the one before (next section). Both ends are read at the player's current position, so a new position is not a rise or a fall. A last snapshot that left the overall where it was shows no arrow: an older move is not dug up (changed 2026-12-03; it used to be). A first rating (unknown before) is no change.
 - **It is the organizers' overall that moves, not the rating.** The arrow sits beside the overall of the attributes (the table's "Geral", the profile heading, the group page's "Quem subiu e quem caiu"), never beside the blended rating it would not explain.
 - The client writes the log line optimistically with the attributes, like the server does, so the arrow moves as the organizer types.
 
 Rejected: a stored diff or a "previous attributes" field on the membership (a mutable second source of truth, and a per-keystroke save would make it always the last step); the rating's own history (it moves with results and peers, not only edits).
+
+### Attribute snapshots (2026-12-03)
+
+Every change to a player's attributes, any number of them, is kept as a dated snapshot, and every diff is between a snapshot and the one before it. Nothing new is stored: snapshots are a reading of the append-only `attributeChanges` log (`historyOf` in `@repo/domain`).
+
+- **One snapshot per player per save.** A line's `after` is the player's attributes at its `at`. Lines that share a `batchId` were one save and are one snapshot each, dated alike. Live edits (no `batchId`: the profile's editor, which saves as it is used) are grouped by time as before: one snapshot per burst (`editBurstGapMs`), and a save in between ends a burst.
+- **A table saves in bulk** (`saveAttributes`): typing into any player table (the squad, a session's players; championships have no player table yet) builds a draft held by the table and laid over its rows, so pagination or a filter does not lose it. A bar in the table's header counts who changed and offers Save and Discard (which asks first); the table's attribute sheet edits the same draft. Save sends every changed player in one command, all or none, with one `batchId`. Leaving the screen or the page with a draft asks first.
+- **Diffs are never accumulated.** A snapshot's diff is against the previous snapshot only, per number (overall, group, detail), and `null` where either side is unknown. A mistake is corrected by saving again: a new snapshot, whose diff is 0 for what it did not touch. A player whose row was edited and put back is still saved: a snapshot with a zero diff, which says it was looked at.
+- **What a player was rated with before any edit** (when they were added) is the first line's `before`: the history starts from it, placed at the date they joined. `addPlayers` still logs nothing.
+- **Shown where the numbers are**: beside every number of a table (the last move, or a mark for an unsaved change), beside each group and detail on the profile's attributes, and in a history view (`AttributeHistoryView`, stacked in the player panel or beside the profile page): any number over time as step lines (a value holds until the next save), against up to two other players, over the list of every save, newest first, with who saved it and with how many others. The list is the chart's table view.
+- Chart series take three theme tokens (`series-1` to `series-3`), checked for colour-blind separation in light and dark themes. A player keeps their colour while others are added or removed.
+- The Macacos import keeps each save of the old app as a snapshot of its own (its own `batchId`), skipping saves that changed nothing (140 of 215: the old app saved a player's whole profile).
+
+Rejected: a separate snapshot resource holding full attributes (a second log beside the one that already has them, and a migration of every blob); one batch for everyone in the table on every save (unchanged people would flood their history with empty snapshots); accumulated diffs since a date (the owner's rule: against the previous snapshot only); live, per-cell saves in tables (a bulk review would be dozens of snapshots per player, and the diff would only ever be the last cell).
 
 ### Cost
 
@@ -596,7 +611,7 @@ Rejected: Borda over the whole roster (a ballot of one would be distorted by its
 
 ## 19. Live editing: realtime, undo and redo
 
-Decided 2026-11-22. Everything is assumed to be live: several organizers may manage the same session, and there is no Save button for managing things. Forms that create something still submit.
+Decided 2026-11-22. Everything is assumed to be live: several organizers may manage the same session, and there is no Save button for managing things. Forms that create something still submit. One exception, asked for by the product owner: attribute edits in a player table are a draft saved together, so a review of many players is one dated snapshot each (section 18, "Attribute snapshots"). The profile's own attribute editor stays live.
 
 ### Writing and reading together
 
@@ -621,7 +636,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
-| Attributes, playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
+| Attributes (live edits, and a table's save as one step: undone by a new save putting everyone back, refused if anyone moved since), playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
 | Session and group settings (name, icon, colour, format and prices included: a price moves no money), entry policy, caixa rules, usual days, organizers (a member's role) | Creating a group, session or championship: no delete exists |
 | Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, a ranked ballot (sent whole, one step), peer rating | Ending a championship match: the bracket moves on |
 | A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
