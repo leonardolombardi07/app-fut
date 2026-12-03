@@ -189,6 +189,17 @@ export const stats = {
   'stats.filters.noMatch': 'Nada encontrado',
   'stats.filters.sessions.empty': 'Nenhuma pelada neste período',
   'stats.filters.competitions.empty': 'Nenhum jogo de campeonato neste período',
+  'stats.filters.nothing.f': 'Nenhuma no período',
+  'stats.filters.nothing.m': 'Nenhum no período',
+  'stats.sources.sessions': 'Peladas',
+  'stats.sources.competitions': 'Campeonatos',
+  'stats.sources.sessions.detail':
+    '{matches, plural, one {# jogo} other {# jogos}} · {goals, plural, one {# gol} other {# gols}}',
+  'stats.sources.competitions.detail':
+    '{days, plural, one {# dia} other {# dias}} · {matches, plural, one {# jogo} other {# jogos}} · {goals, plural, one {# gol} other {# gols}}',
+  'stats.sources.sessions.none': 'Nenhuma pelada no período',
+  'stats.sources.competitions.none': 'Nenhum campeonato no período',
+  'stats.sources.filteredOut': 'Fora dos filtros',
   'stats.filters.label.sessions':
     '{kind, select, none {Sem peladas} other {{count, plural, one {# pelada} other {# peladas}}}}',
   'stats.filters.label.competitions':

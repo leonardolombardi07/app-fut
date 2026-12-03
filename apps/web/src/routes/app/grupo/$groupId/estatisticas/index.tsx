@@ -9,6 +9,7 @@ import {
   type GamesFilter,
   type GroupId,
 } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
 import { createFileRoute } from '@tanstack/react-router'
 import { LayoutDashboard, Sparkles, Swords, Table2, Trophy, UserRound } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
@@ -68,6 +69,7 @@ import {
   sourcesParams,
   type Sources,
 } from '../../../-shared/stats/scope'
+import { SourcesSplit } from '../../../-shared/stats/sources-split'
 import { StatsFilters, useSourcesLabel } from '../../../-shared/stats/stats-filters'
 import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
@@ -335,6 +337,16 @@ function Stats({ groupId }: { groupId: GroupId }) {
     },
   ]
   const empty = stats.totals.days === 0
+  /*
+   * When the filters leave only one side and the period has none of it, say
+   * which: "no championship" is an answer, an empty screen is a puzzle.
+   */
+  const emptyTitle: MessageKey =
+    sources.sessions.kind === 'none' && options.competitions.length === 0
+      ? 'stats.sources.competitions.none'
+      : sources.competitions.kind === 'none' && options.sessions.length === 0
+        ? 'stats.sources.sessions.none'
+        : 'stats.period.empty'
   /** Where a shared card leads: this screen, on the tab it came from and this period. */
   function originOf(from: Tab, more: Record<string, string> = {}): CardOrigin {
     const query = new URLSearchParams({
@@ -504,7 +516,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                 {empty ? (
                   <div className="pt-4">
                     <EmptyState
-                      title={intl.formatMessage({ id: 'stats.period.empty' })}
+                      title={intl.formatMessage({ id: emptyTitle })}
                       action={
                         <Button
                           variant="secondary"
@@ -519,7 +531,8 @@ function Stats({ groupId }: { groupId: GroupId }) {
                   </div>
                 ) : (
                   <>
-                    <TabPanel value="geral">
+                    <TabPanel value="geral" className="flex flex-col gap-6">
+                      <SourcesSplit stats={stats} sources={sources} options={options} />
                       <Overview
                         stats={stats}
                         players={players}

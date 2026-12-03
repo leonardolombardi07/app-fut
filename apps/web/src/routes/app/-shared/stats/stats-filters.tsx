@@ -118,10 +118,13 @@ export function StatsFilters({
   }
 
   const value = sources?.value ?? allSources
-  const showSessions =
-    sources !== undefined && (sessionItems.length > 0 || value.sessions.kind !== 'all')
-  const showCompetitions =
-    sources !== undefined && (competitionItems.length > 0 || value.competitions.kind !== 'all')
+  /*
+   * Peladas and championships are always offered, even when the period has
+   * none of one: the facet says so, rather than leaving people to wonder
+   * whether championships count at all.
+   */
+  const showSessions = sources !== undefined
+  const showCompetitions = sources !== undefined
   const showWeekdays =
     sources !== undefined && (sources.options.weekdays.length > 1 || value.weekdays.size > 0)
 
@@ -139,6 +142,11 @@ export function StatsFilters({
     items: readonly Item<Id>[],
     gender: 'f' | 'm',
   ): string {
+    if (items.length === 0 && choice.kind === 'all') {
+      return intl.formatMessage({
+        id: gender === 'f' ? 'stats.filters.nothing.f' : 'stats.filters.nothing.m',
+      })
+    }
     switch (choice.kind) {
       case 'all':
         return intl.formatMessage({
