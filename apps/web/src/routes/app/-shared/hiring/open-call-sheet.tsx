@@ -39,16 +39,32 @@ const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies 
 const payOptions = [0, 2000, 3000, 4000, 5000, 6000]
 
 /**
+ * What the call is for, when it is opened from a pelada or a championship's
+ * game rather than from Descobrir: the sheet then asks only the rest.
+ */
+export type CallPreset =
+  | { kind: 'session'; sessionId: SessionId; role: CallRole }
+  | {
+      kind: 'competitionTeam'
+      competitionId: CompetitionId
+      /** The teams it may be for, such as a game's two; the first is chosen. */
+      teamIds: readonly TeamId[]
+      role: CallRole
+    }
+
+/**
  * The organizer asks the network: a player for a session, a player for one
  * of the group's championship teams, or teams for a championship.
  */
 export function OpenCallSheet({
   groupId,
   now,
+  preset,
   onClose,
 }: {
   groupId: GroupId
   now: string
+  preset?: CallPreset | undefined
   onClose: () => void
 }) {
   const intl = useIntl()
@@ -68,12 +84,24 @@ export function OpenCallSheet({
     [allCompetitions],
   )
 
-  const [kind, setKind] = useState<CallKind>('session')
-  const [sessionId, setSessionId] = useState(sessions[0]?.id ?? '')
-  const [competitionId, setCompetitionId] = useState(competitions[0]?.id ?? '')
+  const [kind, setKind] = useState<CallKind>(preset?.kind ?? 'session')
+  const [sessionId, setSessionId] = useState<string>(
+    preset?.kind === 'session' ? preset.sessionId : (sessions[0]?.id ?? ''),
+  )
+  const [competitionId, setCompetitionId] = useState<string>(
+    preset?.kind === 'competitionTeam' ? preset.competitionId : (competitions[0]?.id ?? ''),
+  )
   const competition = competitions.find((row) => row.id === competitionId)
-  const [teamId, setTeamId] = useState(competition?.teams[0]?.id ?? '')
-  const [role, setRole] = useState<CallRole>('outfield')
+  const [teamId, setTeamId] = useState<string>(
+    preset?.kind === 'competitionTeam'
+      ? (preset.teamIds[0] ?? '')
+      : (competition?.teams[0]?.id ?? ''),
+  )
+  const teamChoices =
+    preset?.kind === 'competitionTeam'
+      ? (competition?.teams ?? []).filter((team) => preset.teamIds.includes(team.id))
+      : (competition?.teams ?? [])
+  const [role, setRole] = useState<CallRole>(preset?.role ?? 'outfield')
   const [spots, setSpots] = useState(1)
   const [pays, setPays] = useState(0)
   const [policy, setPolicy] = useState<PolicyKey>('phone')
@@ -165,7 +193,7 @@ export function OpenCallSheet({
           if (ready) submit()
         }}
       >
-        {kinds.length > 1 ? (
+        {preset === undefined && kinds.length > 1 ? (
           <Segmented
             label={intl.formatMessage({ id: 'discover.open.kind' })}
             value={kind}
@@ -174,7 +202,7 @@ export function OpenCallSheet({
           />
         ) : null}
 
-        {kind === 'session' ? (
+        {preset !== undefined ? null : kind === 'session' ? (
           sessions.length === 0 ? (
             <p className="text-sm text-text-muted">
               <FormattedMessage id="discover.open.none" />
@@ -202,11 +230,11 @@ export function OpenCallSheet({
           />
         )}
 
-        {kind === 'competitionTeam' && competition !== undefined ? (
+        {kind === 'competitionTeam' && teamChoices.length > 0 ? (
           <Combobox
             label={intl.formatMessage({ id: 'discover.open.team' })}
             value={teamId}
-            options={competition.teams.map((team) => ({ value: team.id, label: team.name }))}
+            options={teamChoices.map((team) => ({ value: team.id, label: team.name }))}
             onValueChange={setTeamId}
           />
         ) : null}
