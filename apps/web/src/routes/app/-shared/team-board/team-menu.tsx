@@ -234,6 +234,7 @@ export function TeamMenu({
             <TeamAvatarField
               team={team}
               groupId={groupId}
+              bare
               onChange={(avatar) => {
                 const edit = pictured(teams, team, avatar)
                 if (edit) onEdit(edit)

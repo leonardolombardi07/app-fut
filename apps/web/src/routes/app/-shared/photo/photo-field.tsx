@@ -20,7 +20,7 @@ type Props = {
   initials: string
   /** Shown instead of the initials while there is no photo, such as a team's colours. */
   fallback?: ReactNode
-  /** The field's name. Default: a person's photo. */
+  /** The field's name. Default: a person's photo. `false`: none, when what holds the field says it. */
   label?: ReactNode
   value: PhotoValue | undefined
   onChange: (photo: EditedPhoto) => void
@@ -122,7 +122,9 @@ export function PhotoField({
       }}
       onDrop={onDrop}
     >
-      <span className="font-semibold">{label ?? <FormattedMessage id="photo.field.label" />}</span>
+      {label === false ? null : (
+        <span className="font-semibold">{label ?? <FormattedMessage id="photo.field.label" />}</span>
+      )}
       <div className="flex flex-wrap items-center gap-4">
         {/* The avatar is also the drop target, and choosing a picture by tapping it. */}
         <button
