@@ -4014,7 +4014,6 @@
                             "type": "object",
                             "properties": {
                               "saved": {
-                                "minItems": 1,
                                 "maxItems": 5,
                                 "type": "array",
                                 "items": {
@@ -4063,6 +4062,10 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 5
+                              },
+                              "noDefault": {
+                                "type": "boolean",
+                                "const": true
                               }
                             },
                             "required": [
@@ -8966,7 +8969,6 @@
                                   "type": "object",
                                   "properties": {
                                     "saved": {
-                                      "minItems": 1,
                                       "maxItems": 5,
                                       "type": "array",
                                       "items": {
@@ -9015,6 +9017,10 @@
                                       "type": "integer",
                                       "minimum": 0,
                                       "maximum": 5
+                                    },
+                                    "noDefault": {
+                                      "type": "boolean",
+                                      "const": true
                                     }
                                   },
                                   "required": [
@@ -26509,7 +26515,6 @@
                                       "type": "object",
                                       "properties": {
                                         "saved": {
-                                          "minItems": 1,
                                           "maxItems": 5,
                                           "type": "array",
                                           "items": {
@@ -26558,6 +26563,10 @@
                                           "type": "integer",
                                           "minimum": 0,
                                           "maximum": 5
+                                        },
+                                        "noDefault": {
+                                          "type": "boolean",
+                                          "const": true
                                         }
                                       },
                                       "required": [
@@ -26688,7 +26697,6 @@
                                       "type": "object",
                                       "properties": {
                                         "saved": {
-                                          "minItems": 1,
                                           "maxItems": 5,
                                           "type": "array",
                                           "items": {
@@ -26737,6 +26745,10 @@
                                           "type": "integer",
                                           "minimum": 0,
                                           "maximum": 5
+                                        },
+                                        "noDefault": {
+                                          "type": "boolean",
+                                          "const": true
                                         }
                                       },
                                       "required": [
@@ -42368,7 +42380,6 @@
                                       "type": "object",
                                       "properties": {
                                         "saved": {
-                                          "minItems": 1,
                                           "maxItems": 5,
                                           "type": "array",
                                           "items": {
@@ -42417,6 +42428,10 @@
                                           "type": "integer",
                                           "minimum": 0,
                                           "maximum": 5
+                                        },
+                                        "noDefault": {
+                                          "type": "boolean",
+                                          "const": true
                                         }
                                       },
                                       "required": [
@@ -42547,7 +42562,6 @@
                                       "type": "object",
                                       "properties": {
                                         "saved": {
-                                          "minItems": 1,
                                           "maxItems": 5,
                                           "type": "array",
                                           "items": {
@@ -42596,6 +42610,10 @@
                                           "type": "integer",
                                           "minimum": 0,
                                           "maximum": 5
+                                        },
+                                        "noDefault": {
+                                          "type": "boolean",
+                                          "const": true
                                         }
                                       },
                                       "required": [

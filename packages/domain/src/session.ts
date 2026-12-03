@@ -235,19 +235,20 @@ export const BoardTeam = TeamSheet.extend({
   /**
    * The team's other formations (`team-formations.ts`): those not in use, and
    * where the lineup's own sits among them (`at`). The lineup is the one in
-   * use, so it is never stored twice. Absent: the lineup's is the only one.
+   * use, so it is never stored twice. Absent: the lineup's is the only one,
+   * and it is the default.
    */
   formations: z
     .object({
-      saved: z
-        .array(Shape)
-        .min(1)
-        .max(maxShapes - 1),
+      /* Empty only to say that the lineup's own, the only one, is not the default. */
+      saved: z.array(Shape).max(maxShapes - 1),
       at: z
         .number()
         .int()
         .min(0)
         .max(maxShapes - 1),
+      /** No formation is the default: a fresh arrangement keeps the one in use. Absent: the first is. */
+      noDefault: z.literal(true).optional(),
     })
     .optional(),
 })
@@ -264,6 +265,7 @@ function sameFormations(a: BoardTeam['formations'], b: BoardTeam['formations']):
   if (a === undefined || b === undefined) return a === b
   return (
     a.at === b.at &&
+    a.noDefault === b.noDefault &&
     a.saved.length === b.saved.length &&
     a.saved.every((shape, index) => sameShape(shape, b.saved[index]))
   )

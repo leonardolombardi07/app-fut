@@ -17,8 +17,6 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
 import { scoreText, versus } from '@/lib/punctuation'
-import { Section } from '../../../../../-shared/screen'
-import { TeamColourEditor } from '../../../../../-shared/team-board/team-colour'
 import { TeamFormations } from '../../../../../-shared/lineup-editor/team-formations'
 import { relationOf } from '../../../../../-shared/team-board/board-state'
 import {
@@ -29,6 +27,7 @@ import {
 } from '../../../../../-shared/team-board/team-actions'
 import { TeamAvatarField } from '../../../../../-shared/team-board/team-avatar-field'
 import { type SessionDay } from '../../../-shared/use-session-day'
+import { TeamColours } from './team-colours'
 
 /** Picture, name, colours, size and formation. Each applies as it is set. */
 export function TeamSettings({
@@ -45,7 +44,7 @@ export function TeamSettings({
   const intl = useIntl()
   return (
     <div
-      className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2 @5xl:grid-cols-1"
+      className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2 @4xl:grid-cols-1"
       data-testid="team-settings"
     >
       <TeamAvatarField
@@ -75,7 +74,7 @@ export function TeamSettings({
         <span className="text-sm font-semibold">
           <FormattedMessage id="board.team.ownColour" />
         </span>
-        <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
+        <TeamColours team={team} teams={teams} onEdit={onEdit} />
       </div>
       <TeamFormations
         team={team}
@@ -119,13 +118,61 @@ export function teamFacts(team: BoardTeam, day: SessionDay) {
   return { members, groups, pairs, acquainted, friends }
 }
 
-/** Below the lineup: what the team is good at, who knows whom, and what it played today. */
-export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay }) {
+/** What the team is good at: its strength per group of attributes. */
+export function TeamStrengths({ team, day }: { team: BoardTeam; day: SessionDay }) {
   const intl = useIntl()
   const format = useFormat()
-  const { play } = day
-  const { groups, pairs, acquainted, friends } = teamFacts(team, day)
+  const { groups } = teamFacts(team, day)
+  return (
+    <dl
+      className="grid max-w-3xl grid-cols-1 gap-x-8 gap-y-2 @2xl:grid-cols-2"
+      data-testid="team-strengths"
+    >
+      {groups.map(({ group, value }) => (
+        <div key={group}>
+          <dt className="text-sm text-text-muted">
+            <FormattedMessage id={`attribute.group.${group}`} />
+          </dt>
+          <dd>
+            {value === null ? (
+              format.score(value)
+            ) : (
+              <Meter
+                label={intl.formatMessage({ id: `attribute.group.${group}` })}
+                value={value}
+                max={100}
+                valueText={format.score(value)}
+              />
+            )}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
 
+/** Who knows whom in the team. */
+export function TeamChemistry({ team, day }: { team: BoardTeam; day: SessionDay }) {
+  const { pairs, acquainted, friends } = teamFacts(team, day)
+  return pairs === 0 ? (
+    <p className="text-sm text-text-muted" data-testid="team-chemistry">
+      <FormattedMessage id="team.chemistry.none" />
+    </p>
+  ) : (
+    <ul className="text-sm" data-testid="team-chemistry">
+      <li className="py-1">
+        <FormattedMessage id="team.chemistry.know" values={{ count: acquainted, pairs }} />
+      </li>
+      <li className="py-1">
+        <FormattedMessage id="team.chemistry.friends" values={{ count: friends }} />
+      </li>
+    </ul>
+  )
+}
+
+/** What the team played today. */
+export function TeamMatches({ team, day }: { team: BoardTeam; day: SessionDay }) {
+  const { play } = day
   const matches = play.matches.flatMap((match, index) => {
     if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []
     const events = play.eventsByMatch.get(match.id) ?? []
@@ -133,88 +180,42 @@ export function TeamSummary({ team, day }: { team: BoardTeam; day: SessionDay })
     const away = sideStart(match, events, 'away')
     return home && away ? [{ match, number: index + 1, events, home, away }] : []
   })
-
-  return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" data-testid="team-summary">
-      <Section title={intl.formatMessage({ id: 'team.strengths' })}>
-        <dl className="flex flex-col gap-2">
-          {groups.map(({ group, value }) => (
-            <div key={group}>
-              <dt className="text-sm text-text-muted">
-                <FormattedMessage id={`attribute.group.${group}`} />
-              </dt>
-              <dd>
-                {value === null ? (
-                  format.score(value)
-                ) : (
-                  <Meter
-                    label={intl.formatMessage({ id: `attribute.group.${group}` })}
-                    value={value}
-                    max={100}
-                    valueText={format.score(value)}
-                  />
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </Section>
-      <Section title={intl.formatMessage({ id: 'team.chemistry' })}>
-        {pairs === 0 ? (
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="team.chemistry.none" />
-          </p>
-        ) : (
-          <ul className="text-sm">
-            <li className="py-1">
-              <FormattedMessage id="team.chemistry.know" values={{ count: acquainted, pairs }} />
-            </li>
-            <li className="py-1">
-              <FormattedMessage id="team.chemistry.friends" values={{ count: friends }} />
-            </li>
-          </ul>
-        )}
-      </Section>
-      <Section title={intl.formatMessage({ id: 'team.matches' })}>
-        {matches.length === 0 ? (
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="team.matches.none" />
-          </p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {matches.map(({ match, number, events, home, away }) => (
-              <li key={match.id}>
-                <Link
-                  to="/app/pelada/$sessionId/partidas/$matchId"
-                  params={{ sessionId: day.session.id, matchId: match.id }}
-                  className="flex min-h-12 items-center gap-2 text-sm hover:bg-surface-muted"
-                >
-                  <span className="w-20 shrink-0 text-text-muted">
-                    <FormattedMessage id="match.title" values={{ number }} />
-                  </span>
-                  <TeamBadge
-                    colours={home.colours}
-                    picture={teamPicture(home)}
-                    name={home.name}
-                    size="sm"
-                  />
-                  <span className="sr-only">{home.name}</span>
-                  <span className="font-display text-xl">
-                    {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
-                  </span>
-                  <TeamBadge
-                    colours={away.colours}
-                    picture={teamPicture(away)}
-                    name={away.name}
-                    size="sm"
-                  />
-                  <span className="sr-only">{away.name}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Section>
-    </div>
+  return matches.length === 0 ? (
+    <p className="text-sm text-text-muted" data-testid="team-matches">
+      <FormattedMessage id="team.matches.none" />
+    </p>
+  ) : (
+    <ul className="max-w-xl divide-y divide-border" data-testid="team-matches">
+      {matches.map(({ match, number, events, home, away }) => (
+        <li key={match.id}>
+          <Link
+            to="/app/pelada/$sessionId/partidas/$matchId"
+            params={{ sessionId: day.session.id, matchId: match.id }}
+            className="flex min-h-12 items-center gap-2 text-sm hover:bg-surface-muted"
+          >
+            <span className="w-20 shrink-0 text-text-muted">
+              <FormattedMessage id="match.title" values={{ number }} />
+            </span>
+            <TeamBadge
+              colours={home.colours}
+              picture={teamPicture(home)}
+              name={home.name}
+              size="sm"
+            />
+            <span className="sr-only">{home.name}</span>
+            <span className="font-display text-xl">
+              {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
+            </span>
+            <TeamBadge
+              colours={away.colours}
+              picture={teamPicture(away)}
+              name={away.name}
+              size="sm"
+            />
+            <span className="sr-only">{away.name}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   )
 }
