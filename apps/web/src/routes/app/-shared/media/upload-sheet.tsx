@@ -319,7 +319,7 @@ export function UploadSheet({
           <div className="flex min-w-0 flex-col gap-5">
             <Combobox
               label={intl.formatMessage({ id: 'media.field.match' })}
-              hint={intl.formatMessage({ id: 'media.field.match.hint' })}
+              help={intl.formatMessage({ id: 'media.field.match.hint' })}
               value={match}
               onValueChange={(value) => {
                 setMatch(value)

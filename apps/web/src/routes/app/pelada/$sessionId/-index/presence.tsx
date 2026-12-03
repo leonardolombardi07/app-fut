@@ -166,10 +166,17 @@ export function PresenceSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'session.presence.title' })}
-      description={intl.formatMessage(
-        { id: 'session.progress' },
-        { confirmed: roster.confirmed.length, capacity: session.capacity },
-      )}
+      description={
+        session.capacity === undefined
+          ? intl.formatMessage(
+              { id: 'session.progress.open' },
+              { confirmed: roster.confirmed.length },
+            )
+          : intl.formatMessage(
+              { id: 'session.progress' },
+              { confirmed: roster.confirmed.length, capacity: session.capacity },
+            )
+      }
       size={two ? 'wide' : 'base'}
     >
       <div

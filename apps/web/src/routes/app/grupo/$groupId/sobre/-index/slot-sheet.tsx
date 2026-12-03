@@ -78,6 +78,7 @@ export function SlotSheet({
         }
       >
         <form
+          noValidate
           id={formId}
           className="flex flex-col gap-5"
           onSubmit={(event) => {
@@ -122,6 +123,7 @@ export function SlotSheet({
              */
             key={slot ? value.startTime : 'new'}
             label={intl.formatMessage({ id: 'group.slot.time' })}
+            required
             type="time"
             defaultValue={value.startTime}
             data-testid="slot-time"

@@ -1735,15 +1735,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
     if (session.status !== 'scheduled') refuse('conflict', 'Only a scheduled session can change')
-    const { venueId, courtId, ...rest } = session
+    const { venueId, courtId, capacity: was, ...rest } = session
     const place = input.place ?? { venueId, courtId }
     if (input.place) checkPlace(ctx, place.venueId, place.courtId)
+    /* `null` lifts the limit; absent keeps it. */
+    const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
     ctx.db.put('sessions', {
       ...rest,
       venueId: place.venueId,
       ...(place.courtId === undefined ? {} : { courtId: place.courtId }),
       ...(input.startsAt === undefined ? {} : { startsAt: input.startsAt }),
-      ...(input.capacity === undefined ? {} : { capacity: input.capacity }),
+      ...(capacity === undefined ? {} : { capacity }),
     })
   },
 

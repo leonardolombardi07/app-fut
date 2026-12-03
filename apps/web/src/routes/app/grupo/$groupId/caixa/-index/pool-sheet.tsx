@@ -62,6 +62,7 @@ export function PoolSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4 pb-6"
         data-testid="pool-form"
@@ -89,6 +90,7 @@ export function PoolSheet({
       >
         <TextField
           label={intl.formatMessage({ id: 'ledger.pool.name' })}
+          required
           placeholder={intl.formatMessage({ id: 'ledger.pool.namePlaceholder' })}
           value={name}
           maxLength={60}

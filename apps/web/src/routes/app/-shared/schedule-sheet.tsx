@@ -22,6 +22,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { PlaceSelect, courtOf, type Place } from './place-select'
+import { SourceCarousel } from './source-carousel'
 
 /**
  * When a weekday and time next come round, not counting one that has started
@@ -73,6 +74,12 @@ function sourceKey(source: Source): string {
   return source.kind === 'usual' ? `usual:${source.slot.id}` : `past:${source.session.id}`
 }
 
+/**
+ * How many places: following the team size until set, a number set by hand, or
+ * no limit at all.
+ */
+type Places = { kind: 'follow' } | { kind: 'set'; places: number } | { kind: 'open' }
+
 /** The pelada as it is being filled in. Size and capacity follow the court until set. */
 type Draft = {
   day: string
@@ -80,7 +87,7 @@ type Draft = {
   place: Place
   size: number | undefined
   matchMinutes: MatchLength
-  capacity: number | undefined
+  capacity: Places
   cost: string
   name: string
 }
@@ -137,7 +144,10 @@ function draftFrom(
       },
       size: session.playersPerTeam,
       matchMinutes: session.matchMinutes,
-      capacity: session.capacity,
+      capacity:
+        session.capacity === undefined
+          ? { kind: 'open' }
+          : { kind: 'set', places: session.capacity },
       cost: session.courtCost > 0 ? moneyText(session.courtCost) : '',
       name,
     }
@@ -158,7 +168,7 @@ function draftFrom(
     place: { venueId: slot.venueId, ...(courtId === undefined ? {} : { courtId }) },
     size: undefined,
     matchMinutes: usualMinutes(context.sessions),
-    capacity: undefined,
+    capacity: { kind: 'follow' },
     cost: '',
     name,
   }
@@ -224,7 +234,12 @@ function ScheduleDrawer({
 
   const size = draft.size ?? defaultTeamSize(group, courtOf(venues, draft.place))
   /* Two reserves over two full teams, following the size until set. */
-  const capacity = draft.capacity ?? size * 2 + 2
+  const capacity =
+    draft.capacity.kind === 'open'
+      ? undefined
+      : draft.capacity.kind === 'set'
+        ? draft.capacity.places
+        : size * 2 + 2
   const startsAt = fromLocal(draft.day, draft.time)
   const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.now()
   const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
@@ -248,7 +263,7 @@ function ScheduleDrawer({
       playersPerTeam: size,
       matchMinutes: draft.matchMinutes,
       startsAt,
-      capacity,
+      ...(capacity === undefined ? {} : { capacity }),
       courtCost: cost,
     })
     setSaving(false)
@@ -322,41 +337,40 @@ function ScheduleDrawer({
               const row = sources.filter((source) => source.kind === kind)
               if (row.length === 0) return null
               return (
-                <fieldset key={kind} className="flex min-w-0 flex-col">
-                  <legend className="mb-2 text-sm font-semibold">
-                    <FormattedMessage id={`create.session.from.${kind}Title`} />
-                  </legend>
-                  <div className="scroll-strip -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1">
-                    {row.map((source) => {
-                      const id = sourceKey(source)
-                      const label = sourceLabel(source)
-                      const active = id === chosen
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={active}
-                          data-testid={`schedule-from-${kind}`}
-                          onClick={() => {
-                            setChosen(id)
-                            setDraft(draftFrom(source, context, draft.name))
-                          }}
-                          className={cn(
-                            'flex min-h-11 max-w-60 shrink-0 snap-start flex-col rounded-xl border-2 px-3 py-1.5 text-left transition-colors',
-                            active ? 'border-text' : 'border-border hover:border-text-muted',
-                          )}
-                        >
-                          <span className="truncate text-sm font-semibold first-letter:uppercase">
-                            {label.title}
-                          </span>
-                          <span className="truncate text-xs text-text-muted first-letter:uppercase">
-                            {label.place}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </fieldset>
+                <SourceCarousel
+                  key={kind}
+                  title={<FormattedMessage id={`create.session.from.${kind}Title`} />}
+                  count={row.length}
+                >
+                  {row.map((source) => {
+                    const id = sourceKey(source)
+                    const label = sourceLabel(source)
+                    const active = id === chosen
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`schedule-from-${kind}`}
+                        onClick={() => {
+                          setChosen(id)
+                          setDraft(draftFrom(source, context, draft.name))
+                        }}
+                        className={cn(
+                          'flex min-h-16 w-56 shrink-0 snap-start flex-col justify-center gap-0.5 rounded-xl border-2 px-4 py-3 text-left transition-colors',
+                          active ? 'border-text' : 'border-border hover:border-text-muted',
+                        )}
+                      >
+                        <span className="truncate text-sm font-semibold first-letter:uppercase">
+                          {label.title}
+                        </span>
+                        <span className="truncate text-sm text-text-muted first-letter:uppercase">
+                          {label.place}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </SourceCarousel>
               )
             })}
           </div>
@@ -365,6 +379,7 @@ function ScheduleDrawer({
         <div className="grid grid-cols-2 gap-3">
           <TextField
             label={intl.formatMessage({ id: 'create.session.day' })}
+            required
             type="date"
             value={draft.day}
             onChange={(event) => {
@@ -374,6 +389,7 @@ function ScheduleDrawer({
           />
           <TextField
             label={intl.formatMessage({ id: 'create.session.time' })}
+            required
             type="time"
             value={draft.time}
             onChange={(event) => {
@@ -397,11 +413,16 @@ function ScheduleDrawer({
         />
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
-          <h3 className="text-sm font-semibold">
-            <FormattedMessage id="create.session.rules" />
-          </h3>
+          <div className="flex flex-col gap-1">
+            <h3 className="text-sm font-semibold">
+              <FormattedMessage id="create.session.rules" />
+            </h3>
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="rules.defaults" />
+            </p>
+          </div>
           <Stepper
-            label={intl.formatMessage({ id: 'rules.size' })}
+            label={intl.formatMessage({ id: 'rules.size.default' })}
             decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
             increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
             min={2}
@@ -421,7 +442,7 @@ function ScheduleDrawer({
           />
           {draft.matchMinutes === null ? null : (
             <Stepper
-              label={intl.formatMessage({ id: 'rules.minutes' })}
+              label={intl.formatMessage({ id: 'rules.minutes.default' })}
               decreaseLabel={intl.formatMessage({ id: 'create.session.minutes.less' })}
               increaseLabel={intl.formatMessage({ id: 'create.session.minutes.more' })}
               min={1}
@@ -439,24 +460,36 @@ function ScheduleDrawer({
           <h3 className="text-sm font-semibold">
             <FormattedMessage id="create.session.details" />
           </h3>
-          <Stepper
-            label={intl.formatMessage({ id: 'schedule.capacity' })}
-            decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
-            increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
-            min={2}
-            max={99}
-            value={capacity}
-            testId="schedule-capacity"
-            onValueChange={(next) => {
-              change({ capacity: next })
+          <Switch
+            label={intl.formatMessage({ id: 'create.session.capacity.limited' })}
+            description={intl.formatMessage({
+              id:
+                capacity === undefined
+                  ? 'create.session.capacity.open'
+                  : 'create.session.capacity.limitedHint',
+            })}
+            checked={capacity !== undefined}
+            onCheckedChange={(limited) => {
+              change({ capacity: limited ? { kind: 'follow' } : { kind: 'open' } })
             }}
           />
-          <p className="-mt-2 text-sm text-text-muted">
-            <FormattedMessage id="schedule.capacityHint" />
-          </p>
+          {capacity === undefined ? null : (
+            <Stepper
+              label={intl.formatMessage({ id: 'schedule.capacity' })}
+              decreaseLabel={intl.formatMessage({ id: 'create.session.capacity.less' })}
+              increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
+              min={2}
+              max={99}
+              value={capacity}
+              testId="schedule-capacity"
+              onValueChange={(next) => {
+                change({ capacity: { kind: 'set', places: next } })
+              }}
+            />
+          )}
           <TextField
             label={intl.formatMessage({ id: 'create.session.cost' })}
-            hint={intl.formatMessage({ id: 'create.session.cost.hint' })}
+            hint={intl.formatMessage({ id: 'create.session.cost.caixa' })}
             inputMode="decimal"
             placeholder="0,00"
             value={draft.cost}
@@ -470,7 +503,7 @@ function ScheduleDrawer({
           />
           <TextField
             label={intl.formatMessage({ id: 'schedule.name' })}
-            hint={intl.formatMessage({ id: 'schedule.nameHint' })}
+            help={intl.formatMessage({ id: 'schedule.nameHint' })}
             value={draft.name}
             maxLength={60}
             onChange={(event) => {

@@ -538,6 +538,7 @@ function Form({
 
       <Combobox
         label={playerLabel}
+        required={kind === 'card'}
         value={playerId ?? (kind === 'card' ? undefined : '')}
         placeholder={intl.formatMessage({ id: 'event.player.placeholder' })}
         data-testid="event-player"

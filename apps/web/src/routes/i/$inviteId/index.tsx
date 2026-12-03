@@ -148,7 +148,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   const format = useFormat()
   const group = useGroup(invite.groupId)
   const session = useSession(sessionId)
-  const roster = useRoster(sessionId, session?.capacity ?? 0)
+  const roster = useRoster(sessionId, session?.capacity)
   const players = usePlayers()
   const venues = useVenues()
   const [guestId, rememberGuest] = useGuestId(invite.id)
@@ -160,6 +160,9 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
   /* Phone step, only for invites that ask for it. Any 4 digits pass in the mock. */
   const [phoneStep, setPhoneStep] = useState<'idle' | 'code' | 'verified'>('idle')
   const [code, setCode] = useState('')
+  const [phone, setPhone] = useState('')
+  /* A Brazilian mobile with its area code, however it is punctuated. */
+  const validPhone = phone.replace(/\D/g, '').length >= 10
 
   if (!group || !session) return null
   const venue = venues.find((row) => row.id === session.venueId)
@@ -223,15 +226,24 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             ) : null}
           </p>
         </div>
-        <Meter
-          label={intl.formatMessage({ id: 'session.progress.label' })}
-          value={roster.confirmed.length}
-          max={session.capacity}
-          valueText={intl.formatMessage(
-            { id: 'session.progress' },
-            { confirmed: roster.confirmed.length, capacity: session.capacity },
-          )}
-        />
+        {session.capacity === undefined ? (
+          <p className="text-sm font-semibold">
+            <FormattedMessage
+              id="session.progress.open"
+              values={{ confirmed: roster.confirmed.length }}
+            />
+          </p>
+        ) : (
+          <Meter
+            label={intl.formatMessage({ id: 'session.progress.label' })}
+            value={roster.confirmed.length}
+            max={session.capacity}
+            valueText={intl.formatMessage(
+              { id: 'session.progress' },
+              { confirmed: roster.confirmed.length, capacity: session.capacity },
+            )}
+          />
+        )}
       </Card>
 
       {guest && place ? (
@@ -295,11 +307,20 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
       ) : needsPhone ? (
         <form
           className="flex flex-col gap-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
-            if (phoneStep === 'idle') setPhoneStep('code')
-            else if (/^\d{4}$/.test(code)) setPhoneStep('verified')
-            else setShowError(true)
+            if (phoneStep === 'idle') {
+              if (!validPhone) {
+                setShowError(true)
+                return
+              }
+              setShowError(false)
+              setPhoneStep('code')
+            } else if (/^\d{4}$/.test(code)) {
+              setShowError(false)
+              setPhoneStep('verified')
+            } else setShowError(true)
           }}
         >
           <div>
@@ -318,10 +339,18 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
               inputMode="tel"
               autoComplete="tel"
               required
+              value={phone}
+              onChange={(event) => {
+                setPhone(event.target.value)
+              }}
+              {...(showError && !validPhone
+                ? { error: intl.formatMessage({ id: 'invite.phone.invalid' }) }
+                : {})}
             />
           ) : (
             <TextField
               label={intl.formatMessage({ id: 'invite.phone.code' })}
+              required
               hint={intl.formatMessage({ id: 'invite.phone.codeHint' })}
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -344,6 +373,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
       ) : (
         <form
           className="flex flex-col gap-4"
+          noValidate
           onSubmit={(event) => {
             event.preventDefault()
             join('in')
@@ -351,6 +381,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
         >
           <TextField
             label={intl.formatMessage({ id: 'invite.name.label' })}
+            required
             placeholder={intl.formatMessage({ id: 'invite.name.placeholder' })}
             value={name}
             onChange={(event) => {
@@ -365,7 +396,6 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
           />
           <TextField
             label={intl.formatMessage({ id: 'person.lastName' })}
-            hint={intl.formatMessage({ id: 'person.lastName.hint' })}
             value={lastName}
             maxLength={40}
             onChange={(event) => {
@@ -381,7 +411,7 @@ function OpenInvite({ invite, sessionId }: { invite: Invite; sessionId: Session[
             onCheckedChange={setGoalkeeper}
           />
           <Button type="submit" size="court" fullWidth data-testid="invite-submit">
-            {roster.confirmed.length >= session.capacity ? (
+            {session.capacity !== undefined && roster.confirmed.length >= session.capacity ? (
               <FormattedMessage id="session.answer.full" />
             ) : (
               <FormattedMessage id="invite.submit" />

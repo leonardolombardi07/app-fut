@@ -11,6 +11,8 @@ export const pelada = {
   'sessions.players': '{count, plural, one {# jogador} other {# jogadores}}',
   'sessions.day': '{weekday}, {date}',
   'sessions.confirmed': '{count} de {capacity} confirmados',
+  'sessions.confirmed.open':
+    '{count, plural, =0 {Ninguém confirmado} one {# confirmado} other {# confirmados}}',
   'sessions.matches': '{count, plural, one {# partida} other {# partidas}}',
   'sessions.level': 'Nível médio',
   'sessions.level.short': 'Nível',
@@ -81,6 +83,10 @@ export const pelada = {
   'rules.size.hint': 'É o padrão do dia. Cada time pode jogar com mais ou menos.',
   'rules.timed': 'Partida com tempo',
   'rules.minutes': 'Minutos',
+  'rules.defaults':
+    'São o padrão desta pelada: uma partida pode ter outro tempo e um time pode jogar com mais ou menos gente. Dá para mudar até durante o jogo.',
+  'rules.minutes.default': 'Minutos por partida (padrão)',
+  'rules.size.default': 'Jogadores por time (padrão)',
 
   'settings.session.title': 'Pelada',
   'settings.session.hint':

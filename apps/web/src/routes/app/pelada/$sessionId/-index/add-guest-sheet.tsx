@@ -37,6 +37,7 @@ export function AddGuestSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -55,6 +56,7 @@ export function AddGuestSheet({
         <div className="grid grid-cols-2 gap-3">
           <TextField
             label={intl.formatMessage({ id: 'person.firstName' })}
+            required
             value={firstName}
             maxLength={40}
             onChange={(event) => {
@@ -68,7 +70,6 @@ export function AddGuestSheet({
           />
           <TextField
             label={intl.formatMessage({ id: 'person.lastName' })}
-            hint={intl.formatMessage({ id: 'person.lastName.hint' })}
             value={lastName}
             maxLength={40}
             onChange={(event) => {

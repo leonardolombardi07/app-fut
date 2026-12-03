@@ -38,8 +38,8 @@ export const Session = z.object({
   /** A default for this day's teams and matches. Any one team may play with more or fewer. */
   playersPerTeam: TeamSize,
   matchMinutes: MatchLength,
-  /** Confirmed places. Answers beyond it wait in line. */
-  capacity: z.number().int().positive(),
+  /** Confirmed places. Answers beyond it wait in line. Absent: no limit, nobody waits. */
+  capacity: z.number().int().positive().optional(),
   courtCost: Centavos,
   status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
 })
@@ -74,18 +74,22 @@ export type Roster = {
   out: Attendance[]
 }
 
-/** Derive the roster of one session: first come, first confirmed. */
-export function rosterOf(capacity: number, attendances: readonly Attendance[]): Roster {
+/**
+ * Derive the roster of one session: first come, first confirmed. Without a
+ * capacity every "in" is confirmed and nobody waits.
+ */
+export function rosterOf(capacity: number | undefined, attendances: readonly Attendance[]): Roster {
   const queue = attendances
     .filter((attendance) => attendance.answer === 'in')
     .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
   /* Booked places were promised by the organizer: on top of the capacity, never in line. */
   const line = queue.filter((attendance) => attendance.booked === undefined)
   const booked = new Set(queue.filter((attendance) => attendance.booked !== undefined))
-  const confirmed = new Set([...booked, ...line.slice(0, capacity)])
+  const places = capacity ?? line.length
+  const confirmed = new Set([...booked, ...line.slice(0, places)])
   return {
     confirmed: queue.filter((attendance) => confirmed.has(attendance)),
-    waitlist: line.slice(capacity),
+    waitlist: line.slice(places),
     out: attendances.filter((attendance) => attendance.answer === 'out'),
   }
 }

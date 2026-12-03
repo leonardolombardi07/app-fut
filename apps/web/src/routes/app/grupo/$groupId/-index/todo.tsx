@@ -169,7 +169,9 @@ export function useTodos({
       }
       /* A booked keeper plays on top of the places: only the others fill them. */
       const spots =
-        next.capacity - roster.confirmed.filter((row) => row.booked === undefined).length
+        next.capacity === undefined
+          ? 0
+          : next.capacity - roster.confirmed.filter((row) => row.booked === undefined).length
       if (spots > 0 && until < 3 * day && can('call.manage')) {
         todos.push({
           id: 'spots',

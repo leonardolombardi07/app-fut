@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { ColourPicker, type ColourPreset } from '@/components/ui/colour-picker'
+import { FieldHelp } from '@/components/ui/field'
 import { Popover } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
 import { colourByName } from '@/lib/colour-names'
@@ -100,12 +101,13 @@ export function HeaderColourPicker({
   const intl = useIntl()
   return (
     <fieldset className="flex min-w-0 flex-col gap-2" disabled={disabled}>
-      <legend className="mb-2 text-sm font-semibold">
+      <legend className="mb-2 flex items-center gap-1 text-sm font-semibold">
         <FormattedMessage id="settings.identity.colour" />
+        <FieldHelp
+          label={intl.formatMessage({ id: 'settings.identity.colour' })}
+          help={intl.formatMessage({ id: 'settings.identity.colour.hint' })}
+        />
       </legend>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="settings.identity.colour.hint" />
-      </p>
       {/* One row that scrolls sideways on a phone, and wraps where there is room. */}
       <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible">
         <button

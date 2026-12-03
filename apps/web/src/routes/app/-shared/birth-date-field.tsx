@@ -5,9 +5,9 @@ import {
   birthDateParts,
   daysInMonth,
 } from '@repo/domain'
-import { useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
+import { FieldHelp } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
 import { now } from '@/lib/data'
 
@@ -43,7 +43,6 @@ export function BirthDateField({
   testId: string
 }) {
   const intl = useIntl()
-  const id = useId()
   const parts: BirthDateParts | undefined = value === undefined ? undefined : birthDateParts(value)
   const thisYear = Number(now().slice(0, 4))
   const minYear = thisYear - oldest
@@ -84,13 +83,13 @@ export function BirthDateField({
   ]
 
   return (
-    <fieldset
-      className="flex flex-col gap-1.5"
-      data-testid={testId}
-      aria-describedby={`${id}-hint`}
-    >
-      <legend className="mb-1.5 text-sm font-semibold">
+    <fieldset className="flex flex-col gap-1.5" data-testid={testId}>
+      <legend className="mb-1.5 flex items-center gap-1 text-sm font-semibold">
         <FormattedMessage id="details.birthDate" />
+        <FieldHelp
+          label={intl.formatMessage({ id: 'details.birthDate' })}
+          help={intl.formatMessage({ id: 'details.birthDate.hint' })}
+        />
       </legend>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <NumberField
@@ -144,9 +143,6 @@ export function BirthDateField({
           }}
         />
       </div>
-      <p id={`${id}-hint`} className="text-sm text-text-muted">
-        <FormattedMessage id="details.birthDate.hint" />
-      </p>
     </fieldset>
   )
 }

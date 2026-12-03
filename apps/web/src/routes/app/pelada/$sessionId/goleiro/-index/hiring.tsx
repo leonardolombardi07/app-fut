@@ -189,7 +189,7 @@ function OpenOffer({ session }: { session: Session }) {
           />
           <TextArea
             label={intl.formatMessage({ id: 'discover.open.note' })}
-            hint={intl.formatMessage({ id: 'hire.open.noteHint' })}
+            help={intl.formatMessage({ id: 'hire.open.noteHint' })}
             value={note}
             maxLength={280}
             onChange={(event) => {

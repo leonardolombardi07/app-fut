@@ -374,12 +374,21 @@ function SwitchDemo({ initial, disabled }: { initial: boolean; disabled?: boolea
   )
 }
 
-function StepperDemo({ initial, disabled }: { initial: number; disabled?: boolean }) {
+function StepperDemo({
+  initial,
+  disabled,
+  help,
+}: {
+  initial: number
+  disabled?: boolean
+  help?: string
+}) {
   const [value, setValue] = useState(initial)
   return (
     <div className="w-64">
       <Stepper
         label="Gols do Azul"
+        {...(help === undefined ? {} : { help })}
         decreaseLabel="Um gol a menos"
         increaseLabel="Um gol a mais"
         value={value}
@@ -1283,6 +1292,10 @@ export const catalog: CatalogEntry[] = [
       { name: 'at minimum', render: () => <StepperDemo initial={0} /> },
       { name: 'at maximum', render: () => <StepperDemo initial={9} /> },
       { name: 'disabled', render: () => <StepperDemo initial={3} disabled /> },
+      {
+        name: 'with help',
+        render: () => <StepperDemo initial={3} help="Conta só os gols da partida em andamento." />,
+      },
     ],
   },
   {

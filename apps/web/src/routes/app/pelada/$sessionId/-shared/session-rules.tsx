@@ -1,6 +1,6 @@
 import { SessionName, type MatchLength, type Session } from '@repo/domain'
 import { useEffect, useRef, useState } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
@@ -28,7 +28,7 @@ export function SessionRulesSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'rules.title' })}
-      description={intl.formatMessage({ id: 'rules.description' })}
+      description={intl.formatMessage({ id: 'rules.defaults' })}
     >
       {open ? <Rules session={session} /> : null}
     </Sheet>
@@ -43,7 +43,7 @@ function NameField({ session }: { session: Session }) {
     <TextField
       key={stored}
       label={intl.formatMessage({ id: 'schedule.name' })}
-      hint={intl.formatMessage({ id: 'schedule.nameHint' })}
+      help={intl.formatMessage({ id: 'schedule.nameHint' })}
       defaultValue={stored}
       maxLength={60}
       data-testid="rules-name"
@@ -87,7 +87,7 @@ function Rules({ session }: { session: Session }) {
     <div className="flex flex-col gap-3 pb-2" data-testid="rules">
       <NameField session={session} />
       <Stepper
-        label={intl.formatMessage({ id: 'rules.size' })}
+        label={intl.formatMessage({ id: 'rules.size.default' })}
         decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
         increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
         min={2}
@@ -98,9 +98,6 @@ function Rules({ session }: { session: Session }) {
           change({ ...value, playersPerTeam })
         }}
       />
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="rules.size.hint" />
-      </p>
       <Switch
         label={intl.formatMessage({ id: 'rules.timed' })}
         checked={value.matchMinutes !== null}
@@ -110,7 +107,7 @@ function Rules({ session }: { session: Session }) {
       />
       {value.matchMinutes === null ? null : (
         <Slider
-          label={intl.formatMessage({ id: 'rules.minutes' })}
+          label={intl.formatMessage({ id: 'rules.minutes.default' })}
           min={1}
           max={180}
           value={value.matchMinutes}

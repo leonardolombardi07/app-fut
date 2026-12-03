@@ -95,6 +95,7 @@ export function AddGameSheet({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Combobox
             label={intl.formatMessage({ id: 'game.home' })}
+            required
             value={home}
             data-testid="add-home"
             options={options}
@@ -102,6 +103,7 @@ export function AddGameSheet({
           />
           <Combobox
             label={intl.formatMessage({ id: 'game.away' })}
+            required
             value={away}
             data-testid="add-away"
             {...(same ? { error: intl.formatMessage({ id: 'games.add.same' }) } : {})}

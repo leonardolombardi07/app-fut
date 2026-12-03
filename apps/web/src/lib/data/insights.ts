@@ -242,7 +242,7 @@ export function useStanding(groupId: GroupId, playerId: PlayerId) {
 }
 
 /** The derived roster of one session: confirmed, waitlist and out. */
-export function useRoster(sessionId: SessionId, capacity: number): Roster {
+export function useRoster(sessionId: SessionId, capacity: number | undefined): Roster {
   const attendances = useAttendances(sessionId)
   return useMemo(() => rosterOf(capacity, attendances), [capacity, attendances])
 }

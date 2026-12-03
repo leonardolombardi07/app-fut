@@ -102,6 +102,7 @@ export function PaymentSheet({
       }
     >
       <form
+        noValidate
         id={formId}
         className="flex flex-col gap-4"
         data-testid="payment-form"
@@ -131,6 +132,7 @@ export function PaymentSheet({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Combobox
             label={intl.formatMessage({ id: 'ledger.pay.from' })}
+            required
             value={from}
             disabled={fromChoices.length === 1}
             options={fromChoices.map((party) => ({
@@ -143,6 +145,7 @@ export function PaymentSheet({
           />
           <Combobox
             label={intl.formatMessage({ id: 'ledger.pay.to' })}
+            required
             value={to}
             options={toChoices.map((party) => ({
               value: party,
@@ -156,6 +159,7 @@ export function PaymentSheet({
         </div>
         <TextField
           label={intl.formatMessage({ id: 'ledger.pay.amount' })}
+          required
           inputMode="decimal"
           placeholder={target.amount > 0 ? format.money(target.amount) : ''}
           value={reais}

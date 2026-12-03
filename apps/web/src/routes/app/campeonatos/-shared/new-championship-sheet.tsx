@@ -344,6 +344,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
 
         <TextField
           label={intl.formatMessage({ id: 'competitions.create.name' })}
+          required
           value={draft.name}
           maxLength={60}
           data-testid="championship-name"

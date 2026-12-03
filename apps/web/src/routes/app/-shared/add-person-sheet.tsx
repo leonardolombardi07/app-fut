@@ -290,6 +290,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
               <TextField
                 ref={firstField}
                 label={intl.formatMessage({ id: 'person.firstName' })}
+                required
                 value={firstName}
                 maxLength={40}
                 autoComplete="off"
@@ -303,7 +304,6 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
               />
               <TextField
                 label={intl.formatMessage({ id: 'person.lastName' })}
-                hint={intl.formatMessage({ id: 'person.lastName.hint' })}
                 value={lastName}
                 maxLength={40}
                 autoComplete="off"
@@ -323,14 +323,15 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
               onChange={(event) => {
                 setNickname(event.target.value)
               }}
-              hint={
-                namesake === undefined
-                  ? intl.formatMessage({ id: 'person.displayName.hint' })
-                  : intl.formatMessage(
+              help={intl.formatMessage({ id: 'person.displayName.hint' })}
+              {...(namesake === undefined
+                ? {}
+                : {
+                    hint: intl.formatMessage(
                       { id: 'create.player.sameName' },
                       { name: displayName(namesake) },
-                    )
-              }
+                    ),
+                  })}
             />
             <Combobox
               label={intl.formatMessage({ id: 'create.player.position' })}
@@ -411,7 +412,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
             ) : (
               <Combobox
                 label={intl.formatMessage({ id: 'create.player.copy.title' })}
-                hint={intl.formatMessage({ id: 'create.player.copy.hint' })}
+                help={intl.formatMessage({ id: 'create.player.copy.hint' })}
                 placeholder={intl.formatMessage({ id: 'create.player.copy.searchPlaceholder' })}
                 value={sourceId}
                 data-testid="person-copy"

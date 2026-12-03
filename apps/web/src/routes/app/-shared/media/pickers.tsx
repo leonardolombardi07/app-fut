@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Chip } from '@/components/ui/chip'
-import { control } from '@/components/ui/field'
+import { control, FieldHelp } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
 import { cn } from '@/lib/cn'
 import { dot } from '@/lib/punctuation'
@@ -22,15 +22,16 @@ export function LinePicker({
   chosen: readonly string[]
   onChange: (chosen: string[]) => void
 }) {
-  const id = useId()
+  const intl = useIntl()
   return (
-    <fieldset className="flex flex-col gap-2" aria-describedby={`${id}-hint`}>
-      <legend className="text-sm font-semibold">
+    <fieldset className="flex flex-col gap-2">
+      <legend className="flex items-center gap-1 text-sm font-semibold">
         <FormattedMessage id="media.field.lines" />
+        <FieldHelp
+          label={intl.formatMessage({ id: 'media.field.lines' })}
+          help={intl.formatMessage({ id: 'media.field.lines.hint' })}
+        />
       </legend>
-      <p id={`${id}-hint`} className="-mt-1 text-sm text-text-muted">
-        <FormattedMessage id="media.field.lines.hint" />
-      </p>
       <div className="flex flex-wrap gap-1.5" data-testid="media-lines">
         {lines.map((line) => {
           const on = chosen.includes(line.id)
@@ -72,7 +73,7 @@ export function MinuteField({
   return (
     <NumberField
       label={intl.formatMessage({ id: 'media.field.minute' })}
-      hint={intl.formatMessage({ id: 'media.field.minute.hint' })}
+      help={intl.formatMessage({ id: 'media.field.minute.hint' })}
       value={value}
       onValueChange={(next) => {
         onChange(next === null ? undefined : MatchMinute.parse(next))

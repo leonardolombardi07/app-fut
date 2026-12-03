@@ -2,7 +2,7 @@ import { Bold, Italic, Link, List } from 'lucide-react'
 import { useId, useRef, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { control } from './field'
+import { control, FieldHelp } from './field'
 import { IconButton } from './icon-button'
 import { MarkdownText } from './markdown'
 import { TabPanel, Tabs } from './tabs'
@@ -34,7 +34,7 @@ export function MarkdownEditor({
   /** The most characters it accepts; a counter shows near the end. */
   maxLength: number
   placeholder?: string
-  /** Shown under the field; the syntax help is added after it. */
+  /** Shown under the field, for what people must read first. The syntax help sits behind the label's "?". */
   hint?: string
   error?: string
   rows?: number
@@ -105,14 +105,16 @@ export function MarkdownEditor({
     },
   ]
 
-  const help = intl.formatMessage({ id: 'markdown.help' })
-  const message = error ?? (hint === undefined ? help : `${hint} ${help}`)
+  const message = error ?? hint
 
   return (
     <div className="flex flex-col gap-1.5" data-testid={testId}>
-      <span id={`${id}-label`} className="text-sm font-semibold">
-        {label}
-      </span>
+      <div className="flex items-center gap-1">
+        <span id={`${id}-label`} className="text-sm font-semibold">
+          {label}
+        </span>
+        <FieldHelp label={label} help={intl.formatMessage({ id: 'markdown.help' })} />
+      </div>
       <div
         className={cn('rounded-xl border border-border', error !== undefined && 'border-danger')}
       >
@@ -157,7 +159,7 @@ export function MarkdownEditor({
               ref={area}
               id={id}
               aria-labelledby={`${id}-label`}
-              aria-describedby={`${id}-message`}
+              aria-describedby={message === undefined ? undefined : `${id}-message`}
               aria-invalid={error !== undefined || undefined}
               value={value}
               maxLength={maxLength}
@@ -182,13 +184,21 @@ export function MarkdownEditor({
         </Tabs>
       </div>
       <div className="flex items-start justify-between gap-3 text-sm">
-        <p id={`${id}-message`} className={error === undefined ? 'text-text-muted' : 'text-danger'}>
-          {message}
-        </p>
+        {message === undefined ? null : (
+          <p
+            id={`${id}-message`}
+            className={error === undefined ? 'text-text-muted' : 'text-danger'}
+          >
+            {message}
+          </p>
+        )}
         {left <= maxLength / 10 ? (
           <span
             aria-live="polite"
-            className={cn('shrink-0 tabular-nums', left <= 0 ? 'text-danger' : 'text-text-muted')}
+            className={cn(
+              'ml-auto shrink-0 tabular-nums',
+              left <= 0 ? 'text-danger' : 'text-text-muted',
+            )}
           >
             {intl.formatMessage({ id: 'markdown.left' }, { count: left })}
           </span>

@@ -82,6 +82,7 @@ function Form({
 
   return (
     <form
+      noValidate
       id={formId}
       className="flex flex-col gap-4"
       onSubmit={(event) => {
@@ -95,6 +96,7 @@ function Form({
     >
       <TextField
         label={intl.formatMessage({ id: 'playstyles.custom.label' })}
+        required
         value={label}
         maxLength={playstyleLabelLength}
         data-testid="playstyle-label"
