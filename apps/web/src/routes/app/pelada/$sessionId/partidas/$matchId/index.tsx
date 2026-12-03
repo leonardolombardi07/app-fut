@@ -26,8 +26,8 @@ import { useSessionDay } from '../../-shared/use-session-day'
 import { Lineups } from './-index/lineups'
 import { MatchColoursSheet } from './-index/match-colours'
 import { MatchNumbers } from './-index/match-numbers'
-import { Scoreboard } from './-index/scoreboard'
-import { Timeline } from './-index/timeline'
+import { Scoreboard } from '../-shared/scoreboard'
+import { Timeline } from '../-shared/timeline'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({

@@ -27,12 +27,12 @@ import { KitBadge } from '@/components/ui/kit-badge'
 import { MarkdownText } from '@/components/ui/markdown'
 import { isEditable, removeEvent } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
-import { type SessionDay } from '../../../-shared/use-session-day'
-import { describe, LookIcon, lookOf } from '../../-shared/event-look'
-import { startOf } from '../../-shared/event-sheet'
-import { LogEvent, type LogDraft } from '../../-shared/log-event'
-import { useMediaViewer } from '../../../../../-shared/media/viewer-search'
-import { PlayerLink } from '../../../../../-shared/player-peek'
+import { type SessionDay } from '../../-shared/use-session-day'
+import { describe, LookIcon, lookOf } from './event-look'
+import { startOf } from './event-sheet'
+import { LogEvent, type LogDraft } from './log-event'
+import { useMediaViewer } from '../../../../-shared/media/viewer-search'
+import { PlayerLink } from '../../../../-shared/player-peek'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
