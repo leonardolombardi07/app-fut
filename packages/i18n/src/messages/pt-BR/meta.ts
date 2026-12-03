@@ -28,7 +28,7 @@ export const meta = {
   'meta.group.ledger.title': 'Caixa do grupo',
   'meta.group.roster.title': 'Jogadores',
   'meta.group.stats.title': 'Estatísticas',
-  'meta.group.ranking.title': 'Ranking',
+  'meta.group.ranking.title': 'Ranking geral',
   'meta.group.compare.title': 'Comparar jogadores',
   'meta.group.about.title': 'Sobre o grupo',
 

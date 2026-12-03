@@ -10,10 +10,19 @@ import {
   type GroupId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { createFileRoute } from '@tanstack/react-router'
-import { LayoutDashboard, Sparkles, Swords, Table2, Trophy, UserRound } from 'lucide-react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import {
+  ChevronRight,
+  LayoutDashboard,
+  ListOrdered,
+  Sparkles,
+  Swords,
+  Table2,
+  Trophy,
+  UserRound,
+} from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -599,6 +608,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       <Historic stats={stats} players={players} origin={originOf('destaques')} />
                     </TabPanel>
                     <TabPanel value="rankings" className="@container flex flex-col gap-4">
+                      {standing === 'outsider' ? null : <OverallLink groupId={groupId} />}
                       <Leaderboards
                         stats={listed}
                         players={players}
@@ -668,6 +678,32 @@ function Stats({ groupId }: { groupId: GroupId }) {
         )}
       </div>
     </PeekProvider>
+  )
+}
+
+/**
+ * The group's general ranking, by everyone's overall: a page of its own, not
+ * one more ranking of the period, so it says what makes it different.
+ */
+function OverallLink({ groupId }: { groupId: GroupId }) {
+  return (
+    <Link
+      to="/app/grupo/$groupId/ranking"
+      params={{ groupId }}
+      data-testid="stats-overall-ranking"
+      className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action @3xl:self-start"
+    >
+      <ListOrdered aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">
+          <FormattedMessage id="stats.overall.link" />
+        </span>
+        <span className="block text-sm text-text-muted">
+          <FormattedMessage id="stats.overall.hint" />
+        </span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+    </Link>
   )
 }
 

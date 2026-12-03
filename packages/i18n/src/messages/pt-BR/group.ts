@@ -268,7 +268,7 @@ export const group = {
   'ledger.settings.visibility.spending': 'Também os gastos do caixa',
   'ledger.settings.visibility.everything': 'Tudo, inclusive quem deve',
 
-  'ranking.title': 'Ranking',
+  'ranking.title': 'Ranking geral',
   'ranking.sort': 'Ordenar por',
   'ranking.sort.rating': 'Nota',
   'ranking.sort.goals': 'Gols',

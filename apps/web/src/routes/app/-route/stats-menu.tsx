@@ -1,7 +1,15 @@
 import { type GroupId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { LayoutDashboard, Sparkles, Swords, Table2, Trophy, UserRound } from 'lucide-react'
+import {
+  LayoutDashboard,
+  ListOrdered,
+  Sparkles,
+  Swords,
+  Table2,
+  Trophy,
+  UserRound,
+} from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 
@@ -43,6 +51,18 @@ export function StatsMenu({ groupId }: { groupId: GroupId }) {
           </Link>
         </li>
       ))}
+      {/* Not a tab: the overall of each one, of all time, on a page of its own. */}
+      <li className="mt-1 border-t border-border pt-1">
+        <Link
+          to="/app/grupo/$groupId/ranking"
+          params={{ groupId }}
+          data-testid="nav-stats-overall"
+          className="flex min-h-10 items-center gap-3 rounded-lg px-2 text-sm font-semibold hover:bg-surface-muted"
+        >
+          <ListOrdered aria-hidden="true" className={iconClass} />
+          <FormattedMessage id="stats.overall.link" />
+        </Link>
+      </li>
     </ul>
   )
 }

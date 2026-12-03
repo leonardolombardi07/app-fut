@@ -67,7 +67,7 @@ export const home = {
   'home.explore.discover': 'Vagas, reforços e quem está livre',
   'home.explore.keeper': 'Suas vagas e reservas de goleiro',
   'home.explore.compareTitle': 'Comparar',
-  'home.explore.rankingTitle': 'Ranking',
+  'home.explore.rankingTitle': 'Ranking geral',
   'home.explore.keeperTitle': 'Goleiro',
   'home.moves.title': 'Quem subiu e quem caiu',
   'home.moves.when': 'Em {date}',

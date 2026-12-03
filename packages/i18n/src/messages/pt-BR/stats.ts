@@ -4,6 +4,8 @@ export const stats = {
   'stats.tabs': 'Visões das estatísticas',
   'stats.tab.overview': 'Visão geral',
   'stats.tab.rankings': 'Rankings',
+  'stats.overall.link': 'Ranking geral',
+  'stats.overall.hint': 'A nota geral de cada um, de todos os tempos, sem período nem filtros',
   'stats.tab.table': 'Tabela',
 
   'stats.tab.me': 'Você',
