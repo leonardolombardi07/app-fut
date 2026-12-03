@@ -39,6 +39,8 @@ export const create = {
   'create.session.from.usualTitle': 'Começar de um dia de sempre',
   'create.session.from.pastTitle': 'Ou copiar uma pelada recente',
   'create.session.from.usual': '{weekday}, {time}',
+  'create.session.from.previous': 'Anteriores',
+  'create.session.from.next': 'Próximas',
   'create.session.from.past': 'Como a de {date}',
   'create.session.from.pastNamed': 'Como {name}',
   'create.session.day': 'Dia',

@@ -22,6 +22,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { PlaceSelect, courtOf, type Place } from './place-select'
+import { SourceCarousel } from './source-carousel'
 
 /**
  * When a weekday and time next come round, not counting one that has started
@@ -336,41 +337,40 @@ function ScheduleDrawer({
               const row = sources.filter((source) => source.kind === kind)
               if (row.length === 0) return null
               return (
-                <fieldset key={kind} className="flex min-w-0 flex-col">
-                  <legend className="mb-2 text-sm font-semibold">
-                    <FormattedMessage id={`create.session.from.${kind}Title`} />
-                  </legend>
-                  <div className="scroll-strip -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1">
-                    {row.map((source) => {
-                      const id = sourceKey(source)
-                      const label = sourceLabel(source)
-                      const active = id === chosen
-                      return (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={active}
-                          data-testid={`schedule-from-${kind}`}
-                          onClick={() => {
-                            setChosen(id)
-                            setDraft(draftFrom(source, context, draft.name))
-                          }}
-                          className={cn(
-                            'flex min-h-11 max-w-60 shrink-0 snap-start flex-col rounded-xl border-2 px-3 py-1.5 text-left transition-colors',
-                            active ? 'border-text' : 'border-border hover:border-text-muted',
-                          )}
-                        >
-                          <span className="truncate text-sm font-semibold first-letter:uppercase">
-                            {label.title}
-                          </span>
-                          <span className="truncate text-xs text-text-muted first-letter:uppercase">
-                            {label.place}
-                          </span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </fieldset>
+                <SourceCarousel
+                  key={kind}
+                  title={<FormattedMessage id={`create.session.from.${kind}Title`} />}
+                  count={row.length}
+                >
+                  {row.map((source) => {
+                    const id = sourceKey(source)
+                    const label = sourceLabel(source)
+                    const active = id === chosen
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        aria-pressed={active}
+                        data-testid={`schedule-from-${kind}`}
+                        onClick={() => {
+                          setChosen(id)
+                          setDraft(draftFrom(source, context, draft.name))
+                        }}
+                        className={cn(
+                          'flex min-h-16 w-56 shrink-0 snap-start flex-col justify-center gap-0.5 rounded-xl border-2 px-4 py-3 text-left transition-colors',
+                          active ? 'border-text' : 'border-border hover:border-text-muted',
+                        )}
+                      >
+                        <span className="truncate text-sm font-semibold first-letter:uppercase">
+                          {label.title}
+                        </span>
+                        <span className="truncate text-sm text-text-muted first-letter:uppercase">
+                          {label.place}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </SourceCarousel>
               )
             })}
           </div>
