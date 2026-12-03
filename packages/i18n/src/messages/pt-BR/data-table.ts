@@ -8,7 +8,7 @@ export const dataTable = {
   'table.pages.previous': 'Página anterior',
   'table.pages.next': 'Próxima página',
   'table.pages.size': 'Linhas por página',
-  'table.pages.sizeValue': '{count} por página',
+  'table.pages.perPage': 'por página',
   'table.count.short': '{filtered, select, true {{shown}/{total}} other {{total}}}',
   'table.filters': 'Filtros',
   'table.filters.count':

@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuRadioGroup, MenuRadioItem } from '@/components/ui/menu'
+import { space } from '@/lib/punctuation'
 import { rememberedChoice } from './remembered'
 
 export const pageSizes = [25, 50, 100, 200] as const
@@ -143,9 +144,14 @@ export function Pager<Row>({
               <button
                 type="button"
                 data-testid={`${testId}-page-size`}
-                className="inline-flex min-h-11 items-center rounded-full px-2 font-semibold hover:bg-surface-muted md:min-h-8"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 font-semibold hover:bg-surface-muted md:min-h-8"
               >
-                <FormattedMessage id="table.pages.sizeValue" values={{ count: pages.size }} />
+                {/* Only the number on a phone, so the count and the arrows share one line. */}
+                {intl.formatNumber(pages.size)}
+                <span className="max-sm:sr-only">
+                  {space}
+                  <FormattedMessage id="table.pages.perPage" />
+                </span>
               </button>
             }
           >
