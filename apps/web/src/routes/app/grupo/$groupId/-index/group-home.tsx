@@ -6,13 +6,13 @@ import {
   type Group,
   type GroupId,
   type PlayerId,
-  type Session,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { CalendarPlus, Share2, Timer, Trophy, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button, buttonClass } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
@@ -20,6 +20,7 @@ import {
   useGroup,
   useGroupCompetitions,
   useGroupInsights,
+  useMatches,
   useLedger,
   useMemberships,
   usePlayers,
@@ -37,8 +38,18 @@ import { ScheduleSheet } from '../../../-shared/schedule-sheet'
 import { Screen, Section } from '../../../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../../../-shared/session-panel'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
+import {
+  byPhase,
+  competitionOf,
+  recentCount,
+  recentSessions,
+  type RecentSession,
+} from '../../../-shared/recent/recent'
+import { topRated } from '../../../-shared/top-rated/top-rated'
+import { phaseValues, QuickLinks } from '../../../-shared/recent/recent-row'
 import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
-import { Championships } from './championships'
+import { Recent } from './recent'
+import { DebtBanner } from './debt-banner'
 import { Explore } from './explore'
 import { KeeperCard } from '../../../-shared/keeper-card'
 import { MyNumbers } from './my-numbers'
@@ -46,34 +57,38 @@ import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
 
-const threeHours = 3 * 60 * 60 * 1000
-
 const shortcutClass =
   'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
 /** The next pelada, with the answer right there: the first thing anyone comes to do. */
 function NextSession({
-  session,
+  item,
   viewerId,
   insights,
   manages,
 }: {
-  session: Session
+  item: RecentSession
   viewerId: PlayerId
   insights: GroupInsights
   manages: boolean
 }) {
+  const { session } = item
   const group = useGroup(session.groupId)
   const roster = useRoster(session.id, session.capacity)
   const venues = useVenues()
   if (!group) return null
   return (
     <Card className="flex flex-col gap-4" data-testid="next-session">
-      <SessionSummary
-        session={session}
-        roster={roster}
-        venue={venues.find((venue) => venue.id === session.venueId)}
-      />
+      <Badge tone={item.phase === 'ongoing' ? 'positive' : 'neutral'} className="self-start">
+        <FormattedMessage id="recent.phase" values={phaseValues(item)} />
+      </Badge>
+      <div className="-mt-2">
+        <SessionSummary
+          session={session}
+          roster={roster}
+          venue={venues.find((venue) => venue.id === session.venueId)}
+        />
+      </div>
       <AnswerPanel
         session={session}
         group={group}
@@ -104,14 +119,28 @@ function NextSession({
           </Link>
         </div>
       ) : null}
-      <Link
-        to="/app/pelada/$sessionId"
-        params={{ sessionId: session.id }}
-        data-testid="next-session-open"
-        className={buttonClass({ variant: 'ghost', size: 'sm' })}
-      >
-        <FormattedMessage id="common.seeAll" />
-      </Link>
+      <QuickLinks item={item} />
+    </Card>
+  )
+}
+
+/** In the lead's place when nothing is coming: says so, and lets an organizer fix it. */
+function NoneScheduled({ manages, onSchedule }: { manages: boolean; onSchedule: () => void }) {
+  return (
+    <Card className="flex flex-col gap-3" data-testid="next-session-none">
+      <div>
+        <p className="font-semibold">
+          <FormattedMessage id="home.noSession.title" />
+        </p>
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id={manages ? 'home.noSession.description' : 'home.noSession.player'} />
+        </p>
+      </div>
+      {manages ? (
+        <Button className="self-start" data-testid="schedule-open" onClick={onSchedule}>
+          <FormattedMessage id="home.schedule" />
+        </Button>
+      ) : null}
     </Card>
   )
 }
@@ -146,28 +175,33 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const access = ledgerAccess(standing, group.ledger)
   const [creating, setCreating] = useState<'session' | 'person' | 'championship'>()
 
-  const { next, last, unrecorded } = useMemo(() => {
-    const cutoff = new Date(new Date(now()).getTime() - threeHours).toISOString()
-    const upcoming = sessions
-      .filter(
-        (session) =>
-          (session.status === 'scheduled' || session.status === 'live') &&
-          session.startsAt >= cutoff,
-      )
-      .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
-    const finished = sessions
-      .filter((session) => session.status === 'finished')
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-    /* The latest session that started, was never closed and is not the one happening. */
-    const open = sessions
-      .filter(
-        (session) =>
-          (session.status === 'scheduled' || session.status === 'live') &&
-          session.startsAt < cutoff,
-      )
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-    return { next: upcoming[0], last: finished[0], unrecorded: open[0] }
-  }, [sessions])
+  /*
+   * One order for the whole block: what is on, what comes next, what was
+   * played. The same rule picks the pelada the home leads with, the last one
+   * played and the one never recorded, so the block and the to-do list agree.
+   */
+  const matches = useMatches()
+  const { lead, next, last, unrecorded, recent } = useMemo(() => {
+    const at = Date.parse(now())
+    const ordered = recentSessions(sessions, at)
+    const lead = ordered.find((item) => item.phase !== 'history')
+    const championships = competitions
+      .map((competition) => competitionOf(competition, matches, at))
+      .sort(byPhase)
+      .slice(0, recentCount)
+    return {
+      lead,
+      next: lead?.session,
+      last: ordered.find((item) => item.session.status === 'finished')?.session,
+      unrecorded: ordered.find(
+        (item) => item.phase === 'history' && item.session.status !== 'finished',
+      )?.session,
+      /* The lead pelada has its own card; the rest share one list. */
+      recent: [...ordered.slice(0, recentCount), ...championships]
+        .sort(byPhase)
+        .filter((item) => item !== lead),
+    }
+  }, [sessions, competitions, matches])
 
   const nextIds = useMemo(() => (next ? [next.id] : []), [next])
   const nextAnswers = useAttendancesOfSessions(nextIds)
@@ -185,20 +219,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       (row) => row.playerId === viewerId && row.answer === 'in' && row.present !== false,
     )
 
-  const top = useMemo(
-    () =>
-      [...insights.ratings]
-        .filter(([, rating]) => !rating.provisional)
-        .sort(([, a], [, b]) => b.value - a.value)
-        .slice(0, 3)
-        .flatMap(([playerId, rating]) => {
-          const player = players.get(playerId)
-          return player ? [{ player, rating }] : []
-        }),
-    [insights.ratings, players],
-  )
+  const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
 
   const viewer = players.get(viewerId)
+  /* Positive: the person owes the group. */
+  const owed = insights.balances.get(viewerId)
   const manages = can('session.manage')
   const isKeeper = viewer !== undefined && lineOf(viewer.position) === 'goalkeeper'
   const pastChampionships = useMemo(
@@ -215,7 +240,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     unrecorded,
     memberships,
     ledger,
-    insights,
     lastPoll: ranksLast ? lastPoll : undefined,
     lastSession: last,
     keeper: isKeeper,
@@ -272,16 +296,14 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         {/* On a phone one column in priority order; from desktop, the person's corner sits beside. */}
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
           <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6">
+            {owed !== undefined && owed > 0 ? (
+              <div className="order-first lg:order-none">
+                <DebtBanner groupId={groupId} owed={owed} />
+              </div>
+            ) : null}
             <div className="order-1 lg:order-none">
-              <Section title={intl.formatMessage({ id: 'home.next' })}>
-                {next ? (
-                  <NextSession
-                    session={next}
-                    viewerId={viewerId}
-                    insights={insights}
-                    manages={manages}
-                  />
-                ) : (
+              <Section title={intl.formatMessage({ id: 'home.recent.title' })}>
+                {lead === undefined && recent.length === 0 ? (
                   <EmptyState
                     title={intl.formatMessage({ id: 'home.noSession.title' })}
                     description={intl.formatMessage({ id: 'home.noSession.description' })}
@@ -300,6 +322,24 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                         }
                       : {})}
                   />
+                ) : (
+                  <Recent groupId={groupId} items={recent}>
+                    {lead === undefined ? (
+                      <NoneScheduled
+                        manages={manages}
+                        onSchedule={() => {
+                          setCreating('session')
+                        }}
+                      />
+                    ) : (
+                      <NextSession
+                        item={lead}
+                        viewerId={viewerId}
+                        insights={insights}
+                        manages={manages}
+                      />
+                    )}
+                  </Recent>
                 )}
               </Section>
             </div>
@@ -318,9 +358,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             ) : null}
             <div className="order-3 lg:order-none">
               <MyNumbers groupId={groupId} viewerId={viewerId} insights={insights} />
-            </div>
-            <div className="order-5 empty:hidden lg:order-none">
-              <Championships groupId={groupId} viewerId={viewerId} />
             </div>
             {last ? (
               <div className="order-6 lg:order-none">
