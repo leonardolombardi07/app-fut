@@ -1,5 +1,5 @@
 import { Search, X } from 'lucide-react'
-import { useId } from 'react'
+import { useId, type FocusEvent, type KeyboardEvent, type Ref } from 'react'
 import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 
@@ -8,10 +8,16 @@ export function SearchBox({
   query,
   onQueryChange,
   testId,
+  inputRef,
+  onBlur,
+  onKeyDown,
 }: {
   query: string
   onQueryChange: (query: string) => void
   testId: string
+  inputRef?: Ref<HTMLInputElement>
+  onBlur?: (event: FocusEvent<HTMLInputElement>) => void
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void
 }) {
   const intl = useIntl()
   const id = useId()
@@ -27,6 +33,9 @@ export function SearchBox({
       />
       <input
         id={id}
+        ref={inputRef}
+        {...(onBlur === undefined ? {} : { onBlur })}
+        {...(onKeyDown === undefined ? {} : { onKeyDown })}
         /* Not type="search": its own clear button is too small to tap. */
         type="text"
         role="searchbox"

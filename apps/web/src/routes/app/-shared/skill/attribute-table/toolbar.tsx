@@ -6,7 +6,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { ActiveFilter, ChipDivider, SmallChip } from '../../data-table/chips'
-import { SearchBox } from '../../data-table/search-box'
+import { ExpandingSearch } from '../../data-table/expanding-search'
 import { scoreLabel } from './filter-sheet'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
 
@@ -25,7 +25,9 @@ const iconClass = 'size-11 md:size-9'
  * Search, the common filters and the table's controls, as icons with
  * tooltips, laid out by the room it gets: the search with the icons, the
  * chips in one line that scrolls sideways, then the count with the filters
- * that are on. Only when there is room for all of it do the first two share
+ * that are on. On a narrow toolbar the search is an icon until tapped and the
+ * chips stay in the filter sheet (which has all of them), so the table starts
+ * two lines higher; what is on still shows as removable chips by the count. Only when there is room for all of it do the first two share
  * a line; chips never wrap into a block. `relative` on the chips keeps their
  * hidden text inside the scrolling line, or it would widen the page. Filters that are on show
  * as chips that take themselves off.
@@ -67,8 +69,8 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="attribute-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
-        <div className="relative order-1 min-w-0 flex-1 @2xl:max-w-sm @7xl:w-64 @7xl:flex-none">
-          <SearchBox query={query} onQueryChange={onQueryChange} testId="attribute-search" />
+        <div className="order-1 flex min-w-0 flex-1 items-center @2xl:max-w-sm @7xl:w-64 @7xl:flex-none">
+          <ExpandingSearch query={query} onQueryChange={onQueryChange} testId="attribute-search" />
         </div>
 
         <div className="order-2 ml-auto flex shrink-0 items-center @7xl:order-3">
@@ -118,7 +120,7 @@ export function Toolbar({
         <div
           role="group"
           aria-label={intl.formatMessage({ id: 'attribute.table.filters' })}
-          className="scroll-strip order-3 -mx-4 flex w-full min-w-0 gap-1 overflow-x-auto px-4 md:mx-0 md:px-0 @7xl:order-2 @7xl:w-auto @7xl:flex-1"
+          className="scroll-strip order-3 hidden w-full min-w-0 gap-1 overflow-x-auto @2xl:flex @7xl:order-2 @7xl:w-auto @7xl:flex-1"
         >
           {standings.length > 1 ? (
             <>
