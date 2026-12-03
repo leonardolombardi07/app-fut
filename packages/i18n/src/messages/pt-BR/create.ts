@@ -50,7 +50,7 @@ export const create = {
   'create.session.cost': 'Custo do campo (R$)',
   'create.session.cost.hint': 'Opcional. No fim do dia, dá para dividir entre quem foi.',
   'create.session.cost.caixa':
-    'Opcional. Vai para o caixa desta pelada, e no fim do dia dá para dividir entre quem foi.',
+    'Opcional. O caixa desta pelada já traz este valor para lançar a despesa do campo e dividir entre quem foi.',
   'create.session.cost.error': 'Digite um valor, como 150,00.',
   'create.session.capacity.limited': 'Limite de vagas',
   'create.session.capacity.limitedHint': 'Quem responder depois do limite entra na espera.',
