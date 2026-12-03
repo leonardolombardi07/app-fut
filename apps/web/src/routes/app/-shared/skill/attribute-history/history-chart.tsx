@@ -31,6 +31,11 @@ function valueAt(points: readonly TimelinePoint[], at: number): number | undefin
   return value
 }
 
+/** A name that fits the tooltip, cut with an ellipsis. */
+function shortName(name: string): string {
+  return name.length > 16 ? name.slice(0, 15).concat('…') : name
+}
+
 /** Round bounds on a 5-point grid, so the ticks are clean numbers. */
 function domainOf(values: readonly number[]): [number, number] {
   const low = Math.min(...values)
@@ -238,7 +243,7 @@ export function HistoryChart({ series, end }: { series: readonly Series[]; end: 
                     dy="0.32em"
                     className="fill-text text-xs"
                   >
-                    {each.name.length > 16 ? `${each.name.slice(0, 15)}…` : each.name}
+                    {shortName(each.name)}
                   </text>
                   <text
                     x={tooltipX + tooltipWidth - 10}
