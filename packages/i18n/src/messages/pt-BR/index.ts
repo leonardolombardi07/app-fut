@@ -4,6 +4,7 @@ import { change } from './change'
 import { championship } from './championship'
 import { common } from './common'
 import { create } from './create'
+import { deleting } from './deleting'
 import { embedded } from './embedded'
 import { group } from './group'
 import { home } from './home'
@@ -29,6 +30,7 @@ export const ptBR = {
   ...championship,
   ...common,
   ...create,
+  ...deleting,
   ...embedded,
   ...session,
   ...group,

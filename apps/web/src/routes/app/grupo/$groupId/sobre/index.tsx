@@ -5,6 +5,7 @@ import { Info, MapPin, Settings } from 'lucide-react'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useStanding, useViewer } from '@/lib/data'
 import { Screen } from '../../../-shared/screen'
+import { DeleteGroup } from './-index/delete-group'
 import { OverviewTab } from './-index/overview-tab'
 import { PlacesTab } from './-index/places-tab'
 import { SettingsTab } from './-index/settings-tab'
@@ -63,7 +64,11 @@ function GroupScreen() {
   const tab: GroupTab = aba === 'ajustes' && !settings ? 'geral' : (aba ?? 'geral')
 
   return (
-    <Screen group={group} title={intl.formatMessage({ id: 'nav.about' })}>
+    <Screen
+      group={group}
+      title={intl.formatMessage({ id: 'nav.about' })}
+      {...(can('group.edit') ? { actions: <DeleteGroup group={group} /> } : {})}
+    >
       <Tabs
         label={intl.formatMessage({ id: 'group.tabs' })}
         value={tab}

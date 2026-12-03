@@ -21,6 +21,7 @@ import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { DeleteCompetition } from './delete-competition'
 
 export type ChampionshipArea =
   | 'overview'
@@ -215,6 +216,9 @@ export function ChampionshipHub({
                   <Globe aria-hidden="true" />
                 </Link>
               </Tooltip>
+              {manages && competition.groupId !== undefined ? (
+                <DeleteCompetition competition={competition} groupId={competition.groupId} />
+              ) : null}
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}

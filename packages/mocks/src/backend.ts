@@ -57,6 +57,7 @@ import {
   calendarDay,
   can,
   effectiveEntries,
+  standingEntriesFor,
   ledgerAccess,
   mayEditPool,
   paidCharges,
@@ -3332,7 +3333,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   deleteSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const actor = allow(ctx, session.groupId, 'session.manage')
-    refuseStandingMoney(ctx, session.groupId, (entry) => entry.sessionId === session.id)
+    refuseStandingMoney(ctx, session.groupId, { sessionId: session.id })
     releaseCourts(ctx, session.id, actor)
     ctx.db.markDeleted({ kind: 'session', id: session.id, by: actor, at: ctx.now })
   },
@@ -3354,7 +3355,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     const groupId = competition.groupId
     if (groupId !== undefined) {
-      refuseStandingMoney(ctx, groupId, (entry) => entry.competitionId === competition.id)
+      refuseStandingMoney(ctx, groupId, { competitionId: competition.id })
     }
     ctx.db.markDeleted({ kind: 'competition', id: competition.id, by: actor, at: ctx.now })
   },
@@ -3408,26 +3409,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
 /* --------------------------------- Deleting --------------------------------- */
 
-/**
- * Money is never deleted with what it was for. While caixa entries for it
- * still count, the deletion is refused: someone who may reverses them in the
- * caixa first, where it is seen.
- */
+/** Money is never deleted with what it was for: it is reversed in the caixa first. */
 function refuseStandingMoney(
   ctx: Context,
   groupId: GroupId,
-  belongs: (entry: {
-    sessionId?: SessionId | undefined
-    competitionId?: CompetitionId | undefined
-  }) => boolean,
+  target: { sessionId: SessionId } | { competitionId: CompetitionId },
 ): void {
-  const standing = effectiveEntries(groupLedger(ctx, groupId)).some((entry) =>
-    belongs({
-      ...('sessionId' in entry ? { sessionId: entry.sessionId } : {}),
-      ...('competitionId' in entry ? { competitionId: entry.competitionId } : {}),
-    }),
-  )
-  if (standing) refuse('conflict', 'Its caixa entries still count: reverse them first')
+  if (standingEntriesFor(groupLedger(ctx, groupId), target).length > 0) {
+    refuse('conflict', 'Its caixa entries still count: reverse them first')
+  }
 }
 
 /** A court held for a pelada that will not happen is given back. */
@@ -3463,8 +3453,9 @@ function mayDeleteVenue(ctx: Context, venue: Venue, actor: PlayerId): boolean {
 /** Whether anything still in sight points at the venue. */
 function venueInUse(ctx: Context, venueId: VenueId): boolean {
   const hidden = hiddenOf(ctx.db)
-  const visible = <Name extends ResourceName>(name: Name, row: Row<Name>) =>
-    !isHidden(name, row, hidden)
+  function visible<Name extends ResourceName>(name: Name, row: Row<Name>): boolean {
+    return !isHidden(name, row, hidden)
+  }
   return (
     ctx.db.rows('sessions').some((row) => row.venueId === venueId && visible('sessions', row)) ||
     ctx.db

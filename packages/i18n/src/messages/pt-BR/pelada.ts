@@ -196,7 +196,7 @@ export const pelada = {
   'match.view.lineups': 'Escalações',
   'match.view.numbers': 'Números',
   'match.timeline.empty': 'Nenhum lance registrado',
-  'match.discard': 'Descartar partida',
+  'match.discard': 'Excluir partida',
   'match.colours': 'Cores nesta partida',
   'match.colours.hint':
     'Só nesta partida, como coletes por cima da camisa. Os times continuam com as cores deles.',

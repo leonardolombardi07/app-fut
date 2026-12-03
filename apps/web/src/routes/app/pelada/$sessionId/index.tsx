@@ -38,6 +38,7 @@ import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
+import { DeleteSession } from './-index/delete-session'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
 import { PresenceButton, PresenceSheet, unansweredCount } from './-index/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
@@ -256,15 +257,18 @@ function SessionDetail({ session }: { session: Session }) {
       session={session}
       tab="overview"
       actions={
-        <IconButton
-          label={intl.formatMessage({ id: 'session.share.copy' })}
-          data-testid="session-share"
-          onClick={() => {
-            void share()
-          }}
-        >
-          <Share2 aria-hidden="true" />
-        </IconButton>
+        <>
+          <IconButton
+            label={intl.formatMessage({ id: 'session.share.copy' })}
+            data-testid="session-share"
+            onClick={() => {
+              void share()
+            }}
+          >
+            <Share2 aria-hidden="true" />
+          </IconButton>
+          {can('session.manage') ? <DeleteSession session={session} /> : null}
+        </>
       }
     >
       <p role="status" className={copied ? 'text-center text-sm font-semibold' : 'sr-only'}>

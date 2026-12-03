@@ -3,6 +3,7 @@
  * commands to write. The collections and the API client are not exported.
  */
 export * from './commands'
+export * from './delete-commands'
 export {
   attachmentAccept,
   attachmentUrl,

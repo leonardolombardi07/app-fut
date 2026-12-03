@@ -17,6 +17,7 @@ import { discardMatch, useGroup, useMediaOfMatch, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { MediaHighlights } from '../../../../-shared/media/media-highlights'
+import { ConfirmDelete } from '../../../../-shared/confirm-delete'
 import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
 import { useSessionMediaScope } from '../../-shared/media-scope'
@@ -71,6 +72,7 @@ function MatchDetail({
   const day = useSessionDay(session)
   const [view, setView] = useState<View>('timeline')
   const [colouring, setColouring] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const teamPages = useTeamPages(session)
   const mediaScope = useSessionMediaScope(session, day.play)
   const media = useMediaOfMatch(session.groupId, matchId)
@@ -122,14 +124,7 @@ function MatchDetail({
                   label={intl.formatMessage({ id: 'match.discard' })}
                   data-testid="match-discard"
                   onClick={() => {
-                    /* No question first: it is undone from the notice, or any time after. */
-                    void discardMatch({ matchId: match.id }).then((discarded) => {
-                      if (!discarded) return
-                      void navigate({
-                        to: '/app/pelada/$sessionId/partidas',
-                        params: { sessionId: session.id },
-                      })
-                    })
+                    setDeleting(true)
                   }}
                 >
                   <Trash2 aria-hidden="true" />
@@ -230,6 +225,26 @@ function MatchDetail({
           home={home}
           away={away}
           teams={day.play.teams}
+        />
+      ) : null}
+      {editable ? (
+        <ConfirmDelete
+          open={deleting}
+          onOpenChange={setDeleting}
+          title={intl.formatMessage({ id: 'delete.match.title' })}
+          description={intl.formatMessage({ id: 'delete.match.description' })}
+          confirm={intl.formatMessage({ id: 'match.discard' })}
+          testId="match-delete-dialog"
+          onConfirm={async () => {
+            const discarded = await discardMatch({ matchId: match.id })
+            if (discarded) {
+              void navigate({
+                to: '/app/pelada/$sessionId/partidas',
+                params: { sessionId: session.id },
+              })
+            }
+            return discarded
+          }}
         />
       ) : null}
     </Screen>

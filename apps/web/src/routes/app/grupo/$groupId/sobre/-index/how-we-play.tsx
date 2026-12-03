@@ -126,7 +126,11 @@ function FeeField({ group, fee }: { group: Group; fee: Fee }) {
   const shown = format.money(current)
 
   function save(value: Centavos): void {
-    void setGroupFees(fee === 'monthlyFee' ? { groupId: group.id, monthlyFee: value } : { groupId: group.id, dropInFee: value })
+    void setGroupFees(
+      fee === 'monthlyFee'
+        ? { groupId: group.id, monthlyFee: value }
+        : { groupId: group.id, dropInFee: value },
+    )
   }
 
   return (
