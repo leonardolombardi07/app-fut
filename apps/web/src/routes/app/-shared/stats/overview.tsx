@@ -1,7 +1,6 @@
 import {
   averageMatchMinutes,
   displayName,
-  type DayDetail,
   type DayStats,
   type GroupStats,
   type Match,
@@ -16,7 +15,6 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { space, unknownValue, versus } from '@/lib/punctuation'
@@ -586,61 +584,10 @@ function Records({
   )
 }
 
-const detailOrder: readonly DayDetail[] = ['full', 'matches', 'scorers', 'total', 'none']
-
 /**
- * How the period's days were written down. The numbers above are only as good
- * as this, so it is shown rather than hidden.
+ * The group as a whole: totals with their trend, the days and the records.
+ * How the days were logged is not shown for now (backlog B2.18).
  */
-function Logging({ days }: { days: readonly DayStats[] }) {
-  const intl = useIntl()
-  const counts = new Map<DayDetail, number>()
-  for (const day of days) counts.set(day.detail, (counts.get(day.detail) ?? 0) + 1)
-  const total = days.length
-  return (
-    <Section title={intl.formatMessage({ id: 'stats.logging.title' })}>
-      <Card className="flex flex-col gap-3" data-testid="stats-logging">
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="stats.logging.hint" />
-        </p>
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-3 @2xl:grid-cols-2 @6xl:grid-cols-5">
-          {detailOrder.map((detail) => {
-            const count = counts.get(detail) ?? 0
-            return (
-              <li key={detail} className="flex flex-col gap-1">
-                <span className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="font-semibold">
-                    {intl.formatMessage({ id: `stats.logging.${detail}` })}
-                  </span>
-                  <span className="text-text-muted tabular-nums">
-                    <FormattedMessage id="stats.logging.count" values={{ count, total }} />
-                  </span>
-                </span>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 100 4"
-                  preserveAspectRatio="none"
-                  className="h-2 w-full overflow-hidden rounded-full"
-                >
-                  <rect x={0} y={0} width={100} height={4} className="fill-border" />
-                  <rect
-                    x={0}
-                    y={0}
-                    width={total === 0 ? 0 : (count / total) * 100}
-                    height={4}
-                    className={cn(detail === 'none' ? 'fill-text-muted' : 'fill-action')}
-                  />
-                </svg>
-              </li>
-            )
-          })}
-        </ul>
-      </Card>
-    </Section>
-  )
-}
-
-/** The group as a whole: totals with their trend, the days, records and how it was logged. */
 export function Overview({
   stats,
   players,
@@ -667,7 +614,6 @@ export function Overview({
       />
       {range === undefined ? null : <DayByDay days={stats.days} range={range} />}
       <Records stats={stats} players={players} onOpenRanking={onOpenRanking} />
-      {range === undefined ? null : <Logging days={stats.days} />}
     </div>
   )
 }
