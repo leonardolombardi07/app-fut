@@ -22,7 +22,7 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { ScrollTop } from '../../../-shared/scroll-top'
-import { DeleteCompetition } from './delete-competition'
+import { CompetitionMenu } from '../../../-shared/competition-menu'
 
 export type ChampionshipArea =
   | 'overview'
@@ -230,7 +230,7 @@ export function ChampionshipHub({
                 </Link>
               </Tooltip>
               {manages && competition.groupId !== undefined ? (
-                <DeleteCompetition competition={competition} groupId={competition.groupId} />
+                <CompetitionMenu competition={competition} groupId={competition.groupId} leave />
               ) : null}
             </div>
             <nav

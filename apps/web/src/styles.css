@@ -301,6 +301,12 @@
       padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)));
     }
   }
+  /* From md up the pane stops a small gap short of the window's edge, not a whole margin. */
+  @media (width >= 48rem) {
+    &:has([data-flush-end]) {
+      padding-bottom: 1rem;
+    }
+  }
 }
 
 /*

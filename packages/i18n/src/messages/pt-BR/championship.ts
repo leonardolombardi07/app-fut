@@ -151,6 +151,7 @@ export const championship = {
   'game.discarded': 'Descartado',
   'game.discard': 'Descartar jogo',
   'game.restore': 'Trazer o jogo de volta',
+  'games.more': 'Mais ações de {home} x {away}',
   'game.clashes': '{count, plural, one {# conflito} other {# conflitos}}',
   'clash.team': '{team} está em outro jogo neste horário.',
   'clash.court': 'O campo já tem outro jogo neste horário.',

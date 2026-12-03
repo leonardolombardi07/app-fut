@@ -24,6 +24,7 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
+import { FieldHelp } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
 import { now, useAttributeChanges, useMemberships, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -147,7 +148,10 @@ function SnapshotItem({
           </span>
         </p>
         <p className="text-sm text-text-muted">
-          {[intl.formatMessage({ id: 'snapshot.history.by' }, { names: intl.formatList(names) }), how]
+          {[
+            intl.formatMessage({ id: 'snapshot.history.by' }, { names: intl.formatList(names) }),
+            how,
+          ]
             .filter((part) => part !== undefined)
             .join(dot)}
         </p>
@@ -192,7 +196,15 @@ function SnapshotItem({
 }
 
 /** Who is drawn and in which colour: the player first, then those compared, in the order picked. */
-function LegendItem({ name, slot, onRemove }: { name: string; slot: 1 | 2 | 3; onRemove?: () => void }) {
+function LegendItem({
+  name,
+  slot,
+  onRemove,
+}: {
+  name: string
+  slot: 1 | 2 | 3
+  onRemove?: () => void
+}) {
   const intl = useIntl()
   return (
     <li className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border pr-1 pl-3 text-sm md:min-h-8">
@@ -243,7 +255,8 @@ export function AttributeHistoryView({
   const batchSizes = useMemo(() => {
     const sizes = new Map<string, number>()
     for (const change of changes) {
-      if (change.batchId !== undefined) sizes.set(change.batchId, (sizes.get(change.batchId) ?? 0) + 1)
+      if (change.batchId !== undefined)
+        sizes.set(change.batchId, (sizes.get(change.batchId) ?? 0) + 1)
     }
     return sizes
   }, [changes])
@@ -282,10 +295,6 @@ export function AttributeHistoryView({
 
   return (
     <div className="@container flex flex-col gap-5" data-testid="attribute-history">
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="snapshot.history.hint" />
-      </p>
-
       <section className="flex flex-col gap-3">
         <div
           role="group"
@@ -396,15 +405,24 @@ export function AttributeHistoryView({
       </section>
 
       <section className="flex flex-col gap-1">
-        <h3 className="flex items-baseline justify-between gap-3 text-lg font-semibold">
-          <FormattedMessage id="snapshot.history.saves" />
+        <div className="flex items-baseline justify-between gap-3">
+          {/* How versions work is there to look up, not to read every time. */}
+          <div className="flex items-center gap-1">
+            <h3 className="text-lg font-semibold">
+              <FormattedMessage id="snapshot.history.saves" />
+            </h3>
+            <FieldHelp
+              label={intl.formatMessage({ id: 'snapshot.history.saves' })}
+              help={intl.formatMessage({ id: 'snapshot.history.hint' })}
+            />
+          </div>
           <span className="text-sm font-normal text-text-muted">
             <FormattedMessage
               id="snapshot.history.count"
               values={{ count: subject.history.snapshots.length }}
             />
           </span>
-        </h3>
+        </div>
         {snapshots.length === 0 && subject.history.initial === null ? (
           <EmptyState title={intl.formatMessage({ id: 'snapshot.history.empty' })} />
         ) : (

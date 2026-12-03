@@ -19,6 +19,7 @@ import { Section } from '../../../-shared/screen'
 import { DaySummaryCard } from '../-shared/day-summary'
 import { DayTableCard } from '../-shared/day-table'
 import { MatchRow } from '../-shared/match-row'
+import { MatchMenu } from './-index/match-menu'
 import { SessionHub } from '../-shared/session-hub'
 import { useRecording } from '../-shared/recording/use-recording'
 import { useTeamPages } from '../-shared/team-link'
@@ -108,20 +109,26 @@ function Matches({ session }: { session: Session }) {
                         open={{ sessionId: session.id, testId: `open-match-${index + 1}` }}
                         pages={teamPages}
                       />
-                      {/* A sibling of the link, never inside it: logging does not open the match. */}
+                      {/*
+                       * Siblings of the link, never inside it: logging does not open the match.
+                       * Stacked, so the card keeps its width in two columns.
+                       */}
                       {records && match.status !== 'discarded' ? (
-                        <IconButton
-                          label={intl.formatMessage(
-                            { id: 'matches.logEvent' },
-                            { number: index + 1 },
-                          )}
-                          data-testid={`log-match-${index + 1}`}
-                          onClick={() => {
-                            recording.eventIn(match.id, index + 1)
-                          }}
-                        >
-                          <Plus aria-hidden="true" className="size-5" />
-                        </IconButton>
+                        <span className="flex shrink-0 flex-col">
+                          <IconButton
+                            label={intl.formatMessage(
+                              { id: 'matches.logEvent' },
+                              { number: index + 1 },
+                            )}
+                            data-testid={`log-match-${index + 1}`}
+                            onClick={() => {
+                              recording.eventIn(match.id, index + 1)
+                            }}
+                          >
+                            <Plus aria-hidden="true" className="size-5" />
+                          </IconButton>
+                          <MatchMenu matchId={match.id} number={index + 1} />
+                        </span>
                       ) : null}
                     </li>
                   ))}

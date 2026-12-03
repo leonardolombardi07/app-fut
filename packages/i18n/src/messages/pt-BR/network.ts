@@ -25,6 +25,7 @@ export const network = {
   'competitions.noResults': 'Nenhum campeonato encontrado',
   'competitions.dates': '{from} a {to}',
   'competitions.dates.none': 'Datas a definir',
+  'competitions.card.more': 'Mais ações de {name}',
   'competitions.next': 'Próximo jogo: {date}, {time}',
   'competitions.games': '{total, plural, one {{played} de # jogo} other {{played} de # jogos}}',
   'competitions.games.none': 'Nenhum jogo na tabela ainda',

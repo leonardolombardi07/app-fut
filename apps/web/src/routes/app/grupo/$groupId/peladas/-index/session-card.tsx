@@ -91,11 +91,14 @@ export function SessionCard({
   facts,
   venueName,
   mvp,
+  menu,
 }: {
   session: Session
   facts: SessionFacts
   venueName: string | undefined
   mvp: { player: Player; score: SkillScore | null } | undefined
+  /** The "more" menu beside the title, for whoever manages the pelada. */
+  menu?: ReactNode
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -147,6 +150,10 @@ export function SessionCard({
                 <Status session={session} />
               </div>
             </div>
+            {/* Above the title's stretched link, so it opens the menu and not the day. */}
+            {menu === undefined ? null : (
+              <div className="relative -mt-2 -mr-2 shrink-0">{menu}</div>
+            )}
           </div>
 
           <div className="flex items-start gap-3">

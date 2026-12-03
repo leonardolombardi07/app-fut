@@ -140,12 +140,15 @@ export function CompetitionCard({
   facts,
   venueName,
   seriesName,
+  menu,
 }: {
   competition: Competition
   facts: CompetitionFacts
   venueName: string | undefined
   /** The league it is a division of, if any: a championship like the others, with a way there. */
   seriesName: string | undefined
+  /** The "more" menu beside the name, for the group's organizers. */
+  menu?: ReactNode
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -183,7 +186,12 @@ export function CompetitionCard({
                 </span>
               </span>
             </div>
-            <ChevronRight aria-hidden="true" className="mt-1 size-5 shrink-0 text-text-muted" />
+            {/* Above the name's stretched link, so it opens the menu and not the championship. */}
+            {menu === undefined ? (
+              <ChevronRight aria-hidden="true" className="mt-1 size-5 shrink-0 text-text-muted" />
+            ) : (
+              <div className="relative -mt-2 -mr-2 shrink-0">{menu}</div>
+            )}
           </div>
 
           <ul className="flex flex-col gap-1 text-sm">

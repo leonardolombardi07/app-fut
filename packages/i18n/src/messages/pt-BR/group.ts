@@ -199,6 +199,8 @@ export const group = {
   'ledger.entry.edit': 'Editar',
   'ledger.entry.reverse': 'Estornar',
   'ledger.entry.reverseConfirm': 'Confirmar estorno',
+  'ledger.entry.reverseTitle': 'Estornar {title}?',
+  'ledger.row.more': 'Mais ações de {title}',
   'ledger.entry.reverseHint':
     'O lançamento fica no histórico e para de contar. Para refazer, lance de novo.',
   'ledger.entry.reverseOne': 'Estornar a cobrança de {name}',

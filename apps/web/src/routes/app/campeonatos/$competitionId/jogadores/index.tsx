@@ -54,7 +54,7 @@ function Players({ championship, groupId }: { championship: Championship; groupI
     })
   }, [teams, players, memberships])
   if (standing === 'outsider') return <NotFound />
-  const title = intl.formatMessage({ id: 'competition.players.title' }, { count: rows.length })
+  const title = intl.formatMessage({ id: 'competition.players.title' })
 
   return (
     <Section title={title}>

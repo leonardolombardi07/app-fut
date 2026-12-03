@@ -136,6 +136,7 @@ function RosterScreen() {
                 editable={can('ratings.edit')}
                 caption={intl.formatMessage({ id: 'roster.title' })}
                 tableKey="roster"
+                removable={can('roster.edit')}
                 search={search}
                 onSearchChange={setSearch}
                 onOpenPlayer={openFromPage}

@@ -42,6 +42,7 @@ import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
 import { Balances, Tile } from './balances'
 import { useDescribe } from './describe'
+import { EntryMenu } from './entry-menu'
 import { EntrySheet } from './entry-sheet'
 import {
   ExpenseSheet,
@@ -509,6 +510,9 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
           onOpen={(item) => {
             setOpenKey(item.key)
           }}
+          menu={(item, title) => (
+            <EntryMenu item={item} title={title} access={access} viewer={viewer} />
+          )}
         />
       )}
     </Section>
