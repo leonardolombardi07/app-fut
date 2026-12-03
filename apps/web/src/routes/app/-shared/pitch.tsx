@@ -120,7 +120,8 @@ function Placed({
     <li
       ref={ref}
       className={cn(
-        'spot-at flex w-24 justify-center',
+        'spot-at flex w-20 justify-center @lg:w-24',
+        landscape && 'flat:w-16',
         flipped && 'spot-flipped',
         landscape && (flipped ? 'flat:spot-lying-flipped' : 'flat:spot-lying'),
       )}
@@ -268,7 +269,7 @@ export function Pitch({
           ref={areaRef}
           className={cn(
             'absolute inset-x-10 top-12 bottom-12',
-            landscape && 'flat:inset-x-14 flat:inset-y-10',
+            landscape && 'flat:inset-x-5 flat:inset-y-8',
           )}
         >
           {zones && !flipped && !landscape ? <Zones /> : null}

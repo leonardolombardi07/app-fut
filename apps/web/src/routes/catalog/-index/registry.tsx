@@ -1016,6 +1016,21 @@ export const catalog: CatalogEntry[] = [
       })),
       { name: 'no colours', render: () => <TeamBadge name="Time" /> },
       {
+        name: 'a picture of its own, and two-word abbreviations',
+        render: () => (
+          <div className="flex items-center gap-2">
+            <TeamBadge
+              colours={[wine]}
+              name="Vinho"
+              picture="/seed-photos/photo-macacos-0gavJOKbUVahbkjDPEhZ.webp"
+              size="lg"
+            />
+            <TeamBadge colours={[navy]} name="Real Madrid" size="lg" />
+            <TeamBadge colours={[sky]} name="Celeste" size="sm" />
+          </div>
+        ),
+      },
+      {
         name: 'the shirt worn, whatever the alternatives, at every size',
         render: () => (
           <div className="flex flex-col gap-2">

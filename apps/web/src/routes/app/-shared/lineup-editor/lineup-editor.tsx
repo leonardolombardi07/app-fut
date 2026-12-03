@@ -174,11 +174,18 @@ export function LineupEditor<Team extends TeamSheet>({
     onEdit(edit)
   }
 
-  /** Put someone at a spot on a team's half. The selection stays, so arrows can carry on. */
+  /**
+   * Put someone at a spot on a team's half; the selection stays, so arrows can
+   * carry on. Someone who cannot stand there (the team is full, so they would
+   * join its bench; or the line is crowded) is dropped on the team instead.
+   */
   function stand(pick: BoardPick, teamId: TeamId, spot: Spot): void {
     if (!onEdit) return
     const edit = placed(teams, squad, pick, teamId, spot)
-    if (!edit) return
+    if (!edit) {
+      apply(pick, keyOf.team(teamId))
+      return
+    }
     setTapped({ playerId: pick.playerId, teamId })
     onEdit(edit)
   }

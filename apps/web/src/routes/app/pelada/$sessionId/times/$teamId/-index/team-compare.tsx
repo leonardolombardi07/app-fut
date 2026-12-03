@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { TeamBadge } from '@/components/ui/team-badge'
+import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
 import { teamPicture } from '@/lib/data'
@@ -158,7 +159,7 @@ export function TeamComparison({
 
   return (
     <Section title={intl.formatMessage({ id: 'team.compare.numbers' })}>
-      <table className="w-full text-sm" data-testid="team-comparison">
+      <table className="w-full max-w-3xl text-sm" data-testid="team-comparison">
         <thead>
           <tr className="border-b border-border">
             <th scope="col" className="py-2 text-left font-semibold">
@@ -191,20 +192,23 @@ export function TeamComparison({
                 </th>
                 {row.values.map((value, index) => (
                   <td key={teams[index]?.id} className="py-2 text-right tabular-nums">
-                    <span
-                      className={cn(
-                        'inline-flex min-w-12 justify-end rounded-full px-2 py-0.5',
-                        leader === index && 'font-bold ring-2 ring-text',
-                      )}
-                    >
-                      {value}
-                      {leader === index ? (
-                        <span className="sr-only">
-                          {space}
-                          <FormattedMessage id="team.compare.leads" />
-                        </span>
-                      ) : null}
-                    </span>
+                    <TeamPaint colours={leader === index ? teams.at(index)?.colours : undefined}>
+                      <span
+                        className={cn(
+                          'inline-flex min-w-12 justify-end rounded-full px-2 py-0.5',
+                          leader === index &&
+                            'font-bold ring-2 ring-text outline-1 outline-offset-2 outline-border painted:ring-team',
+                        )}
+                      >
+                        {value}
+                        {leader === index ? (
+                          <span className="sr-only">
+                            {space}
+                            <FormattedMessage id="team.compare.leads" />
+                          </span>
+                        ) : null}
+                      </span>
+                    </TeamPaint>
                   </td>
                 ))}
               </tr>

@@ -76,7 +76,8 @@ export function TeamFormations<Team extends BoardTeam>({
         >
           {list.map((shape, index) => (
             <button
-              key={formationText(shape.formation)}
+              /* Two may read the same: people placed differently in the same bands. */
+              key={index}
               type="button"
               role="radio"
               aria-checked={index === active}

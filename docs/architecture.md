@@ -637,7 +637,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 
 | In the history | Not in it, and why |
 | --- | --- |
-| Teams: moves, order, names, colours, formations, add, delete, balance | Money: corrected by an appended reversal |
+| Teams: moves, places on the pitch, order, names, colours, pictures, formations, add, delete, balance | Money: corrected by an appended reversal |
 | Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |

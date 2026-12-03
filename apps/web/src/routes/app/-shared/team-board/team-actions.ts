@@ -14,6 +14,7 @@ import {
   type MediaFileId,
   type Spot,
   placeAt,
+  goalDepth,
   type PlayerId,
   type TeamId,
   sameColours,
@@ -86,9 +87,23 @@ export function placed<Team extends TeamSheet>(
 ): Edit<Team> | undefined {
   const own = teams.find((team) => team.id === teamId)
   if (!own) return undefined
+  /* Off the pitch: into a free place, else into the team as a drop on it would. */
+  const inGoal = spot.y < goalDepth
+  const outfield = own.lineup.slots.findIndex((id, index) => index > 0 && id === null)
+  const free =
+    inGoal && own.lineup.slots[0] === null
+      ? 0
+      : outfield >= 0
+        ? outfield
+        : own.lineup.slots.indexOf(null)
   const joined = own.lineup.slots.includes(pick.playerId)
     ? teams
-    : moved(teams, squad, pick, { kind: 'team', teamId })?.teams
+    : moved(
+        teams,
+        squad,
+        pick,
+        free >= 0 ? { kind: 'slot', teamId, index: free } : { kind: 'team', teamId },
+      )?.teams
   const team = joined?.find((row) => row.id === teamId)
   const index = team?.lineup.slots.indexOf(pick.playerId) ?? -1
   if (!joined || !team || index < 0) return undefined
