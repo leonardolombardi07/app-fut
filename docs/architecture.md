@@ -583,6 +583,8 @@ Rejected: falling back to the planned length for untimed matches (a guess shown 
 
 Pressing a player anywhere (a list row, a ranking, a table, a pitch, a team board's menu, a similar player) opens them in the resizable side panel, not on their page. The app's shell hosts one panel (`PeekHost` in `routes/app/-shared/player-peek.tsx`) for the group on screen, else the viewer's last group; it reads the group's insights only while open, and closes on navigation. A screen with its own side column (the statistics, the roster) provides its own opener (`PeekProvider`), so a player and a ranking or attribute never stack. Every trigger stays a real link to `/app/jogador/$playerId` (`PlayerLink`, `peekOnClick`): a modified click opens the page, and it can be copied or shared. On a phone, and on screens that own the window (the board, the scoreboard), the panel opens full screen. Pitches being edited keep a tap for moving; only pitches that are looked at open the player.
 
+Two players can be opened straight into a comparison (`peek(a, { compareWith: b, sessionId })`, 2026-12-03): a team's page picks them from its team, or from both teams it compares, and the panel shows them side by side with each name a tap from that player's own view. The session it came from lets its guests be compared too.
+
 Rejected: wiring a panel into every screen (a dozen copies of the same state); a modal profile with no address.
 
 ### A player's games, and their own numbers across groups (2026-12-02)

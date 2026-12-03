@@ -1,14 +1,17 @@
-import { type BoardTeam, type SessionId, type TeamId } from '@repo/domain'
+import { squadOf, type BoardTeam, type PlayerId, type SessionId, type TeamId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
+import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
+import { Button } from '@/components/ui/button'
 import { teamPicture } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
+import { usePeek } from '../../../../../-shared/player-peek'
 import { Section } from '../../../../../-shared/screen'
 import { levelOf } from '../../../../../-shared/team-board/board-state'
 import { type SessionDay } from '../../../-shared/use-session-day'
@@ -209,6 +212,99 @@ export function TeamComparison({
           })}
         </tbody>
       </table>
+    </Section>
+  )
+}
+
+/**
+ * Pick two players, from this team or from both compared, and see them side by
+ * side in the panel beside the screen. The second pick opens it; from there
+ * each one's own view is a tap on their name.
+ */
+export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; day: SessionDay }) {
+  const intl = useIntl()
+  const peek = usePeek()
+  const [chosen, setChosen] = useState<readonly PlayerId[]>([])
+  if (peek === undefined) return null
+  const sessionId = day.session.id
+
+  function open(pair: readonly PlayerId[]): void {
+    const [a, b] = pair
+    if (a !== undefined && b !== undefined) peek?.(a, { compareWith: b, sessionId })
+  }
+
+  function nameOf(playerId: PlayerId | undefined): string {
+    return playerId === undefined ? '' : (day.squad.byId.get(playerId)?.name ?? '')
+  }
+
+  function toggle(playerId: PlayerId): void {
+    const next = chosen.includes(playerId)
+      ? chosen.filter((id) => id !== playerId)
+      : [...chosen, playerId].slice(-2)
+    setChosen(next)
+    if (next.length === 2 && !chosen.includes(playerId)) open(next)
+  }
+
+  return (
+    <Section title={intl.formatMessage({ id: 'team.comparePlayers' })}>
+      <div className="flex flex-col gap-3" data-testid="team-compare-players">
+        <p className="text-sm text-text-muted">
+          <FormattedMessage
+            id={teams.length > 1 ? 'team.comparePlayers.hintBoth' : 'team.comparePlayers.hint'}
+          />
+        </p>
+        <div className={cn('grid grid-cols-1 gap-3', teams.length > 1 && 'md:grid-cols-2')}>
+          {teams.map((team) => (
+            <div key={team.id} role="group" aria-label={team.name} className="flex flex-col gap-2">
+              <span className="flex items-center gap-1.5 text-sm font-semibold">
+                <TeamBadge
+                  colours={team.colours}
+                  picture={teamPicture(team)}
+                  name={team.name}
+                  size="sm"
+                />
+                {team.name}
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {squadOf(team.lineup).map((playerId) => {
+                  const person = day.squad.byId.get(playerId)
+                  if (!person) return null
+                  const on = chosen.includes(playerId)
+                  return (
+                    <button
+                      key={playerId}
+                      type="button"
+                      aria-pressed={on}
+                      data-testid={`compare-pick-${playerId}`}
+                      className={cn(chipClass(on), 'min-h-11')}
+                      onClick={() => {
+                        toggle(playerId)
+                      }}
+                    >
+                      {person.name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+        {chosen.length === 2 ? (
+          <Button
+            variant="secondary"
+            className="self-start"
+            data-testid="team-compare-players-open"
+            onClick={() => {
+              open(chosen)
+            }}
+          >
+            <FormattedMessage
+              id="team.comparePlayers.open"
+              values={{ a: nameOf(chosen[0]), b: nameOf(chosen[1]) }}
+            />
+          </Button>
+        ) : null}
+      </div>
     </Section>
   )
 }

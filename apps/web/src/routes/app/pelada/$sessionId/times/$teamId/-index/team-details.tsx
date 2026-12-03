@@ -45,7 +45,7 @@ export function TeamSettings({
   const intl = useIntl()
   return (
     <div
-      className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 xl:grid-cols-1"
+      className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2 @5xl:grid-cols-1"
       data-testid="team-settings"
     >
       <TeamAvatarField

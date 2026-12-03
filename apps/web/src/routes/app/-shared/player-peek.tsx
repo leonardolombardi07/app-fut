@@ -1,4 +1,4 @@
-import { type GroupId, type PlayerId } from '@repo/domain'
+import { type GroupId, type PlayerId, type SessionId } from '@repo/domain'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
   Fragment,
@@ -29,6 +29,10 @@ export type PeekOptions = {
    * column beside the screen would be hidden: the player opens to the whole screen.
    */
   full?: boolean
+  /** Open on a comparison of the player with this one. */
+  compareWith?: PlayerId
+  /** Where the comparison was opened from: that session's guests count too. */
+  sessionId?: SessionId
 }
 
 /** Opens a player beside the screen. */
@@ -164,8 +168,20 @@ export function PeekHost({
   }, [pathname])
 
   function peek(playerId: PlayerId, options: PeekOptions = {}): void {
+    const { compareWith, sessionId } = options
+    const comparing: OpenPlayer | undefined =
+      compareWith === undefined
+        ? undefined
+        : {
+            playerId,
+            view: {
+              kind: 'compare',
+              other: compareWith,
+              ...(sessionId === undefined ? {} : { sessionId }),
+            },
+          }
     setShown((current) => ({
-      ...opened(current, playerId),
+      ...(comparing ?? opened(current, playerId)),
       tab: options.tab ?? current?.tab ?? 'geral',
       full: options.full ?? false,
     }))
@@ -231,6 +247,9 @@ function OpenPeek({
         onChange({ ...shown, view })
       }}
       onClose={onClose}
+      onOpenPlayer={(playerId) => {
+        onChange({ ...shown, playerId, view: { kind: 'player' } })
+      }}
       initialTab={shown.tab}
       forceFull={full || shown.full}
     />
