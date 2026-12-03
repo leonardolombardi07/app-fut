@@ -178,12 +178,7 @@ export function PlayerMarker({
         <TeamPaint colours={colours}>
           <Avatar
             initials={initials(person.name)}
-            className={cn(
-              'size-11 border-2',
-              colours !== undefined && teamSurface,
-              /* A second colour rings the shirt, as a trim would. */
-              (colours?.length ?? 0) > 1 && 'border-team-2',
-            )}
+            className={cn('size-11 border-2', colours !== undefined && teamSurface)}
           />
         </TeamPaint>
         {performance ? <MatchBadges performance={performance} /> : null}

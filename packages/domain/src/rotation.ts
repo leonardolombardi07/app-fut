@@ -18,7 +18,7 @@ import {
   type Match,
   type MatchEvent,
 } from './match'
-import { type TeamSheet } from './session'
+import { type TeamSheet, wornAgainst } from './session'
 
 /*
  * The next match, built from the ones already played. Nothing here decides for
@@ -217,12 +217,13 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
     )
     if (members.length === 0) return undefined
     const identity = challenger?.team ?? outgoing
-    /* A team that would wear the stayer's colours takes the colours of the one leaving. */
-    const clash =
-      identity.colours !== undefined &&
-      staying.colours !== undefined &&
-      identity.colours[0] === staying.colours[0]
-    const dress = clash ? outgoing : identity
+    /*
+     * A team that would wear the stayer's shirt changes into an alternative of
+     * its own; with none, it takes the colours of the one leaving.
+     */
+    const own = wornAgainst(identity.colours, staying.colours)
+    const clash = own?.[0] !== undefined && own[0] === staying.colours?.[0]
+    const dress = clash ? outgoing : { ...identity, ...(own === undefined ? {} : { colours: own }) }
     const incoming: TeamSheet = {
       id: identity.id,
       name: identity.name,

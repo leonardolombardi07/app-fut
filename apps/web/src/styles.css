@@ -23,9 +23,6 @@
   /* A colour picked for a team, set by TeamPaint. Only meaningful under `painted:`. */
   --color-team: var(--team-colour);
   --color-on-team: var(--on-team-colour);
-  /* A team's secondary and tertiary colours, set by TeamPaint when it has them. */
-  --color-team-2: var(--team-colour-2);
-  --color-team-3: var(--team-colour-3);
   --color-action: var(--token-action);
   --color-on-action: var(--token-on-action);
   --color-positive: var(--token-positive);

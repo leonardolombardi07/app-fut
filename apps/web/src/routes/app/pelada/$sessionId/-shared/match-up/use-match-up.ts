@@ -9,6 +9,7 @@ import {
   squadOf,
   sideOf,
   withoutPlayers,
+  wornAgainst,
   type Bonds,
   type NextMatch,
   type NextPlan,
@@ -172,10 +173,13 @@ export function useMatchUp({
       const away = withoutPlayers(picks.away.lineup, gone)
       /* A shared goalkeeper plays this one for the first side. */
       const both = new Set(sharedPlayers(home, away))
+      /* Against a team in the same shirt, the visitors wear an alternative of theirs. */
+      const awayColours = wornAgainst(picks.away.colours, picks.home.colours)
       return {
         home: { ...sideOf(picks.home), id: picks.home.id, lineup: home },
         away: {
           ...sideOf(picks.away),
+          ...(awayColours === undefined ? {} : { colours: awayColours }),
           id: picks.away.id,
           lineup: both.size === 0 ? away : withoutPlayers(away, both),
         },

@@ -1,7 +1,6 @@
 import {
   freePaletteEntry,
   paletteColour,
-  sameColours,
   type BoardTeam,
   type Match,
   type Side,
@@ -10,13 +9,22 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TeamBadge } from '@/components/ui/team-badge'
+import { TeamPaint } from '@/components/ui/team-paint'
 import { Sheet } from '@/components/ui/sheet'
+import { cn } from '@/lib/cn'
 import { setMatchColours } from '@/lib/data'
 import { ColoursEditor } from '../../../../../-shared/colours-editor'
 
+/* One name per shirt, in the team's order. */
+const shirtNames = [
+  'colours.slot.primary',
+  'colours.slot.secondary',
+  'colours.slot.tertiary',
+] as const
+
 /**
- * The colours each side wore in this match, such as other shirts when two
- * teams clash. Only this match changes: the teams keep their own colours.
+ * The shirt each side wore in this match: one of the team's, or any colour
+ * when two teams clash. Only this match changes: the teams keep their own colours.
  * Side by side from a tablet up, one under the other on a phone.
  */
 export function MatchColoursSheet({
@@ -74,46 +82,68 @@ function SideColours({
   sheet: TeamSheet
   team: BoardTeam | undefined
 }) {
+  const intl = useIntl()
+  const worn = sheet.colours?.[0]
+  const shirts = team?.colours ?? []
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid={`match-colours-${side}`}>
       <h3 className="flex min-w-0 items-center gap-2 font-semibold">
         <TeamBadge colours={sheet.colours} name={sheet.name} size="sm" />
         <span className="truncate">{sheet.name}</span>
       </h3>
+      {shirts.length > 0 && team ? (
+        <div
+          role="group"
+          aria-label={intl.formatMessage({ id: 'match.colours.shirts' }, { team: team.name })}
+          className="flex flex-wrap gap-2"
+        >
+          {shirts.map((colour, index) => (
+            <button
+              key={colour}
+              type="button"
+              aria-pressed={colour === worn}
+              data-testid={`match-colours-${side}-shirt-${index}`}
+              className={cn(
+                'flex min-h-11 min-w-16 flex-col items-center gap-1 rounded-xl p-1.5 text-xs font-semibold',
+                colour === worn ? 'bg-surface-muted ring-2 ring-text' : 'hover:bg-surface-muted',
+              )}
+              onClick={() => {
+                void setMatchColours({ matchId: match.id, side, colours: [colour] })
+              }}
+            >
+              <TeamPaint colours={[colour]}>
+                <span
+                  aria-hidden="true"
+                  className="size-8 rounded-full border border-border bg-surface painted:bg-team"
+                />
+              </TeamPaint>
+              <FormattedMessage id={shirtNames[index] ?? 'colours.slot.tertiary'} />
+            </button>
+          ))}
+        </div>
+      ) : null}
       <ColoursEditor
-        colours={sheet.colours}
+        colours={worn === undefined ? undefined : [worn]}
         base={team?.colours?.[0] ?? paletteColour(freePaletteEntry([]))}
+        max={1}
         testId={`match-colours-${side}-list`}
         onChange={(colours) => {
           void setMatchColours({ matchId: match.id, side, colours })
         }}
       />
-      <div className="flex flex-wrap gap-2">
-        {team && !sameColours(team.colours, sheet.colours) ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid={`match-colours-${side}-team`}
-            onClick={() => {
-              void setMatchColours({ matchId: match.id, side, colours: team.colours ?? null })
-            }}
-          >
-            <FormattedMessage id="match.colours.team" values={{ team: team.name }} />
-          </Button>
-        ) : null}
-        {sheet.colours === undefined ? null : (
-          <Button
-            variant="ghost"
-            size="sm"
-            data-testid={`match-colours-${side}-none`}
-            onClick={() => {
-              void setMatchColours({ matchId: match.id, side, colours: null })
-            }}
-          >
-            <FormattedMessage id="match.colours.none" />
-          </Button>
-        )}
-      </div>
+      {sheet.colours === undefined ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          data-testid={`match-colours-${side}-none`}
+          onClick={() => {
+            void setMatchColours({ matchId: match.id, side, colours: null })
+          }}
+        >
+          <FormattedMessage id="match.colours.none" />
+        </Button>
+      )}
     </section>
   )
 }

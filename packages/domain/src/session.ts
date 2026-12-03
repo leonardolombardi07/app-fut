@@ -156,15 +156,39 @@ export function paletteColours(entry: (typeof teamPalette)[number]): TeamColours
   return [paletteColour(entry)]
 }
 
-/** How many colours a team may wear: primary, secondary and tertiary. */
+/** How many shirts a team may have: its default and two alternatives. */
 export const maxTeamColours = 3
 
 /**
- * A team's colours in order: the first is its primary, then secondary and
- * tertiary. Never empty: no colours of its own is the field left out.
+ * A team's shirt colours: the first is the one it wears by default, the rest
+ * are alternatives for when it meets a team of the same colour. They are never
+ * worn together. Never empty: no colours of its own is the field left out.
  */
 export const TeamColours = z.array(TeamColour).min(1).max(maxTeamColours)
 export type TeamColours = z.infer<typeof TeamColours>
+
+/**
+ * The colours a team wears against another: its default shirt, unless that is
+ * what the other wears, then its first alternative that is not. With no such
+ * alternative it keeps its default: the clash is for people to settle.
+ */
+export function wornAgainst(
+  colours: TeamColours | undefined,
+  other: readonly TeamColour[] | undefined,
+): TeamColours | undefined {
+  const theirs = other?.[0]
+  if (colours === undefined || theirs === undefined || colours[0] !== theirs) return colours
+  const index = colours.findIndex((colour) => colour !== theirs)
+  if (index <= 0) return colours
+  return shirtFirst(colours, index)
+}
+
+/** The same shirts with the one at `index` as the default, the others in order after it. */
+export function shirtFirst(colours: TeamColours, index: number): TeamColours {
+  const chosen = colours[index]
+  if (chosen === undefined) return colours
+  return [chosen, ...colours.filter((_, at) => at !== index)]
+}
 
 /** Whether two teams' colours are the same; absent is no colours of its own. */
 export function sameColours(

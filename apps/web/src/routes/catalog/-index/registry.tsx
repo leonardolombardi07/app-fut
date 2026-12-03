@@ -1016,7 +1016,7 @@ export const catalog: CatalogEntry[] = [
       })),
       { name: 'no colours', render: () => <TeamBadge name="Time" /> },
       {
-        name: 'one, two and three colours, at every size',
+        name: 'the shirt worn, whatever the alternatives, at every size',
         render: () => (
           <div className="flex flex-col gap-2">
             {(['sm', 'base', 'lg'] as const).map((size) => (

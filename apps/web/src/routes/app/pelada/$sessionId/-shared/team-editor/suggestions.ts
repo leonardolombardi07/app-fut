@@ -1,6 +1,8 @@
 import { colourDistance } from '@repo/design-tokens'
 import {
+  shirtFirst,
   teamPalette,
+  type TeamColours,
   bondOf,
   closenessOf,
   squadOf,
@@ -33,8 +35,8 @@ export type Suggestion =
       severity: 'warning' | 'info'
       a: BoardTeam
       b: BoardTeam
-      /** A palette colour that stands apart from every team, for `b`. */
-      swap: (typeof teamPalette)[number] | undefined
+      /** Something `b` could wear instead: an alternative shirt of its own, else a palette colour. */
+      swap: ColourSwap | undefined
     }
   | { kind: 'size'; severity: 'warning'; most: BoardTeam; least: BoardTeam }
   | { kind: 'keeper'; severity: 'info'; teams: readonly BoardTeam[] }
@@ -70,6 +72,11 @@ function balanceSeverity(spread: number): Severity {
 const clash = 25
 const similar = 40
 
+/** A way out of a colour clash, for the team listed second. */
+export type ColourSwap =
+  | { kind: 'shirt'; colours: TeamColours; index: number }
+  | { kind: 'palette'; entry: (typeof teamPalette)[number] }
+
 /** The colour a team is seen in: its own primary. Absent: none of its own. */
 export function primaryOf(team: Pick<BoardTeam, 'colours'>): string | undefined {
   return team.colours?.[0]
@@ -92,6 +99,18 @@ function bestFreeColour(
     }
   }
   return best?.entry
+}
+
+/** `b`'s own alternative that stands apart from `a`, else the palette colour that stands apart most. */
+function swapFor(teams: readonly BoardTeam[], a: BoardTeam, b: BoardTeam): ColourSwap | undefined {
+  const theirs = primaryOf(a)
+  const own = b.colours
+  if (own !== undefined && theirs !== undefined) {
+    const index = own.findIndex((colour, at) => at > 0 && colourDistance(colour, theirs) >= similar)
+    if (index > 0) return { kind: 'shirt', colours: shirtFirst(own, index), index }
+  }
+  const entry = bestFreeColour(teams, b)
+  return entry === undefined ? undefined : { kind: 'palette', entry }
 }
 
 export function suggestionsFor(input: {
@@ -148,7 +167,7 @@ export function suggestionsFor(input: {
           severity: distance < clash ? 'warning' : 'info',
           a,
           b,
-          swap: bestFreeColour(teams, b),
+          swap: swapFor(teams, a, b),
         })
       }
     }

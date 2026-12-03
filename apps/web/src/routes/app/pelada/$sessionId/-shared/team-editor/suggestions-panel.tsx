@@ -154,21 +154,32 @@ export function SuggestionsPanel({
 
   function action(item: Suggestion): ReactNode {
     if (item.kind !== 'colours' || !onEdit || item.swap === undefined) return null
-    const entry = item.swap
+    const swap = item.swap
+    const colours = swap.kind === 'shirt' ? swap.colours : paletteColours(swap.entry)
     return (
       <Button
         variant="secondary"
         size="sm"
         data-testid={`tip-swap-${item.b.id}`}
         onClick={() => {
-          const edit = painted(teams, item.b, paletteColours(entry))
+          const edit = painted(teams, item.b, colours)
           if (edit) onEdit(edit)
         }}
       >
-        <FormattedMessage
-          id="teams.tips.colours.swap"
-          values={{ team: item.b.name, colour: intl.formatMessage({ id: `colour.${entry.name}` }) }}
-        />
+        {swap.kind === 'shirt' ? (
+          <FormattedMessage
+            id="teams.tips.colours.shirt"
+            values={{ team: item.b.name, number: swap.index + 1 }}
+          />
+        ) : (
+          <FormattedMessage
+            id="teams.tips.colours.swap"
+            values={{
+              team: item.b.name,
+              colour: intl.formatMessage({ id: `colour.${swap.entry.name}` }),
+            }}
+          />
+        )}
       </Button>
     )
   }
