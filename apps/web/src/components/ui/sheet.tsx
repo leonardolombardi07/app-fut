@@ -48,8 +48,10 @@ export function SheetFooter({ children }: { children: ReactNode }) {
 
 /**
  * A panel that slides up from the bottom edge, reachable by thumb. From tablet
- * width up it is a centred dialog. It is centred by margins and never by a
- * transform, which would capture anything `fixed` inside it.
+ * width up it comes in from the right edge, as tall as the window, so the page
+ * it came from stays in sight beside it. Only a question with no body (all of
+ * it in the footer) is a centred dialog there. Placed by insets and margins,
+ * never by a transform at rest, which would capture anything `fixed` inside it.
  *
  * Every sheet has a close button in its header and keeps its footer in view:
  * only the body between them scrolls.
@@ -78,7 +80,10 @@ export function Sheet({
           className={cn(
             'fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-dvh w-full max-w-md flex-col rounded-t-3xl border border-border bg-surface text-text transition-transform',
             'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
-            'md:inset-0 md:m-auto md:h-fit md:max-h-11/12 md:rounded-3xl',
+            /* A question answered in its footer alone stays a small dialog in the middle. */
+            children === undefined
+              ? 'md:inset-0 md:m-auto md:h-fit md:max-h-11/12 md:rounded-3xl'
+              : 'md:inset-y-0 md:right-0 md:left-auto md:mx-0 md:h-dvh md:rounded-none md:border-y-0 md:border-r-0 md:data-ending-style:translate-x-full md:data-starting-style:translate-x-full',
             size === 'wide' ? 'md:max-w-3xl' : 'md:max-w-lg',
             phone === 'full' &&
               'max-md:top-0 max-md:h-dvh max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-safe',

@@ -54,7 +54,7 @@ routes/(authenticated)/agents/
 ## Code conventions
 
 - **UX**: sweat the details, e.g. wrap icon-only buttons in a `Tooltip` with a clear description.
-- **Modals**: every modal has a close button in its header, and its actions sit in a footer that stays visible while the body scrolls. Use `Sheet` or `Drawer` with `footer` (or `SheetFooter` from inside the content); never put the main action at the end of the scrolling body.
+- **Modals**: from tablet width up, a modal is a sidebar from the right edge (`Sheet`, `Drawer`), never a centred dialog, except a short question answered by its footer alone; on phones it is a bottom sheet. Details that leave the page usable go in the side panel instead (`useOpenSide`, `SideView`). Every modal has a close button in its header, and its actions sit in a footer that stays visible while the body scrolls. Use `Sheet` or `Drawer` with `footer` (or `SheetFooter` from inside the content); never put the main action at the end of the scrolling body.
 - **Accessibility**: give icon-only and other non-text controls an `aria-label`. Prefer semantic HTML and the shadcn primitives.
 - **State**: `useState` for local state, props for parent/child, Context only for state that truly spans the tree, TanStack Query only for server state.
 - **Test IDs**: add `data-testid` to key interactive elements for E2E tests.
