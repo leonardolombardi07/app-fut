@@ -48,6 +48,7 @@ export function ScopedStats({
   onTabChange,
   origin,
   empty,
+  gamesFilter = true,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -64,6 +65,11 @@ export function ScopedStats({
   origin: CardOrigin
   /** What to say before anything was played. */
   empty: ReactNode
+  /**
+   * Whether the tabs that rank offer who has played enough. Off for one
+   * pelada, where everyone played the one day and the default counts them all.
+   */
+  gamesFilter?: boolean
 }) {
   const intl = useIntl()
   const navigate = useNavigate()
@@ -141,6 +147,7 @@ export function ScopedStats({
 
   /* One subject has no period or sources to pick: only who has played enough, on the tabs that rank. */
   function gamesControl() {
+    if (!gamesFilter) return null
     return (
       <StatsFilters
         games={{ stats, filter: games, range: needed, onChange: setGames }}

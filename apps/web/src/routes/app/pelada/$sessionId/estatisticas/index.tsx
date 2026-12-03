@@ -71,9 +71,6 @@ function Stats({ session }: { session: Session }) {
         ) : null
       }
     >
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="embedded.stats.session.hint" />
-      </p>
       <ScopedStats
         stats={stats}
         players={players}
@@ -82,6 +79,7 @@ function Stats({ session }: { session: Session }) {
         viewerId={viewer.playerId}
         teamSize={session.playersPerTeam}
         range={undefined}
+        gamesFilter={false}
         tab={aba ?? 'geral'}
         onTabChange={(next) => {
           void navigate({
