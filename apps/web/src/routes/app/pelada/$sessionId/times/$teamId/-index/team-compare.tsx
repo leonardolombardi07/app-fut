@@ -2,7 +2,7 @@ import { squadOf, type BoardTeam, type PlayerId, type SessionId, type TeamId } f
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { TeamBadge } from '@/components/ui/team-badge'
@@ -13,7 +13,8 @@ import { teamPicture } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { usePeek } from '../../../../../-shared/player-peek'
-import { Section } from '../../../../../-shared/screen'
+import { QuickCompare } from '../../../../../-shared/lineup-editor/quick-compare'
+import { CompareIcon } from '../../../../../-shared/compare-icon'
 import { levelOf } from '../../../../../-shared/team-board/board-state'
 import { type SessionDay } from '../../../-shared/use-session-day'
 import { teamFacts } from './team-details'
@@ -158,106 +159,104 @@ export function TeamComparison({
   ]
 
   return (
-    <Section title={intl.formatMessage({ id: 'team.compare.numbers' })}>
-      <table className="w-full max-w-3xl text-sm" data-testid="team-comparison">
-        <thead>
-          <tr className="border-b border-border">
-            <th scope="col" className="py-2 text-left font-semibold">
-              <span className="sr-only">
-                <FormattedMessage id="team.compare.what" />
+    <table className="w-full max-w-3xl text-sm" data-testid="team-comparison">
+      <caption className="sr-only">{intl.formatMessage({ id: 'team.compare.numbers' })}</caption>
+      <thead>
+        <tr className="border-b border-border">
+          <th scope="col" className="py-2 text-left font-semibold">
+            <span className="sr-only">
+              <FormattedMessage id="team.compare.what" />
+            </span>
+          </th>
+          {teams.map((team) => (
+            <th key={team.id} scope="col" className="w-1/4 py-2 text-right font-semibold">
+              <span className="inline-flex max-w-full items-center justify-end gap-1.5">
+                <TeamBadge
+                  colours={team.colours}
+                  picture={teamPicture(team)}
+                  name={team.name}
+                  size="sm"
+                />
+                <span className="truncate">{team.name}</span>
               </span>
             </th>
-            {teams.map((team) => (
-              <th key={team.id} scope="col" className="w-1/4 py-2 text-right font-semibold">
-                <span className="inline-flex max-w-full items-center justify-end gap-1.5">
-                  <TeamBadge
-                    colours={team.colours}
-                    picture={teamPicture(team)}
-                    name={team.name}
-                    size="sm"
-                  />
-                  <span className="truncate">{team.name}</span>
-                </span>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => {
+          const leader = leaderOf(row.scores)
+          return (
+            <tr key={row.key} className="border-b border-border last:border-0">
+              <th scope="row" className="py-2 text-left font-normal text-text-muted">
+                <FormattedMessage id={row.label} />
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const leader = leaderOf(row.scores)
-            return (
-              <tr key={row.key} className="border-b border-border last:border-0">
-                <th scope="row" className="py-2 text-left font-normal text-text-muted">
-                  <FormattedMessage id={row.label} />
-                </th>
-                {row.values.map((value, index) => (
-                  <td key={teams[index]?.id} className="py-2 text-right tabular-nums">
-                    <TeamPaint colours={leader === index ? teams.at(index)?.colours : undefined}>
-                      <span
-                        className={cn(
-                          'inline-flex min-w-12 justify-end rounded-full px-2 py-0.5',
-                          leader === index &&
-                            'font-bold ring-2 ring-text outline-1 outline-offset-2 outline-border painted:ring-team',
-                        )}
-                      >
-                        {value}
-                        {leader === index ? (
-                          <span className="sr-only">
-                            {space}
-                            <FormattedMessage id="team.compare.leads" />
-                          </span>
-                        ) : null}
-                      </span>
-                    </TeamPaint>
-                  </td>
-                ))}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </Section>
+              {row.values.map((value, index) => (
+                <td key={teams[index]?.id} className="py-2 text-right tabular-nums">
+                  <TeamPaint colours={leader === index ? teams.at(index)?.colours : undefined}>
+                    <span
+                      className={cn(
+                        'inline-flex min-w-12 justify-end rounded-full px-2 py-0.5',
+                        leader === index &&
+                          'font-bold ring-2 ring-text outline-1 outline-offset-2 outline-border painted:ring-team',
+                      )}
+                    >
+                      {value}
+                      {leader === index ? (
+                        <span className="sr-only">
+                          {space}
+                          <FormattedMessage id="team.compare.leads" />
+                        </span>
+                      ) : null}
+                    </span>
+                  </TeamPaint>
+                </td>
+              ))}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
 
 /**
  * Pick two players, from this team or from both compared, and see them side by
- * side in the panel beside the screen. The second pick opens it; from there
- * each one's own view is a tap on their name.
+ * side: lightly here, the main numbers with the better marked; fully in the
+ * panel beside the screen, a tap away. From there each one's own view is a
+ * tap on their name.
  */
 export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; day: SessionDay }) {
-  const intl = useIntl()
   const peek = usePeek()
   const [chosen, setChosen] = useState<readonly PlayerId[]>([])
-  if (peek === undefined) return null
+  const titleId = useId()
   const sessionId = day.session.id
-
-  function open(pair: readonly PlayerId[]): void {
-    const [a, b] = pair
-    if (a !== undefined && b !== undefined) peek?.(a, { compareWith: b, sessionId })
-  }
-
-  function nameOf(playerId: PlayerId | undefined): string {
-    return playerId === undefined ? '' : (day.squad.byId.get(playerId)?.name ?? '')
-  }
+  const [first, second] = chosen
+  const a = first === undefined ? undefined : day.squad.byId.get(first)
+  const b = second === undefined ? undefined : day.squad.byId.get(second)
 
   function toggle(playerId: PlayerId): void {
-    const next = chosen.includes(playerId)
-      ? chosen.filter((id) => id !== playerId)
-      : [...chosen, playerId].slice(-2)
-    setChosen(next)
-    if (next.length === 2 && !chosen.includes(playerId)) open(next)
+    setChosen(
+      chosen.includes(playerId)
+        ? chosen.filter((id) => id !== playerId)
+        : [...chosen, playerId].slice(-2),
+    )
   }
 
   return (
-    <Section title={intl.formatMessage({ id: 'team.comparePlayers' })}>
-      <div className="flex flex-col gap-3" data-testid="team-compare-players">
-        <p className="text-sm text-text-muted">
-          <FormattedMessage
-            id={teams.length > 1 ? 'team.comparePlayers.hintBoth' : 'team.comparePlayers.hint'}
-          />
-        </p>
-        <div className={cn('grid grid-cols-1 gap-3', teams.length > 1 && 'md:grid-cols-2')}>
+    <div className="flex flex-col gap-3" data-testid="team-compare-players">
+      <p className="text-sm text-text-muted">
+        <FormattedMessage
+          id={teams.length > 1 ? 'team.comparePlayers.hintBoth' : 'team.comparePlayers.hint'}
+        />
+      </p>
+      <div className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2">
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-3',
+            teams.length > 1 && '@xl:grid-cols-2 @4xl:grid-cols-1',
+          )}
+        >
           {teams.map((team) => (
             <div key={team.id} role="group" aria-label={team.name} className="flex flex-col gap-2">
               <span className="flex items-center gap-1.5 text-sm font-semibold">
@@ -293,22 +292,32 @@ export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; da
             </div>
           ))}
         </div>
-        {chosen.length === 2 ? (
-          <Button
-            variant="secondary"
-            className="self-start"
-            data-testid="team-compare-players-open"
-            onClick={() => {
-              open(chosen)
-            }}
+        {a && b ? (
+          <section
+            aria-labelledby={titleId}
+            className="flex flex-col gap-3 rounded-2xl border border-border p-3"
+            data-testid="team-quick-compare"
           >
-            <FormattedMessage
-              id="team.comparePlayers.open"
-              values={{ a: nameOf(chosen[0]), b: nameOf(chosen[1]) }}
-            />
-          </Button>
+            <h3 id={titleId} className="text-sm font-semibold">
+              <FormattedMessage id="quickCompare.title" />
+            </h3>
+            <QuickCompare a={a} b={b} />
+            {peek === undefined ? null : (
+              <Button
+                variant="secondary"
+                className="self-start"
+                data-testid="team-compare-players-open"
+                onClick={() => {
+                  peek(a.id, { compareWith: b.id, sessionId })
+                }}
+              >
+                <CompareIcon className="size-4" />
+                <FormattedMessage id="quickCompare.full" />
+              </Button>
+            )}
+          </section>
         ) : null}
       </div>
-    </Section>
+    </div>
   )
 }

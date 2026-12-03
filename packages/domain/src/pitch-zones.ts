@@ -6,7 +6,7 @@ import {
   outfieldCount,
   type Lineup,
 } from './lineup'
-import { type Position } from './player'
+import { lineOf, otherPositionsOf, type Player, type Position } from './player'
 
 /*
  * Where players stand on their half of the pitch, and what the app reads from
@@ -173,4 +173,25 @@ export function placeAt(lineup: Lineup, index: number, spot: Spot): Lineup | und
     slots: all.map((place) => place.playerId),
     spots: all.map((place) => place.spot),
   }
+}
+
+/**
+ * How well a place suits a player, from the positions they say they play:
+ * their main one, one of their others, another of the same line as either,
+ * or none of those. Read softly: someone added by their first name has a
+ * position nobody chose.
+ */
+export type PositionFit = 'main' | 'other' | 'sameLine' | 'never'
+
+export function positionFit(
+  player: Pick<Player, 'position' | 'otherPositions'>,
+  position: Position,
+): PositionFit {
+  if (player.position === position) return 'main'
+  const others = otherPositionsOf(player)
+  if (others.includes(position)) return 'other'
+  const line = lineOf(position)
+  return lineOf(player.position) === line || others.some((other) => lineOf(other) === line)
+    ? 'sameLine'
+    : 'never'
 }

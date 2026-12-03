@@ -26,6 +26,7 @@ import { squad } from './squad'
 import { stats } from './stats'
 import { statsMore } from './stats-more'
 import { teams } from './teams'
+import { teamPage } from './team-page'
 import { venue } from './venue'
 
 /* ICU messages. Keys are stable identifiers; never hard-code user-facing text in components. */
@@ -58,5 +59,6 @@ export const ptBR = {
   ...stats,
   ...statsMore,
   ...teams,
+  ...teamPage,
   ...venue,
 } as const

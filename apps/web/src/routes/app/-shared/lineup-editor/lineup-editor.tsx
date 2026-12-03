@@ -35,6 +35,7 @@ import { useSettled } from '../use-settled'
 import { type Squad } from '../use-squad'
 import { CompareIcon } from '../compare-icon'
 import { PitchHeading } from './pitch-heading'
+import { QuickCompare } from './quick-compare'
 import { TeamShape } from './team-shape'
 
 const dropButton =
@@ -120,6 +121,8 @@ export function LineupEditor<Team extends TeamSheet>({
   teamBadge,
   teamFormation,
   sessionId,
+  quickCompare = false,
+  selectionNote,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -146,12 +149,21 @@ export function LineupEditor<Team extends TeamSheet>({
   teamFormation?: ((team: Team) => ReactNode) | undefined
   /** The session these teams play: with it, a selected player can be compared with another. */
   sessionId?: SessionId | undefined
+  /**
+   * Comparing a selected player shows the light comparison in the selection
+   * first, with the full one in the panel a tap away. Off: straight to the panel.
+   */
+  quickCompare?: boolean
+  /** More about the selected player, such as how their place suits them. */
+  selectionNote?: ((pick: BoardPick) => ReactNode) | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
   const [tapped, setTapped] = useState<BoardPick>()
   /* The selected player waits for whom to be compared with. */
   const [comparing, setComparing] = useState(false)
+  /* Whom the selected player is compared with in the selection, lightly. */
+  const [versus, setVersus] = useState<{ of: PlayerId; with: PlayerId }>()
   const peek = usePeek()
   const [ownLens, setLens] = useState<Lens>('rating')
   const lens = shownLens ?? ownLens
@@ -167,6 +179,21 @@ export function LineupEditor<Team extends TeamSheet>({
   /* A selection that no longer exists (an undo, a re-balance) is no selection. */
   const picked = editable && tapped && targets.has(keyOf.player(tapped)) ? tapped : undefined
   const pickedPerson = picked && squad.byId.get(picked.playerId)
+  const versusPerson =
+    picked && versus?.of === picked.playerId ? squad.byId.get(versus.with) : undefined
+
+  function openFull(of: PlayerId, other: PlayerId): void {
+    peek?.(of, {
+      compareWith: other,
+      ...(sessionId === undefined ? {} : { sessionId }),
+    })
+  }
+
+  function unselect(): void {
+    setTapped(undefined)
+    setComparing(false)
+    setVersus(undefined)
+  }
 
   function apply(pick: BoardPick, key: string): void {
     const target = targets.get(key)
@@ -252,18 +279,21 @@ export function LineupEditor<Team extends TeamSheet>({
     drag.active?.drop?.spot?.teamId ?? (held ?? picked)?.teamId ?? undefined
 
   function tap(pick: BoardPick): void {
-    /* Choosing whom to compare with: the tap picks them, it moves nobody. */
-    if (comparing && picked) {
+    /* Choosing whom to compare with, or whom else: the tap picks them, it moves nobody. */
+    if (picked && (comparing || versusPerson !== undefined)) {
       setComparing(false)
-      if (pick.playerId !== picked.playerId) {
-        peek?.(picked.playerId, {
-          compareWith: pick.playerId,
-          ...(sessionId === undefined ? {} : { sessionId }),
-        })
+      if (pick.playerId === picked.playerId) {
+        if (versusPerson) unselect()
+        return
+      }
+      if (quickCompare) setVersus({ of: picked.playerId, with: pick.playerId })
+      else {
+        openFull(picked.playerId, pick.playerId)
         setTapped(undefined)
       }
       return
     }
+    setVersus(undefined)
     if (picked?.playerId === pick.playerId && picked.teamId === pick.teamId) setTapped(undefined)
     else if (picked && !(picked.teamId === null && pick.teamId === null)) {
       apply(picked, keyOf.player(pick))
@@ -383,7 +413,7 @@ export function LineupEditor<Team extends TeamSheet>({
             <FormattedMessage id="board.bench.none" />
           </p>
         ) : (
-          <ul className="grid grid-cols-4 gap-1">
+          <ul className={cn('grid grid-cols-4 gap-1', focused && '@xl:grid-cols-3')}>
             {team.lineup.bench.map((playerId) => (
               <li key={playerId} className="flex min-w-0 justify-center">
                 {marker({ playerId, teamId: team.id }, team)}
@@ -438,7 +468,7 @@ export function LineupEditor<Team extends TeamSheet>({
           <ul
             className={cn(
               'mt-2 grid grid-cols-4 gap-1',
-              !focused && '@xl:grid-cols-8 @5xl:grid-cols-12',
+              focused ? '@xl:grid-cols-3' : '@xl:grid-cols-8 @5xl:grid-cols-12',
             )}
           >
             {waiting.map((playerId) => (
@@ -473,8 +503,9 @@ export function LineupEditor<Team extends TeamSheet>({
       <div
         className={cn(
           'grid grid-cols-1 items-start gap-3',
+          /* Focused: the pitch takes two thirds, its bench and who waits the rest. */
           focused
-            ? 'lg:grid-cols-5'
+            ? '@xl:grid-cols-3'
             : shown.length === 2
               ? '@xl:grid-cols-2'
               : '@xl:grid-cols-2 @5xl:grid-cols-3',
@@ -489,7 +520,7 @@ export function LineupEditor<Team extends TeamSheet>({
               aria-label={team.name}
               data-drop={editable ? keyOf.team(team.id) : undefined}
               data-testid={`team-${team.id}`}
-              className={cn('min-w-0', focused && 'lg:col-span-3')}
+              className={cn('min-w-0', focused && '@xl:col-span-2')}
             >
               <div className="overflow-hidden rounded-2xl">
                 <PitchHeading
@@ -566,7 +597,7 @@ export function LineupEditor<Team extends TeamSheet>({
           )
         })}
         {focused ? (
-          <div className="flex min-w-0 flex-col gap-3 lg:col-span-2">
+          <div className="flex min-w-0 flex-col gap-3">
             {shown.map((team) => (
               <div key={team.id} className="rounded-2xl bg-surface-muted">
                 {bench(team)}
@@ -585,38 +616,69 @@ export function LineupEditor<Team extends TeamSheet>({
         >
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1">
-              <span className="block truncate font-semibold">{pickedPerson.name}</span>
-              <span role="status" className="block text-xs text-text-muted">
-                <FormattedMessage
-                  id={comparing ? 'board.selected.compareHint' : 'board.selected.hint'}
-                />
+              <span className="block truncate font-semibold">
+                {versusPerson ? <FormattedMessage id="quickCompare.title" /> : pickedPerson.name}
               </span>
+              {versusPerson ? null : (
+                <span role="status" className="block text-xs text-text-muted">
+                  <FormattedMessage
+                    id={comparing ? 'board.selected.compareHint' : 'board.selected.hint'}
+                  />
+                </span>
+              )}
             </p>
             {sessionId !== undefined && peek !== undefined ? (
-              <Button
-                variant={comparing ? 'primary' : 'secondary'}
-                size="sm"
-                aria-pressed={comparing}
-                data-testid="board-selection-compare"
-                onClick={() => {
-                  setComparing(!comparing)
-                }}
-              >
-                <CompareIcon className="size-4" />
-                <FormattedMessage id="board.selected.compare" />
-              </Button>
+              versusPerson ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="board-selection-compare-full"
+                  onClick={() => {
+                    openFull(pickedPerson.id, versusPerson.id)
+                    unselect()
+                  }}
+                >
+                  <CompareIcon className="size-4" />
+                  <FormattedMessage id="quickCompare.full" />
+                </Button>
+              ) : (
+                <Button
+                  variant={comparing ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={comparing}
+                  data-testid="board-selection-compare"
+                  onClick={() => {
+                    setComparing(!comparing)
+                  }}
+                >
+                  <CompareIcon className="size-4" />
+                  <FormattedMessage id="board.selected.compare" />
+                </Button>
+              )
             ) : null}
             <IconButton
-              label={intl.formatMessage({ id: 'board.selected.close' })}
+              label={intl.formatMessage({
+                id: versusPerson ? 'quickCompare.close' : 'board.selected.close',
+              })}
+              data-testid="board-selection-close"
               onClick={() => {
-                setTapped(undefined)
-                setComparing(false)
+                if (versusPerson) setVersus(undefined)
+                else unselect()
               }}
             >
               <X aria-hidden="true" />
             </IconButton>
           </div>
-          <PlayerFacts person={pickedPerson} teams={teams} bonds={bonds} />
+          {versusPerson ? (
+            <div className="mt-1">
+              <QuickCompare a={pickedPerson} b={versusPerson} />
+            </div>
+          ) : (
+            <>
+              <PlayerFacts person={pickedPerson} teams={teams} bonds={bonds} />
+              {selectionNote?.(picked)}
+            </>
+          )}
         </section>
       ) : null}
 
