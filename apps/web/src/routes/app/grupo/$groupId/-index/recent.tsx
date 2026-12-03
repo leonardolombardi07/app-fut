@@ -4,7 +4,7 @@ import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
-import { type RecentItem } from '../../../-shared/recent/recent'
+import { keyOf, type Facts, type RecentItem } from '../../../-shared/recent/recent'
 import { RecentRow } from '../../../-shared/recent/recent-row'
 
 const allClass =
@@ -20,10 +20,12 @@ const allClass =
 export function Recent({
   groupId,
   items,
+  facts,
   children,
 }: {
   groupId: GroupId
   items: readonly RecentItem[]
+  facts: ReadonlyMap<string, Facts>
   /** The lead pelada's card, when there is one. */
   children: ReactNode
 }) {
@@ -39,11 +41,8 @@ export function Recent({
           >
             <ul className="divide-y divide-border">
               {items.map((item) => (
-                <li
-                  key={item.kind === 'session' ? item.session.id : item.competition.id}
-                  className="px-4 py-3"
-                >
-                  <RecentRow item={item} />
+                <li key={keyOf(item)} className="px-4 py-3">
+                  <RecentRow item={item} facts={facts.get(keyOf(item))} />
                 </li>
               ))}
             </ul>

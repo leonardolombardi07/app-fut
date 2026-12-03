@@ -35,6 +35,7 @@ import { now, useCompetitions, useMatches, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { Section } from '../../../-shared/screen'
+import { homeSections } from '../../../-shared/home-sections'
 import { useMonthName } from '../../../-shared/ledger/describe'
 
 /** One thing that needs the person, and where it is done. */
@@ -297,7 +298,7 @@ export function useTodos({
 export function Todos({ todos }: { todos: readonly Todo[] }) {
   const intl = useIntl()
   return (
-    <Section title={intl.formatMessage({ id: 'home.todo.title' })}>
+    <Section id={homeSections.todo} title={intl.formatMessage({ id: 'home.todo.title' })}>
       {todos.length === 0 ? (
         <Card className="flex items-center gap-3" data-testid="todo-empty">
           <CheckCircle2 aria-hidden="true" className="size-5 text-positive" />
