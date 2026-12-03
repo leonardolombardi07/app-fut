@@ -730,12 +730,18 @@ export const commands = {
     input: z.object({ sessionId: SessionId, name: SessionName.nullable() }),
     touches: ['sessions'],
   }),
-  /** How the day is played. Unlike when and where, it can change while it is happening. */
+  /**
+   * How the day is played, places included. Unlike when and where, it can change while it is
+   * happening and after it, until the day is called off: places decide who waits, and a list set
+   * too short is corrected afterwards. Money never reads places (expenses split by presence).
+   */
   setSessionRules: command({
     input: z.object({
       sessionId: SessionId,
       playersPerTeam: TeamSize.optional(),
       matchMinutes: MatchLength.optional(),
+      /** `null` lifts the limit on places; absent leaves it. */
+      capacity: z.number().int().min(2).nullable().optional(),
     }),
     touches: ['sessions'],
   }),

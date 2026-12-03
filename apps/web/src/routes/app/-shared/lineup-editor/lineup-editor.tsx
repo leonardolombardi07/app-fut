@@ -120,6 +120,7 @@ export function LineupEditor<Team extends TeamSheet>({
   teamMenu,
   teamBadge,
   teamFormation,
+  teamName,
   sessionId,
   quickCompare = false,
   selectionNote,
@@ -147,6 +148,8 @@ export function LineupEditor<Team extends TeamSheet>({
   teamBadge?: ((team: Team) => ReactNode) | undefined
   /** In place of a team's formation over its pitch, such as a control to change it. */
   teamFormation?: ((team: Team) => ReactNode) | undefined
+  /** In place of a team's name over its pitch, such as a link to its page. */
+  teamName?: ((team: Team) => ReactNode) | undefined
   /** The session these teams play: with it, a selected player can be compared with another. */
   sessionId?: SessionId | undefined
   /**
@@ -528,6 +531,7 @@ export function LineupEditor<Team extends TeamSheet>({
                   menu={teamMenu?.(team)}
                   badge={teamBadge?.(team)}
                   formation={teamFormation?.(team)}
+                  name={teamName?.(team)}
                 >
                   {average === null ? null : (
                     <span className="font-display text-xl leading-none">
