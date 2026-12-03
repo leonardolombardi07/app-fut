@@ -10,6 +10,7 @@ import {
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import {
+  Armchair,
   ArrowDown,
   ArrowRightLeft,
   ArrowUp,
@@ -174,6 +175,17 @@ export function PlayerMenu({
       {move ? (
         <MenuItem icon={<ArrowRightLeft />} testId="menu-trade" onSelect={onTrade}>
           <FormattedMessage id="board.trade" />
+        </MenuItem>
+      ) : null}
+      {move && own && !own.lineup.bench.includes(pick.playerId) ? (
+        <MenuItem
+          icon={<Armchair />}
+          testId="menu-bench"
+          onSelect={() => {
+            move(pick, { kind: 'bench', teamId: own.id })
+          }}
+        >
+          <FormattedMessage id="board.move.bench" values={{ team: own.name }} />
         </MenuItem>
       ) : null}
       {move && pick.teamId !== null ? (

@@ -39,6 +39,7 @@ import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
 import { type SessionDay } from '../use-session-day'
 import { FilterPanel } from './filter-panel'
+import { ParticipantsSheet } from '../presence/presence'
 import { GenerateSheet } from './generate-sheet'
 import { SetupChoices } from './setup-choices'
 import { SortMenu } from './sort-menu'
@@ -80,6 +81,7 @@ export function TeamEditor({
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [tiesOf, setTiesOf] = useState<PlayerId>()
+  const [participantsOpen, setParticipantsOpen] = useState(false)
   /* What this person looks at: never saved, never part of an edit. */
   const [filter, setFilter] = useState<BoardFilter>(noFilter)
   /* Ids for suggested teams, so they are the same team from render to render. */
@@ -353,6 +355,9 @@ export function TeamEditor({
           onDuplicate={onDuplicate}
           matches={matches}
           hiddenTeams={hiddenTeams}
+          onParticipants={() => {
+            setParticipantsOpen(true)
+          }}
         />
       ) : (
         <LineupEditor
@@ -447,6 +452,13 @@ export function TeamEditor({
             label: { id: 'change.team.balance' },
           })
         }}
+      />
+      <ParticipantsSheet
+        open={participantsOpen}
+        onOpenChange={setParticipantsOpen}
+        session={session}
+        roster={roster}
+        manages={can('session.manage') && session.status !== 'cancelled'}
       />
       {can('ties.edit') ? (
         <TiesSheet

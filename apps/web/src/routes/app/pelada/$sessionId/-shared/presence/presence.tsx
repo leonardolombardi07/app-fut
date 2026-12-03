@@ -12,10 +12,11 @@ import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { PlayerRow } from '../../../-shared/player-row'
-import { Section } from '../../../-shared/screen'
-import { Unanswered } from './session-admin'
-import { PlayerAvatar } from '../../../-shared/player-avatar'
+import { useMemberships, usePlayers } from '@/lib/data'
+import { PlayerRow } from '../../../../-shared/player-row'
+import { Section } from '../../../../-shared/screen'
+import { Unanswered } from './unanswered'
+import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 const shownFaces = 5
 
@@ -239,4 +240,38 @@ export function unansweredCount(roster: Roster, memberships: readonly Membership
     [...roster.confirmed, ...roster.waitlist, ...roster.out].map((row) => row.playerId),
   )
   return memberships.filter((membership) => !answered.has(membership.playerId)).length
+}
+
+/**
+ * The same list of who is going, opened from elsewhere than the overview
+ * (the board's people waiting): it reads what it needs itself.
+ */
+export function ParticipantsSheet({
+  open,
+  onOpenChange,
+  session,
+  roster,
+  manages,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  session: Session
+  roster: Roster
+  /** Whether the viewer may confirm someone who has not answered. */
+  manages: boolean
+}) {
+  const players = usePlayers()
+  const memberships = useMemberships(session.groupId)
+  const ahead = session.status === 'scheduled'
+  return (
+    <PresenceSheet
+      open={open}
+      onOpenChange={onOpenChange}
+      session={session}
+      roster={roster}
+      players={players}
+      memberships={memberships}
+      unanswered={manages && ahead ? unansweredCount(roster, memberships) : undefined}
+    />
+  )
 }

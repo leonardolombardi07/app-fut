@@ -303,4 +303,10 @@ export const championship = {
   'public.tab.bracket': 'Chave',
   'public.tab.games': 'Jogos',
   'public.tab.scorers': 'Artilharia',
+  'game.hire.title': 'Reforço para o jogo',
+  'game.hire.hint':
+    'Peça na rede um goleiro ou um jogador para um dos dois times. Os pedidos e quem se candidatou ficam em Descobrir.',
+  'game.hire.keeper': 'Pedir goleiro',
+  'game.hire.outfield': 'Pedir jogador de linha',
+  'game.hire.see': 'Ver pedidos em Descobrir',
 } as const

@@ -1,16 +1,13 @@
 import { ledgerAccess, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { Share2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { IconButton } from '@/components/ui/icon-button'
 import {
   addPlayers,
   answerSession,
-  createInvite,
   useGroup,
   useInvites,
   useMemberships,
@@ -22,7 +19,6 @@ import {
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
-import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
 import { Section } from '../../-shared/screen'
@@ -40,7 +36,7 @@ import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
 import { SessionMenu } from './-index/delete-session'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
-import { PresenceButton, PresenceSheet, unansweredCount } from './-index/presence'
+import { PresenceButton, PresenceSheet, unansweredCount } from './-shared/presence/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
 import { pageHead } from '@/lib/head'
 
@@ -80,7 +76,6 @@ function SessionDetail({ session }: { session: Session }) {
   const media = useMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
   const [presenceOpen, setPresenceOpen] = useState(false)
-  const [copied, setCopied] = useState(false)
   const tableRows = useMemo(() => {
     const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
     return squad.pool.map(({ player }) => ({ player, membership: byPlayer.get(player.id) }))
@@ -91,25 +86,6 @@ function SessionDetail({ session }: { session: Session }) {
   const when = sessionWhen(intl, format, session)
   const venue = venues.find((row) => row.id === session.venueId)
   const sessionInvite = invites.find((invite) => invite.sessionId === session.id)
-
-  async function share() {
-    if (!group) return
-    const inviteId =
-      sessionInvite?.id ??
-      (await createInvite({ groupId: group.id, sessionId: session.id, requires: 'nothing' }))
-    if (inviteId === undefined) return
-    const url = absoluteUrl(`/i/${inviteId}`)
-    const outcome = await shareOrCopy({
-      url,
-      text: intl.formatMessage({ id: 'session.share.message' }, { group: group.name, when, url }),
-    })
-    if (outcome === 'copied') {
-      setCopied(true)
-      window.setTimeout(() => {
-        setCopied(false)
-      }, 2500)
-    }
-  }
 
   const member = access === 'member'
   /* What was played is for whoever was there; someone looking at an open call sees none of it. */
@@ -259,34 +235,8 @@ function SessionDetail({ session }: { session: Session }) {
     <SessionHub
       session={session}
       tab="overview"
-      actions={
-        <>
-          <IconButton
-            label={intl.formatMessage({ id: 'session.share.copy' })}
-            data-testid="session-share"
-            /* An organizer's phone shares from the menu beside it, which has the room. */
-            className={can('session.manage') ? 'max-sm:hidden' : undefined}
-            onClick={() => {
-              void share()
-            }}
-          >
-            <Share2 aria-hidden="true" />
-          </IconButton>
-          {can('session.manage') ? (
-            <SessionMenu
-              session={session}
-              onShare={() => {
-                void share()
-              }}
-            />
-          ) : null}
-        </>
-      }
+      {...(can('session.manage') ? { actions: <SessionMenu session={session} /> } : {})}
     >
-      <p role="status" className={copied ? 'text-center text-sm font-semibold' : 'sr-only'}>
-        {copied ? <FormattedMessage id="common.copied" /> : null}
-      </p>
-
       {ahead ? null : strip}
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">

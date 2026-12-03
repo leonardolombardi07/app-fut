@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { claimGoal, settleClaim } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
+import { PlayerLink } from '../../../../-shared/player-peek'
 
 type Props = {
   viewerId: PlayerId
@@ -123,7 +124,14 @@ export function Claims({
                     <FormattedMessage
                       id="claims.row"
                       values={{
-                        name: displayName(claimant),
+                        name: (
+                          <PlayerLink
+                            playerId={claimant.id}
+                            className="font-semibold underline-offset-4 hover:underline"
+                          >
+                            {displayName(claimant)}
+                          </PlayerLink>
+                        ),
                         team: claim.team.name,
                         number: claim.number,
                       }}

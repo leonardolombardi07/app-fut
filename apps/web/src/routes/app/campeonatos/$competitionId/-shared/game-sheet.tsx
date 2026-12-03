@@ -42,6 +42,7 @@ import { ClashText } from '@/lib/competition/clash-text'
 import { type Championship } from '@/lib/competition/use-championship'
 import { usePlayers } from '@/lib/data'
 import { AbandonPanel } from './abandon-panel'
+import { GameHiring } from './game-hiring'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 
@@ -250,6 +251,8 @@ function GameBody({
           />
         </p>
       ) : null}
+
+      <GameHiring competition={competition} match={match} />
 
       {/* When and where */}
       <section className="flex flex-col gap-3">

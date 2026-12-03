@@ -1,11 +1,22 @@
 import { type InviteId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { ClipboardList, Hash, ListPlus, Megaphone, Receipt, UserPlus, Users } from 'lucide-react'
+import {
+  ClipboardList,
+  Hand,
+  Hash,
+  ListPlus,
+  Megaphone,
+  Receipt,
+  UserPlus,
+  Users,
+} from 'lucide-react'
+import { useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { finishSession, now } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
 import { type SessionDay } from '../-shared/use-session-day'
 import { SessionEditor } from './session-admin'
@@ -46,6 +57,7 @@ export function QuickActions({
   onAddGuest: () => void
 }) {
   const { session, can, play } = day
+  const [calling, setCalling] = useState(false)
   if (!hasQuickActions(day, money)) return null
   const sessionId = session.id
   const manages = can('session.manage')
@@ -54,6 +66,8 @@ export function QuickActions({
   /* A day that has started may be written up and closed without ever opening the board. */
   const started = session.status !== 'scheduled' || session.startsAt <= now()
   const playing = play.matches.some((match) => match.status === 'live')
+  /* Asking the network is for a day still ahead: the server refuses a call for one that started. */
+  const hires = can('call.manage') && session.status === 'scheduled'
 
   return (
     <Card className="flex flex-col gap-3" data-testid="quick-actions">
@@ -125,10 +139,31 @@ export function QuickActions({
               <UserPlus aria-hidden="true" className={iconClass} />
               <FormattedMessage id="session.manage.addGuest" />
             </button>
-            <Link to="/app/descobrir" search={{ aba: 'reforcos' }} className={tileClass}>
+          </>
+        ) : null}
+        {hires ? (
+          <>
+            <Link
+              to="/app/pelada/$sessionId/goleiro"
+              params={{ sessionId }}
+              className={tileClass}
+              data-testid="quick-hire-keeper"
+            >
+              <Hand aria-hidden="true" className={iconClass} />
+              <FormattedMessage id="hire.card.hire" />
+            </Link>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className={tileClass}
+              data-testid="quick-call"
+              onClick={() => {
+                setCalling(true)
+              }}
+            >
               <Megaphone aria-hidden="true" className={iconClass} />
               <FormattedMessage id="session.manage.call" />
-            </Link>
+            </button>
           </>
         ) : null}
         {records && open ? (
@@ -184,6 +219,16 @@ export function QuickActions({
         >
           <FormattedMessage id="session.share.preview" />
         </Link>
+      ) : null}
+      {calling ? (
+        <OpenCallSheet
+          groupId={session.groupId}
+          now={now()}
+          preset={{ kind: 'session', sessionId, role: 'outfield' }}
+          onClose={() => {
+            setCalling(false)
+          }}
+        />
       ) : null}
     </Card>
   )

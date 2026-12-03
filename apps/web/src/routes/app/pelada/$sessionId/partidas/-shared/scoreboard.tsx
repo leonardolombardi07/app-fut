@@ -4,10 +4,11 @@ import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { minuteText, scoreText } from '@/lib/punctuation'
-import { nameOf, type Squad } from '../../../../../-shared/use-squad'
-import { TeamLink, type TeamPages } from '../../../-shared/team-link'
-import { LookIcon, lookLabel } from '../../-shared/event-look'
-import { marksBySide, type PlayerMarks } from '../../-shared/marks'
+import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { PlayerLink } from '../../../../-shared/player-peek'
+import { TeamLink, type TeamPages } from '../../-shared/team-link'
+import { LookIcon, lookLabel } from './event-look'
+import { marksBySide, type PlayerMarks } from './marks'
 
 type Align = 'end' | 'start'
 
@@ -123,7 +124,12 @@ function Side({
                 align === 'end' && 'justify-end',
               )}
             >
-              <span className="min-w-0 font-semibold break-words">{nameOf(squad, playerId)}</span>
+              <PlayerLink
+                playerId={playerId}
+                className="min-w-0 font-semibold break-words underline-offset-4 hover:underline"
+              >
+                {nameOf(squad, playerId)}
+              </PlayerLink>
               {done.map((mark) => (
                 <MarkChip key={mark.key} mark={mark} />
               ))}

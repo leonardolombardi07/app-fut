@@ -90,6 +90,8 @@ export const session = {
   'session.share.copy': 'Copiar link',
   'session.share.message': '{group}: {when}. Confirma aqui: {url}',
   'session.share.preview': 'Abrir como convidado',
+  'session.share.label': 'Compartilhar pelada',
+  'session.share.view': '{group}: {when}. Veja a pelada: {url}',
   'session.manage.title': 'Organizador',
   'session.manage.board': 'Abrir dia da pelada',
   'session.manage.boardHint': 'Presença, times, placar e resenha',

@@ -14,6 +14,7 @@ import { StageCard } from '@/components/ui/card'
 import { groupEventsByMatch, useMatchEvents, useMatches, usePolls, useTallies } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { PlayerLink } from '../../../-shared/player-peek'
 
 /** Celebration register: the last session turned into bragging rights. */
 export function RecapCard({
@@ -74,7 +75,9 @@ export function RecapCard({
             <FormattedMessage id="home.recap.topScorer" />
           </span>
           <span className="font-semibold">
-            {displayName(scorerPlayer)}
+            <PlayerLink playerId={scorerPlayer.id} className="underline-offset-4 hover:underline">
+              {displayName(scorerPlayer)}
+            </PlayerLink>
             {dot}
             <FormattedMessage id="common.goals" values={{ count: scorer.goals }} />
           </span>
