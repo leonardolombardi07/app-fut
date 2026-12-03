@@ -1,7 +1,7 @@
 import { GroupColour, GroupIcon, teamPalette } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Ban, Palette } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { ColourPicker, type ColourPreset } from '@/components/ui/colour-picker'
@@ -99,10 +99,18 @@ export function HeaderColourPicker({
   disabled?: boolean
 }) {
   const intl = useIntl()
+  /* Names the group by the legend's words alone, not the "?" inside it. */
+  const legendId = useId()
   return (
-    <fieldset className="flex min-w-0 flex-col gap-2" disabled={disabled}>
+    <fieldset
+      aria-labelledby={legendId}
+      className="flex min-w-0 flex-col gap-2"
+      disabled={disabled}
+    >
       <legend className="mb-2 flex items-center gap-1 text-sm font-semibold">
-        <FormattedMessage id="settings.identity.colour" />
+        <span id={legendId}>
+          <FormattedMessage id="settings.identity.colour" />
+        </span>
         <FieldHelp
           label={intl.formatMessage({ id: 'settings.identity.colour' })}
           help={intl.formatMessage({ id: 'settings.identity.colour.hint' })}

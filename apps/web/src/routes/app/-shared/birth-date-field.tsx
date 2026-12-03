@@ -5,6 +5,7 @@ import {
   birthDateParts,
   daysInMonth,
 } from '@repo/domain'
+import { useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { FieldHelp } from '@/components/ui/field'
@@ -43,6 +44,8 @@ export function BirthDateField({
   testId: string
 }) {
   const intl = useIntl()
+  /* Names the group by the legend's words alone, not the "?" inside it. */
+  const legendId = useId()
   const parts: BirthDateParts | undefined = value === undefined ? undefined : birthDateParts(value)
   const thisYear = Number(now().slice(0, 4))
   const minYear = thisYear - oldest
@@ -83,9 +86,11 @@ export function BirthDateField({
   ]
 
   return (
-    <fieldset className="flex flex-col gap-1.5" data-testid={testId}>
+    <fieldset aria-labelledby={legendId} className="flex flex-col gap-1.5" data-testid={testId}>
       <legend className="mb-1.5 flex items-center gap-1 text-sm font-semibold">
-        <FormattedMessage id="details.birthDate" />
+        <span id={legendId}>
+          <FormattedMessage id="details.birthDate" />
+        </span>
         <FieldHelp
           label={intl.formatMessage({ id: 'details.birthDate' })}
           help={intl.formatMessage({ id: 'details.birthDate.hint' })}

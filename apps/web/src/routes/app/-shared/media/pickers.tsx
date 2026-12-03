@@ -23,10 +23,14 @@ export function LinePicker({
   onChange: (chosen: string[]) => void
 }) {
   const intl = useIntl()
+  /* Names the group by the legend's words alone, not the "?" inside it. */
+  const legendId = useId()
   return (
-    <fieldset className="flex flex-col gap-2">
+    <fieldset aria-labelledby={legendId} className="flex flex-col gap-2">
       <legend className="flex items-center gap-1 text-sm font-semibold">
-        <FormattedMessage id="media.field.lines" />
+        <span id={legendId}>
+          <FormattedMessage id="media.field.lines" />
+        </span>
         <FieldHelp
           label={intl.formatMessage({ id: 'media.field.lines' })}
           help={intl.formatMessage({ id: 'media.field.lines.hint' })}
