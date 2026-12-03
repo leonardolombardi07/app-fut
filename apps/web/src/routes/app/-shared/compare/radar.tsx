@@ -1,5 +1,7 @@
 import { useIntl } from 'react-intl'
+import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { useFormat } from '@/lib/format'
 
 /* A 360 wide box, so the axis names fit outside the web. */
 const width = 360
@@ -23,27 +25,93 @@ function outline(values: readonly number[]): string {
     .join(' ')
 }
 
-/** Both series are told apart by line style as well as by colour. */
+/** The slice of the web an axis owns, out past its name: where pointing at it shows its values. */
+function wedge(index: number, count: number): string {
+  const corners = [
+    centre,
+    pointAt(index - 0.5, count, 135),
+    pointAt(index, count, 135),
+    pointAt(index + 0.5, count, 135),
+  ]
+  return corners.map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
+}
+
+/**
+ * Both series are told apart by line style as well as by colour. The same
+ * colour marks a series wherever the two are compared: its key, its bars.
+ */
 export const seriesStyle = [
-  { line: 'stroke-kit-blue', area: 'fill-kit-blue', swatch: 'border-kit-blue' },
-  { line: 'stroke-kit-orange', area: 'fill-kit-orange', swatch: 'border-dashed border-kit-orange' },
+  {
+    line: 'stroke-kit-blue',
+    area: 'fill-kit-blue',
+    swatch: 'border-kit-blue',
+    dot: 'bg-kit-blue',
+    bar: 'text-kit-blue',
+  },
+  {
+    line: 'stroke-kit-orange',
+    area: 'fill-kit-orange',
+    swatch: 'border-dashed border-kit-orange',
+    dot: 'bg-kit-orange',
+    bar: 'text-kit-orange',
+  },
 ] as const
 
 type Series = readonly (number | null)[]
 
+/** One axis's values for both, as the team comparison shows them. */
+function AxisCard({
+  title,
+  names,
+  values,
+}: {
+  title: string
+  names: readonly string[]
+  values: readonly (number | null)[]
+}) {
+  const format = useFormat()
+  return (
+    <div className="flex min-w-40 flex-col gap-1.5">
+      <p className="font-semibold">{title}</p>
+      {names.map((name, order) => (
+        <p key={order} className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className={cn('size-3 shrink-0 rounded-sm', seriesStyle[order]?.dot)}
+          />
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          <span className="font-semibold tabular-nums">{format.score(values[order] ?? null)}</span>
+        </p>
+      ))}
+    </div>
+  )
+}
+
 /**
  * The main groups of up to two players over one web. A picture of the table
  * under it, which is what a screen reader gets. A series with an unknown
- * group has no outline, only its known points.
+ * group has no outline, only its known points. Pointing at an axis shows its
+ * name and both values; the table says the same to a keyboard.
  */
 export function Radar({
   axes,
+  titles = axes,
+  names = [],
   series,
 }: {
+  /** Short names, drawn at the ends of the axes. */
   axes: readonly string[]
+  /** Full names, for the axis pointed at. */
+  titles?: readonly string[]
+  /** Whose each series is, in order. */
+  names?: readonly (string | undefined)[]
   series: readonly (Series | undefined)[]
 }) {
   const intl = useIntl()
+  const shown = series.flatMap((values, order) => {
+    const name = names[order]
+    return values && name !== undefined ? [{ name, values }] : []
+  })
   return (
     <svg
       viewBox={`0 0 ${width} ${height}`}
@@ -84,7 +152,7 @@ export function Radar({
         const known = values.filter((value) => value !== null)
         const closed = known.length === values.length
         return (
-          <g key={style.line}>
+          <g key={style.line} className="pointer-events-none">
             {closed ? (
               <polygon
                 points={outline(known)}
@@ -102,6 +170,28 @@ export function Radar({
           </g>
         )
       })}
+      {shown.length === 0
+        ? null
+        : axes.map((axis, index) => (
+            /* Over everything, see-through: the slice lights up while pointed at. */
+            <Tooltip
+              key={axis}
+              side="top"
+              card={
+                <AxisCard
+                  title={titles[index] ?? axis}
+                  names={shown.map((each) => each.name)}
+                  values={shown.map((each) => each.values[index] ?? null)}
+                />
+              }
+            >
+              <polygon
+                points={wedge(index, axes.length)}
+                data-testid={`compare-radar-axis-${index}`}
+                className="fill-text opacity-0 hover:opacity-5"
+              />
+            </Tooltip>
+          ))}
     </svg>
   )
 }

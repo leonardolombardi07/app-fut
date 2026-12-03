@@ -24,20 +24,22 @@ export function useContenders(
   const attendances = useAttendances(sessionId ?? noSession)
 
   return useMemo(() => {
-    const attributes = new Map(memberships.map((row) => [row.playerId, row.attributes]))
+    const members = new Map(memberships.map((row) => [row.playerId, row]))
     const here = new Set(
       attendances.filter((row) => row.answer === 'in').map((row) => row.playerId),
     )
     const all = new Map<PlayerId, Candidate>()
-    for (const id of new Set([...here, ...attributes.keys()])) {
+    for (const id of new Set([...here, ...members.keys()])) {
       const player = players.get(id)
       if (!player) continue
+      const membership = members.get(id)
       all.set(id, {
         player,
         name: displayName(player),
         score: shownScore(insights.ratings.get(id)),
-        attributes: attributes.get(id) ?? unrated,
+        attributes: membership?.attributes ?? unrated,
         record: insights.records.get(id),
+        membership,
         here: here.has(id),
       })
     }
