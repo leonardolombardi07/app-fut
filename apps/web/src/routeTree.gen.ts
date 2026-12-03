@@ -16,6 +16,7 @@ import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
 import { Route as AppCampeonatosCompetitionIdRouteRouteImport } from './routes/app/campeonatos/$competitionId/route'
+import { Route as AppCampoVenueIdRouteRouteImport } from './routes/app/campo/$venueId/route'
 import { Route as AppDescobrirIndexRouteImport } from './routes/app/descobrir/index'
 import { Route as AppGoleiroIndexRouteImport } from './routes/app/goleiro/index'
 import { Route as AppGrupoGroupIdRouteRouteImport } from './routes/app/grupo/$groupId/route'
@@ -32,6 +33,7 @@ import { Route as AppGrupoNovoIndexRouteImport } from './routes/app/grupo/novo/i
 import { Route as AppJogadorPlayerIdIndexRouteImport } from './routes/app/jogador/$playerId/index'
 import { Route as AppLigasSeriesIdIndexRouteImport } from './routes/app/ligas/$seriesId/index'
 import { Route as AppPeladaSessionIdIndexRouteImport } from './routes/app/pelada/$sessionId/index'
+import { Route as AppVoceEstatisticasIndexRouteImport } from './routes/app/voce/estatisticas/index'
 import { Route as AppCampeonatosCompetitionIdAgendaIndexRouteImport } from './routes/app/campeonatos/$competitionId/agenda/index'
 import { Route as AppCampeonatosCompetitionIdArtilhariaIndexRouteImport } from './routes/app/campeonatos/$competitionId/artilharia/index'
 import { Route as AppCampeonatosCompetitionIdCaixaIndexRouteImport } from './routes/app/campeonatos/$competitionId/caixa/index'
@@ -45,6 +47,10 @@ import { Route as AppCampeonatosCompetitionIdMidiaIndexRouteImport } from './rou
 import { Route as AppCampeonatosCompetitionIdRegrasIndexRouteImport } from './routes/app/campeonatos/$competitionId/regras/index'
 import { Route as AppCampeonatosCompetitionIdTabelaIndexRouteImport } from './routes/app/campeonatos/$competitionId/tabela/index'
 import { Route as AppCampeonatosCompetitionIdTimesIndexRouteImport } from './routes/app/campeonatos/$competitionId/times/index'
+import { Route as AppCampoVenueIdAgendaIndexRouteImport } from './routes/app/campo/$venueId/agenda/index'
+import { Route as AppCampoVenueIdCamposIndexRouteImport } from './routes/app/campo/$venueId/campos/index'
+import { Route as AppCampoVenueIdEquipeIndexRouteImport } from './routes/app/campo/$venueId/equipe/index'
+import { Route as AppCampoVenueIdMidiaIndexRouteImport } from './routes/app/campo/$venueId/midia/index'
 import { Route as AppGrupoGroupIdCaixaIndexRouteImport } from './routes/app/grupo/$groupId/caixa/index'
 import { Route as AppGrupoGroupIdCampeonatosIndexRouteImport } from './routes/app/grupo/$groupId/campeonatos/index'
 import { Route as AppGrupoGroupIdCompararIndexRouteImport } from './routes/app/grupo/$groupId/comparar/index'
@@ -102,6 +108,11 @@ const AppCampeonatosCompetitionIdRouteRoute =
     path: '/campeonatos/$competitionId',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const AppCampoVenueIdRouteRoute = AppCampoVenueIdRouteRouteImport.update({
+  id: '/campo/$venueId',
+  path: '/campo/$venueId',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppDescobrirIndexRoute = AppDescobrirIndexRouteImport.update({
   id: '/descobrir/',
   path: '/descobrir/',
@@ -154,9 +165,9 @@ const AppCampeonatosNovoIndexRoute = AppCampeonatosNovoIndexRouteImport.update({
   getParentRoute: () => AppRouteRoute,
 } as any)
 const AppCampoVenueIdIndexRoute = AppCampoVenueIdIndexRouteImport.update({
-  id: '/campo/$venueId/',
-  path: '/campo/$venueId/',
-  getParentRoute: () => AppRouteRoute,
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppCampoVenueIdRouteRoute,
 } as any)
 const AppGrupoGroupIdIndexRoute = AppGrupoGroupIdIndexRouteImport.update({
   id: '/',
@@ -183,6 +194,12 @@ const AppPeladaSessionIdIndexRoute = AppPeladaSessionIdIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppPeladaSessionIdRouteRoute,
 } as any)
+const AppVoceEstatisticasIndexRoute =
+  AppVoceEstatisticasIndexRouteImport.update({
+    id: '/voce/estatisticas/',
+    path: '/voce/estatisticas/',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 const AppCampeonatosCompetitionIdAgendaIndexRoute =
   AppCampeonatosCompetitionIdAgendaIndexRouteImport.update({
     id: '/agenda/',
@@ -260,6 +277,30 @@ const AppCampeonatosCompetitionIdTimesIndexRoute =
     id: '/times/',
     path: '/times/',
     getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
+  } as any)
+const AppCampoVenueIdAgendaIndexRoute =
+  AppCampoVenueIdAgendaIndexRouteImport.update({
+    id: '/agenda/',
+    path: '/agenda/',
+    getParentRoute: () => AppCampoVenueIdRouteRoute,
+  } as any)
+const AppCampoVenueIdCamposIndexRoute =
+  AppCampoVenueIdCamposIndexRouteImport.update({
+    id: '/campos/',
+    path: '/campos/',
+    getParentRoute: () => AppCampoVenueIdRouteRoute,
+  } as any)
+const AppCampoVenueIdEquipeIndexRoute =
+  AppCampoVenueIdEquipeIndexRouteImport.update({
+    id: '/equipe/',
+    path: '/equipe/',
+    getParentRoute: () => AppCampoVenueIdRouteRoute,
+  } as any)
+const AppCampoVenueIdMidiaIndexRoute =
+  AppCampoVenueIdMidiaIndexRouteImport.update({
+    id: '/midia/',
+    path: '/midia/',
+    getParentRoute: () => AppCampoVenueIdRouteRoute,
   } as any)
 const AppGrupoGroupIdCaixaIndexRoute =
   AppGrupoGroupIdCaixaIndexRouteImport.update({
@@ -390,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
+  '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
   '/app/descobrir/': typeof AppDescobrirIndexRoute
@@ -406,6 +448,7 @@ export interface FileRoutesByFullPath {
   '/app/jogador/$playerId/': typeof AppJogadorPlayerIdIndexRoute
   '/app/ligas/$seriesId/': typeof AppLigasSeriesIdIndexRoute
   '/app/pelada/$sessionId/': typeof AppPeladaSessionIdIndexRoute
+  '/app/voce/estatisticas/': typeof AppVoceEstatisticasIndexRoute
   '/app/campeonatos/$competitionId/agenda/': typeof AppCampeonatosCompetitionIdAgendaIndexRoute
   '/app/campeonatos/$competitionId/artilharia/': typeof AppCampeonatosCompetitionIdArtilhariaIndexRoute
   '/app/campeonatos/$competitionId/caixa/': typeof AppCampeonatosCompetitionIdCaixaIndexRoute
@@ -419,6 +462,10 @@ export interface FileRoutesByFullPath {
   '/app/campeonatos/$competitionId/regras/': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   '/app/campeonatos/$competitionId/tabela/': typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   '/app/campeonatos/$competitionId/times/': typeof AppCampeonatosCompetitionIdTimesIndexRoute
+  '/app/campo/$venueId/agenda/': typeof AppCampoVenueIdAgendaIndexRoute
+  '/app/campo/$venueId/campos/': typeof AppCampoVenueIdCamposIndexRoute
+  '/app/campo/$venueId/equipe/': typeof AppCampoVenueIdEquipeIndexRoute
+  '/app/campo/$venueId/midia/': typeof AppCampoVenueIdMidiaIndexRoute
   '/app/grupo/$groupId/caixa/': typeof AppGrupoGroupIdCaixaIndexRoute
   '/app/grupo/$groupId/campeonatos/': typeof AppGrupoGroupIdCampeonatosIndexRoute
   '/app/grupo/$groupId/comparar/': typeof AppGrupoGroupIdCompararIndexRoute
@@ -460,6 +507,7 @@ export interface FileRoutesByTo {
   '/app/jogador/$playerId': typeof AppJogadorPlayerIdIndexRoute
   '/app/ligas/$seriesId': typeof AppLigasSeriesIdIndexRoute
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdIndexRoute
+  '/app/voce/estatisticas': typeof AppVoceEstatisticasIndexRoute
   '/app/campeonatos/$competitionId/agenda': typeof AppCampeonatosCompetitionIdAgendaIndexRoute
   '/app/campeonatos/$competitionId/artilharia': typeof AppCampeonatosCompetitionIdArtilhariaIndexRoute
   '/app/campeonatos/$competitionId/caixa': typeof AppCampeonatosCompetitionIdCaixaIndexRoute
@@ -473,6 +521,10 @@ export interface FileRoutesByTo {
   '/app/campeonatos/$competitionId/regras': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   '/app/campeonatos/$competitionId/tabela': typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   '/app/campeonatos/$competitionId/times': typeof AppCampeonatosCompetitionIdTimesIndexRoute
+  '/app/campo/$venueId/agenda': typeof AppCampoVenueIdAgendaIndexRoute
+  '/app/campo/$venueId/campos': typeof AppCampoVenueIdCamposIndexRoute
+  '/app/campo/$venueId/equipe': typeof AppCampoVenueIdEquipeIndexRoute
+  '/app/campo/$venueId/midia': typeof AppCampoVenueIdMidiaIndexRoute
   '/app/grupo/$groupId/caixa': typeof AppGrupoGroupIdCaixaIndexRoute
   '/app/grupo/$groupId/campeonatos': typeof AppGrupoGroupIdCampeonatosIndexRoute
   '/app/grupo/$groupId/comparar': typeof AppGrupoGroupIdCompararIndexRoute
@@ -503,6 +555,7 @@ export interface FileRoutesById {
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
+  '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
   '/app/descobrir/': typeof AppDescobrirIndexRoute
@@ -519,6 +572,7 @@ export interface FileRoutesById {
   '/app/jogador/$playerId/': typeof AppJogadorPlayerIdIndexRoute
   '/app/ligas/$seriesId/': typeof AppLigasSeriesIdIndexRoute
   '/app/pelada/$sessionId/': typeof AppPeladaSessionIdIndexRoute
+  '/app/voce/estatisticas/': typeof AppVoceEstatisticasIndexRoute
   '/app/campeonatos/$competitionId/agenda/': typeof AppCampeonatosCompetitionIdAgendaIndexRoute
   '/app/campeonatos/$competitionId/artilharia/': typeof AppCampeonatosCompetitionIdArtilhariaIndexRoute
   '/app/campeonatos/$competitionId/caixa/': typeof AppCampeonatosCompetitionIdCaixaIndexRoute
@@ -532,6 +586,10 @@ export interface FileRoutesById {
   '/app/campeonatos/$competitionId/regras/': typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   '/app/campeonatos/$competitionId/tabela/': typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   '/app/campeonatos/$competitionId/times/': typeof AppCampeonatosCompetitionIdTimesIndexRoute
+  '/app/campo/$venueId/agenda/': typeof AppCampoVenueIdAgendaIndexRoute
+  '/app/campo/$venueId/campos/': typeof AppCampoVenueIdCamposIndexRoute
+  '/app/campo/$venueId/equipe/': typeof AppCampoVenueIdEquipeIndexRoute
+  '/app/campo/$venueId/midia/': typeof AppCampoVenueIdMidiaIndexRoute
   '/app/grupo/$groupId/caixa/': typeof AppGrupoGroupIdCaixaIndexRoute
   '/app/grupo/$groupId/campeonatos/': typeof AppGrupoGroupIdCampeonatosIndexRoute
   '/app/grupo/$groupId/comparar/': typeof AppGrupoGroupIdCompararIndexRoute
@@ -563,6 +621,7 @@ export interface FileRouteTypes {
     | '/catalog/'
     | '/dev/'
     | '/app/campeonatos/$competitionId'
+    | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
     | '/app/descobrir/'
@@ -579,6 +638,7 @@ export interface FileRouteTypes {
     | '/app/jogador/$playerId/'
     | '/app/ligas/$seriesId/'
     | '/app/pelada/$sessionId/'
+    | '/app/voce/estatisticas/'
     | '/app/campeonatos/$competitionId/agenda/'
     | '/app/campeonatos/$competitionId/artilharia/'
     | '/app/campeonatos/$competitionId/caixa/'
@@ -592,6 +652,10 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/regras/'
     | '/app/campeonatos/$competitionId/tabela/'
     | '/app/campeonatos/$competitionId/times/'
+    | '/app/campo/$venueId/agenda/'
+    | '/app/campo/$venueId/campos/'
+    | '/app/campo/$venueId/equipe/'
+    | '/app/campo/$venueId/midia/'
     | '/app/grupo/$groupId/caixa/'
     | '/app/grupo/$groupId/campeonatos/'
     | '/app/grupo/$groupId/comparar/'
@@ -633,6 +697,7 @@ export interface FileRouteTypes {
     | '/app/jogador/$playerId'
     | '/app/ligas/$seriesId'
     | '/app/pelada/$sessionId'
+    | '/app/voce/estatisticas'
     | '/app/campeonatos/$competitionId/agenda'
     | '/app/campeonatos/$competitionId/artilharia'
     | '/app/campeonatos/$competitionId/caixa'
@@ -646,6 +711,10 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/regras'
     | '/app/campeonatos/$competitionId/tabela'
     | '/app/campeonatos/$competitionId/times'
+    | '/app/campo/$venueId/agenda'
+    | '/app/campo/$venueId/campos'
+    | '/app/campo/$venueId/equipe'
+    | '/app/campo/$venueId/midia'
     | '/app/grupo/$groupId/caixa'
     | '/app/grupo/$groupId/campeonatos'
     | '/app/grupo/$groupId/comparar'
@@ -675,6 +744,7 @@ export interface FileRouteTypes {
     | '/catalog/'
     | '/dev/'
     | '/app/campeonatos/$competitionId'
+    | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
     | '/app/descobrir/'
@@ -691,6 +761,7 @@ export interface FileRouteTypes {
     | '/app/jogador/$playerId/'
     | '/app/ligas/$seriesId/'
     | '/app/pelada/$sessionId/'
+    | '/app/voce/estatisticas/'
     | '/app/campeonatos/$competitionId/agenda/'
     | '/app/campeonatos/$competitionId/artilharia/'
     | '/app/campeonatos/$competitionId/caixa/'
@@ -704,6 +775,10 @@ export interface FileRouteTypes {
     | '/app/campeonatos/$competitionId/regras/'
     | '/app/campeonatos/$competitionId/tabela/'
     | '/app/campeonatos/$competitionId/times/'
+    | '/app/campo/$venueId/agenda/'
+    | '/app/campo/$venueId/campos/'
+    | '/app/campo/$venueId/equipe/'
+    | '/app/campo/$venueId/midia/'
     | '/app/grupo/$groupId/caixa/'
     | '/app/grupo/$groupId/campeonatos/'
     | '/app/grupo/$groupId/comparar/'
@@ -787,6 +862,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCampeonatosCompetitionIdRouteRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/app/campo/$venueId': {
+      id: '/app/campo/$venueId'
+      path: '/campo/$venueId'
+      fullPath: '/app/campo/$venueId'
+      preLoaderRoute: typeof AppCampoVenueIdRouteRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/app/descobrir/': {
       id: '/app/descobrir/'
       path: '/descobrir'
@@ -859,10 +941,10 @@ declare module '@tanstack/react-router' {
     }
     '/app/campo/$venueId/': {
       id: '/app/campo/$venueId/'
-      path: '/campo/$venueId'
+      path: '/'
       fullPath: '/app/campo/$venueId/'
       preLoaderRoute: typeof AppCampoVenueIdIndexRouteImport
-      parentRoute: typeof AppRouteRoute
+      parentRoute: typeof AppCampoVenueIdRouteRoute
     }
     '/app/grupo/$groupId/': {
       id: '/app/grupo/$groupId/'
@@ -898,6 +980,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/pelada/$sessionId/'
       preLoaderRoute: typeof AppPeladaSessionIdIndexRouteImport
       parentRoute: typeof AppPeladaSessionIdRouteRoute
+    }
+    '/app/voce/estatisticas/': {
+      id: '/app/voce/estatisticas/'
+      path: '/voce/estatisticas'
+      fullPath: '/app/voce/estatisticas/'
+      preLoaderRoute: typeof AppVoceEstatisticasIndexRouteImport
+      parentRoute: typeof AppRouteRoute
     }
     '/app/campeonatos/$competitionId/agenda/': {
       id: '/app/campeonatos/$competitionId/agenda/'
@@ -989,6 +1078,34 @@ declare module '@tanstack/react-router' {
       fullPath: '/app/campeonatos/$competitionId/times/'
       preLoaderRoute: typeof AppCampeonatosCompetitionIdTimesIndexRouteImport
       parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
+    }
+    '/app/campo/$venueId/agenda/': {
+      id: '/app/campo/$venueId/agenda/'
+      path: '/agenda'
+      fullPath: '/app/campo/$venueId/agenda/'
+      preLoaderRoute: typeof AppCampoVenueIdAgendaIndexRouteImport
+      parentRoute: typeof AppCampoVenueIdRouteRoute
+    }
+    '/app/campo/$venueId/campos/': {
+      id: '/app/campo/$venueId/campos/'
+      path: '/campos'
+      fullPath: '/app/campo/$venueId/campos/'
+      preLoaderRoute: typeof AppCampoVenueIdCamposIndexRouteImport
+      parentRoute: typeof AppCampoVenueIdRouteRoute
+    }
+    '/app/campo/$venueId/equipe/': {
+      id: '/app/campo/$venueId/equipe/'
+      path: '/equipe'
+      fullPath: '/app/campo/$venueId/equipe/'
+      preLoaderRoute: typeof AppCampoVenueIdEquipeIndexRouteImport
+      parentRoute: typeof AppCampoVenueIdRouteRoute
+    }
+    '/app/campo/$venueId/midia/': {
+      id: '/app/campo/$venueId/midia/'
+      path: '/midia'
+      fullPath: '/app/campo/$venueId/midia/'
+      preLoaderRoute: typeof AppCampoVenueIdMidiaIndexRouteImport
+      parentRoute: typeof AppCampoVenueIdRouteRoute
     }
     '/app/grupo/$groupId/caixa/': {
       id: '/app/grupo/$groupId/caixa/'
@@ -1187,6 +1304,25 @@ const AppCampeonatosCompetitionIdRouteRouteWithChildren =
     AppCampeonatosCompetitionIdRouteRouteChildren,
   )
 
+interface AppCampoVenueIdRouteRouteChildren {
+  AppCampoVenueIdIndexRoute: typeof AppCampoVenueIdIndexRoute
+  AppCampoVenueIdAgendaIndexRoute: typeof AppCampoVenueIdAgendaIndexRoute
+  AppCampoVenueIdCamposIndexRoute: typeof AppCampoVenueIdCamposIndexRoute
+  AppCampoVenueIdEquipeIndexRoute: typeof AppCampoVenueIdEquipeIndexRoute
+  AppCampoVenueIdMidiaIndexRoute: typeof AppCampoVenueIdMidiaIndexRoute
+}
+
+const AppCampoVenueIdRouteRouteChildren: AppCampoVenueIdRouteRouteChildren = {
+  AppCampoVenueIdIndexRoute: AppCampoVenueIdIndexRoute,
+  AppCampoVenueIdAgendaIndexRoute: AppCampoVenueIdAgendaIndexRoute,
+  AppCampoVenueIdCamposIndexRoute: AppCampoVenueIdCamposIndexRoute,
+  AppCampoVenueIdEquipeIndexRoute: AppCampoVenueIdEquipeIndexRoute,
+  AppCampoVenueIdMidiaIndexRoute: AppCampoVenueIdMidiaIndexRoute,
+}
+
+const AppCampoVenueIdRouteRouteWithChildren =
+  AppCampoVenueIdRouteRoute._addFileChildren(AppCampoVenueIdRouteRouteChildren)
+
 interface AppGrupoGroupIdRouteRouteChildren {
   AppGrupoGroupIdIndexRoute: typeof AppGrupoGroupIdIndexRoute
   AppGrupoGroupIdCaixaIndexRoute: typeof AppGrupoGroupIdCaixaIndexRoute
@@ -1259,6 +1395,7 @@ const AppPeladaSessionIdRouteRouteWithChildren =
 interface AppRouteRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppCampeonatosCompetitionIdRouteRoute: typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
+  AppCampoVenueIdRouteRoute: typeof AppCampoVenueIdRouteRouteWithChildren
   AppGrupoGroupIdRouteRoute: typeof AppGrupoGroupIdRouteRouteWithChildren
   AppPeladaSessionIdRouteRoute: typeof AppPeladaSessionIdRouteRouteWithChildren
   AppDescobrirIndexRoute: typeof AppDescobrirIndexRoute
@@ -1266,16 +1403,17 @@ interface AppRouteRouteChildren {
   AppPerfilIndexRoute: typeof AppPerfilIndexRoute
   AppVoceIndexRoute: typeof AppVoceIndexRoute
   AppCampeonatosNovoIndexRoute: typeof AppCampeonatosNovoIndexRoute
-  AppCampoVenueIdIndexRoute: typeof AppCampoVenueIdIndexRoute
   AppGrupoNovoIndexRoute: typeof AppGrupoNovoIndexRoute
   AppJogadorPlayerIdIndexRoute: typeof AppJogadorPlayerIdIndexRoute
   AppLigasSeriesIdIndexRoute: typeof AppLigasSeriesIdIndexRoute
+  AppVoceEstatisticasIndexRoute: typeof AppVoceEstatisticasIndexRoute
 }
 
 const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppCampeonatosCompetitionIdRouteRoute:
     AppCampeonatosCompetitionIdRouteRouteWithChildren,
+  AppCampoVenueIdRouteRoute: AppCampoVenueIdRouteRouteWithChildren,
   AppGrupoGroupIdRouteRoute: AppGrupoGroupIdRouteRouteWithChildren,
   AppPeladaSessionIdRouteRoute: AppPeladaSessionIdRouteRouteWithChildren,
   AppDescobrirIndexRoute: AppDescobrirIndexRoute,
@@ -1283,10 +1421,10 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppPerfilIndexRoute: AppPerfilIndexRoute,
   AppVoceIndexRoute: AppVoceIndexRoute,
   AppCampeonatosNovoIndexRoute: AppCampeonatosNovoIndexRoute,
-  AppCampoVenueIdIndexRoute: AppCampoVenueIdIndexRoute,
   AppGrupoNovoIndexRoute: AppGrupoNovoIndexRoute,
   AppJogadorPlayerIdIndexRoute: AppJogadorPlayerIdIndexRoute,
   AppLigasSeriesIdIndexRoute: AppLigasSeriesIdIndexRoute,
+  AppVoceEstatisticasIndexRoute: AppVoceEstatisticasIndexRoute,
 }
 
 const AppRouteRouteWithChildren = AppRouteRoute._addFileChildren(

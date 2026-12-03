@@ -9,7 +9,7 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { type GroupInsights } from '@/lib/data'
@@ -27,7 +27,6 @@ import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
 import { moved, reshaped, type Edit } from '../team-board/team-actions'
-import { TeamWarnings } from '../team-board/team-warnings'
 import { type Squad } from '../use-squad'
 import { PitchHeading } from './pitch-heading'
 import { TeamShape } from './team-shape'
@@ -81,6 +80,9 @@ export function LineupEditor<Team extends TeamSheet>({
   shapes = false,
   lens: shownLens,
   onEdit,
+  matches,
+  hiddenTeams,
+  teamMenu,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -95,6 +97,12 @@ export function LineupEditor<Team extends TeamSheet>({
   lens?: Lens
   /** Absent for who may only look. */
   onEdit: ((edit: Edit<Team>) => void) | undefined
+  /** Who stands out, from the board's filter: the others fade, as places cannot hide. */
+  matches?: ((playerId: PlayerId) => boolean) | undefined
+  /** Teams out of sight, from the board's filter. */
+  hiddenTeams?: ReadonlySet<TeamId> | undefined
+  /** What a team can do, in the bar over its pitch. */
+  teamMenu?: ((team: Team) => ReactNode) | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -104,7 +112,9 @@ export function LineupEditor<Team extends TeamSheet>({
   const read = useLens(lens, squad, insights)
   const editable = onEdit !== undefined
   const focused = focusId !== undefined
-  const shown = focused ? teams.filter((team) => team.id === focusId) : teams
+  const shown = focused
+    ? teams.filter((team) => team.id === focusId)
+    : teams.filter((team) => hiddenTeams?.has(team.id) !== true)
 
   const waiting = useMemo(() => waitingOf(teams, squad.poolIds), [teams, squad.poolIds])
   const targets = useMemo(() => targetsOf(teams, waiting), [teams, waiting])
@@ -150,6 +160,7 @@ export function LineupEditor<Team extends TeamSheet>({
     const person = squad.byId.get(pick.playerId)
     if (!person) return null
     const key = keyOf.player(pick)
+    const faded = matches !== undefined && !matches(person.id)
     const body = (
       <PlayerMarker
         person={person}
@@ -165,7 +176,10 @@ export function LineupEditor<Team extends TeamSheet>({
       return (
         <PlayerLink
           playerId={person.id}
-          className="flex w-full justify-center rounded-lg py-1.5 focus-visible:outline-2 focus-visible:outline-action"
+          className={cn(
+            'flex w-full justify-center rounded-lg py-1.5 focus-visible:outline-2 focus-visible:outline-action',
+            faded && 'opacity-30',
+          )}
         >
           {body}
         </PlayerLink>
@@ -189,7 +203,7 @@ export function LineupEditor<Team extends TeamSheet>({
           'drag-source flex w-full max-w-24 min-w-0 cursor-grab justify-center rounded-xl border-2 py-1.5',
           selected ? 'border-current' : 'border-transparent',
           over === key && !lifted && 'border-dashed border-current',
-          lifted && 'opacity-40',
+          (lifted || faded) && 'opacity-30',
         )}
       >
         {body}
@@ -358,7 +372,7 @@ export function LineupEditor<Team extends TeamSheet>({
               className={cn('min-w-0', focused && 'lg:col-span-3')}
             >
               <div className="overflow-hidden rounded-2xl">
-                <PitchHeading team={team}>
+                <PitchHeading team={team} menu={teamMenu?.(team)}>
                   {average === null ? null : (
                     <span className="font-display text-xl leading-none">
                       <span className="sr-only">
@@ -389,12 +403,6 @@ export function LineupEditor<Team extends TeamSheet>({
                     <FormattedMessage id="board.move.team" values={{ team: team.name }} />
                   </button>
                 ) : null}
-                <TeamWarnings
-                  lineup={team.lineup}
-                  squad={squad}
-                  bonds={bonds}
-                  editable={editable}
-                />
                 {shapes && onEdit ? (
                   <div data-testid={`shape-${team.kit}`}>
                     <TeamShape

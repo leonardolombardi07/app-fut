@@ -17,13 +17,23 @@ import { Card, StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue } from '@/lib/punctuation'
-import { HighlightCard, type CardFact, type CardOrigin } from './highlight-card'
+import { PlayerAvatar } from '../player-avatar'
+import { countsOf, ResultRecord, type ResultCounts } from '../result-disc'
+import {
+  HighlightCard,
+  playerSubject,
+  subjectName,
+  textSubject,
+  type CardFact,
+  type CardOrigin,
+  type CardSubject,
+} from './highlight-card'
 import { useMetricFormat } from './metric-format'
 import { metrics, qualifies, rank, type MetricId } from './metrics'
 import { startOf } from './occasion'
 import { type DayRange } from './overview'
 import { PlayerDays } from './player-days'
-import { PosterShare } from './poster-share'
+import { PosterShare, posterFace } from './poster-share'
 import { type Board } from './use-boards'
 
 /*
@@ -32,7 +42,8 @@ import { type Board } from './use-boards'
  * rankings name the winners; this is the tab everybody else has something in.
  */
 
-type Tile = { id: string; label: string; value: string; note: string }
+/** `note` is the text a poster prints; on screen a record shows as discs instead. */
+type Tile = { id: string; label: string; value: string; note: string; record?: ResultCounts }
 
 /** Equal partners or rivals named on one card before the rest are counted. */
 const named = 3
@@ -108,6 +119,7 @@ export function Personal({
               { id: 'stats.highlight.record' },
               { won: row.won, drawn: row.drawn, lost: row.lost },
             ),
+      ...(row.games === 0 ? {} : { record: countsOf(row) }),
     },
     {
       id: 'pointsRate',
@@ -161,23 +173,28 @@ export function Personal({
     id: string,
     title: MessageKey,
     shareTitle: MessageKey,
-    names: readonly string[],
+    subjects: readonly CardSubject[],
     value: string,
     detail: string,
     total: number,
+    record?: ResultCounts,
   ): void {
     facts.push({
       id: `me-${id}`,
       title: intl.formatMessage({ id: title }),
       shareTitle: intl.formatMessage({ id: shareTitle }, { name }),
-      names,
+      subjects,
       value,
       detail,
-      tied: total - names.length,
+      ...(record === undefined ? {} : { record }),
+      tied: total - subjects.length,
     })
   }
-  function people(rows: readonly StoryRecord[]): string[] {
-    return rows.slice(0, named).map((other) => nameOf(other.playerId))
+  function person(id: PlayerId): CardSubject {
+    return playerSubject(players, id, nameOf(id))
+  }
+  function people(rows: readonly StoryRecord[]): CardSubject[] {
+    return rows.slice(0, named).map((other) => person(other.playerId))
   }
   const [partner] = story.bestPartners
   if (partner) {
@@ -192,8 +209,9 @@ export function Personal({
           points: partner.won * resultPoints.won + partner.drawn,
         }),
       ),
-      `${intl.formatMessage({ id: 'stats.highlight.together' }, { count: partner.games })}${dot}${intl.formatMessage({ id: 'stats.highlight.record' }, partner)}`,
+      intl.formatMessage({ id: 'stats.highlight.together' }, { count: partner.games }),
       story.bestPartners.length,
+      countsOf(partner),
     )
   }
   const [closest] = story.closestPartners
@@ -204,10 +222,9 @@ export function Personal({
       'stats.me.closest.of',
       people(story.closestPartners),
       intl.formatMessage({ id: 'stats.highlight.gamesShort' }, { count: closest.games }),
-      story.closestPartners.length === 1
-        ? intl.formatMessage({ id: 'stats.highlight.record' }, closest)
-        : '',
+      '',
       story.closestPartners.length,
+      story.closestPartners.length === 1 ? countsOf(closest) : undefined,
     )
   }
   const [nemesis] = story.nemeses
@@ -246,7 +263,7 @@ export function Personal({
       'feeder',
       'stats.me.feeder',
       'stats.me.feeder.of',
-      story.feeders.slice(0, named).map((link) => nameOf(link.assistId)),
+      story.feeders.slice(0, named).map((link) => person(link.assistId)),
       intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: feeder.goals }),
       intl.formatMessage({ id: 'stats.me.feeder.detail' }),
       story.feeders.length,
@@ -258,7 +275,7 @@ export function Personal({
       'target',
       'stats.me.target',
       'stats.me.target.of',
-      story.targets.slice(0, named).map((link) => nameOf(link.scorerId)),
+      story.targets.slice(0, named).map((link) => person(link.scorerId)),
       intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: target.goals }),
       intl.formatMessage({ id: 'stats.me.target.detail' }),
       story.targets.length,
@@ -271,7 +288,7 @@ export function Personal({
       'bestDay',
       'stats.me.bestDay',
       'stats.me.bestDay.of',
-      [format.date(bestDayAt)],
+      [textSubject(format.date(bestDayAt))],
       intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: bestDay.goals }),
       intl.formatMessage({ id: 'stats.me.bestDay.detail' }),
       1,
@@ -286,7 +303,7 @@ export function Personal({
       'charm',
       'stats.me.charm',
       'stats.me.charm.of',
-      [intl.formatMessage({ id: 'stats.me.place' }, { place: charm.place })],
+      [textSubject(intl.formatMessage({ id: 'stats.me.place' }, { place: charm.place }))],
       charm.value,
       charm.detail,
       1,
@@ -305,7 +322,18 @@ export function Personal({
         <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
           {origin.periodLabel}
         </p>
-        <h3 className="font-stencil text-5xl leading-none break-words uppercase">{name}</h3>
+        <div className="flex min-w-0 items-center gap-4">
+          {player === undefined ? null : (
+            <PlayerAvatar
+              player={player}
+              size="lg"
+              className="border-stage-line @xl:size-20 @xl:text-2xl"
+            />
+          )}
+          <h3 className="min-w-0 font-stencil text-5xl leading-none break-words uppercase">
+            {name}
+          </h3>
+        </div>
         <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-6">
           {tiles.map((tile) => (
             <div
@@ -320,7 +348,11 @@ export function Personal({
                 <span className="font-stencil text-4xl leading-none text-volt tabular-nums">
                   {tile.value}
                 </span>
-                <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
+                {tile.record === undefined ? (
+                  <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
+                ) : (
+                  <ResultRecord record={tile.record} className="self-start" />
+                )}
               </dd>
             </div>
           ))}
@@ -336,6 +368,7 @@ export function Personal({
             url={origin.url}
             poster={() => ({
               kind: 'summary',
+              ...(player === undefined ? {} : { face: posterFace(player) }),
               group: origin.groupName,
               period: origin.periodLabel,
               app: intl.formatMessage({ id: 'app.name' }),
@@ -344,7 +377,7 @@ export function Personal({
               tiles,
               facts: facts.map((fact) => ({
                 label: fact.shareTitle ?? fact.title,
-                value: `${intl.formatList(fact.names, { type: 'conjunction' })}${dot}${fact.value}`,
+                value: `${intl.formatList(fact.subjects.map(subjectName), { type: 'conjunction' })}${dot}${fact.value}`,
               })),
             })}
           />

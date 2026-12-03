@@ -154,6 +154,9 @@ const changeLabel: Record<VenueChangeKind, MessageKey> = {
   contact: 'venue.changes.contact',
   court: 'venue.changes.court',
   courtRemoved: 'venue.changes.courtRemoved',
+  location: 'venue.changes.location',
+  staff: 'venue.changes.staff',
+  pricing: 'venue.changes.pricing',
 }
 
 /** Who changed this shared page and when: the accountability for letting groups edit it. */

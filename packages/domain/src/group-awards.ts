@@ -8,8 +8,8 @@ import {
 } from './group-stats'
 import { regular } from './games-range'
 import { type PlayerId } from './ids'
-import { defaultFormation, type Lineup, type TeamSize } from './lineup'
-import { Position } from './player'
+import { outfieldCount, rolesOf, type Formation, type Lineup, type SlotRole } from './lineup'
+import { Position, lineOf, type Line } from './player'
 
 /*
  * What the statistics say beyond the tables: who lifts a team, the best team
@@ -78,7 +78,10 @@ export function teamScore(
 }
 
 export type BestTeam = {
-  /** No bench; a goal nobody qualifies for is an empty place. */
+  /**
+   * No bench. A place nobody qualifies for is empty (`null`): in goal, or
+   * outfield when too few people have the minimum.
+   */
   lineup: Lineup
   /** The outfield's `teamScore`. */
   scores: ReadonlyMap<PlayerId, number>
@@ -86,20 +89,42 @@ export type BestTeam = {
   keeperConceded: number | null
 }
 
+/** The line each place of a formation is for. */
+const roleLines: Record<SlotRole, Line> = {
+  GK: 'goalkeeper',
+  LB: 'defender',
+  CB: 'defender',
+  RB: 'defender',
+  DM: 'midfielder',
+  LM: 'midfielder',
+  CM: 'midfielder',
+  RM: 'midfielder',
+  AM: 'midfielder',
+  LW: 'forward',
+  ST: 'forward',
+  RW: 'forward',
+}
+
+const lineDepth: Record<Line, number> = { goalkeeper: 0, defender: 1, midfielder: 2, forward: 3 }
+
 /**
- * The period's best team, in the group's usual formation. In goal, whoever let
+ * The period's best team, in the formation asked for. In goal, whoever let
  * in the fewest per game there; outfield, the best `teamScore` among those who
  * do not keep goal. Equal scores go to more games, then more goals, then the id,
- * so the same data always picks the same team. `undefined` when too few people
- * have the minimum of peladas to fill the outfield. A keeper needs as many
- * matches in goal: one pelada between the posts says little.
+ * so the same data always picks the same team. A keeper needs as many matches
+ * in goal as the minimum of peladas: one pelada between the posts says little.
+ *
+ * Who is picked does not depend on the formation; where they stand does. Each
+ * takes a place in their own line, best first, and whoever finds their line
+ * full takes the nearest free one. With too few qualified, the places left
+ * empty are those of the lines nobody plays in.
  */
 export function bestTeam(
   stats: GroupStats,
   positions: ReadonlyMap<PlayerId, Position>,
-  size: TeamSize,
+  formation: Formation,
   minDays: number,
-): BestTeam | undefined {
+): BestTeam {
   const rows = [...stats.players.values()]
   const keeper = rows
     .filter((row) => regular(row, minDays) && row.keeperGames >= minDays)
@@ -109,8 +134,6 @@ export function bestTeam(
         b.keeperGames - a.keeperGames ||
         a.playerId.localeCompare(b.playerId),
     )[0]
-  const formation = defaultFormation(size)
-  const places = size - 1
   const outfield = rows
     .flatMap((row) => {
       const score = teamScore(row)
@@ -126,22 +149,52 @@ export function bestTeam(
         b.row.goals - a.row.goals ||
         a.row.playerId.localeCompare(b.row.playerId),
     )
-    .slice(0, places)
-  if (outfield.length < places) return undefined
-  /* From the back: by where each one usually plays. */
+    .slice(0, outfieldCount(formation))
+  const slots: (PlayerId | null)[] = rolesOf(formation).map(() => null)
+  slots[0] = keeper?.playerId ?? null
+  const slotDepths = rolesOf(formation).map((role) => lineDepth[roleLines[role]])
+  /* Within a line, by the finer position: left back before right back, and so on. */
   const order = new Map(Position.options.map((position, index) => [position, index]))
-  function depth(playerId: PlayerId): number {
-    return order.get(positions.get(playerId) ?? 'centralMidfielder') ?? 0
+  function positionOf(playerId: PlayerId): Position {
+    return positions.get(playerId) ?? 'centralMidfielder'
   }
-  const placed = [...outfield].sort(
-    (a, b) => depth(a.row.playerId) - depth(b.row.playerId) || b.score - a.score,
-  )
+  const placing = outfield.map((pick) => ({
+    playerId: pick.row.playerId,
+    depth: lineDepth[lineOf(positionOf(pick.row.playerId))],
+  }))
+  /* Best first into their own line; the rest to the nearest free place, the back first on a tie. */
+  const waiting: typeof placing = []
+  for (const pick of placing) {
+    const free = slotDepths.findIndex(
+      (depth, index) => index > 0 && slots[index] === null && depth === pick.depth,
+    )
+    if (free === -1) waiting.push(pick)
+    else slots[free] = pick.playerId
+  }
+  for (const pick of waiting) {
+    let best = -1
+    for (let index = 1; index < slots.length; index++) {
+      if (slots[index] !== null) continue
+      const distance = Math.abs((slotDepths[index] ?? 0) - pick.depth)
+      const bestDistance = best === -1 ? Infinity : Math.abs((slotDepths[best] ?? 0) - pick.depth)
+      if (distance < bestDistance) best = index
+    }
+    if (best !== -1) slots[best] = pick.playerId
+  }
+  /* Each line in the order of the finer positions; its empty places last. */
+  let from = 1
+  for (const count of formation) {
+    const line = slots.slice(from, from + count)
+    line.sort((a, b) =>
+      a === null || b === null
+        ? Number(a === null) - Number(b === null)
+        : (order.get(positionOf(a)) ?? 0) - (order.get(positionOf(b)) ?? 0),
+    )
+    slots.splice(from, count, ...line)
+    from += count
+  }
   return {
-    lineup: {
-      formation,
-      slots: [keeper?.playerId ?? null, ...placed.map((pick) => pick.row.playerId)],
-      bench: [],
-    },
+    lineup: { formation: [...formation], slots, bench: [] },
     scores: new Map(outfield.map((pick) => [pick.row.playerId, pick.score])),
     keeperConceded: keeper ? keeper.conceded / keeper.keeperGames : null,
   }

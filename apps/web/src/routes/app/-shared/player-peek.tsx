@@ -10,7 +10,7 @@ import {
 } from 'react'
 import { useGroupInsights } from '@/lib/data'
 import { PlayerPanel, opened, type OpenPlayer } from './player-panel'
-import { type ProfileTab } from './player-view/player-view'
+import { type ProfileTab } from './player-view/profile-tab'
 
 /*
  * A player is looked at beside the screen, not on a page of their own: the
@@ -79,6 +79,7 @@ export function PlayerLink({
   children,
   testId,
   label,
+  redundant = false,
 }: {
   playerId: PlayerId
   tab?: ProfileTab
@@ -87,10 +88,18 @@ export function PlayerLink({
   testId?: string
   /** Only when the content has no text of its own to name the link. */
   label?: string
+  /**
+   * A second way to the same player beside a link with their name, such as
+   * their photo: a pointer target only, so keyboards and screen readers meet
+   * the player once.
+   */
+  redundant?: boolean
 }) {
   const peek = usePeek()
   return (
     <Link
+      tabIndex={redundant ? -1 : undefined}
+      aria-hidden={redundant ? true : undefined}
       to="/app/jogador/$playerId"
       params={{ playerId }}
       search={tab === undefined ? {} : { aba: tab }}

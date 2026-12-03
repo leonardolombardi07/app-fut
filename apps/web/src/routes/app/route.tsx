@@ -13,6 +13,16 @@ import { pageHead } from '@/lib/head'
 export const Route = createFileRoute('/app')({
   head: () => pageHead({ hidden: true }),
   ssr: false,
+  /*
+   * Not awaited, and imported on demand: the data starts loading beside the
+   * screen's code instead of after it has rendered, and the data layer stays
+   * out of the first script, which every public page loads too.
+   */
+  loader: () => {
+    void import('@/lib/data/warm').then((module) => {
+      module.warm()
+    })
+  },
   component: AppLayout,
 })
 

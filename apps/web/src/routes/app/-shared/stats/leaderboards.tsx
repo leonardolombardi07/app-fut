@@ -18,6 +18,7 @@ import { type OpenRanking } from './ranking-panel'
 import { useMetricFormat } from './metric-format'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
+import { ResultRecord } from '../result-disc'
 
 /** The boards, in the order they are shown: the headline numbers first. */
 const boards: readonly MetricId[] = [
@@ -263,11 +264,9 @@ function PairsBoard({
                     values={{ a: displayName(a), b: displayName(b) }}
                   />
                 </span>
-                <span className="block text-xs text-text-muted">
-                  <FormattedMessage
-                    id="stats.board.pair.record"
-                    values={{ games: pair.games, drawn: pair.drawn, lost: pair.lost }}
-                  />
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+                  <FormattedMessage id="stats.highlight.games" values={{ count: pair.games }} />
+                  <ResultRecord record={pair} />
                 </span>
               </span>
               <span className="font-display text-2xl leading-none tabular-nums">

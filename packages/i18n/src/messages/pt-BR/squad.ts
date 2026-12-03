@@ -98,8 +98,6 @@ export const squad = {
   'board.relation.apart': 'melhor separar',
   'board.relation.friend': 'amigo',
   'board.relation.known': 'se conhecem',
-  'board.warning.apart': '{a} e {b}: melhor separar',
-  'board.warning.alone': 'Sem conhecido no time: {names}',
   'board.selected': '{name} selecionado',
   'board.selected.hint': 'Toque em um lugar, em um time ou em alguém para trocar.',
   'board.selected.close': 'Tirar a seleção',
@@ -206,7 +204,6 @@ export const squad = {
   'profile.stats.untimed': 'Nenhum jogo cronometrado',
   'profile.stats.minutes.detail':
     '{value} por jogo, em {count, plural, one {# jogo cronometrado} other {# jogos cronometrados}}',
-  'profile.stats.results': '{won} V · {drawn} E · {lost} D',
   'profile.calendar.title': 'Jogou {played} de {total, plural, one {# pelada} other {# peladas}}',
   'profile.similar.hint':
     'Pelos atributos que o organizador deu aos dois. Só compara o que os dois têm.',

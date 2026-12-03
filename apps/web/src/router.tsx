@@ -6,6 +6,8 @@ export function getRouter() {
   return createRouter({
     routeTree,
     scrollRestoration: true,
+    /* A link about to be pressed (hovered, focused or touched) fetches its screen's code. */
+    defaultPreload: 'intent',
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: RouteNotFound,
   })

@@ -48,6 +48,12 @@ type ScreenProps = {
    * scroll on their own. Phones keep the one scrolling page.
    */
   columns?: boolean
+  /**
+   * Once the screen's own heading has scrolled away, what stands in the
+   * header's place instead, such as the tab being read and its filters. It
+   * covers the header rather than replacing it, so nothing below it moves.
+   */
+  condensed?: ReactNode
   className?: string
 }
 
@@ -67,46 +73,58 @@ export function Screen({
   children,
   width = 'wide',
   columns = false,
+  condensed,
   className,
 }: ScreenProps) {
   const above = kicker ?? group?.name
   return (
     <div className={cn(columns && 'lg:flex lg:h-dvh lg:flex-col')}>
-      <GroupPaint
-        colour={group?.colour}
-        className="sticky top-0 z-20 border-b border-border bg-surface"
-      >
-        <header
-          data-testid="screen-header"
-          /* Full width at every size: the title holds the left edge and the controls the right. */
-          className={cn(
-            'flex min-h-16 w-full items-center gap-2 px-4 md:px-8',
-            group && 'md:gap-3',
-          )}
-        >
-          {back === undefined ? null : (
-            <BackLink {...back} className={cn(backOnPhone && 'md:hidden')} />
-          )}
-          <div className="flex min-w-0 flex-1">
-            {/* Only as wide as what it shows: the switcher's target stops where the title does. */}
-            <div className={cn('relative flex min-w-0 items-center gap-2', group && 'md:gap-3')}>
-              {group ? <GroupMark group={group} onHeader /> : mark}
-              <div className="min-w-0 flex-1">
-                {above === undefined ? null : group?.id !== undefined && back === undefined ? (
-                  <Switch groupId={group.id} above={above} />
-                ) : (
-                  <p data-testid="screen-kicker" className={kickerClass}>
-                    {above}
-                  </p>
-                )}
-                <h1 className="truncate font-display text-2xl leading-tight uppercase">{title}</h1>
+      <div className="sticky top-0 z-20">
+        <GroupPaint colour={group?.colour} className="border-b border-border bg-surface">
+          <header
+            data-testid="screen-header"
+            /* Full width at every size: the title holds the left edge and the controls the right. */
+            className={cn(
+              'flex min-h-16 w-full items-center gap-2 px-4 md:px-8',
+              group && 'md:gap-3',
+              /* Kept for its height, out of sight and out of reach, while covered. */
+              condensed !== undefined && 'invisible',
+            )}
+          >
+            {back === undefined ? null : (
+              <BackLink {...back} className={cn(backOnPhone && 'md:hidden')} />
+            )}
+            <div className="flex min-w-0 flex-1">
+              {/* Only as wide as what it shows: the switcher's target stops where the title does. */}
+              <div className={cn('relative flex min-w-0 items-center gap-2', group && 'md:gap-3')}>
+                {group ? <GroupMark group={group} onHeader /> : mark}
+                <div className="min-w-0 flex-1">
+                  {above === undefined ? null : group?.id !== undefined && back === undefined ? (
+                    <Switch groupId={group.id} above={above} />
+                  ) : (
+                    <p data-testid="screen-kicker" className={kickerClass}>
+                      {above}
+                    </p>
+                  )}
+                  <h1 className="truncate font-display text-2xl leading-tight uppercase">
+                    {title}
+                  </h1>
+                </div>
               </div>
             </div>
+            <HistoryControls />
+            {actions}
+          </header>
+        </GroupPaint>
+        {condensed === undefined ? null : (
+          <div
+            data-testid="screen-condensed"
+            className="absolute inset-x-0 top-0 min-h-full border-b border-border bg-surface text-text shadow-sm"
+          >
+            {condensed}
           </div>
-          <HistoryControls />
-          {actions}
-        </header>
-      </GroupPaint>
+        )}
+      </div>
       <main
         className={cn(
           'pb-nav flex w-full flex-col gap-4 px-4 pt-4 md:gap-6 md:px-8 md:pt-6 md:pb-10',

@@ -118,7 +118,7 @@ export function Toolbar({
         <div
           role="group"
           aria-label={intl.formatMessage({ id: 'attribute.table.filters' })}
-          className="scroll-thin order-3 -mx-4 flex w-full min-w-0 gap-1 overflow-x-auto px-4 md:mx-0 md:px-0 @7xl:order-2 @7xl:w-auto @7xl:flex-1"
+          className="scroll-strip order-3 -mx-4 flex w-full min-w-0 gap-1 overflow-x-auto px-4 md:mx-0 md:px-0 @7xl:order-2 @7xl:w-auto @7xl:flex-1"
         >
           {standings.length > 1 ? (
             <>
@@ -162,7 +162,7 @@ export function Toolbar({
        * The count leads, so it holds the same place whatever is on; the filters
        * that are on follow in one line that scrolls sideways on a phone.
        */}
-      <div className="scroll-thin -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
+      <div className="scroll-strip -mx-4 flex min-w-0 items-center gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
         <p
           className="shrink-0 pr-1 text-xs text-text-muted"
           aria-live="polite"

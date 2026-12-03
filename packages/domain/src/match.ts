@@ -413,6 +413,13 @@ export function timelineOf(events: readonly MatchEvent[]): PlayEvent[] {
   })
 }
 
+/** Minutes between kick-off and the end, when the clock saw both. */
+export function timedMinutes(match: Pick<Match, 'startedAt' | 'endedAt'>): number | undefined {
+  if (match.startedAt === undefined || match.endedAt === undefined) return undefined
+  const minutes = Math.round((Date.parse(match.endedAt) - Date.parse(match.startedAt)) / 60_000)
+  return Number.isFinite(minutes) && minutes > 0 ? minutes : undefined
+}
+
 /** The minute a running match is in. */
 export function minuteAt(startedAt: Instant, at: Instant): MatchMinute {
   const elapsed = Math.floor((Date.parse(at) - Date.parse(startedAt)) / 60_000)

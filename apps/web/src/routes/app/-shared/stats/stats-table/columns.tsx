@@ -3,7 +3,6 @@ import {
   type Player,
   type PlayerId,
   type PlayerStats,
-  type PlayResult,
   type Position,
 } from '@repo/domain'
 import {
@@ -38,6 +37,7 @@ import { unknownValue } from '@/lib/punctuation'
 import { needlesOf } from '@/lib/search'
 import { metrics, type MetricId } from '../metrics'
 import { useMetricFormat } from '../metric-format'
+import { ResultDisc } from '../../result-disc'
 import { ColumnHeader } from './column-header'
 import { tableMetrics, type HideableColumnId, type Standing } from './filters'
 import { PlayerAvatar } from '../../player-avatar'
@@ -175,29 +175,14 @@ function ValueCell({ row, column }: CellContext<Features, TableRow, number | und
   )
 }
 
-const resultClass: Record<PlayResult, string> = {
-  won: 'bg-action text-on-action',
-  drawn: 'bg-surface-muted text-text',
-  lost: 'border border-border text-text-muted',
-}
-
-/** The last results as letters, so they never rely on colour alone. */
+/** The last results as lettered discs, so they never rely on colour alone. */
 function FormCell({ row }: CellContext<Features, TableRow>) {
-  const intl = useIntl()
   const { form } = row.original.stats
   if (form.length === 0) return unknownValue
   return (
     <span className="flex justify-center gap-0.5">
       {form.map((result, index) => (
-        <span
-          key={index}
-          className={cn(
-            'inline-flex size-5 items-center justify-center rounded-sm text-xs font-bold',
-            resultClass[result],
-          )}
-        >
-          {intl.formatMessage({ id: `stats.result.${result}` })}
-        </span>
+        <ResultDisc key={index} result={result} />
       ))}
     </span>
   )

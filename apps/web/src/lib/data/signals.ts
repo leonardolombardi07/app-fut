@@ -1,5 +1,4 @@
 import { resourceNames, type ResourceName } from '@repo/domain'
-import { useEffect } from 'react'
 import { z } from 'zod'
 import { refresh } from './collections'
 
@@ -47,24 +46,32 @@ function subscribe(onChange: (changed: readonly ResourceName[]) => void): () => 
 /** Signals this close together are one refresh. */
 const gatherFor = 60
 
-/** Keep this client up to date with everyone else's changes while mounted. */
-export function useRealtime(): void {
-  useEffect(() => {
-    const changed = new Set<ResourceName>()
-    let timer: number | undefined
-    const stop = subscribe((resources) => {
-      for (const resource of resources) changed.add(resource)
-      timer ??= window.setTimeout(() => {
-        timer = undefined
-        const names = [...changed]
-        changed.clear()
-        /* A failed read keeps what is shown; the next signal or command reads again. */
-        refresh(names).catch(() => undefined)
-      }, gatherFor)
-    })
-    return function unmount() {
-      stop()
-      window.clearTimeout(timer)
-    }
-  }, [])
+let listening = false
+
+/**
+ * Keep this client up to date with everyone else's changes, from now until the
+ * page goes. Safe to call many times. It must run before the first read
+ * (`warm`, `DataGate`), so nothing that changes while loading is missed.
+ */
+export function startRealtime(): void {
+  /* Rendering on the server has nobody to hear from. */
+  if (listening || typeof window === 'undefined') return
+  listening = true
+  const changed = new Set<ResourceName>()
+  let timer: number | undefined
+  subscribe((resources) => {
+    for (const resource of resources) changed.add(resource)
+    timer ??= window.setTimeout(() => {
+      timer = undefined
+      const names = [...changed]
+      changed.clear()
+      /* A failed read keeps what is shown; the next signal or command reads again. */
+      refresh(names).catch(() => undefined)
+    }, gatherFor)
+  })
 }
+
+/* A hot reload makes this module again: the old one must stop listening. */
+import.meta.hot?.dispose(() => {
+  channel?.close()
+})

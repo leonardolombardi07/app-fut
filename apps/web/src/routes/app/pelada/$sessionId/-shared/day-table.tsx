@@ -1,13 +1,22 @@
-import { type DayTable } from '@repo/domain'
+import { type DayTable, type SessionId } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { StandingsTable } from '@/lib/competition/standings-table'
+import { TeamLink, type TeamPages } from './team-link'
 
 /** With one match the score already says who won: a table starts at two. */
 const fewestGames = 2
 
-/** The day's teams as a league table, like a championship's. */
-export function DayTableCard({ table }: { table: DayTable }) {
+/** The day's teams as a league table, like a championship's, each leading to its page where it has one. */
+export function DayTableCard({
+  table,
+  sessionId,
+  pages,
+}: {
+  table: DayTable
+  sessionId: SessionId
+  pages: TeamPages
+}) {
   const intl = useIntl()
   if (table.games < fewestGames) return null
   return (
@@ -25,8 +34,17 @@ export function DayTableCard({ table }: { table: DayTable }) {
         teams={table.teams}
         caption={intl.formatMessage({ id: 'day.table.title' })}
         complete
-        fit
         testId="day-standings"
+        teamLink={(teamId, content) => (
+          <TeamLink
+            sessionId={sessionId}
+            teamId={teamId}
+            pages={pages}
+            className="flex min-h-11 min-w-0 items-center gap-2"
+          >
+            {content}
+          </TeamLink>
+        )}
       />
     </Card>
   )

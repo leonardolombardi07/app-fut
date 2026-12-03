@@ -1,13 +1,26 @@
 import { z } from 'zod'
 import { GameFormat, type Group } from './group'
-import { ClockTime, ClubId, CourtId, Instant, PlayerId, VenueChangeId, VenueId } from './ids'
+import {
+  ClockTime,
+  ClubId,
+  CourtId,
+  Instant,
+  PlayerId,
+  RateId,
+  StaffId,
+  VenueChangeId,
+  VenueId,
+} from './ids'
 import { TeamSize } from './lineup'
+import { Centavos } from './money'
+import { zoned } from './zoned-time'
 
 /*
  * A venue is shared: every group that plays there sees the same page. Until a
  * club claims it, the admins of the groups that usually play there keep it up
  * to date, and every edit is logged with who made it. Once claimed, only the
- * club edits it (the club side is not built yet).
+ * club's managers edit it, and they answer the bookings asked of it
+ * (architecture.md section 25).
  */
 
 export const Surface = z.enum(['syntheticGrass', 'naturalGrass', 'hardwood', 'concrete'])
@@ -77,6 +90,63 @@ export const VenueContact = z.object({
 })
 export type VenueContact = z.infer<typeof VenueContact>
 
+/** Where the venue is on the map. Set by hand: nothing geocodes an address. */
+export const GeoPoint = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+})
+export type GeoPoint = z.infer<typeof GeoPoint>
+
+export const StaffRole = z.enum(['manager', 'reception', 'referee', 'maintenance', 'bar', 'other'])
+export type StaffRole = z.infer<typeof StaffRole>
+
+/**
+ * Someone who works at the venue, as its page lists them: who to call about
+ * what. Not an account: a manager with an account is on the club.
+ */
+export const VenueStaff = z.object({
+  id: StaffId,
+  name: z.string().trim().min(2).max(60),
+  role: StaffRole,
+  /** Digits only, with the country code. Shown to whoever is signed in. */
+  phone: VenueContact.shape.phone,
+  whatsapp: z.boolean().optional(),
+})
+export type VenueStaff = z.infer<typeof VenueStaff>
+
+/**
+ * One line of the price list: what an hour costs on these weekdays between
+ * these times. An `until` at or before `from` runs into the next morning, as
+ * opening hours do. Without a court it is the price of every court; a court's
+ * own line wins over it.
+ */
+export const CourtRate = z.object({
+  id: RateId,
+  courtId: CourtId.optional(),
+  /** 0 is Sunday. */
+  weekdays: z
+    .array(z.number().int().min(0).max(6))
+    .min(1)
+    .max(7)
+    .refine((days) => new Set(days).size === days.length, 'A weekday is listed once'),
+  from: ClockTime,
+  until: ClockTime,
+  hourly: Centavos.refine((value) => value >= 0, 'A price is not negative'),
+})
+export type CourtRate = z.infer<typeof CourtRate>
+
+export const maxStaff = 40
+export const maxRates = 60
+
+/** The business that runs a venue. Its managers are accounts; they edit its venues and answer bookings. */
+export const Club = z.object({
+  id: ClubId,
+  name: z.string().trim().min(2).max(60),
+  /** Never empty: a club nobody manages could not be given back. */
+  managers: z.tuple([PlayerId], PlayerId),
+})
+export type Club = z.infer<typeof Club>
+
 /** Whether a club runs the venue's page. */
 export const VenueClaim = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('unclaimed') }),
@@ -102,6 +172,11 @@ export const Venue = z.object({
   amenities: z.array(Amenity).default([]),
   contact: VenueContact.default({}),
   claim: VenueClaim.default({ kind: 'unclaimed' }),
+  /** Absent: nobody put the pin on the map yet. */
+  location: GeoPoint.optional(),
+  staff: z.array(VenueStaff).max(maxStaff).default([]),
+  /** The price list. Empty: prices are not known, never "free". */
+  rates: z.array(CourtRate).max(maxRates).default([]),
 })
 export type Venue = z.infer<typeof Venue>
 
@@ -114,6 +189,9 @@ export const VenueChangeKind = z.enum([
   'contact',
   'court',
   'courtRemoved',
+  'location',
+  'staff',
+  'pricing',
 ])
 export type VenueChangeKind = z.infer<typeof VenueChangeKind>
 
@@ -134,19 +212,88 @@ export function playsAt(group: Pick<Group, 'slots'>, venueId: VenueId): boolean 
   return group.slots.some((slot) => slot.venueId === venueId)
 }
 
+/** Whether someone manages the venue: it is claimed, and they manage its club. */
+export function managesVenue(
+  venue: Pick<Venue, 'claim'>,
+  managerOf: readonly Pick<Club, 'id'>[],
+): boolean {
+  const { claim } = venue
+  return claim.kind === 'claimed' && managerOf.some((club) => club.id === claim.clubId)
+}
+
 /**
- * Who may edit a venue: nobody but its club once claimed; until then the
- * admins of a group that usually plays there. `adminOf` is the groups the
- * person is an admin of.
+ * Who may edit a venue: its club's managers once claimed, and nobody else;
+ * until then the admins of a group that usually plays there. `adminOf` is the
+ * groups the person is an admin of, `managerOf` the clubs they manage.
  */
 export function mayEditVenue(
   venue: Pick<Venue, 'id' | 'claim'>,
   adminOf: readonly Pick<Group, 'slots'>[],
+  managerOf: readonly Pick<Club, 'id'>[],
 ): boolean {
-  return venue.claim.kind === 'unclaimed' && adminOf.some((group) => playsAt(group, venue.id))
+  if (venue.claim.kind === 'claimed') return managesVenue(venue, managerOf)
+  return adminOf.some((group) => playsAt(group, venue.id))
 }
 
 /** The span for a weekday, if the hours say. */
 export function openingOn(hours: OpeningHours, weekday: number): OpeningSpan | undefined {
   return hours.find((span) => span.weekday === weekday)
+}
+
+/* --------------------------------- Prices ---------------------------------- */
+
+const dayMinutes = 24 * 60
+
+function minutesOf(time: ClockTime): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+}
+
+/** Whether a line of the price list covers a minute of a weekday. */
+function covers(rate: CourtRate, weekday: number, minute: number): boolean {
+  const from = minutesOf(rate.from)
+  const until = minutesOf(rate.until)
+  if (until > from) return rate.weekdays.includes(weekday) && minute >= from && minute < until
+  /* Past midnight: the evening of a listed weekday, and the morning after it. */
+  if (minute >= from) return rate.weekdays.includes(weekday)
+  return minute < until && rate.weekdays.includes((weekday + 6) % 7)
+}
+
+/** The line that prices a court at a minute of a weekday: the court's own first, in list order. */
+export function rateAt(
+  rates: readonly CourtRate[],
+  courtId: CourtId,
+  weekday: number,
+  minute: number,
+): CourtRate | undefined {
+  const matching = rates.filter((rate) => covers(rate, weekday, minute))
+  return (
+    matching.find((rate) => rate.courtId === courtId) ??
+    matching.find((rate) => rate.courtId === undefined)
+  )
+}
+
+/**
+ * What a span on a court costs by the price list, each minute at its own
+ * line's price. `null` when any part of it has no line: the price is then to
+ * be agreed, never guessed and never zero.
+ */
+export function priceOf(
+  venue: Pick<Venue, 'rates' | 'timeZone'>,
+  courtId: CourtId,
+  start: number,
+  end: number,
+): Centavos | null {
+  if (venue.rates.length === 0 || end <= start) return null
+  const local = zoned(start, venue.timeZone)
+  const minutes = Math.round((end - start) / 60_000)
+  /* Sixtieths of a centavo, so an hour at any price adds up exactly. */
+  let total = 0
+  for (let step = 0; step < minutes; step += 1) {
+    const minute = local.minutes + step
+    const weekday = (local.weekday + Math.floor(minute / dayMinutes)) % 7
+    const rate = rateAt(venue.rates, courtId, weekday, minute % dayMinutes)
+    if (rate === undefined) return null
+    total += rate.hourly
+  }
+  return Centavos.parse(Math.round(total / 60))
 }

@@ -29,6 +29,7 @@ export function MatchRow({
   events,
   open,
   pages,
+  featured = false,
 }: {
   match: Match
   number: number
@@ -36,6 +37,8 @@ export function MatchRow({
   /** The card is a link to the match, with this test id. */
   open?: { sessionId: SessionId; testId: string }
   pages?: TeamPages | undefined
+  /** The day's only match: larger, as the one game everyone talks about. */
+  featured?: boolean
 }) {
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
@@ -46,7 +49,8 @@ export function MatchRow({
   return (
     <span
       className={cn(
-        'relative flex min-h-20 w-full items-center gap-3 py-3',
+        'relative flex w-full items-center gap-3',
+        featured ? 'min-h-32 py-4' : 'min-h-20 py-3',
         open && '-mx-2 w-auto flex-1 px-2',
       )}
     >
@@ -64,7 +68,11 @@ export function MatchRow({
       ) : null}
       {/* Above the match link for the eye; taps pass through to it, except on a team's name. */}
       <span
-        className={cn('relative flex min-w-0 flex-1 flex-col gap-2', open && 'pointer-events-none')}
+        className={cn(
+          'relative flex min-w-0 flex-1 flex-col',
+          featured ? 'gap-3' : 'gap-2',
+          open && 'pointer-events-none',
+        )}
       >
         {[home, away].map((side, index) => (
           <SideLine
@@ -74,12 +82,14 @@ export function MatchRow({
             result={resultOf(outcome, index === 0 ? 'home' : 'away')}
             sessionId={sessionId}
             pages={pages}
+            featured={featured}
           />
         ))}
       </span>
       <span
         className={cn(
-          'relative flex w-20 shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-border pl-3 text-center text-sm',
+          'relative flex shrink-0 flex-col items-center justify-center gap-0.5 self-stretch border-l border-border pl-3 text-center text-sm',
+          featured ? 'w-24' : 'w-20',
           open && 'pointer-events-none',
         )}
       >
@@ -108,17 +118,26 @@ function SideLine({
   result,
   sessionId,
   pages,
+  featured,
 }: {
   side: Side
   goals: number
   result: Result
   sessionId: SessionId | undefined
   pages: TeamPages | undefined
+  featured: boolean
 }) {
   const team = (
     <>
-      <KitBadge kit={side.kit} colours={side.colours} name={side.name} size="sm" />
-      <span className="min-w-0 truncate font-semibold">{side.name}</span>
+      <KitBadge
+        kit={side.kit}
+        colours={side.colours}
+        name={side.name}
+        size={featured ? 'base' : 'sm'}
+      />
+      <span className={cn('min-w-0 truncate font-semibold', featured && 'text-lg')}>
+        {side.name}
+      </span>
     </>
   )
   return (
@@ -142,7 +161,14 @@ function SideLine({
           </TeamLink>
         )}
       </span>
-      <span className="w-6 shrink-0 text-right text-lg font-bold tabular-nums">{goals}</span>
+      <span
+        className={cn(
+          'shrink-0 text-right tabular-nums',
+          featured ? 'w-10 font-display text-4xl leading-none' : 'w-6 text-lg font-bold',
+        )}
+      >
+        {goals}
+      </span>
       <span className="flex w-3 shrink-0 justify-center">
         {result === 'won' ? (
           <>

@@ -16,18 +16,34 @@ type Frame = {
   title: string
 }
 
+/**
+ * A face on a poster: the photo's address when there is one that may be
+ * shown, else the initials on a disc. A photo that cannot be drawn (it fails
+ * to load, or its server refuses to lend it to a canvas) falls back to them.
+ */
+export type PosterFace = { initials: string; photo?: string }
+
 /** One place on the team poster's pitch. */
-export type PosterPlace = { name: string; note: string }
+export type PosterPlace = { name: string; note: string; face?: PosterFace }
 
 export type Poster = Frame &
   (
-    | { kind: 'award'; names: string; value: string; detail: string }
+    | {
+        kind: 'award'
+        names: string
+        value: string
+        detail: string
+        /** The players the card names, in its order; none for a team or a day. */
+        faces?: readonly PosterFace[]
+      }
     /** Lines from the attack down to the goal. */
     | { kind: 'team'; lines: readonly (readonly PosterPlace[])[]; detail: string }
     | {
         kind: 'duel'
         left: string
         right: string
+        leftFace?: PosterFace
+        rightFace?: PosterFace
         /** Statistics each is ahead in: "6-3". */
         score: string
         rows: readonly {
@@ -41,6 +57,7 @@ export type Poster = Frame &
     | {
         kind: 'summary'
         name: string
+        face?: PosterFace
         tiles: readonly { label: string; value: string; note: string }[]
         facts: readonly { label: string; value: string }[]
       }
@@ -74,6 +91,77 @@ type Pen = {
   ctx: CanvasRenderingContext2D
   palette: Palette
   faces: Faces
+  /** The photos that loaded, by address. */
+  photos: ReadonlyMap<string, HTMLImageElement>
+}
+
+/** A face as a disc centred on (x, y): the photo cropped square to fill it, else the initials. */
+function disc(pen: Pen, face: PosterFace, x: number, y: number, radius: number): void {
+  const { ctx, palette } = pen
+  const photo = face.photo === undefined ? undefined : pen.photos.get(face.photo)
+  ctx.save()
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, Math.PI * 2)
+  ctx.closePath()
+  if (photo === undefined) {
+    ctx.fillStyle = palette.line
+    ctx.fill()
+    ctx.fillStyle = palette.text
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    stencil(pen, Math.round(radius * 0.8))
+    ctx.fillText(face.initials.toUpperCase(), x, y + radius * 0.04)
+  } else {
+    ctx.clip()
+    const side = Math.min(photo.naturalWidth, photo.naturalHeight)
+    ctx.drawImage(
+      photo,
+      (photo.naturalWidth - side) / 2,
+      (photo.naturalHeight - side) / 2,
+      side,
+      side,
+      x - radius,
+      y - radius,
+      radius * 2,
+      radius * 2,
+    )
+  }
+  ctx.restore()
+  ctx.strokeStyle = palette.line
+  ctx.lineWidth = Math.max(3, radius * 0.05)
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, Math.PI * 2)
+  ctx.stroke()
+}
+
+/** Every photo the poster shows, loaded; those that fail are left out. */
+async function loadPhotos(poster: Poster): Promise<Map<string, HTMLImageElement>> {
+  const faces: (PosterFace | undefined)[] =
+    poster.kind === 'award'
+      ? [...(poster.faces ?? [])]
+      : poster.kind === 'team'
+        ? poster.lines.flat().map((place) => place.face)
+        : poster.kind === 'duel'
+          ? [poster.leftFace, poster.rightFace]
+          : [poster.face]
+  const addresses = [
+    ...new Set(faces.flatMap((face) => (face?.photo === undefined ? [] : [face.photo]))),
+  ]
+  const loaded = await Promise.all(
+    addresses.map(async (address) => {
+      const image = new Image()
+      /* Lent to the canvas, or the picture could not be exported at all. */
+      image.crossOrigin = 'anonymous'
+      image.src = address
+      try {
+        await image.decode()
+        return [[address, image] as const]
+      } catch {
+        return []
+      }
+    }),
+  )
+  return new Map(loaded.flat())
 }
 
 function stencil(pen: Pen, size: number): void {
@@ -233,8 +321,23 @@ function award(pen: Pen, poster: Extract<Poster, { kind: 'award' }>, top: number
   const valueBottom = detailTop - 16
   ctx.fillText(value.lines[0] ?? '', left, valueBottom)
 
+  /* The faces on top, in a row: large for one or two, smaller for a group. */
+  const faces = (poster.faces ?? []).slice(0, 4)
+  let namesTop = top
+  if (faces.length > 0) {
+    const gap = 24
+    const radius = Math.min(
+      faces.length <= 2 ? 130 : 96,
+      (inner - gap * (faces.length - 1)) / faces.length / 2,
+    )
+    faces.forEach((face, index) => {
+      disc(pen, face, left + radius + index * (radius * 2 + gap), top + radius, radius)
+    })
+    namesTop = top + radius * 2 + 40
+  }
+
   /* The names take what is left: as large as fits the room, in width and in height. */
-  const room = valueBottom - value.size - 24 - top
+  const room = valueBottom - value.size - 24 - namesTop
   const text = poster.names.toUpperCase()
   let names = fit(pen, stencil, text, inner, 64, 64, Math.max(1, Math.floor(room / 61)))
   for (let size = 260; size > 64; size -= 6) {
@@ -247,7 +350,7 @@ function award(pen: Pen, poster: Extract<Poster, { kind: 'award' }>, top: number
     }
   }
   stencil(pen, names.size)
-  block(pen, names.lines, top, names.size, palette.text, 0.95)
+  block(pen, names.lines, namesTop, names.size, palette.text, 0.95)
 }
 
 function team(pen: Pen, poster: Extract<Poster, { kind: 'team' }>, top: number): void {
@@ -278,13 +381,31 @@ function team(pen: Pen, poster: Extract<Poster, { kind: 'team' }>, top: number):
   const rowHeight = (tall - 60) / Math.max(1, rows.length)
   rows.forEach((row, rowIndex) => {
     const cell = (inner - 40) / row.length
-    const middle = top + 40 + rowHeight * rowIndex + rowHeight / 2
+    const centre = top + 40 + rowHeight * rowIndex + rowHeight / 2
+    /* The face above the name; the pair is centred on the row. */
+    const radius = Math.max(24, Math.min(80, rowHeight * 0.27, cell / 2 - 16))
+    const hasFace = row.some((place) => place.face !== undefined)
+    const middle = hasFace ? centre + radius * 0.7 : centre
     row.forEach((place, index) => {
       const x = left + 20 + cell * index + cell / 2
       ctx.textAlign = 'center'
       ctx.textBaseline = 'alphabetic'
       /* A full name takes two lines before it loses letters. */
-      const name = fit(pen, stencil, place.name.toUpperCase(), cell - 16, 68, 44, 2)
+      const name = fit(
+        pen,
+        stencil,
+        place.name.toUpperCase(),
+        cell - 16,
+        hasFace ? 56 : 68,
+        hasFace ? 36 : 44,
+        2,
+      )
+      if (place.face !== undefined) {
+        const nameTop = middle - (name.lines.length - 1) * name.size * 0.95 - name.size * 0.78
+        disc(pen, place.face, x, nameTop - 12 - radius, radius)
+      }
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'alphabetic'
       stencil(pen, name.size)
       ctx.fillStyle = palette.text
       name.lines.forEach((line, lineIndex) => {
@@ -305,9 +426,25 @@ function team(pen: Pen, poster: Extract<Poster, { kind: 'team' }>, top: number):
 
 function summary(pen: Pen, poster: Extract<Poster, { kind: 'summary' }>, top: number): void {
   const { ctx, palette } = pen
-  const name = fit(pen, stencil, poster.name.toUpperCase(), inner, 160, 96, 2)
+  /* The face on the left, the name beside it, centred on it. */
+  const radius = poster.face === undefined ? 0 : 110
+  const nameLeft = poster.face === undefined ? 0 : radius * 2 + 40
+  const name = fit(pen, stencil, poster.name.toUpperCase(), inner - nameLeft, 160, 80, 2)
+  const nameHeight = name.lines.length * name.size * 0.95
+  const headHeight = Math.max(radius * 2, nameHeight)
+  if (poster.face !== undefined) disc(pen, poster.face, left + radius, top + headHeight / 2, radius)
   stencil(pen, name.size)
-  let y = block(pen, name.lines, top, name.size, palette.text, 0.95) + 36
+  ctx.fillStyle = palette.text
+  ctx.textAlign = 'left'
+  ctx.textBaseline = 'top'
+  name.lines.forEach((line, index) => {
+    ctx.fillText(
+      line,
+      left + nameLeft,
+      top + (headHeight - nameHeight) / 2 + index * name.size * 0.95,
+    )
+  })
+  let y = top + headHeight + 36
 
   const columns = 2
   const gap = 24
@@ -343,14 +480,24 @@ function summary(pen: Pen, poster: Extract<Poster, { kind: 'summary' }>, top: nu
   }
 }
 
-function duel(pen: Pen, poster: Extract<Poster, { kind: 'duel' }>, top: number): void {
+function duel(pen: Pen, poster: Extract<Poster, { kind: 'duel' }>, from: number): void {
+  let top = from
   const { ctx, palette } = pen
   const rule = fit(pen, body, poster.detail, inner, 38, 30, 3)
   body(pen, rule.size)
   const detailTop = bottom - rule.lines.length * rule.size * 1.3
   block(pen, rule.lines, detailTop, rule.size, palette.muted, 1.3)
 
-  /* A name on each edge, the count between them below. */
+  /* A face and a name on each edge, the count between them below. */
+  if (poster.leftFace !== undefined || poster.rightFace !== undefined) {
+    const radius = 110
+    if (poster.leftFace !== undefined)
+      disc(pen, poster.leftFace, left + radius, top + radius, radius)
+    if (poster.rightFace !== undefined) {
+      disc(pen, poster.rightFace, left + inner - radius, top + radius, radius)
+    }
+    top += radius * 2 + 32
+  }
   const half = (inner - 40) / 2
   const leftName = fit(pen, stencil, poster.left.toUpperCase(), half, 120, 60, 2)
   const rightName = fit(pen, stencil, poster.right.toUpperCase(), half, 120, 60, 2)
@@ -416,9 +563,11 @@ export async function renderPoster(poster: Poster): Promise<Blob | undefined> {
     document.fonts.load(`900 100px ${faces.stencil}`),
     document.fonts.load(`100px ${faces.teletext}`),
   ]).catch(() => undefined)
+  const photos = await loadPhotos(poster)
   const pen: Pen = {
     ctx,
     faces,
+    photos,
     palette: {
       stage: token(styles, '--token-stage'),
       line: token(styles, '--token-stage-line'),

@@ -37,6 +37,7 @@ export function PeriodSheet({
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
+      phone="full"
       title={intl.formatMessage({ id: 'stats.period.custom.title' })}
       description={intl.formatMessage({ id: 'stats.period.custom.hint' })}
     >

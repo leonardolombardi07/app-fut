@@ -73,7 +73,7 @@ export function createMediaSeed(input: {
     const id = MediaId.parse(`media-${String(scene)}`)
     rows.mediaFiles.push({
       id: fileId,
-      groupId,
+      owner: { kind: 'group', groupId },
       contentType: 'image/jpeg',
       size,
       uploadedBy: media.addedBy,

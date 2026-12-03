@@ -1,5 +1,8 @@
 import {
   Attachment,
+  Booking,
+  Club,
+  VenueMedia,
   Photo,
   Media,
   MediaFile,
@@ -67,8 +70,10 @@ import {
   type TeamSize,
 } from '@repo/domain'
 import { z } from 'zod'
-import { createMacacosSeed, macacosIds } from './macacos/seed'
+import { macacosIds, seedIds } from './ids'
+import { createMacacosSeed } from './macacos/seed'
 import { createMediaSeed } from './media-seed'
+import { createVenueSeed } from './venue-seed'
 
 /*
  * One seed scenario: a Thursday pelada in Rio with history, money, a small
@@ -80,6 +85,9 @@ export const Seed = z.object({
   players: z.array(Player),
   venues: z.array(Venue),
   venueChanges: z.array(VenueChange),
+  clubs: z.array(Club),
+  bookings: z.array(Booking),
+  venueMedia: z.array(VenueMedia),
   groups: z.array(Group),
   memberships: z.array(Membership),
   attributeChanges: z.array(AttributeChange),
@@ -112,53 +120,6 @@ export const Seed = z.object({
 })
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>
-
-/** The people the "act as" switcher can impersonate. */
-export const personas = {
-  organizer: 'player-leo',
-  player: 'player-pedro',
-  guest: 'player-vini',
-  goalkeeper: 'player-tiago',
-  /* Just signed up: in no group, on no list. */
-  newcomer: 'player-nina',
-  /* The admin of the real group brought over from the old app (`macacos/seed.ts`). */
-  macacos: macacosIds.admin,
-} as const
-export type Persona = keyof typeof personas
-
-export const seedIds = {
-  group: 'group-quinta',
-  otherGroup: 'group-domingo',
-  /**
-   * Just created by the organizer, who is its only member: no peladas, money,
-   * championships or history. A blank slate to walk every workflow by hand.
-   */
-  emptyGroup: 'group-vazia',
-  nextSession: 'session-next',
-  lastSession: 'session-past-1',
-  /** Rotation: every match mixed, minutes and a substitution. */
-  detailedMatch: 'match-1-2',
-  /** One match with a bench and substitutions. */
-  singleMatchSession: 'session-past-2',
-  /** Logged as a day's total only. */
-  tallySession: 'session-past-5',
-  /** Played two days ago and nothing written down. */
-  unrecordedSession: 'session-unrecorded',
-  invite: 'quinta-aterro',
-  expiredInvite: 'convite-antigo',
-  groupInvite: 'grupo-quinta',
-  competition: 'copa-do-aterro',
-  knockout: 'mata-mata-do-aterro',
-  worldCup: 'mundialito-do-flamengo',
-  swiss: 'suico-do-aterro',
-  doubleElimination: 'repescagem-do-aterro',
-  /** A league of two divisions whose first season is over. */
-  series: 'liga-do-aterro',
-  seriesFirst: 'liga-aterro-serie-a-2026',
-  seriesSecond: 'liga-aterro-serie-b-2026',
-  /** A league that has not started: its call asks for teams. */
-  summerCup: 'copa-de-verao',
-} as const
 
 const minute = 60_000
 const hour = 60 * minute
@@ -586,6 +547,7 @@ export function createSeed(now: Date): Seed {
         ]),
       amenities: ['lighting', 'changingRooms', 'bar', 'parking'],
       contact: { phone: '5521999990101', whatsapp: true, instagram: 'campodoaterro' },
+      location: { lat: -22.9336, lng: -43.1722 },
     },
     {
       id: 'venue-lagoa',
@@ -2074,6 +2036,9 @@ export function createSeed(now: Date): Seed {
     players: [...[...squad, ...outsiders, ...newcomers].map(toPlayer), ...real.players],
     venues: [...venues, ...real.venues],
     venueChanges: [...venueChanges, ...real.venueChanges],
+    clubs: real.clubs,
+    bookings: [],
+    venueMedia: [],
     groups: [...groups, ...real.groups],
     memberships: [...memberships, ...real.memberships],
     attributeChanges: [...attributeChanges, ...real.attributeChanges],
@@ -2104,16 +2069,29 @@ export function createSeed(now: Date): Seed {
     peerRatings,
     overrides: [],
   } satisfies SeedInput)
+  const media = createMediaSeed({
+    session: seed.sessions.find((row) => row.id === seedIds.lastSession),
+    competition: seed.competitions.find((row) => row.id === seedIds.competition),
+    matches: seed.matches,
+    events: seed.matchEvents,
+    organizer: PlayerId.parse(organizer),
+    player: PlayerId.parse(pid('pedro')),
+  })
+  const next = seed.sessions.find((row) => row.id === seedIds.nextSession)
+  const places = createVenueSeed({
+    now: nowMs,
+    venues: seed.venues,
+    organizer,
+    manager: macacosIds.admin,
+    groups: { thursday: seedIds.group, sunday: seedIds.otherGroup, macacos: macacosIds.group },
+    nextSession: next ?? { id: seedIds.nextSession, venueId: '', startsAt: iso(kickoff) },
+  })
   return Seed.parse({
     ...seed,
-    ...createMediaSeed({
-      session: seed.sessions.find((row) => row.id === seedIds.lastSession),
-      competition: seed.competitions.find((row) => row.id === seedIds.competition),
-      matches: seed.matches,
-      events: seed.matchEvents,
-      organizer: PlayerId.parse(organizer),
-      player: PlayerId.parse(pid('pedro')),
-    }),
+    ...media,
+    mediaFiles: [...media.mediaFiles, ...places.mediaFiles],
+    bookings: places.bookings,
+    venueMedia: places.venueMedia,
   })
 }
 

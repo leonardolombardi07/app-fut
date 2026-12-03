@@ -245,7 +245,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         {/* What an organizer starts most, one tap away; scrolls sideways on a phone. */}
         {creates.length === 0 ? null : (
           <div
-            className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
+            className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
             data-testid="home-create"
           >
             {creates.map((create) => {

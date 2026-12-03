@@ -1,8 +1,10 @@
 import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { HighlightCard, type CardOrigin } from './highlight-card'
+import { type Player, type PlayerId } from '@repo/domain'
+import { HighlightCard, playerSubject, type CardOrigin, type CardSubject } from './highlight-card'
+import { sameRecord, type ResultCounts } from '../result-disc'
 import { type OpenRanking } from './ranking-panel'
-import { type Board } from './use-boards'
+import { type Board, type RankRow } from './use-boards'
 
 /*
  * The period's bragging rights, one card each, in the celebration register:
@@ -16,10 +18,12 @@ const namedTies = 3
 
 type Highlight = {
   board: Board
-  names: readonly string[]
+  rows: readonly RankRow[]
   value: string
   /** True of everyone the card names, or empty. */
   detail: string
+  /** True of everyone the card names, or absent. */
+  record?: ResultCounts
   /** Others with exactly the same numbers. */
   tied: number
 }
@@ -31,31 +35,52 @@ function cardOf(board: Board): Highlight | undefined {
   if (board.shape === 'group') {
     return {
       board,
-      names: first.names,
+      rows: [first],
       value: first.value,
       detail: first.detail,
+      ...(first.record === undefined ? {} : { record: first.record }),
       tied: winners.length - 1,
     }
   }
   const shown = winners.slice(0, namedTies)
   return {
     board,
-    names: shown.flatMap((row) => row.names),
+    rows: shown,
     value: first.value,
     detail: winners.every((row) => row.detail === first.detail) ? first.detail : '',
+    ...(first.record !== undefined && winners.every((row) => sameRecord(row.record, first.record))
+      ? { record: first.record }
+      : {}),
     tied: winners.length - shown.length,
   }
+}
+
+/** A row's names with the player each stands for: the ids are in the names' order. */
+function subjectsOf(
+  rows: readonly RankRow[],
+  players: ReadonlyMap<PlayerId, Player>,
+): CardSubject[] {
+  return rows.flatMap((row) =>
+    row.names.map((name, index) => {
+      const playerId = row.playerIds[index]
+      return playerId === undefined
+        ? { kind: 'text' as const, text: name }
+        : playerSubject(players, playerId, name)
+    }),
+  )
 }
 
 /** The period's highlights, what the data cannot say yet and why, and each one's full ranking. */
 export function Highlights({
   boards,
+  players,
   origin,
   onOpenRanking,
   children,
 }: {
   /** Computed by the screen, which also opens their rankings. */
   boards: readonly Board[]
+  players: ReadonlyMap<PlayerId, Player>
   /** Where a shared card says it is from, and leads back to. */
   origin: CardOrigin
   onOpenRanking: (ranking: OpenRanking) => void
@@ -86,9 +111,10 @@ export function Highlights({
             fact={{
               id: card.board.id,
               title: intl.formatMessage({ id: card.board.title }),
-              names: card.names,
+              subjects: subjectsOf(card.rows, players),
               value: card.value,
               detail: card.detail,
+              ...(card.record === undefined ? {} : { record: card.record }),
               tied: card.tied,
             }}
             {...(card.board.rows.length > 1

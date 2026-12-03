@@ -1,0 +1,260 @@
+import { type BoardTeam, type Bonds } from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import {
+  CircleAlert,
+  CircleCheck,
+  Info,
+  Lightbulb,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/cn'
+import { useFormat } from '@/lib/format'
+import { BalanceTable } from '../../../../-shared/team-board/balance-table'
+import { recoloured, type Edit } from '../../../../-shared/team-board/team-actions'
+import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import {
+  groupOf,
+  needsLook,
+  suggestionsFor,
+  type Severity,
+  type Suggestion,
+  type SuggestionGroup,
+} from './suggestions'
+import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
+
+const looks: Record<Severity, { icon: LucideIcon; text: string; tone: BadgeTone }> = {
+  danger: { icon: CircleAlert, text: 'text-danger', tone: 'danger' },
+  warning: { icon: TriangleAlert, text: 'text-warning', tone: 'warning' },
+  info: { icon: Info, text: 'text-text-muted', tone: 'neutral' },
+  ok: { icon: CircleCheck, text: 'text-positive', tone: 'positive' },
+}
+
+const balanceLabels: Record<Severity, MessageKey> = {
+  ok: 'teams.balance.good',
+  info: 'teams.balance.good',
+  warning: 'teams.balance.fair',
+  danger: 'teams.balance.poor',
+}
+
+const groups: readonly { group: SuggestionGroup; heading: MessageKey; none: MessageKey }[] = [
+  { group: 'affinity', heading: 'teams.tips.affinity', none: 'teams.tips.affinity.none' },
+  { group: 'colours', heading: 'teams.tips.colours', none: 'teams.tips.colours.none' },
+  { group: 'teams', heading: 'teams.tips.teams', none: 'teams.tips.teams.none' },
+]
+
+/**
+ * What could be better about the teams, folded into one button as a Trello
+ * board folds its power-ups: balance, who should or should not play together,
+ * shirts too alike to tell apart. The button counts what needs a look and
+ * takes the colour of the worst, so the state reads at a glance.
+ */
+export function SuggestionsPanel({
+  teams,
+  squad,
+  bonds,
+  ties,
+  onEdit,
+}: {
+  teams: BoardTeam[]
+  squad: Squad
+  bonds: Bonds
+  /** Ties and who knows whom are for organizers only. */
+  ties: boolean
+  onEdit: ((edit: Edit) => void) | undefined
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const list = useMemo(
+    () => suggestionsFor({ teams, squad, bonds, ties }),
+    [teams, squad, bonds, ties],
+  )
+  if (teams.length === 0) return null
+  const count = list.filter(needsLook).length
+  const worst = list[0]?.severity ?? 'ok'
+  const label = intl.formatMessage({ id: 'teams.tips' })
+  const balance = list.find((item) => item.kind === 'balance')
+
+  function names(ids: readonly string[]): string {
+    return intl.formatList(ids, { type: 'conjunction' })
+  }
+
+  function text(item: Suggestion): ReactNode {
+    switch (item.kind) {
+      case 'balance':
+        return null
+      case 'apart':
+        return (
+          <FormattedMessage
+            id="teams.tips.apart"
+            values={{ a: nameOf(squad, item.a), b: nameOf(squad, item.b), team: item.team.name }}
+          />
+        )
+      case 'alone':
+        return (
+          <FormattedMessage
+            id="teams.tips.alone"
+            values={{
+              names: names(item.ids.map((id) => nameOf(squad, id))),
+              count: item.ids.length,
+              team: item.team.name,
+            }}
+          />
+        )
+      case 'friends':
+        return (
+          <FormattedMessage
+            id="teams.tips.friends"
+            values={{
+              count: item.pairs.length,
+              pairs: names(
+                item.pairs
+                  .slice(0, 3)
+                  .map(([a, b]) =>
+                    intl.formatMessage(
+                      { id: 'teams.tips.pair' },
+                      { a: nameOf(squad, a), b: nameOf(squad, b) },
+                    ),
+                  ),
+              ),
+            }}
+          />
+        )
+      case 'colours':
+        return (
+          <FormattedMessage
+            id={
+              item.severity === 'warning' ? 'teams.tips.colours.clash' : 'teams.tips.colours.near'
+            }
+            values={{ a: item.a.name, b: item.b.name }}
+          />
+        )
+      case 'size':
+        return (
+          <FormattedMessage
+            id="teams.tips.size"
+            values={{ most: item.most.name, least: item.least.name }}
+          />
+        )
+      case 'keeper':
+        return (
+          <FormattedMessage
+            id="teams.tips.keeper"
+            values={{ teams: names(item.teams.map((team) => team.name)), count: item.teams.length }}
+          />
+        )
+      case 'unknown':
+        return <FormattedMessage id="teams.tips.unknown" values={{ count: item.count }} />
+    }
+  }
+
+  function action(item: Suggestion): ReactNode {
+    if (item.kind !== 'colours' || !onEdit || item.swap === undefined) return null
+    const kit = item.swap
+    return (
+      <Button
+        variant="secondary"
+        size="sm"
+        data-testid={`tip-swap-${item.b.kit}`}
+        onClick={() => {
+          const edit = recoloured(intl, teams, item.b, kit)
+          if (edit) onEdit(edit)
+        }}
+      >
+        <FormattedMessage
+          id="teams.tips.colours.swap"
+          values={{ team: item.b.name, kit: intl.formatMessage({ id: `kit.${kit}` }) }}
+        />
+      </Button>
+    )
+  }
+
+  return (
+    <ToolbarPanel
+      title={label}
+      testId="teams-tips"
+      trigger={
+        <ToolbarButton
+          label={label}
+          testId="teams-tips-open"
+          icon={<Lightbulb aria-hidden="true" className="size-5" />}
+          count={count}
+          countText={intl.formatMessage({ id: 'teams.tips.count' }, { count })}
+          tone={worst === 'danger' ? 'danger' : 'warning'}
+          mark={
+            worst === 'ok' ? (
+              <CircleCheck
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-surface text-positive"
+              />
+            ) : undefined
+          }
+        />
+      }
+    >
+      {balance ? (
+        <section className="flex flex-col gap-2" data-testid="tips-balance">
+          <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+            <span role="status">
+              <FormattedMessage
+                id="teams.balance"
+                values={{ spread: format.average(balance.spread) }}
+              />
+            </span>
+            <Badge tone={looks[balance.severity].tone}>
+              <FormattedMessage id={balanceLabels[balance.severity]} />
+            </Badge>
+          </h3>
+          <p className="text-xs text-text-muted">
+            <FormattedMessage id="teams.compare" />
+          </p>
+          <BalanceTable teams={teams} squad={squad} />
+        </section>
+      ) : null}
+      {groups
+        .filter(({ group }) => ties || group !== 'affinity')
+        .map(({ group, heading, none }) => {
+          const items = list.filter((item) => groupOf[item.kind] === group)
+          return (
+            <section key={group} className="flex flex-col gap-2 border-t border-border pt-3">
+              <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+                <FormattedMessage id={heading} />
+              </h3>
+              {items.length === 0 ? (
+                <p className="flex items-center gap-2 text-sm text-text-muted">
+                  <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
+                  <FormattedMessage id={none} />
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {items.map((item, index) => {
+                    const look = looks[item.severity]
+                    return (
+                      <li
+                        key={`${item.kind}-${String(index)}`}
+                        className="flex flex-col items-start gap-2 text-sm"
+                        data-testid={`tip-${item.kind}`}
+                      >
+                        <p className="flex items-start gap-2">
+                          <look.icon
+                            aria-hidden="true"
+                            className={cn('mt-0.5 size-4 shrink-0', look.text)}
+                          />
+                          <span>{text(item)}</span>
+                        </p>
+                        {action(item)}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          )
+        })}
+    </ToolbarPanel>
+  )
+}

@@ -9,7 +9,13 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
-import { HighlightCard, type CardFact, type CardOrigin } from './highlight-card'
+import {
+  HighlightCard,
+  playerSubject,
+  textSubject,
+  type CardFact,
+  type CardOrigin,
+} from './highlight-card'
 import { startOf } from './occasion'
 
 /*
@@ -71,7 +77,7 @@ export function Historic({
     facts.push({
       id: 'comeback',
       title: intl.formatMessage({ id: 'stats.historic.comeback' }),
-      names: [game.winner],
+      subjects: [textSubject(game.winner)],
       value: score(game.won, game.lost),
       detail: line(
         intl.formatMessage(
@@ -90,7 +96,7 @@ export function Historic({
     facts.push({
       id: 'thrashing',
       title: intl.formatMessage({ id: 'stats.record.biggestWin' }),
-      names: [game.winner],
+      subjects: [textSubject(game.winner)],
       value: score(game.won, game.lost),
       detail: line(
         intl.formatMessage({ id: 'stats.historic.against' }, { loser: game.loser }),
@@ -106,7 +112,7 @@ export function Historic({
     facts.push({
       id: 'most-goals',
       title: intl.formatMessage({ id: 'stats.record.mostGoalsMatch' }),
-      names: [game.home, game.away],
+      subjects: [textSubject(game.home), textSubject(game.away)],
       value: score(goals.home, goals.away),
       detail: line(
         intl.formatMessage({ id: 'stats.record.goals' }, { count: goals.home + goals.away }),
@@ -121,7 +127,7 @@ export function Historic({
     facts.push({
       id: 'stay',
       title: intl.formatMessage({ id: 'stats.historic.stay' }),
-      names: [stay.team],
+      subjects: [textSubject(stay.team)],
       value: intl.formatMessage({ id: 'stats.record.wins' }, { count: stay.wins }),
       detail: line(
         intl.formatMessage({ id: 'stats.historic.stay.detail' }),
@@ -138,7 +144,7 @@ export function Historic({
     facts.push({
       id: 'show',
       title: intl.formatMessage({ id: 'stats.historic.show' }),
-      names: [displayName(star)],
+      subjects: [playerSubject(players, show.playerId, displayName(star))],
       value: intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: show.goals }),
       detail: line(
         intl.formatMessage(

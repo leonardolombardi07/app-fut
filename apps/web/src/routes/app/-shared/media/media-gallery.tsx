@@ -202,7 +202,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
               <div
                 role="group"
                 aria-label={intl.formatMessage({ id: 'media.filter.match' })}
-                className="scroll-thin -mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0 max-md:[&>*]:shrink-0"
+                className="scroll-strip -mx-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-4 md:mx-0 md:px-0 max-md:[&>*]:shrink-0"
               >
                 <Chip
                   active={match === allMatches}

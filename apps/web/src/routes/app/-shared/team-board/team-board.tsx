@@ -29,10 +29,9 @@ import { CardGhost, CardShadow, PlayerCard, type CardFacts } from './player-card
 import { PlayerFacts } from './player-facts'
 import { inserted, moved, shared as sharedInto, type Edit } from './team-actions'
 import { TeamHeader } from './team-header'
-import { TeamWarnings } from './team-warnings'
 
 type Item = { kind: 'card'; pick: BoardPick } | { kind: 'team'; teamId: TeamId }
-/** `index` counts the others: what is dragged is not among them. */
+/** `index` counts the others in sight: what is dragged is not among them. */
 type Drop = { kind: 'card'; teamId: TeamId | null; index: number } | { kind: 'team'; index: number }
 
 const waitingColumn = 'waiting'
@@ -40,6 +39,15 @@ const columnClass =
   'relative flex w-72 shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-muted'
 const footerClass =
   'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface hover:text-text md:min-h-10'
+
+/**
+ * A place among the others in sight as a place among all of them: before the
+ * same one, or last when it is after every one in sight.
+ */
+function realIndex<Id>(all: readonly Id[], shown: readonly Id[], index: number): number {
+  const before = shown[index]
+  return before === undefined ? all.length : all.indexOf(before)
+}
 
 /** How many of `boxes` are before a point, by their middles. */
 function placesBefore(boxes: DOMRect[], point: number, axis: 'x' | 'y'): number {
@@ -63,6 +71,9 @@ export function TeamBoard({
   onAddTeam,
   onAbsent,
   onEditTies,
+  onDuplicate,
+  matches,
+  hiddenTeams,
   fill,
 }: {
   groupId: GroupId
@@ -77,6 +88,12 @@ export function TeamBoard({
   onAddTeam: (() => void) | undefined
   onAbsent: ((playerId: PlayerId) => void) | undefined
   onEditTies: ((playerId: PlayerId) => void) | undefined
+  /** A copy of a team's shape. Absent where copies make no sense. */
+  onDuplicate?: ((team: BoardTeam) => void) | undefined
+  /** Who shows, from the board's filter. Absent shows everyone. */
+  matches?: ((playerId: PlayerId) => boolean) | undefined
+  /** Columns out of sight, from the board's filter. */
+  hiddenTeams?: ReadonlySet<TeamId> | undefined
   /** Takes the height that is left. Otherwise it is as tall as its tallest column. */
   fill: boolean
 }) {
@@ -89,6 +106,13 @@ export function TeamBoard({
   const editable = onEdit !== undefined
 
   const waiting = useMemo(() => waitingOf(teams, squad.poolIds), [teams, squad.poolIds])
+  const shownTeams = useMemo(
+    () => (hiddenTeams ? teams.filter((team) => !hiddenTeams.has(team.id)) : teams),
+    [teams, hiddenTeams],
+  )
+  function inSight(ids: readonly PlayerId[]): readonly PlayerId[] {
+    return matches ? ids.filter(matches) : ids
+  }
   const sharedIds = useSharedPlayers(teams)
 
   function locate(item: Item, point: Point): Drop | undefined {
@@ -127,12 +151,13 @@ export function TeamBoard({
     if (column.dataset.column === waitingColumn) {
       /* Waiting has no order of its own: it shows where they will really be. */
       const before = new Set(squad.poolIds.slice(0, squad.poolIds.indexOf(pick.playerId)))
-      const others = waiting.filter((id) => id !== pick.playerId)
+      const others = inSight(waiting).filter((id) => id !== pick.playerId)
       return { kind: 'card', teamId: null, index: others.filter((id) => before.has(id)).length }
     }
     const team = teams.find((row) => row.id === column.dataset.column)
     if (!team) return undefined
     if (team.id !== pick.teamId && squadOf(team.lineup).includes(pick.playerId)) return undefined
+    /* Only cards in sight are in the column: `land` turns the place into a real one. */
     const cards = [...column.querySelectorAll<HTMLElement>('[data-card]')].filter(
       (card) => card.dataset.card !== pick.playerId,
     )
@@ -151,7 +176,9 @@ export function TeamBoard({
     if (!onEdit) return
     if (item.kind === 'team') {
       if (drop.kind !== 'team') return
-      const next = moveTeam(teams, item.teamId, drop.index)
+      const all = teams.filter((team) => team.id !== item.teamId).map((team) => team.id)
+      const shown = all.filter((id) => !hiddenTeams?.has(id))
+      const next = moveTeam(teams, item.teamId, realIndex(all, shown, drop.index))
       if (next !== teams) onEdit({ teams: next, label: { id: 'change.team.columns' } })
       return
     }
@@ -159,8 +186,21 @@ export function TeamBoard({
     const edit =
       drop.teamId === null
         ? moved(teams, squad, item.pick, { kind: 'waiting' })
-        : inserted(teams, squad, item.pick, drop.teamId, drop.index)
+        : inserted(
+            teams,
+            squad,
+            item.pick,
+            drop.teamId,
+            cardIndex(item.pick, drop.teamId, drop.index),
+          )
     if (edit) onEdit(edit)
+  }
+
+  function cardIndex(pick: BoardPick, teamId: TeamId, index: number): number {
+    const team = teams.find((row) => row.id === teamId)
+    if (!team) return index
+    const all = cardsOf(team).filter((id) => id !== pick.playerId)
+    return realIndex(all, inSight(all), index)
   }
 
   const drag = useDrag<Item, Drop>({ locate, onDrop: land })
@@ -236,66 +276,75 @@ export function TeamBoard({
   }
 
   /** A column's cards, with the shadow where the dragged one would land. */
-  function cardList(teamId: TeamId | null, ids: readonly PlayerId[]): ReactNode {
+  function cardList(teamId: TeamId | null, all: readonly PlayerId[]): ReactNode {
     const shadowAt = cardDrop?.teamId === teamId ? cardDrop.index : undefined
     const source = heldPick?.teamId === teamId ? heldPick.playerId : undefined
+    const ids = inSight(all)
     const others = ids.filter((id) => id !== source)
+    const hidden = all.length - ids.length
     return (
-      /* Nothing is reordered while dragging: shadows come and go inside the items. */
-      <ul
-        data-scroll-y
-        className="scroll-thin flex min-h-4 flex-col gap-2 px-2 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto"
-      >
-        {ids.map((playerId) => {
-          const pick = { playerId, teamId }
-          const facts = factsOf(pick)
-          if (!facts) return null
-          const isSource = playerId === source
-          return (
-            <li
-              key={playerId}
-              data-card={playerId}
-              className={cn(
-                'flex shrink-0 flex-col gap-2',
-                isSource && (cardDrop ? 'hidden' : 'opacity-40'),
-              )}
-            >
-              {!isSource && shadowAt === others.indexOf(playerId) ? <CardShadow /> : null}
-              <PlayerCard
-                facts={facts}
-                testId={`board-player-${teamId ?? 'waiting'}-${playerId}`}
-                compare={{ groupId, sessionId }}
-                draggable={editable}
-                menu={
-                  <PlayerMenu
-                    pick={pick}
-                    person={facts.person}
-                    commands={commands}
-                    onTrade={() => {
-                      setOpenPick(pick)
-                    }}
-                  />
-                }
-                onOpen={() => {
-                  setOpenPick(pick)
-                }}
-                onPress={(event) => {
-                  drag.press(event, { kind: 'card', pick })
-                }}
-              />
+      <>
+        {/* Nothing is reordered while dragging: shadows come and go inside the items. */}
+        <ul
+          data-scroll-y
+          className="scroll-thin flex min-h-4 flex-col gap-2 px-2 pb-2 md:min-h-0 md:flex-1 md:overflow-y-auto"
+        >
+          {ids.map((playerId) => {
+            const pick = { playerId, teamId }
+            const facts = factsOf(pick)
+            if (!facts) return null
+            const isSource = playerId === source
+            return (
+              <li
+                key={playerId}
+                data-card={playerId}
+                className={cn(
+                  'flex shrink-0 flex-col gap-2',
+                  isSource && (cardDrop ? 'hidden' : 'opacity-40'),
+                )}
+              >
+                {!isSource && shadowAt === others.indexOf(playerId) ? <CardShadow /> : null}
+                <PlayerCard
+                  facts={facts}
+                  testId={`board-player-${teamId ?? 'waiting'}-${playerId}`}
+                  compare={{ groupId, sessionId }}
+                  draggable={editable}
+                  menu={
+                    <PlayerMenu
+                      pick={pick}
+                      person={facts.person}
+                      commands={commands}
+                      onTrade={() => {
+                        setOpenPick(pick)
+                      }}
+                    />
+                  }
+                  onOpen={() => {
+                    setOpenPick(pick)
+                  }}
+                  onPress={(event) => {
+                    drag.press(event, { kind: 'card', pick })
+                  }}
+                />
+              </li>
+            )
+          })}
+          {shadowAt !== undefined && shadowAt >= others.length ? (
+            <li>
+              <CardShadow />
             </li>
-          )
-        })}
-        {shadowAt !== undefined && shadowAt >= others.length ? (
-          <li>
-            <CardShadow />
-          </li>
-        ) : null}
-      </ul>
+          ) : null}
+        </ul>
+        {hidden === 0 ? null : (
+          <p className="px-3 pb-2 text-xs text-text-muted" data-testid="board-hidden">
+            <FormattedMessage id="board.filter.hidden" values={{ count: hidden }} />
+          </p>
+        )}
+      </>
     )
   }
 
-  const otherTeamIds = teams.filter((team) => team.id !== heldTeamId).map((team) => team.id)
+  const otherTeamIds = shownTeams.filter((team) => team.id !== heldTeamId).map((team) => team.id)
   const columnShadow = <div aria-hidden="true" className="h-80 w-72 shrink-0 rounded-2xl bg-drop" />
   const ghostFacts = heldPick && factsOf(heldPick)
   const ghostTeam = teams.find((team) => team.id === heldTeamId)
@@ -353,7 +402,7 @@ export function TeamBoard({
           </section>
         ) : null}
 
-        {teams.map((team) => {
+        {shownTeams.map((team) => {
           const members = squadOf(team.lineup)
           const friendsHere = heldPick
             ? members.filter(
@@ -393,6 +442,7 @@ export function TeamBoard({
                       setPinnedId(pinnedId === team.id ? undefined : team.id)
                     }}
                     onEdit={onEdit}
+                    onDuplicate={onDuplicate}
                   />
                 </div>
                 {friendsHere === 0 ? null : (
@@ -401,12 +451,6 @@ export function TeamBoard({
                   </p>
                 )}
                 {cardList(team.id, cardsOf(team))}
-                <TeamWarnings
-                  lineup={team.lineup}
-                  squad={squad}
-                  bonds={bonds}
-                  editable={editable}
-                />
                 {editable && addable.length > 0 ? (
                   <div className="p-1">
                     <Menu

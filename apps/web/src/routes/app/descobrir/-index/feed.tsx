@@ -91,7 +91,7 @@ export function Feed({
       <div
         role="toolbar"
         aria-label={intl.formatMessage({ id: 'discover.filter' })}
-        className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
+        className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
       >
         {kinds.map((option) => (
           <Chip

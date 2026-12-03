@@ -197,9 +197,10 @@ export function buildOpenApi(): JsonSchema {
       operationId: 'uploadMediaFile',
       tags: ['media'],
       description:
-        'Stores a photo, video or poster frame of a pelada or championship and creates the mediaFiles row. Idempotent on the id. Mock-phase stand-in for a signed upload URL.',
+        'Stores a photo, video or poster frame and creates the mediaFiles row. Exactly one of groupId (a pelada or championship of that group) and venueId (the venue itself) says whose it is. Idempotent on the id. Mock-phase stand-in for a signed upload URL.',
       parameters: [
-        { name: 'groupId', in: 'query', required: true, schema: { type: 'string' } },
+        { name: 'groupId', in: 'query', required: false, schema: { type: 'string' } },
+        { name: 'venueId', in: 'query', required: false, schema: { type: 'string' } },
         {
           name: actorHeader,
           in: 'header',

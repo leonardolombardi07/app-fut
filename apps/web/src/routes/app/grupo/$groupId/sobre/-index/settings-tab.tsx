@@ -11,7 +11,6 @@ import { EntryPolicyEditor } from './entry-policy'
 import { Identity } from './identity'
 import { LedgerSettings } from './ledger-settings'
 import { OverridesLog } from './overrides-log'
-import { SessionDefaults } from './session-defaults'
 import { type Can } from './tabs'
 
 const requirementLabel: Record<InviteRequirement, MessageKey> = {
@@ -34,10 +33,6 @@ export function SettingsTab({ group, can }: { group: Group; can: Can }) {
 
       <Section title={intl.formatMessage({ id: 'settings.entry.title' })}>
         <EntryPolicyEditor group={group} editable={can('policy.edit')} />
-      </Section>
-
-      <Section title={intl.formatMessage({ id: 'settings.session.title' })}>
-        <SessionDefaults group={group} editable={managesSessions} />
       </Section>
 
       <Section title={intl.formatMessage({ id: 'ledger.settings.title' })}>

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   CompetitionId,
+  CourtId,
   GroupId,
   Instant,
   MatchEventId,
@@ -10,6 +11,8 @@ import {
   MediaNoteId,
   PlayerId,
   SessionId,
+  VenueId,
+  VenueMediaId,
 } from './ids'
 import { Markdown } from './markdown'
 import { MatchMinute, effectiveEvents, type Match, type MatchEvent, type PlayEvent } from './match'
@@ -67,10 +70,24 @@ export function maxMediaBytes(type: MediaFileType): number {
   return isVideoType(type) ? maxMediaVideoBytes : maxMediaImageBytes
 }
 
+/**
+ * Whose a file is: the group whose pelada or championship it was taken at, or
+ * the venue it shows. It decides who may upload it and where it may be shown.
+ */
+export const MediaFileOwner = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('group'), groupId: GroupId }),
+  z.object({ kind: z.literal('venue'), venueId: VenueId }),
+])
+export type MediaFileOwner = z.infer<typeof MediaFileOwner>
+
+export function sameFileOwner(a: MediaFileOwner, b: MediaFileOwner): boolean {
+  if (a.kind === 'group') return b.kind === 'group' && a.groupId === b.groupId
+  return b.kind === 'venue' && a.venueId === b.venueId
+}
+
 export const MediaFile = z.object({
   id: MediaFileId,
-  /** The group whose pelada or championship it was taken at. */
-  groupId: GroupId,
+  owner: MediaFileOwner,
   contentType: MediaFileType,
   /** In bytes. */
   size: z.number().int().positive().max(maxMediaVideoBytes),
@@ -80,7 +97,7 @@ export const MediaFile = z.object({
 export type MediaFile = z.infer<typeof MediaFile>
 
 /** The facts the client declares when it uploads; the server adds the size, who and when. */
-export const MediaFileUpload = MediaFile.pick({ groupId: true, contentType: true })
+export const MediaFileUpload = MediaFile.pick({ owner: true, contentType: true })
 export type MediaFileUpload = z.infer<typeof MediaFileUpload>
 
 /* ---------------------------------- Media ---------------------------------- */
@@ -333,4 +350,34 @@ export function mediaOfMatch(
     }
   }
   return { match: shown, byLine }
+}
+
+/* ------------------------------ A venue's media ----------------------------- */
+
+export const VenueMediaCaption = z.string().trim().min(1).max(120)
+
+/**
+ * A photo or video of a venue itself: the place, or one of its courts. Apart
+ * from a pelada's media on purpose: it shows no match and names no person, and
+ * it is the venue's to show to anyone, not a group's to keep among its people.
+ */
+export const VenueMedia = z.object({
+  id: VenueMediaId,
+  venueId: VenueId,
+  /** The court it shows. Absent: the place as a whole. */
+  courtId: CourtId.optional(),
+  source: MediaSource,
+  caption: VenueMediaCaption.optional(),
+  addedBy: PlayerId,
+  addedAt: Instant,
+  /** Taken down: kept so it can be put back, and shown nowhere. */
+  removedAt: Instant.optional(),
+})
+export type VenueMedia = z.infer<typeof VenueMedia>
+
+/** A venue's media still shown, newest first. */
+export function shownVenueMedia(rows: readonly VenueMedia[]): VenueMedia[] {
+  return rows
+    .filter((row) => row.removedAt === undefined)
+    .sort((a, b) => b.addedAt.localeCompare(a.addedAt) || b.id.localeCompare(a.id))
 }

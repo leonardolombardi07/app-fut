@@ -12,6 +12,7 @@ import {
   sideStart,
   sides,
   tallyPlayers,
+  timedMinutes,
   type Match,
   type MatchEvent,
   type Side,
@@ -151,6 +152,14 @@ export type DayStats = {
   goals: number | null
   /** Assists logged in the day's matches; `null` on a day without matches. */
   assists: number | null
+  /** Three goals or more by one player in one match; `null` on a day without matches. */
+  hatTricks: number | null
+  /**
+   * People who played for the first time in the period that day: the
+   * group's reach growing. Counted from every way a day is known to be
+   * played (presence, lineups, goals, tallies).
+   */
+  newPlayers: number
   /** Matches that ended level; `matches` says out of how many. */
   draws: number
   /**
@@ -363,13 +372,6 @@ function emptyPlayer(playerId: PlayerId): PlayerBuilder {
   }
 }
 
-/** Minutes between kick-off and the end, when the clock saw both. */
-export function timedMinutes(match: Pick<Match, 'startedAt' | 'endedAt'>): number | undefined {
-  if (match.startedAt === undefined || match.endedAt === undefined) return undefined
-  const minutes = Math.round((Date.parse(match.endedAt) - Date.parse(match.startedAt)) / 60_000)
-  return Number.isFinite(minutes) && minutes > 0 ? minutes : undefined
-}
-
 /** Every subset of `size` from ids already in order, in order. */
 function subsets(ids: readonly PlayerId[], size: number): PlayerId[][] {
   const out: PlayerId[][] = []
@@ -391,39 +393,42 @@ function subsets(ids: readonly PlayerId[], size: number): PlayerId[][] {
   return out
 }
 
-/** Everything the statistics screen reads, in one pass over the period's logs. */
-export function groupStats(input: GroupStatsInput): GroupStats {
-  const sessions = input.sessions
-  const full = input.detail !== 'players'
-  const sessionById = new Map(sessions.map((session) => [session.id, session]))
-  const competitionById = new Map(input.competitions.map((each) => [each.id, each]))
+/** One occasion of the input: when it started and its matches that count. */
+export type OccasionMatches = {
+  key: OccasionKey
+  occasion: Occasion
+  /** The pelada's start, or the day's first game; `null` for undated games. */
+  startsAt: string | null
+  session: Session | undefined
+  /** In played order: kick-off, else the end, else the id. */
+  matches: readonly Match[]
+}
 
-  /* Every occasion, with when it started and its matches. */
-  type Bucket = {
-    occasion: Occasion
-    startsAt: string | null
-    session: Session | undefined
-    matches: Match[]
-  }
+/**
+ * The occasions an input holds, in played order (undated last), each with its
+ * matches that count: finished ones of the peladas passed in, and a
+ * championship's finished games whose goals count. Every reader of a period
+ * (the group's numbers, one player's history) starts here, so they count the
+ * same matches on the same days.
+ */
+export function occasionsOf(
+  input: Pick<GroupStatsInput, 'sessions' | 'competitions' | 'matches' | 'eventsByMatch'>,
+): OccasionMatches[] {
+  type Bucket = Omit<OccasionMatches, 'matches'> & { matches: Match[] }
+  const competitionById = new Map(input.competitions.map((each) => [each.id, each]))
   const buckets = new Map<OccasionKey, Bucket>()
-  for (const session of sessions) {
-    buckets.set(occasionKey({ kind: 'session', sessionId: session.id }), {
-      occasion: { kind: 'session', sessionId: session.id },
-      startsAt: session.startsAt,
-      session,
-      matches: [],
-    })
+  for (const session of input.sessions) {
+    const occasion: Occasion = { kind: 'session', sessionId: session.id }
+    const key = occasionKey(occasion)
+    buckets.set(key, { key, occasion, startsAt: session.startsAt, session, matches: [] })
   }
-  const keyOf = new Map<MatchId, OccasionKey>()
   for (const match of input.matches) {
     if (match.status !== 'finished') continue
     const context = match.context
     if (context.kind === 'session') {
-      const key = occasionKey({ kind: 'session', sessionId: context.sessionId })
-      const bucket = buckets.get(key)
-      if (!bucket) continue
-      bucket.matches.push(match)
-      keyOf.set(match.id, key)
+      buckets
+        .get(occasionKey({ kind: 'session', sessionId: context.sessionId }))
+        ?.matches.push(match)
       continue
     }
     const competition = competitionById.get(context.competitionId)
@@ -438,26 +443,39 @@ export function groupStats(input: GroupStatsInput): GroupStats {
     const key = occasionKey(occasion)
     let bucket = buckets.get(key)
     if (!bucket) {
-      bucket = { occasion, startsAt: at ?? null, session: undefined, matches: [] }
+      bucket = { key, occasion, startsAt: at ?? null, session: undefined, matches: [] }
       buckets.set(key, bucket)
     } else if (at !== undefined && (bucket.startsAt === null || at < bucket.startsAt)) {
       bucket.startsAt = at
     }
     bucket.matches.push(match)
-    keyOf.set(match.id, key)
   }
-  /* Played order: by occasion (undated last), then kick-off, else the end, else the id. */
-  const occasions = [...buckets.entries()].sort(
-    ([keyA, a], [keyB, b]) =>
-      (a.startsAt ?? '￿').localeCompare(b.startsAt ?? '￿') || keyA.localeCompare(keyB),
-  )
-  const ordered = occasions.flatMap(([, bucket]) =>
-    [...bucket.matches].sort(
+  for (const bucket of buckets.values()) {
+    bucket.matches.sort(
       (a, b) =>
         (a.startedAt ?? a.endedAt ?? '').localeCompare(b.startedAt ?? b.endedAt ?? '') ||
         a.id.localeCompare(b.id),
-    ),
+    )
+  }
+  return [...buckets.values()].sort(
+    (a, b) => (a.startsAt ?? '￿').localeCompare(b.startsAt ?? '￿') || a.key.localeCompare(b.key),
   )
+}
+
+/** Everything the statistics screen reads, in one pass over the period's logs. */
+export function groupStats(input: GroupStatsInput): GroupStats {
+  const sessions = input.sessions
+  const full = input.detail !== 'players'
+  const sessionById = new Map(sessions.map((session) => [session.id, session]))
+
+  /* Every occasion in played order, with its matches in played order. */
+  const occasions = occasionsOf(input).map((bucket) => [bucket.key, bucket] as const)
+  const buckets = new Map(occasions)
+  const keyOf = new Map<MatchId, OccasionKey>()
+  for (const [key, bucket] of occasions) {
+    for (const match of bucket.matches) keyOf.set(match.id, key)
+  }
+  const ordered = occasions.flatMap(([, bucket]) => bucket.matches)
 
   const players = new Map<PlayerId, PlayerBuilder>()
   function playerOf(playerId: PlayerId): PlayerBuilder {
@@ -502,6 +520,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
   let draws = 0
   let hatTricks = 0
   const dayAssists = new Map<OccasionKey, number>()
+  const dayHatTricks = new Map<OccasionKey, number>()
   const dayDraws = new Map<OccasionKey, number>()
 
   for (const match of ordered) {
@@ -650,6 +669,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       if (tally.goals >= 3) {
         row.hatTricks += 1
         hatTricks += 1
+        dayHatTricks.set(key, (dayHatTricks.get(key) ?? 0) + 1)
       }
       if (tally.goals >= 2 && tally.goals > (records.bestMatch?.goals ?? 0)) {
         records.bestMatch = { ...moment, playerId, goals: tally.goals }
@@ -720,6 +740,8 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       matches: summary.matches > 0 ? summary.matches : null,
       goals: summary.detail === 'none' ? null : summary.goals,
       assists: summary.matches > 0 ? (dayAssists.get(key) ?? 0) : null,
+      hatTricks: summary.matches > 0 ? (dayHatTricks.get(key) ?? 0) : null,
+      newPlayers: 0,
       draws: dayDraws.get(key) ?? 0,
       players: people === undefined || people.size === 0 ? null : people.size,
       minutes: dayMinutes,
@@ -767,6 +789,18 @@ export function groupStats(input: GroupStatsInput): GroupStats {
       competitions: championships.size,
       form: results.slice(-formLength),
     })
+  }
+
+  /* Each player's first day of the period, in played order. */
+  const dayIndex = new Map(days.map((day, index) => [occasionKey(day.occasion), index]))
+  for (const row of result.values()) {
+    let first: number | undefined
+    for (const key of row.occasions) {
+      const index = dayIndex.get(key)
+      if (index !== undefined && (first === undefined || index < first)) first = index
+    }
+    const day = first === undefined ? undefined : days[first]
+    if (day) day.newPlayers += 1
   }
 
   const counted = days.flatMap((day) => (day.players === null ? [] : [day.players]))

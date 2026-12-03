@@ -218,6 +218,22 @@
 }
 
 /*
+ * A row of tabs or chips that scrolls sideways. On a phone or a touch screen
+ * the bar is hidden: a swipe moves it and the cut-off item says there is
+ * more. With a mouse it stays, thin, since a wheel does not scroll sideways.
+ */
+@utility scroll-strip {
+  scrollbar-width: thin;
+  scrollbar-color: var(--token-border) transparent;
+  @media (width < 48rem), (pointer: coarse) {
+    scrollbar-width: none;
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+}
+
+/*
  * Room for the fixed bottom navigation, then a gap so the last card does not
  * touch it. The bar is its 1px border, pt-1, a min-h-14 item and pb-safe;
  * keep these in step with bottom-nav.tsx.
@@ -243,6 +259,11 @@
 
 @utility pb-safe {
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+
+/* Below a notch or the status bar, for what covers the whole screen. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top);
 }
 
 @layer base {

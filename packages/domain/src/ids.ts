@@ -136,3 +136,23 @@ export type MediaId = z.infer<typeof MediaId>
 /** A note pinned to a place on a photo or video, and to a stretch of time on a video. */
 export const MediaNoteId = z.string().min(1).brand<'MediaNoteId'>()
 export type MediaNoteId = z.infer<typeof MediaNoteId>
+
+/** A court held for a span of time at a venue. */
+export const BookingId = z.string().min(1).brand<'BookingId'>()
+export type BookingId = z.infer<typeof BookingId>
+
+/** Bookings asked for together, as one weekly repeat. */
+export const BookingSeriesId = z.string().min(1).brand<'BookingSeriesId'>()
+export type BookingSeriesId = z.infer<typeof BookingSeriesId>
+
+/** Someone who works at a venue, as its page lists them. */
+export const StaffId = z.string().min(1).brand<'StaffId'>()
+export type StaffId = z.infer<typeof StaffId>
+
+/** One line of a venue's price list. */
+export const RateId = z.string().min(1).brand<'RateId'>()
+export type RateId = z.infer<typeof RateId>
+
+/** A photo or video of a venue itself, or of one of its courts. */
+export const VenueMediaId = z.string().min(1).brand<'VenueMediaId'>()
+export type VenueMediaId = z.infer<typeof VenueMediaId>

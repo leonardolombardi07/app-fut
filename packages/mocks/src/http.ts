@@ -94,6 +94,7 @@ export function createHttpHandlers(
           {
             id: String(params.id),
             groupId: new URL(request.url).searchParams.get('groupId'),
+            venueId: new URL(request.url).searchParams.get('venueId'),
             contentType: request.headers.get('content-type'),
             bytes: await request.arrayBuffer(),
           },

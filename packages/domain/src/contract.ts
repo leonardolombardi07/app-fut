@@ -42,7 +42,20 @@ import {
   UsualSlot,
   UsualSlots,
 } from './group'
-import { Amenity, Court, OpeningHours, Venue, VenueChange, VenueContact, VenueName } from './venue'
+import {
+  Amenity,
+  Club,
+  Court,
+  CourtRate,
+  GeoPoint,
+  OpeningHours,
+  Venue,
+  VenueChange,
+  VenueContact,
+  VenueName,
+  VenueStaff,
+} from './venue'
+import { Booking, BookingPurpose, maxBookingWeeks } from './booking'
 import { PlayerContact } from './contact'
 import {
   AttendanceId,
@@ -75,6 +88,12 @@ import {
   PhotoId,
   MediaId,
   MediaNoteId,
+  BookingId,
+  BookingSeriesId,
+  ClubId,
+  RateId,
+  StaffId,
+  VenueMediaId,
 } from './ids'
 import {
   BillingPeriod,
@@ -115,6 +134,8 @@ import {
   MediaPlayers,
   MediaSource,
   MediaTitle,
+  VenueMedia,
+  VenueMediaCaption,
   VideoTime,
   spanIsOrdered,
 } from './media'
@@ -170,6 +191,9 @@ export const resources = {
   players: Player,
   venues: Venue,
   venueChanges: VenueChange,
+  clubs: Club,
+  bookings: Booking,
+  venueMedia: VenueMedia,
   groups: Group,
   memberships: Membership,
   attributeChanges: AttributeChange,
@@ -401,8 +425,25 @@ export const commands = {
     }),
     touches: ['groups'],
   }),
+  /** How the group plays by default. Only the fields sent change. */
   setGroupDefaults: command({
-    input: z.object({ groupId: GroupId, playersPerTeam: TeamSize }),
+    input: z.object({
+      groupId: GroupId,
+      format: GameFormat.optional(),
+      playersPerTeam: TeamSize.optional(),
+    }),
+    touches: ['groups'],
+  }),
+  /**
+   * What the group charges: its prices, not a charge. Changes no balance; the
+   * next fees charged use them. Only the fields sent change.
+   */
+  setGroupFees: command({
+    input: z.object({
+      groupId: GroupId,
+      monthlyFee: Centavos.refine((value) => value >= 0).optional(),
+      dropInFee: Centavos.refine((value) => value >= 0).optional(),
+    }),
     touches: ['groups'],
   }),
   /** Add a usual day, or change one in place. Its venue must exist; its court must be the venue's. */
@@ -450,6 +491,8 @@ export const commands = {
       hours: OpeningHours.optional(),
       amenities: z.array(Amenity).optional(),
       contact: VenueContact.optional(),
+      /** The pin on the map. `null` takes it off. */
+      location: GeoPoint.nullable().optional(),
     }),
     touches: ['venues', 'venueChanges'],
   }),
@@ -462,6 +505,110 @@ export const commands = {
   removeCourt: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, courtId: CourtId }),
     touches: ['venues', 'venueChanges'],
+  }),
+  /** Add someone who works at the venue, or change them in place. */
+  setVenueStaff: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, staff: VenueStaff }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  removeVenueStaff: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, staffId: StaffId }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  /** Add a line to the price list, or change one in place. Its court, if any, must be the venue's. */
+  setCourtRate: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, rate: CourtRate }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  removeCourtRate: command({
+    input: z.object({ venueId: VenueId, changeId: VenueChangeId, rateId: RateId }),
+    touches: ['venues', 'venueChanges'],
+  }),
+  /** A club's manager makes someone else a manager too. */
+  addClubManager: command({
+    input: z.object({ clubId: ClubId, playerId: PlayerId }),
+    touches: ['clubs'],
+  }),
+  /** Refused for the last manager. A manager may step down themself. */
+  removeClubManager: command({
+    input: z.object({ clubId: ClubId, playerId: PlayerId }),
+    touches: ['clubs'],
+  }),
+
+  /*
+   * Bookings (architecture.md section 25). The server prices each span from
+   * the venue's list and refuses a span that meets a booking holding the
+   * court. All of a request is taken, or none of it.
+   */
+  /**
+   * Holds a court for one span, or for the same span week after week. For a
+   * group: one of its organizers, and what it is for must be the group's. With
+   * no group: the venue's managers, for the venue itself. It is `requested`
+   * at a claimed venue unless a manager asks, and `confirmed` otherwise.
+   */
+  requestBooking: command({
+    input: z.object({
+      venueId: VenueId,
+      courtId: CourtId,
+      groupId: GroupId.optional(),
+      purpose: BookingPurpose,
+      seriesId: BookingSeriesId.optional(),
+      spans: z
+        .array(z.object({ bookingId: BookingId, startsAt: Instant, endsAt: Instant }))
+        .min(1)
+        .max(maxBookingWeeks)
+        .refine(
+          (spans) => new Set(spans.map((span) => span.bookingId)).size === spans.length,
+          'A booking id is used once',
+        ),
+    }),
+    touches: ['bookings'],
+  }),
+  /** The venue's answer to a request. Managers only. */
+  decideBooking: command({
+    input: z.object({ bookingId: BookingId, decision: z.enum(['confirmed', 'declined']) }),
+    touches: ['bookings'],
+  }),
+  /**
+   * Gives a booking up, or takes it back: the venue's managers, the group's
+   * organizers, whoever asked. `following` also cancels the later ones of its
+   * weekly repeat.
+   */
+  cancelBooking: command({
+    input: z.object({ bookingId: BookingId, following: z.boolean() }),
+    touches: ['bookings'],
+  }),
+
+  /*
+   * A venue's own photos and videos. The files are uploaded first, owned by
+   * the venue. Whoever may edit the venue.
+   */
+  addVenueMedia: command({
+    input: z.object({
+      mediaId: VenueMediaId,
+      venueId: VenueId,
+      courtId: CourtId.optional(),
+      source: MediaSource,
+      caption: VenueMediaCaption.optional(),
+    }),
+    touches: ['venueMedia'],
+  }),
+  /** Each field present is set; `null` clears it. */
+  editVenueMedia: command({
+    input: z.object({
+      mediaId: VenueMediaId,
+      courtId: CourtId.nullable().optional(),
+      caption: VenueMediaCaption.nullable().optional(),
+    }),
+    touches: ['venueMedia'],
+  }),
+  removeVenueMedia: command({
+    input: z.object({ mediaId: VenueMediaId }),
+    touches: ['venueMedia'],
+  }),
+  restoreVenueMedia: command({
+    input: z.object({ mediaId: VenueMediaId }),
+    touches: ['venueMedia'],
   }),
   createInvite: command({
     input: z.object({
@@ -548,9 +695,10 @@ export const commands = {
     }),
     touches: ['tallies'],
   }),
+  /** A court booked for it is given back. */
   cancelSession: command({
     input: z.object({ sessionId: SessionId }),
-    touches: ['sessions'],
+    touches: ['sessions', 'bookings'],
   }),
   answerSession: command({
     input: z.object({

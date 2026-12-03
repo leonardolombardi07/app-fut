@@ -182,8 +182,8 @@ function Matches({ session }: { session: Session }) {
 
         {play.day.detail === 'none' ? null : (
           <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-            <DaySummaryCard day={play.day} leaders={play.leaders} squad={squad} />
-            <DayTableCard table={play.table} />
+            <DaySummaryCard play={play} squad={squad} />
+            <DayTableCard table={play.table} sessionId={session.id} pages={teamPages} />
           </div>
         )}
       </div>

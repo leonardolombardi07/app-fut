@@ -917,6 +917,7 @@ function LedgerScreen() {
             <Sheet
               labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
               open
+              phone="full"
               onOpenChange={(next) => {
                 if (!next) setChoosingView(false)
               }}

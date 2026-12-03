@@ -9,6 +9,7 @@ import { DaySummaryCard } from '../../-shared/day-summary'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchRow } from '../../-shared/match-row'
 import { TallySheet } from '../../-shared/tally-sheet'
+import { useTeamPages } from '../../-shared/team-link'
 import { type SessionPlay } from '../../-shared/use-session-play'
 import { type Squad } from '../../../../-shared/use-squad'
 import { buzz } from './buzz'
@@ -34,6 +35,7 @@ export function WrapStep({
   const intl = useIntl()
   const format = useFormat()
   const memberships = useMemberships(group.id)
+  const teamPages = useTeamPages(session)
   const [charged, setCharged] = useState(false)
   const [split, setSplit] = useState(false)
   const present = roster.confirmed.filter((attendance) => attendance.present !== false).length
@@ -79,10 +81,8 @@ export function WrapStep({
         )}
       </section>
 
-      {play.day.detail === 'none' ? null : (
-        <DaySummaryCard day={play.day} leaders={play.leaders} squad={squad} />
-      )}
-      <DayTableCard table={play.table} />
+      {play.day.detail === 'none' ? null : <DaySummaryCard play={play} squad={squad} />}
+      <DayTableCard table={play.table} sessionId={sessionId} pages={teamPages} />
       <Button
         variant="secondary"
         data-testid="wrap-tally"

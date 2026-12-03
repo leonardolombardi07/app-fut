@@ -1,10 +1,11 @@
-import { defaultLocale, messages } from '@repo/i18n'
+import { defaultLocale } from '@repo/i18n'
 import { HeadContent, Outlet, Scripts, createRootRoute } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
-import { IntlProvider } from 'react-intl'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { FailureNotice } from '@/lib/data'
+/* Not the barrel: this layout is on every page, and the barrel is the whole data layer. */
+import { FailureNotice } from '@/lib/data/failure-notice'
 import { siteHead } from '@/lib/head'
+import { IntlProvider } from '@/lib/intl'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -19,17 +20,14 @@ export const Route = createRootRoute({
       links: [{ rel: 'stylesheet', href: appCss }, ...site.links],
     }
   },
+  headers: () => ({ 'Document-Policy': 'js-profiling' }),
   component: RootComponent,
 })
 
 function RootComponent() {
   return (
     <RootDocument>
-      <IntlProvider
-        locale={defaultLocale}
-        messages={messages[defaultLocale]}
-        timeZone="America/Sao_Paulo"
-      >
+      <IntlProvider>
         <TooltipProvider>
           <FailureNotice />
           <Outlet />

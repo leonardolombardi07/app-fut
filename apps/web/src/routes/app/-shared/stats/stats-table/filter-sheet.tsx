@@ -83,6 +83,7 @@ export function FilterSheet({
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
+      phone="full"
       title={intl.formatMessage({ id: 'attribute.table.filters' })}
       size="wide"
       footer={

@@ -8,6 +8,7 @@ import { embedded } from './embedded'
 import { group } from './group'
 import { home } from './home'
 import { hiring } from './hiring'
+import { history } from './history'
 import { league } from './league'
 import { matchEvents } from './match-events'
 import { meta } from './meta'
@@ -19,6 +20,7 @@ import { session } from './session'
 import { squad } from './squad'
 import { stats } from './stats'
 import { teams } from './teams'
+import { venue } from './venue'
 
 /* ICU messages. Keys are stable identifiers; never hard-code user-facing text in components. */
 export const ptBR = {
@@ -32,6 +34,7 @@ export const ptBR = {
   ...group,
   ...home,
   ...hiring,
+  ...history,
   ...league,
   ...matchEvents,
   ...meta,
@@ -43,4 +46,5 @@ export const ptBR = {
   ...squad,
   ...stats,
   ...teams,
+  ...venue,
 } as const

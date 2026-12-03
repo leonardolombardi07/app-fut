@@ -187,9 +187,40 @@ export type TableRow = {
   rank: number
   /** Shares its rank with another row. */
   tied: boolean
+  /** The last few games, oldest first, so the newest reads last as on any league table. */
+  form: FormGame[]
+  /** Points won out of those at stake, from 0 to 1, rulings left out. `null` before a game. */
+  rate: number | null
+}
+
+/** How many games a table's form looks back. */
+const tableFormLength = 5
+
+/** One game of a team's form, from that team's side. */
+export type FormGame = {
+  matchId: MatchId
+  opponentId: TeamId
+  outcome: 'win' | 'draw' | 'loss'
+  goalsFor: number
+  goalsAgainst: number
 }
 
 type Game = { match: Match; result: Result }
+
+/*
+ * When a game was played, for its place in a team's form: the clock where
+ * there is one, then the schedule, then the round. Callers pass games in
+ * whatever order they keep them.
+ */
+function playedOrder(a: Game, b: Game): number {
+  const first = a.match.endedAt ?? a.match.startedAt ?? a.match.scheduledAt ?? ''
+  const second = b.match.endedAt ?? b.match.startedAt ?? b.match.scheduledAt ?? ''
+  return first.localeCompare(second) || roundOf(a) - roundOf(b)
+}
+
+function roundOf(game: Game): number {
+  return game.match.context.kind === 'competition' ? game.match.context.round : 0
+}
 
 function emptyRow(teamId: TeamId, adjustment: number, withdrawn: boolean): TableRow {
   return {
@@ -209,6 +240,8 @@ function emptyRow(teamId: TeamId, adjustment: number, withdrawn: boolean): Table
     withdrawn,
     rank: 0,
     tied: false,
+    form: [],
+    rate: null,
   }
 }
 
@@ -233,31 +266,40 @@ function tally(
     row.byes = count
     row.points += count * points.win
   }
-  for (const { match, result } of games) {
-    for (const [row, own, other, absent] of [
+  /* Stable, so games with no time keep the order they came in. */
+  for (const { match, result } of [...games].sort(playedOrder)) {
+    for (const [row, own, other, absent, opponentId] of [
       [
         rows.get(match.homeTeamId),
         result.home,
         result.away,
         result.absent === 'home' || result.absent === 'both',
+        match.awayTeamId,
       ],
       [
         rows.get(match.awayTeamId),
         result.away,
         result.home,
         result.absent === 'away' || result.absent === 'both',
+        match.homeTeamId,
       ],
     ] as const) {
       if (!row) continue
+      /* A team that did not come loses, even when the other did not come either. */
+      const outcome: FormGame['outcome'] =
+        absent || own < other ? 'loss' : own > other ? 'win' : 'draw'
+      row.form = [
+        ...row.form,
+        { matchId: match.id, opponentId, outcome, goalsFor: own, goalsAgainst: other },
+      ].slice(-tableFormLength)
       row.played += 1
       row.goalsFor += own
       row.goalsAgainst += other
       row.goalDifference = row.goalsFor - row.goalsAgainst
-      /* A team that did not come loses, even when the other did not come either. */
-      if (absent || own < other) {
+      if (outcome === 'loss') {
         row.lost += 1
         row.points += points.loss
-      } else if (own > other) {
+      } else if (outcome === 'win') {
         row.won += 1
         row.points += points.win
       } else {
@@ -404,7 +446,15 @@ export function tableOf(
   ]
   let place = 1
   return parts.flatMap((part) => {
-    const rows = part.map((row) => ({ ...row, rank: place, tied: part.length > 1 }))
+    const rows = part.map((row) => {
+      const stake = (row.played + row.byes) * rules.points.win
+      return {
+        ...row,
+        rank: place,
+        tied: part.length > 1,
+        rate: stake === 0 ? null : (row.points - row.adjustment) / stake,
+      }
+    })
     place += part.length
     return rows
   })

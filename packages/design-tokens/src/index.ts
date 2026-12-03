@@ -176,3 +176,29 @@ export function readableOn(hex: string): '#000000' | '#ffffff' {
 export function kitColour(kit: KitName): string {
   return resolveFixed()[`kit-${kit}`]
 }
+
+function toLab(hex: string): readonly [number, number, number] {
+  if (!/^#[0-9a-f]{6}$/i.test(hex)) throw new Error(`Lab needs a 6-digit hex colour, got: ${hex}`)
+  const r = channel(hex, 1)
+  const g = channel(hex, 3)
+  const b = channel(hex, 5)
+  /* sRGB to XYZ (D65), then to CIELAB. */
+  const x = (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+  const z = (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883
+  function f(t: number): number {
+    return t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116
+  }
+  return [116 * f(y) - 16, 500 * (f(x) - f(y)), 200 * (f(y) - f(z))]
+}
+
+/**
+ * How different two colours look (CIE76 distance in Lab). Unlike contrast it
+ * sees hue too: red and blue of the same lightness are far apart. Under about
+ * 25 two shirts are hard to tell apart across a pitch.
+ */
+export function colourDistance(a: string, b: string): number {
+  const [l1, a1, b1] = toLab(a)
+  const [l2, a2, b2] = toLab(b)
+  return Math.hypot(l1 - l2, a1 - a2, b1 - b2)
+}

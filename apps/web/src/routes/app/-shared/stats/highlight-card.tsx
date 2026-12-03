@@ -1,12 +1,36 @@
-import { type Occasion } from '@repo/domain'
+import { displayName, type Occasion, type Player, type PlayerId } from '@repo/domain'
 import { CalendarDays, ListOrdered } from 'lucide-react'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { StageCard } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { dot } from '@/lib/punctuation'
+import { PlayerAvatar } from '../player-avatar'
+import { PlayerLink } from '../player-peek'
+import { ResultRecord, type ResultCounts } from '../result-disc'
 import { occasionLink } from './occasion'
-import { PosterShare } from './poster-share'
+import { PosterShare, posterFace } from './poster-share'
+
+/** Who or what a card is about: a player, with their photo and a way to them, or a team, a day. */
+export type CardSubject = { kind: 'player'; player: Player } | { kind: 'text'; text: string }
+
+/** A player by id, as a card names them: their name alone when they are no longer known. */
+export function playerSubject(
+  players: ReadonlyMap<PlayerId, Player>,
+  playerId: PlayerId,
+  fallback = '',
+): CardSubject {
+  const player = players.get(playerId)
+  return player === undefined ? { kind: 'text', text: fallback } : { kind: 'player', player }
+}
+
+export function textSubject(text: string): CardSubject {
+  return { kind: 'text', text }
+}
+
+export function subjectName(subject: CardSubject): string {
+  return subject.kind === 'player' ? displayName(subject.player) : subject.text
+}
 
 /** What one card says: who, how much, and the line that explains it. */
 export type CardFact = {
@@ -14,10 +38,12 @@ export type CardFact = {
   title: string
   /** The title away from the screen, where "seu" would be nobody's: defaults to `title`. */
   shareTitle?: string
-  names: readonly string[]
+  subjects: readonly CardSubject[]
   value: string
   /** True of everyone the card names, or empty. */
   detail: string
+  /** Wins, draws and losses, said after `detail` as discs. */
+  record?: ResultCounts
   /** Others with exactly the same numbers. */
   tied: number
   /** The day it happened on, when it is one game or one night: the card leads there. */
@@ -42,11 +68,23 @@ export function HighlightCard({
   onOpenRanking?: () => void
 }) {
   const intl = useIntl()
-  const names = intl.formatList(fact.names, { type: 'conjunction' })
+  const names = intl.formatList(fact.subjects.map(subjectName), { type: 'conjunction' })
+  const people = fact.subjects.flatMap((subject) =>
+    subject.kind === 'player' ? [subject.player] : [],
+  )
   const title = fact.shareTitle ?? fact.title
   const tied =
     fact.tied > 0 ? intl.formatMessage({ id: 'stats.highlight.tied' }, { count: fact.tied }) : ''
-  const detail = [fact.detail, tied].filter((part) => part !== '').join(dot)
+  /* What leaves the app is text: the record goes as letters there. */
+  const detail = [
+    fact.detail,
+    fact.record === undefined
+      ? ''
+      : intl.formatMessage({ id: 'stats.highlight.record' }, { ...fact.record }),
+    tied,
+  ]
+    .filter((part) => part !== '')
+    .join(dot)
   const shareText = intl.formatMessage(
     { id: 'stats.highlight.shareText' },
     {
@@ -71,21 +109,65 @@ export function HighlightCard({
         <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
           {fact.title}
         </p>
+        {people.length === 0 ? null : (
+          /* Faces first: the group knows them before it reads them. Each opens its player. */
+          <ul className="flex flex-wrap gap-2" data-testid={`highlight-${fact.id}-faces`}>
+            {people.map((player) => (
+              <li key={player.id}>
+                <PlayerLink
+                  playerId={player.id}
+                  tab="estatisticas"
+                  redundant
+                  className="block rounded-full hover:opacity-80"
+                >
+                  <PlayerAvatar
+                    player={player}
+                    size={people.length > 2 ? 'base' : 'lg'}
+                    zoomable={false}
+                    className="border-stage-line"
+                  />
+                </PlayerLink>
+              </li>
+            ))}
+          </ul>
+        )}
         {/* Three names or more need the width: the number goes under them. */}
         <div
           className={cn(
             'flex gap-3',
-            fact.names.length >= 3 ? 'flex-col items-start' : 'items-end justify-between',
+            fact.subjects.length >= 3 ? 'flex-col items-start' : 'items-end justify-between',
           )}
         >
           <h3 className="min-w-0 font-stencil text-3xl leading-none break-words uppercase">
-            {names}
+            {intl.formatList(
+              fact.subjects.map((subject, index) =>
+                subject.kind === 'player' ? (
+                  <PlayerLink
+                    key={subject.player.id}
+                    playerId={subject.player.id}
+                    tab="estatisticas"
+                    testId={`highlight-${fact.id}-player`}
+                    className="underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-volt"
+                  >
+                    {displayName(subject.player)}
+                  </PlayerLink>
+                ) : (
+                  /* Keyed by place: two teams may share a name. */
+                  <span key={`text-${String(index)}`}>{subject.text}</span>
+                ),
+              ),
+              { type: 'conjunction' },
+            )}
           </h3>
           <p className="shrink-0 font-stencil text-5xl leading-none text-volt tabular-nums">
             {fact.value}
           </p>
         </div>
-        <p className="text-sm text-on-stage-muted empty:hidden">{detail}</p>
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-on-stage-muted empty:hidden">
+          {fact.detail === '' ? null : <span>{fact.detail}</span>}
+          {fact.record === undefined ? null : <ResultRecord record={fact.record} />}
+          {tied === '' ? null : <span>{tied}</span>}
+        </p>
         <div className="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-stage-line pt-3">
           {onOpenRanking ? (
             <button
@@ -125,6 +207,7 @@ export function HighlightCard({
               names,
               value: fact.value,
               detail,
+              faces: people.map(posterFace),
             })}
           />
         </div>

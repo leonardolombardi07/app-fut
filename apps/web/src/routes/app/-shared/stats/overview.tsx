@@ -20,6 +20,7 @@ import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { space, unknownValue, versus } from '@/lib/punctuation'
 import { Section } from '../screen'
+import { Sparkline } from './sparkline'
 import { DayChart, type DayBar } from './day-chart'
 import { DaysLayout, MeasureChips } from './days-layout'
 import { Heatmap, type HeatCell } from './heatmap'
@@ -27,45 +28,6 @@ import { occasionLink, dayKey, isDated, startOf, type DatedDay } from './occasio
 import { measureOf, measures, useMeasureFormat, type DayMeasure } from './measure'
 
 export type DayRange = { from: Date; to: Date }
-
-/**
- * A trend drawn as a thin line over the period, oldest on the left. It only
- * decorates a tile whose number is in words; unknown days are skipped.
- */
-function Sparkline({ values }: { values: readonly (number | null)[] }) {
-  const known = values.flatMap((value, index) => (value === null ? [] : [{ value, index }]))
-  if (known.length < 2) return null
-  const max = Math.max(...known.map((point) => point.value), 1)
-  const width = 100
-  const height = 32
-  const last = Math.max(values.length - 1, 1)
-  const points = known.map(
-    ({ value, index }) =>
-      [(index / last) * width, height - 2 - (value / max) * (height - 4)] as const,
-  )
-  const line = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ')
-  const first = points[0]
-  const end = points.at(-1)
-  if (!first || !end) return null
-  const area = `${first[0].toFixed(1)},${String(height)} ${line} ${end[0].toFixed(1)},${String(height)}`
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox={`0 0 ${String(width)} ${String(height)}`}
-      preserveAspectRatio="none"
-      className="h-8 w-full"
-    >
-      <polygon points={area} fillOpacity={0.12} className="fill-action" />
-      <polyline
-        points={line}
-        strokeWidth={2}
-        vectorEffect="non-scaling-stroke"
-        strokeLinejoin="round"
-        className="fill-none stroke-action"
-      />
-    </svg>
-  )
-}
 
 function Tile({
   icon,
@@ -103,11 +65,16 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
   const format = useFormat()
   const { totals, days } = stats
   const average = averageMatchMinutes(totals)
+  /* How many had played by each day: the group's reach growing over the period. */
+  const reach = useMemo(() => {
+    let sum = 0
+    return days.map((day) => {
+      sum += day.newPlayers
+      return sum
+    })
+  }, [days])
   return (
-    <div
-      className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-      data-testid="stats-tiles"
-    >
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="stats-tiles">
       {oneDay ? null : (
         <Tile
           testId="stats-days"
@@ -165,6 +132,7 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
             />
           )
         }
+        trend={days.map((day) => day.assists)}
       />
       <Tile
         testId="stats-minutes"
@@ -195,12 +163,14 @@ function Tiles({ stats, oneDay }: { stats: GroupStats; oneDay: boolean }) {
         label={intl.formatMessage({ id: 'stats.tile.hatTricks' })}
         value={intl.formatNumber(totals.hatTricks)}
         detail={<FormattedMessage id="stats.tile.hatTricks.detail" />}
+        trend={days.map((day) => day.hatTricks)}
       />
       <Tile
         testId="stats-players"
         icon={<Users />}
         label={intl.formatMessage({ id: 'stats.tile.players' })}
         value={intl.formatNumber(totals.players)}
+        trend={reach}
       />
     </div>
   )

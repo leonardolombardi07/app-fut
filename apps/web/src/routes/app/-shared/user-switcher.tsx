@@ -69,13 +69,7 @@ function UserSwitcherSheet({
  * the person's own screen, which is where phones reach it. Absent when the
  * prototype is off: there is a real sign-in then.
  */
-export function UserSwitcher({
-  look,
-  className,
-}: {
-  look: 'icon' | 'button'
-  className?: string
-}) {
+export function UserSwitcher({ look, className }: { look: 'icon' | 'button'; className?: string }) {
   const intl = useIntl()
   const [open, setOpen] = useState(false)
   if (!prototypeEnabled) return null

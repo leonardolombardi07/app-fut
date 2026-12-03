@@ -7,9 +7,9 @@ import { Segmented } from '@/components/ui/segmented'
 import { useGroup, useGroupInsights, useMemberships, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { PlayerRow } from '../../../-shared/player-row'
+import { ResultRecord } from '../../../-shared/result-disc'
 import { Screen } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
-import { dot } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/ranking/')({
@@ -87,14 +87,10 @@ function RankingScreen() {
                 </span>
               }
               detail={
-                <>
-                  <FormattedMessage
-                    id="ranking.record"
-                    values={{ won: row.wins, drawn: row.drawn, lost: row.lost }}
-                  />
-                  {dot}
+                <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   <FormattedMessage id="ranking.row.games" values={{ count: row.games }} />
-                </>
+                  <ResultRecord record={{ won: row.wins, drawn: row.drawn, lost: row.lost }} />
+                </span>
               }
               trailing={
                 <span className="flex items-center gap-6">

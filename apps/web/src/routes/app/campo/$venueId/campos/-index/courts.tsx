@@ -12,7 +12,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { newCourtId, removeCourt, setCourt } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
-import { Section } from '../../../-shared/screen'
+import { Section } from '../../../../-shared/screen'
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
 const sizeOf: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }

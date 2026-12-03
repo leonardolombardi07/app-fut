@@ -8,9 +8,9 @@ import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel } from '@/components/ui/side-panel'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
-import { space } from '@/lib/punctuation'
 import { needlesOf } from '@/lib/search'
 import { PlayerLink } from '../player-peek'
+import { ResultRecord } from '../result-disc'
 import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
 
@@ -64,14 +64,14 @@ function Line({ row, mine }: { row: RankRow; mine: boolean }) {
             { type: 'conjunction' },
           )}
         </span>
-        <span className="block text-sm text-text-muted">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-muted">
           {mine ? (
             <span className="font-semibold text-text">
               <FormattedMessage id="stats.board.you" />
-              {space}
             </span>
           ) : null}
-          {row.detail}
+          {row.detail === '' ? null : <span>{row.detail}</span>}
+          {row.record === undefined ? null : <ResultRecord record={row.record} />}
         </span>
       </span>
       <span className="shrink-0 font-display text-2xl leading-none tabular-nums">{row.value}</span>

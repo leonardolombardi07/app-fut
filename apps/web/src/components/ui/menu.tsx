@@ -164,3 +164,34 @@ export function MenuRadioItem({
     </BaseMenu.RadioItem>
   )
 }
+
+/** One of several things that can each be on or off, such as a table's columns. The menu stays open. */
+export function MenuCheckboxItem({
+  checked,
+  onCheckedChange,
+  children,
+  testId,
+}: {
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+  children: ReactNode
+  testId?: string
+}) {
+  return (
+    <BaseMenu.CheckboxItem
+      checked={checked}
+      onCheckedChange={(next: boolean) => {
+        onCheckedChange(next)
+      }}
+      data-testid={testId}
+      className={cn(itemClass, 'group')}
+    >
+      <span className="flex size-4 items-center justify-center rounded border border-border group-data-checked:border-action group-data-checked:bg-action">
+        <BaseMenu.CheckboxItemIndicator className="flex items-center justify-center text-on-action">
+          <Check aria-hidden="true" className="size-3" strokeWidth={3} />
+        </BaseMenu.CheckboxItemIndicator>
+      </span>
+      <span className="min-w-0 flex-1">{children}</span>
+    </BaseMenu.CheckboxItem>
+  )
+}

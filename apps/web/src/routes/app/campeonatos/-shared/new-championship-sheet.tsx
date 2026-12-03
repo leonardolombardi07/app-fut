@@ -304,7 +304,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             <legend className="mb-2 text-sm font-semibold">
               <FormattedMessage id="create.startFrom" />
             </legend>
-            <div className="scroll-thin -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
+            <div className="scroll-strip -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 md:mx-0 md:flex-wrap md:px-0">
               {[fresh, ...sources.map((source) => source.id)].map((id) => {
                 const source = sources.find((row) => row.id === id)
                 const active = id === chosen

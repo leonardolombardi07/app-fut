@@ -1,4 +1,4 @@
-import { macacosIds, seedIds, type Persona } from '@repo/mocks'
+import { macacosIds, seedIds, type Persona } from '@repo/mocks/ids'
 
 /*
  * Every screen of the skeleton, by slice of the product spec. Used by the dev
@@ -78,6 +78,21 @@ export const screenGroups: ScreenGroup[] = [
       },
       { title: 'Você (goalkeeper)', path: '/app/voce', persona: 'goalkeeper' },
       { title: 'Você (in no group)', path: '/app/voce', persona: 'newcomer' },
+      {
+        title: 'Você: statistics across groups',
+        path: '/app/voce/estatisticas',
+        persona: 'macacos',
+      },
+      {
+        title: 'Você: every game played, across groups',
+        path: '/app/voce/estatisticas?aba=jogos',
+        persona: 'organizer',
+      },
+      {
+        title: 'Real group: statistics, Você, game by game',
+        path: `${realGroup}/estatisticas?aba=voce&ver=jogos`,
+        persona: 'macacos',
+      },
       { title: 'Entry: opens the last group, or Você', path: '/app', persona: 'organizer' },
       { title: 'Sessions of the group', path: `${group}/peladas`, persona: 'organizer' },
       { title: 'Session detail', path: nextSession, persona: 'organizer' },
@@ -94,6 +109,46 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Statistics', path: `${group}/estatisticas`, persona: 'organizer' },
       { title: 'Venue page', path: '/app/campo/venue-aterro', persona: 'player' },
       { title: 'Venue page (editable)', path: '/app/campo/venue-aterro', persona: 'organizer' },
+      {
+        title: 'Venue (claimed): overview as its manager',
+        path: `/app/campo/${macacosIds.venue}`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Venue agenda: week, as its manager (requests to answer)',
+        path: `/app/campo/${macacosIds.venue}/agenda`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Venue agenda: as an organizer asking for a court',
+        path: `/app/campo/${macacosIds.venue}/agenda`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Venue agenda: unclaimed venue, booking for a pelada',
+        path: '/app/campo/venue-lagoa/agenda?sessao=session-domingo',
+        persona: 'organizer',
+      },
+      {
+        title: 'Venue agenda: read only',
+        path: '/app/campo/venue-aterro/agenda',
+        persona: 'player',
+      },
+      {
+        title: 'Venue courts and prices',
+        path: `/app/campo/${macacosIds.venue}/campos`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Venue team: staff and managers',
+        path: `/app/campo/${macacosIds.venue}/equipe`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Venue photos',
+        path: `/app/campo/${macacosIds.venue}/midia`,
+        persona: 'macacos',
+      },
     ],
   },
   {

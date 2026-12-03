@@ -8,25 +8,35 @@ import {
   type PlayerId,
   type TeamSetup,
 } from '@repo/domain'
-import { Check, Goal, Shuffle, SquareKanban } from 'lucide-react'
+import { Check, Goal, Shuffle, SquareKanban, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { editTeams, markPresence, newTeamId } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { teamLenses, type Lens } from '../../../../-shared/lens/lens'
 import { LensMenu } from '../../../../-shared/lens/lens-menu'
 import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
-import { BalanceSummary } from '../../../../-shared/team-board/balance-summary'
-import { type Edit } from '../../../../-shared/team-board/team-actions'
+import {
+  activeCount,
+  noFilter,
+  playerMatcher,
+  type BoardFilter,
+} from '../../../../-shared/team-board/board-filter'
+import { duplicated, sortedAll, type Edit } from '../../../../-shared/team-board/team-actions'
 import { TeamBoard } from '../../../../-shared/team-board/team-board'
+import { TeamMenu } from '../../../../-shared/team-board/team-menu'
 import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
 import { type SessionDay } from '../use-session-day'
+import { FilterPanel } from './filter-panel'
 import { GenerateSheet } from './generate-sheet'
 import { SetupChoices } from './setup-choices'
+import { SortMenu } from './sort-menu'
+import { SuggestionsPanel } from './suggestions-panel'
 import { freeKit, suggestTeams, type Friendship } from './suggest-teams'
 
 type TeamsView = 'board' | 'pitch'
@@ -64,6 +74,8 @@ export function TeamEditor({
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [tiesOf, setTiesOf] = useState<PlayerId>()
+  /* What this person looks at: never saved, never part of an edit. */
+  const [filter, setFilter] = useState<BoardFilter>(noFilter)
   /* Ids for suggested teams, so they are the same team from render to render. */
   const [teamIds] = useState(() => Kit.options.map(() => newTeamId()))
 
@@ -95,6 +107,24 @@ export function TeamEditor({
     [teams, squad.byId],
   )
   const tidy = gone.size === 0 || session.status === 'finished'
+
+  const matches = useMemo(() => playerMatcher(filter, squad), [filter, squad])
+  const hiddenTeams = useMemo(() => new Set(filter.hiddenTeams), [filter.hiddenTeams])
+  /* Everyone on the board, and how many of them the filter leaves in sight. */
+  const sight = useMemo(() => {
+    const placed = new Map<PlayerId, boolean>()
+    for (const team of teams) {
+      for (const id of squadOf(team.lineup)) {
+        placed.set(id, placed.get(id) === true || !hiddenTeams.has(team.id))
+      }
+    }
+    const everyone = new Set([...squad.poolIds, ...placed.keys()])
+    const shown = [...everyone].filter(
+      (id) => placed.get(id) !== false && (matches === undefined || matches(id)),
+    ).length
+    return { shown, total: everyone.size }
+  }, [teams, squad.poolIds, hiddenTeams, matches])
+  const filtering = activeCount(filter) > 0
 
   function commit(edit: Edit): Promise<boolean> {
     return editTeams({
@@ -143,6 +173,12 @@ export function TeamEditor({
     )
   }
 
+  function duplicate(team: BoardTeam): void {
+    const kit = freeKit(teams)
+    if (kit) void commit(duplicated(intl, teams, team, newTeamId(), kit))
+  }
+  const onDuplicate = editable && freeKit(teams) ? duplicate : undefined
+
   function markAbsent(playerId: PlayerId): void {
     const attendance = roster.confirmed.find((row) => row.playerId === playerId)
     if (attendance) markPresence({ attendanceId: attendance.id, present: false })
@@ -165,8 +201,14 @@ export function TeamEditor({
         </div>
       ) : null}
 
-      {/* One toolbar, as a Trello board has: how to look on the left, what to do on the right. */}
-      <div className="flex flex-wrap items-center gap-2" data-testid="teams-toolbar">
+      {/*
+        One bar, as a Trello board's header: how to look on the left; what
+        could be better, what to show and what to do on the right.
+      */}
+      <div
+        className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5"
+        data-testid="teams-toolbar"
+      >
         <ViewMenu
           value={view}
           onValueChange={setView}
@@ -183,25 +225,70 @@ export function TeamEditor({
             attributes
           />
         ) : null}
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <BalanceSummary teams={teams} squad={squad} />
+        {filtering ? (
+          <span
+            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface pl-3 text-sm font-semibold max-sm:hidden"
+            data-testid="teams-filtered"
+          >
+            <FormattedMessage
+              id="board.filter.shown"
+              values={{ shown: sight.shown, total: sight.total }}
+            />
+            <IconButton
+              label={intl.formatMessage({ id: 'board.filter.clear' })}
+              className="size-9"
+              onClick={() => {
+                setFilter(noFilter)
+              }}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </IconButton>
+          </span>
+        ) : null}
+        <div className="ml-auto flex items-center gap-1">
+          <SuggestionsPanel
+            teams={teams}
+            squad={squad}
+            bonds={bonds}
+            ties={can('ties.view')}
+            onEdit={editable ? (edit) => void commit(edit) : undefined}
+          />
+          {/* Card order shows only on the board: on the pitch, places decide. */}
+          {editable && view === 'board' ? (
+            <SortMenu
+              onSort={(sort) => {
+                const edit = sortedAll(intl, teams, squad, sort)
+                if (edit) void commit(edit)
+              }}
+            />
+          ) : null}
+          <FilterPanel
+            filter={filter}
+            onChange={setFilter}
+            teams={teams}
+            shown={sight.shown}
+            total={sight.total}
+          />
           {editable ? (
-            <Tooltip label={intl.formatMessage({ id: 'teams.generate' })}>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={setups.length === 0}
-                data-testid="teams-generate"
-                onClick={() => {
-                  setGenerating(true)
-                }}
-              >
-                <Shuffle aria-hidden="true" className="size-4" />
-                <span className="max-lg:sr-only">
-                  <FormattedMessage id="teams.generate" />
-                </span>
-              </Button>
-            </Tooltip>
+            <>
+              <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
+              <Tooltip label={intl.formatMessage({ id: 'teams.generate' })}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={setups.length === 0}
+                  data-testid="teams-generate"
+                  onClick={() => {
+                    setGenerating(true)
+                  }}
+                >
+                  <Shuffle aria-hidden="true" className="size-4" />
+                  <span className="max-lg:sr-only">
+                    <FormattedMessage id="teams.generate" />
+                  </span>
+                </Button>
+              </Tooltip>
+            </>
           ) : null}
           {editable && unsaved && !next ? (
             <Button
@@ -258,6 +345,9 @@ export function TeamEditor({
           onAddTeam={editable && freeKit(teams) ? addTeam : undefined}
           onAbsent={editable ? markAbsent : undefined}
           onEditTies={can('ties.edit') ? setTiesOf : undefined}
+          onDuplicate={onDuplicate}
+          matches={matches}
+          hiddenTeams={hiddenTeams}
         />
       ) : (
         <LineupEditor
@@ -267,6 +357,24 @@ export function TeamEditor({
           insights={insights}
           lens={lens}
           onEdit={editable ? (edit) => void commit(edit) : undefined}
+          matches={matches}
+          hiddenTeams={hiddenTeams}
+          teamMenu={
+            editable
+              ? (team) => (
+                  <TeamMenu
+                    team={team}
+                    teams={teams}
+                    squad={squad}
+                    sessionId={session.id}
+                    onEdit={(edit) => void commit(edit)}
+                    onDuplicate={onDuplicate}
+                    sortable={false}
+                    tone="onPitch"
+                  />
+                )
+              : undefined
+          }
         />
       )}
 

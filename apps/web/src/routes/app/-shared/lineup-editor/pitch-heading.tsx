@@ -8,10 +8,13 @@ export function PitchHeading({
   team,
   className,
   children,
+  menu,
 }: {
   team: TeamSheet
   className?: string
   children?: ReactNode
+  /** What the team can do, last in the bar. */
+  menu?: ReactNode
 }) {
   return (
     <div
@@ -32,6 +35,7 @@ export function PitchHeading({
       <span className="rounded-full bg-position px-2.5 py-0.5 text-xs font-bold text-on-position">
         {formationText(team.lineup.formation)}
       </span>
+      {menu}
     </div>
   )
 }

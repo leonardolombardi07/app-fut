@@ -14,6 +14,7 @@ import {
   type Markdown,
   type Media,
   type MediaContext,
+  type MediaFileOwner,
   type MediaFileType,
   type MediaMatch,
   type MediaNote,
@@ -250,27 +251,28 @@ export async function prepareMedia(file: File): Promise<PreparedMedia | MediaPro
   return 'type'
 }
 
-async function uploadFile(groupId: GroupId, bytes: Blob, contentType: MediaFileType) {
+async function uploadFile(owner: MediaFileOwner, bytes: Blob, contentType: MediaFileType) {
   const id = MediaFileId.parse(newId())
   await ensureBackend()
   /*
    * Outside the write queue: a long video must not hold up every edit made
    * meanwhile. The command that uses the file waits for it anyway.
    */
-  await api.uploadMedia({ id, groupId, contentType, bytes })
+  await api.uploadMedia({ id, owner, contentType, bytes })
   return id
 }
 
 /** Upload a prepared file and its poster. Resolves to the source to put on the media, or `undefined`. */
 export async function uploadMedia(
-  groupId: GroupId,
+  /** Whose file it is: a group's pelada or championship, or a venue itself. */
+  owner: MediaFileOwner,
   prepared: PreparedMedia,
 ): Promise<MediaSource | undefined> {
   try {
-    const fileId = await uploadFile(groupId, prepared.bytes, prepared.contentType)
+    const fileId = await uploadFile(owner, prepared.bytes, prepared.contentType)
     const { width, height } = prepared
     if (prepared.kind === 'image') return { kind: 'image', fileId, width, height }
-    const posterId = await uploadFile(groupId, prepared.poster, 'image/jpeg')
+    const posterId = await uploadFile(owner, prepared.poster, 'image/jpeg')
     return { kind: 'video', fileId, posterId, width, height, durationMs: prepared.durationMs }
   } catch (error) {
     reportFailure(error)

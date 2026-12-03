@@ -27,7 +27,7 @@ import { visibleTo } from '../../../-shared/ledger/model'
 import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
 import { pickableMatches } from '../-shared/recording/match-picker-sheet'
-import { type TeamPages } from '../-shared/team-link'
+import { TeamLink, type TeamPages } from '../-shared/team-link'
 import { type SessionPlay } from '../-shared/use-session-play'
 
 /*
@@ -118,7 +118,11 @@ export function AboutCard({ description }: { description: Markdown }) {
   )
 }
 
-/** The match rolling now, then the most recent, each with the number it has in the day. */
+/**
+ * The match rolling now, then the most recent, each with the number it has in
+ * the day. A day of one match shows it large, as the game of the day, with no
+ * way on to a list that holds nothing more.
+ */
 export function LatestMatchesCard({
   sessionId,
   play,
@@ -130,9 +134,10 @@ export function LatestMatchesCard({
 }) {
   const latest = useMemo(() => pickableMatches(play.matches).slice(0, shownMatches), [play.matches])
   if (latest.length === 0) return null
+  const only = play.matches.length === 1
   return (
     <Card className="flex flex-col gap-1" data-testid="latest-matches">
-      <CardTitle id="session.latest.title" />
+      <CardTitle id={only ? 'session.latest.only' : 'session.latest.title'} />
       <ol>
         {latest.map(({ match, number }) => (
           <li key={match.id} className="flex border-b border-border last:border-b-0">
@@ -142,36 +147,56 @@ export function LatestMatchesCard({
               events={play.eventsByMatch.get(match.id) ?? []}
               open={{ sessionId, testId: `latest-match-${String(number)}` }}
               pages={pages}
+              featured={only}
             />
           </li>
         ))}
       </ol>
-      <AreaLink area="matches" sessionId={sessionId}>
-        <FormattedMessage id="session.latest.all" values={{ count: play.matches.length }} />
-      </AreaLink>
+      {only ? null : (
+        <AreaLink area="matches" sessionId={sessionId}>
+          <FormattedMessage id="session.latest.all" values={{ count: play.matches.length }} />
+        </AreaLink>
+      )}
     </Card>
   )
 }
 
-/** The teams as they stand now: who wears what, and how many each has. */
-export function TeamsCard({ sessionId, play }: { sessionId: SessionId; play: SessionPlay }) {
+/** The teams as they stand now: who wears what, and how many each has. Each leads to its page. */
+export function TeamsCard({
+  sessionId,
+  play,
+  pages,
+}: {
+  sessionId: SessionId
+  play: SessionPlay
+  pages: TeamPages
+}) {
   if (play.teams.length === 0) return null
+  /* One match between the only two teams: its card already shows both. */
+  if (play.matches.length === 1 && play.teams.length <= 2) return null
   return (
     <Card className="flex flex-col gap-3" data-testid="overview-teams-card">
       <CardTitle id="hub.teams" />
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-2">
+      <ul className="-mx-2 grid grid-cols-2 gap-x-2 gap-y-1">
         {play.teams.map((team) => (
-          <li key={team.id} className="flex min-w-0 items-center gap-2">
-            <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
-            <span className="min-w-0">
-              <span className="block truncate font-semibold">{team.name}</span>
-              <span className="block text-xs text-text-muted">
-                <FormattedMessage
-                  id="board.team.count"
-                  values={{ count: squadOf(team.lineup).length }}
-                />
+          <li key={team.id} className="flex min-w-0">
+            <TeamLink
+              sessionId={sessionId}
+              teamId={team.id}
+              pages={pages}
+              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1 hover:bg-surface-muted hover:no-underline"
+            >
+              <KitBadge kit={team.kit} colours={team.colours} name={team.name} size="sm" />
+              <span className="min-w-0">
+                <span className="block truncate font-semibold">{team.name}</span>
+                <span className="block text-xs text-text-muted">
+                  <FormattedMessage
+                    id="board.team.count"
+                    values={{ count: squadOf(team.lineup).length }}
+                  />
+                </span>
               </span>
-            </span>
+            </TeamLink>
           </li>
         ))}
       </ul>

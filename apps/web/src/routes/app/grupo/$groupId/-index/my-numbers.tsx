@@ -10,6 +10,7 @@ import { unknownValue } from '@/lib/punctuation'
 import { Section } from '../../../-shared/screen'
 import { type Period } from '../../../-shared/stats/period'
 import { useStats } from '../../../-shared/stats/use-stats'
+import { allSources } from '../../../-shared/stats/scope'
 
 function Figure({ label, value }: { label: string; value: string }) {
   return (
@@ -40,7 +41,7 @@ export function MyNumbers({
   const format = useFormat()
   const year = new Date(now()).getFullYear()
   const period: Period = useMemo(() => ({ kind: 'year', year }), [year])
-  const { stats } = useStats(groupId, insights, period, 'all', 'players')
+  const { stats } = useStats(groupId, insights, period, allSources, 'players')
   const row = stats.players.get(viewerId)
   const place = useMemo(() => {
     if (!row || row.goals === 0) return undefined

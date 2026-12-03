@@ -19,7 +19,14 @@ export const stats = {
   'stats.team.rule':
     'No gol, quem menos sofreu gols por jogo como goleiro. Na linha, a maior nota: pontos por jogo mais gols e assistências por jogo. Todos com pelo menos {count, plural, one {# pelada} other {# peladas}}; no gol, também {count, plural, one {# jogo} other {# jogos}} como goleiro. Nota igual: mais jogos, depois mais gols.',
   'stats.team.missing':
-    'Faltam jogadores de linha com {count, plural, one {# pelada} other {# peladas}} para montar o time. Diminua o mínimo de peladas para ver.',
+    '{open, plural, one {Falta # jogador} other {Faltam # jogadores}} de linha com {count, plural, one {# pelada} other {# peladas}} para completar o time. Diminua o mínimo de peladas ou escolha um time menor.',
+  'stats.team.open': 'Vaga',
+  'stats.condensed.you':
+    '{games, plural, one {# jogo} other {# jogos}} · {rate} de aproveitamento · {goals, plural, one {# gol} other {# gols}}',
+  'stats.team.open.why':
+    '{placed, plural, =0 {Nenhum jogador de linha tem} one {Só # jogador de linha tem} other {Só # jogadores de linha têm}} {count, plural, one {# pelada} other {# peladas}} ou mais, e {placed, plural, =0 {não há quem pôr aqui} one {ele já está no time} other {todos já estão no time}}. Diminua o mínimo de peladas para preencher.',
+  'stats.team.noKeeper.why':
+    'Ninguém tem {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} no gol. Diminua o mínimo de peladas para ver um goleiro.',
   'stats.team.noKeeper': 'Sem goleiro com o mínimo',
   'stats.team.score': 'Nota',
   'stats.team.conceded': 'Gols sofridos por jogo',
@@ -94,6 +101,8 @@ export const stats = {
   'stats.duel.served':
     'Passes para gol: {a} serviu {b} {served, plural, =0 {nenhuma vez} one {# vez} other {# vezes}}; {b} serviu {a} {back, plural, =0 {nenhuma vez} one {# vez} other {# vezes}}',
   'stats.duel.shareText': 'Mano a mano: {a} {score} {b}. {group}, {period}.',
+  'stats.duel.skills.hint': 'Como estão hoje no grupo, não só no período.',
+  'stats.duel.skills.none': '{name} ainda não tem atributos no grupo.',
 
   'stats.historic.title': 'Jogos históricos',
   'stats.historic.hint':
@@ -163,12 +172,27 @@ export const stats = {
     'Depois da primeira pelada, os números do grupo aparecem aqui: gols, presença, vitórias e recordes.',
 
   'stats.period': 'Período',
-  'stats.scope': 'O que contar',
-  'stats.scope.all': 'Tudo',
-  'stats.scope.sessions': 'Peladas',
-  'stats.scope.competitions': 'Campeonatos',
-  'stats.scope.hint':
-    '{scope, select, sessions {Só as peladas} competitions {Só os jogos dos campeonatos do grupo} other {Peladas e jogos dos campeonatos do grupo}}',
+  'stats.filters': 'Filtros',
+  'stats.filters.active': '{count, plural, one {filtro ativo} other {filtros ativos}}',
+  'stats.filters.clear': 'Limpar filtros',
+  'stats.filters.done': 'Mostrar resultados',
+  'stats.filters.sessions': 'Peladas',
+  'stats.filters.competitions': 'Campeonatos',
+  'stats.filters.weekdays': 'Dia da semana',
+  'stats.filters.all.f': 'Todas',
+  'stats.filters.all.m': 'Todos',
+  'stats.filters.none.f': 'Nenhuma',
+  'stats.filters.none.m': 'Nenhum',
+  'stats.filters.some': '{count} de {total}',
+  'stats.filters.search.sessions': 'Buscar pelada',
+  'stats.filters.search.competitions': 'Buscar campeonato',
+  'stats.filters.noMatch': 'Nada encontrado',
+  'stats.filters.sessions.empty': 'Nenhuma pelada neste período',
+  'stats.filters.competitions.empty': 'Nenhum jogo de campeonato neste período',
+  'stats.filters.label.sessions':
+    '{kind, select, none {Sem peladas} other {{count, plural, one {# pelada} other {# peladas}}}}',
+  'stats.filters.label.competitions':
+    '{kind, select, none {Sem campeonatos} other {{count, plural, one {# campeonato} other {# campeonatos}}}}',
   'stats.period.lastYear': 'Últimos 12 meses',
   'stats.period.all': 'Tudo',
   'stats.period.custom': 'Personalizado',
@@ -186,7 +210,8 @@ export const stats = {
   'stats.highlight.ranking': 'Ver ranking',
   'stats.ranking.table': 'Abrir na tabela',
   'stats.ranking.resize': 'Largura do ranking',
-  'stats.ranking.rateRule': '{hint} Com pelo menos {count, plural, one {# pelada} other {# peladas}}.',
+  'stats.ranking.rateRule':
+    '{hint} Com pelo menos {count, plural, one {# pelada} other {# peladas}}.',
   'stats.ranking.sample':
     '{games, plural, =0 {sem jogos registrados} one {# jogo} other {# jogos}} · {days, plural, one {# pelada} other {# peladas}}',
   'stats.board.open': 'Ver o ranking completo',
@@ -220,8 +245,7 @@ export const stats = {
   'stats.games.custom': 'Personalizar',
   'stats.games.range.atLeast':
     'Pelo menos {min} {total, plural, one {da # pelada} other {das # peladas}}',
-  'stats.games.range.atMost':
-    'Até {max} {total, plural, one {da # pelada} other {das # peladas}}',
+  'stats.games.range.atMost': 'Até {max} {total, plural, one {da # pelada} other {das # peladas}}',
   'stats.games.range.between':
     'De {min} a {max} {total, plural, one {da # pelada} other {das # peladas}}',
   'stats.games.players': '{count} de {total, plural, one {# jogador} other {# jogadores}} na faixa',
@@ -245,17 +269,14 @@ export const stats = {
   'stats.games.max.more': 'Aumentar o máximo',
   'stats.games.auto.hint':
     'Mais de uma pelada: {count, plural, one {# pelada} other {# peladas}} ou mais',
-  'stats.games.auto.summary':
-    'Padrão: mais de uma pelada ({count} ou mais)',
+  'stats.games.auto.summary': 'Padrão: mais de uma pelada ({count} ou mais)',
   'stats.games.none.hint': 'Ninguém fica de fora',
-  'stats.games.equals':
-    'Dá {count, plural, =0 {nenhuma pelada} one {# pelada} other {# peladas}}',
+  'stats.games.equals': 'Dá {count, plural, =0 {nenhuma pelada} one {# pelada} other {# peladas}}',
   'stats.games.empty': 'Ninguém nessa faixa. Afrouxe um dos limites.',
   'stats.games.backwards': 'O máximo ficou abaixo do mínimo.',
   'stats.games.reset': 'Voltar ao padrão',
   'stats.games.apply': 'Aplicar',
-  'stats.games.capNote':
-    'Só jogadores com até {count, plural, one {# pelada} other {# peladas}}',
+  'stats.games.capNote': 'Só jogadores com até {count, plural, one {# pelada} other {# peladas}}',
   'stats.games.capLabel': 'até {count, plural, one {# pelada} other {# peladas}}',
   'stats.games.noLineups': 'Nenhuma pelada neste período.',
 
@@ -306,6 +327,8 @@ export const stats = {
     '{day}: {known, select, no {gols não contados} other {{count, plural, one {# gol} other {# gols}}}}',
   'stats.chart.bar.matches':
     '{day}: {known, select, no {jogos não registrados} other {{count, plural, =0 {nenhum jogo registrado} one {# jogo} other {# jogos}}}}',
+  'stats.chart.bar.pointsRate':
+    '{day}: {known, select, no {sem escalação registrada} other {{value} de aproveitamento}}',
   'stats.chart.bar.won':
     '{day}: {known, select, no {sem escalação registrada} other {{count, plural, =0 {nenhuma vitória} one {# vitória} other {# vitórias}}}}',
   'stats.player.day.played': '{day}: jogou',
@@ -350,7 +373,6 @@ export const stats = {
   'stats.board.pairs.hint':
     'No mesmo time, com pelo menos {count, plural, one {# jogo} other {# jogos}} juntos',
   'stats.board.pair': '{a} e {b}',
-  'stats.board.pair.record': '{games, plural, one {# jogo} other {# jogos}} · {drawn} E · {lost} D',
   'stats.board.empty': 'Ninguém pontuou neste período',
   'stats.board.empty.hint': 'Os rankings aparecem quando há gols ou jogos registrados.',
   'stats.board.onlyTotals':
@@ -379,6 +401,9 @@ export const stats = {
   'stats.result.won': 'V',
   'stats.result.drawn': 'E',
   'stats.result.lost': 'D',
+  'stats.result.count.won': '{count, plural, one {# vitória} other {# vitórias}}',
+  'stats.result.count.drawn': '{count, plural, one {# empate} other {# empates}}',
+  'stats.result.count.lost': '{count, plural, one {# derrota} other {# derrotas}}',
 
   'stats.metric.days': 'Dias de jogo',
   'stats.metric.days.short': 'Dias',

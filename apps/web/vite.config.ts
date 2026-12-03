@@ -7,6 +7,8 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   server: { port: 3000 },
   resolve: { tsconfigPaths: true },
+  /* The map's worker is an ES module that imports a shared chunk. */
+  worker: { format: 'es' },
   plugins: [
     tailwindcss(),
     tanstackStart(),

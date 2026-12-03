@@ -100,6 +100,16 @@ It is v9, whose API differs from v8: `useTable` with `tableFeatures(...)`, not `
 
 In ESLint flat config, a later block that sets the same rule replaces the earlier options for matching files. Keep exactly one entry per rule per file set in `eslint.config.js`, and prove any new ban by linting a sample violation.
 
+## Performance
+
+Measured on 2026-12-03 (see the roadmap); these keep it:
+
+- **The first script is what every page pays for.** `routes/__root.tsx` never imports the `@/lib/data` barrel (it takes `FailureNotice` from its own file). A route file's `validateSearch`, `params`, `loader` and `beforeLoad` stay in the first script with everything they import: take their schemas from a small `.ts` file (`profile-tab.ts`, `metric-ids.ts`, a `filters.ts`), never from a screen's module, and reach the data layer there only through a dynamic import.
+- **`@repo/mocks` is imported by value only as `@repo/mocks/ids`.** Anything else from it is a type import or goes through the dynamic import in `@/lib/data/backend`.
+- **The workspace packages are declared `sideEffects: false`**: a module in them must not rely on being imported for its effect alone.
+- **`@/lib/intl` is the app's `intl`**: do not mount react-intl's own `IntlProvider`, which formats every label from scratch on every render.
+- **Measure before and after** on a production build (`vite build`, then `node .output/server/index.mjs`), not on the dev server: two changes that looked obvious here made things slower.
+
 ## Known limits
 
 - TypeScript stays on 6.0 until `typescript-eslint` supports 7.

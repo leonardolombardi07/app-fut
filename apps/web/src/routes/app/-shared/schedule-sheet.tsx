@@ -326,7 +326,7 @@ function ScheduleDrawer({
                   <legend className="mb-2 text-sm font-semibold">
                     <FormattedMessage id={`create.session.from.${kind}Title`} />
                   </legend>
-                  <div className="scroll-thin -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1">
+                  <div className="scroll-strip -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1">
                     {row.map((source) => {
                       const id = sourceKey(source)
                       const label = sourceLabel(source)

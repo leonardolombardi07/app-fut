@@ -1,33 +1,47 @@
-import { occasionKey, type GroupStats, type PlayerDay, type PlayerId } from '@repo/domain'
+import {
+  occasionKey,
+  pointsRate,
+  resultPoints,
+  type GroupStats,
+  type PlayerDay,
+  type PlayerId,
+  type PlayerStats,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
+import { cn } from '@/lib/cn'
+import { unknownValue } from '@/lib/punctuation'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 import { Section } from '../screen'
 import { DayChart, type DayBar } from './day-chart'
-import { DaysLayout, MeasureChips } from './days-layout'
+import { DaysLayout } from './days-layout'
 import { Heatmap, type HeatCell, type HeatValue } from './heatmap'
 import { isDated, type DatedDay } from './occasion'
 import { type DayRange } from './overview'
+import { Sparkline } from './sparkline'
 
 /** What one player's days are measured by. */
-type Measure = 'presence' | 'games' | 'won' | 'goals' | 'assists' | 'minutes' | 'goalsPerGame'
+type Measure =
+  'presence' | 'games' | 'won' | 'pointsRate' | 'goals' | 'assists' | 'minutes' | 'goalsPerGame'
 const playerMeasures: readonly Measure[] = [
   'presence',
-  'games',
-  'won',
   'goals',
   'assists',
-  'minutes',
+  'games',
+  'won',
+  'pointsRate',
   'goalsPerGame',
+  'minutes',
 ]
 
 const measureLabel: Record<Measure, MessageKey> = {
   presence: 'stats.measure.players',
   games: 'stats.measure.matches',
   won: 'stats.measure.won',
+  pointsRate: 'stats.metric.pointsRate',
   goals: 'stats.measure.goals',
   assists: 'stats.measure.assists',
   minutes: 'stats.measure.minutes',
@@ -38,6 +52,7 @@ const measureLabel: Record<Measure, MessageKey> = {
 const barLabel: Record<Exclude<Measure, 'presence'>, MessageKey> = {
   games: 'stats.chart.bar.matches',
   won: 'stats.chart.bar.won',
+  pointsRate: 'stats.chart.bar.pointsRate',
   goals: 'stats.chart.bar.goals',
   assists: 'stats.chart.bar.assists',
   minutes: 'stats.chart.bar.minutes',
@@ -65,6 +80,13 @@ function measureOf(played: Played, measure: Measure): number | null {
       return games === 0 ? null : games
     case 'won':
       return games === 0 ? null : sum(played, (mine) => mine.won)
+    case 'pointsRate':
+      return games === 0
+        ? null
+        : ((sum(played, (mine) => mine.won) * resultPoints.won +
+            sum(played, (mine) => mine.drawn) * resultPoints.drawn) /
+            (games * resultPoints.won)) *
+            100
     case 'goals':
       return played.every(({ day }) => day.goals === null)
         ? null
@@ -79,6 +101,28 @@ function measureOf(played: Played, measure: Measure): number | null {
         : sum(played, (mine) => mine.minutes)
     case 'goalsPerGame':
       return games === 0 ? null : sum(played, (mine) => mine.goalsInGames) / games
+  }
+}
+
+/** The player's number for the whole period, `null` where the logging cannot say. */
+function totalOf(row: PlayerStats, measure: Measure): number | null {
+  switch (measure) {
+    case 'presence':
+      return row.days
+    case 'games':
+      return row.games
+    case 'won':
+      return row.games === 0 ? null : row.won
+    case 'pointsRate':
+      return pointsRate(row)
+    case 'goals':
+      return row.goals
+    case 'assists':
+      return row.assists
+    case 'minutes':
+      return row.timedGames === 0 ? null : row.minutes
+    case 'goalsPerGame':
+      return row.games === 0 ? null : row.goalsInGames / row.games
   }
 }
 
@@ -111,7 +155,8 @@ export function PlayerDays({
 }) {
   const intl = useIntl()
   const format = useFormat()
-  const [measure, setMeasure] = useState<Measure>('presence')
+  /* A measure with bars, so the chart is there from the start; presence is one tap away. */
+  const [measure, setMeasure] = useState<Measure>('goals')
   const row = stats.players.get(playerId)
 
   /* Each date's days, oldest first, and what the player did on each. */
@@ -152,6 +197,8 @@ export function PlayerDays({
           return format.duration(value)
         case 'goalsPerGame':
           return format.average(value)
+        case 'pointsRate':
+          return format.percent(value)
         case 'presence':
         case 'games':
         case 'won':
@@ -216,6 +263,39 @@ export function PlayerDays({
     return { cells, bars }
   }, [dates, measure, intl, format])
 
+  /* Each measure's period number and its trend, one point per date played. */
+  const trends = useMemo(
+    () =>
+      playerMeasures.map((id) => ({
+        id,
+        total: row === undefined ? null : totalOf(row, id),
+        /* Presence is the same on every day played: no line to draw. */
+        values:
+          id === 'presence'
+            ? []
+            : dates.flatMap(({ played }) => (played.length === 0 ? [] : [measureOf(played, id)])),
+      })),
+    [dates, row],
+  )
+  function totalText(id: Measure, value: number | null): string {
+    if (value === null) return unknownValue
+    switch (id) {
+      case 'presence':
+        return intl.formatNumber(value)
+      case 'minutes':
+        return format.duration(value)
+      case 'goalsPerGame':
+        return format.average(value)
+      case 'pointsRate':
+        return format.percent(value)
+      case 'games':
+      case 'won':
+      case 'goals':
+      case 'assists':
+        return intl.formatNumber(value)
+    }
+  }
+
   return (
     <Section title={intl.formatMessage({ id: 'stats.days.title' })}>
       <Card className="@container flex flex-col gap-4" data-testid="player-days">
@@ -229,15 +309,41 @@ export function PlayerDays({
             <FormattedMessage id="stats.player.days.hint" />
           </p>
         </div>
-        <MeasureChips
-          label={intl.formatMessage({ id: 'stats.measure' })}
-          options={playerMeasures.map((value) => ({
-            value,
-            label: intl.formatMessage({ id: measureLabel[value] }),
-          }))}
-          value={measure}
-          onChange={setMeasure}
-        />
+        {/*
+         * The period's numbers with how they went day by day, as the group's
+         * overview shows the group's; each also picks what the calendar and
+         * the bars below are measured by.
+         */}
+        <ul
+          className="grid grid-cols-2 gap-2 @xl:grid-cols-4 @6xl:grid-cols-8"
+          aria-label={intl.formatMessage({ id: 'stats.measure' })}
+          data-testid="player-trends"
+        >
+          {trends.map((trend) => (
+            <li key={trend.id} className="flex">
+              <button
+                type="button"
+                aria-pressed={measure === trend.id}
+                data-testid={`player-trend-${trend.id}`}
+                className={cn(
+                  'flex min-h-11 w-full min-w-0 flex-col gap-1 rounded-xl border p-3 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action',
+                  measure === trend.id ? 'border-action bg-surface-muted' : 'border-border',
+                )}
+                onClick={() => {
+                  setMeasure(trend.id)
+                }}
+              >
+                <span className="truncate text-sm font-semibold text-text-muted">
+                  {intl.formatMessage({ id: measureLabel[trend.id] })}
+                </span>
+                <span className="font-display text-3xl leading-none tabular-nums">
+                  {totalText(trend.id, trend.total)}
+                </span>
+                <Sparkline values={trend.values} />
+              </button>
+            </li>
+          ))}
+        </ul>
         <DaysLayout
           calendar={<Heatmap cells={cells} from={range.from} to={range.to} />}
           chart={measure === 'presence' || bars.length === 0 ? null : <DayChart bars={bars} />}

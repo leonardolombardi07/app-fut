@@ -159,7 +159,7 @@ export function SessionHub({
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
               /* A phone scrolls the areas sideways in one row instead of stacking them into a tall header. */
-              className="scroll-thin flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
+              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap md:px-8 lg:max-w-1/2 lg:justify-end lg:px-0"
             >
               {shownTabs.map((item) => (
                 <Link

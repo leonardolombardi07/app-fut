@@ -57,7 +57,7 @@ export function Tabs<Value extends string>({
       <BaseTabs.List
         ref={list}
         aria-label={label}
-        className="scroll-thin relative flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-border"
+        className="scroll-strip relative flex min-w-0 gap-1 overflow-x-auto overflow-y-hidden border-b border-border"
       >
         {items.map((item) => (
           <BaseTabs.Tab

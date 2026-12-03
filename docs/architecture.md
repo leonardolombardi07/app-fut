@@ -155,7 +155,7 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; online-on
 - **Mock server** (`@repo/mocks`): Mock Service Worker handlers over a crude store kept in browser storage. It validates input, enforces `can()` and the entry policy, and is idempotent on the command id. It runs in the page through a service worker, and under Node for the contract tests.
 - **Typed client and OpenAPI document** (`@repo/api-client`): the client is typed from the schemas; `openapi.json` is generated from them and a test fails if it is stale.
 - **Web data layer** (`@/lib/data`): one API-backed TanStack DB collection per resource. Every write is a named command sent through the client. A loading gate renders screens only when the data has arrived.
-- **One switch** (`VITE_PROTOTYPE`, on by default): with it off the mock server does not start and `/dev` answers 404. It does **not** remove the personas (they are the only identity until real authentication exists), and the seed code is still imported by the build. A build with the flag off has not been inspected.
+- **One switch** (`VITE_PROTOTYPE`, on by default): with it off the mock server does not start and `/dev` answers 404. It does **not** remove the personas (they are the only identity until real authentication exists). The app imports only `@repo/mocks/ids` by value (the personas and the seed's well-known ids, a file with no code behind it); the server, the seed and Mock Service Worker load through one dynamic import in `@/lib/data/backend`, so they are not in the first script. A build with the flag off has not been inspected.
 
 Two write styles, on purpose:
 
@@ -188,6 +188,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Real-time signals.** A `BroadcastChannel` stands in for the vendor: it reaches tabs and windows of one browser, not other devices, and has no reconnect, missed-message or access-token handling. The real adapter must read everything again when it reconnects.
 - **Read scoping of ballots.** Every client receives every ranked ballot with its voter. The screens show only the aggregates; the real API returns a person their own ballot and everyone the projection (`bestOf`), never who ranked whom.
 - **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes, the log of attribute edits and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
+- **A person's history across groups.** `/app/voce/estatisticas` gathers the viewer's peladas, games and logs from every group's raw rows on the client. The real API serves a person their own history (their days and matches, and their row of the numbers) and never the rows of a group they are not in, nor anyone else's history across groups.
 - **Read scoping of contact.** A player's WhatsApp, phone and Instagram each carry their own audience (`nobody`, `groups`, `network`), but every client receives every player's contact and `visibleContact` is applied by the screen. The API must return a channel only to whom it reaches: "groups" means people in a group of the player's, and the people of a group the player is booked to play for (and the reverse), as `contactRelation` defines, counting only bookings at sessions still scheduled or live; the network card carries only `network` channels. A minor's contact is never stored (`setContact` refuses it) and never returned. A contact phone is what the player typed: it is not the verified phone of the account.
 
 Real in the mock, and covered by the contract tests: input validation, command authorization through `can()`, the entry policy with logged overrides, idempotency on the command id, and the append-only rules of the match log and the ledger.
@@ -393,7 +394,11 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Venue` | A place with courts (a local in the UI), shared by every group that plays there |
 | `UsualSlot` | One of a group's usual days: weekday, time, venue and maybe a court (dia de jogo). The first is the main one |
 | `VenueChange` | One line of a venue's edit log: who changed which part, and when |
-| `Club` | The business that runs a venue, once it claims the venue's page (not built) |
+| `Club` | The business that runs a venue once it claims the venue's page; its managers are accounts (section 25) |
+| `Booking` | A court held for a span of time, for a group or for the venue itself (reserva) |
+| `CourtRate` | One line of a venue's price list: weekdays, a span of the day, maybe one court, a price per hour |
+| `VenueStaff` | Someone who works at a venue, as its page lists them; not an account |
+| `VenueMedia` | A photo or video of a venue itself or of one of its courts |
 | `Media` | A photo or video of a pelada or a championship (mídia): its file, what it is about, the match and lines it shows, who is in it |
 | `MediaFile` | The uploaded bytes of a photo, a video or a video's poster frame |
 | `MediaNote` | A note pinned to a place of a photo or video and, on a video, to a stretch of time |
@@ -550,7 +555,7 @@ Group insights read finished matches and finished sessions only, so a goal or a 
 
 ### Statistics read peladas and championships (2026-11-26)
 
-`groupStats` counts a group's championship games beside its peladas. Its day is an **occasion**: one pelada, or one calendar day of one championship's games in the championship's time zone; records and days point at an occasion, never at a session alone. Only games whose goals count are read (no W.O., award or replayed game). What is pelada-only by nature stays so: tallies, presence, polls and "winner stays on". The caller picks what to read (`sessions`, `competitions`), so the group's screen (with a scope: peladas, championships or both), one pelada's page and one championship's page are the same projection, and their numbers agree. Group insights (ratings, reliability, bonds) still read peladas only.
+`groupStats` counts a group's championship games beside its peladas. Its day is an **occasion**: one pelada, or one calendar day of one championship's games in the championship's time zone; records and days point at an occasion, never at a session alone. Only games whose goals count are read (no W.O., award or replayed game). What is pelada-only by nature stays so: tallies, presence, polls and "winner stays on". The caller picks what to read (`sessions`, `competitions`), so the group's screen (filtered by which peladas, which championships and which weekdays, `stats/scope.ts`), one pelada's page and one championship's page are the same projection, and their numbers agree. Group insights (ratings, reliability, bonds) still read peladas only.
 
 ### Minutes played (2026-12-01)
 
@@ -563,6 +568,15 @@ Rejected: falling back to the planned length for untimed matches (a guess shown 
 Pressing a player anywhere (a list row, a ranking, a table, a pitch, a team board's menu, a similar player) opens them in the resizable side panel, not on their page. The app's shell hosts one panel (`PeekHost` in `routes/app/-shared/player-peek.tsx`) for the group on screen, else the viewer's last group; it reads the group's insights only while open, and closes on navigation. A screen with its own side column (the statistics, the roster) provides its own opener (`PeekProvider`), so a player and a ranking or attribute never stack. Every trigger stays a real link to `/app/jogador/$playerId` (`PlayerLink`, `peekOnClick`): a modified click opens the page, and it can be copied or shared. On a phone, and on screens that own the window (the board, the scoreboard), the panel opens full screen. Pitches being edited keep a tap for moving; only pitches that are looked at open the player.
 
 Rejected: wiring a panel into every screen (a dozen copies of the same state); a modal profile with no address.
+
+### A player's games, and their own numbers across groups (2026-12-02)
+
+- **`playerHistory` is the statistics read from one player's side**: their days (occasions) and, under each, their matches, with the side, the result and what they did. It takes the same input `groupStats` took and that player's row of it, and both start from `occasionsOf`, so the list and the numbers above it count the same matches on the same days. A match shows once per side a lineup puts them on (a goalkeeper shared by both teams has two lines, as they have two games). Every level of logging shows: a day known by presence or a total has no match to list and says so; a match that names them in its log but has no lineup shows with no result and is not a game.
+- **In a group's statistics it lives inside Você**: a switch between the summary and the games (`?ver=jogos`), with the last games beside the summary on a wide window. It reads the period and the filters of the screen, never a ranking or the games range.
+- **`/app/voce/estatisticas` is the person's own, across groups**: `groupStats` over every pelada and championship of their groups, plus any other they were on the list of or lined up in (a guest, a hired goalkeeper, a championship with no group). Only the viewer's own row is read, with no places, partners or rivals, which are relative to one group; each group's share leads to that group's Você. A period (everything by default) and a group are in the address. Nobody else's numbers across groups are shown anywhere (section 10, the network card).
+- A championship game has no page yet, so its line is not a link: its day leads to the championship's games.
+
+Rejected: a seventh tab on the group's statistics (the tabs are about the group, and six already scroll on a phone); the games as one more section at the foot of Você (under four long ones); the games only in a side panel (no address, and a phone would get an overlay); merging tabs to make room (Mano a mano and the rankings are reached by name); a second projection for the list (it would drift from the numbers).
 
 ### The best of the session (2026-11-26)
 
@@ -588,7 +602,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 
 - **One ordered write queue per client.** Commands reach the API in the order they were made.
 - **A read barrier per resource.** While optimistic writes of a resource are in flight, reads of it wait; a read overtaken by a write is made again. A signal therefore cannot erase what was just tapped.
-- **Signals carry resource names only** (section 9). The backend publishes after commit. The client gathers signals that arrive together and refetches those resources. It subscribes before its first read, so nothing that changes while loading is missed. A tab does not hear its own signals.
+- **Signals carry resource names only** (section 9). The backend publishes after commit. The client gathers signals that arrive together and refetches those resources. It subscribes before its first read, so nothing that changes while loading is missed: the first read is started by the `/app` route's loader (`warm`), beside the screen's code and not after it renders, and `warm` and `DataGate` both subscribe first (`startRealtime`, once for the page's life). A tab does not hear its own signals.
 - **Teams change by `changeTeams`**: a list of before and after per team, applied all or none, refused if any "before" is no longer true. Two organizers editing different teams both succeed; editing the same team, the second is told.
 - **A suggestion is not data.** It is saved by "use these teams" or by the first change made to it.
 
@@ -608,7 +622,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
 | Attributes, playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
-| Session and group settings (name, icon and colour included), entry policy, caixa rules, usual days | Creating a group, session or championship: no delete exists |
+| Session and group settings (name, icon, colour, format and prices included: a price moves no money), entry policy, caixa rules, usual days, organizers (a member's role) | Creating a group, session or championship: no delete exists |
 | Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, a ranked ballot (sent whole, one step), peer rating | Ending a championship match: the bracket moves on |
 | A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
@@ -618,7 +632,9 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Championship settings: timing, time zone, discipline, registration, availability, referees (compare-and-set) | Abandoned games and their decisions: the teams act on them; a different decision is a new event |
 | Referees on games, one at a time or shared out on the agenda | Suspension and late-entry rulings: public, reversed by a void ruling |
 | | Marking notices read: it changes nothing shared |
-| Venue details, hours, amenities, contact and courts (each undo is one more line in the venue's log) | Creating a venue: another group may already have picked it, and there is no deleting one |
+| Venue details, hours, amenities, contact, courts, the pin on the map, staff and the price list (each undo is one more line in the venue's log) | Creating a venue: another group may already have picked it, and there is no deleting one |
+| A venue's own media: adding (undone by taking it down), its caption and court, taking it down | Bookings: asking, the venue's answer and cancelling (the other side acts on it, and it carries a price) |
+| | A club's managers: who runs a place is trust |
 | | Divisions: making a series and starting a season (the server creates championships and games) |
 | Media: adding (undone by taking it down), its title, description, match, lines and people, taking it down and putting it back | Uploading a file: nothing shows it until a media item names it |
 | Notes on media: adding, moving, retiming, rewriting, removing | |
@@ -694,12 +710,12 @@ Decided 2026-11-26. Nothing in the app is called "Início" or "Mais": each place
 
 - **Words** (2026-11-26): a venue is a *local* in the UI and a court is a *campo*; the address stays `/app/campo/...`.
 - A venue has courts (format, team size, surface, roof), an address, a Google Maps place id when picked from Maps, a time zone, opening hours (one span per weekday; an empty list is "not known", never "closed"), amenities, contact and a **claim**: `unclaimed`, or `claimed` by a club.
-- **Who edits** (`mayEditVenue`, used by the UI and the API): nobody but its club once claimed; until then an admin of any group that has a usual day there. Anyone signed in may create a venue that is not in the app (`createVenue`, with its first court).
-- **Every edit appends a `VenueChange`** with who and what (`created`, `details`, `hours`, `amenities`, `contact`, `court`, `courtRemoved`), shown on the venue page. That log is the price of letting several groups keep one page.
-- `removeCourt` is refused for the last court and for a court a session, a usual day or a championship game points at.
-- The venue page never shows a group's members or money: groups and their days, plus upcoming sessions of the viewer's own groups and running championships there.
+- **Who edits** (`mayEditVenue`, used by the UI and the API): its club's managers once claimed, and nobody else (section 25); until then an admin of any group that has a usual day there. Anyone signed in may create a venue that is not in the app (`createVenue`, with its first court).
+- **Every edit appends a `VenueChange`** with who and what (`created`, `details`, `hours`, `amenities`, `contact`, `court`, `courtRemoved`, `location`, `staff`, `pricing`), shown on the venue page. That log is the price of letting several groups keep one page.
+- `removeCourt` is refused for the last court and for a court a session, a usual day, a championship game, a booking that holds it or a price of its own points at.
+- The venue never shows a group's members or money: groups and their days, upcoming sessions of the viewer's own groups and running championships there. Its agenda (section 25) also shows anyone signed in that a court is taken and by which group; a pelada's name, a booking's note, its price and who asked show only to that group's people and the venue's managers.
 
-Not built, and the model leaves room for it: claiming a venue and the `Club` itself, a club editing alone, a venue's free slots and booking, picking a venue from Google Maps (`placeId` is stored but nothing fills it yet), venue search by distance (PostGIS), and times shown in the venue's time zone (sessions still use the browser clock).
+Built since (section 25): the `Club` and its managers editing alone, the venue's agenda and booking. Not built, and the model leaves room for it: the flow by which a club claims a venue (a claimed venue exists only in the seed), picking a venue from Google Maps (`placeId` is stored but nothing fills it yet), venue search by distance (PostGIS), and times shown in the venue's time zone (sessions still use the browser clock).
 
 Rejected: a group-owned copy of each venue (the B2B side needs one page per place); open editing by anyone (vandalism with no stake); a field-by-field revision history (the log says who and what; values are not kept).
 
@@ -757,7 +773,7 @@ Decided when pelada and championship pages gained a media area.
 
 ### Three things, kept apart
 
-- A **media file** (`mediaFiles`) is bytes, uploaded first through its own path (`PUT/GET /api/v1/media/{id}?groupId=`), like a player's photo. It belongs to the group whose pelada or championship it shows. Photos are shrunk on the device to 2560px (`mediaImagePixels`); videos are kept as shot, up to ten minutes (`maxVideoMs`) and 250 MB.
+- A **media file** (`mediaFiles`) is bytes, uploaded first through its own path (`PUT/GET /api/v1/media/{id}?groupId=`, or `?venueId=` for a venue's own, section 25), like a player's photo. It has an owner (`MediaFileOwner`): the group whose pelada or championship it shows, or a venue. Photos are shrunk on the device to 2560px (`mediaImagePixels`); videos are kept as shot, up to ten minutes (`maxVideoMs`) and 250 MB.
 - A **media item** (`media`) is what people see: its context (a pelada or a championship, `MediaContext`), its source (a photo with its size, or a video with its size, length and a poster frame the device took), a title, a Markdown description, the match and lines it shows, and who is in it. Taking one down sets `removedAt`; it stays, so undo puts it back.
 - A **note** (`mediaNotes`) is a pin at `x`, `y` (0 to 1 of the picture's own frame, so it stays on its spot at any size) with a line of text, and on a video `from` and `until` in milliseconds (absent: the whole video; `until` absent: four seconds, `noteShownMs`). Notes are rows of their own, so two people annotating one video never overwrite each other.
 
@@ -782,3 +798,53 @@ Decided when pelada and championship pages gained a media area.
 Rejected: media as attachments on match events (only organizers write the log, and one video covers several lines); notes inside the media row (concurrent annotators would overwrite each other); positions in pixels (wrong at any other size); reading the minute from the file's time (a phone's clock is not the match's).
 
 Not built: links to footage hosted elsewhere, a championship game's own page, trimming, media on a player's profile, comments and reactions.
+
+## 25. The venue as an app of its own: agenda, bookings, prices and people
+
+Decided 2026-12-02, when the venue page became a hub.
+
+### One place, five areas
+
+- `/app/campo/$venueId` is a layout with its own header and areas, each its own URL, like a championship: **overview** (address, map, today, photos, hours, amenities, contact, who plays, the edit log), **agenda**, **campos** (courts and the price list), **equipe** (staff and managers) and **midia** (the venue's own photos and videos). What the viewer is to the venue (`VenueAccess`: may edit, manages, the groups they organize) is computed once per screen and passed down.
+- No area's address ends in `/campo` or `/placar`: the shell treats those as the immersive session screens.
+
+### Managers are the club
+
+- A `Club` (`clubs`) has a name and a non-empty list of managers, who are accounts. `VenueClaim.claimed` names the club. `managesVenue` and `mayEditVenue` are the two rules, shared by the UI and the API: once claimed only managers edit; they also answer bookings and hold courts for the venue itself.
+- `addClubManager` and `removeClubManager` (a manager only; the last one stays) are confirmed first and never undone: who runs a place is trust.
+- **Staff are not accounts.** `Venue.staff` lists who works there with a role and a phone (`setVenueStaff`, `removeVenueStaff`), for whoever needs to call about a booking or the lawn. Listed people are shown to anyone signed in: the venue chose to list them.
+
+### Prices are a list; a price is a projection
+
+- `Venue.rates` is the price list: each `CourtRate` is weekdays, a span of the venue's day (an `until` at or before `from` runs past midnight, as opening hours do), an hourly price in centavos and maybe one court. `priceOf` prices a span minute by minute; a court's own line wins over an all-courts line, and among equals the first listed. **Any minute no line covers makes the whole price `null`**: to be agreed, never guessed and never zero. An empty list is "not known".
+- The list is a setting (like a group's caixa rules), so it is edited live with undo. It prices what is asked for from then on.
+
+### Bookings
+
+- A `Booking` (`bookings`) is one court, a start and an end, a status (`requested`, `confirmed`, `declined`, `cancelled`; the first two hold the court), who asked, the group it is for (absent: the venue's own hold, such as maintenance) and a **purpose**: a pelada, a championship, or neither with a few words. It carries the price the list gave when it was asked for; changing the list changes no booking. Nothing here moves money.
+- **The booking points at the pelada, never the other way.** A pelada exists without a booking, as most do, and keeps its own time and place. When a booked pelada is moved outside what was booked, nothing is changed silently: `bookingOutOfStep` says so on both pages, and people fix it (the venue agreed to a span). Cancelling a pelada gives its court back.
+- `requestBooking` takes one span or the same span week after week (up to 26, sharing a `seriesId`), all or none. For a group: `session.manage` in it, and the purpose must be the group's. With no group: managers only. **At a claimed venue a request waits for a manager** (`decideBooking`); a manager's own asking, and any asking at an unclaimed venue, stands at once: there, a booking is what the group says it arranged with the place, kept where every group that plays there sees it.
+- A span is refused when it meets a booking that holds the court (`bookingClash`): first asked, first held, so a request also blocks. 30 minutes to 12 hours.
+- `cancelBooking` (managers, the group's organizers, whoever asked), optionally with the later ones of its repeat. **None of this is in the undo history**: the other side acts on it, and it carries a price (section 19).
+- **Who sees what.** Everyone signed in sees that a court is taken and by which group, as the venue page already shows who plays there and when. A pelada's name and a booking's note show only to that group's people and to managers; the price and who asked only to managers and to the group's organizers (`seesBookingPrice`). The venue's own holds show their reason to everyone: the venue wrote it for them. An organizer keeps seeing a request of theirs that was declined or cancelled, until its time passes. The mock serves every row to everyone; the real API must cut these fields by the same rule.
+
+### The agenda
+
+- `occupancyOf` is the one projection of what takes the courts: bookings that hold one, peladas there with no booking (drawn 90 minutes long, `sessionBlockMinutes`, since a session has no end) and championship games no booking covers. What a booking is for is never drawn twice. A pelada with no court named gets a lane of its own.
+- The grid is days as columns and hours down the side, each day split into one lane per court; a day or a week, filtered by court, all in the address (`?dia=`, `?ver=`, `?campo=`). **It is laid out in the venue's time zone** (`zoned`, `instantOf` in `zoned-time.ts`), whatever the viewer's clock is. Hours the venue is shut are shaded; unknown hours shade nothing.
+- A block's top and height follow data, so they are set on the element (as media notes are), not by class.
+- Booking is by tap or keyboard on a free half hour, or the Reservar button; **dragging a span out with a mouse is only a shortcut** to the same form. A finger scrolls instead. `?sessao=` opens the form for that pelada, which is how a pelada's page sends its organizer here.
+
+### The venue's own media
+
+- `VenueMedia` (`venueMedia`) is apart from a pelada's `Media` on purpose: it shows no match and names no person, and it is the venue's to show to anyone signed in, not a group's to keep among its people. It reuses `MediaSource` and the media file store; a file's `owner` is now a group or a venue, which decides who may upload it and where it may be shown.
+- Whoever may edit the venue adds, captions, assigns to a court and takes down (kept, so undo puts it back).
+
+### The map
+
+- `Venue.location` is a latitude and longitude **set by hand**: nothing geocodes an address. Whoever may edit taps the map, drags the pin, or puts it at the map's centre (the way with a keyboard).
+- Drawn with MapLibre through `@vis.gl/react-maplibre`, on OpenFreeMap's public tiles (OpenStreetMap data): no key and no account. The library loads only when a map is shown. "Abrir no mapa" still opens Google Maps.
+
+Rejected: a separate manager list on the venue beside the reserved club (two answers to "who runs this"); storing a booking's end on the pelada (every pelada would need one, and most have no booking); moving a booking along when its pelada moves (the venue agreed to a span); pricing on the client only (the server prices each span when asked); a group-bound `Media` context for venues (its permissions and its match and people fields mean nothing there); Google Maps for the map (a key and billing for a pin on streets).
+
+Not built: the flow by which a club claims a venue and creates itself; moving a booking (cancel and ask again); paying for a booking and Pix to the venue; turning a booking's price into the pelada's `courtCost`; blackout rules beyond a venue hold; notifying the two sides of a request and its answer; a public page for a venue; geocoding and search by distance; the API cutting price and asker from booking rows for other groups.

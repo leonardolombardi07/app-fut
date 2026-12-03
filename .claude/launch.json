@@ -4,14 +4,46 @@
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@repo/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@repo/web",
+        "dev"
+      ],
       "port": 3000
     },
     {
       "name": "web-3100",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@repo/web", "dev", "--port", "3100", "--strictPort"],
+      "runtimeArgs": [
+        "--filter",
+        "@repo/web",
+        "dev",
+        "--port",
+        "3100",
+        "--strictPort"
+      ],
       "port": 3100
+    },
+    {
+      "name": "web-3200",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@repo/web",
+        "dev",
+        "--port",
+        "3200",
+        "--strictPort"
+      ],
+      "port": 3200
+    },
+    {
+      "name": "web-prod",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "apps/web/.output/server/index.mjs"
+      ],
+      "port": 3300
     }
   ]
 }

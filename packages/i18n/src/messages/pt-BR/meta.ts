@@ -10,6 +10,7 @@ export const meta = {
 
   'meta.app.title': 'Início',
   'meta.you.title': 'Você',
+  'meta.you.stats.title': 'Suas estatísticas',
   'meta.profile.title': 'Meu perfil',
   'meta.discover.title': 'Descobrir',
   'meta.discover.description': 'Grupos, campeonatos, goleiros e quadras perto de você.',

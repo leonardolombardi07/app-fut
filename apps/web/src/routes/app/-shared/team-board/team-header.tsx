@@ -1,11 +1,10 @@
-import { formationText, moveTeam, squadOf, type BoardTeam, type SessionId } from '@repo/domain'
+import { formationText, squadOf, type BoardTeam, type SessionId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, ArrowRight, Ellipsis, LayoutPanelTop, Pin, PinOff, Trash2 } from 'lucide-react'
+import { LayoutPanelTop, Pin, PinOff } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { KitBadge } from '@/components/ui/kit-badge'
-import { Menu, MenuItem, MenuLink } from '@/components/ui/menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -14,6 +13,7 @@ import { type Squad } from '../use-squad'
 import { levelOf } from './board-state'
 import { renamed, type Edit } from './team-actions'
 import { TeamColourEditor } from './team-colour'
+import { TeamMenu } from './team-menu'
 
 const badgeClass =
   'flex h-7 min-w-7 items-center justify-center rounded-full border border-border px-1.5 text-xs font-bold'
@@ -143,6 +143,7 @@ export function TeamHeader({
   pinned,
   onPin,
   onEdit,
+  onDuplicate,
 }: {
   team: BoardTeam
   /** In board order. */
@@ -153,9 +154,9 @@ export function TeamHeader({
   pinned: boolean
   onPin: () => void
   onEdit: ((edit: Edit) => void) | undefined
+  onDuplicate: ((team: BoardTeam) => void) | undefined
 }) {
   const intl = useIntl()
-  const index = teams.findIndex((row) => row.id === team.id)
   const { lineup } = team
   const { unknown } = levelOf(lineup, squad)
   const free = lineup.slots.filter((id) => id === null).length
@@ -167,10 +168,6 @@ export function TeamHeader({
     { id: pinned ? 'board.team.unpin' : 'board.team.pin' },
     { team: team.name },
   )
-
-  function shift(to: number): void {
-    onEdit?.({ teams: moveTeam(teams, team.id, to), label: { id: 'change.team.columns' } })
-  }
 
   return (
     <>
@@ -206,65 +203,15 @@ export function TeamHeader({
             )}
           </IconButton>
           {onEdit ? (
-            <Menu
-              trigger={
-                <IconButton
-                  label={intl.formatMessage({ id: 'board.team.edit' }, { team: team.name })}
-                  data-testid={`team-menu-${team.kit}`}
-                  className="size-9"
-                >
-                  <Ellipsis aria-hidden="true" className="size-5" />
-                </IconButton>
-              }
-            >
-              {sessionId === undefined ? null : (
-                <MenuLink
-                  icon={<LayoutPanelTop />}
-                  link={
-                    <Link
-                      to="/app/pelada/$sessionId/times/$teamId"
-                      params={{ sessionId, teamId: team.id }}
-                    />
-                  }
-                >
-                  <FormattedMessage id="board.team.view" />
-                </MenuLink>
-              )}
-              <MenuItem
-                icon={<ArrowLeft />}
-                testId="team-left"
-                disabled={index === 0}
-                onSelect={() => {
-                  shift(index - 1)
-                }}
-              >
-                <FormattedMessage id="board.team.left" />
-              </MenuItem>
-              <MenuItem
-                icon={<ArrowRight />}
-                testId="team-right"
-                disabled={index === teams.length - 1}
-                onSelect={() => {
-                  shift(index + 1)
-                }}
-              >
-                <FormattedMessage id="board.team.right" />
-              </MenuItem>
-              {/* Deleting a team never touches a match, and undo brings it back. */}
-              <MenuItem
-                icon={<Trash2 />}
-                tone="danger"
-                testId="team-remove"
-                onSelect={() => {
-                  onEdit({
-                    teams: teams.filter((row) => row.id !== team.id),
-                    label: { id: 'change.team.remove', values: { team: team.name } },
-                  })
-                }}
-              >
-                <FormattedMessage id="team.remove" />
-              </MenuItem>
-            </Menu>
+            <TeamMenu
+              team={team}
+              teams={teams}
+              squad={squad}
+              sessionId={sessionId}
+              onEdit={onEdit}
+              onDuplicate={onDuplicate}
+              sortable
+            />
           ) : null}
         </span>
       </div>

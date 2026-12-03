@@ -1,18 +1,33 @@
 import {
+  BookingId,
+  BookingSeriesId,
   CourtId,
+  Instant,
+  RateId,
   SlotId,
+  StaffId,
   VenueChangeId,
   VenueId,
+  VenueMediaId,
   type Amenity,
+  type BookingPurpose,
+  type ClubId,
   type Court,
+  type CourtRate,
+  type GeoPoint,
   type GroupId,
+  type MediaSource,
   type OpeningHours,
+  type PlayerId,
   type UsualSlot,
   type Venue,
   type VenueContact,
+  type VenueMedia,
+  type VenueStaff,
 } from '@repo/domain'
 import { newId } from './clock'
 import { collections } from './collections'
+import { remember } from './history'
 import { reversible, send } from './send'
 
 /*
@@ -113,6 +128,8 @@ type VenueEdit = {
   hours?: OpeningHours
   amenities?: Amenity[]
   contact?: VenueContact
+  /** The pin on the map. `null` takes it off. */
+  location?: GeoPoint | null
 }
 
 /** What the venue has now for the fields an edit sends, so undo puts back only those. */
@@ -125,6 +142,7 @@ function currentFields(venue: Venue, edit: VenueEdit): VenueEdit {
     ...(edit.hours === undefined ? {} : { hours: venue.hours }),
     ...(edit.amenities === undefined ? {} : { amenities: venue.amenities }),
     ...(edit.contact === undefined ? {} : { contact: venue.contact }),
+    ...(edit.location === undefined ? {} : { location: venue.location ?? null }),
   }
 }
 
@@ -173,6 +191,212 @@ export function removeCourt(input: { venueId: VenueId; courtId: CourtId }): Prom
     read: () => courtOf(venueId, courtId),
     write: (value) => writeCourt(venueId, courtId, value),
     next: null,
+    announce: true,
+  })
+}
+
+/* ---------------------------- People and prices ----------------------------- */
+
+export function newStaffId(): StaffId {
+  return StaffId.parse(newId())
+}
+
+export function newRateId(): RateId {
+  return RateId.parse(newId())
+}
+
+function staffOf(venueId: VenueId, staffId: StaffId): VenueStaff | null | undefined {
+  const venue = collections().venues.get(venueId)
+  if (!venue) return undefined
+  return venue.staff.find((row) => row.id === staffId) ?? null
+}
+
+function writeStaff(venueId: VenueId, staffId: StaffId, staff: VenueStaff | null) {
+  return staff === null
+    ? send('removeVenueStaff', { venueId, staffId, changeId: changeId() })
+    : send('setVenueStaff', { venueId, staff, changeId: changeId() })
+}
+
+/** Add someone who works at the venue, or change them. */
+export function setVenueStaff(input: { venueId: VenueId; staff: VenueStaff }): Promise<boolean> {
+  const { venueId, staff } = input
+  return reversible<VenueStaff | null>({
+    label: { id: 'change.staff' },
+    read: () => staffOf(venueId, staff.id),
+    write: (value) => writeStaff(venueId, staff.id, value),
+    next: staff,
+  })
+}
+
+export function removeVenueStaff(input: { venueId: VenueId; staffId: StaffId }): Promise<boolean> {
+  const { venueId, staffId } = input
+  return reversible<VenueStaff | null>({
+    label: { id: 'change.staff' },
+    read: () => staffOf(venueId, staffId),
+    write: (value) => writeStaff(venueId, staffId, value),
+    next: null,
+    announce: true,
+  })
+}
+
+function rateOf(venueId: VenueId, rateId: RateId): CourtRate | null | undefined {
+  const venue = collections().venues.get(venueId)
+  if (!venue) return undefined
+  return venue.rates.find((row) => row.id === rateId) ?? null
+}
+
+function writeRate(venueId: VenueId, rateId: RateId, rate: CourtRate | null) {
+  return rate === null
+    ? send('removeCourtRate', { venueId, rateId, changeId: changeId() })
+    : send('setCourtRate', { venueId, rate, changeId: changeId() })
+}
+
+/**
+ * Add a line to the price list or change one. A setting, like a group's caixa
+ * rules, so it can be undone: it prices what is asked for from now on and
+ * changes no booking already made.
+ */
+export function setCourtRate(input: { venueId: VenueId; rate: CourtRate }): Promise<boolean> {
+  const { venueId, rate } = input
+  return reversible<CourtRate | null>({
+    label: { id: 'change.rate' },
+    read: () => rateOf(venueId, rate.id),
+    write: (value) => writeRate(venueId, rate.id, value),
+    next: rate,
+  })
+}
+
+export function removeCourtRate(input: { venueId: VenueId; rateId: RateId }): Promise<boolean> {
+  const { venueId, rateId } = input
+  return reversible<CourtRate | null>({
+    label: { id: 'change.rate' },
+    read: () => rateOf(venueId, rateId),
+    write: (value) => writeRate(venueId, rateId, value),
+    next: null,
+    announce: true,
+  })
+}
+
+/**
+ * Not undoable: who manages a club is trust, a statement others act on
+ * (architecture.md section 19).
+ */
+export function addClubManager(input: { clubId: ClubId; playerId: PlayerId }): Promise<boolean> {
+  return send('addClubManager', input)
+}
+
+export function removeClubManager(input: { clubId: ClubId; playerId: PlayerId }): Promise<boolean> {
+  return send('removeClubManager', input)
+}
+
+/* -------------------------------- Bookings --------------------------------- */
+
+/*
+ * Never in the history: a booking is in the venue's hands as soon as it is
+ * asked for, and it carries a price. It is taken back by cancelling it, which
+ * the venue sees.
+ */
+
+/**
+ * Hold a court for each span: one, or the same hour week after week. Resolves
+ * to whether all of them were taken; none is when any is refused.
+ */
+export function requestBooking(input: {
+  venueId: VenueId
+  courtId: CourtId
+  /** Absent: the venue's own hold. */
+  groupId?: GroupId
+  purpose: BookingPurpose
+  spans: readonly { start: number; end: number }[]
+}): Promise<boolean> {
+  const { spans, ...rest } = input
+  return send('requestBooking', {
+    ...rest,
+    ...(spans.length > 1 ? { seriesId: BookingSeriesId.parse(newId()) } : {}),
+    spans: spans.map((span) => ({
+      bookingId: BookingId.parse(newId()),
+      startsAt: Instant.parse(new Date(span.start).toISOString()),
+      endsAt: Instant.parse(new Date(span.end).toISOString()),
+    })),
+  })
+}
+
+export function decideBooking(input: {
+  bookingId: BookingId
+  decision: 'confirmed' | 'declined'
+}): Promise<boolean> {
+  return send('decideBooking', input)
+}
+
+export function cancelBooking(input: {
+  bookingId: BookingId
+  /** Also the later ones of its weekly repeat. */
+  following: boolean
+}): Promise<boolean> {
+  return send('cancelBooking', input)
+}
+
+/* ------------------------------ A venue's media ----------------------------- */
+
+function shown(mediaId: VenueMediaId): boolean | undefined {
+  const media = collections().venueMedia.get(mediaId)
+  return media && media.removedAt === undefined
+}
+
+function show(mediaId: VenueMediaId, value: boolean): Promise<boolean> {
+  return send(value ? 'restoreVenueMedia' : 'removeVenueMedia', { mediaId })
+}
+
+/** Put an uploaded file on the venue's page. Undone by taking it down. */
+export async function addVenueMedia(input: {
+  venueId: VenueId
+  courtId?: CourtId
+  source: MediaSource
+  caption?: string
+}): Promise<VenueMediaId | undefined> {
+  const mediaId = VenueMediaId.parse(newId())
+  if (!(await send('addVenueMedia', { ...input, mediaId }))) return undefined
+  remember({
+    label: { id: 'change.venueMedia' },
+    undo: () => show(mediaId, false),
+    redo: () => show(mediaId, true),
+  })
+  return mediaId
+}
+
+/** Which court it shows and what it says. `null` clears either. */
+export function editVenueMedia(input: {
+  mediaId: VenueMediaId
+  courtId?: CourtId | null
+  caption?: string | null
+}): Promise<boolean> {
+  const { mediaId, ...next } = input
+  type Fields = { courtId?: CourtId | null; caption?: string | null }
+  function current(media: VenueMedia): Fields {
+    return {
+      ...(next.courtId === undefined ? {} : { courtId: media.courtId ?? null }),
+      ...(next.caption === undefined ? {} : { caption: media.caption ?? null }),
+    }
+  }
+  return reversible<Fields>({
+    label: { id: 'change.venueMedia' },
+    read() {
+      const media = collections().venueMedia.get(mediaId)
+      return media && current(media)
+    },
+    write: (value) => send('editVenueMedia', { mediaId, ...value }),
+    next,
+  })
+}
+
+/** Take it down. Kept, so undo puts it back. */
+export function removeVenueMedia(input: { mediaId: VenueMediaId }): Promise<boolean> {
+  const { mediaId } = input
+  return reversible<boolean>({
+    label: { id: 'change.venueMedia' },
+    read: () => shown(mediaId),
+    write: (value) => show(mediaId, value),
+    next: false,
     announce: true,
   })
 }

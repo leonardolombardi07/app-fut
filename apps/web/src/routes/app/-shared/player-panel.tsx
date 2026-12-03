@@ -19,7 +19,8 @@ import { CompareBody, ContenderPicker } from './compare/compare-body'
 import { useContenders } from './compare/use-contenders'
 import { CompareIcon } from './compare-icon'
 import { peekOver } from './peek-over'
-import { PlayerView, type ProfileTab } from './player-view/player-view'
+import { PlayerView } from './player-view/player-view'
+import { type ProfileTab } from './player-view/profile-tab'
 import { AttributeDetails, attributeKicker, attributeName } from './skill/attribute-info'
 
 /**

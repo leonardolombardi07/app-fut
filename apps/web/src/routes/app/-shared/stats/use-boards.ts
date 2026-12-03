@@ -19,6 +19,7 @@ import { useIntl } from 'react-intl'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { normalize } from '@/lib/search'
+import { countsOf, type ResultCounts } from '../result-disc'
 import { metrics, rank, type MetricId } from './metrics'
 import { useMetricFormat } from './metric-format'
 
@@ -37,6 +38,8 @@ export type RankRow = {
   amount: number
   value: string
   detail: string
+  /** Wins, draws and losses, said after `detail` as discs. */
+  record?: ResultCounts
   /** Names without accents or case, for the sheet's filter. */
   haystack: string
   /** Shared by equals. */
@@ -68,16 +71,33 @@ function placed<T>(
   compare: (a: T, b: T) => number,
   toRow: (item: T) => Unplaced,
 ): RankRow[] {
-  const rows = items.map((item) => ({ item, row: toRow(item) }))
-  rows.sort(
-    (a, b) => compare(a.item, b.item) || collator.compare(a.row.names.join(), b.row.names.join()),
-  )
+  /* The name equals are listed by, joined once per row and not once per comparison. */
+  const rows = items.map((item) => {
+    const row = toRow(item)
+    return { item, row, byName: row.names.join() }
+  })
+  rows.sort((a, b) => compare(a.item, b.item) || collator.compare(a.byName, b.byName))
   let place = 0
   return rows.map(({ item, row }, index) => {
     const previous = rows[index - 1]
     if (previous === undefined || compare(previous.item, item) !== 0) place = index + 1
-    return { ...row, place, haystack: normalize(row.names.join(' ')) }
+    return { ...row, place, haystack: row.names.map(searchable).join(' ') }
   })
+}
+
+/*
+ * A name without accents or case, worked out once: the pairs, trios and
+ * quartets put the same few names in thousands of rows, and stripping accents
+ * was a visible part of opening the statistics.
+ */
+const searchableNames = new Map<string, string>()
+function searchable(name: string): string {
+  let known = searchableNames.get(name)
+  if (known === undefined) {
+    known = normalize(name)
+    searchableNames.set(name, known)
+  }
+  return known
 }
 
 const collator = new Intl.Collator('pt-BR')
@@ -135,9 +155,6 @@ export function useBoards(
     function games(count: number): string {
       return intl.formatMessage({ id: 'stats.highlight.games' }, { count })
     }
-    function record(row: { won: number; drawn: number; lost: number }): string {
-      return intl.formatMessage({ id: 'stats.highlight.record' }, row)
-    }
     function rule(id: MessageKey): string {
       const text = intl.formatMessage({ id }, { count: minGames })
       return capNote === undefined ? text : `${text}${dot}${capNote}`
@@ -155,7 +172,7 @@ export function useBoards(
       amount: (row: PlayerStats) => number,
       value: (row: PlayerStats) => string,
       detail: (row: PlayerStats) => string,
-      options: { least?: number; rule: string; missing?: string },
+      options: { least?: number; rule: string; missing?: string; record?: boolean },
     ): void {
       boards.push({
         id,
@@ -171,6 +188,7 @@ export function useBoards(
           amount: amount(row),
           value: value(row),
           detail: detail(row),
+          ...(options.record === true ? { record: countsOf(row) } : {}),
         })),
       })
     }
@@ -192,8 +210,9 @@ export function useBoards(
       (a, b) => (pointsRate(b) ?? 0) - (pointsRate(a) ?? 0) || b.games - a.games,
       (row) => pointsRate(row) ?? 0,
       (row) => format.percent(pointsRate(row) ?? 0),
-      (row) => `${games(row.games)}${dot}${record(row)}`,
+      (row) => games(row.games),
       {
+        record: true,
         least: Number.MIN_VALUE,
         rule: rule('stats.rule.pointsRate'),
         missing: rule('stats.highlight.missing.games'),
@@ -251,7 +270,8 @@ export function useBoards(
           names: combo.players.map(nameOf),
           amount: combo.won > 0 ? recordRate(combo) : 0,
           value: format.percent(recordRate(combo)),
-          detail: `${intl.formatMessage({ id: 'stats.highlight.together' }, { count: combo.games })}${dot}${record(combo)}`,
+          detail: intl.formatMessage({ id: 'stats.highlight.together' }, { count: combo.games }),
+          record: countsOf(combo),
         })),
       })
     }

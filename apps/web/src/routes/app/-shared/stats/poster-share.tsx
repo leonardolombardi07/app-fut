@@ -3,7 +3,20 @@ import { useEffect, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
-import { renderPoster, type Poster } from './poster'
+import { fullName, initials, shownPhoto, type Player } from '@repo/domain'
+import { photoUrl } from '@/lib/data'
+import { renderPoster, type Poster, type PosterFace } from './poster'
+
+/** A player's face on a poster: the photo the app would show (never a minor's), else initials. */
+export function posterFace(
+  player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'photo'>,
+): PosterFace {
+  const photo = shownPhoto(player)
+  return {
+    initials: initials(fullName(player)),
+    ...(photo === undefined ? {} : { photo: photoUrl(photo) }),
+  }
+}
 
 type Preview = { file: File; url: string; canShare: boolean; canCopy: boolean }
 

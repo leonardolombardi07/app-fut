@@ -9,7 +9,7 @@ import {
 } from '@repo/domain'
 import { BarChart3, Gamepad2, List, SlidersHorizontal, Users, Wallet } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { z } from 'zod'
+import { type ProfileTab } from './profile-tab'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
@@ -24,16 +24,6 @@ import { PlaystylesTab } from './playstyles-tab'
 import { SimilarTab } from './similar-tab'
 import { StatsTab } from './stats-tab'
 
-/** A profile's tabs, named as they appear in the address. */
-export const ProfileTab = z.enum([
-  'geral',
-  'habilidades',
-  'atributos',
-  'estatisticas',
-  'caixa',
-  'parecidos',
-])
-export type ProfileTab = z.infer<typeof ProfileTab>
 
 /** Name, how they are known here, and the four numbers people ask about first. */
 function Heading({

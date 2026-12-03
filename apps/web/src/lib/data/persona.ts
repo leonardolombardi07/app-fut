@@ -1,5 +1,5 @@
 import { PlayerId } from '@repo/domain'
-import { personas, type Persona } from '@repo/mocks'
+import { personas, type Persona } from '@repo/mocks/ids'
 import { useSyncExternalStore } from 'react'
 import { clearHistory } from './history'
 

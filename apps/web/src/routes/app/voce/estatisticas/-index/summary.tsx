@@ -1,0 +1,345 @@
+import {
+  pointsRate,
+  recordRate,
+  resultPoints,
+  type Group,
+  type GroupId,
+  type GroupStats,
+  type PlayerHistoryDay,
+  type PlayerId,
+  type PlayerStats,
+} from '@repo/domain'
+import { Link } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { useMemo, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { StageCard } from '@/components/ui/card'
+import { cn } from '@/lib/cn'
+import { useFormat } from '@/lib/format'
+import { unknownValue } from '@/lib/punctuation'
+import { GroupMark } from '../../../-shared/group-mark'
+import { ResultRecord } from '../../../-shared/result-disc'
+import { Section } from '../../../-shared/screen'
+import { RecentMatches } from '../../../-shared/stats/match-history'
+import { useMetricFormat } from '../../../-shared/stats/metric-format'
+import { metrics, type MetricId } from '../../../-shared/stats/metrics'
+import { type DayRange } from '../../../-shared/stats/overview'
+import { PlayerDays } from '../../../-shared/stats/player-days'
+
+type Tile = { id: string; label: string; value: string; note: ReactNode }
+
+/** One group's share of the period, added up from the person's days there. */
+type GroupShare = {
+  key: string
+  group: Group | undefined
+  days: number
+  games: number
+  won: number
+  drawn: number
+  lost: number
+  goals: number
+  assists: number
+}
+
+function sharesOf(
+  days: readonly PlayerHistoryDay[],
+  groups: ReadonlyMap<GroupId, Group>,
+): GroupShare[] {
+  const shares = new Map<string, GroupShare>()
+  for (const day of days) {
+    const groupId = day.session?.groupId ?? day.competition?.groupId
+    const key = groupId ?? ''
+    let share = shares.get(key)
+    if (!share) {
+      share = {
+        key,
+        group: groupId === undefined ? undefined : groups.get(groupId),
+        days: 0,
+        games: 0,
+        won: 0,
+        drawn: 0,
+        lost: 0,
+        goals: 0,
+        assists: 0,
+      }
+      shares.set(key, share)
+    }
+    share.days += 1
+    share.games += day.totals.games
+    share.won += day.totals.won
+    share.drawn += day.totals.drawn
+    share.lost += day.totals.lost
+    share.goals += day.totals.goals
+    share.assists += day.totals.assists
+  }
+  return [...shares.values()].sort((a, b) => b.days - a.days || a.key.localeCompare(b.key))
+}
+
+/**
+ * The person's period across groups: their numbers on the stage, the last
+ * games beside them on a wide window, where they played group by group, and
+ * their days. No places and no partners: those are relative to one group, and
+ * each group's card leads to them.
+ */
+export function Summary({
+  name,
+  kicker,
+  stats,
+  row,
+  days,
+  playerId,
+  groups,
+  memberOf,
+  byGroup,
+  range,
+  onSeeGames,
+}: {
+  name: string
+  /** The period and where it is read from, above the name. */
+  kicker: string
+  stats: GroupStats
+  row: PlayerStats
+  days: readonly PlayerHistoryDay[]
+  playerId: PlayerId
+  groups: ReadonlyMap<GroupId, Group>
+  /** The groups whose own statistics the person may open. */
+  memberOf: ReadonlySet<GroupId>
+  /** Whether to split the period by group: not when one group is picked. */
+  byGroup: boolean
+  range: DayRange
+  onSeeGames: () => void
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const formatValue = useMetricFormat()
+  const shares = useMemo(() => sharesOf(days, groups), [days, groups])
+
+  const rate = pointsRate(row)
+  function perGame(count: number): ReactNode {
+    return row.games === 0
+      ? ''
+      : intl.formatMessage(
+          { id: 'career.tile.perGame' },
+          { value: format.average(count / row.games) },
+        )
+  }
+  function metricTile(id: MetricId, note: ReactNode = ''): Tile {
+    const metric = metrics[id]
+    return {
+      id,
+      label: intl.formatMessage({ id: metric.label }),
+      value: formatValue(metric, metric.value(row)),
+      note,
+    }
+  }
+  const tiles: Tile[] = [
+    {
+      id: 'games',
+      label: intl.formatMessage({ id: 'stats.metric.games' }),
+      value: intl.formatNumber(row.games),
+      note:
+        row.games === 0
+          ? intl.formatMessage({ id: 'career.tile.noGames' })
+          : <ResultRecord record={row} />,
+    },
+    {
+      id: 'pointsRate',
+      label: intl.formatMessage({ id: 'stats.metric.pointsRate' }),
+      value: rate === null ? unknownValue : format.percent(rate),
+      note: '',
+    },
+    {
+      id: 'goals',
+      label: intl.formatMessage({ id: 'stats.tile.goals' }),
+      value: intl.formatNumber(row.goals),
+      note: perGame(row.goalsInGames),
+    },
+    {
+      id: 'assists',
+      label: intl.formatMessage({ id: 'stats.tile.assists' }),
+      value: intl.formatNumber(row.assists),
+      note: perGame(row.assists),
+    },
+    {
+      id: 'days',
+      label: intl.formatMessage({ id: 'stats.tile.days' }),
+      value: intl.formatNumber(row.days),
+      note: intl.formatMessage(
+        { id: 'career.tile.days' },
+        { sessions: row.sessions, competitions: row.competitions },
+      ),
+    },
+    {
+      id: 'bestRun',
+      label: intl.formatMessage({ id: 'stats.me.run.label' }),
+      value: intl.formatNumber(row.bestRun),
+      note: intl.formatMessage({ id: 'career.tile.run' }),
+    },
+    metricTile(
+      'minutes',
+      row.timedGames === 0
+        ? intl.formatMessage({ id: 'career.tile.untimed' })
+        : intl.formatMessage({ id: 'career.tile.timed' }, { count: row.timedGames }),
+    ),
+    metricTile('minutesPerGoal'),
+    metricTile('minutesPerContribution'),
+    metricTile('hatTricks'),
+    {
+      id: 'crowns',
+      label: intl.formatMessage({ id: 'profile.stats.bestPlayer' }),
+      value: intl.formatNumber(row.crowns),
+      note: '',
+    },
+    metricTile('goalsPerGame'),
+  ]
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="career-summary">
+      <div className="flex flex-col gap-6 @4xl:flex-row @4xl:items-start">
+        <StageCard className="@container flex min-w-0 flex-1 flex-col gap-4">
+          <p className="font-teletext text-lg leading-none tracking-widest text-volt uppercase">
+            {kicker}
+          </p>
+          <h2 className="font-stencil text-5xl leading-none break-words uppercase">{name}</h2>
+          <dl className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-6">
+            {tiles.map((tile) => (
+              <div
+                key={tile.id}
+                className="flex min-w-0 flex-col gap-1 rounded-xl border border-stage-line p-3"
+                data-testid={`career-tile-${tile.id}`}
+              >
+                <dt className="truncate font-teletext text-base tracking-wider text-on-stage-muted uppercase">
+                  {tile.label}
+                </dt>
+                <dd className="flex flex-col gap-1">
+                  <span className="font-stencil text-4xl leading-none text-volt tabular-nums">
+                    {tile.value}
+                  </span>
+                  <span className="text-sm text-on-stage empty:hidden">{tile.note}</span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </StageCard>
+        <div className="@4xl:w-80 @4xl:shrink-0 @6xl:w-96">
+          <RecentMatches days={days} onSeeAll={onSeeGames} />
+        </div>
+      </div>
+
+      {byGroup && shares.length > 0 ? (
+        <Section title={intl.formatMessage({ id: 'career.byGroup.title' })}>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="career.byGroup.hint" />
+          </p>
+          <ul className="grid grid-cols-1 gap-3 @2xl:grid-cols-2 @6xl:grid-cols-3">
+            {shares.map((share) => (
+              <li key={share.key} className="flex min-w-0">
+                <ShareCard
+                  share={share}
+                  open={share.group !== undefined && memberOf.has(share.group.id)}
+                />
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <PlayerDays stats={stats} playerId={playerId} range={range} />
+    </div>
+  )
+}
+
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="font-display text-3xl leading-none tabular-nums">{value}</span>
+      <span className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
+        {label}
+      </span>
+    </span>
+  )
+}
+
+/** A group's share as a card; for a group the person is in, the way to their numbers there. */
+function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const { group } = share
+  const body = (
+    <>
+      <span className="flex min-w-0 items-center gap-3">
+        {group === undefined ? null : <GroupMark group={group} size="sm" />}
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-semibold">
+            {group?.name ?? intl.formatMessage({ id: 'career.byGroup.other' })}
+          </span>
+          <span className="text-sm text-text-muted">
+            <FormattedMessage id="career.byGroup.days" values={{ count: share.days }} />
+          </span>
+        </span>
+        {open ? (
+          <>
+            <span className="sr-only">
+              <FormattedMessage id="career.byGroup.open" />
+            </span>
+            <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+          </>
+        ) : null}
+      </span>
+      {/* Four across only where every label fits whole; else two by two. */}
+      <span className="grid grid-cols-2 gap-3 @md:grid-cols-4">
+        <Figure
+          label={intl.formatMessage({ id: 'home.mine.games' })}
+          value={intl.formatNumber(share.games)}
+        />
+        <Figure
+          label={intl.formatMessage({ id: 'home.mine.goals' })}
+          value={intl.formatNumber(share.goals)}
+        />
+        <Figure
+          label={intl.formatMessage({ id: 'home.mine.assists' })}
+          value={intl.formatNumber(share.assists)}
+        />
+        <Figure
+          label={intl.formatMessage({ id: 'home.mine.rate' })}
+          value={
+            share.games === 0
+              ? unknownValue
+              : format.percent(
+                  recordRate({
+                    games: share.games,
+                    points: share.won * resultPoints.won + share.drawn * resultPoints.drawn,
+                  }),
+                )
+          }
+        />
+      </span>
+      {share.games === 0 ? null : (
+        <ResultRecord record={share} />
+      )}
+    </>
+  )
+  const cardClass =
+    '@container flex min-w-0 flex-1 flex-col gap-3 rounded-2xl border border-border p-4'
+  if (!open || group === undefined) {
+    return (
+      <span className={cardClass} data-testid="career-share">
+        {body}
+      </span>
+    )
+  }
+  return (
+    <Link
+      to="/app/grupo/$groupId/estatisticas"
+      params={{ groupId: group.id }}
+      search={{ aba: 'voce' }}
+      data-testid="career-share"
+      className={cn(
+        cardClass,
+        'hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action',
+      )}
+    >
+      {body}
+    </Link>
+  )
+}

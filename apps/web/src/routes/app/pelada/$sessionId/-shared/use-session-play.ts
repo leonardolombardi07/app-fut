@@ -1,6 +1,7 @@
 import {
   currentTallies,
   dayLeaders,
+  dayNumbers,
   dayTable,
   summarizeDay,
   type MatchEvent,
@@ -18,7 +19,8 @@ import {
 
 /**
  * Everything recorded about one session: its teams now, its matches oldest
- * first (without the discarded), their logs, the day's summary, its leaders and its table.
+ * first (without the discarded), their logs, the day's summary, its leaders,
+ * its other numbers and its table.
  */
 export function useSessionPlay(sessionId: SessionId) {
   const unsortedTeams = useSessionTeams(sessionId)
@@ -62,8 +64,12 @@ export function useSessionPlay(sessionId: SessionId) {
     () => dayLeaders(matches, eventsByMatch, tally),
     [matches, eventsByMatch, tally],
   )
+  const numbers = useMemo(
+    () => dayNumbers(matches, eventsByMatch, day.scorers.length),
+    [matches, eventsByMatch, day.scorers.length],
+  )
   const table = useMemo(() => dayTable(matches, eventsByMatch), [matches, eventsByMatch])
-  return { teams, matches, eventsByMatch, tally, day, leaders, table }
+  return { teams, matches, eventsByMatch, tally, day, leaders, numbers, table }
 }
 
 export type SessionPlay = ReturnType<typeof useSessionPlay>

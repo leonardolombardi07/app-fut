@@ -2,7 +2,7 @@ import { type MessageKey } from '@repo/i18n'
 import { X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { dismissFailure, useCommandFailure, type CommandFailure } from './errors'
+import { dismissFailure, useCommandFailure, type CommandFailure } from './failure-store'
 
 const messageOf: Record<CommandFailure['code'], MessageKey> = {
   forbidden: 'failure.forbidden',

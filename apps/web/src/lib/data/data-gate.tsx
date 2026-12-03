@@ -2,7 +2,7 @@ import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { useDataState } from './ready'
-import { useRealtime } from './signals'
+import { startRealtime } from './signals'
 
 function Skeleton() {
   return (
@@ -29,8 +29,12 @@ function Skeleton() {
  * a way out if the data cannot be loaded.
  */
 export function DataGate({ children }: { children: ReactNode }) {
-  /* Before the first read: what changes while it loads must not be missed. */
-  useRealtime()
+  /*
+   * Before the first read: what changes while it loads must not be missed.
+   * During render on purpose, since the read starts in an effect below; it
+   * only adds a listener once, so rendering twice changes nothing.
+   */
+  startRealtime()
   const state = useDataState()
   if (state === 'ready') return children
   if (state === 'loading') return <Skeleton />

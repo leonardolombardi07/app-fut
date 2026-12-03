@@ -72,6 +72,39 @@ function createAll() {
         }),
       ),
     ),
+    clubs: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'clubs',
+          queryKey: ['clubs'],
+          queryFn: () => load('clubs'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    bookings: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'bookings',
+          queryKey: ['bookings'],
+          queryFn: () => load('bookings'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
+    venueMedia: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'venueMedia',
+          queryKey: ['venueMedia'],
+          queryFn: () => load('venueMedia'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     groups: createCollection(
       whole(
         queryCollectionOptions({

@@ -1,7 +1,9 @@
 import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { DataGate, prototypeEnabled, resetMockData, setPersona } from '@/lib/data'
+import { DataGate, resetMockData, setPersona } from '@/lib/data'
+/* Not the barrel: `beforeLoad` runs with the app's first script. */
+import { prototypeEnabled } from '@/lib/data/prototype'
 import { MacacosLogin, PersonaPicker } from '@/lib/mock-login'
 import { screenGroups } from '@/lib/screens'
 import { pageHead } from '@/lib/head'

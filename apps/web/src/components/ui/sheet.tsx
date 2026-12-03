@@ -13,6 +13,12 @@ type SheetProps = {
   description?: string
   /** For what needs two columns on a wide screen. */
   size?: 'base' | 'wide'
+  /**
+   * `full`: the whole screen on a phone, for filters and view options, which
+   * are a place of their own rather than a quick question. A centred dialog
+   * from tablet width up either way.
+   */
+  phone?: 'sheet' | 'full'
   labels: { close: string }
   /** Left out for a question whose answers are all in the footer. */
   children?: ReactNode
@@ -54,6 +60,7 @@ export function Sheet({
   title,
   description,
   size = 'base',
+  phone = 'sheet',
   labels,
   children,
   footer,
@@ -73,12 +80,17 @@ export function Sheet({
             'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full',
             'md:inset-0 md:m-auto md:h-fit md:max-h-11/12 md:rounded-3xl',
             size === 'wide' ? 'md:max-w-3xl' : 'md:max-w-lg',
+            phone === 'full' &&
+              'max-md:top-0 max-md:h-dvh max-md:max-w-none max-md:rounded-none max-md:border-0 max-md:pt-safe',
           )}
         >
-          <span
-            aria-hidden="true"
-            className="mx-auto mt-3 block h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
-          />
+          {/* A grip says it can be pulled down; a full screen is closed from its header. */}
+          {phone === 'full' ? null : (
+            <span
+              aria-hidden="true"
+              className="mx-auto mt-3 block h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
+            />
+          )}
           <div className="flex shrink-0 items-start gap-2 pt-2 pr-3 pl-5 md:pt-4 md:pl-6">
             <div className="min-w-0 flex-1 pt-2">
               <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>

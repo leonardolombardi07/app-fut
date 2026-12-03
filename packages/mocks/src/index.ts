@@ -6,6 +6,7 @@
 export * from './backend'
 export * from './db'
 export * from './http'
-export { macacosIds, seedPhotoPath } from './macacos/seed'
+export * from './ids'
+export { seedPhotoPath } from './macacos/seed'
 export { seedMediaPath } from './media-seed'
 export * from './seed'

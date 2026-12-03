@@ -1,73 +1,100 @@
 import {
   PlayerId,
+  TeamSize,
   capPlayers,
+  displayName,
+  pointsRate,
+  formationText,
   gamesRange,
-  statsScopes,
   type GamesFilter,
   type GroupId,
-  type StatsScope,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  CalendarRange,
-  LayoutDashboard,
-  Sparkles,
-  Swords,
-  Table2,
-  Trophy,
-  UserRound,
-} from 'lucide-react'
-import { useMemo, useState } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { LayoutDashboard, Sparkles, Swords, Table2, Trophy, UserRound } from 'lucide-react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
-import { chipClass } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Segmented } from '@/components/ui/segmented'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { now, useGroup, useGroupInsights, useMemberships, usePlayers, useViewer } from '@/lib/data'
+import {
+  now,
+  useGroup,
+  useGroupInsights,
+  useMemberships,
+  usePlayers,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { dot } from '@/lib/punctuation'
+import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
 import { PlayerPanel, opened as nextOpen, type OpenPlayer } from '../../../-shared/player-panel'
 import { PeekProvider } from '../../../-shared/player-peek'
-import { BestTeam } from '../../../-shared/stats/best-team'
+import { BestTeam, shapeOf, type TeamShape } from '../../../-shared/stats/best-team'
 import { Duel } from '../../../-shared/stats/duel'
-import { GamesControl } from '../../../-shared/stats/games-control'
-import { GamesParam, gamesOf, gamesParamOf } from '../../../-shared/stats/games-filter'
+import { useContenders } from '../../../-shared/compare/use-contenders'
+import {
+  GamesParam,
+  automaticGames,
+  gamesOf,
+  gamesParamOf,
+} from '../../../-shared/stats/games-filter'
 import { Historic } from '../../../-shared/stats/historic'
 import { type CardOrigin } from '../../../-shared/stats/highlight-card'
 import { Highlights } from '../../../-shared/stats/highlights'
 import { Leaderboards } from '../../../-shared/stats/leaderboards'
-import { metricIds, type MetricId } from '../../../-shared/stats/metrics'
+import { metricIds, type MetricId } from '../../../-shared/stats/metric-ids'
 import { Overview } from '../../../-shared/stats/overview'
 import {
   PeriodParam,
-  paramOf,
+  defaultPeriod,
   periodOf,
   rangeOf,
   samePeriod,
   searchOf,
   type Period,
 } from '../../../-shared/stats/period'
-import { PeriodSheet } from '../../../-shared/stats/period-sheet'
 import { Personal } from '../../../-shared/stats/personal'
 import { RankingPanel, type OpenRanking } from '../../../-shared/stats/ranking-panel'
-import { ScopeParam, scopeOf, scopeParamOf } from '../../../-shared/stats/scope'
+import {
+  CompetitionsParam,
+  SessionsParam,
+  WeekdaysParam,
+  allSources,
+  sourcesOf,
+  sourcesParams,
+  type Sources,
+} from '../../../-shared/stats/scope'
+import { StatsFilters, useSourcesLabel } from '../../../-shared/stats/stats-filters'
 import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { pageHead } from '@/lib/head'
+import { PlayerAvatar } from '../../../-shared/player-avatar'
+import { TabHeader, useScrolledPast } from './-index/tab-header'
+import { You } from './-index/you'
+import { YouView, youViewParam } from './-index/you-view'
 
 const Tab = z.enum(['geral', 'voce', 'duelo', 'destaques', 'rankings', 'tabela'])
 type Tab = z.infer<typeof Tab>
 
+/**
+ * The tabs that rank everybody, where who has played enough is a choice.
+ * Você and the duel are about chosen players: they read the default minimum.
+ */
+const ranks: ReadonlySet<Tab> = new Set(['destaques', 'rankings', 'tabela'])
+
 const Search = z.object({
   aba: Tab.optional().catch(undefined),
+  /** Você's own view: its summary or, with `jogos`, the viewer's games one by one. */
+  ver: YouView.optional().catch(undefined),
   periodo: PeriodParam.optional().catch(undefined),
-  /** Peladas, championships or, without it, both. */
-  escopo: ScopeParam.optional().catch(undefined),
+  /** Which peladas, championships and weekdays count; each left out means all. */
+  peladas: SessionsParam.optional().catch(undefined),
+  campeonatos: CompetitionsParam.optional().catch(undefined),
+  dias: WeekdaysParam.optional().catch(undefined),
   /** How many games a player needs; without it, the suggested minimum. */
   jogos: GamesParam.optional().catch(undefined),
   /** The column the table is sorted by, when a ranking opened it. */
@@ -75,6 +102,10 @@ const Search = z.object({
   /** The two sides of the mano a mano. Without the first, it is the viewer. */
   a: PlayerId.optional().catch(undefined),
   b: PlayerId.optional().catch(undefined),
+  /** The best team's players on the pitch; without it, the group's usual team. */
+  jogadores: TeamSize.optional().catch(undefined),
+  /** The best team's formation, as "3-2-1"; without it, the usual one for its size. */
+  formacao: z.string().max(20).optional().catch(undefined),
 })
 
 export const Route = createFileRoute('/app/grupo/$groupId/estatisticas/')({
@@ -102,24 +133,35 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const groupName = group?.name ?? ''
   const navigate = Route.useNavigate()
-  const { aba, periodo, escopo, jogos, ordem, a, b } = Route.useSearch()
-  const scope = scopeOf(escopo)
+  const { aba, ver, periodo, peladas, campeonatos, dias, jogos, ordem, a, b, jogadores, formacao } =
+    Route.useSearch()
+  /* Stable while the address is, so the statistics are not recomputed on every render. */
+  const sources = useMemo(
+    () => sourcesOf({ peladas, campeonatos, dias }),
+    [peladas, campeonatos, dias],
+  )
   const tab: Tab = aba ?? 'geral'
   /* Stable while the address is, so the statistics are not recomputed on every render. */
   const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
   const viewer = useViewer()
+  /* Just under the tabs and filters: once it is gone, the header tells the tab instead. */
+  const headingEnd = useRef<HTMLDivElement>(null)
+  const condense = useScrolledPast(headingEnd)
   const format = useFormat()
   const players = usePlayers()
   /* Computed once here and passed down: every tab reads the same history. */
   const insights = useGroupInsights(groupId)
-  const { stats, allTime, years, everPlayed, hasCompetitions } = useStats(
+  const { stats, input, allTime, years, everPlayed, options } = useStats(
     groupId,
     insights,
     period,
-    scope,
+    sources,
   )
-  const [choosing, setChoosing] = useState(false)
+  const sourcesLabel = useSourcesLabel(sources, options)
   const memberships = useMemberships(groupId)
+  const { standing } = useStanding(groupId, viewer.playerId)
+  /* Attributes are the group's: the duel shows them to its people only, as /comparar does. */
+  const contenders = useContenders(groupId, insights)
   const [side, setSide] = useState<Side>()
   /* The table full screen is kept here, so a player opened from it opens over it. */
   const [tableFull, setTableFull] = useState(false)
@@ -132,7 +174,15 @@ function Stats({ groupId }: { groupId: GroupId }) {
     setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
   }
 
-  const gamesFilter = useMemo(() => gamesOf(jogos), [jogos])
+  const usualSize = group?.playersPerTeam
+  const teamShape = useMemo(
+    () => (usualSize === undefined ? undefined : shapeOf(jogadores ?? usualSize, formacao)),
+    [jogadores, formacao, usualSize],
+  )
+
+  const ranking = ranks.has(tab)
+  /* Kept in the address for the tabs that rank, and not read by the others. */
+  const gamesFilter = useMemo(() => (ranking ? gamesOf(jogos) : automaticGames), [ranking, jogos])
   const needed = useMemo(() => gamesRange(gamesFilter, stats), [gamesFilter, stats])
   const minGames = needed.min
   /* The lists' statistics: without whoever the maximum leaves out. */
@@ -146,10 +196,8 @@ function Stats({ groupId }: { groupId: GroupId }) {
     needed.max === undefined
       ? undefined
       : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
+  /* Off the tabs that rank there is no cap, so "Você" never loses its own player. */
   const boards = useBoards(listed, players, minGames, capNote)
-  /* "Você" is about one player, whom a cap must not take out of their own page. */
-  const ownBoards =
-    useBoards(listed === stats ? undefined : stats, players, minGames, undefined) ?? boards
   const metricBoard = useMetricBoard(
     opened?.kind === 'metric' ? opened.id : undefined,
     listed,
@@ -162,11 +210,13 @@ function Stats({ groupId }: { groupId: GroupId }) {
 
   function go(next: {
     aba?: Tab
+    ver?: YouView
     periodo?: Period
-    scope?: StatsScope
+    sources?: Sources
     games?: GamesFilter
     ordem?: MetricId
     duel?: { a: PlayerId | undefined; b: PlayerId | undefined }
+    team?: TeamShape
   }): void {
     const nextTab = next.aba ?? tab
     /* A player opened from the table belongs to it. */
@@ -175,15 +225,24 @@ function Stats({ groupId }: { groupId: GroupId }) {
       if (side?.kind === 'player') setSide(undefined)
     }
     const sides = next.duel ?? { a, b }
+    const team = next.team ?? teamShape
+    /* The usual team leaves the address clean; the highlights' own search goes with the tab. */
+    const custom =
+      nextTab === 'destaques' && team !== undefined && usualSize !== undefined
+        ? searchOfShape(team, usualSize)
+        : {}
     void navigate({
       search: {
         aba: nextTab === 'geral' ? undefined : nextTab,
+        /* Você's view stays through a change of period or filter, and goes with the tab. */
+        ver: nextTab === 'voce' ? youViewParam(next.ver ?? ver ?? 'resumo') : undefined,
         periodo: searchOf(next.periodo ?? period, new Date(now())),
-        escopo: scopeParamOf(next.scope ?? scope),
+        ...sourcesParams(next.sources ?? sources),
         jogos: next.games === undefined ? jogos : gamesParamOf(next.games),
         ordem: next.ordem ?? (nextTab === 'tabela' ? ordem : undefined),
         a: nextTab === 'duelo' ? sides.a : undefined,
         b: nextTab === 'duelo' ? sides.b : undefined,
+        ...custom,
       },
       replace: true,
       resetScroll: false,
@@ -218,15 +277,10 @@ function Stats({ groupId }: { groupId: GroupId }) {
           { from: format.date(dayInstant(period.from)), to: format.date(dayInstant(period.to)) },
         )
       : undefined
-  const scopeLabels: Record<StatsScope, string> = {
-    all: intl.formatMessage({ id: 'stats.scope.all' }),
-    sessions: intl.formatMessage({ id: 'stats.scope.sessions' }),
-    competitions: intl.formatMessage({ id: 'stats.scope.competitions' }),
-  }
   const onlyPeriod =
     rangeLabel ?? periods.find((option) => samePeriod(option.period, period))?.label ?? ''
-  /* A card shared from one scope says so, or it would pass for the whole group. */
-  const periodLabel = scope === 'all' ? onlyPeriod : `${onlyPeriod}${dot}${scopeLabels[scope]}`
+  /* A card shared from a selection says so, or it would pass for the whole group. */
+  const periodLabel = sourcesLabel === undefined ? onlyPeriod : `${onlyPeriod}${dot}${sourcesLabel}`
   /* What a list read with a cap says about itself, so a shared card does not pass for the whole group. */
   const listsLabel =
     needed.max === undefined
@@ -276,8 +330,13 @@ function Stats({ groupId }: { groupId: GroupId }) {
     const query = new URLSearchParams({
       aba: from,
       ...(periodo === undefined ? {} : { periodo }),
-      ...(escopo === undefined ? {} : { escopo }),
-      ...(jogos === undefined ? {} : { jogos }),
+      ...(peladas === undefined ? {} : { peladas }),
+      ...(campeonatos === undefined ? {} : { campeonatos }),
+      ...(dias === undefined ? {} : { dias }),
+      /* Only the tabs that rank read it. */
+      ...(jogos === undefined || !ranks.has(from) ? {} : { jogos }),
+      ...(from === 'destaques' && jogadores !== undefined ? { jogadores: String(jogadores) } : {}),
+      ...(from === 'destaques' && formacao !== undefined ? { formacao } : {}),
       ...more,
     })
     return {
@@ -287,22 +346,128 @@ function Stats({ groupId }: { groupId: GroupId }) {
     }
   }
 
-  /** One per tab that ranks, all bound to the same address. */
-  function gamesControl(capped: boolean) {
+  const today = new Date(now())
+  function filtersBar(summary: boolean) {
     return (
-      <GamesControl
-        stats={stats}
-        filter={gamesFilter}
-        range={needed}
-        capped={capped}
-        onChange={(next) => {
-          go({ games: next })
+      <StatsFilters
+        summary={summary}
+        period={{
+          value: period,
+          options: periods,
+          label: onlyPeriod,
+          fallback: defaultPeriod(today),
+          onChange: (next) => {
+            go({ periodo: next })
+          },
+        }}
+        sources={{
+          value: sources,
+          options,
+          onChange: (next) => {
+            go({ sources: next })
+          },
+        }}
+        {...(ranking
+          ? {
+              games: {
+                stats,
+                filter: gamesFilter,
+                range: needed,
+                onChange: (next) => {
+                  go({ games: next })
+                },
+              },
+            }
+          : {})}
+        onClear={() => {
+          go({
+            periodo: defaultPeriod(today),
+            sources: allSources,
+            ...(ranking ? { games: automaticGames } : {}),
+          })
         }}
       />
     )
   }
 
   const first = a ?? viewer.playerId
+  const tabLabel = items.find((item) => item.value === tab)?.label ?? ''
+  /** How each tab names itself in the condensed header. */
+  function heading(): { kicker: string; title: ReactNode } {
+    switch (tab) {
+      case 'voce': {
+        const me = players.get(viewer.playerId)
+        const row = stats.players.get(viewer.playerId)
+        const rate = row === undefined ? null : pointsRate(row)
+        return {
+          kicker: `${tabLabel}${dot}${periodLabel}`,
+          title: (
+            <>
+              {me === undefined ? null : <PlayerAvatar player={me} size="sm" zoomable={false} />}
+              <span className="truncate">{me === undefined ? tabLabel : displayName(me)}</span>
+              {row === undefined ? null : (
+                <span className="hidden truncate font-sans text-sm font-normal text-text-muted normal-case lg:inline">
+                  {intl.formatMessage(
+                    { id: 'stats.condensed.you' },
+                    {
+                      games: row.games,
+                      goals: row.goals,
+                      rate: rate === null ? unknownValue : format.percent(rate),
+                    },
+                  )}
+                </span>
+              )}
+            </>
+          ),
+        }
+      }
+      case 'duelo': {
+        const left = players.get(first)
+        const right = b === undefined ? undefined : players.get(b)
+        return {
+          kicker: `${tabLabel}${dot}${periodLabel}`,
+          title: (
+            <>
+              {left === undefined ? null : (
+                <PlayerAvatar player={left} size="sm" zoomable={false} />
+              )}
+              <span className="truncate">
+                {left === undefined ? '' : displayName(left)}
+                {space}
+                <span className="text-text-muted">{versus}</span>
+                {space}
+                {right === undefined ? '' : displayName(right)}
+              </span>
+              {right === undefined ? null : (
+                <PlayerAvatar player={right} size="sm" zoomable={false} />
+              )}
+            </>
+          ),
+        }
+      }
+      case 'geral':
+      case 'destaques':
+      case 'rankings':
+      case 'tabela':
+        return { kicker: ranking ? listsLabel : periodLabel, title: tabLabel }
+    }
+  }
+  const { kicker: condensedKicker, title: condensedTitle } = heading()
+  const condensed = condense ? (
+    <TabHeader
+      tab={tab}
+      items={items}
+      onTabChange={(next) => {
+        go({ aba: next })
+        /* Another tab starts at its beginning, under the tabs. */
+        window.scrollTo({ top: 0 })
+      }}
+      kicker={condensedKicker}
+      filters={filtersBar(false)}
+    >
+      {condensedTitle}
+    </TabHeader>
+  ) : undefined
   const duelOrigin = originOf('duelo', { a: first, ...(b === undefined ? {} : { b }) })
 
   /* A player opened from any tab takes this page's column, in place of a ranking. */
@@ -310,71 +475,12 @@ function Stats({ groupId }: { groupId: GroupId }) {
     <PeekProvider peek={openFromPage}>
       <div className="lg:flex lg:items-start">
         <div className="min-w-0 flex-1">
-          <Screen group={group} title={intl.formatMessage({ id: 'stats.title' })}>
+          <Screen
+            group={group}
+            title={intl.formatMessage({ id: 'stats.title' })}
+            condensed={condensed}
+          >
             <div className="flex flex-col gap-4">
-              {/* Only a group with championship games has something to choose. */}
-              {hasCompetitions ? (
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-                  <div className="sm:w-80" data-testid="stats-scope">
-                    <Segmented
-                      label={intl.formatMessage({ id: 'stats.scope' })}
-                      value={scope}
-                      onValueChange={(next) => {
-                        go({ scope: next })
-                      }}
-                      options={statsScopes.map((value) => ({ value, label: scopeLabels[value] }))}
-                    />
-                  </div>
-                  <p className="text-sm text-text-muted">
-                    <FormattedMessage id="stats.scope.hint" values={{ scope }} />
-                  </p>
-                </div>
-              ) : null}
-              <nav
-                aria-label={intl.formatMessage({ id: 'stats.period' })}
-                className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
-              >
-                {periods.map((option) => {
-                  const active = samePeriod(option.period, period)
-                  return (
-                    <button
-                      key={paramOf(option.period)}
-                      type="button"
-                      aria-pressed={active}
-                      data-testid={`stats-period-${paramOf(option.period)}`}
-                      className={chipClass(active)}
-                      onClick={() => {
-                        go({ periodo: option.period })
-                      }}
-                    >
-                      {option.label}
-                    </button>
-                  )
-                })}
-                <button
-                  type="button"
-                  aria-pressed={period.kind === 'range'}
-                  aria-haspopup="dialog"
-                  data-testid="stats-period-custom"
-                  className={chipClass(period.kind === 'range')}
-                  onClick={() => {
-                    setChoosing(true)
-                  }}
-                >
-                  <CalendarRange aria-hidden="true" className="size-4" />
-                  {rangeLabel ?? intl.formatMessage({ id: 'stats.period.custom' })}
-                </button>
-              </nav>
-              <PeriodSheet
-                open={choosing}
-                onOpenChange={setChoosing}
-                current={period}
-                onApply={(next) => {
-                  setChoosing(false)
-                  go({ periodo: next })
-                }}
-              />
-
               <Tabs
                 label={intl.formatMessage({ id: 'stats.tabs' })}
                 value={tab}
@@ -383,6 +489,8 @@ function Stats({ groupId }: { groupId: GroupId }) {
                 }}
                 items={items}
               >
+                <div className="pt-4">{filtersBar(true)}</div>
+                <div ref={headingEnd} aria-hidden="true" />
                 {empty ? (
                   <div className="pt-4">
                     <EmptyState
@@ -391,7 +499,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
                         <Button
                           variant="secondary"
                           onClick={() => {
-                            go({ periodo: { kind: 'all' } })
+                            go({ periodo: { kind: 'all' }, sources: allSources })
                           }}
                         >
                           {intl.formatMessage({ id: 'stats.period.seeAll' })}
@@ -405,20 +513,27 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       <Overview stats={stats} players={players} range={range} />
                     </TabPanel>
                     <TabPanel value="voce" className="@container flex flex-col gap-4">
-                      {gamesControl(false)}
-                      <Personal
-                        stats={stats}
-                        allTime={allTime}
-                        players={players}
-                        playerId={viewer.playerId}
-                        minGames={minGames}
-                        boards={ownBoards}
-                        origin={originOf('voce')}
-                        range={range}
-                      />
+                      <You
+                        view={ver ?? 'resumo'}
+                        onViewChange={(next) => {
+                          go({ ver: next })
+                        }}
+                        input={input}
+                        row={stats.players.get(viewer.playerId)}
+                      >
+                        <Personal
+                          stats={stats}
+                          allTime={allTime}
+                          players={players}
+                          playerId={viewer.playerId}
+                          minGames={minGames}
+                          boards={boards}
+                          origin={originOf('voce')}
+                          range={range}
+                        />
+                      </You>
                     </TabPanel>
                     <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                      {gamesControl(false)}
                       <Duel
                         stats={stats}
                         players={players}
@@ -429,21 +544,25 @@ function Stats({ groupId }: { groupId: GroupId }) {
                           go({ duel })
                         }}
                         origin={duelOrigin}
+                        skills={standing === 'outsider' ? undefined : contenders}
                       />
                     </TabPanel>
                     {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
                     <TabPanel value="destaques" className="@container flex flex-col gap-4">
-                      {gamesControl(true)}
                       <Highlights
                         boards={boards}
+                        players={players}
                         onOpenRanking={setOpened}
                         origin={originOf('destaques')}
                       >
-                        {group === undefined ? null : (
+                        {teamShape === undefined ? null : (
                           <BestTeam
                             stats={listed}
                             players={players}
-                            size={group.playersPerTeam}
+                            shape={teamShape}
+                            onShapeChange={(team) => {
+                              go({ team })
+                            }}
                             minGames={minGames}
                             origin={originOf('destaques')}
                           />
@@ -452,7 +571,6 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       <Historic stats={stats} players={players} origin={originOf('destaques')} />
                     </TabPanel>
                     <TabPanel value="rankings" className="@container flex flex-col gap-4">
-                      {gamesControl(true)}
                       <Leaderboards
                         stats={listed}
                         players={players}
@@ -462,7 +580,6 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       />
                     </TabPanel>
                     <TabPanel value="tabela" className="flex flex-col gap-4">
-                      {gamesControl(true)}
                       <StatsTable
                         key={ordem ?? 'goals'}
                         stats={listed.players}
@@ -524,6 +641,19 @@ function Stats({ groupId }: { groupId: GroupId }) {
       </div>
     </PeekProvider>
   )
+}
+
+/** A team in the search: only what differs from the group's usual team and its usual formation. */
+function searchOfShape(
+  shape: TeamShape,
+  usualSize: TeamSize,
+): { jogadores?: TeamSize; formacao?: string } {
+  const usual = shapeOf(shape.size, undefined)
+  const formation = formationText(shape.formation)
+  return {
+    ...(shape.size === usualSize ? {} : { jogadores: shape.size }),
+    ...(formation === formationText(usual.formation) ? {} : { formacao: formation }),
+  }
 }
 
 /** Noon of a calendar day, so formatting it never slips into the day before. */

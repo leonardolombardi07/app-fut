@@ -1,5 +1,5 @@
 import { displayName, fullName, GroupId, initials, shownPhoto } from '@repo/domain'
-import { macacosIds, type Persona } from '@repo/mocks'
+import { macacosIds, type Persona } from '@repo/mocks/ids'
 import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'

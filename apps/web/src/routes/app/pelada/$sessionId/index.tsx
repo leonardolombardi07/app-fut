@@ -215,13 +215,14 @@ function SessionDetail({ session }: { session: Session }) {
   const matches = seesDay ? (
     <LatestMatchesCard key="matches" sessionId={sessionId} play={play} pages={teamPages} />
   ) : null
-  const table = seesDay ? <DayTableCard key="table" table={play.table} /> : null
+  const table = seesDay ? (
+    <DayTableCard key="table" table={play.table} sessionId={sessionId} pages={teamPages} />
+  ) : null
   const numbers =
     seesDay && play.day.detail !== 'none' ? (
       <DaySummaryCard
         key="numbers"
-        day={play.day}
-        leaders={play.leaders}
+        play={play}
         squad={squad}
         footer={
           <AreaLink area="stats" sessionId={sessionId}>
@@ -230,20 +231,25 @@ function SessionDetail({ session }: { session: Session }) {
         }
       />
     ) : null
-  const teams = seesDay ? <TeamsCard key="teams" sessionId={sessionId} play={play} /> : null
+  const teams = seesDay ? (
+    <TeamsCard key="teams" sessionId={sessionId} play={play} pages={teamPages} />
+  ) : null
   const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
   const about =
     seesDay && session.description !== undefined ? (
       <AboutCard key="about" description={session.description} />
     ) : null
 
-  /* One grid, ordered by what matters at this point of the day. */
+  /*
+   * One grid, ordered by what matters at this point of the day. What an
+   * organizer runs the day with, the actions and the caixa, always leads.
+   */
   const cards: ReactNode[] =
     session.status === 'scheduled'
-      ? [hero, about, actions, keeper, matches, table, numbers, teams, ledger]
+      ? [actions, ledger, hero, about, keeper, matches, table, numbers, teams]
       : session.status === 'live'
-        ? [matches, actions, table, numbers, about, teams, ledger, keeper]
-        : [matches, about, table, numbers, actions, teams, ledger, keeper]
+        ? [actions, ledger, matches, table, numbers, about, teams, keeper]
+        : [actions, ledger, matches, about, table, numbers, teams, keeper]
 
   return (
     <SessionHub
@@ -267,7 +273,11 @@ function SessionDetail({ session }: { session: Session }) {
 
       {ahead ? null : strip}
 
-      {/* The day's best moments across the page, once there is a day to show. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">
+        {cards}
+      </div>
+
+      {/* The day's best moments across the page, under the cards an organizer runs the day with. */}
       {seesDay ? (
         <MediaHighlights
           scope={mediaScope}
@@ -277,10 +287,6 @@ function SessionDetail({ session }: { session: Session }) {
           offerWhenEmpty={!ahead}
         />
       ) : null}
-
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 2xl:grid-cols-3 [&>*]:min-w-0">
-        {cards}
-      </div>
 
       {member ? (
         <Section title={intl.formatMessage({ id: 'players.title' }, { count: tableRows.length })}>

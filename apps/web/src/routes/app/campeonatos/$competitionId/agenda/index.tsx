@@ -162,7 +162,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
         <>
           <nav
             aria-label={intl.formatMessage({ id: 'schedule.days' })}
-            className="scroll-thin flex gap-1.5 overflow-x-auto pb-1"
+            className="scroll-strip flex gap-1.5 overflow-x-auto pb-1"
           >
             {days.map((entry) => (
               <button

@@ -1,5 +1,5 @@
 import { InviteId } from '@repo/domain'
-import { seedIds } from '@repo/mocks'
+import { seedIds } from '@repo/mocks/ids'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'

@@ -22,6 +22,7 @@ import {
   type TeamSize,
 } from '@repo/domain'
 import { z } from 'zod'
+import { macacosIds } from '../ids'
 import { type SeedInput } from '../seed'
 import exported from './firestore-export.json' with { type: 'json' }
 
@@ -143,14 +144,6 @@ const Export = z.object({
   players: z.array(OldPlayer),
   sessions: z.array(OldSession),
 })
-
-export const macacosIds = {
-  group: 'group-macacos',
-  venue: 'venue-macacos',
-  court: 'court-macacos-1',
-  /** The group's one admin in the export: who the "act as" switcher becomes. */
-  admin: 'pLkl1reQXfAEZhAaqb3f',
-} as const
 
 const photoPrefix = 'photo-macacos-'
 
@@ -597,6 +590,7 @@ export type MacacosSeed = Pick<
   | 'players'
   | 'venues'
   | 'venueChanges'
+  | 'clubs'
   | 'groups'
   | 'memberships'
   | 'attributeChanges'
@@ -629,11 +623,82 @@ export function createMacacosSeed(): MacacosSeed {
       neighborhood: text(neighborhood ?? '', 60) ?? 'Rio de Janeiro',
       city: text(city ?? '', 60) ?? 'Rio de Janeiro',
       ...(street === undefined ? {} : { address: street }),
-      courts: [{ id: macacosIds.court, name: 'Campo', format: 'society', playersPerTeam: 7 }],
+      courts: [
+        {
+          id: macacosIds.court,
+          name: 'Campo 1',
+          format: 'society',
+          playersPerTeam: 7,
+          surface: 'syntheticGrass',
+          covered: false,
+        },
+        {
+          id: macacosIds.secondCourt,
+          name: 'Campo 2',
+          format: 'society',
+          playersPerTeam: 5,
+          surface: 'syntheticGrass',
+          covered: true,
+        },
+      ],
+      /* Invented from here on: the export has the place's name, address and phone only. */
+      hours: [1, 2, 3, 4, 5]
+        .map((weekday) => ({ weekday, opens: '07:00', closes: '23:00' }))
+        .concat([
+          { weekday: 6, opens: '08:00', closes: '22:00' },
+          { weekday: 0, opens: '08:00', closes: '20:00' },
+        ]),
+      amenities: ['parking', 'changingRooms', 'showers', 'lighting', 'bar', 'barbecue'],
       contact: {
         ...(phone.length >= 8 ? { phone: `55${phone}` } : {}),
         website: old.location.websiteURI,
       },
+      claim: { kind: 'claimed', clubId: macacosIds.club, claimedAt: createdAt },
+      /* About where Rua Pacheco Leao ends, at the Horto. A manager moves the pin. */
+      location: { lat: -22.9618, lng: -43.2445 },
+      staff: [
+        { id: 'staff-macacos-1', name: 'Dona Lúcia', role: 'reception', phone: `55${phone}` },
+        {
+          id: 'staff-macacos-2',
+          name: 'Seu Jorge',
+          role: 'maintenance',
+          phone: '5521999990202',
+          whatsapp: true,
+        },
+        { id: 'staff-macacos-3', name: 'Paulo Apito', role: 'referee', phone: '5521999990303' },
+      ],
+      rates: [
+        {
+          id: 'rate-macacos-day',
+          weekdays: [1, 2, 3, 4, 5],
+          from: '07:00',
+          until: '17:00',
+          hourly: 18000,
+        },
+        {
+          id: 'rate-macacos-night',
+          weekdays: [1, 2, 3, 4, 5],
+          from: '17:00',
+          until: '23:00',
+          hourly: 28000,
+        },
+        {
+          id: 'rate-macacos-weekend',
+          weekdays: [0, 6],
+          from: '08:00',
+          until: '22:00',
+          hourly: 32000,
+        },
+        /* The small covered court costs less at night. */
+        {
+          id: 'rate-macacos-small',
+          courtId: macacosIds.secondCourt,
+          weekdays: [1, 2, 3, 4, 5],
+          from: '17:00',
+          until: '23:00',
+          hourly: 20000,
+        },
+      ],
     },
   ]
 
@@ -821,6 +886,7 @@ export function createMacacosSeed(): MacacosSeed {
         kind: 'created',
       },
     ],
+    clubs: [{ id: macacosIds.club, name: 'Clube dos Macacos', managers: [admin] }],
     groups,
     memberships,
     attributeChanges,

@@ -11,6 +11,7 @@ import { KeeperCard } from '../-shared/keeper-card'
 import { useMyGroups } from '../-shared/my-groups'
 import { Screen, Section } from '../-shared/screen'
 import { Beyond } from './-index/beyond'
+import { Numbers } from './-index/numbers'
 import { Week } from './-index/week'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { UserSwitcher } from '../-shared/user-switcher'
@@ -73,6 +74,7 @@ function YouScreen() {
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           {keeper ? <KeeperCard playerId={viewer.playerId} /> : null}
+          <Numbers viewerId={viewer.playerId} quiet={mine.length === 0} />
           <Beyond keeper={keeper} grouped={mine.length > 0} />
         </div>
       </div>

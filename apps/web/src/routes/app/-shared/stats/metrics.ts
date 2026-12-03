@@ -8,6 +8,7 @@ import {
   type PlayerStats,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
+import { metricIds, type MetricId } from './metric-ids'
 
 /*
  * Every number the rankings and the table show about a player, defined once so
@@ -15,40 +16,7 @@ import { type MessageKey } from '@repo/i18n'
  * shown as a dash and kept last in any order, never as zero.
  */
 
-export const metricIds = [
-  'days',
-  'sessions',
-  'competitions',
-  'games',
-  'minutes',
-  'won',
-  'drawn',
-  'lost',
-  'points',
-  'pointsRate',
-  'winRate',
-  'goals',
-  'goalsPerGame',
-  'assists',
-  'assistsPerGame',
-  'contributions',
-  'minutesPerGoal',
-  'minutesPerAssist',
-  'minutesPerContribution',
-  'goalsFor',
-  'goalsAgainst',
-  'goalDifference',
-  'cleanSheets',
-  'concededPerGame',
-  'crowns',
-  'bestGoals',
-  'bestRun',
-  'currentRun',
-  'hatTricks',
-  'yellow',
-  'red',
-] as const
-export type MetricId = (typeof metricIds)[number]
+export { metricIds, type MetricId }
 
 /** How a value is written. `duration`: minutes, as hours and minutes. */
 export type MetricFormat = 'count' | 'rate' | 'percent' | 'signed' | 'duration'

@@ -430,16 +430,53 @@ export function setGroupIdentity(input: {
   })
 }
 
+/** How the group plays by default. Only the fields given are sent and remembered. */
 export function setGroupDefaults(input: {
   groupId: string
-  playersPerTeam: number
+  format?: GameFormat
+  playersPerTeam?: number
 }): Promise<boolean> {
-  const id = GroupId.parse(input.groupId)
-  return reversible<number>({
+  const { groupId, ...next } = input
+  const id = GroupId.parse(groupId)
+  return reversible<typeof next>({
     label: { id: 'change.defaults' },
-    read: () => collections().groups.get(id)?.playersPerTeam,
-    write: (playersPerTeam) => send('setGroupDefaults', { groupId: id, playersPerTeam }),
-    next: input.playersPerTeam,
+    read() {
+      const group = collections().groups.get(id)
+      if (!group) return undefined
+      return {
+        ...(input.format === undefined ? {} : { format: group.format }),
+        ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: group.playersPerTeam }),
+      }
+    },
+    write: (value) => send('setGroupDefaults', { groupId: id, ...value }),
+    next,
+  })
+}
+
+/**
+ * The group's prices. Undoable like the caixa rules: a price is a setting and
+ * moves no money, unlike a charge, which is corrected by a reversal. Confirmed,
+ * never optimistic.
+ */
+export function setGroupFees(input: {
+  groupId: string
+  monthlyFee?: Centavos
+  dropInFee?: Centavos
+}): Promise<boolean> {
+  const { groupId, ...next } = input
+  const id = GroupId.parse(groupId)
+  return reversible<typeof next>({
+    label: { id: 'change.fees' },
+    read() {
+      const group = collections().groups.get(id)
+      if (!group) return undefined
+      return {
+        ...(input.monthlyFee === undefined ? {} : { monthlyFee: group.monthlyFee }),
+        ...(input.dropInFee === undefined ? {} : { dropInFee: group.dropInFee }),
+      }
+    },
+    write: (value) => send('setGroupFees', { groupId: id, ...value }),
+    next,
   })
 }
 

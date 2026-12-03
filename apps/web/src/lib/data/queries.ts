@@ -55,6 +55,24 @@ export function useVenueChanges(venueId: VenueId) {
   ).data
 }
 
+export function useClubs() {
+  return useLiveQuery((q) => q.from({ row: collections().clubs })).data
+}
+
+/** Every booking of a venue, whatever became of it: callers pick with `holdsCourt`. */
+export function useBookings(venueId: VenueId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().bookings }).where(({ row }) => eq(row.venueId, venueId)),
+  ).data
+}
+
+/** A venue's own photos and videos, taken-down ones included: callers use `shownVenueMedia`. */
+export function useVenueMedia(venueId: VenueId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().venueMedia }).where(({ row }) => eq(row.venueId, venueId)),
+  ).data
+}
+
 export function useGroups() {
   return useLiveQuery((q) => q.from({ row: collections().groups })).data
 }
@@ -126,6 +144,13 @@ export function useAttendancesOfSessions(sessionIds: SessionId[]) {
     q
       .from({ row: collections().attendances })
       .where(({ row }) => inArray(row.sessionId, sessionIds)),
+  ).data
+}
+
+/** One person's answers everywhere: the peladas they were on the list of, in any group. */
+export function useAttendancesOf(playerId: PlayerId) {
+  return useLiveQuery((q) =>
+    q.from({ row: collections().attendances }).where(({ row }) => eq(row.playerId, playerId)),
   ).data
 }
 

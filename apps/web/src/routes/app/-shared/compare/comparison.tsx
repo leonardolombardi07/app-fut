@@ -105,16 +105,24 @@ function Row({
 
 function Table({
   caption,
+  captionHidden = false,
   names,
   children,
 }: {
   caption: ReactNode
+  /** Where a heading above already says it. */
+  captionHidden?: boolean
   names: Pair<string>
   children: ReactNode
 }) {
   return (
     <table className="w-full table-fixed">
-      <caption className="pb-2 text-left text-sm font-semibold tracking-wide text-text-muted uppercase">
+      <caption
+        className={cn(
+          'pb-2 text-left text-sm font-semibold tracking-wide text-text-muted uppercase',
+          captionHidden && 'sr-only',
+        )}
+      >
         {caption}
       </caption>
       <thead className="sr-only">
@@ -178,6 +186,36 @@ function GroupRows({ group, pair }: { group: AttributeGroup; pair: Pair<Contende
   )
 }
 
+/**
+ * Level and the attribute groups, each opening to its details. On its own
+ * where the record would contradict numbers beside it (the duel reads a period).
+ */
+export function SkillsTable({
+  pair,
+  groups,
+  captionHidden = false,
+}: {
+  pair: Pair<Contender>
+  groups: readonly AttributeGroup[]
+  captionHidden?: boolean
+}) {
+  const [a, b] = pair
+  return (
+    <Table
+      caption={<FormattedMessage id="compare.skills" />}
+      captionHidden={captionHidden}
+      names={[a.name, b.name]}
+    >
+      <tbody>
+        <Row bars label={<FormattedMessage id="attribute.overall" />} values={[a.score, b.score]} />
+        {groups.map((group) => (
+          <GroupRows key={group} group={group} pair={pair} />
+        ))}
+      </tbody>
+    </Table>
+  )
+}
+
 /** Two players side by side: level, the groups with their details, and their record. */
 export function Comparison({
   pair,
@@ -216,18 +254,7 @@ export function Comparison({
 
   return (
     <div className="flex min-w-0 flex-col gap-6" data-testid="comparison">
-      <Table caption={<FormattedMessage id="compare.skills" />} names={names}>
-        <tbody>
-          <Row
-            bars
-            label={<FormattedMessage id="attribute.overall" />}
-            values={[a.score, b.score]}
-          />
-          {groups.map((group) => (
-            <GroupRows key={group} group={group} pair={pair} />
-          ))}
-        </tbody>
-      </Table>
+      <SkillsTable pair={pair} groups={groups} />
       <Table caption={<FormattedMessage id="compare.record" />} names={names}>
         <tbody>
           {(['games', 'won', 'goals', 'assists', 'sessions'] as const).map((key) => (

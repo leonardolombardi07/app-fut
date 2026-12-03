@@ -9,6 +9,7 @@ import {
   type AttachmentType,
   type GroupId,
   type MediaFileId,
+  type MediaFileOwner,
   type MediaFileType,
   type PhotoId,
   type PhotoType,
@@ -79,7 +80,7 @@ export type ApiClient = {
   /** Send a photo, video or poster of a pelada or championship; the `mediaFiles` row appears under `id`. */
   uploadMedia: (input: {
     id: MediaFileId
-    groupId: GroupId
+    owner: MediaFileOwner
     contentType: MediaFileType
     bytes: Blob | ArrayBuffer
   }) => Promise<void>
@@ -175,7 +176,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
 
     async uploadMedia(input) {
       const actor = options.actor()
-      const query = new URLSearchParams({ groupId: input.groupId })
+      const { owner } = input
+      /* One of the two names whose file it is: a group's, or a venue's. */
+      const query = new URLSearchParams(
+        owner.kind === 'group' ? { groupId: owner.groupId } : { venueId: owner.venueId },
+      )
       const response = await send(`${apiPaths.mediaFile(input.id)}?${query.toString()}`, {
         method: 'PUT',
         headers: {

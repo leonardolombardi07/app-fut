@@ -169,7 +169,7 @@ export function UploadSheet({
             : item,
         ),
       )
-      const source = await uploadMedia(scope.groupId, entry.prepared)
+      const source = await uploadMedia({ kind: 'group', groupId: scope.groupId }, entry.prepared)
       const mediaId =
         source === undefined
           ? undefined

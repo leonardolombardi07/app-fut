@@ -1,15 +1,17 @@
-import { statsScopes, type GroupId, type PlayerId, type StatsScope } from '@repo/domain'
+import { type GroupId, type PlayerId } from '@repo/domain'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { Segmented } from '@/components/ui/segmented'
 import { now, type GroupInsights } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { unknownValue } from '@/lib/punctuation'
+import { ResultRecord } from '../result-disc'
 import { useMetricFormat } from '../stats/metric-format'
 import { metrics, type MetricId } from '../stats/metrics'
 import { rangeOf, type Period } from '../stats/period'
 import { PlayerDays } from '../stats/player-days'
+import { allSources, type Sources } from '../stats/scope'
+import { StatsFilters } from '../stats/stats-filters'
 import { useStats } from '../stats/use-stats'
 
 function Tile({
@@ -37,8 +39,8 @@ const wholeHistory: Period = { kind: 'all' }
 
 /**
  * What the player did in the group: totals, rates and the days they played.
- * Peladas and the group's championships both count, or one of them: the same
- * scope as the group's statistics, offered once the group has championship games.
+ * Peladas and the group's championships both count, narrowed by the same
+ * filters as the group's statistics: which peladas, championships and weekdays.
  */
 export function StatsTab({
   playerId,
@@ -52,8 +54,14 @@ export function StatsTab({
   const intl = useIntl()
   const format = useFormat()
   const formatValue = useMetricFormat()
-  const [scope, setScope] = useState<StatsScope>('all')
-  const { stats, hasCompetitions } = useStats(groupId, insights, wholeHistory, scope, 'players')
+  const [sources, setSources] = useState<Sources>(allSources)
+  const { stats, hasCompetitions, options } = useStats(
+    groupId,
+    insights,
+    wholeHistory,
+    sources,
+    'players',
+  )
   const row = stats.players.get(playerId)
   const firstDay = stats.days.find((day) => day.startsAt !== null)?.startsAt ?? undefined
   const range = useMemo(
@@ -89,29 +97,18 @@ export function StatsTab({
     )
   }
   const timed = row?.timedGames ?? 0
-  const scopeLabels: Record<StatsScope, string> = {
-    all: intl.formatMessage({ id: 'stats.scope.all' }),
-    sessions: intl.formatMessage({ id: 'stats.scope.sessions' }),
-    competitions: intl.formatMessage({ id: 'stats.scope.competitions' }),
-  }
+  /* Whether championships are counted at all, for the tiles that only one of them has. */
+  const withSessions = sources.sessions.kind !== 'none'
+  const withCompetitions = hasCompetitions && sources.competitions.kind !== 'none'
 
   return (
     <div className="flex flex-col gap-6">
-      {hasCompetitions ? (
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-          <div className="sm:w-80" data-testid="profile-stats-scope">
-            <Segmented
-              label={intl.formatMessage({ id: 'stats.scope' })}
-              value={scope}
-              onValueChange={setScope}
-              options={statsScopes.map((value) => ({ value, label: scopeLabels[value] }))}
-            />
-          </div>
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="stats.scope.hint" values={{ scope }} />
-          </p>
-        </div>
-      ) : null}
+      <StatsFilters
+        sources={{ value: sources, options, onChange: setSources }}
+        onClear={() => {
+          setSources(allSources)
+        }}
+      />
       <div
         className="grid grid-cols-2 gap-3 @2xl:grid-cols-3 @4xl:grid-cols-4 @7xl:grid-cols-6"
         data-testid="profile-stats-tiles"
@@ -122,9 +119,8 @@ export function StatsTab({
           value={intl.formatNumber(games)}
           detail={
             games === 0 ? undefined : (
-              <FormattedMessage
-                id="profile.stats.results"
-                values={{ won: row?.won ?? 0, drawn: row?.drawn ?? 0, lost: row?.lost ?? 0 }}
+              <ResultRecord
+                record={{ won: row?.won ?? 0, drawn: row?.drawn ?? 0, lost: row?.lost ?? 0 }}
               />
             )
           }
@@ -146,8 +142,8 @@ export function StatsTab({
           value={intl.formatNumber(row?.assists ?? 0)}
           detail={perGame(row?.assists ?? 0)}
         />
-        {scope === 'competitions' ? null : metricTile('sessions')}
-        {hasCompetitions && scope !== 'sessions' ? metricTile('competitions') : null}
+        {withSessions ? metricTile('sessions') : null}
+        {withCompetitions ? metricTile('competitions') : null}
         {metricTile(
           'minutes',
           timed === 0 ? (
@@ -164,7 +160,7 @@ export function StatsTab({
         {metricTile('minutesPerContribution')}
         {metricTile('hatTricks')}
         {/* Best player is a pelada's poll: a championship has none to win. */}
-        {scope === 'competitions' ? null : (
+        {!withSessions ? null : (
           <Tile
             testId="stat-best-player"
             label={intl.formatMessage({ id: 'profile.stats.bestPlayer' })}

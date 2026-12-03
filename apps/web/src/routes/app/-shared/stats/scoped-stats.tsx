@@ -11,13 +11,12 @@ import {
 import { useNavigate } from '@tanstack/react-router'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
-import { z } from 'zod'
+import { type ScopedStatsTab } from './scoped-stats-tab'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { dot } from '@/lib/punctuation'
 import { PeekProvider, usePeek, type PeekOptions } from '../player-peek'
-import { BestTeam } from './best-team'
-import { GamesControl } from './games-control'
+import { BestTeam, shapeOf, type TeamShape } from './best-team'
 import { automaticGames } from './games-filter'
 import { type CardOrigin } from './highlight-card'
 import { Highlights } from './highlights'
@@ -25,13 +24,12 @@ import { Historic } from './historic'
 import { Leaderboards } from './leaderboards'
 import { type MetricId } from './metrics'
 import { Overview, type DayRange } from './overview'
+import { StatsFilters } from './stats-filters'
 import { RankingPanel, type OpenRanking } from './ranking-panel'
 import { StatsTable } from './stats-table/stats-table'
 import { useBoards, useMetricBoard } from './use-boards'
 
 /** The tabs of one pelada's or one championship's statistics, as in the address. */
-export const ScopedStatsTab = z.enum(['geral', 'destaques', 'rankings', 'tabela'])
-export type ScopedStatsTab = z.infer<typeof ScopedStatsTab>
 
 /**
  * The statistics of one subject (a pelada, a championship) with the same
@@ -81,6 +79,10 @@ export function ScopedStats({
   const [opened, setOpened] = useState<OpenRanking>()
   const [sort, setSort] = useState<MetricId>('goals')
   const [tableFull, setTableFull] = useState(false)
+  /* Another team than the usual is a look for now, not a setting: it is not kept. */
+  const [chosenShape, setChosenShape] = useState<TeamShape>()
+  const teamShape =
+    chosenShape ?? (teamSize === undefined ? undefined : shapeOf(teamSize, undefined))
 
   /*
    * A player takes the place of an open ranking, so the two never stand side
@@ -137,14 +139,14 @@ export function ScopedStats({
     },
   ]
 
-  function gamesControl(capped: boolean) {
+  /* One subject has no period or sources to pick: only who has played enough, on the tabs that rank. */
+  function gamesControl() {
     return (
-      <GamesControl
-        stats={stats}
-        filter={games}
-        range={needed}
-        capped={capped}
-        onChange={setGames}
+      <StatsFilters
+        games={{ stats, filter: games, range: needed, onChange: setGames }}
+        onClear={() => {
+          setGames(automaticGames)
+        }}
       />
     )
   }
@@ -172,13 +174,19 @@ export function ScopedStats({
             </TabPanel>
             {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
             <TabPanel value="destaques" className="@container flex flex-col gap-4">
-              {gamesControl(true)}
-              <Highlights boards={boards} onOpenRanking={setOpened} origin={listsOrigin}>
-                {teamSize === undefined ? null : (
+              {gamesControl()}
+              <Highlights
+                boards={boards}
+                players={players}
+                onOpenRanking={setOpened}
+                origin={listsOrigin}
+              >
+                {teamShape === undefined ? null : (
                   <BestTeam
                     stats={listed}
                     players={players}
-                    size={teamSize}
+                    shape={teamShape}
+                    onShapeChange={setChosenShape}
                     minGames={needed.min}
                     origin={listsOrigin}
                   />
@@ -187,7 +195,7 @@ export function ScopedStats({
               <Historic stats={stats} players={players} origin={origin} />
             </TabPanel>
             <TabPanel value="rankings" className="@container flex flex-col gap-4">
-              {gamesControl(true)}
+              {gamesControl()}
               <Leaderboards
                 stats={listed}
                 players={players}
@@ -197,7 +205,7 @@ export function ScopedStats({
               />
             </TabPanel>
             <TabPanel value="tabela" className="flex flex-col gap-4">
-              {gamesControl(true)}
+              {gamesControl()}
               {listed.players.size === 0 ? (
                 <EmptyState title={intl.formatMessage({ id: 'stats.period.empty' })} />
               ) : (

@@ -1,11 +1,14 @@
 import { type MatchId, type PlayerId, type SessionId, type TeamId } from './ids'
 import {
   creditedGoals,
+  effectiveEvents,
   outcomeOf,
   participantsOf,
+  protagonistOf,
   scoreOf,
   scoringEvents,
   tallyPlayers,
+  timedMinutes,
   type Match,
   type MatchEvent,
   type MatchSide,
@@ -242,6 +245,15 @@ export type DayPlayerRow = {
   /** Finished matches only, and only meaningful when `DayLeaders.lineupsKnown`. */
   games: number
   won: number
+  drawn: number
+  /** The whole length of each timed match they played (architecture.md section 18). */
+  minutes: number
+  /** Goals from the spot. */
+  penalties: number
+  penaltiesMissed: number
+  ownGoals: number
+  saves: number
+  woodwork: number
 }
 
 /**
@@ -260,7 +272,41 @@ export type DayLeaders = {
 }
 
 /** A stat the day can be ranked by. */
-export type DayStat = 'goals' | 'assists' | 'wins' | 'cards'
+export type DayStat =
+  | 'goals'
+  | 'assists'
+  | 'wins'
+  | 'cards'
+  | 'minutes'
+  | 'goalsPerGame'
+  | 'games'
+  | 'draws'
+  | 'yellow'
+  | 'red'
+  | 'penalties'
+  | 'penaltiesMissed'
+  | 'ownGoals'
+  | 'saves'
+  | 'woodwork'
+
+function emptyDayRow(playerId: PlayerId): DayPlayerRow {
+  return {
+    playerId,
+    goals: 0,
+    assists: 0,
+    yellow: 0,
+    red: 0,
+    games: 0,
+    won: 0,
+    drawn: 0,
+    minutes: 0,
+    penalties: 0,
+    penaltiesMissed: 0,
+    ownGoals: 0,
+    saves: 0,
+    woodwork: 0,
+  }
+}
 
 /** One session day per player, from whatever was recorded about it. */
 export function dayLeaders(
@@ -272,42 +318,56 @@ export function dayLeaders(
   function rowOf(playerId: PlayerId): DayPlayerRow {
     let row = rows.get(playerId)
     if (!row) {
-      row = { playerId, goals: 0, assists: 0, yellow: 0, red: 0, games: 0, won: 0 }
+      row = emptyDayRow(playerId)
       rows.set(playerId, row)
     }
     return row
   }
   const counted = matches.filter((match) => match.status === 'live' || match.status === 'finished')
-  for (const [playerId, stats] of tallyPlayers(
-    counted.flatMap((match) => eventsByMatch.get(match.id) ?? []),
-  )) {
+  const events = counted.flatMap((match) => eventsByMatch.get(match.id) ?? [])
+  for (const [playerId, stats] of tallyPlayers(events)) {
     const row = rowOf(playerId)
     row.goals = stats.goals
     row.assists = stats.assists
     row.yellow = stats.cards.yellow
     row.red = stats.cards.red
+    row.ownGoals = stats.ownGoals
+  }
+  for (const match of counted) {
+    for (const goal of creditedGoals(eventsByMatch.get(match.id) ?? [])) {
+      if (goal.penalty === true && goal.scorerId !== undefined) rowOf(goal.scorerId).penalties += 1
+    }
+  }
+  for (const event of effectiveEvents(events)) {
+    if (event.type !== 'moment') continue
+    const who = protagonistOf(event)
+    if (who === undefined) continue
+    if (event.kind === 'save') rowOf(who).saves += 1
+    else if (event.kind === 'woodwork') rowOf(who).woodwork += 1
+    else if (event.kind === 'penaltyMissed') rowOf(who).penaltiesMissed += 1
   }
   for (const { playerId, goals } of tally?.scorers ?? []) {
     const row = rowOf(playerId)
     row.goals = Math.max(row.goals, goals)
   }
-  /* A live score is not a result yet: games and wins read finished matches only. */
+  /* A live score is not a result yet: games, wins and minutes read finished matches only. */
   const finished = counted.filter((match) => match.status === 'finished')
   let lineupsKnown = finished.length > 0
   for (const match of finished) {
-    const events = eventsByMatch.get(match.id) ?? []
-    const played = participantsOf(match, events)
+    const log = eventsByMatch.get(match.id) ?? []
+    const played = participantsOf(match, log)
     if (played.home.length === 0 || played.away.length === 0) lineupsKnown = false
-    const outcome = outcomeOf(scoreOf(match, events))
-    for (const [side, players] of [
-      ['home', played.home],
-      ['away', played.away],
-    ] as const) {
-      for (const playerId of new Set(players)) {
-        const row = rowOf(playerId)
-        row.games += 1
-        if (outcome === side) row.won += 1
-      }
+    const outcome = outcomeOf(scoreOf(match, log))
+    const length = timedMinutes(match) ?? 0
+    const home = new Set(played.home)
+    const away = new Set(played.away)
+    /* Someone who changed sides played one game, and won it only if they never played for the loser. */
+    for (const playerId of new Set([...home, ...away])) {
+      const row = rowOf(playerId)
+      row.games += 1
+      row.minutes += length
+      if (outcome === 'draw') row.drawn += 1
+      else if (outcome === 'home' ? !away.has(playerId) : !home.has(playerId)) row.won += 1
     }
   }
   const all = [...rows.values()]
@@ -319,14 +379,142 @@ export function dayLeaders(
   }
 }
 
+/**
+ * The rest of a day's numbers, beside the headline ones. Each is `undefined`
+ * or 0 when the log cannot back it, so a card shows only what was recorded.
+ * Apart from `summarizeDay` for the same reason as `DayLeaders`.
+ */
+export type DayNumbers = {
+  /** Played minutes of the matches the clock saw start and end, and how many those are. */
+  minutes: { total: number; matches: number } | undefined
+  /** Goals per match, from the matches alone. */
+  goalsPerMatch: number | undefined
+  /** Who played, only when every match has both lineups. */
+  players: number | undefined
+  /** Different players who scored. */
+  scorers: number
+  /** Finished matches only: a live score is not a draw yet. */
+  draws: number
+  /** The widest margin of a finished match, from the winner's side. */
+  biggestWin:
+    { matchId: MatchId; winner: TeamId; goalsFor: number; goalsAgainst: number } | undefined
+  yellow: number
+  red: number
+  ownGoals: number
+  penalties: number
+  saves: number
+  woodwork: number
+  penaltiesMissed: number
+}
+
+/** The rest of one session day's numbers, from its matches. */
+export function dayNumbers(
+  matches: readonly Match[],
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+  scorers: number,
+): DayNumbers {
+  const counted = matches.filter((match) => match.status === 'live' || match.status === 'finished')
+  const numbers: DayNumbers = {
+    minutes: undefined,
+    goalsPerMatch: undefined,
+    players: undefined,
+    scorers,
+    draws: 0,
+    biggestWin: undefined,
+    yellow: 0,
+    red: 0,
+    ownGoals: 0,
+    penalties: 0,
+    saves: 0,
+    woodwork: 0,
+    penaltiesMissed: 0,
+  }
+  let goals = 0
+  let minutes = 0
+  let timed = 0
+  const players = new Set<PlayerId>()
+  let lineupsKnown = counted.length > 0
+  for (const match of counted) {
+    const events = eventsByMatch.get(match.id) ?? []
+    goals += scoringEvents(events).length
+    const length = match.status === 'finished' ? timedMinutes(match) : undefined
+    if (length !== undefined) {
+      minutes += length
+      timed += 1
+    }
+    const played = participantsOf(match, events)
+    if (played.home.length === 0 || played.away.length === 0) lineupsKnown = false
+    for (const playerId of [...played.home, ...played.away]) players.add(playerId)
+    for (const event of effectiveEvents(events)) {
+      if (event.type === 'card' && event.card === 'yellow') numbers.yellow += 1
+      else if (event.type === 'card' && event.card === 'red') numbers.red += 1
+      else if (event.type === 'ownGoal') numbers.ownGoals += 1
+      else if (event.type === 'goal' && event.penalty === true) numbers.penalties += 1
+      else if (event.type === 'moment' && event.kind === 'save') numbers.saves += 1
+      else if (event.type === 'moment' && event.kind === 'woodwork') numbers.woodwork += 1
+      else if (event.type === 'moment' && event.kind === 'penaltyMissed') {
+        numbers.penaltiesMissed += 1
+      }
+    }
+    if (match.status !== 'finished') continue
+    const score = scoreOf(match, events)
+    const outcome = outcomeOf(score)
+    if (outcome === 'draw') {
+      numbers.draws += 1
+      continue
+    }
+    const won = outcome === 'home'
+    const win = {
+      matchId: match.id,
+      winner: won ? match.homeTeamId : match.awayTeamId,
+      goalsFor: won ? score.home : score.away,
+      goalsAgainst: won ? score.away : score.home,
+    }
+    const best = numbers.biggestWin
+    /* The widest margin; between equal margins, the one with more goals, then the first. */
+    if (
+      !best ||
+      win.goalsFor - win.goalsAgainst > best.goalsFor - best.goalsAgainst ||
+      (win.goalsFor - win.goalsAgainst === best.goalsFor - best.goalsAgainst &&
+        win.goalsFor > best.goalsFor)
+    ) {
+      numbers.biggestWin = win
+    }
+  }
+  if (timed > 0) numbers.minutes = { total: minutes, matches: timed }
+  if (counted.length > 0) numbers.goalsPerMatch = goals / counted.length
+  if (lineupsKnown) numbers.players = players.size
+  return numbers
+}
+
 /** The stats a day can honestly be ranked by: those with something to show. */
 export function dayStats(leaders: DayLeaders, goals: number): DayStat[] {
+  const { rows, lineupsKnown } = leaders
+  function any(value: (row: DayPlayerRow) => number): boolean {
+    return rows.some((row) => value(row) > 0)
+  }
   const stats: DayStat[] = []
   if (goals > 0) stats.push('goals')
   if (leaders.assists > 0) stats.push('assists')
-  if (leaders.lineupsKnown) stats.push('wins')
+  if (lineupsKnown) stats.push('wins')
   if (leaders.cards > 0) stats.push('cards')
+  if (any((row) => row.minutes)) stats.push('minutes')
+  if (lineupsKnown && any((row) => row.goals)) stats.push('goalsPerGame')
+  if (lineupsKnown) stats.push('games')
+  if (lineupsKnown && any((row) => row.drawn)) stats.push('draws')
+  if (any((row) => row.yellow)) stats.push('yellow')
+  if (any((row) => row.red)) stats.push('red')
+  if (any((row) => row.penalties)) stats.push('penalties')
+  if (any((row) => row.penaltiesMissed)) stats.push('penaltiesMissed')
+  if (any((row) => row.ownGoals)) stats.push('ownGoals')
+  if (any((row) => row.saves)) stats.push('saves')
+  if (any((row) => row.woodwork)) stats.push('woodwork')
   return stats
+}
+
+/** A player's goals per finished game they played, or 0 without a game. */
+export function goalsPerGame(row: DayPlayerRow): number {
+  return row.games === 0 ? 0 : row.goals / row.games
 }
 
 function statValue(row: DayPlayerRow, stat: DayStat): number {
@@ -339,20 +527,46 @@ function statValue(row: DayPlayerRow, stat: DayStat): number {
       return row.won
     case 'cards':
       return row.red * 2 + row.yellow
+    case 'minutes':
+      return row.minutes
+    case 'goalsPerGame':
+      return goalsPerGame(row)
+    case 'games':
+      return row.games
+    case 'draws':
+      return row.drawn
+    case 'yellow':
+      return row.yellow
+    case 'red':
+      return row.red
+    case 'penalties':
+      return row.penalties
+    case 'penaltiesMissed':
+      return row.penaltiesMissed
+    case 'ownGoals':
+      return row.ownGoals
+    case 'saves':
+      return row.saves
+    case 'woodwork':
+      return row.woodwork
   }
 }
 
 /*
  * Players with something in the stat, best first. Wins break ties by fewer
- * games (a better record), the rest by goals and assists, then a stable id.
+ * games (a better record), goals per game by more games (a longer run), the
+ * rest by goals and assists, then a stable id.
  */
 export function rankDay(leaders: DayLeaders, stat: DayStat): DayPlayerRow[] {
   return leaders.rows
-    .filter((row) => (stat === 'wins' ? row.games > 0 : statValue(row, stat) > 0))
+    .filter((row) =>
+      stat === 'wins' || stat === 'games' ? row.games > 0 : statValue(row, stat) > 0,
+    )
     .sort(
       (a, b) =>
         statValue(b, stat) - statValue(a, stat) ||
         (stat === 'wins' ? a.games - b.games : 0) ||
+        (stat === 'goalsPerGame' ? b.games - a.games : 0) ||
         b.goals - a.goals ||
         b.assists - a.assists ||
         a.playerId.localeCompare(b.playerId),

@@ -278,7 +278,6 @@ export const group = {
   'ranking.row.goals': '{count, plural, one {# gol} other {# gols}}',
   'ranking.row.wins': '{count, plural, one {# vitória} other {# vitórias}}',
   'ranking.row.games': '{count, plural, one {# jogo} other {# jogos}}',
-  'ranking.record': '{won}V {drawn}E {lost}D',
   'ranking.transparent':
     'As notas são abertas para todo mundo do grupo, e cada um vê como a sua é calculada.',
   'ranking.quality':
@@ -385,6 +384,14 @@ export const group = {
   'group.overview.members': 'Jogadores',
   'group.overview.since': 'Desde',
   'group.overview.organizers': 'Quem organiza',
+  'group.overview.organizers.add': 'Adicionar organizador',
+  'group.overview.organizers.pick': 'Escolher jogador',
+  'group.overview.organizers.remove': 'Tirar {name} da organização',
+  'group.overview.organizers.hint':
+    'Organizadores marcam peladas, cuidam do elenco e do caixa e mudam o grupo. Você não pode tirar a si mesmo.',
+  'group.overview.format': 'Formato',
+  'group.overview.fees.hint': 'Vale para as próximas cobranças. O que já foi cobrado não muda.',
+  'group.overview.editEntry': 'Mudar regras',
   'group.slots.title': 'Dias de jogo',
   'group.slots.hint':
     'O principal é o ponto de partida de cada pelada nova. Cada pelada ainda pode mudar dia, hora e local.',

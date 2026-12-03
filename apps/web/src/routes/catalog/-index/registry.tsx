@@ -21,6 +21,7 @@ import { MarkdownText } from '@/components/ui/markdown'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import {
   Menu,
+  MenuCheckboxItem,
   MenuGroup,
   MenuItem,
   MenuLink,
@@ -198,6 +199,30 @@ function ViewMenuDemo() {
         <MenuRadioItem value="board">Quadro</MenuRadioItem>
         <MenuRadioItem value="pitch">Campo</MenuRadioItem>
       </MenuRadioGroup>
+    </Menu>
+  )
+}
+
+function ColumnsMenuDemo() {
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set(['Pontos', 'Jogos']))
+  return (
+    <Menu align="start" trigger={<Button variant="secondary">Colunas</Button>}>
+      <MenuGroup heading="Mostrar">
+        {['Pontos', 'Jogos', 'Vitórias', 'Saldo'].map((column) => (
+          <MenuCheckboxItem
+            key={column}
+            checked={shown.has(column)}
+            onCheckedChange={(checked) => {
+              const next = new Set(shown)
+              if (checked) next.add(column)
+              else next.delete(column)
+              setShown(next)
+            }}
+          >
+            {column}
+          </MenuCheckboxItem>
+        ))}
+      </MenuGroup>
     </Menu>
   )
 }
@@ -564,9 +589,11 @@ function DrawerDemo({
 
 function SheetDemo({
   size = 'base',
+  phone = 'sheet',
   variant = 'footer',
 }: {
   size?: 'base' | 'wide'
+  phone?: 'sheet' | 'full'
   /** `slot`: the actions come from inside the body, through `SheetFooter`. */
   variant?: 'footer' | 'none' | 'only' | 'long' | 'slot'
 }) {
@@ -612,6 +639,7 @@ function SheetDemo({
         <Sheet
           open={open}
           size={size}
+          phone={phone}
           onOpenChange={setOpen}
           title="Registrar pagamento"
           description="Pedro Henrique"
@@ -1057,6 +1085,10 @@ export const catalog: CatalogEntry[] = [
         name: 'a choice of one',
         render: () => <ViewMenuDemo />,
       },
+      {
+        name: 'several on or off, staying open',
+        render: () => <ColumnsMenuDemo />,
+      },
     ],
   },
   {
@@ -1183,6 +1215,10 @@ export const catalog: CatalogEntry[] = [
       { name: 'footer from the body', render: () => <SheetDemo variant="slot" /> },
       { name: 'answers only, no body', render: () => <SheetDemo variant="only" /> },
       { name: 'no footer', render: () => <SheetDemo variant="none" /> },
+      {
+        name: 'full screen on a phone (filters)',
+        render: () => <SheetDemo phone="full" variant="long" />,
+      },
     ],
   },
   {

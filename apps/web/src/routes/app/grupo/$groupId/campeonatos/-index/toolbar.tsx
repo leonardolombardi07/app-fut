@@ -113,7 +113,7 @@ export function Toolbar({
       <div
         role="group"
         aria-label={intl.formatMessage({ id: 'sessions.filters' })}
-        className="scroll-thin -mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:p-0"
+        className="scroll-strip -mx-4 flex min-w-0 gap-1.5 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:overflow-visible md:p-0"
       >
         {sort ? (
           <ComboboxMenu

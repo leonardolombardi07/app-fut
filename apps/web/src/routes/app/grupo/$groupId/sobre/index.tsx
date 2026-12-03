@@ -73,7 +73,7 @@ function GroupScreen() {
         items={items}
       >
         <TabPanel value="geral">
-          <OverviewTab group={group} />
+          <OverviewTab group={group} can={can} />
         </TabPanel>
         <TabPanel value="locais">
           <PlacesTab group={group} editable={can('group.edit')} />

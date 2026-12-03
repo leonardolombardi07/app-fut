@@ -153,6 +153,19 @@ import {
   type VenueChangeKind,
   UsualSlots,
   mayEditVenue,
+  managesVenue,
+  maxRates,
+  maxStaff,
+  priceOf,
+  bookingClash,
+  holdsCourt,
+  mayCancelBooking,
+  spanProblem,
+  sameFileOwner,
+  type Booking,
+  type MediaFileOwner,
+  type VenueMedia,
+  type VenueMediaId,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -498,19 +511,64 @@ function checkPlace(ctx: Context, venueId: VenueId, courtId: CourtId | undefined
   }
 }
 
+/** The groups someone organizes, and the clubs they manage. */
+function reachOf(ctx: Context, actor: PlayerId) {
+  return {
+    adminOf: ctx.db
+      .rows('memberships')
+      .filter((membership) => membership.playerId === actor && membership.role === 'admin')
+      .flatMap((membership) => ctx.db.get('groups', membership.groupId) ?? []),
+    managerOf: ctx.db.rows('clubs').filter((club) => club.managers.includes(actor)),
+  }
+}
+
 /**
- * The venue, if the actor may edit it: unclaimed, and a group they run usually
- * plays there (the same rule as the UI's, from the domain).
+ * The venue, if the actor may edit it: a manager of its club once claimed;
+ * until then, someone who runs a group that usually plays there (the same
+ * rule as the UI's, from the domain).
  */
 function editableVenue(ctx: Context, venueId: VenueId): { actor: PlayerId; venue: Venue } {
   const actor = signedIn(ctx)
   const venue = found(ctx.db.get('venues', venueId), 'Venue')
-  const adminOf = ctx.db
-    .rows('memberships')
-    .filter((membership) => membership.playerId === actor && membership.role === 'admin')
-    .flatMap((membership) => ctx.db.get('groups', membership.groupId) ?? [])
-  if (!mayEditVenue(venue, adminOf)) refuse('forbidden', 'Not allowed: venue.edit')
+  const reach = reachOf(ctx, actor)
+  if (!mayEditVenue(venue, reach.adminOf, reach.managerOf)) {
+    refuse('forbidden', 'Not allowed: venue.edit')
+  }
   return { actor, venue }
+}
+
+/** A booking of the series from this one on, this one included, that still holds its court. */
+function followingOf(ctx: Context, booking: Booking): Booking[] {
+  if (booking.seriesId === undefined) return [booking]
+  return ctx.db
+    .rows('bookings')
+    .filter(
+      (row) =>
+        row.seriesId === booking.seriesId && row.startsAt >= booking.startsAt && holdsCourt(row),
+    )
+}
+
+/** A venue media item of a venue the actor may edit. */
+function editableVenueMedia(ctx: Context, mediaId: VenueMediaId): VenueMedia {
+  const media = found(ctx.db.get('venueMedia', mediaId), 'Media')
+  editableVenue(ctx, media.venueId)
+  return media
+}
+
+/** A file uploaded for this venue, of the kind asked, and shown nowhere yet. */
+function venueFileOf(
+  ctx: Context,
+  venueId: VenueId,
+  fileId: MediaFileId,
+  kind: 'image' | 'video',
+): void {
+  const file = found(ctx.db.get('mediaFiles', fileId), 'Media file')
+  if (!sameFileOwner(file.owner, { kind: 'venue', venueId })) {
+    refuse('invalid', 'A file of somewhere else')
+  }
+  if (isVideoType(file.contentType) !== (kind === 'video')) refuse('invalid', `Not a ${kind}`)
+  const taken = ctx.db.rows('venueMedia').some((row) => filesOf(row.source).includes(fileId))
+  if (taken) refuse('conflict', 'This file is already shown')
 }
 
 /** Venues are shared, so every edit says who made it. Append-only. */
@@ -870,7 +928,9 @@ function mediaFileOf(
   kind: 'image' | 'video',
 ): void {
   const file = found(ctx.db.get('mediaFiles', fileId), 'Media file')
-  if (file.groupId !== groupId) refuse('invalid', 'A file of another group')
+  if (!sameFileOwner(file.owner, { kind: 'group', groupId })) {
+    refuse('invalid', 'A file of another group')
+  }
   if (isVideoType(file.contentType) !== (kind === 'video')) refuse('invalid', `Not a ${kind}`)
   const taken = ctx.db.rows('media').some((row) => filesOf(row.source).includes(fileId))
   if (taken) refuse('conflict', 'This file is already shown')
@@ -1213,7 +1273,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setGroupDefaults(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
-    ctx.db.put('groups', { ...group, playersPerTeam: input.playersPerTeam })
+    ctx.db.put('groups', {
+      ...group,
+      ...(input.format === undefined ? {} : { format: input.format }),
+      ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
+    })
+  },
+
+  setGroupFees(ctx, input) {
+    allow(ctx, input.groupId, 'ledger.edit')
+    const group = found(ctx.db.get('groups', input.groupId), 'Group')
+    ctx.db.put('groups', {
+      ...group,
+      ...(input.monthlyFee === undefined ? {} : { monthlyFee: input.monthlyFee }),
+      ...(input.dropInFee === undefined ? {} : { dropInFee: input.dropInFee }),
+    })
   },
 
   setGroupSlot(ctx, input) {
@@ -1269,6 +1343,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       amenities: [],
       contact: {},
       claim: { kind: 'unclaimed' },
+      staff: [],
+      rates: [],
     })
     logVenueChange(ctx, { ...input, by: actor, kind: 'created' })
   },
@@ -1286,15 +1362,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     if (input.amenities !== undefined) next.amenities = [...new Set(input.amenities)]
     if (input.contact !== undefined) next.contact = input.contact
+    if (input.location === null) delete next.location
+    else if (input.location !== undefined) next.location = input.location
     ctx.db.put('venues', next)
     const kind: VenueChangeKind =
-      input.hours !== undefined
-        ? 'hours'
-        : input.amenities !== undefined
-          ? 'amenities'
-          : input.contact !== undefined
-            ? 'contact'
-            : 'details'
+      input.location !== undefined
+        ? 'location'
+        : input.hours !== undefined
+          ? 'hours'
+          : input.amenities !== undefined
+            ? 'amenities'
+            : input.contact !== undefined
+              ? 'contact'
+              : 'details'
     logVenueChange(ctx, { ...input, by: actor, kind })
   },
 
@@ -1328,11 +1408,210 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         .rows('groups')
         .some((group) => group.slots.some((slot) => slot.courtId === input.courtId))
     if (used) refuse('conflict', 'This court is in use')
+    const held = ctx.db
+      .rows('bookings')
+      .some((booking) => booking.courtId === input.courtId && holdsCourt(booking))
+    if (held) refuse('conflict', 'This court is booked')
+    /* Its prices would price nothing, and an undo could not bring them back. */
+    if (venue.rates.some((rate) => rate.courtId === input.courtId)) {
+      refuse('conflict', 'This court has prices of its own')
+    }
     ctx.db.put('venues', {
       ...venue,
       courts: venue.courts.filter((court) => court.id !== input.courtId),
     })
     logVenueChange(ctx, { ...input, by: actor, kind: 'courtRemoved' })
+  },
+
+  setVenueStaff(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    const known = venue.staff.some((row) => row.id === input.staff.id)
+    if (!known && venue.staff.length >= maxStaff) refuse('conflict', 'Too many people')
+    const staff = known
+      ? venue.staff.map((row) => (row.id === input.staff.id ? input.staff : row))
+      : [...venue.staff, input.staff]
+    ctx.db.put('venues', { ...venue, staff })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'staff' })
+  },
+
+  removeVenueStaff(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    found(
+      venue.staff.find((row) => row.id === input.staffId),
+      'Staff',
+    )
+    ctx.db.put('venues', {
+      ...venue,
+      staff: venue.staff.filter((row) => row.id !== input.staffId),
+    })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'staff' })
+  },
+
+  setCourtRate(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    const { rate } = input
+    if (rate.courtId !== undefined && !venue.courts.some((court) => court.id === rate.courtId)) {
+      refuse('invalid', 'Not a court of this venue')
+    }
+    const known = venue.rates.some((row) => row.id === rate.id)
+    if (!known && venue.rates.length >= maxRates) refuse('conflict', 'Too many prices')
+    const rates = known
+      ? venue.rates.map((row) => (row.id === rate.id ? rate : row))
+      : [...venue.rates, rate]
+    ctx.db.put('venues', { ...venue, rates })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'pricing' })
+  },
+
+  removeCourtRate(ctx, input) {
+    const { actor, venue } = editableVenue(ctx, input.venueId)
+    found(
+      venue.rates.find((row) => row.id === input.rateId),
+      'Rate',
+    )
+    ctx.db.put('venues', {
+      ...venue,
+      rates: venue.rates.filter((row) => row.id !== input.rateId),
+    })
+    logVenueChange(ctx, { ...input, by: actor, kind: 'pricing' })
+  },
+
+  addClubManager(ctx, input) {
+    const actor = signedIn(ctx)
+    const club = found(ctx.db.get('clubs', input.clubId), 'Club')
+    if (!club.managers.includes(actor)) refuse('forbidden', 'Not a manager of this club')
+    found(ctx.db.get('players', input.playerId), 'Player')
+    if (club.managers.includes(input.playerId)) return
+    ctx.db.put('clubs', { ...club, managers: [...club.managers, input.playerId] })
+  },
+
+  removeClubManager(ctx, input) {
+    const actor = signedIn(ctx)
+    const club = found(ctx.db.get('clubs', input.clubId), 'Club')
+    if (!club.managers.includes(actor)) refuse('forbidden', 'Not a manager of this club')
+    const [first, ...others] = club.managers.filter((id) => id !== input.playerId)
+    if (first === undefined) refuse('conflict', 'A club keeps at least one manager')
+    ctx.db.put('clubs', { ...club, managers: [first, ...others] })
+  },
+
+  requestBooking(ctx, input) {
+    const actor = signedIn(ctx)
+    const venue = found(ctx.db.get('venues', input.venueId), 'Venue')
+    checkPlace(ctx, input.venueId, input.courtId)
+    const manages = managesVenue(venue, reachOf(ctx, actor).managerOf)
+    const { purpose, groupId } = input
+    if (groupId === undefined) {
+      /* A hold with no group is the venue's own. */
+      if (!manages) refuse('forbidden', 'Only the venue holds a court for itself')
+      if (purpose.kind !== 'other')
+        refuse('invalid', 'A hold of the venue is for nothing of a group')
+    } else {
+      allow(ctx, groupId, 'session.manage')
+      if (purpose.kind === 'session') {
+        const session = found(ctx.db.get('sessions', purpose.sessionId), 'Session')
+        if (session.groupId !== groupId) refuse('invalid', 'A pelada of another group')
+      }
+      if (purpose.kind === 'competition') {
+        const competition = found(ctx.db.get('competitions', purpose.competitionId), 'Competition')
+        if (competition.groupId !== groupId) refuse('invalid', 'A championship of another group')
+      }
+    }
+    const taken: Booking[] = [...ctx.db.rows('bookings')]
+    for (const span of input.spans) {
+      const start = Date.parse(span.startsAt)
+      const end = Date.parse(span.endsAt)
+      if (ctx.db.get('bookings', span.bookingId)) refuse('conflict', 'This booking id is taken')
+      if (spanProblem(start, end) !== undefined) refuse('invalid', 'Not a span a court is held for')
+      if (bookingClash(taken, { courtId: input.courtId, start, end })) {
+        refuse('conflict', 'The court is taken then')
+      }
+      /* Nobody answers at an unclaimed venue, and a manager needs no answer. */
+      const stands = venue.claim.kind === 'unclaimed' || manages
+      const booking: Booking = {
+        id: span.bookingId,
+        venueId: venue.id,
+        courtId: input.courtId,
+        startsAt: span.startsAt,
+        endsAt: span.endsAt,
+        ...(groupId === undefined ? {} : { groupId }),
+        purpose,
+        status: stands ? 'confirmed' : 'requested',
+        price: priceOf(venue, input.courtId, start, end),
+        ...(input.seriesId === undefined ? {} : { seriesId: input.seriesId }),
+        requestedBy: actor,
+        requestedAt: ctx.now,
+        ...(stands && manages ? { decidedBy: actor, decidedAt: ctx.now } : {}),
+      }
+      taken.push(booking)
+    }
+    for (const booking of taken.slice(-input.spans.length)) ctx.db.put('bookings', booking)
+  },
+
+  decideBooking(ctx, input) {
+    const actor = signedIn(ctx)
+    const booking = found(ctx.db.get('bookings', input.bookingId), 'Booking')
+    const venue = found(ctx.db.get('venues', booking.venueId), 'Venue')
+    if (!managesVenue(venue, reachOf(ctx, actor).managerOf)) {
+      refuse('forbidden', 'Only the venue answers a booking')
+    }
+    if (booking.status !== 'requested') refuse('conflict', 'This booking was already answered')
+    ctx.db.put('bookings', {
+      ...booking,
+      status: input.decision,
+      decidedBy: actor,
+      decidedAt: ctx.now,
+    })
+  },
+
+  cancelBooking(ctx, input) {
+    const actor = signedIn(ctx)
+    const booking = found(ctx.db.get('bookings', input.bookingId), 'Booking')
+    const venue = found(ctx.db.get('venues', booking.venueId), 'Venue')
+    const reach = reachOf(ctx, actor)
+    const allowed = mayCancelBooking(booking, {
+      playerId: actor,
+      manages: managesVenue(venue, reach.managerOf),
+      adminOf: reach.adminOf.map((group) => group.id),
+    })
+    if (!allowed) refuse('forbidden', 'Not your booking to cancel')
+    for (const row of input.following ? followingOf(ctx, booking) : [booking]) {
+      ctx.db.put('bookings', { ...row, status: 'cancelled', decidedBy: actor, decidedAt: ctx.now })
+    }
+  },
+
+  addVenueMedia(ctx, input) {
+    const { actor } = editableVenue(ctx, input.venueId)
+    if (ctx.db.get('venueMedia', input.mediaId)) refuse('conflict', 'This media id is taken')
+    checkPlace(ctx, input.venueId, input.courtId)
+    venueFileOf(ctx, input.venueId, input.source.fileId, input.source.kind)
+    if (input.source.kind === 'video') {
+      venueFileOf(ctx, input.venueId, input.source.posterId, 'image')
+    }
+    const { mediaId, ...rest } = input
+    ctx.db.put('venueMedia', { ...rest, id: mediaId, addedBy: actor, addedAt: ctx.now })
+  },
+
+  editVenueMedia(ctx, input) {
+    const media = editableVenueMedia(ctx, input.mediaId)
+    const next: VenueMedia = { ...media }
+    if (input.courtId === null) delete next.courtId
+    else if (input.courtId !== undefined) {
+      checkPlace(ctx, media.venueId, input.courtId)
+      next.courtId = input.courtId
+    }
+    if (input.caption === null) delete next.caption
+    else if (input.caption !== undefined) next.caption = input.caption
+    ctx.db.put('venueMedia', next)
+  },
+
+  removeVenueMedia(ctx, input) {
+    const media = editableVenueMedia(ctx, input.mediaId)
+    if (media.removedAt === undefined) ctx.db.put('venueMedia', { ...media, removedAt: ctx.now })
+  },
+
+  restoreVenueMedia(ctx, input) {
+    const media = { ...editableVenueMedia(ctx, input.mediaId) }
+    delete media.removedAt
+    ctx.db.put('venueMedia', media)
   },
 
   createInvite(ctx, input) {
@@ -1459,6 +1738,22 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (session.status !== 'scheduled')
       refuse('conflict', 'Only a scheduled session can be cancelled')
     ctx.db.put('sessions', { ...session, status: 'cancelled' })
+    /* A court held for a pelada that will not happen is given back. */
+    const actor = signedIn(ctx)
+    for (const booking of ctx.db.rows('bookings')) {
+      if (
+        booking.purpose.kind === 'session' &&
+        booking.purpose.sessionId === session.id &&
+        holdsCourt(booking)
+      ) {
+        ctx.db.put('bookings', {
+          ...booking,
+          status: 'cancelled',
+          decidedBy: actor,
+          decidedAt: ctx.now,
+        })
+      }
+    }
   },
 
   answerSession(ctx, input) {
@@ -3359,6 +3654,27 @@ function refusal(code: ApiErrorCode, message: string): ApiResponse {
   return { status: statusOf[code], body: { error: { code, message } } }
 }
 
+/** Why someone may not upload a file for this owner, if they may not. */
+function mayUpload(db: Db, owner: MediaFileOwner, actor: PlayerId): ApiResponse | undefined {
+  const memberships = db.rows('memberships').filter((row) => row.playerId === actor)
+  if (owner.kind === 'group') {
+    if (!db.get('groups', owner.groupId)) return refusal('notFound', 'Group not found')
+    const standing = memberships.find((row) => row.groupId === owner.groupId)?.role
+    return can(standing ?? 'outsider', 'media.add')
+      ? undefined
+      : refusal('forbidden', 'Not allowed: media.add')
+  }
+  const venue = db.get('venues', owner.venueId)
+  if (!venue) return refusal('notFound', 'Venue not found')
+  const adminOf = memberships
+    .filter((row) => row.role === 'admin')
+    .flatMap((row) => db.get('groups', row.groupId) ?? [])
+  const managerOf = db.rows('clubs').filter((club) => club.managers.includes(actor))
+  return mayEditVenue(venue, adminOf, managerOf)
+    ? undefined
+    : refusal('forbidden', 'Not allowed: venue.edit')
+}
+
 function isResource(name: string): name is ResourceName {
   return name in resources
 }
@@ -3430,6 +3746,7 @@ export type MockBackend = {
     file: {
       id: string
       groupId: string | null
+      venueId: string | null
       contentType: string | null
       bytes: ArrayBuffer
     },
@@ -3574,24 +3891,22 @@ export function createMockBackend(options: {
       const actor = actorId === null ? undefined : db.get('players', actorId)?.id
       if (actor === undefined)
         return refusal('unauthenticated', 'Uploading needs a signed-in player')
-      const declared = MediaFileUpload.safeParse({
-        groupId: file.groupId,
-        contentType: file.contentType,
-      })
+      /* Exactly one of the two says whose file it is. */
+      const owner: unknown =
+        file.groupId !== null && file.venueId === null
+          ? { kind: 'group', groupId: file.groupId }
+          : file.venueId !== null && file.groupId === null
+            ? { kind: 'venue', venueId: file.venueId }
+            : undefined
+      const declared = MediaFileUpload.safeParse({ owner, contentType: file.contentType })
       const id = MediaFileIdSchema.safeParse(file.id)
       if (!declared.success || !id.success) return refusal('invalid', 'Not a file we accept')
       const size = file.bytes.byteLength
       if (size === 0 || size > maxMediaBytes(declared.data.contentType)) {
         return refusal('invalid', 'The file is too big')
       }
-      const group = db.get('groups', declared.data.groupId)
-      if (!group) return refusal('notFound', 'Group not found')
-      const standing = db
-        .rows('memberships')
-        .find((row) => row.groupId === group.id && row.playerId === actor)?.role
-      if (!can(standing ?? 'outsider', 'media.add')) {
-        return refusal('forbidden', 'Not allowed: media.add')
-      }
+      const refused = mayUpload(db, declared.data.owner, actor)
+      if (refused) return refused
       /* Idempotent on the id, like a command: the same upload twice is one file. */
       const existing = db.get('mediaFiles', id.data)
       if (existing) {

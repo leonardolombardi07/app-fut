@@ -20,7 +20,7 @@ export function MeasureChips<T extends string>({
     <div
       role="group"
       aria-label={label}
-      className="scroll-thin -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 @xl:mx-0 @xl:flex-wrap @xl:overflow-visible @xl:px-0 @xl:pb-0"
+      className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 @xl:mx-0 @xl:flex-wrap @xl:overflow-visible @xl:px-0 @xl:pb-0"
       data-testid="stats-day-measure"
     >
       {options.map((option) => (

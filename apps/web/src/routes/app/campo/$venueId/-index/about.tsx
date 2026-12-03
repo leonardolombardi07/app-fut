@@ -29,7 +29,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { editVenue } from '@/lib/data'
 import { Section } from '../../../-shared/screen'
-import { instagramUrl, mapsUrl, phoneUrl, whatsappUrl } from './links'
+import { instagramUrl, mapsUrl, phoneUrl, whatsappUrl } from '../-shared/links'
 
 /* ------------------------------- Where it is ------------------------------- */
 
