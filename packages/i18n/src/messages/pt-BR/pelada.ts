@@ -205,6 +205,7 @@ export const pelada = {
   'match.numbers.goals': 'Gols',
   'match.numbers.assists': 'Assistências',
   'match.numbers.subs': 'Substituições',
+  'match.numbers.better': 'melhor neste número',
   'match.lineups.moment': 'Momento da escalação',
   'match.lineups.flat': 'Ver o campo na horizontal',
   'match.lineups.upright': 'Ver o campo na vertical',
