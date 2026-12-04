@@ -5,16 +5,16 @@ import {
   ChartColumn,
   CircleDollarSign,
   Compass,
-  GitCompareArrows,
   Hand,
+  Info,
   ListOrdered,
   Trophy,
-  Users,
-  type LucideIcon,
 } from 'lucide-react'
+import { type ComponentType } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { SoccerBall } from '@/components/icons/soccer-ball'
+import { CompareIcon } from '../../../-shared/compare-icon'
 import { Section } from '../../../-shared/screen'
 import { homeSections } from '../../../-shared/home-sections'
 
@@ -22,14 +22,16 @@ type Area = {
   id: string
   title: MessageKey
   hint: MessageKey
-  icon: LucideIcon
+  /** The navigation's own icon for the place; the app's bicycle kick for comparing. */
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>
   link: Pick<LinkProps, 'to' | 'params'>
 }
 
 /**
  * Every area of the group from one place, with a line on what is there: the
  * home is also where someone new learns what the app holds. The same areas
- * and icons as the navigation, so a place looks the same wherever it is met.
+ * and icons as the navigation (`bottom-nav.tsx`), the statistics menu and the
+ * person's own screen, so a place looks the same wherever it is met.
  */
 export function Explore({
   groupId,
@@ -95,14 +97,14 @@ export function Explore({
       id: 'compare',
       title: 'home.explore.compareTitle',
       hint: 'home.explore.compare',
-      icon: GitCompareArrows,
+      icon: CompareIcon,
       link: { to: '/app/grupo/$groupId/comparar', params },
     },
     {
       id: 'group',
       title: 'nav.about',
       hint: 'home.explore.group',
-      icon: Users,
+      icon: Info,
       link: { to: '/app/grupo/$groupId/sobre', params },
     },
     {
