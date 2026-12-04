@@ -183,7 +183,7 @@ export const board = {
   'profile.rating.explain':
     'A nota mistura três fontes. Quanto mais jogos e avaliações, mais os resultados pesam e menos a nota do organizador.',
   'profile.rating.source.admin': 'Atributos do organizador',
-  'profile.rating.source.peer': 'Avaliação dos colegas',
+  'profile.rating.source.peer': 'Avaliações do grupo',
   'profile.rating.source.results': 'Resultados em campo',
   'profile.rating.weight': 'Peso {percent}',
   'profile.rating.noData': 'Sem dados ainda',
@@ -199,7 +199,4 @@ export const board = {
   'profile.trust.noHistory': 'Sem histórico',
   'profile.vouch': 'Responder por {name}',
   'profile.vouch.hint': 'Você indica e responde por essa pessoa neste grupo.',
-  'profile.peer.title': 'Sua avaliação',
-  'profile.peer.hint': 'Anônima. Entra na nota junto com a dos outros colegas.',
-  'profile.peer.label': 'De 1 a 5',
 } as const

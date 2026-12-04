@@ -11405,15 +11405,15 @@
         }
       }
     },
-    "/api/v1/peerRatings": {
+    "/api/v1/reviews": {
       "get": {
-        "operationId": "list_peerRatings",
+        "operationId": "list_reviews",
         "tags": [
           "resources"
         ],
         "responses": {
           "200": {
-            "description": "All peerRatings the actor may see",
+            "description": "All reviews the actor may see",
             "content": {
               "application/json": {
                 "schema": {
@@ -11425,11 +11425,11 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "groupId": {
+                          "id": {
                             "type": "string",
                             "minLength": 1
                           },
-                          "raterId": {
+                          "groupId": {
                             "type": "string",
                             "minLength": 1
                           },
@@ -11437,18 +11437,549 @@
                             "type": "string",
                             "minLength": 1
                           },
-                          "value": {
-                            "type": "number",
-                            "minimum": 1,
-                            "maximum": 5,
-                            "multipleOf": 0.5
+                          "reviewerId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "sessionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "voice": {
+                            "type": "string",
+                            "enum": [
+                              "organizer",
+                              "player"
+                            ]
+                          },
+                          "overall": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100
+                          },
+                          "attributes": {
+                            "type": "object",
+                            "properties": {
+                              "pace": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "acceleration": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "sprintSpeed": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "acceleration",
+                                          "sprintSpeed"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "shooting": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "attackPositioning": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "finishing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "shotPower": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "longShots": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "volleys": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "penalties": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "attackPositioning",
+                                          "finishing",
+                                          "shotPower",
+                                          "longShots",
+                                          "volleys",
+                                          "penalties"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "passing": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "vision": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "crossing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "freeKickAccuracy": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "shortPassing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "longPassing": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "curve": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "vision",
+                                          "crossing",
+                                          "freeKickAccuracy",
+                                          "shortPassing",
+                                          "longPassing",
+                                          "curve"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "dribbling": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "agility": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "balance": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "reactions": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "ballControl": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "closeControl": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "composure": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "agility",
+                                          "balance",
+                                          "reactions",
+                                          "ballControl",
+                                          "closeControl",
+                                          "composure"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "defending": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "interceptions": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "headingAccuracy": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "defensiveAwareness": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "standingTackle": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "slidingTackle": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "interceptions",
+                                          "headingAccuracy",
+                                          "defensiveAwareness",
+                                          "standingTackle",
+                                          "slidingTackle"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "physical": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "jumping": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "stamina": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "strength": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "aggression": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "jumping",
+                                          "stamina",
+                                          "strength",
+                                          "aggression"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              },
+                              "goalkeeping": {
+                                "oneOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "simple"
+                                      },
+                                      "value": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "value"
+                                    ]
+                                  },
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "kind": {
+                                        "type": "string",
+                                        "const": "detailed"
+                                      },
+                                      "values": {
+                                        "type": "object",
+                                        "properties": {
+                                          "diving": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "handling": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "kicking": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "reflexes": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          },
+                                          "keeperPositioning": {
+                                            "type": "integer",
+                                            "minimum": 0,
+                                            "maximum": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "diving",
+                                          "handling",
+                                          "kicking",
+                                          "reflexes",
+                                          "keeperPositioning"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "kind",
+                                      "values"
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "withdrawnAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
                           }
                         },
                         "required": [
+                          "id",
                           "groupId",
-                          "raterId",
                           "playerId",
-                          "value"
+                          "reviewerId",
+                          "at",
+                          "voice",
+                          "overall",
+                          "attributes"
                         ]
                       }
                     }
@@ -36558,13 +37089,13 @@
         }
       }
     },
-    "/api/v1/commands/ratePeer": {
+    "/api/v1/commands/reviewPlayer": {
       "post": {
-        "operationId": "ratePeer",
+        "operationId": "reviewPlayer",
         "tags": [
           "commands"
         ],
-        "description": "Changes: peerRatings.",
+        "description": "Changes: reviews.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -36591,6 +37122,10 @@
                   "input": {
                     "type": "object",
                     "properties": {
+                      "reviewId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
                       "groupId": {
                         "type": "string",
                         "minLength": 1
@@ -36599,24 +37134,773 @@
                         "type": "string",
                         "minLength": 1
                       },
-                      "value": {
-                        "anyOf": [
-                          {
-                            "type": "number",
-                            "minimum": 1,
-                            "maximum": 5,
-                            "multipleOf": 0.5
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "overall": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "attributes": {
+                        "type": "object",
+                        "properties": {
+                          "pace": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "acceleration": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "sprintSpeed": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "acceleration",
+                                      "sprintSpeed"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
                           },
-                          {
-                            "type": "null"
+                          "shooting": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "attackPositioning": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "finishing": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "shotPower": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "longShots": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "volleys": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "penalties": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "attackPositioning",
+                                      "finishing",
+                                      "shotPower",
+                                      "longShots",
+                                      "volleys",
+                                      "penalties"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
+                          },
+                          "passing": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "vision": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "crossing": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "freeKickAccuracy": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "shortPassing": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "longPassing": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "curve": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "vision",
+                                      "crossing",
+                                      "freeKickAccuracy",
+                                      "shortPassing",
+                                      "longPassing",
+                                      "curve"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
+                          },
+                          "dribbling": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "agility": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "balance": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "reactions": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "ballControl": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "closeControl": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "composure": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "agility",
+                                      "balance",
+                                      "reactions",
+                                      "ballControl",
+                                      "closeControl",
+                                      "composure"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
+                          },
+                          "defending": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "interceptions": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "headingAccuracy": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "defensiveAwareness": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "standingTackle": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "slidingTackle": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "interceptions",
+                                      "headingAccuracy",
+                                      "defensiveAwareness",
+                                      "standingTackle",
+                                      "slidingTackle"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
+                          },
+                          "physical": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "jumping": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "stamina": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "strength": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "aggression": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "jumping",
+                                      "stamina",
+                                      "strength",
+                                      "aggression"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
+                          },
+                          "goalkeeping": {
+                            "oneOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "simple"
+                                  },
+                                  "value": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 100
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "value"
+                                ]
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "const": "detailed"
+                                  },
+                                  "values": {
+                                    "type": "object",
+                                    "properties": {
+                                      "diving": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "handling": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "kicking": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "reflexes": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      },
+                                      "keeperPositioning": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "maximum": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "diving",
+                                      "handling",
+                                      "kicking",
+                                      "reflexes",
+                                      "keeperPositioning"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "values"
+                                ]
+                              }
+                            ]
                           }
-                        ]
+                        }
                       }
                     },
                     "required": [
+                      "reviewId",
                       "groupId",
                       "playerId",
-                      "value"
+                      "overall",
+                      "attributes"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/withdrawReview": {
+      "post": {
+        "operationId": "withdrawReview",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes: reviews.",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "reviewId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "reviewId"
                     ]
                   }
                 },
@@ -52371,7 +53655,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, peerRatings, overrides, bookings.",
+        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, reviews, overrides, bookings.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -52619,7 +53903,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, peerRatings, overrides.",
+        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, reviews, overrides.",
         "parameters": [
           {
             "name": "x-actor-id",

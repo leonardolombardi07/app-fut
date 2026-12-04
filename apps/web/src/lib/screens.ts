@@ -238,6 +238,21 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'player',
       },
       {
+        title: 'Player profile: reviews (player)',
+        path: '/app/jogador/player-rafa?aba=avaliacoes',
+        persona: 'player',
+      },
+      {
+        title: 'Player profile: reviews and who reviewed (organizer)',
+        path: '/app/jogador/player-rafa?aba=avaliacoes',
+        persona: 'organizer',
+      },
+      {
+        title: 'Player profile: too few reviews to show',
+        path: '/app/jogador/player-diego?aba=avaliacoes',
+        persona: 'player',
+      },
+      {
         title: 'Recap and best-player poll',
         path: `/app/pelada/${seedIds.lastSession}/resenha`,
         persona: 'player',

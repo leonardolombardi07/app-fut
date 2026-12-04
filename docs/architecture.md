@@ -202,6 +202,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Multi-device sync, offline and conflict detection.**
 - **Outbox, background jobs and notification delivery.** Reminders are a button that changes its label.
 - **Real-time signals.** A `BroadcastChannel` stands in for the vendor: it reaches tabs and windows of one browser, not other devices, and has no reconnect, missed-message or access-token handling. The real adapter must read everything again when it reconnects.
+- **Read scoping of reviews.** Every client receives every review with its reviewer, and `reviewAccess` is applied by the screen. The API must return a review's `reviewerId` only to its author and to whoever may `reviews.view` in its group; to everyone else in the group the projections only (`reviewSummary`, `reviewTrend` without points of fewer than three reviewers), never the rows; nothing at all to someone outside the group, and nothing about a minor to anyone but the organizers.
 - **Read scoping of ballots.** Every client receives every ranked ballot with its voter. The screens show only the aggregates; the real API returns a person their own ballot and everyone the projection (`bestOf`), never who ranked whom.
 - **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes, the log of attribute edits and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
 - **A person's history across groups.** `/app/voce/estatisticas` gathers the viewer's peladas, games and logs from every group's raw rows on the client. The real API serves a person their own history (their days and matches, and their row of the numbers) and never the rows of a group they are not in, nor anyone else's history across groups.
@@ -395,6 +396,7 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `SessionTally` | The day's goals logged without matches (só os gols do dia) |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
 | `Rating` | The number used for teams: attributes, peers and results blended (nota) |
+| `Review` | One person's dated view of a player's level in a group (avaliação): a main score and optionally attributes, maybe about one pelada |
 | `AttributeChange` | One line of the append-only log of attribute edits: before, after, who, when, and the save (`batchId`) it was part of |
 | Attribute snapshot | A player's attributes as saved at a date, projected from the log: one per save, or one per burst of live edits |
 | `OverallChange` | How a player's overall moved the last time the organizers changed it (projected) |
@@ -553,7 +555,7 @@ Team size: court, else group. It is copied into the session when scheduled and e
 ### Skill and friendship
 
 - **One scale, 0 to 100.** Attributes live on the membership. A group of attributes is either one number or its details; its value and the overall by position are derived. Absent means unknown and is never shown or stored as zero.
-- **The rating** blends attributes, peers (1 to 5 stars, 3 being 70) and results. Results move a player around their attributes, up to 15 points each way before weighting, and winning half the games moves nothing.
+- **The rating** blends attributes, peers (the main score of each reviewer's latest review, section 26) and results. Results move a player around their attributes, up to 15 points each way before weighting, and winning half the games moves nothing.
 - **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together. The balancer treats "apart" as a constraint and closeness as a preference whose weight the organizer picks.
 
 ### Who a player is (2026-11-26)
@@ -684,12 +686,12 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | In the history | Not in it, and why |
 | --- | --- |
 | Teams: moves, places on the pitch, order, names, colours, pictures, formations, add, delete, balance | Money: corrected by an appended reversal |
-| Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification): statements others act on |
+| Match events (goals, own goals, cards of every colour, substitutions, moments, and edits of any of them), lineup fixes, day totals | Trust (claims, vouches, verification, reviews): statements others act on; a review is taken back in sight instead (section 26) |
 | Start, record, discard and end a session match (reversed by discard, restore, reopen) | Attendance answers: undo would be a way around the waiting line |
 | Presence | Finishing or cancelling a session: people are told |
 | Attributes (live edits, and a table's save as one step: undone by a new save putting everyone back, refused if anyone moved since), playstyles, ties, member edits, removing and restoring members, adding people | Invites, open calls, applications, invitations to a call and "free to play" posts: already in other people's hands |
 | Session and group settings (name, icon, colour, format and prices included: a price moves no money), entry policy, caixa rules, usual days, organizers (a member's role) | Creating a group, session or championship: deleting it is the confirmed way back |
-| Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, a ranked ballot (sent whole, one step), peer rating | Ending a championship match: the bracket moves on |
+| Player details (birth date, country, foot, weak foot, height, weight, other positions), vote, a ranked ballot (sent whole, one step) | Ending a championship match: the bracket moves on |
 | A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
 | A match's own colours for one side (`setMatchColours`), while the side still wears what the change put on it | |
@@ -919,3 +921,62 @@ Decided 2026-12-02, when the venue page became a hub.
 Rejected: a separate manager list on the venue beside the reserved club (two answers to "who runs this"); storing a booking's end on the pelada (every pelada would need one, and most have no booking); moving a booking along when its pelada moves (the venue agreed to a span); pricing on the client only (the server prices each span when asked); a group-bound `Media` context for venues (its permissions and its match and people fields mean nothing there); Google Maps for the map (a key and billing for a pin on streets).
 
 Not built: the flow by which a club claims a venue and creates itself; moving a booking (cancel and ask again); paying for a booking and Pix to the venue; turning a booking's price into the pelada's `courtCost`; blackout rules beyond a venue hold; notifying the two sides of a request and its answer; a public page for a venue; geocoding and search by distance; the API cutting price and asker from booking rows for other groups.
+
+## 26. Player reviews (2026-12-04)
+
+Decided when players could first review each other beyond a star.
+
+### A review replaces the peer star
+
+- **`Review`** (`reviews`) is one person's view of a player in a group: who, whom, when (`at`, stamped by the server), optionally the pelada it is about (`sessionId`), a **main score** (`overall`, 0 to 100, the attributes' scale) and whatever **attributes** the reviewer also rated (`Attributes`: any groups, simple or detailed, often none). The main score is required: the quickest review is that number alone. The form makes it follow the attributes (`overallOf` at the player's position) until the reviewer moves it.
+- **It replaces `PeerRating`** (`ratePeer`: one 1 to 5 star per rater and player, replaced in place). The star had no date, no history, no attributes and no pelada, so it could carry neither a trend nor "who reviewed when". The seed's stars became reviews (3 stars is 70, a step is 12, as the rating read them) and the rating's peer part now reads reviews, so nothing that read peers changed meaning.
+- **Rows are kept.** Reviewing again adds a row; only each reviewer's **latest** review counts (`currentReviews`), so reviewing often adds no weight and the older rows give the trend its past. A review taken back keeps its row with `withdrawnAt` and counts nowhere, not even in the past of the trend.
+
+Rejected: replacing in place (no trend, no history); one row per reviewer and pelada counting each (the same person would count once per day they played).
+
+### What they feed
+
+- **The rating, not the attributes.** The peer part of `computeRating` reads `peerScoresOf`: the main score of each reviewer's latest review, organizers' and players' alike, each one voice, with the highest and lowest dropped from five reviewers on (`trimmedMean`). Its weight still grows with the number of reviewers and stops at 35%.
+- **Attributes stay the organizers'** (section 18): reviews never write them. The reviews tab shows the group's view of each group and detail beside the organizers' numbers, so an organizer can act on it with a save of their own, dated and accountable like any edit.
+
+Rejected: averaging reviews into the attributes (the organizers would lose the one number that is theirs, and a burst of reviews would rewrite every snapshot).
+
+### Who reviews whom
+
+`reviewRefusal` decides, for the screens and the API alike:
+
+- Nobody reviews themselves; the reviewer and the player are both in the group.
+- **Organizers** review anyone in the group. **Members and guests** review only someone they were at a finished pelada with (`presentBySession`: answered "in" and not marked absent, or on the pitch of a finished match), so every opinion comes from the pitch.
+- A review **about a pelada** needs it finished and the player there, and a player reviewer there too.
+- **A minor is reviewed by the organizers only.**
+
+### Who reads what
+
+`reviewAccess`, by the viewer's standing:
+
+| Viewer | Reads |
+| --- | --- |
+| Organizers (`reviews.view`) | Everything: every current review with its author, date, pelada and attributes; each voice apart; every point of the trend; reviews far from the consensus marked (`isOutlier`, 20 points) |
+| Anyone else in the group, the player included | Once **three** people reviewed (`minReviewersShown`): the consensus, how many reviewed, the attributes' consensus and the trend. Before that, only how many. Never who, never when someone reviewed, never a point of the trend made of fewer than three |
+| The reviewer | Their own reviews of the player, all of them, withdrawn ones marked, and which one counts |
+| Outside the group | Nothing (the network card carries no group's numbers, section 10) |
+| Anyone but the organizers, about a minor | Nothing |
+
+**Anonymous to players, accountable to organizers.** Players say what they think without answering to the person; organizers, who already set attributes and act on abuse, see who said what. The form says so before anything is sent. The trend moves one review at a time, so with few reviewers a step could hint at one opinion: that is why points of fewer than three are not shown, and neither are the dates of reviews.
+
+### Anti-abuse
+
+- Only people who played together review each other: no drive-by reviews.
+- The latest review per reviewer counts: spamming adds rows, not weight.
+- The extremes are dropped from five reviewers on, and the peer share of the rating is capped.
+- Organizers see who reviewed and which reviews stand far from the rest.
+- Not built: an organizer setting a reviewer's reviews aside, a cooldown between reviews, weighting reviewers by how far they usually stand from the group.
+
+### Trust: confirmed, not undone
+
+`reviewPlayer` and `withdrawReview` are confirmed first, never optimistic, and **not in the undo history** (section 19): others read them and the rating moves with them. The way back is taking a review back, in sight, from the reviewer's own list, after a short question; it cannot be undone, and reviewing again is always possible. Base register everywhere: no volt, no tilt, no celebration type.
+
+### On the screen
+
+- **The player's view has an Avaliações tab** (`?aba=avaliacoes`): the consensus (for organizers, each voice too), the viewer's own reviews with the way to review and to take one back, the trend (the group's consensus and the viewer's own reviews as step lines, on the attribute history's chart), the attributes beside the organizers', and for organizers who reviewed. The overview keeps one card: the viewer's last review and the way to review again.
+- **Right after a pelada**, its page (finished, for its people) offers to review everyone the viewer may review from it, one after another in one sheet: a main score each, "Enviar e próximo" or "Pular", attributes only for whoever opens them. Those already reviewed about that pelada leave the queue, so it can be picked up later.

@@ -18,7 +18,7 @@ import {
   TallyId,
   VouchId,
   currentTallies,
-  peerRatingKey,
+  ReviewId,
   reverseChanges,
   teamChanges,
   tieKey,
@@ -1130,30 +1130,29 @@ export function submitBallot(input: {
   })
 }
 
-/** One anonymous rating per rater and player; rating again replaces the earlier one. */
-export function ratePeer(input: {
-  groupId: string
-  playerId: string
-  value: number
-}): Promise<boolean> {
-  const key = peerRatingKey({
-    groupId: GroupId.parse(input.groupId),
-    raterId: currentPlayerId(),
-    playerId: PlayerId.parse(input.playerId),
-  })
-  return reversible<number | null>({
-    label: { id: 'change.peerRating' },
-    read: () => collections().peerRatings.get(key)?.value ?? null,
-    write: (value) => send('ratePeer', { groupId: input.groupId, playerId: input.playerId, value }),
-    next: input.value,
-  })
-}
-
 /* ---------------------------------- Trust ---------------------------------- */
 /* Trust is never in the undo history: a vouch or a verification is a statement others act on. */
 
 export function vouchFor(input: { groupId: string; playerId: string }): Promise<boolean> {
   return send('vouchFor', { ...input, vouchId: VouchId.parse(newId()) })
+}
+
+/*
+ * Reviews are trust too (architecture.md section 26): confirmed first, and not
+ * in the undo history. Others read them and the rating moves with them; the
+ * way back is taking a review back, in sight, from the player's reviews.
+ */
+
+/** Review a player: the main score and whatever attributes were also rated. */
+export function reviewPlayer(
+  input: Omit<CommandInput<'reviewPlayer'>, 'reviewId'>,
+): Promise<boolean> {
+  return send('reviewPlayer', { ...input, reviewId: ReviewId.parse(newId()) })
+}
+
+/** Take back one of the viewer's own reviews. */
+export function withdrawReview(input: { reviewId: string }): Promise<boolean> {
+  return send('withdrawReview', input)
 }
 
 /** Mock of phone confirmation: turns a guest into a claimed profile. */

@@ -24,7 +24,7 @@ import {
   NoticesSeen,
   OpenCall,
   PlayerAvailability,
-  PeerRating,
+  Review,
   Player,
   type Playstyles,
   PolicyOverride,
@@ -116,7 +116,7 @@ export const Seed = z.object({
   vouches: z.array(Vouch),
   openCalls: z.array(OpenCall),
   availabilities: z.array(PlayerAvailability),
-  peerRatings: z.array(PeerRating),
+  reviews: z.array(Review),
   overrides: z.array(PolicyOverride),
 })
 export type Seed = z.infer<typeof Seed>
@@ -719,30 +719,28 @@ export function createSeed(now: Date): Seed {
     ['felipe', -3],
     ['joao', 1],
   ]
-  const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(
-    ([key, delta]) => {
-      const person = squad.find((candidate) => candidate.key === key)
-      const membership = memberships.find((row) => row.id === `membership-quinta-${key}`)
-      if (!person || !membership) return []
-      const after = Attributes.parse(membership.attributes)
-      const overall = overallOf(after, person.position)
-      if (overall === null) return []
-      return [
-        {
-          id: `attribute-change-${key}`,
-          groupId: seedIds.group,
-          membershipId: membership.id,
-          playerId: pid(key),
-          before: setOverall(after, person.position, skillScore(overall - delta)),
-          after,
-          /* Saved together from the squad's table: one snapshot each, dated alike. */
-          batchId: 'attribute-batch-last-update',
-          by: organizer,
-          at: iso(nowMs - 3 * day),
-        },
-      ]
-    },
-  )
+  const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(([key, delta]) => {
+    const person = squad.find((candidate) => candidate.key === key)
+    const membership = memberships.find((row) => row.id === `membership-quinta-${key}`)
+    if (!person || !membership) return []
+    const after = Attributes.parse(membership.attributes)
+    const overall = overallOf(after, person.position)
+    if (overall === null) return []
+    return [
+      {
+        id: `attribute-change-${key}`,
+        groupId: seedIds.group,
+        membershipId: membership.id,
+        playerId: pid(key),
+        before: setOverall(after, person.position, skillScore(overall - delta)),
+        after,
+        /* Saved together from the squad's table: one snapshot each, dated alike. */
+        batchId: 'attribute-batch-last-update',
+        by: organizer,
+        at: iso(nowMs - 3 * day),
+      },
+    ]
+  })
 
   const invites: SeedInput['invites'] = [
     {
@@ -1947,18 +1945,46 @@ export function createSeed(now: Date): Seed {
     }),
   ]
 
-  const raters = ['pedro', 'rafa', 'caio', 'bruno', 'lucas', 'marcos']
-  const peerRatings: SeedInput['peerRatings'] = squad
+  /*
+   * Reviews: six teammates and an organizer, each reviewing twice, five weeks
+   * apart, so the trend has a past. Some also rate the groups of the player's
+   * position. Guests have none, and Diego only two: too few to show.
+   */
+  const reviewers = ['leo', 'pedro', 'rafa', 'caio', 'bruno', 'lucas', 'marcos']
+  const reviews: SeedInput['reviews'] = squad
     .filter((person) => person.role !== 'guest')
     .flatMap((person) =>
-      raters
-        .filter((rater) => rater !== person.key)
-        .map((rater) => ({
-          groupId: seedIds.group,
-          raterId: pid(rater),
-          playerId: pid(person.key),
-          value: Math.min(5, Math.max(1, person.rating + (Math.floor(random() * 3) - 1) * 0.5)),
-        })),
+      reviewers
+        .filter((reviewer) => reviewer !== person.key)
+        .filter((_, index) => person.key !== 'diego' || index < 2)
+        .flatMap((reviewer, index) => {
+          /* The old 1 to 5 seed rating on the 0 to 100 scale: 3 is 70, a step 12. */
+          const base = 70 + (person.rating - 3) * 12
+          const detailed = index % 3 === 0
+          return [6, 1].map((weeks, round) => {
+            const overall = skillScore(base - (1 - round) * 3 + Math.floor(random() * 9) - 4)
+            return {
+              id: `review-${person.key}-${reviewer}-${String(round)}`,
+              groupId: seedIds.group,
+              playerId: pid(person.key),
+              reviewerId: pid(reviewer),
+              at: iso(kickoff - weeks * 7 * day + (3 + index) * hour),
+              voice: reviewer === 'leo' ? ('organizer' as const) : ('player' as const),
+              overall,
+              attributes: detailed
+                ? Object.fromEntries(
+                    groupsFor(person.position).map((group) => [
+                      group,
+                      {
+                        kind: 'simple' as const,
+                        value: skillScore(overall + Math.floor(random() * 13) - 6),
+                      },
+                    ]),
+                  )
+                : {},
+            }
+          })
+        }),
     )
 
   /* What the Copa do Aterro cost so far: referees from the pot, and a trophy three of them split. */
@@ -2079,7 +2105,7 @@ export function createSeed(now: Date): Seed {
     vouches,
     openCalls,
     availabilities,
-    peerRatings,
+    reviews,
     overrides: [],
   } satisfies SeedInput)
   const media = createMediaSeed({

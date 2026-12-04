@@ -134,6 +134,7 @@ export const squad = {
   'profile.tab.playstyles': 'Habilidades',
   'profile.tab.stats': 'Estatísticas',
   'profile.tab.similar': 'Parecidos',
+  'profile.tab.reviews': 'Avaliações',
   'profile.card': 'Carta de {name}',
   'profile.fact.position': 'Posição',
   'profile.fact.country': 'Nacionalidade',

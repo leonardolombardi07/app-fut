@@ -19,6 +19,7 @@ import { navCards } from './nav-cards'
 import { network } from './network'
 import { pelada } from './pelada'
 import { photo } from './photo'
+import { review } from './review'
 import { playerView } from './player-view'
 import { session } from './session'
 import { snapshots } from './snapshots'
@@ -55,6 +56,7 @@ export const ptBR = {
   ...pelada,
   ...photo,
   ...playerView,
+  ...review,
   ...squad,
   ...stats,
   ...statsMore,

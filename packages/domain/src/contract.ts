@@ -8,7 +8,6 @@ import {
   PlayerAvailability,
   CallRole,
   OpenCall,
-  PeerRating,
   Poll,
   PostNote,
   TeamApplication,
@@ -171,6 +170,8 @@ import {
   tallyProblem,
 } from './session'
 import { EntryRule, PolicyOverride, Vouch } from './trust'
+import { Review, ReviewId } from './review'
+import { SkillScore } from './score'
 
 /*
  * The API contract: what can be read and what can be asked for. It is the
@@ -222,7 +223,7 @@ export const resources = {
   vouches: Vouch,
   openCalls: OpenCall,
   availabilities: PlayerAvailability,
-  peerRatings: PeerRating,
+  reviews: Review,
   overrides: PolicyOverride,
 } as const
 
@@ -230,12 +231,8 @@ export type ResourceName = keyof typeof resources
 export const resourceNames = Object.keys(resources) as ResourceName[]
 export type Row<Name extends ResourceName> = z.output<(typeof resources)[Name]>
 
-/** The key of a row. Every resource has an `id` except the two that are about a pair of people. */
+/** The key of a row. Every resource has an `id` except the ones keyed by a pair. */
 export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): string {
-  if (name === 'peerRatings') {
-    const rating = row as Row<'peerRatings'>
-    return peerRatingKey(rating)
-  }
   if (name === 'ties') return tieKey(row as Row<'ties'>)
   if (name === 'noticesSeen') {
     const seen = row as Row<'noticesSeen'>
@@ -244,17 +241,10 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
   return (row as { id: string }).id
 }
 
-export function peerRatingKey(
-  rating: Pick<PeerRating, 'groupId' | 'raterId' | 'playerId'>,
-): string {
-  return `${rating.groupId}:${rating.raterId}:${rating.playerId}`
-}
-
 /* ---------------------------------- Commands ------------------------------- */
 
 const name = z.string().trim().min(2)
 const amount = Centavos.refine((value) => value > 0, 'Amount must be positive')
-const rating = z.number().min(1).max(5).multipleOf(0.5)
 
 /** What a match event needs besides its payload: identity and client-side ordering. */
 const eventStamp = {
@@ -314,7 +304,7 @@ const groupScoped = [
   'polls',
   'vouches',
   'openCalls',
-  'peerRatings',
+  'reviews',
   'overrides',
 ] as const satisfies readonly ResourceName[]
 
@@ -1108,10 +1098,27 @@ export const commands = {
     input: z.object({ sessionId: SessionId, pollId: PollId, ranking: Ranking }),
     touches: ['polls'],
   }),
-  ratePeer: command({
-    /** `null` takes the rating back. */
-    input: z.object({ groupId: GroupId, playerId: PlayerId, value: rating.nullable() }),
-    touches: ['peerRatings'],
+  /**
+   * The actor's review of a player: the main score, and whatever attributes
+   * they also rated. Reviewing again adds a review; only the latest counts.
+   * The server stamps the time and the voice (organizer or player).
+   */
+  reviewPlayer: command({
+    input: z.object({
+      reviewId: ReviewId,
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** The pelada it is about, finished, with the player there. */
+      sessionId: SessionId.optional(),
+      overall: SkillScore,
+      attributes: Attributes,
+    }),
+    touches: ['reviews'],
+  }),
+  /** Its author takes a review back: it stays, and counts nowhere. */
+  withdrawReview: command({
+    input: z.object({ reviewId: ReviewId }),
+    touches: ['reviews'],
   }),
   vouchFor: command({
     input: z.object({ vouchId: VouchId, groupId: GroupId, playerId: PlayerId }),

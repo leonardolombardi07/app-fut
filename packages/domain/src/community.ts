@@ -221,12 +221,3 @@ export function availabilityOpen(availability: PlayerAvailability, now: string):
 export function fitsRole(available: PlayerAvailability['role'], role: CallRole): boolean {
   return available === 'either' || available === role
 }
-
-/** One teammate's anonymous rating of another within a group, 1 to 5. */
-export const PeerRating = z.object({
-  groupId: GroupId,
-  raterId: PlayerId,
-  playerId: PlayerId,
-  value: z.number().min(1).max(5).multipleOf(0.5),
-})
-export type PeerRating = z.infer<typeof PeerRating>
