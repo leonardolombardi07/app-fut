@@ -1,10 +1,12 @@
 import {
   planOf,
   type AbandonDecision,
+  type CompetitionId,
   type CompetitionTeam,
   type GameOutcome,
   type Match,
 } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -54,6 +56,7 @@ export function FixtureRow({
   courtName,
   clashes = 0,
   onOpen,
+  page,
 }: {
   match: Match
   home: CompetitionTeam | undefined
@@ -66,6 +69,8 @@ export function FixtureRow({
   clashes?: number
   /** For an organizer: open the game's sheet. */
   onOpen?: () => void
+  /** The game's own page, where it leads when it opens no sheet: its championship. */
+  page?: { competitionId: CompetitionId } | undefined
 }) {
   const format = useFormat()
   const plan = planOf(match)
@@ -139,6 +144,22 @@ export function FixtureRow({
     'flex w-full flex-col gap-1.5 rounded-2xl border border-border p-3 text-left',
     match.status === 'discarded' && 'opacity-60',
   )
+  if (onOpen === undefined && page !== undefined) {
+    return (
+      <Link
+        to="/app/campeonatos/$competitionId/jogos/$matchId"
+        params={{ competitionId: page.competitionId, matchId: match.id }}
+        data-testid={`game-${match.id}`}
+        className={cn(className, 'hover:bg-surface-muted')}
+      >
+        <span className="sr-only">
+          <FormattedMessage id="game.open" />
+          {space}
+        </span>
+        {body}
+      </Link>
+    )
+  }
   return onOpen ? (
     <button
       type="button"

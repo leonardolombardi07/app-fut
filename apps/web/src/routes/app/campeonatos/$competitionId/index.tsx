@@ -122,6 +122,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
           outcome={view.outcomes.get(match.id)}
           abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
           courtName={courtName(match)}
+          page={{ competitionId: competition.id }}
           {...(manages
             ? {
                 onOpen: () => {

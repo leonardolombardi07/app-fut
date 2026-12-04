@@ -56,6 +56,7 @@ export const meta = {
   'meta.competition.table.title': 'Tabela',
   'meta.competition.bracket.title': 'Chave',
   'meta.competition.games.title': 'Jogos',
+  'meta.competition.game.title': 'Jogo',
   'meta.competition.schedule.title': 'Agenda',
   'meta.competition.teams.title': 'Times',
   'meta.competition.players.title': 'Jogadores do campeonato',

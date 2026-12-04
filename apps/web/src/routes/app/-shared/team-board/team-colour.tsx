@@ -36,18 +36,18 @@ export function TeamColourEditor({
           <CueTrigger team={team} label={label} />
         ) : (
           <button
-          type="button"
-          aria-label={label}
-          data-testid={`team-colours-${team.id}`}
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-        >
-          <TeamBadge
-            colours={team.colours}
-            name={team.name}
-            size="sm"
-            className="size-7 rounded-full"
-          />
-        </button>
+            type="button"
+            aria-label={label}
+            data-testid={`team-colours-${team.id}`}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+          >
+            <TeamBadge
+              colours={team.colours}
+              name={team.name}
+              size="sm"
+              className="size-7 rounded-full"
+            />
+          </button>
         )
       }
     >

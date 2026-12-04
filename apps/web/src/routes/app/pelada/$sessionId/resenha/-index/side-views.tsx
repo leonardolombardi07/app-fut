@@ -18,11 +18,11 @@ import { PlayerRow } from '../../../../-shared/player-row'
 import { Section } from '../../../../-shared/screen'
 import { SideView } from '../../../../-shared/side-view'
 import { MatchRow } from '../../-shared/match-row'
-import { useTeamPages } from '../../-shared/team-link'
+import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
-import { Scoreboard } from '../../partidas/-shared/scoreboard'
-import { Timeline } from '../../partidas/-shared/timeline'
+import { Scoreboard } from '../../../../-shared/match/scoreboard'
+import { Timeline } from '../../../../-shared/match/timeline'
 
 /*
  * What the resenha opens beside itself: a match, or a team as it played that
@@ -92,15 +92,25 @@ function MatchSide({
     >
       <div className="flex flex-col gap-4">
         <Scoreboard
-          session={session}
           match={match}
           events={events}
           home={home}
           away={away}
           squad={day.squad}
-          pages={pages}
+          wrap={(team, content, className) => (
+            <TeamLink sessionId={session.id} teamId={team.id} pages={pages} className={className}>
+              {content}
+            </TeamLink>
+          )}
         />
-        <Timeline match={match} events={events} day={day} editable={false} mediaByLine={noMedia} />
+        <Timeline
+          match={match}
+          events={events}
+          squad={day.squad}
+          session={session}
+          editable={false}
+          mediaByLine={noMedia}
+        />
       </div>
     </SideView>
   )

@@ -13,7 +13,7 @@ import { TeamPaint } from '@/components/ui/team-paint'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { setMatchColours, teamPicture } from '@/lib/data'
-import { ColoursEditor } from '../../../../../-shared/colours-editor'
+import { ColoursEditor } from '../colours-editor'
 
 /* One name per shirt, in the team's order. */
 const shirtNames = [

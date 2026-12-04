@@ -16,7 +16,7 @@ import {
   ClockTime,
 } from './ids'
 import { TeamSize, squadOf } from './lineup'
-import { tallyPlayers, type Match, type MatchEvent } from './match'
+import { MatchReinforcements, tallyPlayers, type Match, type MatchEvent } from './match'
 import { Centavos } from './money'
 import { VenueUses } from './place'
 import { BoardTeam } from './session'
@@ -581,6 +581,11 @@ export const MatchPlan = z.object({
   /** Taken off the schedule, and why. A new time clears it. */
   postponed: PostponeReason.nullable(),
   refereeId: RefereeId.nullable(),
+  /**
+   * Reforcos asked for this game alone, by side: someone from another team or
+   * from outside lending a hand (`reinforcement.ts`). Absent: none, as before.
+   */
+  reinforcements: MatchReinforcements.optional(),
 })
 export type MatchPlan = z.infer<typeof MatchPlan>
 
@@ -595,7 +600,14 @@ export function planOf(match: Match): MatchPlan {
     courtId: context?.courtId ?? null,
     postponed: context?.postponed ?? null,
     refereeId: context?.refereeId ?? null,
+    reinforcements: context?.reinforcements ?? { home: [], away: [] },
   }
+}
+
+function sameReinforcements(a: MatchPlan['reinforcements'], b: MatchPlan['reinforcements']) {
+  const first = a ?? { home: [], away: [] }
+  const second = b ?? { home: [], away: [] }
+  return first.home.join() === second.home.join() && first.away.join() === second.away.join()
 }
 
 export function samePlan(a: MatchPlan, b: MatchPlan): boolean {
@@ -606,7 +618,8 @@ export function samePlan(a: MatchPlan, b: MatchPlan): boolean {
     a.scheduledAt === b.scheduledAt &&
     a.courtId === b.courtId &&
     a.postponed === b.postponed &&
-    a.refereeId === b.refereeId
+    a.refereeId === b.refereeId &&
+    sameReinforcements(a.reinforcements, b.reinforcements)
   )
 }
 

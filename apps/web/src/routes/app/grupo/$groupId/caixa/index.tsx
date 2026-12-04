@@ -74,12 +74,7 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
-import {
-  feedOf,
-  moneyText,
-  type EditableEntry,
-  type FeedItem,
-} from '../../../-shared/ledger/model'
+import { feedOf, moneyText, type EditableEntry, type FeedItem } from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
 import { usePartyNames } from '../../../-shared/ledger/parties'
@@ -352,10 +347,7 @@ function LedgerScreen() {
   const [simplify, setSimplify] = useState(false)
   /* Who owes whom pair by pair; simplifying only pays off where there are several. */
   const pairs = useMemo(() => pairwiseDebts(inView), [inView])
-  const plan = useMemo(
-    () => (simplify ? settlePlan(current) : pairs),
-    [simplify, current, pairs],
-  )
+  const plan = useMemo(() => (simplify ? settlePlan(current) : pairs), [simplify, current, pairs])
   /* The viewer's own position is always the whole caixa: it is what they owe. */
   const mine = useMemo(() => positions(ledger).get(viewer), [ledger, viewer])
   const myPlan = useMemo(() => pairwiseDebts(ledger), [ledger])
@@ -811,13 +803,7 @@ function LedgerScreen() {
             setOpenKey(item.key)
           }}
           menu={(item, title) => (
-            <EntryMenu
-              item={item}
-              title={title}
-              access={access}
-              viewer={viewer}
-              onEdit={edit}
-            />
+            <EntryMenu item={item} title={title} access={access} viewer={viewer} onEdit={edit} />
           )}
         />
       )}

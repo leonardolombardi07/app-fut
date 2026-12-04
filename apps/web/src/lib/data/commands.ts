@@ -16,6 +16,7 @@ import {
   PoolId,
   SessionId,
   sessionTimesOf,
+  matchTimesOf,
   TallyId,
   VouchId,
   currentTallies,
@@ -44,6 +45,7 @@ import {
   type InviteRequirement,
   type MatchLength,
   type SessionTimes,
+  type MatchTimes,
   type MatchPlace,
   type MemberRole,
   type AnyPlaystyle,
@@ -859,6 +861,54 @@ export async function discardMatch(input: { matchId: string }): Promise<boolean>
     announce: true,
     undo: () => send('restoreMatch', input),
     redo: () => send('discardMatch', input),
+  })
+  return true
+}
+
+/**
+ * When a match was meant to be and when it really was, all four at once, as
+ * a session's times. Compare-and-set and undoable: the undo is the same
+ * command back, only while nobody changed them since. Correcting a live
+ * match's start moves its clock, as it should: the clock is read from it.
+ */
+export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Promise<boolean> {
+  const matchId = MatchId.parse(input.matchId)
+  function read(): MatchTimes | undefined {
+    const match = collections().matches.get(matchId)
+    return match ? matchTimesOf(match) : undefined
+  }
+  return reversible<MatchTimes>({
+    label: { id: 'change.match.times' },
+    read,
+    write(after) {
+      const before = read()
+      return before === undefined
+        ? Promise.resolve(reportStale())
+        : send('setMatchTimes', { matchId, before, after })
+    },
+    next: input.times,
+  })
+}
+
+/**
+ * Home becomes away in a session match. Confirmed first; undone by swapping
+ * back, only while nobody swapped them since.
+ */
+export async function swapMatchSides(input: { matchId: string }): Promise<boolean> {
+  const matchId = MatchId.parse(input.matchId)
+  const match = collections().matches.get(matchId)
+  if (!match) return false
+  const { homeTeamId, awayTeamId } = match
+  function swap(home: typeof homeTeamId): Promise<boolean> {
+    return collections().matches.get(matchId)?.homeTeamId === home
+      ? send('swapMatchSides', { matchId, homeTeamId: home })
+      : Promise.resolve(reportStale())
+  }
+  if (!(await send('swapMatchSides', { matchId, homeTeamId }))) return false
+  remember({
+    label: { id: 'change.match.sides' },
+    undo: () => swap(awayTeamId),
+    redo: () => swap(homeTeamId),
   })
   return true
 }

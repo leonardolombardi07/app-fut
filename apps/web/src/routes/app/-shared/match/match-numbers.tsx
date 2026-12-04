@@ -19,7 +19,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
-import { LookIcon, type Look } from '../../-shared/event-look'
+import { LookIcon, type Look } from './event-look'
 
 type Row = {
   key: string

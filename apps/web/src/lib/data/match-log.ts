@@ -9,6 +9,7 @@ import {
   lastUndoable,
   minuteAt,
   sideStart,
+  reinforcementsOf,
   type CardColour,
   type CardEvent,
   type GoalEvent,
@@ -440,10 +441,14 @@ export async function amendGoal(input: {
   })
 }
 
-/** Fix who started. Confirmed first: it changes who gets credit for the match. */
+/**
+ * Fix who started, and who of them was a reforco in this match alone.
+ * Confirmed first: it changes who gets credit for the match. Undoable while
+ * the sides are still as it left them.
+ */
 export async function correctLineups(input: {
   matchId: string
-  changes: { teamId: string; lineup: Lineup }[]
+  changes: { teamId: string; lineup: Lineup; reinforcements?: PlayerId[] }[]
 }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
   function started(): typeof input.changes {
@@ -453,7 +458,9 @@ export async function correctLineups(input: {
     return input.changes.flatMap(({ teamId }) => {
       const side = teamId === match.homeTeamId ? 'home' : 'away'
       const start = sideStart(match, events, side)
-      return start ? [{ teamId, lineup: start.lineup }] : []
+      return start
+        ? [{ teamId, lineup: start.lineup, reinforcements: reinforcementsOf(start) }]
+        : []
     })
   }
   const before = started()

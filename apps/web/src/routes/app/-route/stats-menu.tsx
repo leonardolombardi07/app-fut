@@ -1,14 +1,7 @@
 import { type GroupId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import {
-  LayoutDashboard,
-  ListOrdered,
-  Sparkles,
-  Table2,
-  Trophy,
-  UserRound,
-} from 'lucide-react'
+import { LayoutDashboard, ListOrdered, Sparkles, Table2, Trophy, UserRound } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { CompareIcon } from '../-shared/compare-icon'
@@ -25,12 +18,32 @@ const tabs: readonly {
   label: MessageKey
   icon: ReactNode
 }[] = [
-  { aba: 'geral', label: 'stats.tab.overview', icon: <LayoutDashboard aria-hidden="true" className={iconClass} /> },
-  { aba: 'voce', label: 'stats.tab.me', icon: <UserRound aria-hidden="true" className={iconClass} /> },
+  {
+    aba: 'geral',
+    label: 'stats.tab.overview',
+    icon: <LayoutDashboard aria-hidden="true" className={iconClass} />,
+  },
+  {
+    aba: 'voce',
+    label: 'stats.tab.me',
+    icon: <UserRound aria-hidden="true" className={iconClass} />,
+  },
   { aba: 'duelo', label: 'stats.tab.duel', icon: <CompareIcon className={iconClass} /> },
-  { aba: 'destaques', label: 'stats.tab.highlights', icon: <Sparkles aria-hidden="true" className={iconClass} /> },
-  { aba: 'rankings', label: 'stats.tab.rankings', icon: <Trophy aria-hidden="true" className={iconClass} /> },
-  { aba: 'tabela', label: 'stats.tab.table', icon: <Table2 aria-hidden="true" className={iconClass} /> },
+  {
+    aba: 'destaques',
+    label: 'stats.tab.highlights',
+    icon: <Sparkles aria-hidden="true" className={iconClass} />,
+  },
+  {
+    aba: 'rankings',
+    label: 'stats.tab.rankings',
+    icon: <Trophy aria-hidden="true" className={iconClass} />,
+  },
+  {
+    aba: 'tabela',
+    label: 'stats.tab.table',
+    icon: <Table2 aria-hidden="true" className={iconClass} />,
+  },
 ]
 
 /** Straight to one tab of the group's stats, from the rail. */

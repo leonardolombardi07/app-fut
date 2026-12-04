@@ -22,7 +22,15 @@ import { type BoardTeam } from './session'
  */
 
 /** What a plan change touched. */
-export const PlanPart = z.enum(['time', 'court', 'pairing', 'round', 'postponed', 'referee'])
+export const PlanPart = z.enum([
+  'time',
+  'court',
+  'pairing',
+  'round',
+  'postponed',
+  'referee',
+  'reinforcements',
+])
 export type PlanPart = z.infer<typeof PlanPart>
 
 export const SettingsPart = z.enum([

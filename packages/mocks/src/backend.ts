@@ -107,6 +107,11 @@ import {
   showUpHistory,
   sideNow,
   sideOf,
+  sideAtKickOff,
+  askedReinforcements,
+  matchTimesOf,
+  reinforcementsOf,
+  type Side,
   sideStart,
   squadOf,
   startersOf,
@@ -597,6 +602,8 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
       /* A match plays the lineup in use; the formations kept beside it stay the team's. */
       ...(row?.formations === undefined ? {} : { formations: row.formations }),
       lineup: team.lineup,
+      /* Reforcos the team carried stay marked while they stay in it. */
+      ...(reinforcementsOf(team).length === 0 ? {} : { reinforcements: reinforcementsOf(team) }),
       sessionId: session.id,
       /* A mix keeps the column where it was. */
       order: row?.order ?? Math.max(-1, ...others.map((other) => other.order)) + 1,
@@ -2356,6 +2363,57 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  setMatchTimes(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    const now = matchTimesOf(match)
+    const { before, after } = input
+    if (
+      now.scheduledAt !== before.scheduledAt ||
+      now.scheduledEndAt !== before.scheduledEndAt ||
+      now.startedAt !== before.startedAt ||
+      now.endedAt !== before.endedAt
+    ) {
+      refuse('conflict', 'Someone changed these times')
+    }
+    if (match.context.kind === 'competition' && after.scheduledAt !== now.scheduledAt) {
+      refuse('conflict', 'A championship game moves by its plan')
+    }
+    if (after.startedAt !== now.startedAt && match.status === 'scheduled') {
+      refuse('conflict', 'A match that has not started has no real start')
+    }
+    if (after.endedAt !== null && match.status !== 'finished') {
+      refuse('conflict', 'A match still being played has no end')
+    }
+    const next: Match = { ...match }
+    delete next.scheduledAt
+    delete next.scheduledEndAt
+    delete next.startedAt
+    delete next.endedAt
+    if (after.scheduledAt !== null) next.scheduledAt = after.scheduledAt
+    if (after.scheduledEndAt !== null) next.scheduledEndAt = after.scheduledEndAt
+    if (after.startedAt !== null) next.startedAt = after.startedAt
+    if (after.endedAt !== null) next.endedAt = after.endedAt
+    ctx.db.put('matches', next)
+  },
+
+  swapMatchSides(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    const { context } = match
+    if (context.kind !== 'session')
+      refuse('invalid', 'A championship game changes sides by its plan')
+    if (match.homeTeamId !== input.homeTeamId) refuse('conflict', 'Someone changed the sides')
+    ctx.db.put('matches', {
+      ...match,
+      homeTeamId: match.awayTeamId,
+      awayTeamId: match.homeTeamId,
+      context: { ...context, sides: { home: context.sides.away, away: context.sides.home } },
+    })
+  },
+
   setMatchPlace(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
@@ -2373,14 +2431,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     const recordedBy = allowMatch(ctx, match)
     if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
-    if (match.context.kind !== 'session') refuse('conflict', 'Only a session match has lineups')
+    if (!match.context.sides) refuse('conflict', 'This game has no lineups until it starts')
     const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
 
     const changed = new Map<TeamId, Lineup>()
     const ids = new Set<MatchEventId>()
-    for (const { eventId, teamId, lineup } of input.changes) {
+    for (const { eventId, teamId, lineup, reinforcements } of input.changes) {
       inMatch(match, teamId)
       if (changed.has(teamId)) refuse('invalid', 'One change per side')
+      const squad = new Set(squadOf(lineup))
+      if (reinforcements?.some((id) => !squad.has(id))) {
+        refuse('invalid', 'A reforco plays in the lineup')
+      }
       if (ids.has(eventId) || ctx.db.get('matchEvents', eventId)) {
         refuse('conflict', 'This event id is taken')
       }
@@ -2397,13 +2459,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('invalid', 'A player cannot be on both sides')
     }
     const before = new Set([...squadOf(home.lineup), ...squadOf(away.lineup)])
-    mayPlay(
-      ctx,
-      found(ctx.db.get('sessions', match.context.sessionId), 'Session'),
-      [...squadOf(nextHome), ...squadOf(nextAway)].filter((id) => !before.has(id)),
-    )
+    const joining = [...squadOf(nextHome), ...squadOf(nextAway)].filter((id) => !before.has(id))
+    if (match.context.kind === 'session') {
+      mayPlay(ctx, found(ctx.db.get('sessions', match.context.sessionId), 'Session'), joining)
+    } else {
+      const competition = found(
+        ctx.db.get('competitions', match.context.competitionId),
+        'Competition',
+      )
+      mayPlayFor(ctx, competition, joining)
+    }
 
-    input.changes.forEach(({ eventId, teamId, lineup }, index) => {
+    input.changes.forEach(({ eventId, teamId, lineup, reinforcements }, index) => {
       ctx.db.put('matchEvents', {
         id: eventId,
         matchId: match.id,
@@ -2415,6 +2482,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         type: 'lineup',
         teamId,
         lineup,
+        ...(reinforcements === undefined ? {} : { reinforcements }),
       })
     })
   },
@@ -2422,7 +2490,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   recordSubstitution(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     inMatch(match, input.teamId)
-    if (match.context.kind !== 'session') refuse('conflict', 'Only a session match has lineups')
+    if (!match.context.sides) refuse('conflict', 'This game has no lineups until it starts')
     const { change } = input
     if (change.kind === 'swap' || change.kind === 'in') {
       const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
@@ -2431,8 +2499,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       if (startersOf(other.lineup).includes(change.inId)) {
         refuse('invalid', 'That player is on the pitch for the other side')
       }
-      const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
-      mayPlay(ctx, session, [change.inId])
+      if (match.context.kind === 'session') {
+        const session = found(ctx.db.get('sessions', match.context.sessionId), 'Session')
+        mayPlay(ctx, session, [change.inId])
+      } else {
+        const competition = found(
+          ctx.db.get('competitions', match.context.competitionId),
+          'Competition',
+        )
+        mayPlayFor(ctx, competition, [change.inId])
+      }
     }
     ctx.db.put('matchEvents', {
       ...base,
@@ -3438,7 +3514,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         before.scheduledAt !== after.scheduledAt ||
         before.courtId !== after.courtId ||
         before.postponed !== after.postponed ||
-        before.refereeId !== after.refereeId
+        before.refereeId !== after.refereeId ||
+        !samePlan({ ...before, reinforcements: after.reinforcements }, before)
       if (moved && !edits.has('schedule')) refuse('conflict', 'This game was played')
       planFits(ctx, competition, after)
       return { match, after }
@@ -3944,6 +4021,10 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
   else context.postponed = plan.postponed
   if (plan.refereeId === null) delete context.refereeId
   else context.refereeId = plan.refereeId
+  const asked = plan.reinforcements
+  if (asked === undefined || asked.home.length + asked.away.length === 0) {
+    delete context.reinforcements
+  } else context.reinforcements = asked
   const next: Match = {
     ...match,
     homeTeamId: plan.homeTeamId,
@@ -3981,10 +4062,42 @@ function planFits(ctx: Context, competition: Competition, plan: MatchPlan): void
   if (plan.refereeId !== null && !competition.referees.some((row) => row.id === plan.refereeId)) {
     refuse('invalid', 'Not a referee of this competition')
   }
+  reinforcementsFit(ctx, competition, plan)
   if (plan.courtId === null) return
   if (!competitionCourts(ctx, competition).has(plan.courtId)) {
     refuse('invalid', 'Not a court of this venue')
   }
+}
+
+/**
+ * Refuse reforcos one game cannot have: someone on the other team's roster or
+ * asked for both sides, or nobody the championship knows (its players, or
+ * the group's when it has one).
+ */
+function reinforcementsFit(ctx: Context, competition: Competition, plan: MatchPlan): void {
+  const asked = plan.reinforcements
+  if (asked === undefined) return
+  const rosters = new Map(competition.teams.map((team) => [team.id, teamRoster(team)]))
+  const home = rosters.get(plan.homeTeamId) ?? []
+  const away = rosters.get(plan.awayTeamId) ?? []
+  if (asked.home.some((id) => away.includes(id) || asked.away.includes(id))) {
+    refuse('invalid', 'A player cannot be on both sides')
+  }
+  if (asked.away.some((id) => home.includes(id))) {
+    refuse('invalid', 'A player cannot be on both sides')
+  }
+  mayPlayFor(ctx, competition, [...asked.home, ...asked.away])
+}
+
+/** Refuse anyone a championship does not know: signed up, on a roster, or of its group. */
+function mayPlayFor(ctx: Context, competition: Competition, playerIds: readonly PlayerId[]): void {
+  const known = new Set<PlayerId>(competitionPlayers(competition))
+  if (competition.groupId !== undefined) {
+    for (const row of ctx.db.rows('memberships')) {
+      if (row.groupId === competition.groupId) known.add(row.playerId)
+    }
+  }
+  if (playerIds.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this competition')
 }
 
 /** Every court the games may use, across the competition's places. */
@@ -3998,17 +4111,19 @@ function competitionCourts(ctx: Context, competition: Competition): Set<CourtId>
   )
 }
 
-/** Both teams as they are when the game starts: what it will always say about who played. */
+/**
+ * Both teams as they are when the game starts, with the reforcos asked for
+ * it: what it will always say about who played.
+ */
 function sidesOf(competition: Competition, match: Match) {
-  function side(teamId: TeamId) {
-    return sideOf(
-      found(
-        competition.teams.find((row) => row.id === teamId),
-        'Team',
-      ),
+  function side(teamId: TeamId, which: Side) {
+    const team = found(
+      competition.teams.find((row) => row.id === teamId),
+      'Team',
     )
+    return sideOf(sideAtKickOff(team, askedReinforcements(match, which)))
   }
-  return { home: side(match.homeTeamId), away: side(match.awayTeamId) }
+  return { home: side(match.homeTeamId, 'home'), away: side(match.awayTeamId, 'away') }
 }
 
 /* ---------------------------------- History --------------------------------- */
@@ -4033,6 +4148,9 @@ function planParts(before: MatchPlan, after: MatchPlan): PlanPart[] {
   if (before.round !== after.round) parts.push('round')
   if (before.postponed !== after.postponed) parts.push('postponed')
   if (before.refereeId !== after.refereeId) parts.push('referee')
+  if (!samePlan({ ...before, reinforcements: after.reinforcements }, before)) {
+    parts.push('reinforcements')
+  }
   return parts
 }
 

@@ -48,9 +48,9 @@ import {
   useNow,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { type AttachMedia } from '../../../../-shared/media/line-media'
-import { PlayerAvatar } from '../../../../-shared/player-avatar'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { type AttachMedia } from '../media/line-media'
+import { PlayerAvatar } from '../player-avatar'
+import { nameOf, type Squad } from '../use-squad'
 import { LookIcon, lookLabel } from './event-look'
 
 /**

@@ -71,6 +71,7 @@ import { Route as AppPeladaSessionIdPartidasIndexRouteImport } from './routes/ap
 import { Route as AppPeladaSessionIdPlacarIndexRouteImport } from './routes/app/pelada/$sessionId/placar/index'
 import { Route as AppPeladaSessionIdResenhaIndexRouteImport } from './routes/app/pelada/$sessionId/resenha/index'
 import { Route as AppPeladaSessionIdTimesIndexRouteImport } from './routes/app/pelada/$sessionId/times/index'
+import { Route as AppCampeonatosCompetitionIdJogosMatchIdIndexRouteImport } from './routes/app/campeonatos/$competitionId/jogos/$matchId/index'
 import { Route as AppPeladaSessionIdPartidasMatchIdIndexRouteImport } from './routes/app/pelada/$sessionId/partidas/$matchId/index'
 import { Route as AppPeladaSessionIdTimesTeamIdIndexRouteImport } from './routes/app/pelada/$sessionId/times/$teamId/index'
 
@@ -424,6 +425,12 @@ const AppPeladaSessionIdTimesIndexRoute =
     path: '/times/',
     getParentRoute: () => AppPeladaSessionIdRouteRoute,
   } as any)
+const AppCampeonatosCompetitionIdJogosMatchIdIndexRoute =
+  AppCampeonatosCompetitionIdJogosMatchIdIndexRouteImport.update({
+    id: '/jogos/$matchId/',
+    path: '/jogos/$matchId/',
+    getParentRoute: () => AppCampeonatosCompetitionIdRouteRoute,
+  } as any)
 const AppPeladaSessionIdPartidasMatchIdIndexRoute =
   AppPeladaSessionIdPartidasMatchIdIndexRouteImport.update({
     id: '/partidas/$matchId/',
@@ -500,6 +507,7 @@ export interface FileRoutesByFullPath {
   '/app/pelada/$sessionId/placar/': typeof AppPeladaSessionIdPlacarIndexRoute
   '/app/pelada/$sessionId/resenha/': typeof AppPeladaSessionIdResenhaIndexRoute
   '/app/pelada/$sessionId/times/': typeof AppPeladaSessionIdTimesIndexRoute
+  '/app/campeonatos/$competitionId/jogos/$matchId/': typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
   '/app/pelada/$sessionId/partidas/$matchId/': typeof AppPeladaSessionIdPartidasMatchIdIndexRoute
   '/app/pelada/$sessionId/times/$teamId/': typeof AppPeladaSessionIdTimesTeamIdIndexRoute
 }
@@ -561,6 +569,7 @@ export interface FileRoutesByTo {
   '/app/pelada/$sessionId/placar': typeof AppPeladaSessionIdPlacarIndexRoute
   '/app/pelada/$sessionId/resenha': typeof AppPeladaSessionIdResenhaIndexRoute
   '/app/pelada/$sessionId/times': typeof AppPeladaSessionIdTimesIndexRoute
+  '/app/campeonatos/$competitionId/jogos/$matchId': typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
   '/app/pelada/$sessionId/partidas/$matchId': typeof AppPeladaSessionIdPartidasMatchIdIndexRoute
   '/app/pelada/$sessionId/times/$teamId': typeof AppPeladaSessionIdTimesTeamIdIndexRoute
 }
@@ -628,6 +637,7 @@ export interface FileRoutesById {
   '/app/pelada/$sessionId/placar/': typeof AppPeladaSessionIdPlacarIndexRoute
   '/app/pelada/$sessionId/resenha/': typeof AppPeladaSessionIdResenhaIndexRoute
   '/app/pelada/$sessionId/times/': typeof AppPeladaSessionIdTimesIndexRoute
+  '/app/campeonatos/$competitionId/jogos/$matchId/': typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
   '/app/pelada/$sessionId/partidas/$matchId/': typeof AppPeladaSessionIdPartidasMatchIdIndexRoute
   '/app/pelada/$sessionId/times/$teamId/': typeof AppPeladaSessionIdTimesTeamIdIndexRoute
 }
@@ -696,6 +706,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/placar/'
     | '/app/pelada/$sessionId/resenha/'
     | '/app/pelada/$sessionId/times/'
+    | '/app/campeonatos/$competitionId/jogos/$matchId/'
     | '/app/pelada/$sessionId/partidas/$matchId/'
     | '/app/pelada/$sessionId/times/$teamId/'
   fileRoutesByTo: FileRoutesByTo
@@ -757,6 +768,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/placar'
     | '/app/pelada/$sessionId/resenha'
     | '/app/pelada/$sessionId/times'
+    | '/app/campeonatos/$competitionId/jogos/$matchId'
     | '/app/pelada/$sessionId/partidas/$matchId'
     | '/app/pelada/$sessionId/times/$teamId'
   id:
@@ -823,6 +835,7 @@ export interface FileRouteTypes {
     | '/app/pelada/$sessionId/placar/'
     | '/app/pelada/$sessionId/resenha/'
     | '/app/pelada/$sessionId/times/'
+    | '/app/campeonatos/$competitionId/jogos/$matchId/'
     | '/app/pelada/$sessionId/partidas/$matchId/'
     | '/app/pelada/$sessionId/times/$teamId/'
   fileRoutesById: FileRoutesById
@@ -1273,6 +1286,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeladaSessionIdTimesIndexRouteImport
       parentRoute: typeof AppPeladaSessionIdRouteRoute
     }
+    '/app/campeonatos/$competitionId/jogos/$matchId/': {
+      id: '/app/campeonatos/$competitionId/jogos/$matchId/'
+      path: '/jogos/$matchId'
+      fullPath: '/app/campeonatos/$competitionId/jogos/$matchId/'
+      preLoaderRoute: typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRouteImport
+      parentRoute: typeof AppCampeonatosCompetitionIdRouteRoute
+    }
     '/app/pelada/$sessionId/partidas/$matchId/': {
       id: '/app/pelada/$sessionId/partidas/$matchId/'
       path: '/partidas/$matchId'
@@ -1306,6 +1326,7 @@ interface AppCampeonatosCompetitionIdRouteRouteChildren {
   AppCampeonatosCompetitionIdRegrasIndexRoute: typeof AppCampeonatosCompetitionIdRegrasIndexRoute
   AppCampeonatosCompetitionIdTabelaIndexRoute: typeof AppCampeonatosCompetitionIdTabelaIndexRoute
   AppCampeonatosCompetitionIdTimesIndexRoute: typeof AppCampeonatosCompetitionIdTimesIndexRoute
+  AppCampeonatosCompetitionIdJogosMatchIdIndexRoute: typeof AppCampeonatosCompetitionIdJogosMatchIdIndexRoute
 }
 
 const AppCampeonatosCompetitionIdRouteRouteChildren: AppCampeonatosCompetitionIdRouteRouteChildren =
@@ -1340,6 +1361,8 @@ const AppCampeonatosCompetitionIdRouteRouteChildren: AppCampeonatosCompetitionId
       AppCampeonatosCompetitionIdTabelaIndexRoute,
     AppCampeonatosCompetitionIdTimesIndexRoute:
       AppCampeonatosCompetitionIdTimesIndexRoute,
+    AppCampeonatosCompetitionIdJogosMatchIdIndexRoute:
+      AppCampeonatosCompetitionIdJogosMatchIdIndexRoute,
   }
 
 const AppCampeonatosCompetitionIdRouteRouteWithChildren =
