@@ -1,12 +1,4 @@
-import {
-  formationText,
-  squadOf,
-  type BoardTeam,
-  type GroupId,
-  type PlayerId,
-  type SessionId,
-} from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { formationText, squadOf, type BoardTeam, type GroupId, type PlayerId } from '@repo/domain'
 import { LayoutPanelTop, ListFilter, Pin, PinOff } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -22,6 +14,7 @@ import { useFormat } from '@/lib/format'
 import { dot, unknownValue, space } from '@/lib/punctuation'
 import { type Squad } from '../use-squad'
 import { columnCount, type ColumnFilter } from './board-filter'
+import { TeamPageLink, type BoardPlace } from './board-place'
 import { levelOf, levelOfPeople, strengthOf } from './board-state'
 import { ColumnFilterItems } from './column-filter'
 import { renamed, type Edit } from './team-actions'
@@ -233,7 +226,7 @@ export function TeamHeader({
   team,
   teams,
   squad,
-  sessionId,
+  place,
   groupId,
   pinned,
   onPin,
@@ -247,8 +240,8 @@ export function TeamHeader({
   /** In board order. */
   teams: BoardTeam[]
   squad: Squad
-  /** A session's team has a page of its own; a championship's teams live on the board. */
-  sessionId: SessionId | undefined
+  /** Where the team's page lives. Absent: no page to open. */
+  place: BoardPlace | undefined
   /** Whose files a team's picture joins. */
   groupId?: GroupId | undefined
   pinned: boolean
@@ -282,17 +275,17 @@ export function TeamHeader({
           <Name team={team} teams={teams} onEdit={onEdit} />
         </div>
         <span data-no-drag className="flex shrink-0">
-          {sessionId === undefined ? null : (
+          {place === undefined ? null : (
             <Tooltip label={openLabel}>
-              <Link
-                to="/app/pelada/$sessionId/times/$teamId"
-                params={{ sessionId, teamId: team.id }}
+              <TeamPageLink
+                place={place}
+                teamId={team.id}
                 aria-label={openLabel}
                 data-testid={`team-open-${team.id}`}
                 className="inline-flex size-9 items-center justify-center rounded-full hover:bg-surface"
               >
                 <LayoutPanelTop aria-hidden="true" className="size-4.5" />
-              </Link>
+              </TeamPageLink>
             </Tooltip>
           )}
           <IconButton
@@ -312,7 +305,7 @@ export function TeamHeader({
               team={team}
               teams={teams}
               squad={squad}
-              sessionId={sessionId}
+              place={place}
               groupId={groupId}
               onEdit={onEdit}
               onDuplicate={onDuplicate}

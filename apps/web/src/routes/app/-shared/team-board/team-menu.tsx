@@ -1,5 +1,4 @@
-import { cardsOf, moveTeam, type BoardTeam, type GroupId, type SessionId } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { cardsOf, moveTeam, type BoardTeam, type GroupId } from '@repo/domain'
 import {
   ArrowDownUp,
   ArrowDownWideNarrow,
@@ -27,6 +26,7 @@ import { Menu, MenuGroup, MenuItem, MenuLink, MenuSubmenu } from '@/components/u
 import { cn } from '@/lib/cn'
 import { type Squad } from '../use-squad'
 import { type ColumnFilter } from './board-filter'
+import { TeamPageLink, type BoardPlace } from './board-place'
 import { ColumnFilterMenu } from './column-filter'
 import { TeamAvatarField } from './team-avatar-field'
 import { ColourChoices } from './team-colour'
@@ -59,7 +59,7 @@ export function TeamMenu({
   team,
   teams,
   squad,
-  sessionId,
+  place,
   groupId,
   onEdit,
   onDuplicate,
@@ -71,7 +71,8 @@ export function TeamMenu({
   /** In board order. */
   teams: BoardTeam[]
   squad: Squad
-  sessionId: SessionId | undefined
+  /** Where the team's page lives. Absent: no page to open or compare on. */
+  place: BoardPlace | undefined
   /** Whose files a picture joins. Absent: no picture to change here. */
   groupId?: GroupId | undefined
   onEdit: (edit: Edit) => void
@@ -109,15 +110,10 @@ export function TeamMenu({
         }
       >
         <MenuGroup heading={team.name}>
-          {sessionId === undefined ? null : (
+          {place === undefined ? null : (
             <MenuLink
               icon={<LayoutPanelTop />}
-              link={
-                <Link
-                  to="/app/pelada/$sessionId/times/$teamId"
-                  params={{ sessionId, teamId: team.id }}
-                />
-              }
+              link={<TeamPageLink place={place} teamId={team.id} />}
             >
               <FormattedMessage id="board.team.view" />
             </MenuLink>
@@ -142,7 +138,7 @@ export function TeamMenu({
           >
             <FormattedMessage id="board.team.right" />
           </MenuItem>
-          {sessionId !== undefined && others.length > 0 ? (
+          {place !== undefined && others.length > 0 ? (
             <MenuSubmenu
               icon={<Columns2 />}
               label={<FormattedMessage id="team.compare" />}
@@ -152,10 +148,10 @@ export function TeamMenu({
                 <MenuLink
                   key={other.id}
                   link={
-                    <Link
-                      to="/app/pelada/$sessionId/times/$teamId"
-                      params={{ sessionId, teamId: team.id }}
-                      search={{ com: other.id }}
+                    <TeamPageLink
+                      place={place}
+                      teamId={team.id}
+                      compareWith={other.id}
                       data-testid={`team-menu-compare-${other.id}`}
                     />
                   }

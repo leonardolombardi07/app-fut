@@ -1,4 +1,4 @@
-import { type ComponentProps } from 'react'
+import { type ComponentProps, type ReactNode } from 'react'
 import { type TeamSetup } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -16,7 +16,7 @@ export function GenerateSheet(props: ComponentProps<typeof GenerateSheetContent>
   )
 }
 
-/** Auto-balance, as a starting point: how the day plays and what friendship is worth. */
+/** Auto-balance, as a starting point: how the teams play and what friendship is worth. */
 function GenerateSheetContent({
   open,
   onOpenChange,
@@ -25,6 +25,7 @@ function GenerateSheetContent({
   onKindChange,
   friendship,
   onFriendshipChange,
+  about,
   onGenerate,
 }: {
   open: boolean
@@ -34,6 +35,8 @@ function GenerateSheetContent({
   onKindChange: (kind: TeamSetup['kind']) => void
   friendship: Friendship
   onFriendshipChange: (friendship: Friendship) => void
+  /** In place of the choice of how the day plays, where there is one way only. */
+  about?: ReactNode
   onGenerate: () => void
 }) {
   const intl = useIntl()
@@ -51,7 +54,7 @@ function GenerateSheetContent({
       }
     >
       <div className="flex flex-col gap-4">
-        <SetupChoices setups={setups} value={kind} onValueChange={onKindChange} />
+        {about ?? <SetupChoices setups={setups} value={kind} onValueChange={onKindChange} />}
         <div className="flex flex-col gap-1.5">
           <p className="text-sm font-semibold">
             <FormattedMessage id="teams.friendship" />

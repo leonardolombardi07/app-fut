@@ -10,8 +10,8 @@ import { type MessageKey } from '@repo/i18n'
 import { CircleCheck, Info, Lightbulb, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { type Squad } from '../../../../../-shared/use-squad'
-import { ToolbarButton, ToolbarPanel } from '../../../-shared/team-editor/toolbar-panel'
+import { type Squad } from '../use-squad'
+import { ToolbarButton, ToolbarPanel } from '../team-editor/toolbar-panel'
 
 type Fit = {
   playerId: PlayerId

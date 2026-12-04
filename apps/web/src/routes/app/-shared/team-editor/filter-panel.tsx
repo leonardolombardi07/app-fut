@@ -13,7 +13,7 @@ import {
   scoreBandLabels,
   scoreBands,
   type BoardFilter,
-} from '../../../../-shared/team-board/board-filter'
+} from '../team-board/board-filter'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
 
 /** Adds a choice to a list, or takes it out. */

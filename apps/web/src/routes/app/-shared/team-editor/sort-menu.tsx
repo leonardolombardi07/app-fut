@@ -9,7 +9,7 @@ import { type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { IconButton } from '@/components/ui/icon-button'
-import { sortIcons } from '../../../../-shared/team-board/team-menu'
+import { sortIcons } from '../team-board/team-menu'
 import {
   cardSortLabels,
   cardSorts,
@@ -17,7 +17,7 @@ import {
   teamSorts,
   type CardSort,
   type TeamSort,
-} from '../../../../-shared/team-board/team-actions'
+} from '../team-board/team-actions'
 
 const teamIcons: Record<TeamSort, LucideIcon> = {
   ratingDown: ArrowDownWideNarrow,
