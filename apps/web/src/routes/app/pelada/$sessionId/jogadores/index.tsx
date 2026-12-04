@@ -40,7 +40,7 @@ function Players({ session }: { session: Session }) {
   const title = intl.formatMessage({ id: 'players.title' })
 
   return (
-    <SessionHub session={session} tab="players">
+    <SessionHub session={session} tab="players" squad={squad}>
       <Section title={title}>
         <p className="text-sm text-text-muted">
           <FormattedMessage id={can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view'} />

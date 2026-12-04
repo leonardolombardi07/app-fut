@@ -162,6 +162,7 @@ import {
   Session,
   SessionName,
   SessionTally,
+  SessionTimes,
   SessionTeam,
   TallyBody,
   TeamChange,
@@ -716,6 +717,16 @@ export const commands = {
       /** Where, as one value: a court always belongs to the venue. */
       place: z.object({ venueId: VenueId, courtId: CourtId.optional() }).optional(),
     }),
+    touches: ['sessions'],
+  }),
+  /**
+   * When the day is meant to be and when it really was (architecture.md section 18, "When a day
+   * is played"), compare-and-set on all four. The scheduled start and end move only while the day
+   * is scheduled, as with `updateSession`; the real start and end are set once it has started,
+   * until it is called off.
+   */
+  setSessionTimes: command({
+    input: z.object({ sessionId: SessionId, before: SessionTimes, after: SessionTimes }),
     touches: ['sessions'],
   }),
   /** A name is a label: it can change at any time but after the day is called off. `null` clears it. */

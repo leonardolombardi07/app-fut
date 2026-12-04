@@ -4,7 +4,7 @@ import { useSession } from '@/lib/data'
 import { type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { SideView } from '../../../../-shared/side-view'
-import { PresenceSide } from '../presence/presence'
+import { ParticipantsSide } from '../presence/participants-side'
 import { useSessionDay } from '../use-session-day'
 import { ReviewList } from './review-list'
 import { useSessionReview } from './use-session-review'
@@ -43,13 +43,16 @@ function OpenReviewSide({
       testId="review-side"
     >
       <div className="flex flex-col gap-5">
-        <ReviewSummary review={review} lead={intl.formatMessage({ id: 'dataReview.lead.session' })} />
+        <ReviewSummary
+          review={review}
+          lead={intl.formatMessage({ id: 'dataReview.lead.session' })}
+        />
         <ReviewList
           day={day}
           review={review}
           onPresence={() => {
-            openSide(`presence-${session.id}`, (close) => (
-              <PresenceSide sessionId={session.id} onClose={close} />
+            openSide(`participants:${session.id}`, (close) => (
+              <ParticipantsSide sessionId={session.id} onClose={close} />
             ))
           }}
         />

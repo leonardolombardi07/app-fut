@@ -15,6 +15,7 @@ import {
   PollId,
   PoolId,
   SessionId,
+  sessionTimesOf,
   TallyId,
   VouchId,
   currentTallies,
@@ -42,6 +43,7 @@ import {
   type GroupIcon,
   type InviteRequirement,
   type MatchLength,
+  type SessionTimes,
   type MatchPlace,
   type MemberRole,
   type AnyPlaystyle,
@@ -651,6 +653,33 @@ export function setSessionDescription(input: {
     },
     write: (description) => send('setSessionDescription', { sessionId: id, description }),
     next: input.description,
+  })
+}
+
+/**
+ * When the day is meant to be and when it really was, all four at once.
+ * Compare-and-set and undoable, like its other settings: the undo is the same
+ * command back, and only while nobody changed the times since.
+ */
+export function setSessionTimes(input: {
+  sessionId: string
+  times: SessionTimes
+}): Promise<boolean> {
+  const sessionId = SessionId.parse(input.sessionId)
+  function read(): SessionTimes | undefined {
+    const session = collections().sessions.get(sessionId)
+    return session ? sessionTimesOf(session) : undefined
+  }
+  return reversible<SessionTimes>({
+    label: { id: 'change.sessionTimes' },
+    read,
+    write(after) {
+      const before = read()
+      return before === undefined
+        ? Promise.resolve(reportStale())
+        : send('setSessionTimes', { sessionId, before, after })
+    },
+    next: input.times,
   })
 }
 

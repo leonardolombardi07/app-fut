@@ -26,3 +26,13 @@ export function useSessionDay(session: Session) {
 }
 
 export type SessionDay = ReturnType<typeof useSessionDay>
+
+/**
+ * The day's squad alone, for a screen that needs nothing else of the day but
+ * shows the header's average level. Its one read of the group's insights.
+ */
+export function useSessionSquad(session: Session) {
+  const insights = useGroupInsights(session.groupId)
+  const roster = useRoster(session.id, session.capacity)
+  return useSquad(session, roster, insights)
+}

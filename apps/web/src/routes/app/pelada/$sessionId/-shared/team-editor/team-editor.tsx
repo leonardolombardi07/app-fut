@@ -94,11 +94,7 @@ export function TeamEditor({
   const [waitingOrder, setWaitingOrder] = useState<WaitingOrder>('confirmed')
   /* Ids for suggested teams, so they are the same team from render to render. */
   const [teamIds] = useState(() => Array.from({ length: maxBoardTeams }, () => newTeamId()))
-  const participants = useParticipants({
-    session,
-    roster,
-    manages: can('session.manage') && session.status !== 'cancelled',
-  })
+  const participants = useParticipants(session.id)
 
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -180,29 +176,26 @@ export function TeamEditor({
 
   if (teams.length === 0 && (!editable || squad.pool.length < 4)) {
     return (
-      <>
-        <EmptyState
-          title={intl.formatMessage({ id: editable ? 'teams.few' : 'teams.none' })}
-          {...(editable
-            ? {
-                description: intl.formatMessage({ id: 'teams.few.hint' }),
-                /* Who is going comes first: teams are made from them. */
-                action: (
-                  <div className="flex flex-wrap justify-center gap-2">
-                    <Button data-testid="teams-empty-participants" onClick={participants.open}>
-                      <UserPlus aria-hidden="true" className="size-4" />
-                      <FormattedMessage id="board.participants" />
-                    </Button>
-                    <Button variant="secondary" onClick={addTeam}>
-                      <FormattedMessage id="teams.add" />
-                    </Button>
-                  </div>
-                ),
-              }
-            : {})}
-        />
-        {participants.host}
-      </>
+      <EmptyState
+        title={intl.formatMessage({ id: editable ? 'teams.few' : 'teams.none' })}
+        {...(editable
+          ? {
+              description: intl.formatMessage({ id: 'teams.few.hint' }),
+              /* Who is going comes first: teams are made from them. */
+              action: (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button data-testid="teams-empty-participants" onClick={participants.open}>
+                    <UserPlus aria-hidden="true" className="size-4" />
+                    <FormattedMessage id="board.participants" />
+                  </Button>
+                  <Button variant="secondary" onClick={addTeam}>
+                    <FormattedMessage id="teams.add" />
+                  </Button>
+                </div>
+              ),
+            }
+          : {})}
+      />
     )
   }
 
@@ -278,7 +271,7 @@ export function TeamEditor({
             </IconButton>
           </span>
         ) : null}
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
           <SuggestionsPanel
             teams={teams}
             squad={squad}
@@ -431,6 +424,7 @@ export function TeamEditor({
               : undefined
           }
           teamName={(team) => <TeamLink team={team} sessionId={session.id} />}
+          onParticipants={participants.open}
           teamMenu={
             editable
               ? (team) => (
@@ -503,7 +497,6 @@ export function TeamEditor({
           })
         }}
       />
-      {participants.host}
       {can('ties.edit') ? (
         <TiesSheet
           groupId={session.groupId}

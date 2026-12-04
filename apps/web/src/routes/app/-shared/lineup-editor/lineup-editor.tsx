@@ -11,7 +11,7 @@ import {
   type TeamId,
   type TeamSheet,
 } from '@repo/domain'
-import { ChevronDown, X } from 'lucide-react'
+import { ChevronDown, UserPlus, X } from 'lucide-react'
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -127,6 +127,7 @@ export function LineupEditor<Team extends TeamSheet>({
   sessionId,
   quickCompare = false,
   selectionNote,
+  onParticipants,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -162,6 +163,8 @@ export function LineupEditor<Team extends TeamSheet>({
   quickCompare?: boolean
   /** More about the selected player, such as how their place suits them. */
   selectionNote?: ((pick: BoardPick) => ReactNode) | undefined
+  /** Opens the list of who is going, from the people waiting, as the board's Quadro does. */
+  onParticipants?: (() => void) | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -452,19 +455,36 @@ export function LineupEditor<Team extends TeamSheet>({
    */
   const beside = !focused && waitingOpen && waiting.length >= besideFrom
 
+  /* Where the people waiting come from, beside their heading. */
+  const participants =
+    onParticipants === undefined ? null : (
+      <IconButton
+        label={intl.formatMessage({ id: 'board.participants' })}
+        aria-haspopup="dialog"
+        data-testid="board-participants"
+        className="-my-1 md:size-9"
+        onClick={onParticipants}
+      >
+        <UserPlus aria-hidden="true" className="size-4" />
+      </IconButton>
+    )
+
   /* Nobody waiting: one quiet line that still takes a drop. */
   const waitingArea =
     waiting.length === 0 && editable && !picked ? (
-      <p
+      <div
         data-drop={keyOf.waiting}
         data-testid="board-waiting"
         className={cn(
-          'flex min-h-10 items-center rounded-xl border border-dashed border-border px-3 text-sm text-text-muted',
+          'flex min-h-10 items-center gap-2 rounded-xl border border-dashed border-border pr-1 pl-3 text-sm text-text-muted',
           over === keyOf.waiting && 'bg-drop',
         )}
       >
-        <FormattedMessage id="board.waiting.empty" />
-      </p>
+        <p className="min-w-0 flex-1">
+          <FormattedMessage id="board.waiting.empty" />
+        </p>
+        {participants}
+      </div>
     ) : waiting.length > 0 || editable ? (
       <section
         aria-label={intl.formatMessage({ id: 'board.waiting' })}
@@ -478,29 +498,35 @@ export function LineupEditor<Team extends TeamSheet>({
         )}
       >
         {focused ? (
-          <h3 className="px-1 text-sm font-semibold">
-            <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-          </h3>
+          <div className="flex items-center gap-1">
+            <h3 className="min-w-0 flex-1 px-1 text-sm font-semibold">
+              <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+            </h3>
+            {participants}
+          </div>
         ) : (
           /* Folded, it is still where a player is dropped to take them off a team. */
-          <h3 className="text-sm font-semibold">
-            <button
-              type="button"
-              aria-expanded={waitingOpen}
-              aria-controls={waitingListId}
-              data-testid="board-waiting-toggle"
-              className="-m-1 flex min-h-11 w-full items-center gap-1 rounded-xl px-2 text-left hover:bg-surface md:min-h-9"
-              onClick={() => {
-                setWaitingOpen(!waitingOpen)
-              }}
-            >
-              <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-              <ChevronDown
-                aria-hidden="true"
-                className={cn('ml-auto size-4 transition-transform', waitingOpen && 'rotate-180')}
-              />
-            </button>
-          </h3>
+          <div className="flex items-center gap-1">
+            <h3 className="min-w-0 flex-1 text-sm font-semibold">
+              <button
+                type="button"
+                aria-expanded={waitingOpen}
+                aria-controls={waitingListId}
+                data-testid="board-waiting-toggle"
+                className="-m-1 flex min-h-11 w-full items-center gap-1 rounded-xl px-2 text-left hover:bg-surface md:min-h-9"
+                onClick={() => {
+                  setWaitingOpen(!waitingOpen)
+                }}
+              >
+                <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+                <ChevronDown
+                  aria-hidden="true"
+                  className={cn('ml-auto size-4 transition-transform', waitingOpen && 'rotate-180')}
+                />
+              </button>
+            </h3>
+            {participants}
+          </div>
         )}
         {!focused && !waitingOpen ? null : waiting.length === 0 ? (
           <p className="px-1 text-sm text-text-muted">

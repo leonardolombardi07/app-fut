@@ -16,7 +16,12 @@ import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
+import { SessionMenu } from '../../../-shared/session-menu'
+import { type Squad } from '../../../-shared/use-squad'
+import { ParticipantsButton } from './presence/participants-button'
 import { SessionReview } from './review/session-review'
+import { SessionLevel } from './session-level'
+import { TimesButton } from './session-times/times-button'
 import { SessionRulesSheet } from './session-rules'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
@@ -52,13 +57,21 @@ export function SessionHub({
   session,
   tab,
   actions,
+  squad,
   fill = false,
   children,
 }: {
   session: Session
   /** `null` for a page reached from the overview, such as hiring a goalkeeper: no chip is current. */
   tab: HubTab | null
+  /** Links of the area, at the far end of the header. */
   actions?: ReactNode
+  /**
+   * The screen's squad (`useSessionDay`, or `useSessionSquad` where a screen
+   * needs nothing else of the day): the header shows the confirmed players'
+   * average level from it, so the group's insights are read once per screen.
+   */
+  squad?: Squad | undefined
   /** The area takes exactly the screen's height on wide screens, as a board does. */
   fill?: boolean
   children: ReactNode
@@ -71,6 +84,7 @@ export function SessionHub({
   const { can } = useStanding(session.groupId, viewer.playerId)
   const [editing, setEditing] = useState(false)
   const access = useSessionAccess(session)
+  const manages = can('session.manage') && session.status !== 'cancelled'
   const shownTabs = tabs.filter((item) => areasSeen[access].includes(item.tab))
 
   const venue = venues.find((row) => row.id === session.venueId)
@@ -85,89 +99,123 @@ export function SessionHub({
       >
         <header>
           <div className="flex w-full flex-col gap-1 pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
-              <BackLink
-                {...(access === 'member'
-                  ? {
-                      to: '/app/grupo/$groupId/peladas' as const,
-                      params: { groupId: session.groupId },
-                    }
-                  : { to: '/app' as const })}
-              />
-              {/* A phone keeps the room for the title: the colour already says whose it is. */}
-              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-              <div className="min-w-0 flex-1">
-                {/* Share and settings ride on the title, so they are found where the pelada is named. */}
-                <div className="flex min-w-0 items-center gap-0.5">
-                  <h1
-                    className="min-w-0 truncate font-display text-2xl leading-tight uppercase"
-                    data-testid="hub-title"
-                  >
-                    {session.name ?? (
+            {/*
+              Who and when on the left, then what an organizer does with the
+              day, then the history. Where the box is narrow (a phone, or a
+              panel open beside it), the tools take a row of their own under
+              the title, so the title keeps its room.
+            */}
+            <div className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-2 px-4 @2xl/hub:flex-nowrap @2xl/hub:px-8">
+              <div className="flex min-w-0 basis-full items-center gap-2 py-2 @2xl/hub:basis-auto @2xl/hub:py-0">
+                <BackLink
+                  {...(access === 'member'
+                    ? {
+                        to: '/app/grupo/$groupId/peladas' as const,
+                        params: { groupId: session.groupId },
+                      }
+                    : { to: '/app' as const })}
+                />
+                {/* A phone keeps the room for the title: the colour already says whose it is. */}
+                {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+                <div className="min-w-0 flex-1">
+                  {/* Sharing rides on the title, so it is found where the pelada is named. */}
+                  <div className="flex min-w-0 items-center gap-0.5">
+                    <h1
+                      className="min-w-0 truncate font-display text-2xl leading-tight uppercase"
+                      data-testid="hub-title"
+                    >
+                      {session.name ?? (
+                        <FormattedMessage
+                          id="hub.title"
+                          values={{
+                            date: format.date(session.startsAt),
+                            time: format.time(session.startsAt),
+                          }}
+                        />
+                      )}
+                    </h1>
+                    <ShareSession session={session} />
+                  </div>
+                  <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
+                    {/* A named day still says when it is. */}
+                    {session.name === undefined ? null : (
+                      <>
+                        <FormattedMessage
+                          id="hub.title"
+                          values={{
+                            date: format.date(session.startsAt),
+                            time: format.time(session.startsAt),
+                          }}
+                        />
+                        {dot}
+                      </>
+                    )}
+                    {session.endsAt === undefined ? null : (
+                      <>
+                        <FormattedMessage
+                          id="hub.until"
+                          values={{ time: format.time(session.endsAt) }}
+                        />
+                        {dot}
+                      </>
+                    )}
+                    <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
+                    {dot}
+                    {session.matchMinutes === null ? (
+                      <FormattedMessage id="hub.untimed" />
+                    ) : (
                       <FormattedMessage
-                        id="hub.title"
-                        values={{
-                          date: format.date(session.startsAt),
-                          time: format.time(session.startsAt),
-                        }}
+                        id="hub.minutes"
+                        values={{ minutes: session.matchMinutes }}
                       />
                     )}
-                  </h1>
-                  <ShareSession session={session} />
-                  {can('session.manage') && session.status !== 'cancelled' ? (
-                    <IconButton
-                      label={intl.formatMessage({ id: 'rules.title' })}
-                      data-testid="session-rules"
-                      className="sm:size-9 [&>svg]:size-4.5"
-                      onClick={() => {
-                        setEditing(true)
-                      }}
-                    >
-                      <Settings aria-hidden="true" />
-                    </IconButton>
-                  ) : null}
-                  {can('session.manage') && session.status !== 'cancelled' ? (
-                    <PlacesButton target={{ kind: 'session', session }} />
-                  ) : null}
+                    {venue ? (
+                      <>
+                        {dot}
+                        {venue.name}
+                      </>
+                    ) : null}
+                    {court ? (
+                      <>
+                        {dot}
+                        {court.name}
+                      </>
+                    ) : null}
+                  </p>
                 </div>
-                <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
-                  {/* A named day still says when it is. */}
-                  {session.name === undefined ? null : (
-                    <>
-                      <FormattedMessage
-                        id="hub.title"
-                        values={{
-                          date: format.date(session.startsAt),
-                          time: format.time(session.startsAt),
-                        }}
-                      />
-                      {dot}
-                    </>
-                  )}
-                  <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
-                  {dot}
-                  {session.matchMinutes === null ? (
-                    <FormattedMessage id="hub.untimed" />
-                  ) : (
-                    <FormattedMessage id="hub.minutes" values={{ minutes: session.matchMinutes }} />
-                  )}
-                  {venue ? (
-                    <>
-                      {dot}
-                      {venue.name}
-                    </>
-                  ) : null}
-                  {court ? (
-                    <>
-                      {dot}
-                      {court.name}
-                    </>
-                  ) : null}
-                </p>
               </div>
-              {can('session.manage') ? <SessionReview session={session} /> : null}
-              <HistoryControls />
-              {actions}
+              {/* The day itself: its settings and more, who comes, when, where, how strong. */}
+              <div
+                className="-ml-2 flex shrink-0 items-center gap-0.5 @2xl/hub:ml-0"
+                data-testid="hub-tools"
+              >
+                {manages ? (
+                  <IconButton
+                    label={intl.formatMessage({ id: 'rules.title' })}
+                    data-testid="session-rules"
+                    className="sm:size-9 [&>svg]:size-4.5"
+                    onClick={() => {
+                      setEditing(true)
+                    }}
+                  >
+                    <Settings aria-hidden="true" />
+                  </IconButton>
+                ) : null}
+                {can('session.manage') ? <SessionMenu session={session} leave /> : null}
+                <ParticipantsButton session={session} />
+                {manages ? <TimesButton session={session} /> : null}
+                {manages ? <PlacesButton target={{ kind: 'session', session }} /> : null}
+                {squad !== undefined && access === 'member' ? (
+                  <span className="ml-1 flex">
+                    <SessionLevel squad={squad} />
+                  </span>
+                ) : null}
+              </div>
+              <div className="ml-auto flex shrink-0 items-center">
+                {can('session.manage') ? <SessionReview session={session} /> : null}
+                <HistoryControls />
+                {actions}
+              </div>
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}

@@ -21,7 +21,6 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
-import { useOpenSide } from '../../-shared/player-peek'
 import { SessionReviewsCard } from '../../-shared/reviews/session-reviews-card'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
@@ -35,16 +34,11 @@ import { SessionHub } from './-shared/session-hub'
 import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
-import { AddGuestSheet } from './-index/add-guest-sheet'
+import { AddGuestSheet } from './-shared/presence/add-guest-sheet'
 import { SessionSkeleton } from './-index/session-skeleton'
-import { SessionMenu } from '../../-shared/session-menu'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
-import {
-  PresenceButton,
-  PresenceSheet,
-  PresenceSide,
-  unansweredCount,
-} from './-shared/presence/presence'
+import { useOpenParticipants } from './-shared/presence/participants-side'
+import { PresenceButton, unansweredCount } from './-shared/presence/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
 import { pageHead } from '@/lib/head'
 
@@ -93,8 +87,7 @@ function SessionDetail({ session }: { session: Session }) {
   const mediaScope = useSessionMediaScope(session, play)
   const media = useMediaOf(groupId, mediaScope.context)
   const [guestOpen, setGuestOpen] = useState(false)
-  const [presenceOpen, setPresenceOpen] = useState(false)
-  const openSide = useOpenSide()
+  const openParticipants = useOpenParticipants(sessionId)
   const tableRows = useMemo(() => {
     const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
     return squad.pool.map(({ player }) => ({ player, membership: byPlayer.get(player.id) }))
@@ -116,20 +109,17 @@ function SessionDetail({ session }: { session: Session }) {
   const money = member && ledgerAccess(standing, group.ledger).manage
   const progress =
     session.capacity === undefined
-      ? intl.formatMessage({ id: 'session.progress.open' }, { confirmed: roster.confirmed.length })
+      ? intl.formatMessage(
+          { id: 'participants.count.open' },
+          { confirmed: roster.confirmed.length },
+        )
       : intl.formatMessage(
-          { id: 'session.progress' },
+          { id: 'participants.count' },
           { confirmed: roster.confirmed.length, capacity: session.capacity },
         )
-  /* Beside the screen where the shell has a panel, so the overview stays usable; else a sheet. */
+  /* Beside the screen, so the overview stays usable while the list is filled. */
   function openPresence() {
-    if (openSide === undefined) {
-      setPresenceOpen(true)
-      return
-    }
-    openSide(`presence:${sessionId}`, (close) => (
-      <PresenceSide sessionId={sessionId} onClose={close} />
-    ))
+    openParticipants?.()
   }
 
   /* Before the day: the answer leads, in full. */
@@ -265,11 +255,7 @@ function SessionDetail({ session }: { session: Session }) {
         : [actions, ledger, reviews, matches, about, table, numbers, teams, keeper]
 
   return (
-    <SessionHub
-      session={session}
-      tab="overview"
-      {...(can('session.manage') ? { actions: <SessionMenu session={session} leave /> } : {})}
-    >
+    <SessionHub session={session} tab="overview" squad={squad}>
       {ahead ? null : strip}
 
       <div className="grid grid-cols-1 items-start gap-4 @3xl/hub:grid-cols-2 @6xl/hub:grid-cols-3 [&>*]:min-w-0">
@@ -309,15 +295,6 @@ function SessionDetail({ session }: { session: Session }) {
         </Section>
       ) : null}
 
-      <PresenceSheet
-        open={presenceOpen}
-        onOpenChange={setPresenceOpen}
-        session={session}
-        roster={roster}
-        players={players}
-        memberships={memberships}
-        unanswered={unanswered}
-      />
       {can('board.operate') && session.status !== 'cancelled' ? recording.sheets : null}
       <AddGuestSheet
         open={guestOpen}

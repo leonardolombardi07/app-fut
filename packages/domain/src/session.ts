@@ -39,6 +39,11 @@ export const Session = z.object({
   /** More venues and courts the day uses, for matches played elsewhere. Absent: only the default. */
   places: VenueUses.optional(),
   startsAt: Instant,
+  /** When it is meant to end. Absent: not said. */
+  endsAt: Instant.optional(),
+  /** When it really started and ended (section 18, "When a day is played"). Absent: not known. */
+  startedAt: Instant.optional(),
+  endedAt: Instant.optional(),
   /** A default for this day's teams and matches. Any one team may play with more or fewer. */
   playersPerTeam: TeamSize,
   matchMinutes: MatchLength,
@@ -48,6 +53,57 @@ export const Session = z.object({
   status: z.enum(['scheduled', 'live', 'finished', 'cancelled']),
 })
 export type Session = z.infer<typeof Session>
+
+/**
+ * When a day is meant to be and when it really was, as one value, so the four
+ * change together and an undo puts all four back. `null` is not known.
+ */
+export const SessionTimes = z
+  .object({
+    startsAt: Instant,
+    endsAt: Instant.nullable(),
+    startedAt: Instant.nullable(),
+    endedAt: Instant.nullable(),
+  })
+  .superRefine((times, context) => {
+    const problem = sessionTimesProblem(times)
+    if (problem !== undefined) context.addIssue({ code: 'custom', message: problem })
+  })
+export type SessionTimes = z.infer<typeof SessionTimes>
+
+/** The longest a day can last, scheduled or played: past it, a date was typed wrong. */
+export const maxSessionHours = 24
+
+/** What is wrong with a day's times, if anything: an end before its start, or a day too long. */
+export function sessionTimesProblem(times: {
+  startsAt: string
+  endsAt: string | null
+  startedAt: string | null
+  endedAt: string | null
+}): 'endBeforeStart' | 'tooLong' | 'endWithoutStart' | undefined {
+  const spans: [string, string | null][] = [
+    [times.startsAt, times.endsAt],
+    [times.startedAt ?? times.startsAt, times.endedAt],
+  ]
+  if (times.endedAt !== null && times.startedAt === null) return 'endWithoutStart'
+  for (const [start, end] of spans) {
+    if (end === null) continue
+    const length = Date.parse(end) - Date.parse(start)
+    if (length <= 0) return 'endBeforeStart'
+    if (length > maxSessionHours * 3_600_000) return 'tooLong'
+  }
+  return undefined
+}
+
+/** A day's times as the value `setSessionTimes` compares and sets. */
+export function sessionTimesOf(session: Session): SessionTimes {
+  return {
+    startsAt: session.startsAt,
+    endsAt: session.endsAt ?? null,
+    startedAt: session.startedAt ?? null,
+    endedAt: session.endedAt ?? null,
+  }
+}
 
 /**
  * A player's answer for a session. Whether an "in" is confirmed or waitlisted is

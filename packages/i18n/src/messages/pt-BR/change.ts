@@ -31,6 +31,7 @@ export const change = {
   'change.rules': 'configurações da pelada',
   'change.sessionName': 'nome da pelada',
   'change.sessionDescription': 'descrição da pelada',
+  'change.sessionTimes': 'datas da pelada',
   'change.tally': 'gols do dia',
   'change.presence': 'presença',
   'change.matchStarted': 'partida começada',

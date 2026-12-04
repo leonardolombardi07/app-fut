@@ -5,6 +5,7 @@ import { ScopedLedger } from '../../../-shared/ledger/scoped-ledger'
 import { NotFound } from '../../../-shared/not-found'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
+import { useSessionSquad } from '../-shared/use-session-day'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/caixa/')({
@@ -23,8 +24,13 @@ function LedgerScreen() {
 function Ledger({ session }: { session: Session }) {
   const access = useSessionAccess(session)
   if (access !== 'member') return <NotFound />
+  return <MemberLedger session={session} />
+}
+
+function MemberLedger({ session }: { session: Session }) {
+  const squad = useSessionSquad(session)
   return (
-    <SessionHub session={session} tab="ledger">
+    <SessionHub session={session} tab="ledger" squad={squad}>
       <ScopedLedger groupId={session.groupId} subject={{ kind: 'session', session }} />
     </SessionHub>
   )
