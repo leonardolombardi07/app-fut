@@ -6,7 +6,7 @@ import {
   type Session,
   type SessionId,
 } from '@repo/domain'
-import { Plus, Search, UserMinus, UserPlus } from 'lucide-react'
+import { Plus, Search, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -30,6 +30,8 @@ import {
   type Candidate,
   type CandidateGroup,
 } from '../../../../-shared/player-add/player-search'
+import { ListToggle } from '../../../../-shared/participants/list-toggle'
+import { NameFilter, filterWords, nameMatches } from '../../../../-shared/participants/name-filter'
 import { PlayerRow } from '../../../../-shared/player-row'
 import { Section } from '../../../../-shared/screen'
 import { SideView } from '../../../../-shared/side-view'
@@ -65,15 +67,6 @@ export function ParticipantsSide({
   const session = useSession(sessionId)
   if (session === undefined) return null
   return <Participants session={session} onClose={onClose} />
-}
-
-/** Accents and case do not matter when looking for a name. */
-function plain(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim()
 }
 
 type Row = { player: Player; attendance: Attendance | undefined }
@@ -177,15 +170,9 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
     ]
   }, [answers, full, intl, roster, memberships, players])
 
-  const words = plain(filter)
-    .split(/\s+/)
-    .filter((word) => word !== '')
+  const words = filterWords(filter)
   function shown(rows: readonly Row[]): Row[] {
-    if (words.length === 0) return [...rows]
-    return rows.filter((row) => {
-      const name = plain(displayName(row.player))
-      return words.every((word) => name.includes(word))
-    })
+    return rows.filter((row) => nameMatches(row.player, words))
   }
 
   function answer(playerId: PlayerId, going: boolean): void {
@@ -268,7 +255,10 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
                   ) : null}
                   {answers ? (
                     <ListToggle
-                      name={name}
+                      label={intl.formatMessage(
+                        { id: going ? 'participants.remove' : 'participants.put' },
+                        { name },
+                      )}
                       going={going}
                       busy={pending.has(player.id)}
                       testId={`participants-${going ? 'remove' : 'add'}-${player.id}`}
@@ -349,28 +339,16 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
     >
       <div className="flex flex-col gap-4">
         {searching ? (
-          <div className="relative">
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-text-muted"
-            />
-            <input
-              type="search"
-              autoFocus
-              value={filter}
-              aria-label={intl.formatMessage({ id: 'participants.search' })}
-              placeholder={intl.formatMessage({ id: 'participants.search.placeholder' })}
-              data-testid="participants-search"
-              onChange={(event) => {
-                setFilter(event.target.value)
-              }}
-              onKeyDown={(event) => {
-                if (event.key !== 'Escape' || filter !== '') return
-                setSearching(false)
-              }}
-              className="min-h-11 w-full rounded-lg border border-border bg-surface pr-3 pl-9 text-base text-text outline-none placeholder:text-text-muted focus:border-action md:min-h-10 md:text-sm"
-            />
-          </div>
+          <NameFilter
+            value={filter}
+            onChange={setFilter}
+            onClose={() => {
+              setSearching(false)
+            }}
+            label={intl.formatMessage({ id: 'participants.search' })}
+            placeholder={intl.formatMessage({ id: 'participants.search.placeholder' })}
+            testId="participants-search"
+          />
         ) : answers ? (
           <div className="flex flex-col gap-2" data-testid="participants-add">
             <PlayerSearch
@@ -462,48 +440,5 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
         }}
       />
     </SideView>
-  )
-}
-
-/**
- * Takes someone off the list, or puts them on it, in one tap as big as a
- * thumb: what it does is its icon and its name, never a box to read.
- */
-function ListToggle({
-  name,
-  going,
-  busy,
-  testId,
-  onToggle,
-}: {
-  name: string
-  going: boolean
-  busy: boolean
-  testId: string
-  onToggle: () => void
-}) {
-  const intl = useIntl()
-  const label = intl.formatMessage(
-    { id: going ? 'participants.remove' : 'participants.put' },
-    { name },
-  )
-  return (
-    <IconButton
-      label={label}
-      disabled={busy}
-      aria-busy={busy}
-      data-testid={testId}
-      className={cn(
-        '-my-1 -mr-2 text-text-muted',
-        going ? 'hover:text-danger' : 'hover:text-positive',
-      )}
-      onClick={onToggle}
-    >
-      {going ? (
-        <UserMinus aria-hidden="true" className="size-5" />
-      ) : (
-        <UserPlus aria-hidden="true" className="size-5" />
-      )}
-    </IconButton>
   )
 }

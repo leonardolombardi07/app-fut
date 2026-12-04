@@ -1,23 +1,30 @@
 import {
   displayName,
-  freePaletteEntry,
   maxCompetitionTeams,
-  paletteColours,
   teamPalette,
+  TeamColour,
   type GroupId,
+  type Player,
   type PlayerId,
   type TeamColours,
 } from '@repo/domain'
-import { Plus, X } from 'lucide-react'
+import { Ban, Check, Plus, Search, UserPlus, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
-import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { RequiredMark } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
+import { Popover } from '@/components/ui/popover'
 import { TeamBadge } from '@/components/ui/team-badge'
-import { newId, useMemberships, usePlayers } from '@/lib/data'
-import { PlayerAvatar } from '../../-shared/player-avatar'
+import { TeamPaint } from '@/components/ui/team-paint'
+import { cn } from '@/lib/cn'
+import { colourByName } from '@/lib/colour-names'
+import { addPlayers, newId, useMemberships, usePlayers } from '@/lib/data'
+import { extraColours } from '../../-shared/colours-editor'
+import { ListToggle } from '../../-shared/participants/list-toggle'
+import { NameFilter, filterWords, nameMatches } from '../../-shared/participants/name-filter'
 import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/player-search'
+import { PlayerRow } from '../../-shared/player-row'
 
 /*
  * Who takes part in a new championship, picked one by one: its teams and its
@@ -26,20 +33,16 @@ import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/play
  * "Who plays a championship").
  */
 
-/** A team being set up. Its key only tells rows apart on screen. */
-export type DraftTeam = { key: string; name: string; colours: TeamColours }
+/**
+ * A team being set up. Its key only tells rows apart on screen. A new team
+ * has no name and no colours of its own: it is shown as "Time 2" on the
+ * page's surface until the organizer says otherwise (C8.9.3).
+ */
+export type DraftTeam = { key: string; name: string; colours: TeamColours | undefined }
 
-/** The next team: the first shirt nobody wears yet, named by its colour while the palette lasts. */
-export function nextDraftTeam(teams: readonly DraftTeam[], intl: IntlShape): DraftTeam {
-  const entry = freePaletteEntry(teams)
-  const worn = teams.some((team) => team.colours[0] === paletteColours(entry)[0])
-  return {
-    key: newId(),
-    name: worn
-      ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: teams.length + 1 })
-      : intl.formatMessage({ id: `colour.${entry.name}` }),
-    colours: paletteColours(entry),
-  }
+/** The next team: nothing chosen for it yet. */
+export function nextDraftTeam(): DraftTeam {
+  return { key: newId(), name: '', colours: undefined }
 }
 
 /** Teams added one at a time; the list's length is the championship's size. */
@@ -56,6 +59,11 @@ export function TeamsField({
   const intl = useIntl()
   const labelId = useId()
   const full = teams.length >= maxCompetitionTeams
+
+  function update(key: string, next: Partial<DraftTeam>): void {
+    onChange(teams.map((row) => (row.key === key ? { ...row, ...next } : row)))
+  }
+
   return (
     <div className="flex flex-col gap-2" role="group" aria-labelledby={labelId}>
       <span id={labelId} className="text-sm font-semibold">
@@ -63,63 +71,52 @@ export function TeamsField({
         <RequiredMark />
       </span>
       {teams.length === 0 ? null : (
-        <ol className="grid grid-cols-1 gap-2" data-testid="championship-teams">
-          {teams.map((team, index) => (
-            <li
-              key={team.key}
-              className="flex min-h-12 items-center gap-2 rounded-xl border border-border py-1 pr-1 pl-2"
-            >
-              <TeamBadge name={team.name} colours={team.colours} size="sm" />
-              <input
-                value={team.name}
-                maxLength={24}
-                aria-label={intl.formatMessage(
-                  { id: 'championship.new.teamName' },
-                  { number: index + 1 },
-                )}
-                data-testid={`championship-team-${String(index + 1)}`}
-                onChange={(event) => {
-                  onChange(
-                    teams.map((row) =>
-                      row.key === team.key ? { ...row, name: event.target.value } : row,
-                    ),
-                  )
-                }}
-                onBlur={() => {
-                  /* A team is never left nameless: an emptied name goes back to its colour's. */
-                  if (team.name.trim() !== '') return
-                  const entry = teamPalette.find((each) => each.colour === team.colours[0])
-                  onChange(
-                    teams.map((row) =>
-                      row.key === team.key
-                        ? {
-                            ...row,
-                            name: entry
-                              ? intl.formatMessage({ id: `colour.${entry.name}` })
-                              : intl.formatMessage(
-                                  { id: 'competitions.create.teamName' },
-                                  { number: index + 1 },
-                                ),
-                          }
-                        : row,
-                    ),
-                  )
-                }}
-                className="min-h-10 min-w-0 flex-1 rounded-lg bg-transparent px-2 font-semibold outline-none focus-visible:outline-2 focus-visible:outline-action"
-              />
-              <IconButton
-                label={intl.formatMessage(
-                  { id: 'championship.new.teamRemove' },
-                  { team: team.name },
-                )}
-                onClick={() => {
-                  onChange(teams.filter((row) => row.key !== team.key))
-                }}
+        <ol className="grid grid-cols-1 gap-2 @xl:grid-cols-2" data-testid="championship-teams">
+          {teams.map((team, index) => {
+            /* Shown, never stored: a team nobody named is called by its place. */
+            const placeholder = intl.formatMessage(
+              { id: 'competitions.create.teamName' },
+              { number: index + 1 },
+            )
+            const label = team.name.trim() === '' ? placeholder : team.name.trim()
+            return (
+              <li
+                key={team.key}
+                className="flex min-h-12 min-w-0 items-center gap-1 rounded-xl border border-border py-1 pr-1 pl-1"
               >
-                <X aria-hidden="true" className="size-4" />
-              </IconButton>
-            </li>
-          ))}
+                <ColourChoice
+                  team={label}
+                  colours={team.colours}
+                  testId={`championship-team-colour-${String(index + 1)}`}
+                  onChange={(colours) => {
+                    update(team.key, { colours })
+                  }}
+                />
+                <input
+                  value={team.name}
+                  maxLength={24}
+                  placeholder={placeholder}
+                  aria-label={intl.formatMessage(
+                    { id: 'championship.new.teamName' },
+                    { number: index + 1 },
+                  )}
+                  data-testid={`championship-team-${String(index + 1)}`}
+                  onChange={(event) => {
+                    update(team.key, { name: event.target.value })
+                  }}
+                  className="min-h-10 min-w-0 flex-1 rounded-lg bg-transparent px-2 font-semibold outline-none placeholder:font-normal placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-action"
+                />
+                <IconButton
+                  label={intl.formatMessage({ id: 'championship.new.teamRemove' }, { team: label })}
+                  onClick={() => {
+                    onChange(teams.filter((row) => row.key !== team.key))
+                  }}
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </IconButton>
+              </li>
+            )
+          })}
         </ol>
       )}
       <Button
@@ -128,7 +125,7 @@ export function TeamsField({
         disabled={full}
         data-testid="championship-team-add"
         onClick={() => {
-          onChange([...teams, nextDraftTeam(teams, intl)])
+          onChange([...teams, nextDraftTeam()])
         }}
       >
         <Plus aria-hidden="true" className="size-4" />
@@ -140,10 +137,116 @@ export function TeamsField({
 }
 
 /**
- * The group's people, picked one by one into the championship: none is in
- * until chosen. Typing finds anyone; before typing, the first members wait
- * under the box as a shortcut. Who is picked shows as faces, each a tap from
- * leaving again.
+ * The shirt a team wears, chosen from the usual ones in a tap: its badge
+ * opens them. No colour is a choice too, and where every team starts. More
+ * shirts, and any shade, are set on the team's own page later.
+ */
+function ColourChoice({
+  team,
+  colours,
+  testId,
+  onChange,
+}: {
+  /** The team as shown, named or numbered. */
+  team: string
+  colours: TeamColours | undefined
+  testId: string
+  onChange: (colours: TeamColours | undefined) => void
+}) {
+  const intl = useIntl()
+  const [open, setOpen] = useState(false)
+  const worn = colours?.[0]
+  const choices = [
+    ...teamPalette.map((entry) => ({
+      label: intl.formatMessage({ id: `colour.${entry.name}` }),
+      hex: entry.colour,
+    })),
+    ...extraColours.flatMap(({ name, label }) => {
+      const hex = colourByName(name)
+      return hex === undefined ? [] : [{ label: intl.formatMessage({ id: label }), hex }]
+    }),
+  ]
+  function choose(next: TeamColours | undefined): void {
+    onChange(next)
+    setOpen(false)
+  }
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      align="start"
+      title={intl.formatMessage({ id: 'championship.new.teamColour' }, { team })}
+      trigger={
+        <button
+          type="button"
+          data-testid={testId}
+          className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-surface-muted"
+        >
+          <TeamBadge name={team} colours={colours} />
+          <span className="sr-only">
+            <FormattedMessage id="championship.new.teamColour" values={{ team }} />
+          </span>
+        </button>
+      }
+    >
+      <div
+        role="group"
+        aria-label={intl.formatMessage({ id: 'championship.new.teamColour' }, { team })}
+        className="grid grid-cols-6 gap-2"
+      >
+        <button
+          type="button"
+          aria-pressed={worn === undefined}
+          data-testid={`${testId}-none`}
+          className={cn(
+            'flex size-10 items-center justify-center rounded-full border border-dashed border-border text-text-muted',
+            worn === undefined && 'ring-2 ring-text ring-offset-2 ring-offset-surface',
+          )}
+          onClick={() => {
+            choose(undefined)
+          }}
+        >
+          <Ban aria-hidden="true" className="size-4" />
+          <span className="sr-only">
+            <FormattedMessage id="championship.new.teamColour.none" />
+          </span>
+        </button>
+        {choices.map((choice) => {
+          const picked = worn === choice.hex
+          return (
+            <TeamPaint key={choice.hex} colours={[choice.hex]}>
+              <button
+                type="button"
+                aria-pressed={picked}
+                data-testid={`${testId}-${choice.hex.slice(1)}`}
+                className={cn(
+                  'flex size-10 items-center justify-center rounded-full border border-border bg-surface painted:bg-team painted:text-on-team',
+                  picked && 'ring-2 ring-text ring-offset-2 ring-offset-surface',
+                )}
+                onClick={() => {
+                  choose([TeamColour.parse(choice.hex)])
+                }}
+              >
+                {picked ? <Check aria-hidden="true" className="size-4" /> : null}
+                <span className="sr-only">{choice.label}</span>
+              </button>
+            </TeamPaint>
+          )
+        })}
+      </div>
+    </Popover>
+  )
+}
+
+/** How many of the rest of the group are listed before "show all". */
+const othersShown = 8
+
+/**
+ * The group's people, picked one by one into the championship, as a pelada's
+ * list of who is going is filled (C8.9.2): a box on top that finds anyone of
+ * the group (or adds someone new), then who is in, under its count, and the
+ * rest of the group, each a tap from joining or leaving. Nobody is in until
+ * chosen. A search narrows both lists instead, when the lists are long.
  */
 export function PlayersField({
   groupId,
@@ -164,73 +267,235 @@ export function PlayersField({
   const labelId = useId()
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const [query, setQuery] = useState('')
+  const [searching, setSearching] = useState(false)
+  const [filter, setFilter] = useState('')
+  const [adding, setAdding] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [allOthers, setAllOthers] = useState(false)
   const chosen = useMemo(() => new Set(picked), [picked])
-  const groups = useMemo<CandidateGroup[]>(() => {
-    const people = memberships
+
+  const lists = useMemo(() => {
+    const collator = new Intl.Collator(intl.locale)
+    const inList = picked.flatMap((id) => {
+      const player = players.get(id)
+      return player ? [player] : []
+    })
+    const others = memberships
       .filter((row) => !chosen.has(row.playerId) && taken?.has(row.playerId) !== true)
       .flatMap((row) => {
         const player = players.get(row.playerId)
-        return player ? [{ player, name: displayName(player) }] : []
+        return player ? [player] : []
       })
-      .sort((a, b) => a.name.localeCompare(b.name))
-    return [
+      .sort((a, b) => collator.compare(displayName(a), displayName(b)))
+    return { picked: inList, others }
+  }, [intl.locale, picked, players, memberships, chosen, taken])
+
+  const candidates = useMemo<CandidateGroup[]>(
+    () => [
       {
         key: 'members',
         label: intl.formatMessage({ id: 'championship.new.playersMembers' }),
-        people,
-        idle: true,
+        people: lists.others.map((player) => ({ player, name: displayName(player) })),
       },
-    ]
-  }, [memberships, players, chosen, taken, intl])
+    ],
+    [intl, lists.others],
+  )
+
+  function put(playerId: PlayerId): void {
+    if (!chosen.has(playerId)) onChange([...picked, playerId])
+  }
+  function take(playerId: PlayerId): void {
+    onChange(picked.filter((each) => each !== playerId))
+  }
+
+  /*
+   * Someone the group does not have yet, named as typed, then picked. Joining
+   * the group is saved at once and stays even if the championship is not
+   * created: they are a member like any other, as on a pelada's list.
+   */
+  async function create(name: string): Promise<boolean> {
+    const [firstName = name, ...rest] = name.split(/\s+/)
+    const lastName = rest.join(' ')
+    const added = await addPlayers({
+      groupId,
+      players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }],
+    })
+    const playerId = added?.[0]
+    if (playerId === undefined) return false
+    put(playerId)
+    return true
+  }
+
+  const words = filterWords(filter)
+  const shownPicked = lists.picked.filter((player) => nameMatches(player, words))
+  const shownOthers = lists.others.filter((player) => nameMatches(player, words))
+  /* The rest of the group waits below the form's other fields: a few, until asked for all. */
+  const cut = words.length === 0 && !allOthers && shownOthers.length > othersShown
+  const listedOthers = cut ? shownOthers.slice(0, othersShown) : shownOthers
+  const typed = adding.trim()
+
+  function rows(list: readonly Player[], going: boolean) {
+    return (
+      <ol
+        className="divide-y divide-border"
+        data-testid={going ? 'championship-players' : 'championship-players-others'}
+      >
+        {list.map((player) => {
+          const name = displayName(player)
+          return (
+            <PlayerRow
+              key={player.id}
+              player={player}
+              linked={false}
+              detail={<FormattedMessage id={`position.${player.position}`} />}
+              trailing={
+                <ListToggle
+                  label={intl.formatMessage(
+                    { id: going ? 'championship.new.playerTake' : 'championship.new.playerPut' },
+                    { name },
+                  )}
+                  going={going}
+                  testId={`championship-player-${going ? 'remove' : 'add'}-${player.id}`}
+                  onToggle={() => {
+                    if (going) take(player.id)
+                    else put(player.id)
+                  }}
+                />
+              }
+            />
+          )
+        })}
+      </ol>
+    )
+  }
 
   return (
-    <div className="flex flex-col gap-2" role="group" aria-labelledby={labelId}>
-      <span id={labelId} className="text-sm font-semibold">
-        <FormattedMessage id="championship.new.playersPicked" values={{ count: picked.length }} />
-      </span>
-      <p className="text-sm text-text-muted">
+    <div className="flex flex-col gap-3" role="group" aria-labelledby={labelId}>
+      <div className="flex items-center gap-2">
+        <span id={labelId} className="flex-1 text-sm font-semibold">
+          <FormattedMessage id="championship.new.playersTitle" />
+        </span>
+        <IconButton
+          label={intl.formatMessage({
+            id: searching
+              ? 'championship.new.playersFilter.close'
+              : 'championship.new.playersFilter',
+          })}
+          aria-pressed={searching}
+          data-testid="championship-players-filter-toggle"
+          className="-my-2"
+          onClick={() => {
+            setSearching(!searching)
+            setFilter('')
+          }}
+        >
+          <Search aria-hidden="true" className="size-5" />
+        </IconButton>
+      </div>
+      <p className="-mt-2 text-sm text-text-muted">
         <FormattedMessage id={hintId} />
       </p>
-      <PlayerSearch
-        label={intl.formatMessage({ id: 'championship.new.playersSearch' })}
-        placeholder={intl.formatMessage({ id: 'championship.new.playersSearch' })}
-        emptyText={intl.formatMessage({ id: 'championship.new.playersNone' })}
-        groups={groups}
-        query={query}
-        onQueryChange={setQuery}
-        onPick={(playerId) => {
-          if (!chosen.has(playerId)) onChange([...picked, playerId])
-        }}
-        testId="championship-players-search"
-      />
-      {picked.length === 0 ? null : (
-        <ul className="flex flex-wrap gap-1.5" data-testid="championship-players">
-          {picked.map((id) => {
-            const player = players.get(id)
-            if (!player) return null
-            const name = displayName(player)
-            return (
-              <li key={id}>
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border py-1 pr-2 pl-1 text-sm font-semibold hover:bg-surface-muted md:min-h-9"
-                  onClick={() => {
-                    onChange(picked.filter((each) => each !== id))
-                  }}
-                >
-                  <PlayerAvatar player={player} size="sm" zoomable={false} />
-                  {name}
-                  <X aria-hidden="true" className="size-3.5 text-text-muted" />
-                  <span className="sr-only">
-                    <FormattedMessage id="championship.new.playerRemove" />
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
+      {searching ? (
+        <NameFilter
+          value={filter}
+          onChange={setFilter}
+          onClose={() => {
+            setSearching(false)
+          }}
+          label={intl.formatMessage({ id: 'championship.new.playersFilter' })}
+          placeholder={intl.formatMessage({ id: 'championship.new.playersFilter.placeholder' })}
+          testId="championship-players-filter"
+        />
+      ) : (
+        <div className="flex flex-col gap-2">
+          <PlayerSearch
+            label={intl.formatMessage({ id: 'championship.new.playersAdd' })}
+            placeholder={intl.formatMessage({ id: 'championship.new.playersAdd.placeholder' })}
+            emptyText={intl.formatMessage({ id: 'championship.new.playersNone' })}
+            groups={candidates}
+            query={adding}
+            onQueryChange={setAdding}
+            onPick={put}
+            testId="championship-players-search"
+          />
+          {typed === '' ? null : (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              pending={creating}
+              data-testid="championship-players-new"
+              onClick={() => {
+                setCreating(true)
+                void create(typed).then((added) => {
+                  setCreating(false)
+                  if (added) setAdding('')
+                })
+              }}
+            >
+              <UserPlus aria-hidden="true" className="size-4" />
+              <FormattedMessage id="championship.new.playersNew" />
+            </Button>
+          )}
+        </div>
       )}
+
+      {words.length > 0 && shownPicked.length + shownOthers.length === 0 ? (
+        <p className="text-sm text-text-muted" role="status">
+          <FormattedMessage id="championship.new.playersFilter.empty" />
+        </p>
+      ) : null}
+
+      {/* Side by side once the sheet is wide enough, as the pelada's panel does. */}
+      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-4 @2xl:grid-cols-2">
+        {words.length > 0 && shownPicked.length === 0 ? null : (
+          <section className="flex min-w-0 flex-col gap-1">
+            <h3
+              className="text-sm font-semibold tracking-wide text-text-muted uppercase tabular-nums"
+              data-testid="championship-players-count"
+            >
+              <FormattedMessage
+                id="championship.new.playersCount"
+                values={{ count: picked.length }}
+              />
+            </h3>
+            {shownPicked.length === 0 ? (
+              <p className="py-2 text-sm text-text-muted">
+                <FormattedMessage id="championship.new.playersEmpty" />
+              </p>
+            ) : (
+              rows(shownPicked, true)
+            )}
+          </section>
+        )}
+        {shownOthers.length === 0 ? null : (
+          <section className="flex min-w-0 flex-col gap-1">
+            <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase tabular-nums">
+              <FormattedMessage
+                id="championship.new.playersOthers"
+                values={{ count: lists.others.length }}
+              />
+            </h3>
+            {rows(listedOthers, false)}
+            {cut ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="self-start"
+                data-testid="championship-players-others-all"
+                onClick={() => {
+                  setAllOthers(true)
+                }}
+              >
+                <FormattedMessage
+                  id="championship.new.playersOthers.all"
+                  values={{ count: shownOthers.length }}
+                />
+              </Button>
+            ) : null}
+          </section>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,7 +1,5 @@
 import {
   GameFormat,
-  paletteColours,
-  teamPalette,
   TeamSize,
   estimate,
   formatTeamSize,
@@ -37,7 +35,7 @@ import { createChampionship, useMemberships, useNow, useVenues } from '@/lib/dat
 import { needlesOf, normalize } from '@/lib/search'
 import { type DraftTeam, PlayersField, TeamsField } from './entrants'
 import { FormatCard } from './format-card'
-import { WhileOpen } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { FormatCheck, useFormatCheck } from './stage-builder'
 
 /** The organizer's two most asked-for changes to any format, applied to its knockouts. */
@@ -125,7 +123,7 @@ function draftFrom(
       .map((team) => ({
         key: team.id,
         name: team.name,
-        colours: team.colours ?? paletteColours(teamPalette[0]),
+        colours: team.colours,
       })),
     players: competitionPlayers(source).filter((id) => members.has(id)),
     choice:
@@ -261,11 +259,16 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         ? {}
         : { discipline: draft.copied.discipline, timeZone: draft.copied.timeZone }),
       teams: draft.teams.map((team, index) => ({
+        /*
+         * A team left unnamed is created as its place, "Time 2", as the board
+         * names a new team: a stored team has a name (C8.9.3 kept it so; an
+         * optional name reached every screen and every match's snapshot).
+         */
         name:
           team.name.trim() === ''
             ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
             : team.name.trim(),
-        colours: team.colours,
+        ...(team.colours === undefined ? {} : { colours: team.colours }),
       })),
       players: draft.players,
     })
@@ -276,9 +279,10 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   }
 
   return (
-    <Drawer
+    <Sheet
       open={open}
       onOpenChange={onOpenChange}
+      size="wide"
       title={intl.formatMessage({ id: 'competitions.create.title' })}
       description={intl.formatMessage({ id: 'create.championship.description' })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
@@ -317,7 +321,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       <form
         id={formId}
         noValidate
-        className="flex flex-col gap-4"
+        className="@container flex flex-col gap-5"
         onSubmit={(event) => {
           event.preventDefault()
           void submit()
@@ -395,52 +399,56 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             change({ players: next })
           }}
         />
-        <FormatField
-          choice={choice}
-          stages={stages}
-          teams={teamCount}
-          usable={usable}
-          onOpen={() => {
-            setChoosingFormat(true)
-          }}
-        />
-        {choice.kind === 'copied' && !copiedCheck.ok ? (
-          <FormatCheck check={copiedCheck} teams={teamCount} />
-        ) : null}
-        {hasKnockout ? (
-          <div className="-mt-2 flex flex-col">
-            <Switch
-              label={intl.formatMessage({ id: 'championship.new.thirdPlace' })}
-              checked={draft.thirdPlace ?? defaultThird}
-              onCheckedChange={(next) => {
-                change({ thirdPlace: next })
+        <div className="grid grid-cols-1 items-start gap-5 @2xl:grid-cols-2">
+          <div className="flex min-w-0 flex-col gap-4">
+            <FormatField
+              choice={choice}
+              stages={stages}
+              teams={teamCount}
+              usable={usable}
+              onOpen={() => {
+                setChoosingFormat(true)
               }}
             />
-            <Switch
-              label={intl.formatMessage({ id: 'championship.new.twoLegs' })}
-              help={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
-              checked={draft.twoLegs}
-              onCheckedChange={(next) => {
-                change({ twoLegs: next })
-              }}
-            />
+            {choice.kind === 'copied' && !copiedCheck.ok ? (
+              <FormatCheck check={copiedCheck} teams={teamCount} />
+            ) : null}
+            {hasKnockout ? (
+              <div className="-mt-2 flex flex-col">
+                <Switch
+                  label={intl.formatMessage({ id: 'championship.new.thirdPlace' })}
+                  checked={draft.thirdPlace ?? defaultThird}
+                  onCheckedChange={(next) => {
+                    change({ thirdPlace: next })
+                  }}
+                />
+                <Switch
+                  label={intl.formatMessage({ id: 'championship.new.twoLegs' })}
+                  help={intl.formatMessage({ id: 'championship.new.twoLegs.hint' })}
+                  checked={draft.twoLegs}
+                  onCheckedChange={(next) => {
+                    change({ twoLegs: next })
+                  }}
+                />
+              </div>
+            ) : null}
           </div>
-        ) : null}
-        <Combobox
-          label={intl.formatMessage({ id: 'create.championship.venue' })}
-          value={draft.venueId ?? noVenue}
-          data-testid="championship-venue"
-          options={[
-            {
-              value: noVenue,
-              label: intl.formatMessage({ id: 'create.championship.venue.none' }),
-            },
-            ...venues.map((venue) => ({ value: venue.id, label: venue.name })),
-          ]}
-          onValueChange={(next) => {
-            change({ venueId: next === noVenue ? undefined : next })
-          }}
-        />
+          <Combobox
+            label={intl.formatMessage({ id: 'create.championship.venue' })}
+            value={draft.venueId ?? noVenue}
+            data-testid="championship-venue"
+            options={[
+              {
+                value: noVenue,
+                label: intl.formatMessage({ id: 'create.championship.venue.none' }),
+              },
+              ...venues.map((venue) => ({ value: venue.id, label: venue.name })),
+            ]}
+            onValueChange={(next) => {
+              change({ venueId: next === noVenue ? undefined : next })
+            }}
+          />
+        </div>
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
           <div className="flex items-center gap-1">
@@ -521,7 +529,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           setChoosingFormat(false)
         }}
       />
-    </Drawer>
+    </Sheet>
   )
 }
 

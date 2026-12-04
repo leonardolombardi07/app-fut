@@ -182,7 +182,7 @@ export function Sheet({
               className="mx-auto mt-3 block h-1 w-10 shrink-0 rounded-full bg-border md:hidden"
             />
           )}
-          <div className="flex shrink-0 items-start gap-2 pt-2 pr-3 pl-5 md:pt-4 md:pl-6">
+          <div className="gutter-even flex shrink-0 items-start gap-2 pt-2 pr-3 pl-5 md:pt-4 md:pl-6">
             <div className="min-w-0 flex-1 pt-2">
               {kicker === undefined ? null : (
                 <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
@@ -210,7 +210,7 @@ export function Sheet({
           {children === undefined ? (
             <div className="h-3 shrink-0" />
           ) : (
-            <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 md:px-6">
+            <div className="scroll-even min-h-0 flex-1 overflow-y-auto px-5 pt-4 pb-3 md:px-6">
               <FooterSlot value={slot}>{children}</FooterSlot>
             </div>
           )}
@@ -218,7 +218,7 @@ export function Sheet({
           <div
             ref={setSlot}
             className={cn(
-              'pb-safe flex shrink-0 flex-col gap-2 px-5 pt-3 empty:pt-0 md:px-6 md:pb-4',
+              'gutter-even pb-safe flex shrink-0 flex-col gap-2 px-5 pt-3 empty:pt-0 md:px-6 md:pb-4',
               children !== undefined && 'border-t border-border empty:border-t-0',
             )}
           >

@@ -81,7 +81,7 @@ export function Drawer({
             widths[size],
           )}
         >
-          <div className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border pr-2 pl-5">
+          <div className="gutter-even flex min-h-16 shrink-0 items-center gap-2 border-b border-border pr-2 pl-5">
             <div className="min-w-0 flex-1 py-2">
               <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
               {description === undefined ? null : (
@@ -100,11 +100,13 @@ export function Drawer({
               <X aria-hidden="true" />
             </IconButton>
           </div>
-          <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
+          <div className="scroll-even flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
             {children}
           </div>
           {footer === undefined ? null : (
-            <div className="pb-safe shrink-0 border-t border-border px-5 pt-3">{footer}</div>
+            <div className="gutter-even pb-safe shrink-0 border-t border-border px-5 pt-3">
+              {footer}
+            </div>
           )}
         </Dialog.Popup>
       </Dialog.Portal>

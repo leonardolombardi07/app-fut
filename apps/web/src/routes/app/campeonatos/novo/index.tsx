@@ -115,7 +115,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
           team.name.trim() === ''
             ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
             : team.name.trim(),
-        colours: team.colours,
+        ...(team.colours === undefined ? {} : { colours: team.colours }),
       })),
       players,
     })
