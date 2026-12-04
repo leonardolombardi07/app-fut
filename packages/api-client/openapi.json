@@ -26123,7 +26123,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: sessions, polls.",
+        "description": "Changes: sessions, polls, ledger.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -26157,11 +26157,16 @@
                       "pollId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "courtEntryId": {
+                        "type": "string",
+                        "minLength": 1
                       }
                     },
                     "required": [
                       "sessionId",
-                      "pollId"
+                      "pollId",
+                      "courtEntryId"
                     ]
                   }
                 },

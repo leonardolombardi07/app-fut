@@ -28,6 +28,7 @@ import {
   type ChargeReason,
   type ExpenseCategory,
   type LedgerSettings,
+  type Markdown,
   type Party,
   type PhotoId,
   type PaymentMethod,
@@ -632,6 +633,26 @@ export function renameSession(input: { sessionId: string; name: string | null })
   })
 }
 
+/**
+ * Write the day's description, or take it away with `null`. Undoable, like
+ * its name: it is a setting of the pelada.
+ */
+export function setSessionDescription(input: {
+  sessionId: string
+  description: Markdown | null
+}): Promise<boolean> {
+  const id = SessionId.parse(input.sessionId)
+  return reversible<Markdown | null>({
+    label: { id: 'change.sessionDescription' },
+    read() {
+      const session = collections().sessions.get(id)
+      return session ? (session.description ?? null) : undefined
+    },
+    write: (description) => send('setSessionDescription', { sessionId: id, description }),
+    next: input.description,
+  })
+}
+
 export function setSessionRules(input: {
   sessionId: string
   playersPerTeam?: number
@@ -733,11 +754,16 @@ export function startSession(input: { sessionId: string }): Promise<boolean> {
 }
 
 /**
- * Close the session and open the best-player poll for everyone who was there.
- * Not undoable: the poll and the recap reach the whole group.
+ * Close the session and open the best-player poll for everyone who was there;
+ * the server also records the court price among those present. Confirmed, as
+ * money is, and not undoable: the poll and the recap reach the whole group.
  */
 export function finishSession(input: { sessionId: string }): Promise<boolean> {
-  return send('finishSession', { sessionId: input.sessionId, pollId: PollId.parse(newId()) })
+  return send('finishSession', {
+    sessionId: input.sessionId,
+    pollId: PollId.parse(newId()),
+    courtEntryId: LedgerEntryId.parse(newId()),
+  })
 }
 
 /* --------------------------------- Matches --------------------------------- */

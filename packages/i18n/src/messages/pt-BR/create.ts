@@ -50,9 +50,9 @@ export const create = {
   'create.session.cost': 'Custo do campo (R$)',
   'create.session.cost.hint': 'Opcional. No fim do dia, dá para dividir entre quem foi.',
   'create.session.cost.caixa':
-    'Opcional. O caixa desta pelada já traz este valor para lançar a despesa do campo e dividir entre quem foi.',
+    'Opcional. Entra nas despesas desta pelada, dividido entre quem foi.',
   'create.session.cost.help':
-    'Este valor vira a despesa do campo no caixa desta pelada, dividida entre quem foi. Ela já vem preenchida com ele: no fim do dia, é só lançar.',
+    'Este valor entra nas despesas desta pelada como o campo, pago pelo caixa e dividido entre quem foi. Até o fim do dia ele aparece como previsto; ao encerrar a pelada, é lançado sozinho.',
   'create.session.capacity.help':
     'Começa com dois times completos e dois reservas, seguindo os jogadores por time. Quem confirmar depois das vagas entra na espera.',
   'create.session.cost.error': 'Digite um valor, como 150,00.',

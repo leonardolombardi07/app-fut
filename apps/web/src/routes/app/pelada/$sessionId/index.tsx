@@ -240,9 +240,11 @@ function SessionDetail({ session }: { session: Session }) {
     <TeamsCard key="teams" sessionId={sessionId} play={play} pages={teamPages} />
   ) : null
   const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
+  /* Organizers see it empty too, as the place to write it; a called-off day takes no more words. */
+  const writesAbout = manages
   const about =
-    seesDay && session.description !== undefined ? (
-      <AboutCard key="about" description={session.description} />
+    seesDay && (session.description !== undefined || writesAbout) ? (
+      <AboutCard key="about" session={session} editable={writesAbout} />
     ) : null
 
   /*

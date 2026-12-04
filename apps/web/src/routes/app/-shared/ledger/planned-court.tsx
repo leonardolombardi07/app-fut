@@ -1,0 +1,81 @@
+import { splitEvenly, type Centavos, type PlayerId } from '@repo/domain'
+import { FormattedMessage } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
+import { categoryIcon } from './model'
+
+const Icon = categoryIcon.court
+
+/**
+ * The price set when the pelada was marked, before it is money: a line in the
+ * pelada's expenses that says what each one will carry, recorded among those
+ * present when the day is finished. Derived, never stored, and outside every
+ * total, since nothing has moved yet. Dashed so it never reads as an entry.
+ */
+export function PlannedCourt({
+  amount,
+  among,
+  viewer,
+  onRecord,
+}: {
+  amount: Centavos
+  /** Who would carry it today: those in, in the order they answered. */
+  among: readonly PlayerId[]
+  viewer: PlayerId
+  /** Records it now with the court shortcut; absent for who may not record it. */
+  onRecord: (() => void) | undefined
+}) {
+  const format = useFormat()
+  const shares = among.length === 0 ? [] : splitEvenly(amount, among.length)
+  const index = among.indexOf(viewer)
+  const mine = index === -1 ? undefined : shares[index]
+  return (
+    <div
+      className="flex flex-col gap-3 rounded-xl border border-dashed border-border p-3 sm:flex-row sm:items-center"
+      data-testid="planned-court"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-text">
+          <Icon aria-hidden="true" className="size-5" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="font-semibold">
+            <FormattedMessage id="ledger.planned.court" />
+          </span>
+          <span className="text-sm text-text-muted">
+            <FormattedMessage id="ledger.planned.notYet" />
+            {dot}
+            {among.length === 0 ? (
+              <FormattedMessage id="ledger.planned.nobody" />
+            ) : (
+              <FormattedMessage
+                id="ledger.planned.share"
+                values={{ count: among.length, share: format.money(shares[0] ?? 0) }}
+              />
+            )}
+          </span>
+        </span>
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="font-semibold tabular-nums">{format.money(amount)}</span>
+          {mine === undefined ? null : (
+            <span className="text-xs font-semibold text-text-muted">
+              <FormattedMessage id="ledger.planned.yours" values={{ amount: format.money(mine) }} />
+            </span>
+          )}
+        </span>
+      </div>
+      {onRecord === undefined || among.length === 0 ? null : (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-full sm:w-auto"
+          data-testid="planned-court-record"
+          onClick={onRecord}
+        >
+          <FormattedMessage id="ledger.planned.record" />
+        </Button>
+      )}
+    </div>
+  )
+}

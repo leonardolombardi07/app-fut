@@ -278,6 +278,51 @@ function trustProfile(ctx: Context, groupId: GroupId, playerId: PlayerId) {
 /** Groups keep their books in Brazil's time until a group has a time zone of its own. */
 const ledgerTimeZone = 'America/Sao_Paulo'
 
+/**
+ * The session's court price as an expense paid by the pot and shared evenly
+ * among those present, in the order they answered. Says why when it records
+ * nothing: no price, already recorded, or nobody there.
+ */
+function recordCourt(
+  ctx: Context,
+  session: Session,
+  actor: PlayerId,
+  entryId: LedgerEntryId,
+): 'recorded' | 'free' | 'already' | 'nobody' {
+  if (session.courtCost <= 0) return 'free'
+  const already = effectiveEntries(groupLedger(ctx, session.groupId)).some(
+    (entry) =>
+      entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+  )
+  if (already) return 'already'
+  const present = ctx.db
+    .rows('attendances')
+    .filter((row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false)
+    .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
+  if (present.length === 0) return 'nobody'
+  const resolved = resolveSplit(session.courtCost, {
+    method: 'equal',
+    among: present.map((row) => row.playerId),
+  })
+  if ('problem' in resolved) refuse('conflict', 'The court cannot be split')
+  ctx.db.put('ledger', {
+    id: entryId,
+    groupId: session.groupId,
+    at: ctx.now,
+    recordedBy: actor,
+    kind: 'expense',
+    category: 'court',
+    amount: session.courtCost,
+    paidBy: 'pot',
+    date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
+    method: 'equal',
+    shares: resolved.shares,
+    sessionId: session.id,
+    attachments: [],
+  })
+  return 'recorded'
+}
+
 function groupLedger(ctx: Context, groupId: GroupId) {
   return ctx.db.rows('ledger').filter((entry) => entry.groupId === groupId)
 }
@@ -1761,6 +1806,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('sessions', next)
   },
 
+  setSessionDescription(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const next: typeof session = { ...session }
+    if (input.description === null) delete next.description
+    else next.description = input.description
+    ctx.db.put('sessions', next)
+  },
+
   setSessionRules(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
@@ -1885,6 +1940,11 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       )
     if (playing) refuse('conflict', 'End the match before the session')
     ctx.db.put('sessions', { ...session, status: 'finished' })
+    /* The price set when the pelada was marked becomes its court expense, among those present. */
+    const actor = signedIn(ctx)
+    if (can(standingOf(ctx, session.groupId, actor), 'ledger.edit')) {
+      recordCourt(ctx, session, actor, input.courtEntryId)
+    }
     const hasPoll = ctx.db.rows('polls').some((poll) => poll.sessionId === session.id)
     if (!hasPoll) {
       ctx.db.put('polls', {
@@ -2587,37 +2647,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   splitCourt(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     const actor = allow(ctx, session.groupId, 'ledger.edit')
-    if (session.courtCost <= 0) return
-    const already = effectiveEntries(groupLedger(ctx, session.groupId)).some(
-      (entry) =>
-        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
-    )
-    if (already) refuse('conflict', 'The court was already split for this session')
-    const present = ctx.db
-      .rows('attendances')
-      .filter((row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false)
-      .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
-    if (present.length === 0) refuse('conflict', 'Nobody was present to split the court')
-    const resolved = resolveSplit(session.courtCost, {
-      method: 'equal',
-      among: present.map((row) => row.playerId),
-    })
-    if ('problem' in resolved) refuse('conflict', 'The court cannot be split')
-    ctx.db.put('ledger', {
-      id: input.entryId,
-      groupId: session.groupId,
-      at: ctx.now,
-      recordedBy: actor,
-      kind: 'expense',
-      category: 'court',
-      amount: session.courtCost,
-      paidBy: 'pot',
-      date: LocalDate.parse(calendarDay(Date.parse(session.startsAt), ledgerTimeZone)),
-      method: 'equal',
-      shares: resolved.shares,
-      sessionId: session.id,
-      attachments: [],
-    })
+    const outcome = recordCourt(ctx, session, actor, input.entryId)
+    if (outcome === 'already') refuse('conflict', 'The court was already split for this session')
+    if (outcome === 'nobody') refuse('conflict', 'Nobody was present to split the court')
   },
 
   castVote(ctx, input) {

@@ -2,25 +2,37 @@ import {
   balances as balancesOf,
   calendarDay,
   defaultLedgerSettings,
+  effectiveEntries,
   ledgerAccess,
   paidCharges,
+  Markdown,
+  maxMarkdownLength,
   plainTextOf,
   squadOf,
-  type Markdown,
   type Session,
   type SessionId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, Pencil } from 'lucide-react'
+import { Suspense, useId, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { IconButton } from '@/components/ui/icon-button'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
-import { useGroup, useLedger, useStanding, useViewer, teamPicture } from '@/lib/data'
+import {
+  setSessionDescription,
+  teamPicture,
+  useGroup,
+  useLedger,
+  useStanding,
+  useViewer,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { onDemand } from '@/lib/on-demand'
 import { Tile } from '../../../-shared/ledger/balances'
 import { entriesIn, noFilters, type Filters } from '../../../-shared/ledger/filters'
 import { visibleTo } from '../../../-shared/ledger/model'
@@ -82,15 +94,136 @@ function CardTitle({ id }: { id: MessageKey }) {
  */
 const foldedFrom = 480
 
-/** What the organizers wrote about the day: the story of how it went, or what to know before it. */
-export function AboutCard({ description }: { description: Markdown }) {
+/** The rich editor's code, fetched when an organizer is about to open it and never before. */
+const editorCode = onDemand(() =>
+  import('./description-editor').then((module) => module.DescriptionEditor),
+)
+const DescriptionEditor = editorCode.Component
+
+/**
+ * What the organizers wrote about the day: the story of how it went, or what
+ * to know before it. They write it here, in place, as it will look; it is
+ * saved as Markdown when the text loses focus and when they are done, live
+ * like every setting of the pelada (with undo), never per keystroke.
+ */
+export function AboutCard({ session, editable }: { session: Session; editable: boolean }) {
+  const intl = useIntl()
   const bodyId = useId()
-  const foldable = plainTextOf(description).length > foldedFrom
+  const description = session.description
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState('')
+  /* What was last sent, so a blur and "done" right after it do not send it twice. */
+  const [sent, setSent] = useState<string>()
+  const trimmed = draft.trim()
+  const tooLong = trimmed.length > maxMarkdownLength
+
+  function save(): void {
+    if (tooLong || trimmed === (sent ?? description ?? '')) return
+    setSent(trimmed)
+    if (trimmed === '') {
+      void setSessionDescription({ sessionId: session.id, description: null })
+      return
+    }
+    const parsed = Markdown.safeParse(trimmed)
+    if (parsed.success) {
+      void setSessionDescription({ sessionId: session.id, description: parsed.data })
+    }
+  }
+
+  function startEditing(): void {
+    setDraft(description ?? '')
+    setSent(undefined)
+    setEditing(true)
+  }
+
+  const title = intl.formatMessage({ id: 'session.about.title' })
+  const header = (
+    <div className="flex min-h-11 items-center justify-between gap-2">
+      <CardTitle id="session.about.title" />
+      {editable && !editing && description !== undefined ? (
+        <IconButton
+          label={intl.formatMessage({ id: 'session.about.edit' })}
+          data-testid="session-about-edit"
+          className="-my-2"
+          onPointerEnter={editorCode.preload}
+          onFocus={editorCode.preload}
+          onClick={startEditing}
+        >
+          <Pencil aria-hidden="true" className="size-5" />
+        </IconButton>
+      ) : null}
+    </div>
+  )
+
+  if (editing) {
+    const left = maxMarkdownLength - trimmed.length
+    return (
+      /* Wider while written in, where the grid has the room. */
+      <Card className="flex flex-col gap-3 @3xl/hub:col-span-2" data-testid="session-about">
+        {header}
+        <Suspense fallback={<div className="min-h-52 rounded-xl border border-border" />}>
+          <DescriptionEditor
+            initial={description ?? ''}
+            label={title}
+            onChange={setDraft}
+            onBlur={save}
+          />
+        </Suspense>
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {tooLong ? (
+            <p className="mr-auto text-sm text-danger" role="alert">
+              <FormattedMessage id="session.about.tooLong" values={{ max: maxMarkdownLength }} />
+            </p>
+          ) : left <= maxMarkdownLength / 10 ? (
+            <p className="mr-auto text-sm text-text-muted tabular-nums" aria-live="polite">
+              <FormattedMessage id="markdown.left" values={{ count: left }} />
+            </p>
+          ) : null}
+          <Button
+            size="sm"
+            disabled={tooLong}
+            data-testid="session-about-done"
+            onClick={() => {
+              save()
+              setEditing(false)
+            }}
+          >
+            <FormattedMessage id="session.about.done" />
+          </Button>
+        </div>
+      </Card>
+    )
+  }
+
+  if (description === undefined) {
+    return (
+      <Card className="flex flex-col gap-3" data-testid="session-about">
+        {header}
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="session.about.empty" />
+        </p>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="self-start"
+          data-testid="session-about-write"
+          onPointerEnter={editorCode.preload}
+          onFocus={editorCode.preload}
+          onClick={startEditing}
+        >
+          <Pencil aria-hidden="true" className="size-4" />
+          <FormattedMessage id="session.about.write" />
+        </Button>
+      </Card>
+    )
+  }
+
+  const foldable = plainTextOf(description).length > foldedFrom
   const folded = foldable && !open
   return (
     <Card className="flex flex-col gap-3" data-testid="session-about">
-      <CardTitle id="session.about.title" />
+      {header}
       <MarkdownText
         id={bodyId}
         source={description}
@@ -231,6 +364,17 @@ export function LedgerCard({ session }: { session: Session }) {
     return entriesIn(ledger, filters, (instant) => calendarDay(Date.parse(instant), timeZone))
   }, [ledger, session.id, timeZone])
   const paid = useMemo(() => paidCharges(ledger), [ledger])
+  /* The marked price until the day's court expense stands: it is recorded when the day is finished. */
+  const planned = useMemo(
+    () =>
+      session.status !== 'cancelled' &&
+      session.courtCost > 0 &&
+      !effectiveEntries(ledger).some(
+        (entry) =>
+          entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+      ),
+    [ledger, session.id, session.status, session.courtCost],
+  )
 
   if (access.sees === 'none') return null
   const seen = inView.filter(visibleTo(viewer, access))
@@ -240,10 +384,20 @@ export function LedgerCard({ session }: { session: Session }) {
   return (
     <Card className="flex flex-col gap-3" data-testid="overview-ledger-card">
       <CardTitle id="embedded.ledger" />
-      {seen.length === 0 ? (
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="embedded.ledger.empty" />
+      {planned && access.sees !== 'own' ? (
+        <p className="text-sm text-text-muted" data-testid="overview-planned-court">
+          <FormattedMessage
+            id="ledger.planned.card"
+            values={{ amount: format.money(session.courtCost) }}
+          />
         </p>
+      ) : null}
+      {seen.length === 0 ? (
+        planned ? null : (
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="embedded.ledger.empty" />
+          </p>
+        )
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Tile

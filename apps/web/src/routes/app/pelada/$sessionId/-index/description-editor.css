@@ -1,0 +1,17 @@
+/*
+ * The description editor's text, loaded with the editor only. What the
+ * renderer draws (components/ui/markdown.tsx, lib/markdown-render.tsx),
+ * drawn the same here so writing looks like the page. Token colours only.
+ */
+.description-editor {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.description-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--token-text-muted);
+}
