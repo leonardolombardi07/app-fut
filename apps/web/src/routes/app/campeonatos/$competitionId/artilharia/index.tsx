@@ -80,21 +80,42 @@ function Scorers({ championship }: { championship: Championship }) {
                   </th>
                   {(
                     [
-                      ['played', 'championship.teamNumbers.played'],
-                      ['for', 'championship.teamNumbers.for'],
-                      ['against', 'championship.teamNumbers.against'],
-                      ['clean', 'championship.teamNumbers.clean'],
-                      ['blanks', 'championship.teamNumbers.blanks'],
-                      ['yellows', 'championship.teamNumbers.yellows'],
-                      ['reds', 'championship.teamNumbers.reds'],
+                      [
+                        'played',
+                        'championship.teamNumbers.played',
+                        'championship.teamNumbers.played.full',
+                      ],
+                      ['for', 'championship.teamNumbers.for', 'championship.teamNumbers.for.full'],
+                      [
+                        'against',
+                        'championship.teamNumbers.against',
+                        'championship.teamNumbers.against.full',
+                      ],
+                      [
+                        'clean',
+                        'championship.teamNumbers.clean',
+                        'championship.teamNumbers.clean.full',
+                      ],
+                      [
+                        'blanks',
+                        'championship.teamNumbers.blanks',
+                        'championship.teamNumbers.blanks.full',
+                      ],
+                      [
+                        'yellows',
+                        'championship.teamNumbers.yellows',
+                        'championship.teamNumbers.yellows.full',
+                      ],
+                      [
+                        'reds',
+                        'championship.teamNumbers.reds',
+                        'championship.teamNumbers.reds.full',
+                      ],
                     ] as const
-                  ).map(([key, id]) => (
+                  ).map(([key, id, full]) => (
                     <th key={key} scope="col" className={`${cellClass} font-semibold`}>
                       {/* Short in the column, said in full to whoever hovers or listens. */}
-                      <abbr
-                        title={intl.formatMessage({ id: `${id}.full` })}
-                        className="no-underline"
-                      >
+                      <abbr title={intl.formatMessage({ id: full })} className="no-underline">
                         <FormattedMessage id={id} />
                       </abbr>
                     </th>

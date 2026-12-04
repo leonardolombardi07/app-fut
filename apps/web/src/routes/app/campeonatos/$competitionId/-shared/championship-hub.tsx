@@ -271,7 +271,11 @@ export function ChampionshipHub({
               <div className="min-w-0 flex-1">
                 <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
                   <span className="truncate">{competition.name}</span>
-                  <Badge tone={competition.status === 'finished' ? 'neutral' : 'positive'}>
+                  {/* A narrow header keeps the room for the name, which says more than the status. */}
+                  <Badge
+                    tone={competition.status === 'finished' ? 'neutral' : 'positive'}
+                    className="@max-lg/hub:hidden"
+                  >
                     <FormattedMessage id={`competitions.status.${competition.status}`} />
                   </Badge>
                 </h1>

@@ -33,7 +33,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 import { useStageNames } from '@/lib/competition/stage-names'
-import { createChampionship, useNow, useVenues } from '@/lib/data'
+import { createChampionship, useMemberships, useNow, useVenues } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
 import { type DraftTeam, PlayersField, TeamsField } from './entrants'
 import { FormatCard } from './format-card'
@@ -109,7 +109,13 @@ const fewest = 3
  * A copy starts with the source's teams and players, every one of them
  * removable: the next edition is usually the same people, but not all.
  */
-function draftFrom(source: Competition, name: string, names: StageNames): Draft {
+function draftFrom(
+  source: Competition,
+  name: string,
+  names: StageNames,
+  /** Who is in the group now: someone who left does not come back with the copy. */
+  members: ReadonlySet<PlayerId>,
+): Draft {
   const preset = presetOf(source, names)
   const knockouts = source.stages.filter((stage) => stage.kind === 'knockout')
   return {
@@ -121,7 +127,7 @@ function draftFrom(source: Competition, name: string, names: StageNames): Draft 
         name: team.name,
         colours: team.colours ?? paletteColours(teamPalette[0]),
       })),
-    players: competitionPlayers(source),
+    players: competitionPlayers(source).filter((id) => members.has(id)),
     choice:
       preset === undefined
         ? { kind: 'copied', stages: source.stages, from: source.name }
@@ -177,6 +183,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const formId = useId()
   const names = useStageNames()
   const venues = useVenues()
+  const memberships = useMemberships(group.id)
+  const members = new Set(memberships.map((row) => row.playerId))
   const sources = past.slice(0, 4)
   const [chosen, setChosen] = useState(fresh)
   const defaultName = intl.formatMessage(
@@ -334,7 +342,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
                       setChosen(id)
                       setDraft(
                         source
-                          ? draftFrom(source, draft.name, names)
+                          ? draftFrom(source, draft.name, names, members)
                           : { ...blank, name: draft.name },
                       )
                     }}

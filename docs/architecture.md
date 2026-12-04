@@ -359,7 +359,7 @@ A championship never assumes the whole group. **`Competition.players`** holds wh
 - **Creating** picks the teams one at a time (their number is the championship's size, at least three) and the players one at a time from the group's members, none chosen by default (`campeonatos/-shared/entrants.tsx`, in the sheet and on the custom-format page). A copy of a past championship starts with its teams and players, each removable.
 - **Afterwards**, `changeCompetitionPlayers` signs players up or takes them off (the board's "Inscrever jogadores"). It is confirmed first, logged (`players` entry, not a notice) and undoable while those players are as it left them. Taking off someone on a roster is refused: they leave the team first. Whoever leaves a team stays signed up (`changeCompetitionTeams` keeps the list).
 - **Registration** (`registration.closesAt`) closes rosters, not sign-ups: being signed up is waiting, and joining a roster is still checked by `changeCompetitionTeams`.
-- A new season copies the list with the rest of the competition.
+- A new season carries over only who was waiting: a team's players move with their team.
 
 Rejected: rosters only, with no list (someone picked but not yet placed would be lost); the group as the default with players taken out (the organizer of eight friends in a group of sixty would untick fifty-two); picking players into teams inside the creation sheet (the board does it better, with balancing and dragging).
 

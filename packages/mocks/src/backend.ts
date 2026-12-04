@@ -3256,6 +3256,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   createCompetition(ctx, input) {
     if (input.groupId === undefined) signedIn(ctx)
     else allow(ctx, input.groupId, 'competition.manage')
+    if (input.players !== undefined && input.players.length > 0) {
+      const members = new Set(
+        ctx.db
+          .rows('memberships')
+          .filter((row) => row.groupId === input.groupId)
+          .map((row) => row.playerId),
+      )
+      if (input.players.some((id) => !members.has(id))) {
+        refuse('invalid', 'Not a player of this group')
+      }
+    }
     if (ctx.db.get('competitions', input.competitionId)) {
       refuse('conflict', 'This competition id is taken')
     }
@@ -3700,6 +3711,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           return team ? [{ ...team, order: Math.min(order, 99) }] : []
         }),
         series: { seriesId: series.id, season: input.season, division: division.division },
+        /* Only who was waiting carries over: a team's players move with their team. */
+        players: competitionPlayers(source).filter(
+          (id) => !source.teams.some((team) => teamRoster(team).includes(id)),
+        ),
       }
       ctx.db.put('competitions', next)
       settleCompetition(ctx, next.id)
