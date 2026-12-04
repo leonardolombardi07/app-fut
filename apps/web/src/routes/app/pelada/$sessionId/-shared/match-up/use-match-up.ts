@@ -32,6 +32,8 @@ import { type Squad } from '../../../../-shared/use-squad'
  *   be true.
  * - Entered later, lineups are never guessed. After a rotation the default is
  *   "no lineup", because a wrong lineup silently credits the wrong people.
+ *   `pickTeams` is the exception, for a form whose question is the teams: it
+ *   starts on two teams picked by hand, their squads shown before saving.
  */
 
 export type Choice =
@@ -57,12 +59,15 @@ export function useMatchUp({
   squad,
   bonds,
   mode,
+  pickTeams = false,
 }: {
   session: Session
   play: SessionPlay
   squad: Squad
   bonds: Bonds
   mode: 'live' | 'afterwards'
+  /** Start on two teams picked by hand, where the teams are what is being asked. */
+  pickTeams?: boolean
 }) {
   const intl = useIntl()
   const { teams, matches, eventsByMatch } = play
@@ -127,6 +132,7 @@ export function useMatchUp({
 
   const defaultKey = useMemo(() => {
     const first = options[0]?.key ?? 'bare'
+    if (pickTeams && filledTeams.length >= 2) return 'teams'
     if (!last) return filledTeams.length >= 2 ? 'teams' : 'bare'
     const home = sideStart(last.match, last.events, 'home')
     const away = sideStart(last.match, last.events, 'away')
@@ -135,7 +141,7 @@ export function useMatchUp({
     if (mode === 'live') return first
     const everyonePlayed = proposals[0]?.plan.kind === 'rematch'
     return everyonePlayed ? first : 'bare'
-  }, [options, proposals, last, mode, filledTeams.length])
+  }, [options, proposals, last, mode, filledTeams.length, pickTeams])
 
   const selected =
     options.find((option) => option.key === chosenKey) ??

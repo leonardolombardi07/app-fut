@@ -35,7 +35,7 @@ import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { Screen } from '../../../../-shared/screen'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { useSessionAccess } from '../../-shared/use-session-access'
-import { useTeamPages } from '../../-shared/team-link'
+import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { Lineups } from './-index/lineups'
 import { MatchColoursSheet } from './-index/match-colours'
@@ -225,6 +225,16 @@ function MatchDetail({
               day={day}
               editable={editable}
               member={member}
+              teamName={(team) => (
+                <TeamLink
+                  sessionId={session.id}
+                  teamId={team.id}
+                  pages={teamPages}
+                  className="focus-visible:outline-on-pitch"
+                >
+                  {team.name}
+                </TeamLink>
+              )}
               onColours={
                 editable
                   ? () => {
@@ -241,7 +251,15 @@ function MatchDetail({
             >
               <Heading id="match-numbers-heading" view="numbers" />
               <div className="w-full lg:max-w-2xl">
-                <MatchNumbers match={match} events={events} />
+                <MatchNumbers
+                  match={match}
+                  events={events}
+                  teamName={(team) => (
+                    <TeamLink sessionId={session.id} teamId={team.id} pages={teamPages}>
+                      {team.name}
+                    </TeamLink>
+                  )}
+                />
               </div>
             </section>
           ) : null}

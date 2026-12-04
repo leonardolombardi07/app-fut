@@ -5,7 +5,7 @@ import { LogEvent, type LogDraft } from '../../partidas/-shared/log-event'
 import { TallySheet } from '../tally-sheet'
 import { type SessionDay } from '../use-session-day'
 import { MatchPickerSheet, pickableMatches, type Pickable } from './match-picker-sheet'
-import { RecordMatchSheet } from './record-match-sheet'
+import { RecordMatchSheet, type RecordKind } from './record-match-sheet'
 
 /**
  * The ways of writing a day down after the fact (its total, a match's score,
@@ -17,6 +17,8 @@ export type Recording = {
   tally: () => void
   /** The score of a match already played. */
   result: () => void
+  /** A match already played, logged in full on its own screen once its teams are picked. */
+  match: () => void
   /** An event in one of the day's matches; absent while the day has none. */
   event: (() => void) | undefined
   /** An event in this match, without asking which. */
@@ -28,7 +30,11 @@ export type Recording = {
 export function useRecording(day: SessionDay): Recording {
   const intl = useIntl()
   const { session, play, squad } = day
-  const [recording, setRecording] = useState(false)
+  /* The kind stays while the sheet slides out, so its title does not change on the way. */
+  const [recording, setRecording] = useState<{ open: boolean; kind: RecordKind }>({
+    open: false,
+    kind: 'score',
+  })
   const [tallying, setTallying] = useState(false)
   const [picking, setPicking] = useState(false)
   const [logging, setLogging] = useState<{ matchId: MatchId; number: number; draft: LogDraft }>()
@@ -48,7 +54,10 @@ export function useRecording(day: SessionDay): Recording {
       setTallying(true)
     },
     result: () => {
-      setRecording(true)
+      setRecording({ open: true, kind: 'score' })
+    },
+    match: () => {
+      setRecording({ open: true, kind: 'match' })
     },
     event:
       pickable.length === 0
@@ -62,7 +71,14 @@ export function useRecording(day: SessionDay): Recording {
     eventIn,
     sheets: (
       <>
-        <RecordMatchSheet open={recording} onOpenChange={setRecording} day={day} />
+        <RecordMatchSheet
+          open={recording.open}
+          onOpenChange={(open) => {
+            setRecording({ ...recording, open })
+          }}
+          day={day}
+          kind={recording.kind}
+        />
         <MatchPickerSheet
           open={picking}
           onOpenChange={setPicking}

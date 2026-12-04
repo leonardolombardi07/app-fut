@@ -77,6 +77,18 @@ export const squad = {
   'team.formations.add': 'Nova formação',
   'team.formations.makeDefault': 'Tornar esta a formação padrão',
   'team.formations.remove': 'Apagar esta formação',
+  'team.formations.of': 'Formações do {team}',
+  'team.formations.match.hint':
+    'Escolher uma muda só esta partida. Uma formação nova fica guardada no time.',
+  'team.formations.new': 'Adicionar formação',
+  'team.formations.new.placeholder': 'Escolher uma formação',
+  'team.formations.keep': 'Guardar {formation} no {team}',
+  'team.formations.makeDefaultOf': 'Tornar {formation} a padrão do {team}',
+  'team.formations.isDefaultOf': '{formation} é a padrão do {team}',
+  'team.formations.full':
+    'O {team} já guarda {count} formações. Tire uma na página do time para guardar outra.',
+  'team.formations.otherSize':
+    'O {team} joga com {size} agora, então as formações dele não servem para esta escalação.',
   'team.formation.usual': 'Mais usadas',
   'team.formation.lines': '{lines, plural, one {# linha} other {# linhas}}',
   'team.remove': 'Excluir time',

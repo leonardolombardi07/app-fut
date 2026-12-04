@@ -5,6 +5,7 @@ import {
   type BoardPick,
   type BoardTarget,
   type Bonds,
+  type Lineup,
   type PlayerId,
   type SessionId,
   type Spot,
@@ -116,6 +117,7 @@ export function LineupEditor<Team extends TeamSheet>({
   bonds,
   insights,
   shapes = false,
+  teamShape,
   lens: shownLens,
   onEdit,
   matches,
@@ -138,6 +140,11 @@ export function LineupEditor<Team extends TeamSheet>({
   insights?: GroupInsights | undefined
   /** Each team's size and formation are edited here too. */
   shapes?: boolean
+  /**
+   * With `shapes`, in place of a team's size and formation under its pitch,
+   * such as the formations its team keeps. `undefined` keeps the plain ones.
+   */
+  teamShape?: ((team: Team, change: (lineup: Lineup) => void) => ReactNode) | undefined
   /** Chosen outside, as in a toolbar. Without it the editor has its own menu. */
   lens?: Lens
   /** Absent for who may only look. */
@@ -664,12 +671,16 @@ export function LineupEditor<Team extends TeamSheet>({
                     ) : null}
                     {shapes && onEdit ? (
                       <div data-testid={`shape-${team.id}`}>
-                        <TeamShape
-                          lineup={team.lineup}
-                          onChange={(lineup) => {
-                            onEdit(reshaped(teams, team, lineup))
-                          }}
-                        />
+                        {teamShape?.(team, (lineup) => {
+                          onEdit(reshaped(teams, team, lineup))
+                        }) ?? (
+                          <TeamShape
+                            lineup={team.lineup}
+                            onChange={(lineup) => {
+                              onEdit(reshaped(teams, team, lineup))
+                            }}
+                          />
+                        )}
                       </div>
                     ) : null}
                   </div>

@@ -199,6 +199,8 @@ export const pelada = {
   'matches.way.tally.hint': 'O total e, se quiser, quem fez.',
   'matches.way.result': 'Placar de uma partida',
   'matches.way.result.hint': 'Depois do jogo. Autor e escalação são opcionais.',
+  'matches.way.match': 'Partida',
+  'matches.way.match.hint': 'Escolha os times e registre lances, minutos e o resto na partida.',
   'matches.way.event': 'Lance de uma partida',
   'matches.way.event.hint': 'Gol, cartão, troca ou um momento, em qualquer partida.',
   'matches.pick.title': 'Em qual partida?',
@@ -223,6 +225,9 @@ export const pelada = {
   'record.scorers.undo': 'Tirar o último',
   'record.save': 'Salvar partida',
   'record.saveAnother': 'Salvar e lançar outra',
+  'record.match.description':
+    'Escolha quem jogou. Depois, na partida, registre os gols, os minutos e o resto.',
+  'record.match.save': 'Continuar na partida',
 
   'match.title': 'Partida {number}',
   'match.score': 'Placar',
