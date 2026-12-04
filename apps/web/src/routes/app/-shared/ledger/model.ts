@@ -178,7 +178,9 @@ export function byMonth(items: readonly FeedItem[]): [string, FeedItem[]][] {
   const months = new Map<string, FeedItem[]>()
   for (const item of items) {
     const month = item.day.slice(0, 7)
-    months.set(month, [...(months.get(month) ?? []), item])
+    const list = months.get(month)
+    if (list === undefined) months.set(month, [item])
+    else list.push(item)
   }
   return [...months]
 }

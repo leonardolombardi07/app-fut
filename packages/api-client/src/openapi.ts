@@ -10,6 +10,7 @@ import {
   commandNames,
   commands,
   fileNameHeader,
+  photoWidths,
   resourceNames,
   resources,
 } from '@repo/domain'
@@ -184,8 +185,18 @@ export function buildOpenApi(): JsonSchema {
     get: {
       operationId: 'readPhoto',
       tags: ['photos'],
+      parameters: [
+        {
+          name: 'w',
+          in: 'query',
+          required: false,
+          description: 'A smaller square derived from the photo, this many pixels a side.',
+          schema: { type: 'integer', enum: [...photoWidths] },
+        },
+      ],
       responses: {
         200: { description: 'The bytes, with their content type' },
+        400: errorResponse,
         404: errorResponse,
       },
     },

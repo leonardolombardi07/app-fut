@@ -49,9 +49,6 @@ export const history = {
   'matchHistory.result.drawn': 'Empate',
   'matchHistory.result.lost': 'Derrota',
 
-  'matchHistory.more': 'Mostrar mais dias',
-  'matchHistory.more.left': '{count, plural, one {Falta # dia} other {Faltam # dias}}',
-
   'matchHistory.recent.title': 'Últimos jogos',
   'matchHistory.recent.all': 'Ver todos',
   'matchHistory.recent.none': 'Nenhum jogo com escalação neste período.',

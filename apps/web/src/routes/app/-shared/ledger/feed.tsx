@@ -1,17 +1,21 @@
 import { type LedgerEntryId, type Party, type PlayerId } from '@repo/domain'
 import { MessageSquare, Paperclip } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { useMonthName } from './describe'
 import { byMonth, categoryIcon, chargeIcon, itemEffect, paymentIcon, type FeedItem } from './model'
 import { type NameOf } from './parties'
+import { useVirtualList } from '../virtual-list'
 
-/** How many lines are drawn at a time. */
-const pageSize = 30
+/** A line's usual height in pixels, before it is measured. */
+const lineHeight = 66
+
+/** The feed drawn as one list: a month's heading, then its lines. */
+type Line =
+  { kind: 'month'; key: string; month: string } | { kind: 'item'; key: string; item: FeedItem }
 
 function iconOf(item: FeedItem) {
   switch (item.kind) {
@@ -227,9 +231,18 @@ export function Feed({
   menu?: (item: FeedItem, title: string) => ReactNode
 }) {
   const monthName = useMonthName()
-  /* A page at a time: a long-running group's history is not drawn at once. */
-  const [limit, setLimit] = useState(pageSize)
-  const shown = items.slice(0, limit)
+  /* One list of month headings and lines, drawn near the screen only: a long-running group's history is years of lines. */
+  const lines = useMemo(
+    (): readonly Line[] =>
+      grouped
+        ? byMonth(items).flatMap(([month, monthItems]): Line[] => [
+            { kind: 'month', key: `month:${month}`, month },
+            ...monthItems.map((item): Line => ({ kind: 'item', key: item.key, item })),
+          ])
+        : items.map((item): Line => ({ kind: 'item', key: item.key, item })),
+    [items, grouped],
+  )
+  const { ref, start, end } = useVirtualList({ count: lines.length, estimate: lineHeight })
 
   function row(item: FeedItem) {
     const title = describe(item)
@@ -251,30 +264,18 @@ export function Feed({
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid="ledger-feed">
-      {grouped ? (
-        byMonth(shown).map(([month, monthItems]) => (
-          <section key={month} className="flex flex-col gap-1">
+    <ul ref={ref} className="flex flex-col" data-testid="ledger-feed">
+      {lines.slice(start, end).map((line, offset) =>
+        line.kind === 'item' ? (
+          row(line.item)
+        ) : (
+          <li key={line.key} className={cn('pb-1', start + offset > 0 && 'pt-4')}>
             <h3 className="border-b border-border pb-1 text-xs font-semibold tracking-wide text-text-muted uppercase">
-              {monthName(month)}
+              {monthName(line.month)}
             </h3>
-            <ul className="flex flex-col">{monthItems.map(row)}</ul>
-          </section>
-        ))
-      ) : (
-        <ul className="flex flex-col">{shown.map(row)}</ul>
+          </li>
+        ),
       )}
-      {items.length > shown.length ? (
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setLimit((current) => current + pageSize)
-          }}
-          data-testid="ledger-more"
-        >
-          <FormattedMessage id="ledger.more" values={{ count: items.length - shown.length }} />
-        </Button>
-      ) : null}
-    </div>
+    </ul>
   )
 }

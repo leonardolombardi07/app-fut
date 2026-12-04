@@ -80,7 +80,13 @@ export function TeamBadge({
         {picture === undefined ? (
           teamAbbreviation(name)
         ) : (
-          <img src={picture} alt="" className="size-full object-cover" />
+          <img
+            src={picture}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            className="size-full object-cover"
+          />
         )}
       </span>
     </TeamPaint>

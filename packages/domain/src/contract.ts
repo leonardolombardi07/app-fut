@@ -1666,8 +1666,9 @@ export const apiPaths = {
   /**
    * A player's photo. `PUT` uploads it (body: the bytes; `content-type`;
    * `playerId` as a query parameter, which may be a player about to be added)
-   * and creates the `photos` row; `GET` reads it back. Separate from files:
-   * a photo belongs to a player, not to a group.
+   * and creates the `photos` row; `GET` reads it back, or with `w` (one of
+   * `photoWidths`) a smaller square derived from it. Separate from files: a
+   * photo belongs to a player, not to a group.
    */
   photo: (id: string) => `/api/v1/photos/${encodeURIComponent(id)}`,
   /**

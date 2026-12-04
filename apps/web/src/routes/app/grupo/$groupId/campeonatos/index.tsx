@@ -36,6 +36,7 @@ import {
   type Phase,
 } from './-index/use-competition-facts'
 import { pageHead } from '@/lib/head'
+import { useVirtualList } from '../../../-shared/virtual-list'
 
 export const Route = createFileRoute('/app/grupo/$groupId/campeonatos/')({
   head: () => pageHead({ title: 'meta.group.competitions.title' }),
@@ -43,7 +44,8 @@ export const Route = createFileRoute('/app/grupo/$groupId/campeonatos/')({
   component: CompetitionsScreen,
 })
 
-const pageSize = 24
+/** A championship's card, in pixels, before it is measured. */
+const cardHeight = 196
 
 /* What is being played comes first: it is what people open the list for. */
 const phases = ['running', 'upcoming', 'finished'] as const satisfies readonly Phase[]
@@ -235,9 +237,8 @@ function Competitions({ groupId }: { groupId: GroupId }) {
                 : {})}
             />
           ) : (
-            /* A new search starts again from the first page. */
             <Results
-              key={JSON.stringify(searchOf(filters))}
+              listKey={`competitions:${groupId}:${JSON.stringify(searchOf(filters))}`}
               rows={rows}
               sectioned={filters.sort === 'date'}
               venueNames={venueNames}
@@ -308,85 +309,88 @@ function sortRows(rows: Row[], sort: Filters['sort']): Row[] {
 const gridClass = 'grid grid-cards gap-3 md:gap-4'
 
 function Results({
+  listKey,
   rows,
   sectioned,
-  venueNames,
-  seriesNames,
-  groupId,
-  manages,
+  ...cardProps
 }: {
+  /** The group and the search: where each list was is kept under it. */
+  listKey: string
   rows: readonly Row[]
   sectioned: boolean
+} & CardProps) {
+  const intl = useIntl()
+  if (!sectioned) return <Cards listKey={listKey} list={rows} {...cardProps} />
+  return phases.map((phase) => {
+    const list = rows.filter((row) => row.facts.phase === phase)
+    return list.length === 0 ? null : (
+      <Section key={phase} title={intl.formatMessage({ id: sectionTitle[phase] })}>
+        <Cards listKey={`${listKey}:${phase}`} list={list} {...cardProps} />
+      </Section>
+    )
+  })
+}
+
+type CardProps = {
   groupId: GroupId
   /** The group's organizers: each card gets a menu to delete it. */
   manages: boolean
   venueNames: ReadonlyMap<VenueId, string>
   seriesNames: ReadonlyMap<SeriesId, string>
-}) {
+}
+
+/** A grid of championships that draws only the rows near the screen. */
+function Cards({
+  listKey,
+  list,
+  venueNames,
+  seriesNames,
+  groupId,
+  manages,
+}: { listKey: string; list: readonly Row[] } & CardProps) {
   const intl = useIntl()
-  const [shown, setShown] = useState(pageSize)
-  const visible = rows.slice(0, shown)
-
-  function cards(list: readonly Row[]) {
-    return (
-      <ul className={gridClass}>
-        {list.map(({ competition, facts }) => (
-          <CompetitionCard
-            key={competition.id}
-            competition={competition}
-            facts={facts}
-            venueName={
-              competition.venueId === undefined ? undefined : venueNames.get(competition.venueId)
-            }
-            seriesName={
-              competition.series === undefined
-                ? undefined
-                : seriesNames.get(competition.series.seriesId)
-            }
-            {...(manages
-              ? {
-                  menu: (
-                    <CompetitionMenu
-                      competition={competition}
-                      groupId={groupId}
-                      label={intl.formatMessage(
-                        { id: 'competitions.card.more' },
-                        { name: competition.name },
-                      )}
-                    />
-                  ),
-                }
-              : {})}
-          />
-        ))}
-      </ul>
-    )
-  }
-
+  const { ref, start, end } = useVirtualList({
+    count: list.length,
+    estimate: cardHeight,
+    cacheKey: listKey,
+  })
+  /* The cards are made again only for a new range: the passes that settle the padding reuse them. */
+  const cards = useMemo(
+    () =>
+      list.slice(start, end).map(({ competition, facts }) => (
+        <CompetitionCard
+          key={competition.id}
+          competition={competition}
+          facts={facts}
+          venueName={
+            competition.venueId === undefined ? undefined : venueNames.get(competition.venueId)
+          }
+          seriesName={
+            competition.series === undefined
+              ? undefined
+              : seriesNames.get(competition.series.seriesId)
+          }
+          {...(manages
+            ? {
+                menu: (
+                  <CompetitionMenu
+                    competition={competition}
+                    groupId={groupId}
+                    label={intl.formatMessage(
+                      { id: 'competitions.card.more' },
+                      { name: competition.name },
+                    )}
+                  />
+                ),
+              }
+            : {})}
+        />
+      )),
+    [list, start, end, venueNames, seriesNames, groupId, manages, intl],
+  )
   return (
-    <>
-      {sectioned
-        ? phases.map((phase) => {
-            const list = visible.filter((row) => row.facts.phase === phase)
-            return list.length === 0 ? null : (
-              <Section key={phase} title={intl.formatMessage({ id: sectionTitle[phase] })}>
-                {cards(list)}
-              </Section>
-            )
-          })
-        : cards(visible)}
-      {rows.length > shown ? (
-        <Button
-          variant="secondary"
-          className="self-center"
-          data-testid="competitions-more"
-          onClick={() => {
-            setShown(shown + pageSize)
-          }}
-        >
-          <FormattedMessage id="sessions.more" />
-        </Button>
-      ) : null}
-    </>
+    <ul ref={ref} className={gridClass}>
+      {cards}
+    </ul>
   )
 }

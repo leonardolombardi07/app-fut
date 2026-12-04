@@ -27,6 +27,8 @@ export function Flag({ code, className }: { code: CountryCode; className?: strin
       src={url}
       alt=""
       aria-hidden="true"
+      width={18}
+      height={12}
       loading="lazy"
       decoding="async"
       className={cn('h-3 w-4.5 shrink-0 rounded-xs object-cover', className)}

@@ -54141,9 +54141,64 @@
         "tags": [
           "photos"
         ],
+        "parameters": [
+          {
+            "name": "w",
+            "in": "query",
+            "required": false,
+            "description": "A smaller square derived from the photo, this many pixels a side.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                64,
+                128,
+                256,
+                512
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "The bytes, with their content type"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
           },
           "404": {
             "description": "The request was refused",

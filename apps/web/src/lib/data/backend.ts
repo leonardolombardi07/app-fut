@@ -83,7 +83,11 @@ function withSeedPhotos(
 
 async function startMockServer(): Promise<void> {
   /* Loaded on demand, so a build with the prototype off ships none of this. */
-  const [{ setupWorker }, mocks] = await Promise.all([import('msw/browser'), import('@repo/mocks')])
+  const [{ setupWorker }, mocks, { resizePhoto }] = await Promise.all([
+    import('msw/browser'),
+    import('@repo/mocks'),
+    import('./resize-photo'),
+  ])
   const db = mocks.createDb({
     seed: () => mocks.createSeed(new Date()),
     storage: {
@@ -107,6 +111,7 @@ async function startMockServer(): Promise<void> {
     ...mocks.createHttpHandlers(backend, {
       /* Set `mock:latency` in browser storage to feel a slow network. */
       latency: () => Number(window.localStorage.getItem('mock:latency') ?? 0),
+      resizePhoto,
     }),
   )
   await worker.start({ quiet: true })

@@ -82,7 +82,6 @@ export const group = {
   'ledger.register': 'Marcar pago',
   'ledger.remind': 'Lembrar todos',
   'ledger.reminded': 'Lembretes enviados',
-  'ledger.more': 'Carregar mais {count, plural, one {# lançamento} other {# lançamentos}}',
   'ledger.simplify': 'Simplificar dívidas',
   'ledger.simplify.hint':
     'Junta as dívidas para que todos acertem com o menor número de pagamentos, mesmo com quem não dividiu nada direto.',
@@ -95,6 +94,7 @@ export const group = {
   'ledger.filter.sessions': 'Peladas',
   'ledger.filter.competitions': 'Campeonatos',
   'ledger.filter.moreSessions': 'Ver todas as {count} peladas',
+  'ledger.filter.moreCompetitions': 'Ver todos os {count} campeonatos',
   'ledger.filter.period': 'Período',
   'ledger.filter.period.always': 'Desde o começo',
   'ledger.filter.period.thisMonth': 'Este mês',

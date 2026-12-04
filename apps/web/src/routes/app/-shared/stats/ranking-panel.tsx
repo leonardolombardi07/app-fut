@@ -2,7 +2,6 @@ import { type Player, type PlayerId } from '@repo/domain'
 import { Search, Table2, Trophy, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -15,6 +14,7 @@ import { Faces } from './faces'
 import { SideView } from '../side-view'
 import { type MetricId } from './metrics'
 import { type Board, type RankRow } from './use-boards'
+import { useVirtualList } from '../virtual-list'
 
 /** Which ranking is open beside the page: a statistic's, or a highlight's. */
 export type OpenRanking =
@@ -22,8 +22,8 @@ export type OpenRanking =
   /* `mine`: opened from the viewer's own card, so their lines come first. */
   | { kind: 'highlight'; id: string; mine?: boolean }
 
-/** Rows shown before "show more": a group can have thousands of quartets. */
-const page = 50
+/** A line's usual height in pixels, before it is measured. A group can have thousands of quartets. */
+const lineHeight = 64
 
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
 
@@ -94,6 +94,33 @@ function Line({
   )
 }
 
+/** The lines near the screen, in the panel's own scroll. */
+function Lines({
+  rows,
+  viewerId,
+  players,
+}: {
+  rows: readonly RankRow[]
+  viewerId: PlayerId
+  players: ReadonlyMap<PlayerId, Player>
+}) {
+  const { ref, start, end } = useVirtualList({ count: rows.length, estimate: lineHeight })
+  const lines = useMemo(
+    () =>
+      rows
+        .slice(start, end)
+        .map((row) => (
+          <Line key={row.key} row={row} mine={row.playerIds.includes(viewerId)} players={players} />
+        )),
+    [rows, start, end, viewerId, players],
+  )
+  return (
+    <ol ref={ref} className="flex flex-col">
+      {lines}
+    </ol>
+  )
+}
+
 /**
  * A whole ranking: everyone, shared places, the viewer's own lines marked.
  * The filter finds the groups and rivalries a player is in, so "my best
@@ -113,7 +140,6 @@ function Ranking({
   const intl = useIntl()
   const searchId = useId()
   const [query, setQuery] = useState('')
-  const [shown, setShown] = useState(page)
   const [mineOnly, setMineOnly] = useState(mine)
   const rows = useMemo(() => {
     const needles = needlesOf(query)
@@ -148,7 +174,6 @@ function Ranking({
             className="min-h-11 w-full rounded-full border border-border bg-surface pr-10 pl-9 text-base text-text placeholder:text-text-muted md:text-sm"
             onChange={(event) => {
               setQuery(event.target.value)
-              setShown(page)
             }}
           />
           {query === '' ? null : (
@@ -179,7 +204,6 @@ function Ranking({
             )}
             onClick={() => {
               setMineOnly(!mineOnly)
-              setShown(page)
             }}
           >
             <FormattedMessage id="stats.ranking.mine" />
@@ -189,31 +213,8 @@ function Ranking({
       {rows.length === 0 ? (
         <EmptyState title={intl.formatMessage({ id: 'stats.ranking.empty' })} />
       ) : (
-        <ol className="flex flex-col">
-          {rows.slice(0, shown).map((row) => (
-            <Line
-              key={row.key}
-              row={row}
-              mine={row.playerIds.includes(viewerId)}
-              players={players}
-            />
-          ))}
-        </ol>
+        <Lines rows={rows} viewerId={viewerId} players={players} />
       )}
-      {rows.length > shown ? (
-        <Button
-          variant="secondary"
-          fullWidth
-          onClick={() => {
-            setShown(shown + page)
-          }}
-        >
-          <FormattedMessage
-            id="stats.ranking.more"
-            values={{ count: Math.min(page, rows.length - shown), total: rows.length }}
-          />
-        </Button>
-      ) : null}
     </div>
   )
 }

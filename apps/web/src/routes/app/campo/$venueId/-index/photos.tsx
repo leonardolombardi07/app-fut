@@ -37,6 +37,7 @@ export function Photos({ venue }: { venue: Venue }) {
                 src={mediaUrl(thumbnailOf(item.source))}
                 alt={item.caption ?? intl.formatMessage({ id: 'venue.media.untitled' })}
                 loading="lazy"
+                decoding="async"
                 className="aspect-video w-full object-cover"
               />
             </Link>

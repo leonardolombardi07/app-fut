@@ -26,6 +26,7 @@ import { dot, scoreText, space, unknownValue } from '@/lib/punctuation'
 import { GroupMark } from '../group-mark'
 import { ResultDisc, ResultRecord } from '../result-disc'
 import { occasionLink } from './occasion'
+import { useVirtualList } from '../virtual-list'
 
 /*
  * One player's games, day by day: each day they played as a card that leads
@@ -74,8 +75,8 @@ function lineKey(item: PlayerMatch): string {
   return `${item.match.id}:${item.side ?? ''}`
 }
 
-/** Days shown at first, and added by each "show more": a career is hundreds of them. */
-const pageSize = 12
+/** A day's card, in pixels, before it is measured. A career is hundreds of days. */
+const dayHeight = 240
 
 /** The group a day belongs to; a championship may have none. */
 function groupIdOf(day: PlayerHistoryDay): GroupId | undefined {
@@ -96,7 +97,6 @@ export function MatchHistory({
 }) {
   const intl = useIntl()
   const [filter, setFilter] = useState<Filter>(initialFilter)
-  const [shown, setShown] = useState(pageSize)
 
   const counts = useMemo(() => {
     const matches = days.flatMap((day) => day.matches)
@@ -124,7 +124,6 @@ export function MatchHistory({
     )
   }
 
-  const left = listed.length - shown
   return (
     <div className="@container flex flex-col gap-4" data-testid="match-history">
       <div className="flex flex-col gap-2">
@@ -145,7 +144,6 @@ export function MatchHistory({
               data-testid={`match-history-filter-${each}`}
               onClick={() => {
                 setFilter(each)
-                setShown(pageSize)
               }}
             >
               {intl.formatMessage({ id: filterLabel[each] })}
@@ -170,40 +168,45 @@ export function MatchHistory({
           }
         />
       ) : (
-        /* Cards read across and then down, newest first, as many columns as fit a scoreline. */
-        <ul className="grid grid-cols-1 items-start gap-4 @4xl:grid-cols-2 @7xl:grid-cols-3">
-          {listed.slice(0, shown).map(({ day, matches }) => {
-            const groupId = groupIdOf(day)
-            return (
-              <li key={day.key} className="min-w-0">
-                <DayCard
-                  day={day}
-                  matches={matches}
-                  group={groupId === undefined ? undefined : groups?.get(groupId)}
-                />
-              </li>
-            )
-          })}
-        </ul>
+        <Days listed={listed} groups={groups} />
       )}
-
-      {left > 0 ? (
-        <div className="flex flex-col items-center gap-1">
-          <Button
-            variant="secondary"
-            data-testid="match-history-more"
-            onClick={() => {
-              setShown(shown + pageSize)
-            }}
-          >
-            {intl.formatMessage({ id: 'matchHistory.more' })}
-          </Button>
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="matchHistory.more.left" values={{ count: left }} />
-          </p>
-        </div>
-      ) : null}
     </div>
+  )
+}
+
+/**
+ * Cards read across and then down, newest first, as many columns as fit a
+ * scoreline. Only the rows near the screen are drawn. Each card keeps its own
+ * height inside its row's cell.
+ */
+function Days({
+  listed,
+  groups,
+}: {
+  listed: readonly { day: PlayerHistoryDay; matches: readonly PlayerMatch[] }[]
+  groups: ReadonlyMap<GroupId, Group> | undefined
+}) {
+  const { ref, start, end } = useVirtualList({ count: listed.length, estimate: dayHeight })
+  const cards = useMemo(
+    () =>
+      listed.slice(start, end).map(({ day, matches }) => {
+        const groupId = groupIdOf(day)
+        return (
+          <li key={day.key} className="min-w-0">
+            <DayCard
+              day={day}
+              matches={matches}
+              group={groupId === undefined ? undefined : groups?.get(groupId)}
+            />
+          </li>
+        )
+      }),
+    [listed, start, end, groups],
+  )
+  return (
+    <ul ref={ref} className="grid grid-cols-1 gap-4 @4xl:grid-cols-2 @7xl:grid-cols-3">
+      {cards}
+    </ul>
   )
 }
 

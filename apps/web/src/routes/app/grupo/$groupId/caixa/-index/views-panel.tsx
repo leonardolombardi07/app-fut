@@ -168,6 +168,14 @@ export function ViewsPanel({
   const format = useFormat()
   const [allSessions, setAllSessions] = useState(false)
   const shown = allSessions ? sessions : sessions.slice(0, sessionsShown)
+  /* Championships pile up over the years too: the latest few, and the one open if it is older. */
+  const [allCompetitions, setAllCompetitions] = useState(false)
+  const shownCompetitions = allCompetitions
+    ? competitions
+    : competitions.filter(
+        (competition, index) =>
+          index < sessionsShown || same(scope, { kind: 'competition', id: competition.id }),
+      )
   function spent(amount: number): string | undefined {
     return amount > 0 ? format.money(amount) : undefined
   }
@@ -282,7 +290,7 @@ export function ViewsPanel({
           title={intl.formatMessage({ id: 'ledger.filter.competitions' })}
           count={competitions.length}
         >
-          {competitions.map((competition) => (
+          {shownCompetitions.map((competition) => (
             <ViewButton
               key={competition.id}
               active={same(scope, { kind: 'competition', id: competition.id })}
@@ -296,6 +304,21 @@ export function ViewsPanel({
               testId={`scope-competition-${competition.id}`}
             />
           ))}
+          {competitions.length > shownCompetitions.length ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="justify-start"
+              onClick={() => {
+                setAllCompetitions(true)
+              }}
+            >
+              <FormattedMessage
+                id="ledger.filter.moreCompetitions"
+                values={{ count: competitions.length }}
+              />
+            </Button>
+          ) : null}
         </Group>
       )}
     </nav>
