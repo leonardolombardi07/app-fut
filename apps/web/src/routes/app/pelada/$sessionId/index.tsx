@@ -36,7 +36,7 @@ import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-shared/presence/add-guest-sheet'
 import { SessionSkeleton } from './-index/session-skeleton'
-import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
+import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard } from './-index/day-cards'
 import { useOpenParticipants } from './-shared/presence/participants-side'
 import { PresenceButton, unansweredCount } from './-shared/presence/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
@@ -227,9 +227,6 @@ function SessionDetail({ session }: { session: Session }) {
         }
       />
     ) : null
-  const teams = seesDay ? (
-    <TeamsCard key="teams" sessionId={sessionId} play={play} pages={teamPages} />
-  ) : null
   const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
   /* Right after the day is when people remember how everyone played. */
   const reviews =
@@ -244,21 +241,30 @@ function SessionDetail({ session }: { session: Session }) {
     ) : null
 
   /*
-   * One grid, ordered by what matters at this point of the day. What an
-   * organizer runs the day with, the actions and the caixa, always leads.
+   * Ordered by what matters at this point of the day. What an organizer runs
+   * the day with, the actions and the caixa, always leads. The teams have no
+   * card of their own: the day's table already names them.
    */
   const cards: ReactNode[] =
     session.status === 'scheduled'
-      ? [actions, ledger, hero, about, keeper, matches, table, numbers, teams]
+      ? [actions, ledger, hero, about, keeper, matches, table, numbers]
       : session.status === 'live'
-        ? [actions, ledger, matches, table, numbers, about, teams, keeper]
-        : [actions, ledger, reviews, matches, about, table, numbers, teams, keeper]
+        ? [actions, ledger, matches, table, numbers, about, keeper]
+        : [actions, ledger, reviews, matches, about, table, numbers, keeper]
 
   return (
     <SessionHub session={session} tab="overview" squad={squad}>
       {ahead ? null : strip}
 
-      <div className="grid grid-cols-1 items-start gap-4 @3xl/hub:grid-cols-2 @6xl/hub:grid-cols-3 [&>*]:min-w-0">
+      {/*
+        Columns that each fill from the top, so a short card never leaves a
+        hole beside a tall one. They run down, then across: the order above is
+        also the order a phone, a reader and the keyboard go through them.
+      */}
+      <div
+        className="columns-1 gap-4 @3xl/hub:columns-2 @6xl/hub:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0"
+        data-testid="session-cards"
+      >
         {cards}
       </div>
 

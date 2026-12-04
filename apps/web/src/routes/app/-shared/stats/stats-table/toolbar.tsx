@@ -11,6 +11,7 @@ import { ExpandingSearch } from '../../data-table/expanding-search'
 import { metrics } from '../metrics'
 import { useMetricFormat } from '../metric-format'
 import { noFilters, toggled, type Filters, type Standing } from './filters'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 /** Short names, so the chips fit on one line beside the search on a wide screen. */
 const standingShort: Record<Standing, MessageKey> = {
@@ -167,6 +168,7 @@ export function Toolbar({
                 </span>
               </SmallChip>
             ))}
+          <StripArrows />
         </div>
       </div>
 

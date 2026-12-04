@@ -91,7 +91,7 @@ export function SourceCarousel({
       </div>
       <div
         ref={row}
-        className="scroll-bare -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1"
+        className="scroll-strip -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto px-5 pb-1"
       >
         {children}
       </div>

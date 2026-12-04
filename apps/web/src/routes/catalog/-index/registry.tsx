@@ -40,10 +40,12 @@ import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { SidePanel } from '@/components/ui/side-panel'
 import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
+import { StripArrows } from '@/components/ui/strip-arrows'
 import { Switch } from '@/components/ui/switch'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { Tooltip } from '@/components/ui/tooltip'
+import { cn } from '@/lib/cn'
 
 /* Colours come from the token package: the catalog holds no raw colour either. */
 const wine = namedColour('vinho') ?? kitColour('red')
@@ -551,6 +553,21 @@ function TabsDemo({ width = 'w-96' }: { width?: 'w-96' | 'w-60' }) {
         <TabPanel value="stats">Jogos, gols e assistências.</TabPanel>
         <TabPanel value="similar">Quem joga parecido.</TabPanel>
       </Tabs>
+    </div>
+  )
+}
+
+/** A row of chips that scrolls sideways; narrow, so the arrows show from tablet width up. */
+function StripDemo({ width }: { width: 'w-60' | 'w-full' }) {
+  const days = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo']
+  return (
+    <div className={cn(width, 'scroll-strip flex gap-1.5 overflow-x-auto')}>
+      {days.map((day) => (
+        <Chip key={day} active={day === 'Quarta'} className="shrink-0">
+          {day}
+        </Chip>
+      ))}
+      <StripArrows />
     </div>
   )
 }
@@ -1301,6 +1318,17 @@ export const catalog: CatalogEntry[] = [
     states: [
       { name: 'first active', render: () => <TabsDemo /> },
       { name: 'narrow, scrolls', render: () => <TabsDemo width="w-60" /> },
+    ],
+  },
+  {
+    id: 'strip-arrows',
+    title: 'Strip arrows',
+    states: [
+      {
+        name: 'narrow, scrolls (arrows from tablet width up)',
+        render: () => <StripDemo width="w-60" />,
+      },
+      { name: 'wide, fits: no arrows', render: () => <StripDemo width="w-full" /> },
     ],
   },
   {

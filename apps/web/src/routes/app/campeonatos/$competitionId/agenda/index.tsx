@@ -19,6 +19,7 @@ import { AutoScheduleSheet } from './-index/auto-schedule-sheet'
 import { RefereeSheet } from './-index/referee-sheet'
 import { ScheduleGantt, type Placement } from './-index/schedule-gantt'
 import { pageHead } from '@/lib/head'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/agenda/')({
   head: () => pageHead({ title: 'meta.competition.schedule.title' }),
@@ -182,6 +183,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
                 </span>
               </button>
             ))}
+            <StripArrows />
           </nav>
           <ScheduleGantt
             day={day}

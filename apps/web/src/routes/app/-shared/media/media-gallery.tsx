@@ -12,6 +12,7 @@ import { MediaCard, useCardText } from './media-card'
 import { MediaViewerHost, preloadMediaOnIntent, UploadSheet } from './on-demand'
 import { type MediaScope } from './scope'
 import { useMediaViewer } from './viewer-search'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 type KindFilter = 'all' | MediaKind
 const allMatches = 'all'
@@ -232,6 +233,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
                     <FormattedMessage id="media.group.loose" />
                   </Chip>
                 ) : null}
+                <StripArrows />
               </div>
             ) : (
               <div className="flex-1" />

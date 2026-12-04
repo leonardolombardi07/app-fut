@@ -117,7 +117,7 @@ export function HeaderColourPicker({
         />
       </legend>
       {/* One row that scrolls sideways on a phone, and wraps where there is room. */}
-      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible">
+      <div className="scroll-strip -mx-1 flex gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible">
         <button
           type="button"
           aria-pressed={value === null}

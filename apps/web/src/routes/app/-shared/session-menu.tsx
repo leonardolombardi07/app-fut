@@ -13,19 +13,26 @@ export function SessionMenu({
   session,
   label,
   leave = false,
+  className,
 }: {
   session: Session
   /** Names the pelada, where several cards sit side by side. */
   label?: string
   /** On the pelada's own screen: go back to the list once it is gone. A card just leaves the list. */
   leave?: boolean
+  /** Sizes the trigger beside its neighbours. */
+  className?: string
 }) {
   const intl = useIntl()
   /* The question reads the pelada's answers and money: only once someone asks it. */
   const [asking, setAsking] = useState<boolean>()
   return (
     <>
-      <MoreMenu testId={`session-more-${session.id}`} {...(label === undefined ? {} : { label })}>
+      <MoreMenu
+        testId={`session-more-${session.id}`}
+        {...(label === undefined ? {} : { label })}
+        {...(className === undefined ? {} : { className })}
+      >
         <DeleteItem
           label={intl.formatMessage({ id: 'delete.session.action' })}
           testId={`session-delete-${session.id}`}

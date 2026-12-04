@@ -356,9 +356,9 @@ function NumbersRail({
     <div className="flex flex-col gap-3">
       <div className="flex min-h-11 items-center justify-between gap-2">
         {heading}
-        {/* Only a mouse needs them: a finger swipes, a keyboard tabs through the numbers. */}
+        {/* From tablet width up: a phone swipes, a keyboard tabs through the numbers. */}
         {fits ? null : (
-          <div className="hidden gap-1 pointer-fine:flex">
+          <div className="hidden gap-1 md:flex">
             <IconButton
               label={intl.formatMessage({ id: 'day.numbers.previous' })}
               tabIndex={-1}
@@ -384,10 +384,11 @@ function NumbersRail({
           </div>
         )}
       </div>
+      {/* Relative, so the numbers' hidden labels scroll inside it instead of widening the page. */}
       <ul
         ref={list}
         aria-label={label}
-        className="scroll-strip -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 @lg:gap-3"
+        className="scroll-strip relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 @lg:gap-3"
         data-testid="day-numbers"
       >
         {children}

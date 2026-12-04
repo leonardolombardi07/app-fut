@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { cn } from '@/lib/cn'
 import { Held } from '@/lib/held'
+import { StripArrows } from './strip-arrows'
 
 export type TabItem<Value extends string> = {
   value: Value
@@ -121,6 +122,7 @@ export function Tabs<Value extends string>({
             {item.label}
           </BaseTabs.Tab>
         ))}
+        <StripArrows />
       </BaseTabs.List>
       <ShownContext value={shown}>
         <Held pending={value !== drawn}>{children}</Held>

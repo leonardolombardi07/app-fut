@@ -241,7 +241,7 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
               <div
                 role="group"
                 aria-label={intl.formatMessage({ id: 'abilities.filter' })}
-                className="-mx-4 flex gap-2 overflow-x-auto px-4 scroll-bare @2xl/screen:mx-0 @2xl/screen:flex-wrap @2xl/screen:px-0"
+                className="-mx-4 flex gap-2 overflow-x-auto px-4 scroll-strip @2xl/screen:mx-0 @2xl/screen:flex-wrap @2xl/screen:px-0"
               >
                 {filters.map((option) => (
                   <Chip

@@ -27,6 +27,7 @@ import {
   useVenueMedia,
   type MediaProblem,
 } from '@/lib/data'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 /** What is shown: everything, the place as a whole, or one court. */
 type Filter = 'all' | 'place' | CourtId
@@ -105,6 +106,7 @@ export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }
               {option.label}
             </Chip>
           ))}
+          <StripArrows />
         </div>
         {editable ? (
           <>
