@@ -264,10 +264,13 @@ export function HeaderAction({
   onClick,
   variant = 'primary',
   testId,
+  onIntent,
 }: {
   icon: ReactNode
   label: string
   onClick: () => void
+  /** As a pointer, a finger or focus comes to it: to fetch what it opens ahead of the press. */
+  onIntent?: () => void
   variant?: ButtonVariant
   testId?: string
 }) {
@@ -284,6 +287,9 @@ export function HeaderAction({
         data-testid={testId}
         className="max-md:size-11 max-md:px-0"
         onClick={onClick}
+        onPointerEnter={onIntent}
+        onFocus={onIntent}
+        onTouchStart={onIntent}
       >
         <span aria-hidden="true" className="flex size-4 items-center justify-center">
           {icon}

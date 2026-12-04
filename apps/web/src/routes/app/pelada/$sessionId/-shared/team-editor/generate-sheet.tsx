@@ -1,13 +1,23 @@
+import { type ComponentProps } from 'react'
 import { type TeamSetup } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { SetupChoices } from './setup-choices'
 import { friendships, type Friendship } from './suggest-teams'
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function GenerateSheet(props: ComponentProps<typeof GenerateSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <GenerateSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /** Auto-balance, as a starting point: how the day plays and what friendship is worth. */
-export function GenerateSheet({
+function GenerateSheetContent({
   open,
   onOpenChange,
   setups,

@@ -23,7 +23,6 @@ import {
   useViewer,
 } from '@/lib/data'
 import { normalize } from '@/lib/search'
-import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
 import { NotFound } from '../../../-shared/not-found'
 import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { CompetitionCard } from './-index/competition-card'
@@ -37,6 +36,14 @@ import {
 } from './-index/use-competition-facts'
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
+import { lazySheet } from '@/components/ui/sheet'
+
+/* A new championship is a drawer with the format builder: loaded as its button is neared. */
+const newChampionship = lazySheet(() =>
+  import('../../../campeonatos/-shared/new-championship-sheet').then(
+    (module) => module.NewChampionshipSheet,
+  ),
+)
 
 export const Route = createFileRoute('/app/grupo/$groupId/campeonatos/')({
   head: () => pageHead({ title: 'meta.group.competitions.title' }),
@@ -186,12 +193,13 @@ function Competitions({ groupId }: { groupId: GroupId }) {
               icon={<Plus />}
               label={intl.formatMessage({ id: 'competitions.new' })}
               testId="competition-new"
+              onIntent={newChampionship.preload}
               onClick={() => {
                 setCreating(true)
               }}
             />
             {group ? (
-              <NewChampionshipSheet
+              <newChampionship.Sheet
                 group={group}
                 past={newestFirst}
                 open={creating}

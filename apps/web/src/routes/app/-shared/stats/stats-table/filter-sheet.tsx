@@ -1,12 +1,12 @@
 import { Line, Position, lineOf } from '@repo/domain'
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Choices, standingTitle } from '../../skill/attribute-table/filter-sheet'
 import { metrics, type MetricId } from '../metrics'
 import {
@@ -32,11 +32,20 @@ function parsed(text: string): number | undefined {
   return text.trim() === '' || !Number.isFinite(value) ? undefined : value
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function FilterSheet(props: ComponentProps<typeof FilterSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <FilterSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Every filter in one place: who, position and ranges on any statistic. They
  * apply as they change, so the count on the button below is always current.
  */
-export function FilterSheet({
+function FilterSheetContent({
   open,
   onOpenChange,
   filters,

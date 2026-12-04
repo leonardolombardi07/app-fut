@@ -20,7 +20,7 @@ import {
   Trophy,
   UserRound,
 } from 'lucide-react'
-import { Fragment, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -50,8 +50,6 @@ import {
   useTeamBoard,
   type TeamShape,
 } from '../../../-shared/stats/best-team'
-import { Duel } from '../../../-shared/stats/duel'
-import { WithBonds } from '../../../-shared/compare/mano-a-mano'
 import { CompareFocus, defaultFocus, focusParam } from '../../../-shared/compare/focus'
 import { useContenders } from '../../../-shared/compare/use-contenders'
 import {
@@ -93,6 +91,7 @@ import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { pageHead } from '@/lib/head'
+import { onDemand } from '@/lib/on-demand'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
 import { You } from './-index/you'
@@ -106,6 +105,12 @@ type Tab = z.infer<typeof Tab>
  * The tabs that rank everybody, where who has played enough is a choice.
  * Você and the duel are about chosen players: they read the default minimum.
  */
+const duel = onDemand(() => import('./-index/duel-tab').then((module) => module.DuelTab))
+const preloadDuel = duel.preload
+
+/** Mano a mano, its radar and its ties load with the tab, not with the screen. */
+const DuelTab = duel.Component
+
 const ranks: ReadonlySet<Tab> = new Set(['destaques', 'rankings', 'tabela'])
 
 const Search = z.object({
@@ -213,6 +218,22 @@ function Stats({ groupId }: { groupId: GroupId }) {
   /* Attributes are the group's: the duel shows them to its people only, as /comparar does. */
   const contenders = useContenders(groupId, insights)
   const [side, setSide] = useState<Side>()
+  /*
+   * Fetched a while after the screen is drawn, once the browser is idle, so
+   * the duel tab opens at once when asked for without competing with the rest.
+   */
+  useEffect(() => {
+    let idle: number | undefined
+    const timer = setTimeout(() => {
+      /* Safari has no idle callback: the pause stands in for it. */
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(preloadDuel)
+      else preloadDuel()
+    }, 2000)
+    return () => {
+      clearTimeout(timer)
+      if (idle !== undefined) cancelIdleCallback(idle)
+    }
+  }, [])
   /* The table full screen is kept here, so a player opened from it opens over it. */
   const [tableFull, setTableFull] = useState(false)
   const opened = side?.kind === 'ranking' ? side.ranking : undefined
@@ -635,27 +656,26 @@ function Stats({ groupId }: { groupId: GroupId }) {
                       </You>
                     </TabPanel>
                     <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                      <WithBonds groupId={groupId} insights={insights}>
-                        {(bonds) => (
-                          <Duel
-                            stats={stats}
-                            players={players}
-                            minGames={minGames}
-                            a={a ?? viewer.playerId}
-                            b={b}
-                            onChange={(duel) => {
-                              go({ duel })
-                            }}
-                            origin={duelOrigin}
-                            skills={standing === 'outsider' ? undefined : contenders}
-                            {...(bonds === undefined ? {} : { bonds })}
-                            focus={foco ?? defaultFocus}
-                            onFocusChange={(focus) => {
-                              go({ focus })
-                            }}
-                          />
-                        )}
-                      </WithBonds>
+                      <Suspense fallback={<div className="min-h-dvh" />}>
+                        <DuelTab
+                          groupId={groupId}
+                          insights={insights}
+                          stats={stats}
+                          players={players}
+                          minGames={minGames}
+                          a={a ?? viewer.playerId}
+                          b={b}
+                          onChange={(duel) => {
+                            go({ duel })
+                          }}
+                          origin={duelOrigin}
+                          skills={standing === 'outsider' ? undefined : contenders}
+                          focus={foco ?? defaultFocus}
+                          onFocusChange={(focus) => {
+                            go({ focus })
+                          }}
+                        />
+                      </Suspense>
                     </TabPanel>
                     {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
                     <TabPanel value="destaques" className="@container flex flex-col gap-4">

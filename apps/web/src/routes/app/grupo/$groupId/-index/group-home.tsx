@@ -30,9 +30,7 @@ import {
   useVenues,
   type GroupInsights,
 } from '@/lib/data'
-import { AddPersonSheet } from '../../../-shared/add-person-sheet'
 import { PlayerRow } from '../../../-shared/player-row'
-import { ScheduleSheet } from '../../../-shared/schedule-sheet'
 import { Screen, Section } from '../../../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../../../-shared/session-panel'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
@@ -50,7 +48,7 @@ import { topRated } from '../../../-shared/top-rated/top-rated'
 import { FactLinks, phaseValues } from '../../../-shared/recent/recent-row'
 import { RecentSkeleton } from '../../../-shared/recent/recent-skeleton'
 import { homeSections } from '../../../-shared/home-sections'
-import { NewChampionshipSheet } from '../../../campeonatos/-shared/new-championship-sheet'
+import { lazySheet } from '@/components/ui/sheet'
 import { Recent } from './recent'
 import { DebtBanner } from './debt-banner'
 import { Explore } from './explore'
@@ -59,6 +57,21 @@ import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
+
+/* What the home creates is a drawer each, loaded as its button is neared, not with the home. */
+const sheets = {
+  session: lazySheet(() =>
+    import('../../../-shared/schedule-sheet').then((module) => module.ScheduleSheet),
+  ),
+  person: lazySheet(() =>
+    import('../../../-shared/add-person-sheet').then((module) => module.AddPersonSheet),
+  ),
+  championship: lazySheet(() =>
+    import('../../../campeonatos/-shared/new-championship-sheet').then(
+      (module) => module.NewChampionshipSheet,
+    ),
+  ),
+}
 
 const noMatches: readonly Match[] = []
 
@@ -145,7 +158,12 @@ function NoneScheduled({ manages, onSchedule }: { manages: boolean; onSchedule: 
         </p>
       </div>
       {manages ? (
-        <Button className="self-start" data-testid="schedule-open" onClick={onSchedule}>
+        <Button
+          className="self-start"
+          data-testid="schedule-open"
+          {...sheets.session.intent}
+          onClick={onSchedule}
+        >
           <FormattedMessage id="home.schedule" />
         </Button>
       ) : null}
@@ -297,6 +315,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                   size="sm"
                   className="shrink-0"
                   data-testid={`home-create-${create.id}`}
+                  {...sheets[create.id].intent}
                   onClick={() => {
                     setCreating(create.id)
                   }}
@@ -335,6 +354,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                           action: (
                             <Button
                               data-testid="schedule-open"
+                              {...sheets.session.intent}
                               onClick={() => {
                                 setCreating('session')
                               }}
@@ -423,21 +443,21 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
           </div>
         </div>
       </div>
-      <ScheduleSheet
+      <sheets.session.Sheet
         group={group}
         open={creating === 'session'}
         onOpenChange={(open) => {
           setCreating(open ? 'session' : undefined)
         }}
       />
-      <AddPersonSheet
+      <sheets.person.Sheet
         groupId={groupId}
         open={creating === 'person'}
         onOpenChange={(open) => {
           setCreating(open ? 'person' : undefined)
         }}
       />
-      <NewChampionshipSheet
+      <sheets.championship.Sheet
         group={group}
         past={pastChampionships}
         open={creating === 'championship'}

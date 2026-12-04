@@ -8,7 +8,7 @@ import {
   type UsualSlot,
   type Venue,
 } from '@repo/domain'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
@@ -22,6 +22,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { PlaceSelect, courtOf, type Place } from './place-select'
+import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
 
 /**
@@ -174,12 +175,21 @@ function draftFrom(
   }
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function ScheduleSheet(props: ComponentProps<typeof ScheduleSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <ScheduleSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Schedule a pelada: a drawer that opens filled in with the group's usual day
  * that comes round first. Starting from another usual day or from a past
  * pelada copies its place, its hour and how it was played.
  */
-export function ScheduleSheet({
+function ScheduleSheetContent({
   group,
   open,
   onOpenChange,

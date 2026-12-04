@@ -1,22 +1,31 @@
 import { VenueName, type CourtId, type GameFormat, type VenueId } from '@repo/domain'
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { createVenue, useVenues } from '@/lib/data'
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
 const sizeOf: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function NewVenueSheet(props: ComponentProps<typeof NewVenueSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <NewVenueSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Put a venue in the app that is not there yet, with its first court. Only the
  * least needed to play there: the rest is filled in on its page, by anyone in
  * a group that plays there.
  */
-export function NewVenueSheet({
+function NewVenueSheetContent({
   open,
   onOpenChange,
   near,

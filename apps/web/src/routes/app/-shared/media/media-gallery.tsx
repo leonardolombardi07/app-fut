@@ -9,9 +9,8 @@ import { Segmented } from '@/components/ui/segmented'
 import { useNoteCounts } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { MediaCard, useCardText } from './media-card'
-import { MediaViewerHost } from './media-viewer'
+import { MediaViewerHost, preloadMediaOnIntent, UploadSheet } from './on-demand'
 import { type MediaScope } from './scope'
-import { UploadSheet } from './upload-sheet'
 import { useMediaViewer } from './viewer-search'
 
 type KindFilter = 'all' | MediaKind
@@ -144,7 +143,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
   ) : null
 
   return (
-    <div className="flex flex-col gap-4" data-testid="media-gallery">
+    <div className="flex flex-col gap-4" data-testid="media-gallery" {...preloadMediaOnIntent}>
       {media.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'media.empty.title' })}
@@ -308,6 +307,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
         />
       ) : null}
       <MediaViewerHost
+        open={viewer.open !== undefined}
         media={ordered.some((row) => row.id === viewer.open) ? ordered : media}
         scope={scope}
       />

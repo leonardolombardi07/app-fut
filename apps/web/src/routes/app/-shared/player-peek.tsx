@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useGroupInsights } from '@/lib/data'
-import { PlayerPanel, opened, type OpenPlayer } from './player-panel'
+import { PlayerPanel, opened, preloadPlayerPanel, type OpenPlayer } from './player-panel'
 import { type ProfileTab } from './player-view/profile-tab'
 
 /*
@@ -187,10 +187,18 @@ export function PlayerLink({
       data-testid={testId}
       aria-label={label}
       onClick={peekOnClick(peek, playerId, tab === undefined ? {} : { tab })}
+      {...(peek === undefined ? {} : intentToPeek)}
     >
       {children}
     </Link>
   )
+}
+
+/** Fetches the panel's code as a pointer, a finger or focus comes to a player. */
+const intentToPeek = {
+  onPointerEnter: preloadPlayerPanel,
+  onFocus: preloadPlayerPanel,
+  onTouchStart: preloadPlayerPanel,
 }
 
 type Shown = OpenPlayer & { tab: ProfileTab; full: boolean }
@@ -220,6 +228,24 @@ export function PeekHost({
     setShown(undefined)
     setSide(undefined)
   }, [pathname])
+  /*
+   * Rows and avatars open players too, not only links: a while after the
+   * first screen is drawn, once the browser is idle, the panel's code is
+   * fetched for them. No deadline: on a slow phone still drawing the screen,
+   * it waits rather than compete with it.
+   */
+  useEffect(() => {
+    let idle: number | undefined
+    const timer = setTimeout(() => {
+      /* Safari has no idle callback: the pause stands in for it. */
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(preloadPlayerPanel)
+      else preloadPlayerPanel()
+    }, 2000)
+    return () => {
+      clearTimeout(timer)
+      if (idle !== undefined) cancelIdleCallback(idle)
+    }
+  }, [])
 
   function peek(playerId: PlayerId, options: PeekOptions = {}): void {
     const { compareWith, sessionId } = options
@@ -271,13 +297,13 @@ export function PeekHost({
     <SideContext value={openSide}>
       <CloseSideContext value={closeAll}>
         <SideGroupContext value={groupId}>
-        <PeekContext value={groupId === undefined ? undefined : peek}>
-          {children}
-          {player ??
-            (side === undefined ? null : (
-              <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
-            ))}
-        </PeekContext>
+          <PeekContext value={groupId === undefined ? undefined : peek}>
+            {children}
+            {player ??
+              (side === undefined ? null : (
+                <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
+              ))}
+          </PeekContext>
         </SideGroupContext>
       </CloseSideContext>
     </SideContext>

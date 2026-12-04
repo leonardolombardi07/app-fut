@@ -1,10 +1,10 @@
 import { autoSchedule, planOf, slotsOf, type Court, type Match } from '@repo/domain'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { planGames } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
@@ -12,12 +12,21 @@ import { useFormat } from '@/lib/format'
 import { fromLocal, localDay } from '@/lib/local-time'
 import { dot, versus } from '@/lib/punctuation'
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <AutoScheduleSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Fill a day with games that have no date: pick which, the day, the hours and
  * the courts; see where each lands; apply it as one change and one undo.
  * What does not fit stays in the tray.
  */
-export function AutoScheduleSheet({
+function AutoScheduleSheetContent({
   open,
   onOpenChange,
   championship,

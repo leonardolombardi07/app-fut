@@ -16,7 +16,7 @@ import {
   type AnyPlaystyle,
 } from '@repo/domain'
 import { ChevronDown, Copy } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -38,6 +38,7 @@ import { PhotoField, type PhotoValue } from './photo/photo-field'
 import { PlayerAvatar } from './player-avatar'
 import { AttributeFields } from './skill/attribute-editor'
 import { PlaystyleEditor } from './skill/playstyle-editor'
+import { WhileOpen } from '@/components/ui/sheet'
 import { ScoreBar } from './skill/score-bar'
 
 type Props = {
@@ -48,6 +49,15 @@ type Props = {
   onAdded?: (playerId: PlayerId) => void
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function AddPersonSheet(props: ComponentProps<typeof AddPersonSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <AddPersonSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Add one person to the group: their names, where they play, what else is
  * known of them and, for whoever rates players, their attributes. The quickest
@@ -55,7 +65,7 @@ type Props = {
  * them: pick them, compare, copy, then adjust. They enter as a guest with no
  * account and claim the profile later.
  */
-export function AddPersonSheet(props: Props) {
+function AddPersonSheetContent(props: Props) {
   const key = useOpenKey(props.open)
   return <AddPersonDrawer key={key} {...props} />
 }

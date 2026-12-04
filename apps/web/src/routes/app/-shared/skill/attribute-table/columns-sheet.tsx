@@ -1,9 +1,9 @@
 import { AttributeGroup } from '@repo/domain'
-import { type ReactNode } from 'react'
+import { type ReactNode, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { factLabel } from './columns'
 import {
@@ -34,13 +34,22 @@ function Section({
   )
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function ColumnsSheet(props: ComponentProps<typeof ColumnsSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <ColumnsSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Which columns the table shows and how it shows them. Applies as it changes:
  * the table is right behind the sheet on a wide screen. Showing a column and
  * opening a group into its details are separate sections, so every switch
  * lines up and the details read as one set of choices.
  */
-export function ColumnsSheet({
+function ColumnsSheetContent({
   open,
   onOpenChange,
   layout,

@@ -27,7 +27,6 @@ import {
 import { useFormat } from '@/lib/format'
 import { normalize } from '@/lib/search'
 import { NotFound } from '../../../-shared/not-found'
-import { ScheduleSheet } from '../../../-shared/schedule-sheet'
 import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { shownScore } from '../../../-shared/skill/score-chip'
 import {
@@ -45,6 +44,12 @@ import { Toolbar } from './-index/toolbar'
 import { useSessionFacts, type SessionFacts } from './-index/use-session-facts'
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
+import { lazySheet } from '@/components/ui/sheet'
+
+/* Scheduling is a drawer of its own: loaded as its button is neared, not with the list. */
+const schedule = lazySheet(() =>
+  import('../../../-shared/schedule-sheet').then((module) => module.ScheduleSheet),
+)
 
 export const Route = createFileRoute('/app/grupo/$groupId/peladas/')({
   head: () => pageHead({ title: 'meta.group.sessions.title' }),
@@ -167,6 +172,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
             icon={<Plus />}
             label={intl.formatMessage({ id: 'home.schedule' })}
             testId="sessions-schedule"
+            onIntent={schedule.preload}
             onClick={() => {
               setScheduling(true)
             }}
@@ -216,7 +222,7 @@ function Sessions({ groupId }: { groupId: GroupId }) {
         </>
       )}
       {group ? (
-        <ScheduleSheet group={group} open={scheduling} onOpenChange={setScheduling} />
+        <schedule.Sheet group={group} open={scheduling} onOpenChange={setScheduling} />
       ) : null}
     </Screen>
   )

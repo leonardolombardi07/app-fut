@@ -20,7 +20,7 @@ import {
 } from '@repo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useId, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
@@ -35,6 +35,7 @@ import { useStageNames } from '@/lib/competition/stage-names'
 import { createChampionship, useNow, useVenues } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
 import { FormatCard } from './format-card'
+import { WhileOpen } from '@/components/ui/sheet'
 import { FormatCheck, useFormatCheck } from './stage-builder'
 
 /** The organizer's two most asked-for changes to any format, applied to its knockouts. */
@@ -137,6 +138,15 @@ type Props = {
   onOpenChange: (open: boolean) => void
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function NewChampionshipSheet(props: ComponentProps<typeof NewChampionshipSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <NewChampionshipSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Start a championship with the least that makes one: a name, how many teams
  * and a format from the gallery. Timing, place and rules come with defaults
@@ -144,7 +154,7 @@ type Props = {
  * adjusted later, inside the championship. A format built stage by stage
  * still has its own page.
  */
-export function NewChampionshipSheet(props: Props) {
+function NewChampionshipSheetContent(props: Props) {
   const key = useOpenKey(props.open)
   return <NewChampionshipDrawer key={key} {...props} />
 }

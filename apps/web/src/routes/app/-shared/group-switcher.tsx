@@ -1,9 +1,10 @@
+import { type ComponentProps } from 'react'
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { Check, ChevronRight, PlusCircle } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
@@ -82,12 +83,21 @@ export function GroupList({
   )
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function GroupSwitcherSheet(props: ComponentProps<typeof GroupSwitcherSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <GroupSwitcherSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Switching group is going to that group's home: the address says which group
  * the app shows, so there is nothing else to set. Below the groups, the way to
  * everything that is the person's and not one group's.
  */
-export function GroupSwitcherSheet({
+function GroupSwitcherSheetContent({
   viewerId,
   currentId,
   initials,

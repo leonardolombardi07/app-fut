@@ -16,14 +16,14 @@ import {
   type SplitInput,
   type SplitMethod,
 } from '@repo/domain'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Combobox } from '@/components/ui/combobox'
 import { RequiredMark, TextArea, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { recordExpense, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
@@ -107,11 +107,20 @@ function splitOf(draft: ExpenseDraft): SplitInput | undefined {
 const shareInput =
   'min-h-11 w-24 rounded-xl border border-border bg-surface px-3 text-right text-base text-text aria-invalid:border-danger'
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function ExpenseSheet(props: ComponentProps<typeof ExpenseSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <ExpenseSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Record or edit an expense: what, how much, who paid and who divides it. The
  * split is previewed with the same function the server resolves it with.
  */
-export function ExpenseSheet({
+function ExpenseSheetContent({
   open,
   onClose,
   groupId,
