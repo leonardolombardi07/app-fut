@@ -6,7 +6,7 @@ import {
   type Session,
   type SessionId,
 } from '@repo/domain'
-import { Plus, Search, UserPlus } from 'lucide-react'
+import { Plus, Search, UserMinus, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -92,8 +92,11 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   const roster = useRoster(session.id, session.capacity)
   const players = usePlayers()
   const memberships = useMemberships(session.groupId)
-  /* Only an organizer answers for someone, and only while answers are open. */
-  const answers = can('session.manage') && session.status === 'scheduled'
+  /*
+   * Only an organizer answers for someone: while answers are open, and later
+   * to put a live or finished day's list right.
+   */
+  const answers = can('session.manage') && session.status !== 'cancelled'
   const [searching, setSearching] = useState(false)
   const [filter, setFilter] = useState('')
   const [adding, setAdding] = useState('')
@@ -241,6 +244,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
               ? lists.confirmed.findIndex((row) => row.player.id === player.id)
               : lists.waitlist.findIndex((row) => row.player.id === player.id)
           const going = attendance?.answer === 'in'
+          const name = displayName(player)
           return (
             <PlayerRow
               key={player.id}
@@ -263,13 +267,13 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
                     </Badge>
                   ) : null}
                   {answers ? (
-                    <GoingCheck
-                      name={displayName(player)}
-                      checked={going}
+                    <ListToggle
+                      name={name}
+                      going={going}
                       busy={pending.has(player.id)}
-                      testId={`participants-check-${player.id}`}
-                      onChange={(next) => {
-                        answer(player.id, next)
+                      testId={`participants-${going ? 'remove' : 'add'}-${player.id}`}
+                      onToggle={() => {
+                        answer(player.id, !going)
                       }}
                     />
                   ) : null}
@@ -313,6 +317,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
       title={intl.formatMessage({ id: 'board.participants' })}
       onClose={onClose}
       testId="participants-side"
+      column
       actions={
         <>
           <IconButton
@@ -460,35 +465,45 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   )
 }
 
-/** A box to tick someone onto the list or off it, as big as a thumb. */
-function GoingCheck({
+/**
+ * Takes someone off the list, or puts them on it, in one tap as big as a
+ * thumb: what it does is its icon and its name, never a box to read.
+ */
+function ListToggle({
   name,
-  checked,
+  going,
   busy,
   testId,
-  onChange,
+  onToggle,
 }: {
   name: string
-  checked: boolean
+  going: boolean
   busy: boolean
   testId: string
-  onChange: (checked: boolean) => void
+  onToggle: () => void
 }) {
   const intl = useIntl()
+  const label = intl.formatMessage(
+    { id: going ? 'participants.remove' : 'participants.put' },
+    { name },
+  )
   return (
-    <label className="-my-1 -mr-2 flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-surface-muted has-disabled:cursor-progress">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={busy}
-        aria-busy={busy}
-        aria-label={intl.formatMessage({ id: 'participants.going' }, { name })}
-        data-testid={testId}
-        className="size-5 cursor-pointer accent-action disabled:cursor-progress disabled:opacity-50"
-        onChange={(event) => {
-          onChange(event.target.checked)
-        }}
-      />
-    </label>
+    <IconButton
+      label={label}
+      disabled={busy}
+      aria-busy={busy}
+      data-testid={testId}
+      className={cn(
+        '-my-1 -mr-2 text-text-muted',
+        going ? 'hover:text-danger' : 'hover:text-positive',
+      )}
+      onClick={onToggle}
+    >
+      {going ? (
+        <UserMinus aria-hidden="true" className="size-5" />
+      ) : (
+        <UserPlus aria-hidden="true" className="size-5" />
+      )}
+    </IconButton>
   )
 }

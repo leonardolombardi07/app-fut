@@ -36,6 +36,7 @@ import {
   type Edit,
 } from '../../../../-shared/team-board/team-actions'
 import { TeamBoard } from '../../../../-shared/team-board/team-board'
+import { ZoomControls, useBoardZoom, zoomClass } from '../../../../-shared/team-board/board-zoom'
 import { TeamColourEditor } from '../../../../-shared/team-board/team-colour'
 import { TeamMenu } from '../../../../-shared/team-board/team-menu'
 import { TiesSheet } from '../../../../-shared/affinity/ties-sheet'
@@ -95,6 +96,7 @@ export function TeamEditor({
   /* Ids for suggested teams, so they are the same team from render to render. */
   const [teamIds] = useState(() => Array.from({ length: maxBoardTeams }, () => newTeamId()))
   const participants = useParticipants(session.id)
+  const zoom = useBoardZoom()
 
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -272,6 +274,8 @@ export function TeamEditor({
           </span>
         ) : null}
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+          <ZoomControls />
+          <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
           <SuggestionsPanel
             teams={teams}
             squad={squad}
@@ -425,6 +429,8 @@ export function TeamEditor({
           }
           teamName={(team) => <TeamLink team={team} sessionId={session.id} />}
           onParticipants={participants.open}
+          adding={editable ? adding : undefined}
+          contentClass={zoomClass[zoom]}
           teamMenu={
             editable
               ? (team) => (

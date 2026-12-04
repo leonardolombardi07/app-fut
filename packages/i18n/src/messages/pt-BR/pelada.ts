@@ -325,7 +325,8 @@ export const pelada = {
   'participants.add.unanswered': 'Sem resposta',
   'participants.add.waitlist': 'Já está na espera',
   'participants.new': 'Novo jogador na lista',
-  'participants.going': '{name} vai',
+  'participants.remove': 'Tirar {name} da lista',
+  'participants.put': 'Pôr {name} na lista',
   'participants.full': 'Lista cheia: quem entrar agora fica na espera.',
   'participants.open':
     '{count, plural, =0 {Lista de participantes, ninguém confirmado} one {Lista de participantes, # confirmado} other {Lista de participantes, # confirmados}}',

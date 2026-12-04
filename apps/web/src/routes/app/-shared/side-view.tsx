@@ -20,6 +20,7 @@ export function SideView({
   footer,
   onClose,
   testId,
+  column = false,
   children,
 }: {
   title: string
@@ -30,13 +31,18 @@ export function SideView({
   footer?: ReactNode
   onClose: () => void
   testId?: string
+  /**
+   * Stays a resizable column even beside a screen that owns the window (the
+   * participants, C7.2.6), which lays out beside it; others open over it.
+   */
+  column?: boolean
   children: ReactNode
 }) {
   const intl = useIntl()
   const split = useSplitView()
   const [expanded, setExpanded] = useState(false)
   /* A screen that owns the window has no column to share: the view opens over it. */
-  const full = useSideFull()
+  const full = useSideFull() && !column
   const closeLabel = intl.formatMessage({ id: 'common.close' })
 
   if (split && (expanded || full)) {

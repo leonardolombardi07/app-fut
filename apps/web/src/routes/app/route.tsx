@@ -9,7 +9,6 @@ import {
   useMembershipsOf,
   useViewer,
 } from '@/lib/data'
-import { cn } from '@/lib/cn'
 import { useAppTheme } from '@/lib/theme'
 import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
@@ -81,7 +80,8 @@ function Shell() {
 
   return (
     <>
-      <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
+      {/* A row on wide screens, also where the screen owns the window: a column may open beside it. */}
+      <div className="min-h-dvh w-full bg-surface md:flex">
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
         {immersive ? null : (
           <Suspense fallback={<RailSkeleton />}>

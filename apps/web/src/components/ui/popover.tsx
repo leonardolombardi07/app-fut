@@ -58,7 +58,7 @@ export function Popover({
         <BasePopover.Positioner sideOffset={6} align={align} className="z-50">
           <BasePopover.Popup
             className={cn(
-              'max-h-96 w-80 max-w-dvw overflow-y-auto rounded-xl border border-border bg-surface p-3 text-text shadow-lg outline-none',
+              'max-h-96 w-80 max-w-dvw scroll-popup overflow-y-auto rounded-xl border border-border bg-surface p-3 text-text shadow-lg outline-none',
               className,
             )}
           >

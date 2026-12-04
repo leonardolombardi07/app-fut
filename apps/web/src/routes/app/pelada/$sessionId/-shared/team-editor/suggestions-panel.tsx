@@ -17,7 +17,7 @@ import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
-import { BalanceTable } from '../../../../-shared/team-board/balance-table'
+import { BalanceTable, TeamAverages } from '../../../../-shared/team-board/balance-table'
 import { painted, type Edit } from '../../../../-shared/team-board/team-actions'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import {
@@ -228,9 +228,13 @@ export function SuggestionsPanel({
               <FormattedMessage id={balanceLabels[balance.severity]} />
             </Badge>
           </h3>
-          <p className="text-xs text-text-muted">
+          <h4 className="sr-only">
+            <FormattedMessage id="teams.averages" />
+          </h4>
+          <TeamAverages teams={teams} squad={squad} />
+          <h4 className="mt-2 text-xs text-text-muted">
             <FormattedMessage id="teams.compare" />
-          </p>
+          </h4>
           <BalanceTable teams={teams} squad={squad} />
         </section>
       ) : null}

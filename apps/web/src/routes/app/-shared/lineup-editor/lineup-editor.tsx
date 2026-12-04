@@ -27,10 +27,12 @@ import { LensMenu } from '../lens/lens-menu'
 import { Pitch, type PitchPlace } from '../pitch'
 import { PlayerMarker } from '../player-marker'
 import { PlayerLink, usePeek } from '../player-peek'
+import { ColumnAdd } from '../player-add/column-add'
 import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
 import { moved, placed, reshaped, type Edit } from '../team-board/team-actions'
+import { addingOffers, type BoardAdding } from '../team-board/adding'
 import { useSettled } from '../use-settled'
 import { type Squad } from '../use-squad'
 import { CompareIcon } from '../compare-icon'
@@ -40,6 +42,9 @@ import { TeamShape } from './team-shape'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
+/* "Adicionar jogador" under a pitch and in the people waiting, quiet as the board's column foot. */
+const addClass =
+  'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface-muted hover:text-text md:min-h-10'
 
 /* More waiting than one row holds on a wide board: they go in a column beside the pitches. */
 const besideFrom = 9
@@ -128,6 +133,8 @@ export function LineupEditor<Team extends TeamSheet>({
   quickCompare = false,
   selectionNote,
   onParticipants,
+  adding,
+  contentClass,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -165,6 +172,10 @@ export function LineupEditor<Team extends TeamSheet>({
   selectionNote?: ((pick: BoardPick) => ReactNode) | undefined
   /** Opens the list of who is going, from the people waiting, as the board's Quadro does. */
   onParticipants?: (() => void) | undefined
+  /** Who "Adicionar jogador" under a pitch, or among the people waiting, can add, as on the Quadro. */
+  adding?: BoardAdding | undefined
+  /** On the waiting area and the pitches, such as the board's zoom. */
+  contentClass?: string | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -455,19 +466,40 @@ export function LineupEditor<Team extends TeamSheet>({
    */
   const beside = !focused && waitingOpen && waiting.length >= besideFrom
 
-  /* Where the people waiting come from, beside their heading. */
+  /* Where the people waiting come from, beside their heading: named, so it is found. */
   const participants =
     onParticipants === undefined ? null : (
-      <IconButton
-        label={intl.formatMessage({ id: 'board.participants' })}
-        aria-haspopup="dialog"
+      <Button
+        variant="ghost"
+        size="sm"
         data-testid="board-participants"
-        className="-my-1 md:size-9"
+        className="-my-1 shrink-0"
         onClick={onParticipants}
       >
         <UserPlus aria-hidden="true" className="size-4" />
-      </IconButton>
+        <FormattedMessage id="board.participants" />
+      </Button>
     )
+
+  /** "Adicionar jogador" for a team, or for the people waiting (`null`). */
+  function addTo(column: TeamId | null, testId: string) {
+    if (adding === undefined || picked || !addingOffers(adding, column)) return null
+    return (
+      <ColumnAdd
+        groups={() => adding.groups(column)}
+        onPick={(playerId) => {
+          adding.pick(playerId, column)
+        }}
+        onCreate={
+          adding.create === undefined
+            ? undefined
+            : (name) => adding.create?.(name, column) ?? Promise.resolve(false)
+        }
+        buttonClass={addClass}
+        testId={testId}
+      />
+    )
+  }
 
   /* Nobody waiting: one quiet line that still takes a drop. */
   const waitingArea =
@@ -554,6 +586,9 @@ export function LineupEditor<Team extends TeamSheet>({
             ))}
           </ul>
         )}
+        {(!focused && !waitingOpen) || adding === undefined ? null : (
+          <div className="mt-1">{addTo(null, 'add-player-waiting')}</div>
+        )}
         {picked && picked.teamId !== null ? (
           <button
             type="button"
@@ -574,7 +609,13 @@ export function LineupEditor<Team extends TeamSheet>({
       {insights && shownLens === undefined ? (
         <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
       ) : null}
-      <div className={cn('flex flex-col gap-3', beside && '@4xl:flex-row @4xl:items-start')}>
+      <div
+        className={cn(
+          'flex flex-col gap-3',
+          beside && '@4xl:flex-row @4xl:items-start',
+          contentClass,
+        )}
+      >
         {focused ? null : waitingArea}
 
         {/* Its own container: beside who waits, the pitches lay out by the room left. */}
@@ -662,6 +703,7 @@ export function LineupEditor<Team extends TeamSheet>({
                         <FormattedMessage id="board.move.team" values={{ team: team.name }} />
                       </button>
                     ) : null}
+                    {addTo(team.id, `add-player-${team.id}`)}
                     {shapes && onEdit ? (
                       <div data-testid={`shape-${team.id}`}>
                         <TeamShape

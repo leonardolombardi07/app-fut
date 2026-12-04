@@ -793,6 +793,11 @@ export const commands = {
     input: z.object({ sessionId: SessionId }),
     touches: ['sessions', 'bookings'],
   }),
+  /**
+   * Going or not. Open to the players while the day is scheduled; an
+   * organizer may also answer for someone on a live or finished day, to put
+   * the list right, never on a cancelled one.
+   */
   answerSession: command({
     input: z.object({
       /** Used only when this is the player's first answer for the session. */

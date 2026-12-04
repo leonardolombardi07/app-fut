@@ -83,3 +83,38 @@ const choices = [
   'position',
   'notes',
 ] as const satisfies readonly (keyof CardDisplay)[]
+
+/**
+ * How big a card is for what it shows (C7.2.1): the photo sets the height of
+ * the name's row, and without position, score and notes the second row goes,
+ * and with it the room a column needs. Classes, so they are seen by Tailwind.
+ */
+export type CardSize = {
+  /** The card's height, also its drop shadow's. */
+  height: string
+  /** A column's width, also the shadow of a column in hand. */
+  column: string
+  /** The card that follows the pointer: the column's width less its padding. */
+  ghost: string
+  /** Whether the second row (position, score, notes) shows. */
+  details: boolean
+}
+
+export function cardSize(display: CardDisplay): CardSize {
+  const details = display.position !== 'none' || display.score || display.notes
+  if (details) {
+    return {
+      height: display.photo ? 'h-20' : 'h-17',
+      column: 'w-72',
+      ghost: 'w-67',
+      details,
+    }
+  }
+  return {
+    /* One row stays a thumb's height, with room for the card's two buttons. */
+    height: display.photo ? 'h-12' : 'h-11',
+    column: 'w-64',
+    ghost: 'w-59',
+    details,
+  }
+}

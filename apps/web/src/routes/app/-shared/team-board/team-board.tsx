@@ -22,10 +22,12 @@ import { DragGhost } from '../drag/drag-ghost'
 import { useDrag, type Point } from '../drag/use-drag'
 import { usePan } from '../drag/use-pan'
 import { ColumnAdd } from '../player-add/column-add'
-import { type CandidateGroup } from '../player-add/player-search'
 import { nameOf, type Squad } from '../use-squad'
+import { addingOffers, type BoardAdding } from './adding'
 import { columnMatcher, noColumnFilter, type ColumnFilter } from './board-filter'
 import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
+import { useBoardZoom, zoomClass } from './board-zoom'
+import { cardSize, useCardDisplay } from './card-display'
 import { ColumnFilterCue } from './column-filter'
 import { usePeek } from '../player-peek'
 import { PlayerMenu, PlayerPanelActions, type PlayerCommands } from './player-actions'
@@ -49,22 +51,11 @@ type Drop = { kind: 'card'; teamId: TeamId | null; index: number } | { kind: 'te
 const waitingColumn = 'waiting'
 /** A column of the board: a team's, or the people waiting. */
 type ColumnKey = TeamId | typeof waitingColumn
+/* A column's width follows what its cards show (`cardSize`). */
 const columnClass =
-  'relative flex w-72 shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-muted'
+  'relative flex shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-muted'
 const footerClass =
-  'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface hover:text-text md:min-h-10'
-
-/**
- * Who a column's "Adicionar jogador" offers, and what picking someone does.
- * The board alone knows only who is waiting; a session also knows who else
- * could come.
- */
-export type BoardAdding = {
-  groups: (column: TeamId | null) => readonly CandidateGroup[]
-  pick: (playerId: PlayerId, column: TeamId | null) => void
-  /** Someone new, named as typed, into the column. Absent where nobody new can join. */
-  create?: ((name: string, column: TeamId | null) => Promise<boolean>) | undefined
-}
+  'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-semibold text-text-muted hover:bg-surface hover:text-text md:min-h-10'
 
 /**
  * A place among the others in sight as a place among all of them: before the
@@ -145,6 +136,8 @@ export function TeamBoard({
   /* Kept in sight while the others scroll. This person's view, so never saved. */
   const [pinnedId, setPinnedId] = useState<TeamId>()
   const editable = onEdit !== undefined
+  const size = cardSize(useCardDisplay())
+  const zoom = useBoardZoom()
 
   const waiting = useMemo(() => waitingOf(teams, squad.poolIds), [teams, squad.poolIds])
   const shownTeams = useMemo(
@@ -354,10 +347,21 @@ export function TeamBoard({
 
   const adding: BoardAdding | undefined =
     givenAdding ??
-    (onEdit && waiting.length > 0
+    (onEdit
       ? {
           groups(column) {
-            if (column === null) return []
+            /* Into the people waiting: whoever is on a team, under it. */
+            if (column === null) {
+              return teams.flatMap((team) => {
+                const people = cardsOf(team).flatMap((id) => {
+                  const person = squad.byId.get(id)
+                  return person ? [{ player: person.player, name: person.name }] : []
+                })
+                return people.length === 0
+                  ? []
+                  : [{ key: team.id, label: team.name, people, idle: true }]
+              })
+            }
             const people = waitingShown.flatMap((id) => {
               const person = squad.byId.get(id)
               return person ? [{ player: person.player, name: person.name }] : []
@@ -371,8 +375,17 @@ export function TeamBoard({
               },
             ]
           },
+          has(column) {
+            return column === null
+              ? teams.some((team) => cardsOf(team).length > 0)
+              : waiting.length > 0
+          },
           pick(playerId, column) {
-            if (column === null) return
+            if (column === null) {
+              const from = teams.find((team) => squadOf(team.lineup).includes(playerId))
+              if (from) commands.move?.({ playerId, teamId: from.id }, { kind: 'waiting' })
+              return
+            }
             commands.move?.({ playerId, teamId: null }, { kind: 'team', teamId: column })
           },
         }
@@ -475,7 +488,9 @@ export function TeamBoard({
   }
 
   const otherTeamIds = shownTeams.filter((team) => team.id !== heldTeamId).map((team) => team.id)
-  const columnShadow = <div aria-hidden="true" className="h-80 w-72 shrink-0 rounded-2xl bg-drop" />
+  const columnShadow = (
+    <div aria-hidden="true" className={cn('h-80 shrink-0 rounded-2xl bg-drop', size.column)} />
+  )
   const ghostFacts = heldPick && factsOf(heldPick)
   const ghostTeam = teams.find((team) => team.id === heldTeamId)
 
@@ -494,6 +509,7 @@ export function TeamBoard({
         className={cn(
           'scroll-thin flex items-start gap-3 overflow-x-auto px-4 pt-5 pb-3 md:px-1',
           fill && 'md:absolute md:inset-0',
+          zoomClass[zoom],
           held === undefined && 'snap-x snap-mandatory scroll-px-4 md:snap-none',
         )}
       >
@@ -504,6 +520,7 @@ export function TeamBoard({
             data-testid="board-waiting"
             className={cn(
               columnClass,
+              size.column,
               'md:max-h-full',
               /* With nobody in it, a phone's first screen is for the teams. */
               waiting.length === 0 && 'max-md:w-40',
@@ -537,14 +554,18 @@ export function TeamBoard({
               )}
             </div>
             {cardList(null, waitingShown)}
-            {adding?.create === undefined ? null : (
+            {adding === undefined || !addingOffers(adding, null) ? null : (
               <div className="p-1">
                 <ColumnAdd
                   groups={() => adding.groups(null)}
                   onPick={(playerId) => {
                     adding.pick(playerId, null)
                   }}
-                  onCreate={(name) => adding.create?.(name, null) ?? Promise.resolve(false)}
+                  onCreate={
+                    adding.create === undefined
+                      ? undefined
+                      : (name) => adding.create?.(name, null) ?? Promise.resolve(false)
+                  }
                   buttonClass={footerClass}
                   testId="add-player-waiting"
                 />
@@ -554,7 +575,6 @@ export function TeamBoard({
               <div className="p-1">
                 <button
                   type="button"
-                  aria-haspopup="dialog"
                   data-testid="board-participants"
                   onClick={onParticipants}
                   className={footerClass}
@@ -591,6 +611,7 @@ export function TeamBoard({
                 data-testid={`team-${team.id}`}
                 className={cn(
                   columnClass,
+                  size.column,
                   'md:max-h-full',
                   pinnedId === team.id && 'md:sticky md:left-0 md:z-10 md:shadow-lg',
                   team.id === heldTeamId && (teamDrop ? 'hidden' : 'opacity-40'),
@@ -628,7 +649,7 @@ export function TeamBoard({
                   </p>
                 )}
                 {cardList(team.id, cardsOf(team))}
-                {adding === undefined ? null : (
+                {adding === undefined || !addingOffers(adding, team.id) ? null : (
                   <div className="p-1">
                     <ColumnAdd
                       groups={() => adding.groups(team.id)}
@@ -695,7 +716,12 @@ export function TeamBoard({
       ) : null}
       {ghostTeam ? (
         <DragGhost ghostRef={drag.ghostRef} tilted>
-          <div className="w-72 rounded-2xl bg-surface-muted p-3 font-display text-2xl uppercase shadow-xl">
+          <div
+            className={cn(
+              'rounded-2xl bg-surface-muted p-3 font-display text-2xl uppercase shadow-xl',
+              size.column,
+            )}
+          >
             {ghostTeam.name}
           </div>
         </DragGhost>

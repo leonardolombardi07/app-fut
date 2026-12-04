@@ -168,7 +168,7 @@ export function PlayerSearch({
             data-testid={`${testId}-list`}
             className="flex max-h-80 min-h-0 w-(--anchor-width) max-w-dvw min-w-64 flex-col overflow-hidden rounded-xl border border-border bg-surface text-text shadow-lg outline-none"
           >
-            <BaseCombobox.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 empty:hidden">
+            <BaseCombobox.List className="min-h-0 flex-1 scroll-popup overflow-y-auto overscroll-contain p-1 empty:hidden">
               {(section: Section) => (
                 <BaseCombobox.Group
                   key={section.value}

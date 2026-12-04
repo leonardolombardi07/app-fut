@@ -29,7 +29,7 @@ export function Menu({
       <BaseMenu.Trigger render={trigger} openOnHover={openOnHover} delay={300} closeDelay={150} />
       <BaseMenu.Portal>
         <BaseMenu.Positioner sideOffset={6} align={align} className="z-50">
-          <BaseMenu.Popup className="max-h-96 min-w-48 overflow-y-auto rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none">
+          <BaseMenu.Popup className="max-h-96 min-w-48 scroll-popup overflow-y-auto rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none">
             {children}
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
@@ -134,7 +134,7 @@ export function MenuSubmenu({
       </BaseMenu.SubmenuTrigger>
       <BaseMenu.Portal>
         <BaseMenu.Positioner sideOffset={4} alignOffset={-4} collisionPadding={8} className="z-50">
-          <BaseMenu.Popup className="max-h-96 max-w-dvw min-w-48 overflow-y-auto rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none">
+          <BaseMenu.Popup className="max-h-96 max-w-dvw min-w-48 scroll-popup overflow-y-auto rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none">
             {children}
           </BaseMenu.Popup>
         </BaseMenu.Positioner>
