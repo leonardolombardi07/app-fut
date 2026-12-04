@@ -239,7 +239,6 @@ export const stats = {
   'stats.ranking.search': 'Filtrar por jogador',
   'stats.ranking.mine': 'Só os meus',
   'stats.ranking.empty': 'Ninguém com esse nome nesse ranking',
-  'stats.ranking.more': 'Mostrar mais {count} (de {total})',
   'stats.rule.goals': 'Todos os gols do período, inclusive os do total do dia',
   'stats.rule.pointsRate':
     'Pontos sobre pontos possíveis, com pelo menos {count, plural, one {# pelada} other {# peladas}}',

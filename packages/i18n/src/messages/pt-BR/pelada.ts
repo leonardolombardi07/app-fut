@@ -7,7 +7,6 @@ export const pelada = {
   'sessions.upcoming': 'Próximas',
   'sessions.open': 'Faltou fechar',
   'sessions.past': 'Histórico',
-  'sessions.more': 'Mostrar mais',
   'sessions.card.more': 'Mais ações da pelada {day}',
   'sessions.players': '{count, plural, one {# jogador} other {# jogadores}}',
   'sessions.day': '{weekday}, {date}',

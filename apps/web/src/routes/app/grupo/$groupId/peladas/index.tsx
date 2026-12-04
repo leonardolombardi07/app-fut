@@ -44,6 +44,7 @@ import { SessionMenu } from '../../../-shared/session-menu'
 import { Toolbar } from './-index/toolbar'
 import { useSessionFacts, type SessionFacts } from './-index/use-session-facts'
 import { pageHead } from '@/lib/head'
+import { useVirtualList } from '../../../-shared/virtual-list'
 
 export const Route = createFileRoute('/app/grupo/$groupId/peladas/')({
   head: () => pageHead({ title: 'meta.group.sessions.title' }),
@@ -51,7 +52,8 @@ export const Route = createFileRoute('/app/grupo/$groupId/peladas/')({
   component: SessionsScreen,
 })
 
-const pageSize = 24
+/** A day's card, in pixels, before it is measured. */
+const cardHeight = 164
 
 const sectionTitle = {
   upcoming: 'sessions.upcoming',
@@ -201,9 +203,8 @@ function Sessions({ groupId }: { groupId: GroupId }) {
                 : {})}
             />
           ) : (
-            /* A new search starts again from the first page. */
             <Results
-              key={JSON.stringify(searchOf(filters))}
+              listKey={`sessions:${groupId}:${JSON.stringify(searchOf(filters))}`}
               rows={rows}
               sectioned={filters.sort === 'date'}
               players={players}
@@ -256,84 +257,85 @@ function sortRows(rows: Row[], sort: Filters['sort']): Row[] {
 const gridClass = 'grid grid-cards gap-3 md:gap-4'
 
 function Results({
+  listKey,
   rows,
   sectioned,
-  players,
-  venueNames,
-  insights,
-  manages,
+  ...cardProps
 }: {
+  /** The group and the search: where each list was is kept under it. */
+  listKey: string
   rows: readonly Row[]
   sectioned: boolean
+} & CardProps) {
+  const intl = useIntl()
+  if (!sectioned) return <Cards listKey={listKey} list={rows} {...cardProps} />
+  return (['upcoming', 'open', 'past'] as const).map((phase) => {
+    const list = rows.filter((row) => row.phase === phase)
+    return list.length === 0 ? null : (
+      <Section key={phase} title={intl.formatMessage({ id: sectionTitle[phase] })}>
+        <Cards listKey={`${listKey}:${phase}`} list={list} {...cardProps} />
+      </Section>
+    )
+  })
+}
+
+type CardProps = {
   players: ReadonlyMap<PlayerId, Player>
   /** Whoever manages the group's peladas: each card gets a menu to delete it. */
   manages: boolean
   venueNames: ReadonlyMap<VenueId, string>
   insights: GroupInsights
-}) {
+}
+
+/** A grid of days that draws only the rows near the screen: a group plays every week for years. */
+function Cards({
+  listKey,
+  list,
+  players,
+  venueNames,
+  insights,
+  manages,
+}: { listKey: string; list: readonly Row[] } & CardProps) {
   const intl = useIntl()
   const format = useFormat()
-  const [shown, setShown] = useState(pageSize)
-  const visible = rows.slice(0, shown)
-
-  function cards(list: readonly Row[]) {
-    return (
-      <ul className={gridClass}>
-        {list.map(({ session, facts }) => {
-          const mvp = facts.mvp === null ? undefined : players.get(facts.mvp)
-          return (
-            <SessionCard
-              key={session.id}
-              session={session}
-              facts={facts}
-              venueName={venueNames.get(session.venueId)}
-              mvp={
-                mvp ? { player: mvp, score: shownScore(insights.ratings.get(mvp.id)) } : undefined
-              }
-              {...(manages
-                ? {
-                    menu: (
-                      <SessionMenu
-                        session={session}
-                        label={intl.formatMessage(
-                          { id: 'sessions.card.more' },
-                          { day: session.name ?? format.date(session.startsAt) },
-                        )}
-                      />
-                    ),
-                  }
-                : {})}
-            />
-          )
-        })}
-      </ul>
-    )
-  }
-
+  const { ref, start, end } = useVirtualList({
+    count: list.length,
+    estimate: cardHeight,
+    cacheKey: listKey,
+  })
+  /* The cards are made again only for a new range: the passes that settle the padding reuse them. */
+  const cards = useMemo(
+    () =>
+      list.slice(start, end).map(({ session, facts }) => {
+        const mvp = facts.mvp === null ? undefined : players.get(facts.mvp)
+        return (
+          <SessionCard
+            key={session.id}
+            session={session}
+            facts={facts}
+            venueName={venueNames.get(session.venueId)}
+            mvp={mvp ? { player: mvp, score: shownScore(insights.ratings.get(mvp.id)) } : undefined}
+            {...(manages
+              ? {
+                  menu: (
+                    <SessionMenu
+                      session={session}
+                      label={intl.formatMessage(
+                        { id: 'sessions.card.more' },
+                        { day: session.name ?? format.date(session.startsAt) },
+                      )}
+                    />
+                  ),
+                }
+              : {})}
+          />
+        )
+      }),
+    [list, start, end, players, venueNames, insights, manages, intl, format],
+  )
   return (
-    <>
-      {sectioned
-        ? (['upcoming', 'open', 'past'] as const).map((phase) => {
-            const list = visible.filter((row) => row.phase === phase)
-            return list.length === 0 ? null : (
-              <Section key={phase} title={intl.formatMessage({ id: sectionTitle[phase] })}>
-                {cards(list)}
-              </Section>
-            )
-          })
-        : cards(visible)}
-      {rows.length > shown ? (
-        <Button
-          variant="secondary"
-          className="self-center"
-          data-testid="sessions-more"
-          onClick={() => {
-            setShown(shown + pageSize)
-          }}
-        >
-          <FormattedMessage id="sessions.more" />
-        </Button>
-      ) : null}
-    </>
+    <ul ref={ref} className={gridClass}>
+      {cards}
+    </ul>
   )
 }
