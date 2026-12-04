@@ -85,7 +85,7 @@ function Matches({ session }: { session: Session }) {
   const runsLive = records && session.status !== 'finished'
 
   return (
-    <SessionHub session={session} tab="matches">
+    <SessionHub session={session} tab="matches" squad={squad}>
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-5">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
           <Section title={intl.formatMessage({ id: 'matches.title' })}>

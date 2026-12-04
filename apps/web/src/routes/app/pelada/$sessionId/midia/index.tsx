@@ -6,6 +6,7 @@ import { MediaGallery } from '../../../-shared/media/media-gallery'
 import { useSessionMediaScope } from '../-shared/media-scope'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
+import { useSessionSquad } from '../-shared/use-session-day'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { pageHead } from '@/lib/head'
 
@@ -31,8 +32,9 @@ function Media({ session }: { session: Session }) {
   const play = useSessionPlay(session.id)
   const scope = useSessionMediaScope(session, play)
   const media = useMediaOf(session.groupId, scope.context)
+  const squad = useSessionSquad(session)
   return (
-    <SessionHub session={session} tab="media">
+    <SessionHub session={session} tab="media" squad={squad}>
       <MediaGallery scope={scope} media={media} />
     </SessionHub>
   )

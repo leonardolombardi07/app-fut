@@ -5,6 +5,7 @@ import { buttonClass } from '@/components/ui/button'
 import { useSession, useStanding, useViewer } from '@/lib/data'
 import { NotFound } from '../../../-shared/not-found'
 import { SessionHub } from '../-shared/session-hub'
+import { useSessionSquad } from '../-shared/use-session-day'
 import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { Hiring } from './-index/hiring'
 import { KeeperView } from './-index/keeper-view'
@@ -31,11 +32,13 @@ function KeeperPage({ session }: { session: Session }) {
   const viewer = useViewer()
   const { can } = useStanding(session.groupId, viewer.playerId)
   const calls = useKeeperCalls(session.id)
+  const squad = useSessionSquad(session)
   const manages = can('call.manage') && session.status !== 'cancelled'
   return (
     <SessionHub
       session={session}
       tab={null}
+      squad={squad}
       actions={
         <Link
           to="/app/pelada/$sessionId"

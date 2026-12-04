@@ -31,7 +31,7 @@ function GuardedTeams({ session }: { session: Session }) {
 function OutsiderTeams({ session }: { session: Session }) {
   const { play, squad } = useSessionDay(session)
   return (
-    <SessionHub session={session} tab="teams">
+    <SessionHub session={session} tab="teams" squad={squad}>
       <h2 className="sr-only">
         <FormattedMessage id="hub.teams" />
       </h2>
@@ -43,7 +43,7 @@ function OutsiderTeams({ session }: { session: Session }) {
 function Teams({ session }: { session: Session }) {
   const day = useSessionDay(session)
   return (
-    <SessionHub session={session} tab="teams" fill>
+    <SessionHub session={session} tab="teams" squad={day.squad} fill>
       <h2 className="sr-only">
         <FormattedMessage id="hub.teams" />
       </h2>

@@ -8,6 +8,7 @@ import {
   samePlace,
   sameUses,
   sessionPlaces,
+  sessionTimesOf,
   storedUses,
   type MatchPlace,
   type VenueUse,
@@ -1905,6 +1906,41 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  setSessionTimes(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const { before, after } = input
+    const now = sessionTimesOf(session)
+    if (
+      now.startsAt !== before.startsAt ||
+      now.endsAt !== before.endsAt ||
+      now.startedAt !== before.startedAt ||
+      now.endedAt !== before.endedAt
+    ) {
+      refuse('conflict', 'Someone changed these times')
+    }
+    const planMoved = after.startsAt !== now.startsAt || after.endsAt !== now.endsAt
+    if (planMoved && session.status !== 'scheduled') {
+      refuse('conflict', 'When the day is meant to be changes only before it')
+    }
+    const playMoved = after.startedAt !== now.startedAt || after.endedAt !== now.endedAt
+    if (playMoved && session.status === 'scheduled') {
+      refuse('conflict', 'A day that has not started has no real start or end')
+    }
+    if (after.endedAt !== null && session.status !== 'finished') {
+      refuse('conflict', 'A day still being played has no end')
+    }
+    const next: Session = { ...session, startsAt: after.startsAt }
+    delete next.endsAt
+    delete next.startedAt
+    delete next.endedAt
+    if (after.endsAt !== null) next.endsAt = after.endsAt
+    if (after.startedAt !== null) next.startedAt = after.startedAt
+    if (after.endedAt !== null) next.endedAt = after.endedAt
+    ctx.db.put('sessions', next)
+  },
+
   renameSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
@@ -2061,7 +2097,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, session.groupId, 'board.operate')
     if (session.status === 'live') return
     if (session.status !== 'scheduled') refuse('conflict', 'This session cannot start')
-    ctx.db.put('sessions', { ...session, status: 'live' })
+    /* The real start, unless someone already said when it was. */
+    ctx.db.put('sessions', { ...session, status: 'live', startedAt: session.startedAt ?? ctx.now })
   },
 
   finishSession(ctx, input) {
@@ -2077,7 +2114,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           match.context.sessionId === session.id,
       )
     if (playing) refuse('conflict', 'End the match before the session')
-    ctx.db.put('sessions', { ...session, status: 'finished' })
+    ctx.db.put('sessions', {
+      ...session,
+      status: 'finished',
+      startedAt: session.startedAt ?? ctx.now,
+      endedAt: session.endedAt ?? ctx.now,
+    })
     /* The price set when the pelada was marked becomes its court expense, among those present. */
     const actor = signedIn(ctx)
     if (can(standingOf(ctx, session.groupId, actor), 'ledger.edit')) {

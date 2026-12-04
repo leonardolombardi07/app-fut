@@ -568,6 +568,19 @@ A session or a championship can play at more than one venue, each with the court
 
 Rejected: a list of places replacing `venueId` (hundreds of reads and the bookings would change for a case most days never have); copying the venue onto championship games (the court already says it).
 
+### When a day is played (2026-12-04)
+
+- **Four optional times**: `startsAt` (the plan, as before), `endsAt` (the planned end), `startedAt` and `endedAt` (what really happened). Absent is not known; a saved day without them parses as it is.
+- **Stamped, then corrected**: `startSession` sets `startedAt` and `finishSession` sets both, unless someone already said when. An organizer corrects them in the header's dates sheet.
+- **One command, `setSessionTimes`**, compare-and-set on all four (`SessionTimes`, checked by `sessionTimesProblem`: an end after its start, no day over 24 hours, no real end without a real start) and undoable as one step. The plan moves only while the day is scheduled, as with `updateSession`; the real start once it has started, the real end once it is finished.
+- **A form that submits**, not a live edit (section 19): the four hold together, and a half-typed date would be an invalid day.
+
+### The participants panel (2026-12-04)
+
+- **One panel for who is going**, `ParticipantsSide` beside the screen (`useOpenParticipants`, one key per session): the header's count, the overview, the board's Quadro and Campo, the data assistant and the empty board all open it. On a screen that owns the window (`/campo`), a `SideView` opens over it, as a player does.
+- **Built for filling the day**: the count ("Confirmados · 24", "· 24/30" coloured by how full: muted, amber from half, green when full), the shared add search (anyone of the group onto the list, or someone new), a filter in its header, a "+" for a new player, and a box to tick per person while answers are open. A tick is an answer for that person: confirmed by the API first, never undone (section 19).
+- **The header's average level** is the confirmed players' (`squad.pool`), from the screen's own squad, so insights are read once per screen; screens that need nothing else of the day call `useSessionSquad`.
+
 ### Skill and friendship
 
 - **One scale, 0 to 100.** Attributes live on the membership. A group of attributes is either one number or its details; its value and the overall by position are derived. Absent means unknown and is never shown or stored as zero.
@@ -739,6 +752,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
 | A match's own colours for one side (`setMatchColours`), while the side still wears what the change put on it | |
 | Places: a session's or championship's venues and courts, and where a session match was played (compare-and-set) | |
+| A session's times: planned start and end, real start and end, as one step (compare-and-set) | |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |
 | Championship games: add, move, postpone, re-pair, discard, restore, W.O., an auto-scheduled round | Changing a championship's format: confirmed with a preview, and the server generates games from it |
 | Championship settings: timing, time zone, discipline, registration, availability, referees (compare-and-set) | Abandoned games and their decisions: the teams act on them; a different decision is a new event |

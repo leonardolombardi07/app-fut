@@ -14,6 +14,7 @@ import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
 import { SessionHub } from '../-shared/session-hub'
+import { useSessionSquad } from '../-shared/use-session-day'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { pageHead } from '@/lib/head'
 
@@ -46,6 +47,7 @@ function Stats({ session }: { session: Session }) {
   const memberships = useMemberships(session.groupId)
   const stats = useSessionStats(session)
   const access = useSessionAccess(session)
+  const squad = useSessionSquad(session)
   const day = format.shortDay(session.startsAt)
   const label = session.name === undefined ? day : `${day}${dot}${session.name}`
   const year = new Date(session.startsAt).getFullYear()
@@ -54,6 +56,7 @@ function Stats({ session }: { session: Session }) {
     <SessionHub
       session={session}
       tab="stats"
+      squad={squad}
       actions={
         access === 'member' ? (
           <Link

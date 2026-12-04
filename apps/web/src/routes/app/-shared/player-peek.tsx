@@ -97,6 +97,15 @@ export function PeekProvider({
 }
 
 const SideGroupContext = createContext<GroupId | undefined>(undefined)
+const SideFullContext = createContext(false)
+
+/**
+ * Whether the screen owns the whole window (the board, the scoreboard), so a
+ * view beside it would have no column to stand in and opens over it instead.
+ */
+export function useSideFull(): boolean {
+  return useContext(SideFullContext)
+}
 
 /**
  * The group the shell's panel reads (the one on screen, else the viewer's
@@ -297,13 +306,15 @@ export function PeekHost({
     <SideContext value={openSide}>
       <CloseSideContext value={closeAll}>
         <SideGroupContext value={groupId}>
-          <PeekContext value={groupId === undefined ? undefined : peek}>
-            {children}
-            {player ??
-              (side === undefined ? null : (
-                <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
-              ))}
-          </PeekContext>
+          <SideFullContext value={full}>
+            <PeekContext value={groupId === undefined ? undefined : peek}>
+              {children}
+              {player ??
+                (side === undefined ? null : (
+                  <Fragment key={side.key}>{side.render(closeSide)}</Fragment>
+                ))}
+            </PeekContext>
+          </SideFullContext>
         </SideGroupContext>
       </CloseSideContext>
     </SideContext>

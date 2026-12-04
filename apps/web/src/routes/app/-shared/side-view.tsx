@@ -5,6 +5,7 @@ import { useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { peekOver } from './peek-over'
+import { useSideFull } from './player-peek'
 
 /**
  * The usual body of something opened with `useOpenSide`: a titled, resizable
@@ -34,9 +35,11 @@ export function SideView({
   const intl = useIntl()
   const split = useSplitView()
   const [expanded, setExpanded] = useState(false)
+  /* A screen that owns the window has no column to share: the view opens over it. */
+  const full = useSideFull()
   const closeLabel = intl.formatMessage({ id: 'common.close' })
 
-  if (split && expanded) {
+  if (split && (expanded || full)) {
     return (
       <Dialog.Root
         open
@@ -71,15 +74,17 @@ export function SideView({
                 <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
               </div>
               {actions}
-              <IconButton
-                label={intl.formatMessage({ id: 'panel.collapse' })}
-                data-testid="side-view-collapse"
-                onClick={() => {
-                  setExpanded(false)
-                }}
-              >
-                <Minimize2 aria-hidden="true" className="size-4" />
-              </IconButton>
+              {full ? null : (
+                <IconButton
+                  label={intl.formatMessage({ id: 'panel.collapse' })}
+                  data-testid="side-view-collapse"
+                  onClick={() => {
+                    setExpanded(false)
+                  }}
+                >
+                  <Minimize2 aria-hidden="true" className="size-4" />
+                </IconButton>
+              )}
               <IconButton label={closeLabel} data-testid="side-view-close" onClick={onClose}>
                 <X aria-hidden="true" />
               </IconButton>
