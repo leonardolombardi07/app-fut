@@ -41,7 +41,7 @@ export function WrapStep({
   const { session, roster, play, squad } = day
   const sessionId = session.id
   const intl = useIntl()
-  const review = useSessionReview(session, play, roster)
+  const review = useSessionReview(session, play, roster, true)
   const lineMedia = useLineMedia(useSessionMediaScope(session, play))
   const [opened, setOpened] = useState<string>()
   const format = useFormat()

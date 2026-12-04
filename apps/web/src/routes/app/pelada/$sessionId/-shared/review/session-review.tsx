@@ -1,16 +1,12 @@
 import { type Session, type SessionId } from '@repo/domain'
 import { Suspense } from 'react'
-import { useIntl } from 'react-intl'
-import { useRoster, useSession } from '@/lib/data'
+import { onDemand } from '@/lib/on-demand'
 import { useOpenSide, type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewButton } from '../../../../-shared/review/review-button'
-import { ReviewSummary } from '../../../../-shared/review/review-summary'
-import { SideView } from '../../../../-shared/side-view'
-import { PresenceSide } from '../presence/presence'
-import { useSessionDay } from '../use-session-day'
-import { useSessionPlay } from '../use-session-play'
-import { ReviewList } from './review-list'
-import { useReviewable, useSessionReview } from './use-session-review'
+import { useHeaderReview, useReviewable } from './use-session-review'
+
+const side = onDemand(() => import('./review-side').then((module) => module.ReviewSide))
+const ReviewSide = side.Component
 
 /*
  * The data assistant of a pelada (C6.4), for its organizers. An icon in the
@@ -34,12 +30,11 @@ export function SessionReview({ session }: { session: Session }) {
 }
 
 function Trigger({ session, openSide }: { session: Session; openSide: OpenSide }) {
-  const play = useSessionPlay(session.id)
-  const roster = useRoster(session.id, session.capacity)
-  const review = useSessionReview(session, play, roster)
+  const review = useHeaderReview(session)
   return (
     <ReviewButton
       review={review}
+      onIntent={side.preload}
       onOpen={() => {
         openReview(openSide, session.id)
       }}
@@ -49,54 +44,8 @@ function Trigger({ session, openSide }: { session: Session; openSide: OpenSide }
 
 function openReview(openSide: OpenSide, sessionId: SessionId): void {
   openSide(`review-${sessionId}`, (close) => (
-    <ReviewSide sessionId={sessionId} openSide={openSide} onClose={close} />
+    <Suspense fallback={null}>
+      <ReviewSide sessionId={sessionId} openSide={openSide} onClose={close} />
+    </Suspense>
   ))
-}
-
-function ReviewSide({
-  sessionId,
-  openSide,
-  onClose,
-}: {
-  sessionId: SessionId
-  openSide: OpenSide
-  onClose: () => void
-}) {
-  const session = useSession(sessionId)
-  if (session === undefined) return null
-  return <OpenReviewSide session={session} openSide={openSide} onClose={onClose} />
-}
-
-function OpenReviewSide({
-  session,
-  openSide,
-  onClose,
-}: {
-  session: Session
-  openSide: OpenSide
-  onClose: () => void
-}) {
-  const intl = useIntl()
-  const day = useSessionDay(session)
-  const review = useSessionReview(session, day.play, day.roster)
-  return (
-    <SideView
-      title={intl.formatMessage({ id: 'review.title' })}
-      onClose={onClose}
-      testId="review-side"
-    >
-      <div className="flex flex-col gap-5">
-        <ReviewSummary review={review} lead={intl.formatMessage({ id: 'review.lead.session' })} />
-        <ReviewList
-          day={day}
-          review={review}
-          onPresence={() => {
-            openSide(`presence-${session.id}`, (close) => (
-              <PresenceSide sessionId={session.id} onClose={close} />
-            ))
-          }}
-        />
-      </div>
-    </SideView>
-  )
 }

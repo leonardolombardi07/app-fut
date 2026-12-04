@@ -142,7 +142,8 @@ export function loggingReview(input: ReviewInput): LoggingReview {
   /*
    * Presence: who came. A confirmed answer counts as present until someone
    * is marked absent, so an unmarked list is valid. It can be checked against
-   * the lineups only when every match has them.
+   * the lineups only when every match has them, and only once the day is
+   * over: while it is played, a team resting is not a team that missed.
    */
   if (confirmed !== undefined && confirmed.length > 0 && (over || matches.length > 0)) {
     const lined =
@@ -151,7 +152,7 @@ export function loggingReview(input: ReviewInput): LoggingReview {
         const sides = participantsOf(match, log, input.rosters)
         return sides.home.length > 0 && sides.away.length > 0
       })
-    if (lined) {
+    if (lined && over) {
       const onPitch = new Set(
         logs.flatMap(({ match, log }) => {
           const sides = participantsOf(match, log, input.rosters)
