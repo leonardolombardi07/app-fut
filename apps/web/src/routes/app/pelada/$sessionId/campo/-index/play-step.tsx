@@ -1,9 +1,10 @@
-import { scoreOf, sideStart } from '@repo/domain'
+import { matchPlaceAt, scoreOf, sessionPlaces, sideStart, type MatchPlace } from '@repo/domain'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { setSessionRules, startSessionMatch } from '@/lib/data'
+import { setSessionRules, startSessionMatch, useVenues } from '@/lib/data'
+import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { MatchUpPicker } from '../../-shared/match-up/match-up-picker'
 import { useMatchUp } from '../../-shared/match-up/use-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
@@ -45,6 +46,9 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
   const { session, play, squad, bonds } = day
   const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'live' })
   const [starting, setStarting] = useState(false)
+  const venues = useVenues()
+  /* The default until said otherwise, which the server stamps: the common case costs nothing. */
+  const [place, setPlace] = useState<MatchPlace>()
 
   return (
     <div className="flex flex-col gap-4">
@@ -53,6 +57,13 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
       </h2>
       {/* Above the lineups, so starting the obvious match never needs a scroll. */}
       <LengthPicker day={day} />
+      <MatchPlaceLine
+        venues={venues}
+        places={sessionPlaces(session)}
+        value={place ?? matchPlaceAt(session.venueId, session.courtId)}
+        onChange={setPlace}
+        testId="play-place"
+      />
       <Button
         size="court"
         fullWidth
@@ -61,7 +72,11 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
         onClick={() => {
           buzz([30, 50, 30])
           setStarting(true)
-          void startSessionMatch({ sessionId: session.id, ...matchUp.pair }).then((started) => {
+          void startSessionMatch({
+            sessionId: session.id,
+            ...matchUp.pair,
+            ...(place === undefined ? {} : { place }),
+          }).then((started) => {
             if (started === undefined) setStarting(false)
           })
         }}

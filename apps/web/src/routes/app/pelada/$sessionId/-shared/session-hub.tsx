@@ -14,6 +14,7 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
+import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { SessionRulesSheet } from './session-rules'
 import { ShareSession } from './session-share'
@@ -123,6 +124,9 @@ export function SessionHub({
                     >
                       <Settings aria-hidden="true" />
                     </IconButton>
+                  ) : null}
+                  {can('session.manage') && session.status !== 'cancelled' ? (
+                    <PlacesButton target={{ kind: 'session', session }} />
                   ) : null}
                 </div>
                 <p className="truncate text-xs text-text-muted" data-testid="hub-facts">

@@ -1,6 +1,16 @@
 import {
   AttachmentId,
   Player,
+  competitionPlaces,
+  matchPlaceAt,
+  placeList,
+  placeOfMatch,
+  samePlace,
+  sameUses,
+  sessionPlaces,
+  storedUses,
+  type MatchPlace,
+  type VenueUse,
   MediaFileId as MediaFileIdSchema,
   MediaFileUpload,
   filesOf,
@@ -452,11 +462,14 @@ function newSessionMatch(
     if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
     mayPlay(ctx, session, squadOf(team.lineup))
   }
+  const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
+  if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), place)
   return {
     id: input.matchId,
     context: {
       kind: 'session',
       sessionId: session.id,
+      place,
       sides: {
         home: sideOf(home),
         away: sideOf(away),
@@ -517,6 +530,34 @@ function checkPlace(ctx: Context, venueId: VenueId, courtId: CourtId | undefined
   const venue = found(ctx.db.get('venues', venueId), 'Venue')
   if (courtId !== undefined && !venue.courts.some((court) => court.id === courtId)) {
     refuse('invalid', 'Not a court of this venue')
+  }
+}
+
+/** Every venue and court listed exists, and each court is of its venue. */
+function checkUses(ctx: Context, uses: readonly VenueUse[]): void {
+  for (const use of uses) {
+    const venue = found(ctx.db.get('venues', use.venueId), 'Venue')
+    if (use.courtIds.some((id) => !venue.courts.some((court) => court.id === id))) {
+      refuse('invalid', 'Not a court of this venue')
+    }
+  }
+}
+
+/** A match's place is one of the places in use: a listed venue, and a court in use there. */
+function checkInPlaces(
+  ctx: Context,
+  places: Parameters<typeof placeList>[0],
+  place: MatchPlace,
+): void {
+  checkPlace(ctx, place.venueId, place.courtId)
+  const use = placeList(places).find((row) => row.venueId === place.venueId)
+  if (use === undefined) refuse('invalid', 'Not a place of this session')
+  if (
+    place.courtId !== undefined &&
+    use.courtIds.length > 0 &&
+    !use.courtIds.includes(place.courtId)
+  ) {
+    refuse('invalid', 'Not a court in use')
   }
 }
 
@@ -1449,12 +1490,22 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (venue.courts.length === 1) refuse('conflict', 'A venue keeps at least one court')
     /* A court that something points at stays: its sessions and games would lose their place. */
     const used =
-      ctx.db.rows('sessions').some((session) => session.courtId === input.courtId) ||
+      ctx.db
+        .rows('sessions')
+        .some(
+          (session) =>
+            session.courtId === input.courtId ||
+            session.places?.some((use) => use.courtIds.includes(input.courtId)),
+        ) ||
+      ctx.db
+        .rows('competitions')
+        .some((row) => row.places?.some((use) => use.courtIds.includes(input.courtId))) ||
       ctx.db
         .rows('matches')
-        .some(
-          (match) =>
-            match.context.kind === 'competition' && match.context.courtId === input.courtId,
+        .some((match) =>
+          match.context.kind === 'competition'
+            ? match.context.courtId === input.courtId
+            : match.context.place?.courtId === input.courtId,
         ) ||
       ctx.db
         .rows('groups')
@@ -1742,8 +1793,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (input.place) checkPlace(ctx, place.venueId, place.courtId)
     /* `null` lifts the limit; absent keeps it. */
     const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
+    /* A new default court is in use where the places narrow its venue's courts. */
+    const places = rest.places?.map((use) =>
+      use.venueId === place.venueId &&
+      place.courtId !== undefined &&
+      use.courtIds.length > 0 &&
+      !use.courtIds.includes(place.courtId)
+        ? { ...use, courtIds: [...use.courtIds, place.courtId] }
+        : use,
+    )
     ctx.db.put('sessions', {
       ...rest,
+      ...(places === undefined ? {} : { places }),
       venueId: place.venueId,
       ...(place.courtId === undefined ? {} : { courtId: place.courtId }),
       ...(input.startsAt === undefined ? {} : { startsAt: input.startsAt }),
@@ -1774,6 +1835,35 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.matchMinutes === undefined ? {} : { matchMinutes: input.matchMinutes }),
       ...(capacity === undefined ? {} : { capacity }),
     })
+  },
+
+  setSessionPlaces(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const now = sessionPlaces(session)
+    const { before, after } = input
+    if (
+      !samePlace(matchPlaceAt(session.venueId, session.courtId), before.main) ||
+      !sameUses(storedUses(now), storedUses({ main: before.main, uses: before.uses }))
+    ) {
+      refuse('conflict', 'Someone changed these places')
+    }
+    const moved = !samePlace(before.main, after.main)
+    if (moved && session.status !== 'scheduled') {
+      refuse('conflict', 'The default place changes only before the day')
+    }
+    checkUses(ctx, after.uses)
+    const places = { main: after.main, uses: after.uses }
+    /* The default court is one of the courts in use at the default venue. */
+    checkInPlaces(ctx, places, after.main)
+    const uses = storedUses(places)
+    const next: Session = { ...session, venueId: after.main.venueId }
+    if (after.main.courtId === undefined) delete next.courtId
+    else next.courtId = after.main.courtId
+    if (uses.length === 0) delete next.places
+    else next.places = uses
+    ctx.db.put('sessions', next)
   },
 
   saveTally(ctx, input) {
@@ -2107,6 +2197,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...match,
       context: { ...match.context, sides: { ...sides, [input.side]: side } },
     })
+  },
+
+  setMatchPlace(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    allowMatch(ctx, match)
+    if (match.status === 'discarded') refuse('conflict', 'This match was discarded')
+    const { context } = match
+    if (context.kind !== 'session') refuse('invalid', 'A championship game moves by its plan')
+    const session = found(ctx.db.get('sessions', context.sessionId), 'Session')
+    const now = placeOfMatch(match, session, ctx.db.rows('venues'))
+    if (!samePlace(now, input.before)) refuse('conflict', 'Someone moved this match')
+    checkInPlaces(ctx, sessionPlaces(session), input.after)
+    ctx.db.put('matches', { ...match, context: { ...context, place: input.after } })
   },
 
   correctLineups(ctx, input) {
@@ -3284,6 +3387,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   changeCompetitionSettings(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
+    const courts = competitionCourts(ctx, competition)
     if (!sameSettings(settingsOf(competition), input.before)) {
       refuse('conflict', 'Someone changed these settings')
     }
@@ -3295,13 +3399,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...after.availability.hours.map((row) => row.teamId),
     ]
     if (named.some((id) => !teams.has(id))) refuse('invalid', 'Not a team of this competition')
-    const venue =
-      competition.venueId === undefined ? undefined : ctx.db.get('venues', competition.venueId)
     for (const blackout of after.availability.blackouts) {
-      if (
-        blackout.courtId !== null &&
-        !venue?.courts.some((court) => court.id === blackout.courtId)
-      ) {
+      if (blackout.courtId !== null && !courts.has(blackout.courtId)) {
         refuse('invalid', 'Not a court of this venue')
       }
     }
@@ -3319,6 +3418,32 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ctx.db.put('matches', { ...match, context })
     }
     ctx.db.put('competitions', { ...competition, ...after })
+  },
+
+  setCompetitionPlaces(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    const { before, after } = input
+    function main(venueId: VenueId | null) {
+      return venueId === null ? undefined : { venueId }
+    }
+    if (
+      (competition.venueId ?? null) !== before.main ||
+      !sameUses(
+        storedUses(competitionPlaces(competition)),
+        storedUses({ main: main(before.main), uses: before.uses }),
+      )
+    ) {
+      refuse('conflict', 'Someone changed these places')
+    }
+    if (after.main !== null) found(ctx.db.get('venues', after.main), 'Venue')
+    checkUses(ctx, after.uses)
+    const uses = storedUses({ main: main(after.main), uses: after.uses })
+    const next: Competition = { ...competition }
+    if (after.main === null) delete next.venueId
+    else next.venueId = after.main
+    if (uses.length === 0) delete next.places
+    else next.places = uses
+    ctx.db.put('competitions', next)
   },
 
   markNoticesSeen(ctx, input) {
@@ -3560,7 +3685,21 @@ function venueInUse(ctx: Context, venueId: VenueId): boolean {
     return !isHidden(name, row, hidden)
   }
   return (
-    ctx.db.rows('sessions').some((row) => row.venueId === venueId && visible('sessions', row)) ||
+    ctx.db
+      .rows('sessions')
+      .some(
+        (row) =>
+          (row.venueId === venueId || row.places?.some((use) => use.venueId === venueId)) &&
+          visible('sessions', row),
+      ) ||
+    ctx.db
+      .rows('matches')
+      .some(
+        (row) =>
+          row.context.kind === 'session' &&
+          row.context.place?.venueId === venueId &&
+          visible('matches', row),
+      ) ||
     ctx.db
       .rows('groups')
       .some(
@@ -3568,7 +3707,11 @@ function venueInUse(ctx: Context, venueId: VenueId): boolean {
       ) ||
     ctx.db
       .rows('competitions')
-      .some((row) => row.venueId === venueId && visible('competitions', row)) ||
+      .some(
+        (row) =>
+          (row.venueId === venueId || row.places?.some((use) => use.venueId === venueId)) &&
+          visible('competitions', row),
+      ) ||
     ctx.db.rows('bookings').some((row) => row.venueId === venueId && holdsCourt(row))
   )
 }
@@ -3629,11 +3772,20 @@ function planFits(ctx: Context, competition: Competition, plan: MatchPlan): void
     refuse('invalid', 'Not a referee of this competition')
   }
   if (plan.courtId === null) return
-  const venue =
-    competition.venueId === undefined ? undefined : ctx.db.get('venues', competition.venueId)
-  if (!venue?.courts.some((court) => court.id === plan.courtId)) {
+  if (!competitionCourts(ctx, competition).has(plan.courtId)) {
     refuse('invalid', 'Not a court of this venue')
   }
+}
+
+/** Every court the games may use, across the competition's places. */
+function competitionCourts(ctx: Context, competition: Competition): Set<CourtId> {
+  return new Set(
+    placeList(competitionPlaces(competition)).flatMap((use) => {
+      const venue = ctx.db.get('venues', use.venueId)
+      if (venue === undefined) return []
+      return use.courtIds.length > 0 ? use.courtIds : venue.courts.map((court) => court.id)
+    }),
+  )
 }
 
 /** Both teams as they are when the game starts: what it will always say about who played. */

@@ -2,6 +2,8 @@ import {
   effectiveEvents,
   mediaOfMatch,
   MatchId,
+  placeOfMatch,
+  sessionPlaces,
   sideStart,
   squadOf,
   type Match,
@@ -15,12 +17,20 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Tooltip } from '@/components/ui/tooltip'
-import { discardMatch, useGroup, useMediaOfMatch, useSession } from '@/lib/data'
+import {
+  discardMatch,
+  setMatchPlace,
+  useGroup,
+  useMediaOfMatch,
+  useSession,
+  useVenues,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { MediaHighlights } from '../../../../-shared/media/media-highlights'
 import { ConfirmDelete } from '../../../../-shared/confirm-delete'
 import { NotFound } from '../../../../-shared/not-found'
+import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { Screen } from '../../../../-shared/screen'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { useSessionAccess } from '../../-shared/use-session-access'
@@ -78,6 +88,7 @@ function MatchDetail({
   const teamPages = useTeamPages(session)
   const mediaScope = useSessionMediaScope(session, day.play)
   const media = useMediaOfMatch(session.groupId, matchId)
+  const venues = useVenues()
 
   const index = day.play.matches.findIndex((row) => row.id === matchId)
   const match = day.play.matches[index]
@@ -156,6 +167,20 @@ function MatchDetail({
           away={away}
           squad={day.squad}
           pages={teamPages}
+        />
+        {/* Quiet where it was the default; one tap to say it was elsewhere. */}
+        <MatchPlaceLine
+          venues={venues}
+          places={sessionPlaces(session)}
+          value={placeOfMatch(match, session, venues)}
+          className="-mt-2 self-center md:-mt-4"
+          onChange={
+            editable && match.status !== 'discarded'
+              ? (place) => {
+                  void setMatchPlace({ matchId: match.id, place })
+                }
+              : undefined
+          }
         />
 
         <MediaHighlights

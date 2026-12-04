@@ -18,6 +18,7 @@ import {
 import { TeamSize, squadOf } from './lineup'
 import { tallyPlayers, type Match, type MatchEvent } from './match'
 import { Centavos } from './money'
+import { VenueUses } from './place'
 import { BoardTeam } from './session'
 
 /*
@@ -423,7 +424,10 @@ export const Competition = z
     name: z.string().min(1),
     /** Present for an internal competition run by one group. */
     groupId: GroupId.optional(),
+    /** The main venue. */
     venueId: VenueId.optional(),
+    /** More venues the games use, and which courts (section 18, "Places"). Absent: only the main one. */
+    places: VenueUses.optional(),
     format: GameFormat,
     /** `finished` once a champion is known; kept in step by the server. */
     status: z.enum(['running', 'finished']),

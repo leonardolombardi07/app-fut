@@ -41,6 +41,7 @@ import {
   type GroupIcon,
   type InviteRequirement,
   type MatchLength,
+  type MatchPlace,
   type MemberRole,
   type AnyPlaystyle,
   type Position,
@@ -748,6 +749,8 @@ type MatchUp = {
   away: TeamSheet
   /** The teams themselves changed, as in a mix. */
   keepAsTeams: boolean
+  /** Where it is played. Absent: the session's default. */
+  place?: MatchPlace
 }
 
 /** Undoing a match also takes back what its mix did to the teams. */

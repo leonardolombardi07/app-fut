@@ -1,4 +1,11 @@
-import { displayName, playsAt, type Venue, type VenueChangeKind } from '@repo/domain'
+import {
+  competitionPlaces,
+  displayName,
+  placeList,
+  playsAt,
+  type Venue,
+  type VenueChangeKind,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
@@ -96,7 +103,9 @@ export function ComingUp({ venue }: { venue: Venue }) {
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))
     .slice(0, 5)
   const running = competitions.filter(
-    (competition) => competition.venueId === venue.id && competition.status === 'running',
+    (competition) =>
+      competition.status === 'running' &&
+      placeList(competitionPlaces(competition)).some((use) => use.venueId === venue.id),
   )
 
   if (upcoming.length === 0 && running.length === 0) return null

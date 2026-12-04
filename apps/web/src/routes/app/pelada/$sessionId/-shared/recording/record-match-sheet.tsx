@@ -1,14 +1,23 @@
-import { squadOf, sides, type PlayerId, type Side } from '@repo/domain'
+import {
+  matchPlaceAt,
+  sessionPlaces,
+  squadOf,
+  sides,
+  type MatchPlace,
+  type PlayerId,
+  type Side,
+} from '@repo/domain'
 import { Volleyball } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { recordMatch } from '@/lib/data'
+import { recordMatch, useVenues } from '@/lib/data'
 import { MatchUpPicker } from '../match-up/match-up-picker'
 import { useMatchUp } from '../match-up/use-match-up'
 import { type SessionDay } from '../use-session-day'
+import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { nameOf } from '../../../../-shared/use-squad'
 
 /**
@@ -67,6 +76,9 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
   const [scorers, setScorers] = useState(noScorers)
   const [naming, setNaming] = useState(false)
   const [saving, setSaving] = useState(false)
+  const venues = useVenues()
+  /* The default until said otherwise, which the server stamps: the common case costs nothing. */
+  const [place, setPlace] = useState<MatchPlace>()
   const { pair } = matchUp
 
   function candidates(side: Side): readonly PlayerId[] {
@@ -96,7 +108,12 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
         }
       })
     })
-    void recordMatch({ sessionId: session.id, ...pair, goals }).then((saved) => {
+    void recordMatch({
+      sessionId: session.id,
+      ...pair,
+      goals,
+      ...(place === undefined ? {} : { place }),
+    }).then((saved) => {
       setSaving(false)
       if (saved !== undefined) onSaved(another)
     })
@@ -216,6 +233,14 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
         : null}
 
       <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="select" />
+
+      <MatchPlaceLine
+        venues={venues}
+        places={sessionPlaces(session)}
+        value={place ?? matchPlaceAt(session.venueId, session.courtId)}
+        onChange={setPlace}
+        testId="record-place"
+      />
 
       <SheetFooter>
         <Button
