@@ -8,11 +8,12 @@ import {
   type GroupId,
   type PlayerId,
 } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router'
 import { CalendarPlus, Share2, Timer, Trophy, UserPlus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { useIdlePrefetch } from '@/lib/prefetch'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -219,6 +220,16 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   )
   const facts = useFacts(shown, source.status === 'ready' ? source.matches : noMatches)
 
+  /* The pelada the home leads with is the likeliest press: its screen is fetched once this one is drawn. */
+  const router = useRouter()
+  useIdlePrefetch(next?.id ?? '', () =>
+    next === undefined
+      ? []
+      : [
+          () =>
+            router.preloadRoute({ to: '/app/pelada/$sessionId', params: { sessionId: next.id } }),
+        ],
+  )
   const nextIds = useMemo(() => (next ? [next.id] : []), [next])
   const nextAnswers = useAttendancesOfSessions(nextIds)
   const nextRoster = useMemo(

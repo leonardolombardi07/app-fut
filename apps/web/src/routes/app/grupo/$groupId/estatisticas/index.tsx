@@ -20,7 +20,7 @@ import {
   Trophy,
   UserRound,
 } from 'lucide-react'
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useDeferredValue, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -36,6 +36,7 @@ import {
   useViewer,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { Held } from '@/lib/held'
 import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { Screen } from '../../../-shared/screen'
@@ -159,6 +160,14 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const groupName = group?.name ?? ''
   const navigate = Route.useNavigate()
+  const search = Route.useSearch()
+  /*
+   * The tabs and filters answer a press at once from `search`; what they
+   * lead to is computed and drawn from `drawn`, in the background, while the
+   * view before stays on screen (see `Tabs`). Input never waits for a table.
+   */
+  const drawn = useDeferredValue(search)
+  const drawing = drawn !== search
   const {
     aba,
     ver,
@@ -173,7 +182,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
     foco,
     jogadores,
     formacao,
-  } = Route.useSearch()
+  } = search
   /* Stable while the address is, so the statistics are not recomputed on every render. */
   const sources = useMemo(
     () => sourcesOf({ peladas, campeonatos, dias }),
@@ -190,11 +199,16 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const players = usePlayers()
   /* Computed once here and passed down: every tab reads the same history. */
   const insights = useGroupInsights(groupId)
+  const drawnPeriod = useMemo(() => periodOf(drawn.periodo, new Date(now())), [drawn.periodo])
+  const drawnSources = useMemo(
+    () => sourcesOf({ peladas: drawn.peladas, campeonatos: drawn.campeonatos, dias: drawn.dias }),
+    [drawn.peladas, drawn.campeonatos, drawn.dias],
+  )
   const { stats, input, allTime, years, everPlayed, options } = useStats(
     groupId,
     insights,
-    period,
-    sources,
+    drawnPeriod,
+    drawnSources,
   )
   const sourcesLabel = useSourcesLabel(sources, options)
   const memberships = useMemberships(groupId)
@@ -225,13 +239,18 @@ function Stats({ groupId }: { groupId: GroupId }) {
   const ranking = ranks.has(tab)
   /* Kept in the address for the tabs that rank, and not read by the others. */
   const gamesFilter = useMemo(() => (ranking ? gamesOf(jogos) : automaticGames), [ranking, jogos])
-  const needed = useMemo(() => gamesRange(gamesFilter, stats), [gamesFilter, stats])
+  const drawnRanking = ranks.has(drawn.aba ?? 'geral')
+  const drawnGames = useMemo(
+    () => (drawnRanking ? gamesOf(drawn.jogos) : automaticGames),
+    [drawnRanking, drawn.jogos],
+  )
+  const needed = useMemo(() => gamesRange(drawnGames, stats), [drawnGames, stats])
   const minGames = needed.min
   /* The lists' statistics: without whoever the maximum leaves out. */
   const listed = useMemo(() => capPlayers(stats, needed.max), [stats, needed.max])
   const range = useMemo(
-    () => rangeOf(period, new Date(now()), firstDayOf(stats.days[0]?.startsAt ?? undefined)),
-    [period, stats.days],
+    () => rangeOf(drawnPeriod, new Date(now()), firstDayOf(stats.days[0]?.startsAt ?? undefined)),
+    [drawnPeriod, stats.days],
   )
 
   const capNote =
@@ -565,141 +584,143 @@ function Stats({ groupId }: { groupId: GroupId }) {
               >
                 <div className="pt-4">{filtersBar(true)}</div>
                 <div ref={headingEnd} aria-hidden="true" />
-                {empty ? (
-                  <div className="pt-4">
-                    <EmptyState
-                      title={intl.formatMessage({ id: emptyTitle })}
-                      action={
-                        <Button
-                          variant="secondary"
-                          onClick={() => {
-                            go({ periodo: { kind: 'all' }, sources: allSources })
+                <Held pending={drawing}>
+                  {empty ? (
+                    <div className="pt-4">
+                      <EmptyState
+                        title={intl.formatMessage({ id: emptyTitle })}
+                        action={
+                          <Button
+                            variant="secondary"
+                            onClick={() => {
+                              go({ periodo: { kind: 'all' }, sources: allSources })
+                            }}
+                          >
+                            {intl.formatMessage({ id: 'stats.period.seeAll' })}
+                          </Button>
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <TabPanel value="geral" className="flex flex-col gap-6">
+                        <SourcesSplit stats={stats} options={options} />
+                        <Overview
+                          stats={stats}
+                          players={players}
+                          range={range}
+                          periodLabel={periodLabel}
+                          onOpenRanking={(id) => {
+                            setOpened({ kind: 'metric', id })
                           }}
+                          onOpenTable={() => {
+                            go({ aba: 'tabela' })
+                          }}
+                        />
+                      </TabPanel>
+                      <TabPanel value="voce" className="@container flex flex-col gap-4">
+                        <You
+                          view={ver ?? 'resumo'}
+                          onViewChange={(next) => {
+                            go({ ver: next })
+                          }}
+                          input={input}
+                          row={stats.players.get(viewer.playerId)}
                         >
-                          {intl.formatMessage({ id: 'stats.period.seeAll' })}
-                        </Button>
-                      }
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <TabPanel value="geral" className="flex flex-col gap-6">
-                      <SourcesSplit stats={stats} options={options} />
-                      <Overview
-                        stats={stats}
-                        players={players}
-                        range={range}
-                        periodLabel={periodLabel}
-                        onOpenRanking={(id) => {
-                          setOpened({ kind: 'metric', id })
-                        }}
-                        onOpenTable={() => {
-                          go({ aba: 'tabela' })
-                        }}
-                      />
-                    </TabPanel>
-                    <TabPanel value="voce" className="@container flex flex-col gap-4">
-                      <You
-                        view={ver ?? 'resumo'}
-                        onViewChange={(next) => {
-                          go({ ver: next })
-                        }}
-                        input={input}
-                        row={stats.players.get(viewer.playerId)}
-                      >
-                        {(recent) => (
-                          <Personal
-                            stats={stats}
-                            allTime={allTime}
-                            players={players}
-                            playerId={viewer.playerId}
-                            minGames={minGames}
-                            boards={boards}
-                            origin={originOf('voce')}
-                            range={range}
-                            recent={recent}
-                            onOpenRanking={setOpened}
-                          />
-                        )}
-                      </You>
-                    </TabPanel>
-                    <TabPanel value="duelo" className="@container flex flex-col gap-4">
-                      <WithBonds groupId={groupId} insights={insights}>
-                        {(bonds) => (
-                          <Duel
-                            stats={stats}
-                            players={players}
-                            minGames={minGames}
-                            a={a ?? viewer.playerId}
-                            b={b}
-                            onChange={(duel) => {
-                              go({ duel })
-                            }}
-                            origin={duelOrigin}
-                            skills={standing === 'outsider' ? undefined : contenders}
-                            {...(bonds === undefined ? {} : { bonds })}
-                            focus={foco ?? defaultFocus}
-                            onFocusChange={(focus) => {
-                              go({ focus })
-                            }}
-                          />
-                        )}
-                      </WithBonds>
-                    </TabPanel>
-                    {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
-                    <TabPanel value="destaques" className="@container flex flex-col gap-4">
-                      <Highlights
-                        boards={boards}
-                        players={players}
-                        onOpenRanking={setOpened}
-                        origin={originOf('destaques')}
-                      >
-                        {teamShape === undefined ? null : (
-                          <BestTeam
-                            stats={listed}
-                            players={players}
-                            shape={teamShape}
-                            onShapeChange={(team) => {
-                              go({ team })
-                            }}
-                            minGames={minGames}
-                            origin={originOf('destaques')}
-                            onOpenRanking={() => {
-                              setOpened({ kind: 'highlight', id: teamBoardId })
-                            }}
-                          />
-                        )}
-                      </Highlights>
-                      <Historic stats={stats} players={players} origin={originOf('destaques')} />
-                    </TabPanel>
-                    <TabPanel value="rankings" className="@container flex flex-col gap-4">
-                      {standing === 'outsider' ? null : <OverallLink groupId={groupId} />}
-                      <Leaderboards
-                        stats={listed}
-                        players={players}
-                        viewerId={viewer.playerId}
-                        minGames={minGames}
-                        onOpenRanking={setOpened}
-                      />
-                    </TabPanel>
-                    <TabPanel value="tabela" className="flex flex-col gap-4">
-                      <StatsTable
-                        key={ordem ?? 'goals'}
-                        stats={listed.players}
-                        players={players}
-                        memberships={memberships}
-                        minGames={minGames}
-                        initialSort={ordem ?? 'goals'}
-                        onOpenPlayer={(playerId) => {
-                          setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
-                        }}
-                        openId={openPlayer?.playerId}
-                        fullscreen={tableFull}
-                        onFullscreenChange={setTableFull}
-                      />
-                    </TabPanel>
-                  </>
-                )}
+                          {(recent) => (
+                            <Personal
+                              stats={stats}
+                              allTime={allTime}
+                              players={players}
+                              playerId={viewer.playerId}
+                              minGames={minGames}
+                              boards={boards}
+                              origin={originOf('voce')}
+                              range={range}
+                              recent={recent}
+                              onOpenRanking={setOpened}
+                            />
+                          )}
+                        </You>
+                      </TabPanel>
+                      <TabPanel value="duelo" className="@container flex flex-col gap-4">
+                        <WithBonds groupId={groupId} insights={insights}>
+                          {(bonds) => (
+                            <Duel
+                              stats={stats}
+                              players={players}
+                              minGames={minGames}
+                              a={a ?? viewer.playerId}
+                              b={b}
+                              onChange={(duel) => {
+                                go({ duel })
+                              }}
+                              origin={duelOrigin}
+                              skills={standing === 'outsider' ? undefined : contenders}
+                              {...(bonds === undefined ? {} : { bonds })}
+                              focus={foco ?? defaultFocus}
+                              onFocusChange={(focus) => {
+                                go({ focus })
+                              }}
+                            />
+                          )}
+                        </WithBonds>
+                      </TabPanel>
+                      {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
+                      <TabPanel value="destaques" className="@container flex flex-col gap-4">
+                        <Highlights
+                          boards={boards}
+                          players={players}
+                          onOpenRanking={setOpened}
+                          origin={originOf('destaques')}
+                        >
+                          {teamShape === undefined ? null : (
+                            <BestTeam
+                              stats={listed}
+                              players={players}
+                              shape={teamShape}
+                              onShapeChange={(team) => {
+                                go({ team })
+                              }}
+                              minGames={minGames}
+                              origin={originOf('destaques')}
+                              onOpenRanking={() => {
+                                setOpened({ kind: 'highlight', id: teamBoardId })
+                              }}
+                            />
+                          )}
+                        </Highlights>
+                        <Historic stats={stats} players={players} origin={originOf('destaques')} />
+                      </TabPanel>
+                      <TabPanel value="rankings" className="@container flex flex-col gap-4">
+                        {standing === 'outsider' ? null : <OverallLink groupId={groupId} />}
+                        <Leaderboards
+                          stats={listed}
+                          players={players}
+                          viewerId={viewer.playerId}
+                          minGames={minGames}
+                          onOpenRanking={setOpened}
+                        />
+                      </TabPanel>
+                      <TabPanel value="tabela" className="flex flex-col gap-4">
+                        <StatsTable
+                          key={ordem ?? 'goals'}
+                          stats={listed.players}
+                          players={players}
+                          memberships={memberships}
+                          minGames={minGames}
+                          initialSort={ordem ?? 'goals'}
+                          onOpenPlayer={(playerId) => {
+                            setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
+                          }}
+                          openId={openPlayer?.playerId}
+                          fullscreen={tableFull}
+                          onFullscreenChange={setTableFull}
+                        />
+                      </TabPanel>
+                    </>
+                  )}
+                </Held>
               </Tabs>
             </div>
           </Screen>

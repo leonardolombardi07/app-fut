@@ -1,6 +1,6 @@
 import { fullName, initials, shortNameOf, type GroupId, type PlayerId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Link, useLocation, type LinkProps } from '@tanstack/react-router'
+import { Link, useLocation, useRouter, type LinkProps } from '@tanstack/react-router'
 import {
   ChartColumn,
   ChevronsUpDown,
@@ -20,6 +20,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { usePlayer } from '@/lib/data'
+import { useIdlePrefetch } from '@/lib/prefetch'
 import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
@@ -100,6 +101,9 @@ function isWithin(pathname: string, preview: { path: string; exact?: boolean }):
     ? pathname === preview.path || pathname === `${preview.path}/`
     : pathname.startsWith(preview.path)
 }
+
+/** From here up the navigation is the rail (Tailwind's `md`), below it the bar. */
+const railQuery = '(min-width: 48rem)'
 
 const iconClass = 'size-6 shrink-0 md:size-5'
 /* A mark or an avatar in the bar and on the rail: the size of an icon there. */
@@ -401,6 +405,19 @@ export function BottomNav({
       </div>
     )
   }
+
+  /*
+   * The next press is most likely one of these: once the screen is drawn,
+   * their code is fetched in idle moments, those this width shows first.
+   */
+  const router = useRouter()
+  useIdlePrefetch(`${groupId ?? ''}:${viewerId}`, () => {
+    const shown = window.matchMedia(railQuery).matches ? 'rail' : 'bar'
+    const items = group === undefined ? own : [...areasOf(group), ...own]
+    return items
+      .filter((item) => item.place === 'both' || item.place === shown)
+      .map((item) => () => router.preloadRoute(item.link))
+  })
 
   return (
     <nav
