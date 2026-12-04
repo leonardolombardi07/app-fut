@@ -23,6 +23,7 @@ import { photo } from './photo'
 import { review } from './review'
 import { dataReview } from './data-review'
 import { playerView } from './player-view'
+import { quick } from './quick'
 import { session } from './session'
 import { snapshots } from './snapshots'
 import { squad } from './squad'
@@ -61,6 +62,7 @@ export const ptBR = {
   ...playerView,
   ...review,
   ...dataReview,
+  ...quick,
   ...squad,
   ...stats,
   ...statsMore,

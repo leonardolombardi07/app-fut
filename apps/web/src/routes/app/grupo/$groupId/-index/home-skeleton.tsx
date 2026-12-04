@@ -6,7 +6,8 @@ import { Bar, Block, ScreenSkeleton, SectionSkeleton } from '../../../-shared/sc
 
 /**
  * The group's home while its reads arrive, laid out as `GroupHome`: the
- * organizer's shortcuts, then the latest peladas beside the person's corner.
+ * organizer's quick actions, then the latest peladas, the to-dos and the
+ * group's stories beside the person's corner.
  */
 export function HomeSkeleton({
   group,
@@ -34,6 +35,8 @@ export function HomeSkeleton({
               </Card>
             </SectionSkeleton>
             <Block className="h-24" />
+            {/* The group's stories, as the home holds their place. */}
+            <Block className="h-56" />
           </div>
           <div className="flex flex-col gap-6">
             <Block className="h-48" />
