@@ -116,6 +116,15 @@ function byRecord(a: ComboStats, b: ComboStats): number {
   return recordRate(b) - recordRate(a) || b.games - a.games || b.won - a.won
 }
 
+/**
+ * Better points rate first, then more games. At module scope because React
+ * Compiler cannot yet lower `??` inside `||` in a hook.
+ */
+function byPointsRate(a: PlayerStats, b: PlayerStats): number {
+  const rateOrder = (pointsRate(b) ?? 0) - (pointsRate(a) ?? 0)
+  return rateOrder || b.games - a.games
+}
+
 /** Who leads a head-to-head, from the leader's side. */
 function dominance(rivalry: RivalryStats): {
   winner: PlayerId
@@ -217,7 +226,7 @@ export function useBoards(
       'pointsRate',
       'stats.highlight.pointsRate',
       qualified,
-      (a, b) => (pointsRate(b) ?? 0) - (pointsRate(a) ?? 0) || b.games - a.games,
+      byPointsRate,
       (row) => pointsRate(row) ?? 0,
       (row) => format.percent(pointsRate(row) ?? 0),
       (row) => games(row.games),

@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { useSplitView } from '@/components/ui/side-panel'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
-  now as clockNow,
+  useNow,
   useAttendancesOfSessions,
   useAvailabilities,
   useGroupInsights,
@@ -100,7 +100,7 @@ function Discover({
   const standing = useViewerStanding(viewerId)
   const calls = useOpenCalls()
   const availabilities = useAvailabilities()
-  const now = clockNow()
+  const now = useNow()
 
   const posts = useMemo(
     () =>

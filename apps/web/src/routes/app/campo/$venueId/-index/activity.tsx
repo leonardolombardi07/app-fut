@@ -5,11 +5,11 @@ import { ChevronRight } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import {
-  now,
   useAllSessions,
   useCompetitions,
   useGroups,
   useMembershipsOf,
+  useNow,
   usePlayers,
   useVenueChanges,
   useViewer,
@@ -83,7 +83,7 @@ export function ComingUp({ venue }: { venue: Venue }) {
   const groups = useGroups()
   const mine = new Set(memberships.map((membership) => membership.groupId))
   const groupName = new Map(groups.map((group) => [group.id, group.name]))
-  const from = now()
+  const from = useNow()
 
   const upcoming = sessions
     .filter(

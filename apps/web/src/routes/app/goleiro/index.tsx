@@ -12,11 +12,11 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
-  now,
   useAllSessions,
   useGroups,
   useMembershipsOf,
   useNetworkCards,
+  useNow,
   useOpenCalls,
   usePlayer,
   useVenues,
@@ -84,7 +84,7 @@ function Keeper({ playerId }: { playerId: PlayerId }) {
   const ids = useMemo(() => [playerId], [playerId])
   const card = useNetworkCards(ids).get(playerId)
   const reliability = card?.reliability ?? null
-  const at = now()
+  const at = useNow()
 
   const { invited, offers, waiting, booked } = useMemo(() => {
     const byId = new Map(sessions.map((session) => [session.id, session]))

@@ -10,7 +10,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { FieldHelp } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
-import { now } from '@/lib/data'
+import { useNow } from '@/lib/data'
 
 /** Where the year starts when nothing is known: most players here were born around it. */
 const defaultYear = 2000
@@ -47,7 +47,7 @@ export function BirthDateField({
   /* Names the group by the legend's words alone, not the "?" inside it. */
   const legendId = useId()
   const parts: BirthDateParts | undefined = value === undefined ? undefined : birthDateParts(value)
-  const thisYear = Number(now().slice(0, 4))
+  const thisYear = Number(useNow().slice(0, 4))
   const minYear = thisYear - oldest
   const maxYear = thisYear - youngest
   function save(next: BirthDateParts | null): void {

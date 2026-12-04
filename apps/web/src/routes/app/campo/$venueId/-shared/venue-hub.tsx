@@ -6,7 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { cn } from '@/lib/cn'
-import { now, useBookings } from '@/lib/data'
+import { useBookings, useNow } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
@@ -44,7 +44,7 @@ export function VenueHub({
 }) {
   const intl = useIntl()
   const bookings = useBookings(venue.id)
-  const from = now()
+  const from = useNow()
   /* What waits for the venue's answer: a manager sees it from any area. */
   const waiting = access.manages
     ? bookings.filter((booking) => booking.status === 'requested' && booking.endsAt > from).length

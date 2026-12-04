@@ -44,5 +44,5 @@ export function useContenders(
       })
     }
     return new Map([...all].sort(([, x], [, y]) => x.name.localeCompare(y.name, intl.locale)))
-  }, [memberships, attendances, players, insights, intl.locale])
+  }, [memberships, attendances, players, insights, intl])
 }

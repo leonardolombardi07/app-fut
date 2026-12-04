@@ -93,6 +93,15 @@ export type OverviewOpeners = {
 }
 
 /** `oneDay`: a single pelada, where a count of days and trend lines say nothing. */
+/** Each value plus all before it. */
+function runningTotal(values: readonly number[]): number[] {
+  let sum = 0
+  return values.map((value) => {
+    sum += value
+    return sum
+  })
+}
+
 function Tiles({
   stats,
   oneDay,
@@ -139,13 +148,7 @@ function Tiles({
   }
   const average = averageMatchMinutes(totals)
   /* How many had played by each day: the group's reach growing over the period. */
-  const reach = useMemo(() => {
-    let sum = 0
-    return days.map((day) => {
-      sum += day.newPlayers
-      return sum
-    })
-  }, [days])
+  const reach = useMemo(() => runningTotal(days.map((day) => day.newPlayers)), [days])
   /* Dense, so more numbers fit in view: eight tiles, so two, four or eight across. */
   return (
     <div

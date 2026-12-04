@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { createInvite, now, useInvites } from '@/lib/data'
+import { createInvite, useInvites, useNow } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { EntryPolicyEditor } from './entry-policy'
 import { Identity } from './identity'
@@ -23,6 +23,7 @@ const requirementLabel: Record<InviteRequirement, MessageKey> = {
 /** What organizers change about the group. Each block is live and gated by its own permission. */
 export function SettingsTab({ group, can }: { group: Group; can: Can }) {
   const intl = useIntl()
+  const at = useNow()
   const invites = useInvites(group.id)
   const managesSessions = can('session.manage')
 
@@ -46,7 +47,7 @@ export function SettingsTab({ group, can }: { group: Group; can: Can }) {
         </p>
         <ul className="flex flex-col gap-2">
           {invites.map((invite) => {
-            const state = inviteState(invite, now())
+            const state = inviteState(invite, at)
             return (
               <li key={invite.id}>
                 <Card className="flex items-center justify-between gap-3">

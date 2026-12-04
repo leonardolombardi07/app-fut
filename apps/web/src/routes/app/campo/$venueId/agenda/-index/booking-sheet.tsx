@@ -20,7 +20,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import { now, requestBooking } from '@/lib/data'
+import { requestBooking, useNow } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { type VenueAccess } from '../../-shared/access'
@@ -110,12 +110,13 @@ export function BookingSheet({
         }
   const spans = first ? weeklySpans(first, draft.weeks, venue.timeZone) : []
   const problem = first ? spanProblem(first.start, first.end) : undefined
-  const past = first !== undefined && first.start < Date.parse(now())
+  const at = useNow()
+  const past = first !== undefined && first.start < Date.parse(at)
   const clash = spans.find((span) => bookingClash(bookings, { courtId: draft.courtId, ...span }))
   const price = first ? priceOf(venue, draft.courtId, first.start, first.end) : null
 
   const groupId = draft.for === 'venue' ? undefined : draft.for
-  const from0 = now()
+  const from0 = at
   const sessions = [...agenda.sessions.values()]
     .filter(
       (session) =>

@@ -5,7 +5,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { now } from '@/lib/data'
+import { useNow } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { Section } from '../../../-shared/screen'
 import { type Agenda } from '../-shared/use-agenda'
@@ -18,7 +18,7 @@ import { type Agenda } from '../-shared/use-agenda'
  */
 export function Today({ venue, agenda }: { venue: Venue; agenda: Agenda }) {
   const intl = useIntl()
-  const nowMs = Date.parse(now())
+  const nowMs = Date.parse(useNow())
   const today = zoned(nowMs, venue.timeZone).day
   const end = instantOf(addDays(today, 1), 0, venue.timeZone)
   const left = agenda.items.filter((item) => item.end > nowMs && item.start < end)

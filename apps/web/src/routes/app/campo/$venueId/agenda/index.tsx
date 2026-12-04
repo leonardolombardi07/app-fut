@@ -20,7 +20,7 @@ import { Chip } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { cn } from '@/lib/cn'
-import { now, useBookings, useMembershipsOf, useViewer } from '@/lib/data'
+import { useBookings, useMembershipsOf, useNow, useViewer } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { type VenueAccess } from '../-shared/access'
 import { VenueScreen } from '../-shared/venue-screen'
@@ -70,7 +70,7 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
   )
   const agenda = useAgenda(venue)
   const bookings = useBookings(venue.id)
-  const nowMs = Date.parse(now())
+  const nowMs = Date.parse(useNow())
   const today = zoned(nowMs, venue.timeZone).day
 
   /* A phone shows a day; a wider screen has room for the week. */

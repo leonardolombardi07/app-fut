@@ -15,7 +15,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { editVenue, now } from '@/lib/data'
+import { editVenue, useNow } from '@/lib/data'
 import { type Weekday } from '@/lib/weekday'
 import { Section } from '../../../-shared/screen'
 
@@ -23,15 +23,15 @@ import { Section } from '../../../-shared/screen'
 const week: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0]
 
 /** Today at the venue, in its own time zone. */
-function todayAt(venue: Pick<Venue, 'timeZone'>): number {
-  return new Date(`${calendarDay(Date.parse(now()), venue.timeZone)}T12:00:00Z`).getUTCDay()
+function todayAt(venue: Pick<Venue, 'timeZone'>, at: string): number {
+  return new Date(`${calendarDay(Date.parse(at), venue.timeZone)}T12:00:00Z`).getUTCDay()
 }
 
 /** When it opens each day. An empty list is "not known", never "closed every day". */
 export function Hours({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)
-  const today = todayAt(venue)
+  const today = todayAt(venue, useNow())
   const known = venue.hours.length > 0
 
   return (

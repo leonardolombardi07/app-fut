@@ -4,7 +4,7 @@ import { Hand, Megaphone } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { now, useOpenCalls, useStanding, useViewer } from '@/lib/data'
+import { useNow, useOpenCalls, useStanding, useViewer } from '@/lib/data'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 
 /**
@@ -31,6 +31,7 @@ function Hiring({
   match: Match
 }) {
   const viewer = useViewer()
+  const at = useNow()
   const { can } = useStanding(groupId, viewer.playerId)
   const [role, setRole] = useState<CallRole>()
   const allCalls = useOpenCalls()
@@ -111,7 +112,7 @@ function Hiring({
       {role === undefined ? null : (
         <OpenCallSheet
           groupId={groupId}
-          now={now()}
+          now={at}
           preset={{
             kind: 'competitionTeam',
             competitionId: competition.id,

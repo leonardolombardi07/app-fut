@@ -35,6 +35,16 @@ function touchFirst(): boolean {
   return window.matchMedia('(pointer: coarse)').matches
 }
 
+/** The stored square fetched back, or `undefined` when it cannot be. */
+async function storedPicture(src: string): Promise<Blob | undefined> {
+  try {
+    const response = await fetch(src)
+    return await response.blob()
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * A person's photo: take one, choose one, drop or paste one, then frame it.
  * Whatever the source, the result is the same standard square.
@@ -82,14 +92,13 @@ export function PhotoField({
       return
     }
     setOpening(true)
-    try {
-      const response = await fetch(value.src)
-      await open(await response.blob())
-    } catch {
-      setProblem('stored')
-    } finally {
+    const stored = await storedPicture(value.src)
+    if (stored === undefined) {
       setOpening(false)
+      setProblem('stored')
+      return
     }
+    await open(stored)
   }
 
   function onDrop(event: DragEvent<HTMLDivElement>): void {
@@ -123,7 +132,9 @@ export function PhotoField({
       onDrop={onDrop}
     >
       {label === false ? null : (
-        <span className="font-semibold">{label ?? <FormattedMessage id="photo.field.label" />}</span>
+        <span className="font-semibold">
+          {label ?? <FormattedMessage id="photo.field.label" />}
+        </span>
       )}
       <div className="flex flex-wrap items-center gap-4">
         {/* The avatar is also the drop target, and choosing a picture by tapping it. */}

@@ -18,14 +18,14 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Segmented } from '@/components/ui/segmented'
 import {
-  now,
+  type GroupInsights,
   ratePeer,
+  useNow,
   usePeerRatings,
   useStanding,
   useTrustProfile,
   useViewer,
   vouchFor,
-  type GroupInsights,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -85,7 +85,7 @@ function Stars({ count }: { count: number }) {
 /** Who the player is in this group: plain facts, each one the player's or the group's. */
 function Facts({ player, membership }: { player: Player; membership: Membership | undefined }) {
   const intl = useIntl()
-  const age = shownAge(player, now())
+  const age = shownAge(player, useNow())
   const others = otherPositionsOf(player)
   return (
     <Card>

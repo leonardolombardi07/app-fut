@@ -26,7 +26,7 @@ import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FieldHelp } from '@/components/ui/field'
 import { cn } from '@/lib/cn'
-import { now, useAttributeChanges, useMemberships, usePlayers } from '@/lib/data'
+import { useAttributeChanges, useMemberships, useNow, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { dot, space } from '@/lib/punctuation'
 import { ChipDivider, SmallChip } from '../../data-table/chips'
@@ -99,7 +99,7 @@ function movesOf(snapshot: AttributeSnapshot, position: Position) {
 /** "qui., 3 de dez.", with the year when it is not this one: a history spans years. */
 function useDay() {
   const intl = useIntl()
-  const year = new Date(now()).getFullYear()
+  const year = new Date(useNow()).getFullYear()
   return function day(instant: string): string {
     return intl.formatDate(instant, {
       weekday: 'short',
@@ -240,6 +240,7 @@ export function AttributeHistoryView({
   const intl = useIntl()
   const format = useFormat()
   const day = useDay()
+  const end = useNow()
   const players = usePlayers()
   const memberships = useMemberships(groupId)
   const changes = useAttributeChanges(groupId)
@@ -270,7 +271,6 @@ export function AttributeHistoryView({
   })
   const position = player.position
   const group = groupOfKey(key)
-  const end = now()
 
   const series: Series[] = [subject, ...others].map((person, index) => ({
     id: person.player.id,

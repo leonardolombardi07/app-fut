@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
-import { planGames } from '@/lib/data'
+import { planGames, useNow } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
@@ -50,6 +50,7 @@ function midnight(instant: string | number): Date {
 function Schedule({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
   const format = useFormat()
+  const at = useNow()
   const { competition, matches, teams, view } = championship
   const courts = useCourts(competition)
   const [shown, setShown] = useState<ScheduleView>(() =>
@@ -62,7 +63,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
   const live = matches.filter((match) => match.status !== 'discarded')
   const clashes = useMemo(
     () => clashesOf(slotsOf(live, competition.matchMinutes), competition),
-    [live, competition.matchMinutes, competition.restMinutes],
+    [live, competition],
   )
   /* Days that have games, and today: each a chip with how many. */
   const days = useMemo(() => {
@@ -75,7 +76,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
     }
     return [...counts.values()].sort((a, b) => a.day.getTime() - b.day.getTime())
   }, [live])
-  const today = midnight(Date.now())
+  const today = midnight(at)
   const firstUpcoming = days.find((entry) => entry.day.getTime() >= today.getTime()) ?? days.at(-1)
   const [chosenDay, setChosenDay] = useState<string>()
   const day =

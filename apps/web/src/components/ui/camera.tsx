@@ -40,6 +40,11 @@ function problemOf(error: unknown): State {
 }
 
 export function Camera({ onCapture, labels, className, testId }: CameraProps) {
+  /*
+   * React Compiler cannot yet lower the conditionals inside the effect's
+   * try/catch. The camera renders rarely and alone, so it is left as written.
+   */
+  'use no memo'
   const video = useRef<HTMLVideoElement>(null)
   const [facing, setFacing] = useState<Facing>('user')
   const [state, setState] = useState<State>({ kind: 'starting' })

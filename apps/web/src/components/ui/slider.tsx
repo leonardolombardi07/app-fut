@@ -35,7 +35,7 @@ export function Slider({
   onValueChange,
   min = 0,
   max = 100,
-  restAt = Math.round((min + max) / 2),
+  restAt,
   size = 'base',
   disabled = false,
   testId,
@@ -65,7 +65,7 @@ export function Slider({
         type="range"
         min={min}
         max={max}
-        value={value ?? restAt}
+        value={value ?? restAt ?? Math.round((min + max) / 2)}
         disabled={disabled}
         onChange={(event) => {
           setDraft(undefined)

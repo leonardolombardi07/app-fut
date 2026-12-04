@@ -35,12 +35,12 @@ import { useSplitView } from '@/components/ui/side-panel'
 import { Switch } from '@/components/ui/switch'
 import {
   chargeMonthly,
-  now,
   useAttendancesOfSessions,
   useCompetitions,
   useGroup,
   useLedger,
   useMemberships,
+  useNow,
   usePlayers,
   usePools,
   useSessions,
@@ -141,7 +141,7 @@ function LedgerScreen() {
   const nameOf = usePartyNames(players, viewer)
 
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
-  const today = calendarDay(Date.parse(now()), timeZone)
+  const today = calendarDay(Date.parse(useNow()), timeZone)
   const thisMonth = today.slice(0, 7)
   const dayOf = useMemo(
     () => (instant: string) => calendarDay(Date.parse(instant), timeZone),

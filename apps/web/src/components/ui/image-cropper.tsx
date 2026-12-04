@@ -1,5 +1,12 @@
 import { RotateCcw, RotateCw, ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useId, useRef, type KeyboardEvent, type PointerEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react'
 import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
 
@@ -179,7 +186,10 @@ export function ImageCropper({
   const canvas = useRef<HTMLCanvasElement>(null)
   /* The latest crop and handler, for pointer and wheel events that outlive a render. */
   const latest = useRef({ crop, onCropChange, image })
-  latest.current = { crop, onCropChange, image }
+  /* After render, not during it: a render may be thrown away. */
+  useLayoutEffect(() => {
+    latest.current = { crop, onCropChange, image }
+  })
   /* Where each finger or the mouse is, while pressed. */
   const pointers = useRef(new Map<number, { x: number; y: number }>())
 
