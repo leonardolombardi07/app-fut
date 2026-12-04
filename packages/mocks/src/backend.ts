@@ -2030,16 +2030,22 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   answerSession(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
-    if (session.status !== 'scheduled') refuse('conflict', 'This session no longer takes answers')
     const group = found(ctx.db.get('groups', session.groupId), 'Group')
     const player = found(ctx.db.get('players', input.playerId), 'Player')
+    const manages = can(standingOf(ctx, group.id, ctx.actor), 'session.manage')
+    /*
+     * Answers close when the day starts. An organizer still corrects the list
+     * of a live or finished day (who really came), never a cancelled one.
+     */
+    if (session.status === 'cancelled' || (session.status !== 'scheduled' && !manages)) {
+      refuse('conflict', 'This session no longer takes answers')
+    }
     const standing = standingOf(ctx, group.id, input.playerId)
     if (standing === 'outsider') refuse('forbidden', 'Not a member of this group')
 
     const actsForSelf = ctx.actor === input.playerId
     /* A link-in guest has no account yet: the link they hold is their only credential. */
     const linkGuest = ctx.actor === undefined && player.account.kind === 'guest'
-    const manages = can(standingOf(ctx, group.id, ctx.actor), 'session.manage')
     if (!actsForSelf && !linkGuest && !manages) refuse('forbidden', 'Not your answer to give')
 
     const existing = ctx.db

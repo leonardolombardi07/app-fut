@@ -12,7 +12,7 @@ import { space } from '@/lib/punctuation'
 import { CompareIcon } from '../compare-icon'
 import { type SquadPlayer } from '../use-squad'
 import { type Relation } from './board-state'
-import { useCardDisplay } from './card-display'
+import { cardSize, useCardDisplay } from './card-display'
 import { RelationMark } from './relation-mark'
 import { PlayerAvatar } from '../player-avatar'
 
@@ -33,74 +33,86 @@ export type CardFacts = {
 export function CardFace({ person, role, benched, shared, relation }: CardFacts) {
   const format = useFormat()
   const display = useCardDisplay()
+  const { details } = cardSize(display)
   return (
-    <span className="flex h-full min-w-0 flex-col justify-between p-2">
-      <span className="flex h-8 min-w-0 items-center gap-2 pr-17">
+    <span
+      className={cn(
+        'flex h-full min-w-0 flex-col p-2',
+        details ? 'justify-between' : 'justify-center',
+      )}
+    >
+      <span className={cn('flex min-w-0 items-center gap-2 pr-17', display.photo ? 'h-8' : 'h-6')}>
         {display.photo ? (
           <PlayerAvatar player={person.player} size="sm" shape="square" zoomable={false} />
         ) : null}
         <span className="truncate text-sm font-semibold">{person.name}</span>
+        {/* With one row, the mark of who is in hand sits by the name. */}
+        {details ? null : <RelationMark relation={relation} />}
       </span>
-      <span className="flex min-w-0 items-center gap-1.5">
-        {display.position === 'none' ? null : (
-          <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
-            {role === undefined || display.position === 'main' ? (
-              <FormattedMessage id={`position.short.${person.position}`} />
-            ) : (
-              <FormattedMessage id={`slot.${role}`} />
-            )}
-          </span>
-        )}
-        {display.score ? (
-          <span
-            className={cn(
-              'inline-flex h-6 min-w-8 items-center justify-center rounded-md px-1 text-sm font-bold',
-              person.score === null
-                ? 'border border-dashed border-border'
-                : 'bg-linear-to-br from-rating-from to-rating-to text-on-rating',
-            )}
-          >
-            <span className="sr-only">
-              <FormattedMessage id={person.score === null ? 'skill.unknown' : 'skill.score'} />
-              {space}
+      {details ? (
+        <span className="flex min-w-0 items-center gap-1.5">
+          {display.position === 'none' ? null : (
+            <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
+              {role === undefined || display.position === 'main' ? (
+                <FormattedMessage id={`position.short.${person.position}`} />
+              ) : (
+                <FormattedMessage id={`slot.${role}`} />
+              )}
             </span>
-            <span aria-hidden={person.score === null || undefined}>
-              {format.score(person.score)}
+          )}
+          {display.score ? (
+            <span
+              className={cn(
+                'inline-flex h-6 min-w-8 items-center justify-center rounded-md px-1 text-sm font-bold',
+                person.score === null
+                  ? 'border border-dashed border-border'
+                  : 'bg-linear-to-br from-rating-from to-rating-to text-on-rating',
+              )}
+            >
+              <span className="sr-only">
+                <FormattedMessage id={person.score === null ? 'skill.unknown' : 'skill.score'} />
+                {space}
+              </span>
+              <span aria-hidden={person.score === null || undefined}>
+                {format.score(person.score)}
+              </span>
             </span>
+          ) : null}
+          {display.notes ? (
+            <span className="flex min-w-0 gap-1.5 truncate text-xs text-text-muted">
+              {benched ? <FormattedMessage id="board.bench" /> : null}
+              {person.available ? null : <FormattedMessage id="board.notHere" />}
+              {shared ? <FormattedMessage id="board.shared" /> : null}
+            </span>
+          ) : null}
+          <span className="ml-auto">
+            <RelationMark relation={relation} />
           </span>
-        ) : null}
-        {display.notes ? (
-          <span className="flex min-w-0 gap-1.5 truncate text-xs text-text-muted">
-            {benched ? <FormattedMessage id="board.bench" /> : null}
-            {person.available ? null : <FormattedMessage id="board.notHere" />}
-            {shared ? <FormattedMessage id="board.shared" /> : null}
-          </span>
-        ) : null}
-        <span className="ml-auto">
-          <RelationMark relation={relation} />
         </span>
-      </span>
+      ) : null}
     </span>
   )
 }
 
-const cardClass = 'h-20 rounded-xl border border-border bg-surface text-text shadow-xs'
+const cardClass = 'rounded-xl border border-border bg-surface text-text shadow-xs'
 
 export function CardGhost(facts: CardFacts) {
+  const size = cardSize(useCardDisplay())
   return (
-    <div className={cn(cardClass, 'w-67 shadow-xl')}>
+    <div className={cn(cardClass, size.height, size.ghost, 'shadow-xl')}>
       <CardFace {...facts} />
     </div>
   )
 }
 
-/** Where the card would land. */
+/** Where the card would land, as tall as the cards. */
 export function CardShadow() {
+  const size = cardSize(useCardDisplay())
   return (
     <span
       aria-hidden="true"
       data-testid="drop-shadow"
-      className="block h-20 shrink-0 rounded-xl bg-drop"
+      className={cn('block shrink-0 rounded-xl bg-drop', size.height)}
     />
   )
 }
@@ -128,6 +140,7 @@ export function PlayerCard({
 }) {
   const intl = useIntl()
   const { person } = facts
+  const size = cardSize(useCardDisplay())
   const compareLabel = intl.formatMessage({ id: 'compare.with' }, { name: person.name })
   return (
     <div
@@ -138,6 +151,7 @@ export function PlayerCard({
       }}
       className={cn(
         cardClass,
+        size.height,
         'group drag-source relative',
         draggable && 'cursor-grab',
         !person.available && 'border-dashed',
@@ -151,7 +165,10 @@ export function PlayerCard({
       >
         <CardFace {...facts} />
       </button>
-      <span data-no-drag className="absolute top-1 right-1 flex">
+      <span
+        data-no-drag
+        className={cn('absolute right-1 flex', size.details ? 'top-1' : 'top-1/2 -translate-y-1/2')}
+      >
         <Tooltip label={compareLabel}>
           <Link
             to="/app/grupo/$groupId/comparar"

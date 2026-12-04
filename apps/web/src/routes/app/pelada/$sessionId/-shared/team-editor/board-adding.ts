@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { addPlayers, answerSession, markPresence, useMemberships } from '@/lib/data'
 import { type Candidate, type CandidateGroup } from '../../../../-shared/player-add/player-search'
-import { type BoardAdding } from '../../../../-shared/team-board/team-board'
+import { type BoardAdding } from '../../../../-shared/team-board/adding'
 import { moved, type Edit } from '../../../../-shared/team-board/team-actions'
 import { type SessionDay } from '../use-session-day'
 
@@ -19,8 +19,9 @@ type Pending = ReadonlyMap<PlayerId, TeamId | null>
 
 /**
  * What a session's board columns can add: the day's participants (from the
- * people waiting, another team or marked absent) and, while the day still
- * takes answers, anyone else in the group or someone new.
+ * people waiting, another team or marked absent) and, for an organizer
+ * (whose answers for others the day takes until it is called off), anyone
+ * else in the group or someone new.
  *
  * Someone who is not playing yet is first confirmed (and someone new first
  * added to the group), and only moved once the day lists them as able to
@@ -38,8 +39,8 @@ export function useBoardAdding(
   const memberships = useMemberships(session.groupId)
   const [pending, setPending] = useState<Pending>(() => new Map())
 
-  /* Only an organizer answers for someone, and only while answers are open. */
-  const takesAnswers = session.status === 'scheduled' && can('session.manage')
+  /* Only an organizer answers for someone; on a live or finished day, to put the list right. */
+  const takesAnswers = session.status !== 'cancelled' && can('session.manage')
   /* A full day puts a new "in" on the waiting list, where no team can take them. */
   const full = session.capacity !== undefined && roster.confirmed.length >= session.capacity
 
@@ -144,6 +145,18 @@ export function useBoardAdding(
     return result
   }
 
+  /* Cheap: whether any participant is somewhere else than this column. The group waits for `groups`. */
+  function has(column: TeamId | null): boolean {
+    if (takesAnswers) return true
+    const own = column === null ? undefined : teams.find((team) => team.id === column)
+    const here = own === undefined ? undefined : squadOf(own.lineup)
+    return roster.confirmed.some((attendance) =>
+      here === undefined
+        ? attendance.present === false || teamOf(attendance.playerId) !== undefined
+        : !here.includes(attendance.playerId),
+    )
+  }
+
   function pick(playerId: PlayerId, column: TeamId | null): void {
     const attendance = roster.confirmed.find((row) => row.playerId === playerId)
     if (attendance === undefined) {
@@ -182,6 +195,7 @@ export function useBoardAdding(
 
   return {
     groups,
+    has,
     pick,
     ...(takesAnswers && !full ? { create } : {}),
   }

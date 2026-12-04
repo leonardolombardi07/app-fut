@@ -147,7 +147,7 @@ function Picker<Value extends string>({
             <BaseCombobox.Empty className="px-3 py-4 text-sm text-text-muted empty:hidden">
               {intl.formatMessage({ id: 'combobox.empty' })}
             </BaseCombobox.Empty>
-            <BaseCombobox.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1 empty:hidden">
+            <BaseCombobox.List className="min-h-0 flex-1 scroll-popup overflow-y-auto overscroll-contain p-1 empty:hidden">
               {grouped
                 ? (section: Section<Value>) => (
                     <BaseCombobox.Group

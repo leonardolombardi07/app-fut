@@ -45,6 +45,13 @@ export const squad = {
   'teams.gone.action': 'Tirar',
   'teams.compare': 'Média por atributo, só jogadores de linha',
   'teams.compare.group': 'Atributo',
+  'teams.averages': 'Média de cada time',
+  'teams.averages.top': 'maior média',
+  'teams.averages.even': 'empata com a maior',
+  'teams.averages.behind': '{gap} abaixo',
+  'teams.averages.spoken': '{team}: média {average}',
+  'teams.leads': '{team} é melhor em {groups}',
+  'teams.leads.none': '{team} não lidera em nenhum atributo',
   'teams.generate': 'Montar times automaticamente',
   'teams.generate.description':
     'É um ponto de partida. Cada toque dá outra opção, e dá para desfazer.',

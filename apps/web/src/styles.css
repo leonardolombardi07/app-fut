@@ -264,6 +264,49 @@
 }
 
 /*
+ * The bar of a menu, a popover or a list that pops up: thin and as quiet as
+ * its border, and only when there is more to see. No room is kept for it, so
+ * a short menu is as narrow as its items.
+ */
+@utility scroll-popup {
+  scrollbar-width: thin;
+  scrollbar-color: var(--token-border) transparent;
+  overscroll-behavior: contain;
+}
+
+/*
+ * The board's zoom (C7.2.2): `zoom`, not a transform, so the columns lay out,
+ * scroll and take drops at the size they are seen. Each step is a class, as
+ * the board's zoom is one of a few steps. From tablet width up, where its
+ * controls are: a phone keeps its own pinch.
+ */
+@utility board-zoom-70 {
+  @media (width >= 48rem) {
+    zoom: 0.7;
+  }
+}
+@utility board-zoom-80 {
+  @media (width >= 48rem) {
+    zoom: 0.8;
+  }
+}
+@utility board-zoom-90 {
+  @media (width >= 48rem) {
+    zoom: 0.9;
+  }
+}
+@utility board-zoom-110 {
+  @media (width >= 48rem) {
+    zoom: 1.1;
+  }
+}
+@utility board-zoom-125 {
+  @media (width >= 48rem) {
+    zoom: 1.25;
+  }
+}
+
+/*
  * A row of tabs or chips that scrolls sideways. On a phone or a touch screen
  * the bar is hidden: a swipe moves it and the cut-off item says there is
  * more. With a mouse it stays, thin, since a wheel does not scroll sideways.
