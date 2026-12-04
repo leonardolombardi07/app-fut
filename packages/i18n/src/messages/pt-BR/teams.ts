@@ -69,6 +69,8 @@ export const teams = {
   'board.sortTeams.ratingDown': 'Nota (do melhor para o pior)',
   'board.sortTeams.ratingUp': 'Nota (do pior para o melhor)',
   'board.team.formationOf': 'Formação do {team}: {formation}',
+  'board.team.formationsKept': '({count} formações guardadas)',
+  'board.team.formationInUse': 'Formação em uso',
   'board.team.colours': 'Cores',
 
   'board.filter': 'Filtrar',
