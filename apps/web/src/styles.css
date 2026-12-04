@@ -252,10 +252,15 @@
   grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
 }
 
-/* A scrollbar inside a surface, as quiet as its borders. */
+/*
+ * A scrollbar inside a surface, as quiet as its borders. Its room is kept
+ * whether or not there is anything to scroll, so what a panel or a sheet shows
+ * keeps its width when its content grows past the bottom or shrinks back.
+ */
 @utility scroll-thin {
   scrollbar-width: thin;
   scrollbar-color: var(--token-border) transparent;
+  scrollbar-gutter: stable;
 }
 
 /*
@@ -369,9 +374,19 @@
 }
 
 @layer base {
+  /*
+   * The page keeps the scrollbar's room whether or not it scrolls: going from
+   * a long view to one that fits the window (a pelada's Geral to its
+   * Jogadores, a hub to a screen of columns) would otherwise widen everything
+   * by the bar and move the header sideways. Overlay scrollbars (phones,
+   * macOS by default) take no room, so nothing changes there. The strip wears
+   * the app's surface, not the browser's white, in every theme.
+   */
   html {
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
+    scrollbar-gutter: stable;
+    background-color: var(--token-surface);
   }
 
   body {
