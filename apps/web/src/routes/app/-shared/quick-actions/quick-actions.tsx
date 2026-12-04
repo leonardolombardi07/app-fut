@@ -11,6 +11,7 @@ import { lazySheet } from '@/components/ui/sheet'
 import { useGroup, useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { allowedQuickActions, type QuickActionId } from './allowed'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 /*
  * What an organizer starts most, from anywhere in the group: the header of
@@ -248,6 +249,7 @@ export function QuickActionsStrip({
           </Link>
         )
       })}
+      <StripArrows />
     </div>
   )
 }

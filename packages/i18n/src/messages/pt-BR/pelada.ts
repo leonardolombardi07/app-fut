@@ -71,7 +71,6 @@ export const pelada = {
   'session.latest.all': 'Ver todas ({count})',
   'session.card.stats': 'Ver estatísticas',
   'session.card.ledger': 'Abrir o caixa',
-  'session.card.teams': 'Ver os times',
   'session.about.title': 'Sobre a pelada',
   'session.about.more': 'Ler tudo',
   'session.about.less': 'Mostrar menos',

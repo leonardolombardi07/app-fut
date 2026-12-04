@@ -13,8 +13,11 @@ export function ReviewButton({
   review,
   onOpen,
   onIntent,
+  className,
 }: {
   review: LoggingReview
+  /** Sizes it beside its neighbours, such as a header's smaller icons. */
+  className?: string
   onOpen: () => void
   /** Fetches the list's code as a pointer, a finger or focus comes near. */
   onIntent?: () => void
@@ -33,7 +36,10 @@ export function ReviewButton({
         onPointerEnter={onIntent}
         onFocus={onIntent}
         onTouchStart={onIntent}
-        className="relative inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+        className={cn(
+          'relative inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action',
+          className,
+        )}
       >
         <ScoreGauge score={review.score} />
         <span className="sr-only">{label}</span>

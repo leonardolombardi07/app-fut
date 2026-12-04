@@ -13,6 +13,7 @@ import { HistoryControls } from '../../../-shared/history-controls'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { DeleteVenue } from './delete-venue'
 import { type VenueAccess } from './access'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 export type VenueArea = 'overview' | 'agenda' | 'courts' | 'team' | 'media'
 
@@ -108,6 +109,7 @@ export function VenueHub({
                 ) : null}
               </Link>
             ))}
+            <StripArrows />
           </nav>
         </div>
       </header>

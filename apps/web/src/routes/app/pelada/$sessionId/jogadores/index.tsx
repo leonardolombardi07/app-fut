@@ -1,12 +1,11 @@
 import { type Session } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { useMemberships, useSession } from '@/lib/data'
 import { EmptyState } from '@/components/ui/empty-state'
 import { NotFound } from '../../../-shared/not-found'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
-import { Section } from '../../../-shared/screen'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
@@ -41,24 +40,20 @@ function Players({ session }: { session: Session }) {
 
   return (
     <SessionHub session={session} tab="players" squad={squad}>
-      <Section title={title}>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id={can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view'} />
-        </p>
-        {rows.length === 0 ? (
-          <EmptyState title={intl.formatMessage({ id: 'presence.empty' })} />
-        ) : (
-          <AttributeTable
-            rows={rows}
-            ratings={insights.ratings}
-            changes={insights.overallChanges}
-            diffs={insights.attributeDiffs}
-            editable={can('ratings.edit')}
-            caption={title}
-            affinity={can('ties.edit') ? { insights, first: squad.poolIds } : undefined}
-          />
-        )}
-      </Section>
+      {/* The table alone, named by its caption: the tab already says what it is. */}
+      {rows.length === 0 ? (
+        <EmptyState title={intl.formatMessage({ id: 'presence.empty' })} />
+      ) : (
+        <AttributeTable
+          rows={rows}
+          ratings={insights.ratings}
+          changes={insights.overallChanges}
+          diffs={insights.attributeDiffs}
+          editable={can('ratings.edit')}
+          caption={title}
+          affinity={can('ties.edit') ? { insights, first: squad.poolIds } : undefined}
+        />
+      )}
     </SessionHub>
   )
 }

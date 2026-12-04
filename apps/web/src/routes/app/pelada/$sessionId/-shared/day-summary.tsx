@@ -356,9 +356,9 @@ function NumbersRail({
     <div className="flex flex-col gap-3">
       <div className="flex min-h-11 items-center justify-between gap-2">
         {heading}
-        {/* Only a mouse needs them: a finger swipes, a keyboard tabs through the numbers. */}
+        {/* From tablet width up: a phone swipes, a keyboard tabs through the numbers. */}
         {fits ? null : (
-          <div className="hidden gap-1 pointer-fine:flex">
+          <div className="hidden gap-1 md:flex">
             <IconButton
               label={intl.formatMessage({ id: 'day.numbers.previous' })}
               tabIndex={-1}

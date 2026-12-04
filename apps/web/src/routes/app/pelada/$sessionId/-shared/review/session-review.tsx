@@ -1,5 +1,6 @@
 import { type Session, type SessionId } from '@repo/domain'
 import { Suspense } from 'react'
+import { cn } from '@/lib/cn'
 import { onDemand } from '@/lib/on-demand'
 import { useOpenSide, type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewButton } from '../../../../-shared/review/review-button'
@@ -17,23 +18,32 @@ const ReviewSide = side.Component
  */
 
 /** The header's way in; draws nothing until the pelada has begun or its time has passed. */
-export function SessionReview({ session }: { session: Session }) {
+export function SessionReview({ session, className }: { session: Session; className?: string }) {
   const openSide = useOpenSide()
   const { reviewable } = useReviewable(session)
   if (openSide === undefined || !reviewable) return null
   return (
     /* Its own reads must never hold back the header. */
-    <Suspense fallback={<span aria-hidden="true" className="size-11 shrink-0" />}>
-      <Trigger session={session} openSide={openSide} />
+    <Suspense fallback={<span aria-hidden="true" className={cn('size-11 shrink-0', className)} />}>
+      <Trigger session={session} openSide={openSide} className={className} />
     </Suspense>
   )
 }
 
-function Trigger({ session, openSide }: { session: Session; openSide: OpenSide }) {
+function Trigger({
+  session,
+  openSide,
+  className,
+}: {
+  session: Session
+  openSide: OpenSide
+  className: string | undefined
+}) {
   const review = useHeaderReview(session)
   return (
     <ReviewButton
       review={review}
+      {...(className === undefined ? {} : { className })}
       onIntent={side.preload}
       onOpen={() => {
         openReview(openSide, session.id)

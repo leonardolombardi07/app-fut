@@ -63,7 +63,7 @@ export function MediaRail({
       <ul
         ref={list}
         aria-label={label}
-        className="scroll-thin -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-3 overflow-x-auto px-1 pb-2"
+        className="scroll-strip -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-3 overflow-x-auto px-1 pb-2"
         data-testid="media-rail"
       >
         {media.map((row) => {
@@ -82,7 +82,7 @@ export function MediaRail({
         {after === undefined ? null : <li className="w-40 shrink-0 snap-start sm:w-48">{after}</li>}
       </ul>
       {/* Only a mouse needs them: a finger swipes, a keyboard tabs through the cards. */}
-      <div className="pointer-events-none absolute inset-y-0 -inset-x-3 hidden items-center justify-between pb-2 pointer-fine:flex">
+      <div className="pointer-events-none absolute inset-y-0 -inset-x-3 hidden items-center justify-between pb-2 md:flex">
         <IconButton
           label={intl.formatMessage({ id: 'media.rail.previous' })}
           tabIndex={-1}

@@ -33,6 +33,7 @@ import { ChipDivider, SmallChip } from '../../data-table/chips'
 import { PlayerAvatar } from '../../player-avatar'
 import { ScoreChange } from '../score-change'
 import { HistoryChart, swatches, type Series } from './history-chart'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 /*
  * Everyone's attribute snapshots, browsed one player at a time: the
@@ -299,7 +300,7 @@ export function AttributeHistoryView({
         <div
           role="group"
           aria-label={intl.formatMessage({ id: 'snapshot.history.what' })}
-          className="scroll-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+          className="scroll-strip -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
         >
           <SmallChip
             active={key === 'overall'}
@@ -323,6 +324,7 @@ export function AttributeHistoryView({
               <FormattedMessage id={`attribute.group.${each}`} />
             </SmallChip>
           ))}
+          <StripArrows />
         </div>
         {group === undefined ? null : (
           <div
@@ -331,7 +333,7 @@ export function AttributeHistoryView({
               { id: 'snapshot.history.details' },
               { group: intl.formatMessage({ id: `attribute.group.${group}` }) },
             )}
-            className="scroll-thin -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+            className="scroll-strip -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
           >
             {attributesIn(group).map((detail) => (
               <SmallChip
@@ -345,6 +347,7 @@ export function AttributeHistoryView({
                 <FormattedMessage id={`attribute.${detail.name}`} />
               </SmallChip>
             ))}
+            <StripArrows />
           </div>
         )}
 

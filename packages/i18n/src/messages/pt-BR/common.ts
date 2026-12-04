@@ -29,6 +29,8 @@ export const common = {
   'panel.expand': 'Abrir em tela cheia',
   'panel.collapse': 'Voltar ao painel ao lado',
   'field.required': '(obrigatório)',
+  'strip.previous': 'Ver anteriores',
+  'strip.next': 'Ver mais',
   'rating.value': '{stars, plural, one {# estrela} other {# estrelas}} de 5',
   'rating.short': '{stars}/5',
   'common.seeAll': 'Ver tudo',

@@ -8,7 +8,6 @@ import {
   Markdown,
   maxMarkdownLength,
   plainTextOf,
-  squadOf,
   type Session,
   type SessionId,
 } from '@repo/domain'
@@ -20,16 +19,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { IconButton } from '@/components/ui/icon-button'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
-import {
-  setSessionDescription,
-  teamPicture,
-  useGroup,
-  useLedger,
-  useStanding,
-  useViewer,
-} from '@/lib/data'
+import { setSessionDescription, useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { onDemand } from '@/lib/on-demand'
@@ -39,7 +30,7 @@ import { visibleTo } from '../../../-shared/ledger/model'
 import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
 import { pickableMatches } from '../-shared/recording/match-picker-sheet'
-import { TeamLink, type TeamPages } from '../-shared/team-link'
+import { type TeamPages } from '../-shared/team-link'
 import { type SessionPlay } from '../-shared/use-session-play'
 
 /*
@@ -290,57 +281,6 @@ export function LatestMatchesCard({
           <FormattedMessage id="session.latest.all" values={{ count: play.matches.length }} />
         </AreaLink>
       )}
-    </Card>
-  )
-}
-
-/** The teams as they stand now: who wears what, and how many each has. Each leads to its page. */
-export function TeamsCard({
-  sessionId,
-  play,
-  pages,
-}: {
-  sessionId: SessionId
-  play: SessionPlay
-  pages: TeamPages
-}) {
-  if (play.teams.length === 0) return null
-  /* One match between the only two teams: its card already shows both. */
-  if (play.matches.length === 1 && play.teams.length <= 2) return null
-  return (
-    <Card className="flex flex-col gap-3" data-testid="overview-teams-card">
-      <CardTitle id="hub.teams" />
-      <ul className="-mx-2 grid grid-cols-2 gap-x-2 gap-y-1">
-        {play.teams.map((team) => (
-          <li key={team.id} className="flex min-w-0">
-            <TeamLink
-              sessionId={sessionId}
-              teamId={team.id}
-              pages={pages}
-              className="flex min-h-11 min-w-0 flex-1 items-center gap-2 px-2 py-1 hover:bg-surface-muted hover:no-underline"
-            >
-              <TeamBadge
-                colours={team.colours}
-                picture={teamPicture(team)}
-                name={team.name}
-                size="sm"
-              />
-              <span className="min-w-0">
-                <span className="block truncate font-semibold">{team.name}</span>
-                <span className="block text-xs text-text-muted">
-                  <FormattedMessage
-                    id="board.team.count"
-                    values={{ count: squadOf(team.lineup).length }}
-                  />
-                </span>
-              </span>
-            </TeamLink>
-          </li>
-        ))}
-      </ul>
-      <AreaLink area="teams" sessionId={sessionId}>
-        <FormattedMessage id="session.card.teams" />
-      </AreaLink>
     </Card>
   )
 }

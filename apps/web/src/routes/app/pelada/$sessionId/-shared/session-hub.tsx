@@ -21,10 +21,14 @@ import { type Squad } from '../../../-shared/use-squad'
 import { ParticipantsButton } from './presence/participants-button'
 import { SessionReview } from './review/session-review'
 import { SessionLevel } from './session-level'
-import { TimesButton } from './session-times/times-button'
+import { TimesTrigger } from './session-times/times-trigger'
 import { SessionRulesSheet } from './session-rules'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
+import { StripArrows } from '@/components/ui/strip-arrows'
+
+/** The header's icons: a finger's 44px on a phone, one smaller size from there up. */
+const tool = 'sm:size-9 [&>svg]:size-4.5'
 
 export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'stats' | 'media' | 'ledger'
 
@@ -89,6 +93,19 @@ export function SessionHub({
 
   const venue = venues.find((row) => row.id === session.venueId)
   const court = courtOf(venues, session)
+  const when = (
+    <FormattedMessage
+      id="hub.title"
+      values={{ date: format.date(session.startsAt), time: format.time(session.startsAt) }}
+    />
+  )
+  const until =
+    session.endsAt === undefined ? null : (
+      <>
+        {dot}
+        <FormattedMessage id="hub.until" values={{ time: format.time(session.endsAt) }} />
+      </>
+    )
 
   return (
     <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
@@ -121,70 +138,79 @@ export function SessionHub({
                   {/* Sharing rides on the title, so it is found where the pelada is named. */}
                   <div className="flex min-w-0 items-center gap-0.5">
                     <h1
-                      className="min-w-0 truncate font-display text-2xl leading-tight uppercase"
+                      className={cn(
+                        'min-w-0 font-display text-2xl leading-tight uppercase',
+                        /* The date as a trigger truncates inside, so its hit area is not clipped. */
+                        !(manages && session.name === undefined) && 'truncate',
+                      )}
                       data-testid="hub-title"
                     >
-                      {session.name ?? (
-                        <FormattedMessage
-                          id="hub.title"
-                          values={{
-                            date: format.date(session.startsAt),
-                            time: format.time(session.startsAt),
-                          }}
-                        />
-                      )}
+                      {session.name ??
+                        (manages ? <TimesTrigger session={session}>{when}</TimesTrigger> : when)}
                     </h1>
                     <ShareSession session={session} />
                   </div>
-                  <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
-                    {/* A named day still says when it is. */}
+                  <div
+                    className="flex min-w-0 items-center text-xs text-text-muted"
+                    data-testid="hub-facts"
+                  >
+                    {/* A named day still says when it is; its date is then the way to change it. */}
                     {session.name === undefined ? null : (
                       <>
+                        {manages ? (
+                          <TimesTrigger session={session} className="shrink-0">
+                            {when}
+                            {until}
+                          </TimesTrigger>
+                        ) : (
+                          <span className="shrink-0">
+                            {when}
+                            {until}
+                          </span>
+                        )}
+                        <span className="whitespace-pre">{dot}</span>
+                      </>
+                    )}
+                    <p className="min-w-0 truncate">
+                      {session.name === undefined && session.endsAt !== undefined ? (
+                        <>
+                          <FormattedMessage
+                            id="hub.until"
+                            values={{ time: format.time(session.endsAt) }}
+                          />
+                          {dot}
+                        </>
+                      ) : null}
+                      <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
+                      {dot}
+                      {session.matchMinutes === null ? (
+                        <FormattedMessage id="hub.untimed" />
+                      ) : (
                         <FormattedMessage
-                          id="hub.title"
-                          values={{
-                            date: format.date(session.startsAt),
-                            time: format.time(session.startsAt),
-                          }}
+                          id="hub.minutes"
+                          values={{ minutes: session.matchMinutes }}
                         />
-                        {dot}
-                      </>
-                    )}
-                    {session.endsAt === undefined ? null : (
-                      <>
-                        <FormattedMessage
-                          id="hub.until"
-                          values={{ time: format.time(session.endsAt) }}
-                        />
-                        {dot}
-                      </>
-                    )}
-                    <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
-                    {dot}
-                    {session.matchMinutes === null ? (
-                      <FormattedMessage id="hub.untimed" />
-                    ) : (
-                      <FormattedMessage
-                        id="hub.minutes"
-                        values={{ minutes: session.matchMinutes }}
-                      />
-                    )}
-                    {venue ? (
-                      <>
-                        {dot}
-                        {venue.name}
-                      </>
-                    ) : null}
-                    {court ? (
-                      <>
-                        {dot}
-                        {court.name}
-                      </>
-                    ) : null}
-                  </p>
+                      )}
+                      {venue ? (
+                        <>
+                          {dot}
+                          {venue.name}
+                        </>
+                      ) : null}
+                      {court ? (
+                        <>
+                          {dot}
+                          {court.name}
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
                 </div>
               </div>
-              {/* The day itself: its settings and more, who comes, when, where, how strong. */}
+              {/*
+                The day itself, all at one small size: its settings, the data
+                assistant and more, who comes, where, how strong.
+              */}
               <div
                 className="-ml-2 flex shrink-0 items-center gap-0.5 @2xl/hub:ml-0"
                 data-testid="hub-tools"
@@ -193,7 +219,7 @@ export function SessionHub({
                   <IconButton
                     label={intl.formatMessage({ id: 'rules.title' })}
                     data-testid="session-rules"
-                    className="sm:size-9 [&>svg]:size-4.5"
+                    className={tool}
                     onClick={() => {
                       setEditing(true)
                     }}
@@ -201,9 +227,13 @@ export function SessionHub({
                     <Settings aria-hidden="true" />
                   </IconButton>
                 ) : null}
-                {can('session.manage') ? <SessionMenu session={session} leave /> : null}
+                {can('session.manage') ? (
+                  <SessionReview session={session} className={tool} />
+                ) : null}
+                {can('session.manage') ? (
+                  <SessionMenu session={session} leave className={tool} />
+                ) : null}
                 <ParticipantsButton session={session} />
-                {manages ? <TimesButton session={session} /> : null}
                 {manages ? <PlacesButton target={{ kind: 'session', session }} /> : null}
                 {squad !== undefined && access === 'member' ? (
                   <span className="ml-1 flex">
@@ -212,7 +242,6 @@ export function SessionHub({
                 ) : null}
               </div>
               <div className="ml-auto flex shrink-0 items-center">
-                {can('session.manage') ? <SessionReview session={session} /> : null}
                 <HistoryControls />
                 {actions}
               </div>
@@ -234,6 +263,7 @@ export function SessionHub({
                   <FormattedMessage id={item.label} />
                 </Link>
               ))}
+              <StripArrows />
             </nav>
           </div>
         </header>

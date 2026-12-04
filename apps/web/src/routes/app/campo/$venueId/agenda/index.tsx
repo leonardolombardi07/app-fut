@@ -28,6 +28,7 @@ import { BlockSheet } from './-index/block-sheet'
 import { BookingSheet, type BookingStart } from './-index/booking-sheet'
 import { TimeGrid, type BlockLook } from './-index/time-grid'
 import { useAgenda } from '../-shared/use-agenda'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 const View = z.enum(['dia', 'semana'])
 type View = z.infer<typeof View>
@@ -305,6 +306,7 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
                   {court.name}
                 </Chip>
               ))}
+              <StripArrows />
             </div>
           ) : null}
           <div className="shrink-0">

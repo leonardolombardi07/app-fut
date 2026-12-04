@@ -20,6 +20,7 @@ import { CountBadge } from '../../../../-shared/data-table/count-badge'
 import { ExpandingSearch } from '../../../../-shared/data-table/expanding-search'
 import { FiltersButton } from '../../../../-shared/data-table/filters-button'
 import { type Filters, type Show, type Sort } from './filters'
+import { StripArrows } from '@/components/ui/strip-arrows'
 
 const sorts: readonly { value: Sort; label: MessageKey; icon: LucideIcon }[] = [
   { value: 'date', label: 'sessions.sort.date', icon: CalendarDays },
@@ -213,6 +214,7 @@ export function Toolbar({
         className="scroll-strip hidden min-w-0 flex-1 gap-1.5 overflow-x-auto @2xl:flex"
       >
         {chips}
+        <StripArrows />
       </div>
       <div className="ml-auto flex min-w-0 flex-1 items-center justify-end @2xl:flex-none">
         <ExpandingSearch

@@ -264,26 +264,15 @@
 }
 
 /*
- * A row of tabs or chips that scrolls sideways. On a phone or a touch screen
- * the bar is hidden: a swipe moves it and the cut-off item says there is
- * more. With a mouse it stays, thin, since a wheel does not scroll sideways.
+ * A row of tabs, chips or cards that scrolls sideways, at any width without a
+ * bar: a finger or a trackpad swipes it, the cut-off item says there is more,
+ * and from tablet width up `StripArrows` (or the row's own < and >) page it
+ * for a mouse, whose wheel does not scroll sideways. Its layout is contained:
+ * in a multi-column layout (the pelada's cards) Chrome otherwise lets what is
+ * scrolled out of view widen the page.
  */
 @utility scroll-strip {
-  scrollbar-width: thin;
-  scrollbar-color: var(--token-border) transparent;
-  @media (width < 48rem), (pointer: coarse) {
-    scrollbar-width: none;
-    &::-webkit-scrollbar {
-      display: none;
-    }
-  }
-}
-
-/*
- * A row that never shows a bar, at any width: for rows that bring their own
- * < and > for a mouse, so the bar would only repeat them.
- */
-@utility scroll-bare {
+  contain: layout;
   scrollbar-width: none;
   &::-webkit-scrollbar {
     display: none;
