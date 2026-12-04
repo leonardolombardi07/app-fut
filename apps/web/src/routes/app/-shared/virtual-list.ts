@@ -46,10 +46,17 @@ type Handle = {
   update: (count: number, estimate: number, layout: Layout) => void
 }
 
+/**
+ * The nearest ancestor that scrolls the list vertically, else the window. An
+ * ancestor that only scrolls sideways also computes `overflow-y: auto`, so it
+ * must actually overflow: call this with the list already as tall as its rows.
+ */
 function scrollerOf(element: HTMLElement): Scroller {
   for (let node = element.parentElement; node; node = node.parentElement) {
     const overflow = getComputedStyle(node).overflowY
-    if (overflow === 'auto' || overflow === 'scroll') return { kind: 'element', element: node }
+    if ((overflow === 'auto' || overflow === 'scroll') && node.scrollHeight > node.clientHeight) {
+      return { kind: 'element', element: node }
+    }
   }
   return { kind: 'window' }
 }
@@ -195,8 +202,9 @@ export function useVirtualList({
   useLayoutEffect(() => {
     latest.current = { count, lanes, estimate }
   })
-  /* Whether keyboard focus was on a card, so it is not dropped when that card scrolls away. */
-  const focused = useRef(false)
+  /* What had focus inside the list, so focus is not dropped when that card scrolls away. */
+  const focused = useRef<Element>(undefined)
+  const listOf = useRef<HTMLElement>(undefined)
   /*
    * The first card of each drawn row, by row, and what watches its size:
    * cards in a row stretch to its height, so one card measures the row.
@@ -208,6 +216,13 @@ export function useVirtualList({
   const sync = useCallback(() => {
     const current = handle.current
     if (current === undefined) return
+    /* Before the drawn rows change, note what has focus inside the list, in case its card goes. */
+    const active = document.activeElement
+    const holder = listOf.current
+    focused.current =
+      active !== null && holder !== undefined && active !== holder && holder.contains(active)
+        ? active
+        : undefined
     const next = drawnOf(current, latest.current.count, latest.current.lanes)
     setDrawn((previous) => (previous !== undefined && sameDrawn(previous, next) ? previous : next))
   }, [])
@@ -215,12 +230,15 @@ export function useVirtualList({
   /* The scroller is found once the list is in the page, and the core made for it. */
   useLayoutEffect(() => {
     if (list === null) return
+    /* As tall as its rows would be, so whatever scrolls it overflows. */
+    list.style.paddingBottom = `${String(latest.current.count * latest.current.estimate)}px`
     const scroller = scrollerOf(list)
     const first = layoutOf(list, scroller)
     const saved = cacheKey === undefined ? undefined : snapshots.get(cacheKey)
     const current = create(scroller, sync, saved?.lanes === first.lanes ? saved.items : undefined)
     handle.current = current
     scrolledBy.current = scroller
+    listOf.current = list
     latest.current.lanes = first.lanes
     current.update(latest.current.count, latest.current.estimate, first)
     setLayout(first)
@@ -270,18 +288,7 @@ export function useVirtualList({
       observer.observe(node)
     }
 
-    function onFocusIn() {
-      focused.current = true
-    }
-    function onFocusOut(event: FocusEvent) {
-      /* Focus that went nowhere left with a card that stopped being drawn. */
-      if (event.relatedTarget !== null) focused.current = false
-    }
-    list.addEventListener('focusin', onFocusIn)
-    list.addEventListener('focusout', onFocusOut)
     return () => {
-      list.removeEventListener('focusin', onFocusIn)
-      list.removeEventListener('focusout', onFocusOut)
       observer.disconnect()
       watcher.disconnect()
       rows.clear()
@@ -291,6 +298,7 @@ export function useVirtualList({
       unmount()
       handle.current = undefined
       scrolledBy.current = undefined
+      listOf.current = undefined
     }
   }, [list, cacheKey, sync])
 
@@ -324,6 +332,17 @@ export function useVirtualList({
       return
     }
     if (scroller === undefined) return
+    /*
+     * A focused card scrolled out of the drawn rows: the list takes focus
+     * (before measuring, which moves on to new rows), so
+     * the next Tab goes on from the cards on screen, not from the page's top.
+     */
+    const had = focused.current
+    if (had !== undefined && !had.isConnected && document.activeElement === document.body) {
+      focused.current = undefined
+      list.tabIndex = -1
+      list.focus({ preventScroll: true })
+    }
     list.style.paddingTop = `${String(drawn.before)}px`
     list.style.paddingBottom = `${String(drawn.after)}px`
     const rows = rowOf.current
@@ -353,14 +372,6 @@ export function useVirtualList({
       if (firsts.has(child)) continue
       rows.delete(child)
       watcher.unobserve(child)
-    }
-    /*
-     * A focused card scrolled out of the drawn rows: the list takes focus, so
-     * the next Tab goes on from the cards on screen, not from the page's top.
-     */
-    if (focused.current && document.activeElement === document.body) {
-      list.tabIndex = -1
-      list.focus({ preventScroll: true })
     }
   })
 
