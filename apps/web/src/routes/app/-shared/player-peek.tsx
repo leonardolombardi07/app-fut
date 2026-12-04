@@ -231,14 +231,14 @@ export function PeekHost({
   /*
    * Rows and avatars open players too, not only links: a while after the
    * first screen is drawn, once the browser is idle, the panel's code is
-   * fetched for them, so it never competes with the screen itself.
+   * fetched for them. No deadline: on a slow phone still drawing the screen,
+   * it waits rather than compete with it.
    */
   useEffect(() => {
     let idle: number | undefined
     const timer = setTimeout(() => {
       /* Safari has no idle callback: the pause stands in for it. */
-      if (typeof requestIdleCallback === 'function')
-        idle = requestIdleCallback(preloadPlayerPanel, { timeout: 2000 })
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(preloadPlayerPanel)
       else preloadPlayerPanel()
     }, 2000)
     return () => {

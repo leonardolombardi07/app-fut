@@ -20,16 +20,7 @@ import {
   Trophy,
   UserRound,
 } from 'lucide-react'
-import {
-  Fragment,
-  Suspense,
-  lazy,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react'
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -99,6 +90,7 @@ import { StatsTable } from '../../../-shared/stats/stats-table/stats-table'
 import { useBoards, useMetricBoard } from '../../../-shared/stats/use-boards'
 import { useStats } from '../../../-shared/stats/use-stats'
 import { pageHead } from '@/lib/head'
+import { onDemand } from '@/lib/on-demand'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
 import { You } from './-index/you'
@@ -111,12 +103,11 @@ type Tab = z.infer<typeof Tab>
  * The tabs that rank everybody, where who has played enough is a choice.
  * Você and the duel are about chosen players: they read the default minimum.
  */
-function loadDuel() {
-  return import('./-index/duel-tab')
-}
+const duel = onDemand(() => import('./-index/duel-tab').then((module) => module.DuelTab))
+const preloadDuel = duel.preload
 
 /** Mano a mano, its radar and its ties load with the tab, not with the screen. */
-const DuelTab = lazy(() => loadDuel().then((module) => ({ default: module.DuelTab })))
+const DuelTab = duel.Component
 
 const ranks: ReadonlySet<Tab> = new Set(['destaques', 'rankings', 'tabela'])
 
@@ -216,13 +207,20 @@ function Stats({ groupId }: { groupId: GroupId }) {
   /* Attributes are the group's: the duel shows them to its people only, as /comparar does. */
   const contenders = useContenders(groupId, insights)
   const [side, setSide] = useState<Side>()
-  /* Fetched a while after the screen is drawn, so the duel tab opens at once when asked for. */
+  /*
+   * Fetched a while after the screen is drawn, once the browser is idle, so
+   * the duel tab opens at once when asked for without competing with the rest.
+   */
   useEffect(() => {
+    let idle: number | undefined
     const timer = setTimeout(() => {
-      void loadDuel()
+      /* Safari has no idle callback: the pause stands in for it. */
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(preloadDuel)
+      else preloadDuel()
     }, 2000)
     return () => {
       clearTimeout(timer)
+      if (idle !== undefined) cancelIdleCallback(idle)
     }
   }, [])
   /* The table full screen is kept here, so a player opened from it opens over it. */

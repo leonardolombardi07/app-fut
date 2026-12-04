@@ -1,18 +1,22 @@
-import { lazy, Suspense, type ComponentProps } from 'react'
+import { Suspense, type ComponentProps } from 'react'
 import { cn } from '@/lib/cn'
+import { onDemand } from '@/lib/on-demand'
 
 /*
  * The app's one way to show what people wrote in Markdown (architecture.md,
  * section 23). Raw HTML never renders, links keep only safe protocols, and
  * anything outside the reduced syntax is shown as its plain text.
  *
- * The parser loads on demand, the first time something written is shown: it
- * weighs more than most screens. Until it arrives the text holds its place,
- * unseen, so nothing below it moves twice.
+ * The parser weighs more than most screens, so it is not in their code: it is
+ * fetched beside them, as soon as a screen that can show Markdown loads, and
+ * parsed off the way of the first render. Should the text be drawn before it
+ * arrives, the text holds its place, unseen, so nothing below it moves twice.
  */
-const RenderMarkdown = lazy(() =>
-  import('@/lib/markdown-render').then((module) => ({ default: module.RenderMarkdown })),
+const markdown = onDemand(() =>
+  import('@/lib/markdown-render').then((module) => module.RenderMarkdown),
 )
+if (typeof window !== 'undefined') markdown.preload()
+const RenderMarkdown = markdown.Component
 
 /** Shows Markdown someone wrote: a description, a comment. Never renders HTML. */
 export function MarkdownText({

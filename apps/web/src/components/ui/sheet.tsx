@@ -2,7 +2,6 @@ import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
 import {
   createContext,
-  lazy,
   Suspense,
   use,
   useCallback,
@@ -13,6 +12,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
+import { onDemand } from '@/lib/on-demand'
 import { IconButton } from './icon-button'
 
 type SheetProps = {
@@ -92,15 +92,7 @@ export function useOpenChangeComplete(): (open: boolean) => void {
 export function lazySheet<Props extends { open: boolean }>(
   load: () => Promise<ComponentType<Props>>,
 ) {
-  let loading: Promise<{ default: ComponentType<Props> }> | undefined
-  function start() {
-    loading ??= load().then((component) => ({ default: component }))
-    return loading
-  }
-  function preload(): void {
-    void start()
-  }
-  const Loaded = lazy(start)
+  const { Component: Loaded, preload } = onDemand(load)
   function OnDemand(props: Props) {
     return (
       <WhileOpen open={props.open}>

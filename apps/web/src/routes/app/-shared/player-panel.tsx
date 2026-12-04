@@ -1,8 +1,9 @@
 import { displayName, type AttributeRef, type PlayerId, type SessionId } from '@repo/domain'
-import { lazy, Suspense, type ComponentProps } from 'react'
+import { Suspense, type ComponentProps } from 'react'
 import { useIntl } from 'react-intl'
 import { SidePanel, useSplitView } from '@/components/ui/side-panel'
 import { usePlayer } from '@/lib/data'
+import { onDemand } from '@/lib/on-demand'
 import { type CompareFocus } from './compare/focus'
 import { type MatchFilter } from './stats/match-history'
 
@@ -46,19 +47,14 @@ export function opened(current: OpenPlayer | undefined, playerId: PlayerId): Ope
   return { playerId: current.playerId, view: { ...current.view, other: playerId } }
 }
 
-function load() {
-  return import('./player-panel/panel')
-}
-
-const Panel = lazy(() => load().then((module) => ({ default: module.Panel })))
+const panel = onDemand(() => import('./player-panel/panel').then((module) => module.Panel))
+const Panel = panel.Component
 
 /**
  * Fetches the panel's code ahead of a press: on the intent of a link to a
  * player, or once a screen that lists people is idle. Safe to call often.
  */
-export function preloadPlayerPanel(): void {
-  void load()
-}
+export const preloadPlayerPanel = panel.preload
 
 type PlayerPanelProps = ComponentProps<typeof Panel>
 

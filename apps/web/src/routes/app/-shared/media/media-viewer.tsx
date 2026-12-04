@@ -34,10 +34,10 @@ import { type MediaScope } from './scope'
 import { VideoControls, type Rate, type TimeMark } from './video-controls'
 import { useMediaViewer } from './viewer-search'
 
-type Panel = 'details' | 'notes'
+export type Panel = 'details' | 'notes'
 
-/** What the viewer keeps from one item to the next. */
-type Preferences = {
+/** What the viewer keeps from one item to the next, and from one opening to the next. */
+export type Preferences = {
   panel: Panel
   showNotes: boolean
   annotating: boolean
@@ -50,19 +50,23 @@ type Preferences = {
  * `media`. Stepping through keeps the viewer's settings (notes shown, the
  * panel, the sound), and closing goes back to where it was opened.
  */
-export function MediaViewerHost({ media, scope }: { media: readonly Media[]; scope: MediaScope }) {
+export function MediaViewerHost({
+  media,
+  scope,
+  preferences,
+  onPreferencesChange,
+}: {
+  media: readonly Media[]
+  scope: MediaScope
+  /* Kept by the screen: the viewer is drawn only while open, its settings outlive it. */
+  preferences: Preferences
+  onPreferencesChange: (change: Partial<Preferences>) => void
+}) {
   const viewer = useMediaViewer()
   /* Focus lands on the picture, not on the close button with its tooltip. */
   const landing = useRef<HTMLDivElement>(null)
   const index = media.findIndex((row) => row.id === viewer.open)
   const current = media[index]
-  const [preferences, setPreferences] = useState<Preferences>({
-    panel: 'details',
-    showNotes: true,
-    annotating: false,
-    muted: false,
-    rate: '1',
-  })
   const onOpenChangeComplete = useOpenChangeComplete()
 
   return (
@@ -91,7 +95,7 @@ export function MediaViewerHost({ media, scope }: { media: readonly Media[]; sco
               start={viewer.start}
               preferences={preferences}
               onPreferences={(change) => {
-                setPreferences((previous) => ({ ...previous, ...change }))
+                onPreferencesChange(change)
               }}
               onStep={(id) => {
                 viewer.step(id)
