@@ -1,0 +1,56 @@
+import { competitionPlaces, placeCourts, sessionPlaces } from '@repo/domain'
+import { MapPin } from 'lucide-react'
+import { useState } from 'react'
+import { useIntl } from 'react-intl'
+import { IconButton } from '@/components/ui/icon-button'
+import { lazySheet } from '@/components/ui/sheet'
+import { useVenues } from '@/lib/data'
+import { type PlacesTarget } from './places-sheet'
+
+const editor = lazySheet(() => import('./places-sheet').then((module) => module.PlacesSheet))
+
+/**
+ * The header's way to the venues and courts of a pelada or championship. One
+ * piece, so a header places it with one line beside its other icons. With
+ * more than one venue in use, it says how many.
+ */
+export function PlacesButton({ target }: { target: PlacesTarget }) {
+  const intl = useIntl()
+  const venues = useVenues()
+  const [open, setOpen] = useState(false)
+  const places =
+    target.kind === 'session'
+      ? sessionPlaces(target.session)
+      : competitionPlaces(target.competition)
+  const listed = placeCourts(venues, places)
+  const courts = listed.reduce((sum, row) => sum + row.courts.length, 0)
+  const label =
+    listed.length > 1
+      ? intl.formatMessage({ id: 'places.open.count' }, { venues: listed.length, courts })
+      : intl.formatMessage({ id: 'places.open' })
+
+  return (
+    <>
+      <IconButton
+        label={label}
+        data-testid="places-open"
+        className="relative sm:size-9 [&>svg]:size-4.5"
+        {...editor.intent}
+        onClick={() => {
+          setOpen(true)
+        }}
+      >
+        <MapPin aria-hidden="true" />
+        {listed.length > 1 ? (
+          <span
+            aria-hidden="true"
+            className="absolute top-0.5 right-0 min-w-4 rounded-full bg-action px-1 text-center text-xs leading-4 font-semibold text-on-action"
+          >
+            {listed.length}
+          </span>
+        ) : null}
+      </IconButton>
+      <editor.Sheet open={open} onOpenChange={setOpen} target={target} />
+    </>
+  )
+}

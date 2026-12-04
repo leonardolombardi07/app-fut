@@ -26,6 +26,7 @@ import {
   stagesProblem,
 } from './competition'
 import { LogEntry, NoticesSeen, noticesSeenKey } from './competition-log'
+import { MatchPlace, VenueUses } from './place'
 import { Series } from './series'
 import {
   Billing,
@@ -273,6 +274,8 @@ const matchUp = {
   at: Instant,
   /** The teams themselves changed, as in a mix: the session's teams follow the lineups. */
   keepAsTeams: z.boolean(),
+  /** Where it is played, one of the session's places. Absent: the session's default. */
+  place: MatchPlace.optional(),
 }
 
 type CommandSpec<Input extends z.ZodType> = {
@@ -745,6 +748,20 @@ export const commands = {
     }),
     touches: ['sessions'],
   }),
+  /**
+   * The venues and courts the day uses, its default first (architecture.md
+   * section 18, "Places"). Compare-and-set on all of it. The default moves
+   * only while the day is scheduled, as with `updateSession`; the others
+   * change until it is called off. A match keeps the place it was played at.
+   */
+  setSessionPlaces: command({
+    input: z.object({
+      sessionId: SessionId,
+      before: z.object({ main: MatchPlace, uses: VenueUses }),
+      after: z.object({ main: MatchPlace, uses: VenueUses }),
+    }),
+    touches: ['sessions'],
+  }),
   saveTally: command({
     input: TallyBody.extend({
       tallyId: TallyId,
@@ -865,6 +882,14 @@ export const commands = {
       side: z.enum(['home', 'away']),
       colours: TeamColours.nullable(),
     }),
+    touches: ['matches'],
+  }),
+  /**
+   * Where a session match was played: one of the session's places.
+   * Compare-and-set. A championship game moves court by `planMatches`.
+   */
+  setMatchPlace: command({
+    input: z.object({ matchId: MatchId, before: MatchPlace, after: MatchPlace }),
     touches: ['matches'],
   }),
   /** One command for both sides, so moving someone across can never half-apply. */
@@ -1414,6 +1439,18 @@ export const commands = {
       after: CompetitionSettings,
     }),
     touches: ['competitions', 'competitionLog'],
+  }),
+  /**
+   * The venues and courts the games use, the main venue first (`null`: none
+   * yet). Compare-and-set. A game keeps its court: the court names its venue.
+   */
+  setCompetitionPlaces: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      before: z.object({ main: VenueId.nullable(), uses: VenueUses }),
+      after: z.object({ main: VenueId.nullable(), uses: VenueUses }),
+    }),
+    touches: ['competitions'],
   }),
   /* Media: photos and videos of a pelada or a championship (architecture.md section 24) */
   /**

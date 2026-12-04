@@ -14,6 +14,7 @@ import {
 } from './ids'
 import { Lineup, Shape, TeamSize, maxShapes, type Spot } from './lineup'
 import { Markdown } from './markdown'
+import { VenueUses } from './place'
 import { Centavos } from './money'
 
 /** How long a match is meant to last. `null` is no time limit. */
@@ -32,8 +33,11 @@ export const Session = z.object({
   name: SessionName.optional(),
   /** How the day went, or what to know before it, in the organizers' words (section 23). */
   description: Markdown.optional(),
+  /** The default venue and court: every match is here unless it says otherwise (section 18, "Places"). */
   venueId: VenueId,
   courtId: CourtId.optional(),
+  /** More venues and courts the day uses, for matches played elsewhere. Absent: only the default. */
+  places: VenueUses.optional(),
   startsAt: Instant,
   /** A default for this day's teams and matches. Any one team may play with more or fewer. */
   playersPerTeam: TeamSize,

@@ -1,5 +1,7 @@
 import {
   GroupId,
+  competitionPlaces,
+  placeCourts,
   presetIds,
   type Competition,
   type Court,
@@ -21,6 +23,7 @@ import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 
@@ -114,10 +117,17 @@ export function useManages(competition: Competition): boolean {
   )
 }
 
-/** The courts games can be put on: the venue's. */
+/**
+ * The courts games can be put on: those in use at each of its venues. With
+ * more than one venue, each court's name says which venue it is at.
+ */
 export function useCourts(competition: Competition): readonly Court[] {
   const venues = useVenues()
-  return venues.find((venue) => venue.id === competition.venueId)?.courts ?? []
+  const listed = placeCourts(venues, competitionPlaces(competition))
+  if (listed.length <= 1) return listed[0]?.courts ?? []
+  return listed.flatMap(({ venue, courts }) =>
+    courts.map((court) => ({ ...court, name: `${venue.name}${dot}${court.name}` })),
+  )
 }
 
 /**
@@ -218,6 +228,7 @@ export function ChampionshipHub({
                 </p>
               </div>
               <HistoryControls />
+              {manages ? <PlacesButton target={{ kind: 'competition', competition }} /> : null}
               <Tooltip label={publicLabel}>
                 <Link
                   to="/c/$competitionId"

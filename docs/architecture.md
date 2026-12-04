@@ -550,6 +550,21 @@ Rejected: a rotation engine with configured rules. Real peladas change the rule 
 
 Team size: court, else group. It is copied into the session when scheduled and editable at any time; each team may still differ. Match length belongs to the session, so every device shows the same clock.
 
+### Places (2026-12-04)
+
+A session or a championship can play at more than one venue, each with the courts it uses there; every match has a venue and a court. The common case costs nothing.
+
+- **The default stays where it was.** `Session.venueId` and `courtId` are the day's default place, and `Competition.venueId` the championship's main venue. Everything that read them (bookings, the venue's agenda, cards, the group home) keeps working unchanged.
+- **More places are an optional list**, `places: VenueUse[]` on the session and on the championship: a venue and the courts used there in order, none listed meaning any of its courts. It may name the default venue to narrow its courts; an entry that would say nothing is not stored. `placeList`, `placeCourts` and `hasChoiceOfPlace` in `@repo/domain` (`place.ts`) give every place in order, the default first; screens never fall back to the default by themselves.
+- **A session match is stamped with its place** (`context.place`) when it starts or is recorded: the client sends the default unless someone chose otherwise, and the server fills it in when absent. So a later change of the default never moves a past match. Older matches have none and read as the session's default (`placeOfMatch`).
+- **A championship game's court names its venue.** Every venue has at least one court, so the game keeps only `courtId`, as before; its venue is the one that owns the court, else the championship's. The courts a game can be put on (`useCourts`, the game sheet, the agenda's lanes, auto-scheduling, blackouts) are those in use across all its venues, named with their venue when there is more than one.
+- **Commands**, all compare-and-set and undoable: `setSessionPlaces` (the default and the others; the default moves only while the day is scheduled, like `updateSession`, the others until it is called off), `setCompetitionPlaces` (the main venue first) and `setMatchPlace` (session matches; a championship game moves court through `planMatches`). A match's place must be one of the places in use. `startSessionMatch` and `recordMatch` take an optional `place`.
+- **Shown quietly.** The match screen, the live start and recording a match show one muted line, the default marked as such, which opens the places in use only when there is a choice. The pelada and championship headers have a pin icon (with the number of venues when more than one) that opens the places, edited live.
+- **Still in use stays**: a court or venue named by a session's or championship's places, or by a match's place, cannot be removed or deleted.
+- **No upgrade of saved data was needed**: the new fields are optional, so a blob saved before them parses as it is, and reads as everything at the default.
+
+Rejected: a list of places replacing `venueId` (hundreds of reads and the bookings would change for a case most days never have); copying the venue onto championship games (the court already says it).
+
 ### Skill and friendship
 
 - **One scale, 0 to 100.** Attributes live on the membership. A group of attributes is either one number or its details; its value and the overall by position are derived. Absent means unknown and is never shown or stored as zero.
@@ -693,6 +708,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | A player's contact, one channel at a time (only the player sets it) | Hiring: accepting an offer, a counter-offer, approving, declining, withdrawing and cancelling a booking (the other side acts on it), and recording the goalkeeper's pay (money) |
 | | Adding a guest straight into a game: two commands, and the answer cannot be undone |
 | A match's own colours for one side (`setMatchColours`), while the side still wears what the change put on it | |
+| Places: a session's or championship's venues and courts, and where a session match was played (compare-and-set) | |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |
 | Championship games: add, move, postpone, re-pair, discard, restore, W.O., an auto-scheduled round | Changing a championship's format: confirmed with a preview, and the server generates games from it |
 | Championship settings: timing, time zone, discipline, registration, availability, referees (compare-and-set) | Abandoned games and their decisions: the teams act on them; a different decision is a new event |

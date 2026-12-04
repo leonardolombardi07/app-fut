@@ -13,6 +13,7 @@ import {
 } from './ids'
 import { Lineup, squadOf, startersOf } from './lineup'
 import { Markdown } from './markdown'
+import { MatchPlace } from './place'
 import { TeamSheet } from './session'
 
 /** A team as it lined up for one match. Its id is the match's home or away team id. */
@@ -41,6 +42,12 @@ export const MatchContext = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('session'),
     sessionId: SessionId,
+    /**
+     * Where it was played, stamped when it starts or is recorded, so a later
+     * change of the session's default never moves a past match. Absent (older
+     * matches): at the session's default.
+     */
+    place: MatchPlace.optional(),
     /** A snapshot: re-mixing the session's teams never changes who played a match. */
     sides: z.object({ home: MatchSide, away: MatchSide }),
   }),
@@ -65,7 +72,7 @@ export const MatchContext = z.discriminatedUnion('kind', [
     fixture: z.string().min(1).max(200).optional(),
     /** Set aside by the engine when the format changed, so it can come back. */
     shelved: z.literal(true).optional(),
-    /** Where it is played, at the competition's venue. Absent: not decided. */
+    /** Where it is played; the court names its venue (section 18, "Places"). Absent: not decided. */
     courtId: CourtId.optional(),
     /** Taken off the schedule, and why. */
     postponed: z.enum(['rain', 'court', 'team', 'other']).optional(),

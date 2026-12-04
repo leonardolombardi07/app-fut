@@ -719,30 +719,28 @@ export function createSeed(now: Date): Seed {
     ['felipe', -3],
     ['joao', 1],
   ]
-  const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(
-    ([key, delta]) => {
-      const person = squad.find((candidate) => candidate.key === key)
-      const membership = memberships.find((row) => row.id === `membership-quinta-${key}`)
-      if (!person || !membership) return []
-      const after = Attributes.parse(membership.attributes)
-      const overall = overallOf(after, person.position)
-      if (overall === null) return []
-      return [
-        {
-          id: `attribute-change-${key}`,
-          groupId: seedIds.group,
-          membershipId: membership.id,
-          playerId: pid(key),
-          before: setOverall(after, person.position, skillScore(overall - delta)),
-          after,
-          /* Saved together from the squad's table: one snapshot each, dated alike. */
-          batchId: 'attribute-batch-last-update',
-          by: organizer,
-          at: iso(nowMs - 3 * day),
-        },
-      ]
-    },
-  )
+  const attributeChanges: SeedInput['attributeChanges'] = ratingMoves.flatMap(([key, delta]) => {
+    const person = squad.find((candidate) => candidate.key === key)
+    const membership = memberships.find((row) => row.id === `membership-quinta-${key}`)
+    if (!person || !membership) return []
+    const after = Attributes.parse(membership.attributes)
+    const overall = overallOf(after, person.position)
+    if (overall === null) return []
+    return [
+      {
+        id: `attribute-change-${key}`,
+        groupId: seedIds.group,
+        membershipId: membership.id,
+        playerId: pid(key),
+        before: setOverall(after, person.position, skillScore(overall - delta)),
+        after,
+        /* Saved together from the squad's table: one snapshot each, dated alike. */
+        batchId: 'attribute-batch-last-update',
+        by: organizer,
+        at: iso(nowMs - 3 * day),
+      },
+    ]
+  })
 
   const invites: SeedInput['invites'] = [
     {
@@ -850,6 +848,12 @@ export function createSeed(now: Date): Seed {
     2: 'Jogão de 70 minutos',
     4: 'Racha do feriado',
   }
+  const defaultPlace = { venueId: 'venue-aterro', courtId: 'court-aterro-1' }
+  /* The first day spread over two courts and, for one match, the lagoa. */
+  const weekOnePlaces: Partial<Record<number, { venueId: string; courtId?: string }>> = {
+    2: { venueId: 'venue-aterro', courtId: 'court-aterro-2' },
+    4: { venueId: 'venue-lagoa', courtId: 'court-lagoa-1' },
+  }
   for (let week = 1; week <= 6; week++) {
     const sessionId = `session-past-${week}`
     const start = kickoff - week * 7 * day
@@ -858,6 +862,8 @@ export function createSeed(now: Date): Seed {
       groupId: seedIds.group,
       venueId: 'venue-aterro',
       courtId: 'court-aterro-1',
+      /* One day also played at the lagoa: some of its matches name another place. */
+      ...(week === 1 ? { places: [{ venueId: 'venue-lagoa', courtIds: [] }] } : {}),
       /* Most days have no name: a few do, so lists show both. */
       ...(pastNames[week] === undefined ? {} : { name: pastNames[week] }),
       startsAt: iso(start),
@@ -940,7 +946,12 @@ export function createSeed(now: Date): Seed {
         const matchStart = start + (number - 1) * 12 * minute
         const match = Match.parse({
           id: `match-${week}-${number}`,
-          context: { kind: 'session', sessionId, sides: { home, away } },
+          context: {
+            kind: 'session',
+            sessionId,
+            ...(week === 1 ? { place: weekOnePlaces[number] ?? defaultPlace } : {}),
+            sides: { home, away },
+          },
           homeTeamId: home.id,
           awayTeamId: away.id,
           status: 'finished',
@@ -1346,6 +1357,8 @@ export function createSeed(now: Date): Seed {
     results?: 'random' | 'favourite'
     series?: { seriesId: string; season: number; division: number }
     referees?: { id: string; name: string; teamId: string | null }[]
+    /** More venues the games use. */
+    places?: { venueId: string; courtIds: string[] }[]
   }) {
     const fit = presetFor(input.preset, input.teams.length, stageNames)
     if (!fit.fits) throw new Error(`Seed preset ${input.preset} does not fit`)
@@ -1372,6 +1385,7 @@ export function createSeed(now: Date): Seed {
       referees: input.referees ?? [],
       ...(input.entryFee === undefined ? {} : { entryFee: input.entryFee }),
       ...(input.series === undefined ? {} : { series: input.series }),
+      ...(input.places === undefined ? {} : { places: input.places }),
     })
     competitions.push(row)
     competitionLog.push({
@@ -1409,7 +1423,12 @@ export function createSeed(now: Date): Seed {
         ...game,
         context: {
           ...game.context,
-          courtId: index % 2 === 0 ? 'court-aterro-1' : 'court-aterro-2',
+          courtId:
+            input.places !== undefined && index % 3 === 2
+              ? 'court-lagoa-1'
+              : index % 2 === 0
+                ? 'court-aterro-1'
+                : 'court-aterro-2',
           ...(played
             ? { sides: { home: side(game.homeTeamId), away: side(game.awayTeamId) } }
             : {}),
@@ -1481,6 +1500,8 @@ export function createSeed(now: Date): Seed {
     id: seedIds.competition,
     name: 'Copa do Aterro',
     preset: 'league',
+    /* Some games at the lagoa: a championship at two venues. */
+    places: [{ venueId: 'venue-lagoa', courtIds: [] }],
     matchMinutes: 50,
     entryFee: 20000,
     playedRounds: 2,
