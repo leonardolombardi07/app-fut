@@ -27,12 +27,12 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
 import { Switch } from '@/components/ui/switch'
 import {
-  now,
   useAttendancesOfSessions,
   useGroup,
   useGroupCompetitions,
   useLedger,
   useMemberships,
+  useNow,
   usePlayers,
   useSessions,
   useStanding,
@@ -93,6 +93,7 @@ type ExpenseForm = { draft: ExpenseDraft; replacesId: LedgerEntryId | undefined;
 
 export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: LedgerSubject }) {
   const intl = useIntl()
+  const at = useNow()
   const format = useFormat()
   const viewer = useViewer().playerId
   const group = useGroup(groupId)
@@ -105,7 +106,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   const access = ledgerAccess(standing, group?.ledger ?? defaultLedgerSettings)
   const nameOf = usePartyNames(players, viewer)
   const timeZone = intl.timeZone ?? 'America/Sao_Paulo'
-  const today = calendarDay(Date.parse(now()), timeZone)
+  const today = calendarDay(Date.parse(at), timeZone)
   const dayOf = useMemo(
     () => (instant: string) => calendarDay(Date.parse(instant), timeZone),
     [timeZone],
@@ -161,11 +162,8 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
    * member more than the list does: who has not paid is for who sees everyone.
    */
   const seen = useMemo(() => inView.filter(visibleTo(viewer, access)), [inView, viewer, access])
-  const { spent, charges, charged, feesPaid, pending, shared, sharers } = viewTotals(
-    seen,
-    viewBalances,
-    paid,
-  )
+  const totals = useMemo(() => viewTotals(seen, viewBalances, paid), [seen, viewBalances, paid])
+  const { spent, charges, charged, feesPaid, pending, shared, sharers } = totals
   const unpaidFees = useMemo(
     () => (personId === undefined ? charges.filter((entry) => !paid.has(entry.id)) : []),
     [personId, charges, paid],

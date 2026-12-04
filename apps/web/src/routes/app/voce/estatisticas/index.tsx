@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { now, useGroups, useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
+import { now, useGroups, useMembershipsOf, useNow, usePlayer, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
@@ -63,6 +63,7 @@ const chipStrip = 'scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md
  */
 function CareerScreen() {
   const intl = useIntl()
+  const at = useNow()
   const format = useFormat()
   const navigate = Route.useNavigate()
   const { aba, periodo, grupo } = Route.useSearch()
@@ -127,15 +128,15 @@ function CareerScreen() {
     )
   }
 
-  const thisYear = new Date(now()).getFullYear()
+  const thisYear = new Date(at).getFullYear()
   const periods: readonly { period: Period; label: string }[] = [
     { period: everything, label: intl.formatMessage({ id: 'stats.period.all' }) },
     {
-      period: quickRange('thisMonth', new Date(now())),
+      period: quickRange('thisMonth', new Date(at)),
       label: intl.formatMessage({ id: 'stats.period.thisMonth' }),
     },
     {
-      period: quickRange('lastMonth', new Date(now())),
+      period: quickRange('lastMonth', new Date(at)),
       label: intl.formatMessage({ id: 'stats.period.lastMonth' }),
     },
     ...career.years.map((year) => ({

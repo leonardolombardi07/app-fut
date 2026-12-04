@@ -16,13 +16,13 @@ import { TextField } from '@/components/ui/field'
 import { Meter } from '@/components/ui/meter'
 import { Switch } from '@/components/ui/switch'
 import {
-  DataGate,
   answerSession,
   claimProfile,
+  DataGate,
   joinByInvite,
-  now,
   useGroup,
   useInvite,
+  useNow,
   usePlayers,
   useRoster,
   useSession,
@@ -99,6 +99,7 @@ function InviteScreen() {
   const { inviteId } = Route.useParams()
   const invite = useInvite(inviteId)
   const [guestId] = useGuestId(inviteId)
+  const at = useNow()
 
   if (!invite) {
     return (
@@ -108,7 +109,7 @@ function InviteScreen() {
       />
     )
   }
-  const state = inviteState(invite, now())
+  const state = inviteState(invite, at)
   /* Someone who already joined through this link keeps access after it closes. */
   if (state !== 'open' && guestId === undefined) {
     return (
@@ -129,8 +130,9 @@ function InviteScreen() {
 function GroupInvite({ invite }: { invite: Invite }) {
   const intl = useIntl()
   const sessions = useSessions(invite.groupId)
+  const at = useNow()
   const next = sessions
-    .filter((session) => session.status === 'scheduled' && session.startsAt > now())
+    .filter((session) => session.status === 'scheduled' && session.startsAt > at)
     .sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0]
   if (!next) {
     return (

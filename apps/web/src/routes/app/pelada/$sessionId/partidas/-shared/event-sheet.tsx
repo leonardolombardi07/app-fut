@@ -11,6 +11,7 @@ import {
   sideNow,
   startersOf,
   type CardColour,
+  type Instant,
   type Match,
   type MatchEvent,
   type MomentKind,
@@ -36,12 +37,13 @@ import { Switch } from '@/components/ui/switch'
 import {
   amendEvent,
   descriptionOf,
+  type EditableEvent,
   now,
   recordCard,
   recordGoal,
   recordMoment,
   recordOwnGoal,
-  type EditableEvent,
+  useNow,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
@@ -100,13 +102,18 @@ const fallbackLength = 60
  * clock when it ran one, else by the session's match length. A minute already
  * logged or reached by a live clock always fits.
  */
-export function minuteRange(match: Match, session: Session, known: number | null): number {
+export function minuteRange(
+  match: Match,
+  session: Session,
+  known: number | null,
+  at: Instant,
+): number {
   const ran =
     match.startedAt !== undefined && match.endedAt !== undefined
       ? Math.ceil((Date.parse(match.endedAt) - Date.parse(match.startedAt)) / 60_000)
       : undefined
   const live =
-    match.status === 'live' && match.startedAt !== undefined ? minuteAt(match.startedAt, now()) : 0
+    match.status === 'live' && match.startedAt !== undefined ? minuteAt(match.startedAt, at) : 0
   const length = ran ?? session.matchMinutes ?? fallbackLength
   return Math.min(240, Math.max(1, length, live, known ?? 0))
 }
@@ -261,6 +268,7 @@ function Form({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const at = useNow()
   const formId = useId()
   const [initial] = useState(() => initialState(draft, match))
   const [kind, setKind] = useState<Kind>(initial.kind)
@@ -280,7 +288,7 @@ function Form({
   const away = sideNow(match, events, 'away')
   if (!home || !away) return null
   const teams: Record<Side, TeamSheet> = { home, away }
-  const max = minuteRange(match, session, initial.minute)
+  const max = minuteRange(match, session, initial.minute, at)
 
   function option(id: PlayerId, group: string): ComboboxOption<string> {
     return {

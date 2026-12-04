@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import {
   markNoticesSeen,
-  now,
   useCompetitionLog,
   useMediaOf,
   useNoticesSeen,
+  useNow,
   usePlayers,
   useViewer,
 } from '@/lib/data'
@@ -78,12 +78,13 @@ function attentionArea(kind: Attention['kind']) {
 
 function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
+  const at = useNow()
   const players = usePlayers()
   const courts = useCourts(championship.competition)
   const [openId, setOpenId] = useState<string>()
   const { competition, matches, view, teams } = championship
   const zonesFor = useZonesFor(competition)
-  const attention = manages ? attentionOf(championship, Date.parse(now())) : []
+  const attention = manages ? attentionOf(championship, Date.parse(at)) : []
   const champion = view.champion ? teams.get(view.champion) : undefined
   const upcoming = matches
     .filter((match) => match.status !== 'discarded' && !championship.played(match))

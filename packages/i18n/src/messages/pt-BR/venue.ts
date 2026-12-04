@@ -1,11 +1,5 @@
 /* A venue as an app of its own: its areas, agenda and bookings, prices, people, map and photos. */
 export const venue = {
-  'meta.venue.description': 'O local: agenda dos campos, preços, equipe, fotos e como chegar.',
-  'meta.venue.agenda.title': 'Agenda do local',
-  'meta.venue.courts.title': 'Campos e preços',
-  'meta.venue.team.title': 'Equipe do local',
-  'meta.venue.media.title': 'Fotos do local',
-
   'session.court.book': 'Reservar campo em {venue}',
   'session.court.booked': 'Campo reservado',
   'session.court.requested': 'Reserva aguardando o local',

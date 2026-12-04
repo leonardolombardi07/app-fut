@@ -257,6 +257,18 @@ function MatchLine({
 }
 
 /** A pelada's matches, oldest first; the one a record points at is marked. */
+function playedAt(match: Match): string {
+  return match.startedAt ?? match.endedAt ?? ''
+}
+
+/**
+ * When it was played, oldest first. At module scope because React Compiler
+ * cannot yet lower `??` inside `||` in a component.
+ */
+function byPlayed(a: Match, b: Match): number {
+  return playedAt(a).localeCompare(playedAt(b)) || a.id.localeCompare(b.id)
+}
+
 function SessionMatches({ day, marked }: { day: DayStats; marked: MatchId | undefined }) {
   const all = useMatches()
   const sessionId = day.occasion.kind === 'session' ? day.occasion.sessionId : undefined
@@ -269,11 +281,7 @@ function SessionMatches({ day, marked }: { day: DayStats; marked: MatchId | unde
             match.context.sessionId === sessionId &&
             match.status === 'finished',
         )
-        .sort(
-          (a, b) =>
-            (a.startedAt ?? a.endedAt ?? '').localeCompare(b.startedAt ?? b.endedAt ?? '') ||
-            a.id.localeCompare(b.id),
-        ),
+        .sort(byPlayed),
     [all, sessionId],
   )
   const ids = useMemo(() => matches.map((match) => match.id), [matches])

@@ -14,7 +14,7 @@ import { useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { finishSession, now, useOpenCalls } from '@/lib/data'
+import { finishSession, useNow, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
@@ -59,6 +59,7 @@ export function QuickActions({
   onAddGuest: () => void
 }) {
   const { session, can, play } = day
+  const at = useNow()
   /* Which call is being opened here, if any: a player or a goalkeeper for the day. */
   const [calling, setCalling] = useState<CallRole>()
   const [spending, setSpending] = useState(false)
@@ -83,7 +84,7 @@ export function QuickActions({
   const records = can('board.operate')
   const open = session.status !== 'finished'
   /* A day that has started may be written up and closed without ever opening the board. */
-  const started = session.status !== 'scheduled' || session.startsAt <= now()
+  const started = session.status !== 'scheduled' || session.startsAt <= at
   const playing = play.matches.some((match) => match.status === 'live')
   /* Asking the network is for a day still ahead: the server refuses a call for one that started. */
   const hires = can('call.manage') && session.status === 'scheduled'
@@ -278,7 +279,7 @@ export function QuickActions({
       {calling === undefined ? null : (
         <OpenCallSheet
           groupId={session.groupId}
-          now={now()}
+          now={at}
           preset={{ kind: 'session', sessionId, role: calling }}
           onClose={() => {
             setCalling(undefined)

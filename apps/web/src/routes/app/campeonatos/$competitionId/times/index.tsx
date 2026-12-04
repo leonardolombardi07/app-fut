@@ -12,9 +12,9 @@ import {
   competitionTeams,
   editCompetitionTeams,
   newTeamId,
-  now,
   useBonds,
   useGroupInsights,
+  useNow,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { TeamBoard } from '../../../-shared/team-board/team-board'
@@ -59,6 +59,7 @@ function Teams({
   groupId: GroupId
 }) {
   const intl = useIntl()
+  const at = useNow()
   const { competition } = championship
   const insights = useGroupInsights(groupId)
   const squad = useGroupSquad(groupId, insights)
@@ -117,7 +118,7 @@ function Teams({
           manages &&
           mayAddTeams(competition, {
             firstStageComplete: championship.view.stages[0]?.complete ?? false,
-            now: now(),
+            now: at,
           })
             ? addTeam
             : undefined

@@ -29,9 +29,9 @@ import {
   createSeries,
   issueRuling,
   newId,
-  now,
   useCompetitions,
   useMemberships,
+  useNow,
   usePlayers,
   useSeriesList,
 } from '@/lib/data'
@@ -215,6 +215,7 @@ type SectionProps = {
 function Registration({ championship, settings, save }: SectionProps) {
   const intl = useIntl()
   const format = useFormat()
+  const at = useNow()
   const { competition } = championship
   const { registration } = settings
   const [late, setLate] = useState(false)
@@ -286,7 +287,7 @@ function Registration({ championship, settings, save }: SectionProps) {
             />
           </div>
         ) : null}
-        {!registrationOpen(competition, now()) && closesAt ? (
+        {!registrationOpen(competition, at) && closesAt ? (
           <p role="status" className="text-sm">
             <FormattedMessage
               id="rules.registration.closed"

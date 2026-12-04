@@ -140,17 +140,24 @@ export function Inbox(props: Props) {
   )
 }
 
+/** Who is waiting on the organizer first, then who was asked, then the answered. */
+const waitingOrder = { group: 0, player: 1, none: 2 } as const
+
+function waitingRank(application: { status: string }): number {
+  return waitingOrder[awaiting(application) ?? 'none']
+}
+
+/** Module scope: React Compiler cannot yet lower `??` inside `||` in a component. */
+function byWaiting(a: { status: string; at: string }, b: { status: string; at: string }): number {
+  return waitingRank(a) - waitingRank(b) || b.at.localeCompare(a.at)
+}
+
 function CallBlock({ item, ...props }: Props & { item: InboxCall }) {
   const intl = useIntl()
   const format = useFormat()
   const { call, subject, title } = item
   const left = spotsLeft(call)
-  /* Who is waiting on the organizer first, then who was asked, then the answered. */
-  const order = { group: 0, player: 1, none: 2 } as const
-  const rows = [...call.applications].sort(
-    (a, b) =>
-      order[awaiting(a) ?? 'none'] - order[awaiting(b) ?? 'none'] || b.at.localeCompare(a.at),
-  )
+  const rows = [...call.applications].sort(byWaiting)
   return (
     <Card className="flex flex-col gap-3 p-0" data-testid={`inbox-${call.id}`}>
       <div className="flex items-start gap-3 px-4 pt-4">

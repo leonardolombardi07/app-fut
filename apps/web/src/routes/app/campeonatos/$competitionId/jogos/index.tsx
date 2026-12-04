@@ -18,7 +18,7 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
-import { planGames } from '@/lib/data'
+import { planGames, useNow } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
 import { type Championship } from '@/lib/competition/use-championship'
 import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
@@ -54,6 +54,7 @@ function GamesScreen() {
 
 function Games({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
+  const nowMs = Date.parse(useNow())
   const { competition, matches, view, teams } = championship
   const courts = useCourts(competition)
   const [shown, setShown] = useState<GamesView>('all')
@@ -63,7 +64,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
   const [adding, setAdding] = useState(false)
   const clashes = useMemo(
     () => clashesOf(slotsOf(matches, competition.matchMinutes), competition),
-    [matches, competition.matchMinutes, competition.restMinutes],
+    [matches, competition],
   )
 
   function pending(match: Match): boolean {
@@ -71,7 +72,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
     return (
       match.scheduledAt === undefined ||
       clashes.has(match.id) ||
-      Date.parse(match.scheduledAt) + competition.matchMinutes * 60_000 < Date.now()
+      Date.parse(match.scheduledAt) + competition.matchMinutes * 60_000 < nowMs
     )
   }
 

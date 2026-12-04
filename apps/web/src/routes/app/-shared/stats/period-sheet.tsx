@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { TextField } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
-import { now } from '@/lib/data'
+import { useNow } from '@/lib/data'
 import { localDay } from '@/lib/local-time'
 import { quickRange, quickRanges, type Period, type QuickRange } from './period'
 
@@ -66,7 +66,7 @@ function Form({
 }) {
   const intl = useIntl()
   const formId = useId()
-  const today = new Date(now())
+  const today = new Date(useNow())
   const todayKey = localDay(today)
   const start = current.kind === 'range' ? current : quickRange('last30', today)
   const [from, setFrom] = useState(start.kind === 'range' ? start.from : todayKey)

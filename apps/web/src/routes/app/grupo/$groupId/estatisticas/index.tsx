@@ -31,6 +31,7 @@ import {
   useGroup,
   useGroupInsights,
   useMemberships,
+  useNow,
   usePlayers,
   useStanding,
   useViewer,
@@ -165,6 +166,7 @@ type Side =
  */
 function Stats({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
+  const at = useNow()
   const group = useGroup(groupId)
   const groupName = group?.name ?? ''
   const navigate = Route.useNavigate()
@@ -320,16 +322,16 @@ function Stats({ groupId }: { groupId: GroupId }) {
   }
 
   /* The current year first even before its first day is played: it is the default. */
-  const thisYear = new Date(now()).getFullYear()
+  const thisYear = new Date(at).getFullYear()
   const periods: readonly { period: Period; label: string }[] = [
     { period: { kind: 'year', year: thisYear }, label: String(thisYear) },
     /* The month just played and the one before: what people ask about after a game day. */
     {
-      period: quickRange('thisMonth', new Date(now())),
+      period: quickRange('thisMonth', new Date(at)),
       label: intl.formatMessage({ id: 'stats.period.thisMonth' }),
     },
     {
-      period: quickRange('lastMonth', new Date(now())),
+      period: quickRange('lastMonth', new Date(at)),
       label: intl.formatMessage({ id: 'stats.period.lastMonth' }),
     },
     { period: { kind: 'lastYear' }, label: intl.formatMessage({ id: 'stats.period.lastYear' }) },
@@ -424,7 +426,7 @@ function Stats({ groupId }: { groupId: GroupId }) {
     }
   }
 
-  const today = new Date(now())
+  const today = new Date(at)
   function filtersBar(summary: boolean | 'wide') {
     return (
       <StatsFilters

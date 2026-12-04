@@ -4,6 +4,7 @@ import {
   dayNumbers,
   dayTable,
   summarizeDay,
+  type Match,
   type MatchEvent,
   type MatchId,
   type SessionId,
@@ -16,6 +17,19 @@ import {
   useSessionTeams,
   useTallies,
 } from '@/lib/data'
+
+/** When it was played; for one entered later, when it was entered. */
+function playedAt(match: Match): string {
+  return match.startedAt ?? match.endedAt ?? ''
+}
+
+/**
+ * Oldest first. At module scope because React Compiler cannot yet lower `??`
+ * inside `||` in a component or hook.
+ */
+function byPlayed(a: Match, b: Match): number {
+  return playedAt(a).localeCompare(playedAt(b)) || a.id.localeCompare(b.id)
+}
 
 /**
  * Everything recorded about one session: its teams now, its matches oldest
@@ -39,12 +53,7 @@ export function useSessionPlay(sessionId: SessionId) {
             match.context.sessionId === sessionId &&
             match.status !== 'discarded',
         )
-        /* When it was played; for one entered later, when it was entered. */
-        .sort(
-          (a, b) =>
-            (a.startedAt ?? a.endedAt ?? '').localeCompare(b.startedAt ?? b.endedAt ?? '') ||
-            a.id.localeCompare(b.id),
-        ),
+        .sort(byPlayed),
     [allMatches, sessionId],
   )
   const matchIds = useMemo(() => matches.map((match) => match.id), [matches])

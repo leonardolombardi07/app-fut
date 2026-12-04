@@ -31,6 +31,7 @@ import {
   useLedger,
   useMemberships,
   useNetworkCards,
+  useNow,
   usePlayers,
   useStanding,
   useViewer,
@@ -73,7 +74,8 @@ const policyKeys = ['open', 'phone', 'reliable', 'identity'] as const satisfies 
 export function Hiring({ session, calls }: { session: Session; calls: readonly KeeperCall[] }) {
   const intl = useIntl()
   const live = calls.filter((call) => call.status !== 'closed')
-  const ahead = session.status === 'scheduled' && session.startsAt > now()
+  const at = useNow()
+  const ahead = session.status === 'scheduled' && session.startsAt > at
   const [current] = live
 
   /* A closed offer may still hold a booked keeper: they stay on the page with pay and cancel. */
@@ -460,6 +462,7 @@ function CancelBooking({ callId, playerId }: { callId: string; playerId: PlayerI
 /** Who accepted the offer, side by side, with approve and decline under each. */
 function Candidates({ call }: { call: KeeperCall }) {
   const intl = useIntl()
+  const at = useNow()
   const players = usePlayers()
   const posts = useAvailabilities()
   const waiting = useMemo(
@@ -472,7 +475,7 @@ function Candidates({ call }: { call: KeeperCall }) {
     const player = players.get(id)
     const card = cards.get(id)
     if (!player || !card) return []
-    const post = posts.find((row) => row.playerId === id && availabilityOpen(row, now()))
+    const post = posts.find((row) => row.playerId === id && availabilityOpen(row, at))
     return [{ player, card, post }]
   })
   const title = intl.formatMessage({ id: 'hire.candidates.call' })

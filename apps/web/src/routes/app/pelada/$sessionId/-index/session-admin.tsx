@@ -6,7 +6,14 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Sheet } from '@/components/ui/sheet'
-import { cancelSession, setSessionRules, updateSession, useBookings, useVenues } from '@/lib/data'
+import {
+  cancelSession,
+  setSessionRules,
+  updateSession,
+  useBookings,
+  useNow,
+  useVenues,
+} from '@/lib/data'
 import { PlaceSelect, type Place } from '../../../-shared/place-select'
 import { toLocalInput } from '@/lib/local-time'
 
@@ -81,11 +88,12 @@ export function SessionEditor({ session }: { session: Session }) {
   /* Another court brings its usual team size along. */
   const [courtSize, setCourtSize] = useState<number>()
 
+  const at = useNow()
   const start = new Date(when)
   const places = capacity.trim() === '' ? null : Number(capacity)
   const valid =
     !Number.isNaN(start.getTime()) &&
-    start.getTime() > Date.now() &&
+    start.getTime() > Date.parse(at) &&
     (places === null || (Number.isInteger(places) && places >= 2))
 
   return (

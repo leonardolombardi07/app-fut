@@ -74,6 +74,13 @@ export const meta = {
   'meta.invite.description':
     'Você foi chamado para a pelada. Confirme presença em um toque, sem baixar nada.',
 
+  /* A venue's pages. */
+  'meta.venue.description': 'O local: agenda dos campos, preços, equipe, fotos e como chegar.',
+  'meta.venue.agenda.title': 'Agenda do local',
+  'meta.venue.courts.title': 'Campos e preços',
+  'meta.venue.team.title': 'Equipe do local',
+  'meta.venue.media.title': 'Fotos do local',
+
   'meta.dev.title': 'Índice de telas',
   'meta.catalog.title': 'Catálogo de componentes',
 } as const

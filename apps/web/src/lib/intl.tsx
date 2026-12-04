@@ -1,6 +1,7 @@
-import { defaultLocale, messages } from '@repo/i18n'
+import { defaultLocale } from '@repo/i18n'
 import { type ReactNode } from 'react'
 import { RawIntlProvider, createIntl, createIntlCache, type IntlShape } from 'react-intl'
+import { loadedMessages } from './messages'
 
 /*
  * The app's one `intl`, made once, with two short cuts.
@@ -18,6 +19,9 @@ import { RawIntlProvider, createIntl, createIntlCache, type IntlShape } from 're
  * Anything else takes react-intl's own path, which stays the reference: tags
  * and elements in the values, a date or time written inside the message (it
  * needs the time zone's formats), a message that is missing or fails.
+ *
+ * Its messages grow as code loads: each area arrives with the modules that
+ * name its ids (`./messages`), so nothing missing is ever kept.
  */
 
 type FormatMessage = IntlShape['formatMessage']
@@ -54,22 +58,30 @@ function plainOf(values: NonNullable<Values>): PlainValues | undefined {
 /** A date or a time inside the message itself, as in `{at, time, short}`. */
 const datedArgument = /\{\s*\w+\s*,\s*(?:date|time)\b/
 
+/**
+ * Kept with the message it came from: a message edited while developing is
+ * added again under the same id, and then it is made again.
+ */
+type Kept<Value> = { source: unknown; value: Value }
+
 function withShortCuts(intl: IntlShape): IntlShape {
-  const kept = new Map<string, Formatted>()
+  const kept = new Map<string, Kept<Formatted>>()
   /** `null`: this message always takes react-intl's own path. */
-  const compiled = new Map<string, Compiled | null>()
+  const compiled = new Map<string, Kept<Compiled | null>>()
 
   function compile(id: MessageId): Compiled | null {
-    const known = compiled.get(id)
-    if (known !== undefined) return known
     const message: unknown = intl.messages[id]
+    /* Not loaded (a bug, reported by react-intl): asked again next time. */
+    if (message === undefined) return null
+    const known = compiled.get(id)
+    if (known?.source === message) return known.value
     const made =
       typeof message === 'string' && !datedArgument.test(message)
         ? intl.formatters.getMessageFormat(message, intl.locale, intl.formats, {
             formatters: intl.formatters,
           })
         : null
-    compiled.set(id, made)
+    compiled.set(id, { source: message, value: made })
     return made
   }
 
@@ -87,10 +99,11 @@ function withShortCuts(intl: IntlShape): IntlShape {
     const { id } = descriptor
     if (!isBare(options)) return intl.formatMessage(descriptor, values, options)
     if (values === undefined) {
+      const message: unknown = intl.messages[id]
       const known = kept.get(id)
-      if (known !== undefined) return known
+      if (known !== undefined && known.source === message) return known.value
       const formatted = intl.formatMessage(descriptor, values, options)
-      kept.set(id, formatted)
+      if (message !== undefined) kept.set(id, { source: message, value: formatted })
       return formatted
     }
     const plain = plainOf(values)
@@ -108,7 +121,7 @@ function withShortCuts(intl: IntlShape): IntlShape {
 
 const intl = withShortCuts(
   createIntl(
-    { locale: defaultLocale, messages: messages[defaultLocale], timeZone: 'America/Sao_Paulo' },
+    { locale: defaultLocale, messages: loadedMessages, timeZone: 'America/Sao_Paulo' },
     createIntlCache(),
   ),
 )

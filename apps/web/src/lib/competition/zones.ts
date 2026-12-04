@@ -4,6 +4,16 @@ import { useIntl } from 'react-intl'
 import { useCompetitions, useSeriesList } from '@/lib/data'
 import { type Zone } from './standings-table'
 
+type SeriesPlace = Competition['series']
+
+/**
+ * Both in the same season of the same series, or both outside any. At module
+ * scope because React Compiler cannot yet lower `?.` inside `&&` in a hook.
+ */
+function sameSeason(a: SeriesPlace, b: SeriesPlace): boolean {
+  return a?.seriesId === b?.seriesId && a?.season === b?.season
+}
+
 /**
  * Where the places of a table lead, as the table shows them: the stage that
  * takes them ("1 to 4: Mata-mata"), or going up or down a division. Read from
@@ -17,9 +27,7 @@ export function useZonesFor(competition: Competition): (stageId: StageId) => Zon
     (stageId: StageId) => {
       const place = competition.series
       const series = seriesList.find((row) => row.id === place?.seriesId)
-      const divisions = competitions.filter(
-        (row) => row.series?.seriesId === place?.seriesId && row.series?.season === place?.season,
-      ).length
+      const divisions = competitions.filter((row) => sameSeason(row.series, place)).length
       const context =
         series && place
           ? { movement: series.movement, divisions, teams: competition.teams.length }

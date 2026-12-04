@@ -2,7 +2,10 @@
   "extends": "@repo/config/tsconfig.base.json",
   "compilerOptions": {
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"] }
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "allowImportingTsExtensions": true
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "vite", "vite.config.ts"]
 }

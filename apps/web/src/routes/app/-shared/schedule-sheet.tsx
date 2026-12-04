@@ -16,7 +16,7 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { createSession, useSessions, useVenues } from '@/lib/data'
+import { createSession, useNow, useSessions, useVenues } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
@@ -203,6 +203,7 @@ function ScheduleDrawer({
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const at = useNow()
   const formId = useId()
   const venues = useVenues()
   const stored = useSessions(group.id)
@@ -241,7 +242,7 @@ function ScheduleDrawer({
         ? draft.capacity.places
         : size * 2 + 2
   const startsAt = fromLocal(draft.day, draft.time)
-  const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.now()
+  const whenValid = startsAt !== undefined && Date.parse(startsAt) > Date.parse(at)
   const cost = draft.cost.trim() === '' ? 0 : parseCentavos(draft.cost)
   const costValid = cost !== undefined
 

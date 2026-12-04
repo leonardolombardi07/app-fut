@@ -66,6 +66,19 @@ type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 /** Someone in the group whose attributes can be copied. */
 type Source = { membership: Membership; player: Player }
 
+type Rated = { source: Source; overall: ReturnType<typeof overallOf> }
+
+/**
+ * Best first, unrated last, then by name. At module scope because React
+ * Compiler cannot yet lower `??` inside `||` in a component.
+ */
+function byRating(a: Rated, b: Rated): number {
+  const ratingOrder = (b.overall ?? -1) - (a.overall ?? -1)
+  return (
+    ratingOrder || displayName(a.source.player).localeCompare(displayName(b.source.player), 'pt-BR')
+  )
+}
+
 /** What is known of the new person besides names, position and attributes. */
 type Known = Omit<Details, 'position' | 'ageBand'>
 
@@ -149,11 +162,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
       members
         .filter(({ membership }) => Object.keys(membership.attributes).length > 0)
         .map((source) => ({ source, overall: overallOf(source.membership.attributes, position) }))
-        .sort(
-          (a, b) =>
-            (b.overall ?? -1) - (a.overall ?? -1) ||
-            displayName(a.source.player).localeCompare(displayName(b.source.player), 'pt-BR'),
-        ),
+        .sort(byRating),
     [members, position],
   )
   const source = rated.find((row) => row.source.membership.id === sourceId)?.source

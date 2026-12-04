@@ -349,6 +349,7 @@ Repo rules for agents (`CLAUDE.md`, the design system packaged as a skill) state
 
 - Code, schemas, commands and API fields are in English, using the glossary below.
 - All user-facing text lives in `@repo/i18n` as ICU messages with typed keys, pt-BR only at first. Library: FormatJS (`react-intl`).
+- Messages are split by area (one file per area in `packages/i18n/src/messages/pt-BR`, each id in exactly one). The web build puts each area in the chunk of the code that names its ids, and that code adds it to the app's one message store when it loads (`apps/web/vite/messages-by-area.ts`, `apps/web/src/lib/messages.ts`), so a screen's messages arrive with the screen and are there before it renders, on the server and in the browser. `MessageKey` still covers every area. (2026-12-03)
 
 **Unverified**: FormatJS behaviour on React Native.
 

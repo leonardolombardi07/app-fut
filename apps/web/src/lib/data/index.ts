@@ -36,7 +36,7 @@ export * from './hiring-commands'
 export { useContacts } from './contact'
 export * from './ready'
 export { resetMockData } from './backend'
-export { newId, now } from './clock'
+export { newId, now, useNow } from './clock'
 export { prototypeEnabled } from './prototype'
 export {
   abandonGame,

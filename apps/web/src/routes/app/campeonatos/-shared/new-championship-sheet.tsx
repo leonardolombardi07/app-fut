@@ -32,7 +32,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 import { useStageNames } from '@/lib/competition/stage-names'
-import { createChampionship, useVenues } from '@/lib/data'
+import { createChampionship, useNow, useVenues } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
 import { FormatCard } from './format-card'
 import { FormatCheck, useFormatCheck } from './stage-builder'
@@ -151,6 +151,7 @@ export function NewChampionshipSheet(props: Props) {
 
 function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const intl = useIntl()
+  const at = useNow()
   const navigate = useNavigate()
   const formId = useId()
   const names = useStageNames()
@@ -159,7 +160,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const [chosen, setChosen] = useState(fresh)
   const defaultName = intl.formatMessage(
     { id: 'championship.new.defaultName' },
-    { group: group.name, year: new Date().getFullYear() },
+    { group: group.name, year: new Date(at).getFullYear() },
   )
   const blank: Draft = {
     name: defaultName,
