@@ -20,7 +20,7 @@ import {
   Trophy,
   UserRound,
 } from 'lucide-react'
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -96,6 +96,7 @@ import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
 import { You } from './-index/you'
 import { YouView, youViewParam } from './-index/you-view'
+import { StatsSkeleton } from './-index/stats-skeleton'
 
 const Tab = z.enum(['geral', 'voce', 'duelo', 'destaques', 'rankings', 'tabela'])
 type Tab = z.infer<typeof Tab>
@@ -138,7 +139,15 @@ export const Route = createFileRoute('/app/grupo/$groupId/estatisticas/')({
 
 function StatsScreen() {
   const { groupId } = Route.useParams()
-  return <Stats groupId={groupId} />
+  const intl = useIntl()
+  const group = useGroup(groupId)
+  return (
+    <Suspense
+      fallback={<StatsSkeleton group={group} title={intl.formatMessage({ id: 'stats.title' })} />}
+    >
+      <Stats groupId={groupId} />
+    </Suspense>
+  )
 }
 
 /** What is open beside the screen: one at a time, so they never stack. */

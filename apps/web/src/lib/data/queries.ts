@@ -11,6 +11,7 @@ import {
 import { and, eq, inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
+import { useReady } from './ready'
 
 /*
  * Read side. Each hook is one narrow live query: it re-renders its caller only
@@ -19,11 +20,13 @@ import { collections } from './collections'
  */
 
 export function usePlayers(): Map<PlayerId, Player> {
+  useReady('players')
   const { data } = useLiveQuery((q) => q.from({ row: collections().players }))
   return useMemo(() => new Map(data.map((player) => [player.id, player])), [data])
 }
 
 export function usePlayer(playerId: PlayerId) {
+  useReady('players')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().players })
@@ -33,10 +36,12 @@ export function usePlayer(playerId: PlayerId) {
 }
 
 export function useVenues() {
+  useReady('venues')
   return useLiveQuery((q) => q.from({ row: collections().venues })).data
 }
 
 export function useVenue(venueId: VenueId) {
+  useReady('venues')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().venues })
@@ -47,6 +52,7 @@ export function useVenue(venueId: VenueId) {
 
 /** Who changed a shared venue, newest first. */
 export function useVenueChanges(venueId: VenueId) {
+  useReady('venueChanges')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().venueChanges })
@@ -56,11 +62,13 @@ export function useVenueChanges(venueId: VenueId) {
 }
 
 export function useClubs() {
+  useReady('clubs')
   return useLiveQuery((q) => q.from({ row: collections().clubs })).data
 }
 
 /** Every booking of a venue, whatever became of it: callers pick with `holdsCourt`. */
 export function useBookings(venueId: VenueId) {
+  useReady('bookings')
   return useLiveQuery((q) =>
     q.from({ row: collections().bookings }).where(({ row }) => eq(row.venueId, venueId)),
   ).data
@@ -68,16 +76,19 @@ export function useBookings(venueId: VenueId) {
 
 /** A venue's own photos and videos, taken-down ones included: callers use `shownVenueMedia`. */
 export function useVenueMedia(venueId: VenueId) {
+  useReady('venueMedia')
   return useLiveQuery((q) =>
     q.from({ row: collections().venueMedia }).where(({ row }) => eq(row.venueId, venueId)),
   ).data
 }
 
 export function useGroups() {
+  useReady('groups')
   return useLiveQuery((q) => q.from({ row: collections().groups })).data
 }
 
 export function useGroup(groupId: GroupId) {
+  useReady('groups')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().groups })
@@ -87,6 +98,7 @@ export function useGroup(groupId: GroupId) {
 }
 
 export function useMemberships(groupId: GroupId) {
+  useReady('memberships')
   return useLiveQuery((q) =>
     q.from({ row: collections().memberships }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
@@ -94,12 +106,14 @@ export function useMemberships(groupId: GroupId) {
 
 /** Every membership of one player, across groups. */
 export function useMembershipsOf(playerId: PlayerId) {
+  useReady('memberships')
   return useLiveQuery((q) =>
     q.from({ row: collections().memberships }).where(({ row }) => eq(row.playerId, playerId)),
   ).data
 }
 
 export function useInvite(inviteId: InviteId) {
+  useReady('invites')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().invites })
@@ -109,22 +123,26 @@ export function useInvite(inviteId: InviteId) {
 }
 
 export function useInvites(groupId: GroupId) {
+  useReady('invites')
   return useLiveQuery((q) =>
     q.from({ row: collections().invites }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 
 export function useSessions(groupId: GroupId) {
+  useReady('sessions')
   return useLiveQuery((q) =>
     q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 
 export function useAllSessions() {
+  useReady('sessions')
   return useLiveQuery((q) => q.from({ row: collections().sessions })).data
 }
 
 export function useSession(sessionId: SessionId) {
+  useReady('sessions')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().sessions })
@@ -134,12 +152,14 @@ export function useSession(sessionId: SessionId) {
 }
 
 export function useAttendances(sessionId: SessionId) {
+  useReady('attendances')
   return useLiveQuery((q) =>
     q.from({ row: collections().attendances }).where(({ row }) => eq(row.sessionId, sessionId)),
   ).data
 }
 
 export function useAttendancesOfSessions(sessionIds: SessionId[]) {
+  useReady('attendances')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().attendances })
@@ -149,18 +169,21 @@ export function useAttendancesOfSessions(sessionIds: SessionId[]) {
 
 /** One person's answers everywhere: the peladas they were on the list of, in any group. */
 export function useAttendancesOf(playerId: PlayerId) {
+  useReady('attendances')
   return useLiveQuery((q) =>
     q.from({ row: collections().attendances }).where(({ row }) => eq(row.playerId, playerId)),
   ).data
 }
 
 export function useSessionTeams(sessionId: SessionId) {
+  useReady('teams')
   return useLiveQuery((q) =>
     q.from({ row: collections().teams }).where(({ row }) => eq(row.sessionId, sessionId)),
   ).data
 }
 
 export function useTallies(sessionIds: SessionId[]) {
+  useReady('tallies')
   return useLiveQuery((q) =>
     q.from({ row: collections().tallies }).where(({ row }) => inArray(row.sessionId, sessionIds)),
   ).data
@@ -168,6 +191,7 @@ export function useTallies(sessionIds: SessionId[]) {
 
 /** Who to keep together or apart. For organizers: gate the caller on `ties.view`. */
 export function useTies(groupId: GroupId) {
+  useReady('ties')
   return useLiveQuery((q) =>
     q.from({ row: collections().ties }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
@@ -175,16 +199,19 @@ export function useTies(groupId: GroupId) {
 
 /** All matches. Callers filter by context, which is a nested union the query builder cannot index. */
 export function useMatches() {
+  useReady('matches')
   return useLiveQuery((q) => q.from({ row: collections().matches })).data
 }
 
 export function useMatchEvents(matchIds: MatchId[]) {
+  useReady('matchEvents')
   return useLiveQuery((q) =>
     q.from({ row: collections().matchEvents }).where(({ row }) => inArray(row.matchId, matchIds)),
   ).data
 }
 
 export function useLedger(groupId: GroupId) {
+  useReady('ledger')
   return useLiveQuery((q) =>
     q.from({ row: collections().ledger }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
@@ -192,23 +219,27 @@ export function useLedger(groupId: GroupId) {
 
 /** The group's rateios: people who share expenses apart from the pot. */
 export function usePools(groupId: GroupId) {
+  useReady('pools')
   return useLiveQuery((q) =>
     q.from({ row: collections().pools }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 
 export function useCompetitions() {
+  useReady('competitions')
   return useLiveQuery((q) => q.from({ row: collections().competitions })).data
 }
 
 /** The championships one group runs. */
 export function useGroupCompetitions(groupId: GroupId) {
+  useReady('competitions')
   return useLiveQuery((q) =>
     q.from({ row: collections().competitions }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 
 export function useCompetition(competitionId: CompetitionId) {
+  useReady('competitions')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().competitions })
@@ -226,6 +257,7 @@ export function useGroupIdBehind(
   sessionId: SessionId | undefined,
   competitionId: CompetitionId | undefined,
 ): GroupId | undefined {
+  useReady('sessions', 'competitions')
   const sessionIds = useMemo(() => (sessionId === undefined ? [] : [sessionId]), [sessionId])
   const competitionIds = useMemo(
     () => (competitionId === undefined ? [] : [competitionId]),
@@ -241,6 +273,7 @@ export function useGroupIdBehind(
 }
 
 export function useRulings(competitionId: CompetitionId) {
+  useReady('rulings')
   return useLiveQuery((q) =>
     q.from({ row: collections().rulings }).where(({ row }) => eq(row.competitionId, competitionId)),
   ).data
@@ -248,6 +281,7 @@ export function useRulings(competitionId: CompetitionId) {
 
 /** The rulings of several championships, e.g. the divisions of a season. */
 export function useRulingsIn(competitionIds: CompetitionId[]) {
+  useReady('rulings')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().rulings })
@@ -257,6 +291,7 @@ export function useRulingsIn(competitionIds: CompetitionId[]) {
 
 /** A championship's history, oldest first. */
 export function useCompetitionLog(competitionId: CompetitionId) {
+  useReady('competitionLog')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().competitionLog })
@@ -267,6 +302,7 @@ export function useCompetitionLog(competitionId: CompetitionId) {
 
 /** When the viewer last read a championship's notices. */
 export function useNoticesSeen(competitionId: CompetitionId, playerId: PlayerId) {
+  useReady('noticesSeen')
   return useLiveQuery((q) =>
     q
       .from({ row: collections().noticesSeen })
@@ -275,17 +311,20 @@ export function useNoticesSeen(competitionId: CompetitionId, playerId: PlayerId)
 }
 
 export function useSeriesList() {
+  useReady('series')
   return useLiveQuery((q) => q.from({ row: collections().series })).data
 }
 
 /** The seasons-and-divisions leagues one group runs. */
 export function useGroupSeries(groupId: GroupId) {
+  useReady('series')
   return useLiveQuery((q) =>
     q.from({ row: collections().series }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
 }
 
 export function usePolls(sessionId: SessionId) {
+  useReady('polls')
   return useLiveQuery((q) =>
     q.from({ row: collections().polls }).where(({ row }) => eq(row.sessionId, sessionId)),
   ).data
@@ -293,20 +332,24 @@ export function usePolls(sessionId: SessionId) {
 
 /** The polls of many sessions at once, e.g. a list of days with their winners. */
 export function usePollsOfSessions(sessionIds: SessionId[]) {
+  useReady('polls')
   return useLiveQuery((q) =>
     q.from({ row: collections().polls }).where(({ row }) => inArray(row.sessionId, sessionIds)),
   ).data
 }
 
 export function useVouches() {
+  useReady('vouches')
   return useLiveQuery((q) => q.from({ row: collections().vouches })).data
 }
 
 export function useOpenCalls() {
+  useReady('openCalls')
   return useLiveQuery((q) => q.from({ row: collections().openCalls })).data
 }
 
 export function usePeerRatings(groupId: GroupId) {
+  useReady('peerRatings')
   return useLiveQuery((q) =>
     q.from({ row: collections().peerRatings }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
@@ -314,6 +357,7 @@ export function usePeerRatings(groupId: GroupId) {
 
 /** The log of a group's attribute edits: where the overall's rises and falls come from. */
 export function useAttributeChanges(groupId: GroupId) {
+  useReady('attributeChanges')
   return useLiveQuery((q) =>
     q.from({ row: collections().attributeChanges }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
@@ -321,6 +365,7 @@ export function useAttributeChanges(groupId: GroupId) {
 
 /** The log of people an admin let in although the entry policy said no. */
 export function useOverrides(groupId: GroupId) {
+  useReady('overrides')
   return useLiveQuery((q) =>
     q.from({ row: collections().overrides }).where(({ row }) => eq(row.groupId, groupId)),
   ).data
@@ -333,6 +378,7 @@ export function useOverrides(groupId: GroupId) {
  * skeleton instead of mistaking "not yet" for "none".
  */
 export function useRecentSource(groupId: GroupId) {
+  useReady('sessions', 'competitions', 'matches')
   const sessions = useLiveQuery((q) =>
     q.from({ row: collections().sessions }).where(({ row }) => eq(row.groupId, groupId)),
   )

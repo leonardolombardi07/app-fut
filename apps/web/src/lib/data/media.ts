@@ -28,6 +28,7 @@ import { useMemo } from 'react'
 import { api, ensureBackend } from './backend'
 import { newId } from './clock'
 import { collections, refresh } from './collections'
+import { useReady } from './ready'
 import { reportFailure } from './errors'
 import { remember, sameValue } from './history'
 import { reportStale, send } from './send'
@@ -46,6 +47,7 @@ import { reportStale, send } from './send'
  * query is narrowed to its group; the context is picked out here.
  */
 export function useMediaOf(groupId: GroupId, context: MediaContext): Media[] {
+  useReady('media')
   const { data } = useLiveQuery((q) =>
     q.from({ row: collections().media }).where(({ row }) => eq(row.groupId, groupId)),
   )
@@ -67,6 +69,7 @@ export function useMediaOf(groupId: GroupId, context: MediaContext): Media[] {
 
 /** The media still shown of one match, newest first. */
 export function useMediaOfMatch(groupId: GroupId, matchId: MatchId): Media[] {
+  useReady('media')
   const { data } = useLiveQuery((q) =>
     q.from({ row: collections().media }).where(({ row }) => eq(row.groupId, groupId)),
   )
@@ -78,6 +81,7 @@ export function useMediaOfMatch(groupId: GroupId, matchId: MatchId): Media[] {
 
 /** The notes of one media item, removed ones included: callers use `shownNotes`. */
 export function useMediaNotes(mediaId: MediaId | undefined): MediaNote[] {
+  useReady('mediaNotes')
   const { data } = useLiveQuery((q) =>
     q.from({ row: collections().mediaNotes }).where(({ row }) => eq(row.mediaId, mediaId ?? '')),
   )
@@ -86,6 +90,7 @@ export function useMediaNotes(mediaId: MediaId | undefined): MediaNote[] {
 
 /** How many notes each media item has, for the badges of a gallery. */
 export function useNoteCounts(): Map<MediaId, number> {
+  useReady('mediaNotes')
   const { data } = useLiveQuery((q) => q.from({ row: collections().mediaNotes }))
   return useMemo(() => {
     const counts = new Map<MediaId, number>()

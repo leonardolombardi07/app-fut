@@ -229,13 +229,13 @@ export function useStats(
     attendances,
     polls,
   ])
-  const stats = useMemo(() => groupStats(input), [input])
+  const stats = useMemo(() => sharedGroupStats(input), [input])
   const allTime = useMemo(
     () =>
       /* Nobody reading players' rows reads a running total: skip the second pass. */
       period.kind === 'all' || detail === 'players'
         ? stats
-        : groupStats({
+        : sharedGroupStats({
             sessions: chosenSessions,
             competitions: chosenCompetitions,
             matches: chosenMatches,
@@ -267,6 +267,94 @@ export function useStats(
     hasCompetitions: championships.matches.length > 0,
     options,
   }
+}
+
+/** The last results, whoever asked: a screen and the player opened beside it ask for the same. */
+const computed: { input: GroupStatsInput; stats: GroupStats }[] = []
+const kept = 8
+
+/**
+ * `groupStats`, computed once for the same input across every caller. Each
+ * caller builds its own arrays and maps, of the same rows: inputs are equal when
+ * every field holds the same rows (or the same lists of rows, by match).
+ */
+function sharedGroupStats(input: GroupStatsInput): GroupStats {
+  const index = computed.findIndex((entry) => sameInput(entry.input, input))
+  const hit = computed[index]
+  if (hit) {
+    /* Most recent first, so what is read keeps its place. */
+    computed.splice(index, 1)
+    computed.unshift(hit)
+    return hit.stats
+  }
+  const stats = groupStats(input)
+  computed.unshift({ input, stats })
+  computed.length = Math.min(computed.length, kept)
+  return stats
+}
+
+/** How each field compares: a field added to the input is a type error here until it is. */
+const sameField: {
+  [Key in keyof Required<GroupStatsInput>]: (
+    a: GroupStatsInput[Key],
+    b: GroupStatsInput[Key],
+  ) => boolean
+} = {
+  sessions: sameRows,
+  competitions: sameRows,
+  matches: sameRows,
+  attendances: sameRows,
+  polls: sameRows,
+  tallies: (a, b) => sameEntries(a, b, Object.is),
+  eventsByMatch: (a, b) => sameEntries(a, b, sameRows),
+  detail: (a, b) => (a ?? 'full') === (b ?? 'full'),
+}
+
+function sameInput(a: GroupStatsInput, b: GroupStatsInput): boolean {
+  return (
+    sameField.detail(a.detail, b.detail) &&
+    sameField.sessions(a.sessions, b.sessions) &&
+    sameField.competitions(a.competitions, b.competitions) &&
+    sameField.matches(a.matches, b.matches) &&
+    sameField.attendances(a.attendances, b.attendances) &&
+    sameField.polls(a.polls, b.polls) &&
+    sameField.tallies(a.tallies, b.tallies) &&
+    sameField.eventsByMatch(a.eventsByMatch, b.eventsByMatch)
+  )
+}
+
+/**
+ * The same rows in the same order. Rows read through a caller's own live query
+ * are copies, so a row that is not the very same object is compared by value.
+ */
+function sameRows(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a === b || (a.length === b.length && a.every((row, index) => equal(row, b[index])))
+}
+
+/** Deep equality of rows as the API gives them: plain objects, arrays and primitives. */
+function equal(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return Array.isArray(a) && Array.isArray(b) && sameRows(a, b)
+  }
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length) return false
+  return keys.every((key) => key in b && equal(Reflect.get(a, key), Reflect.get(b, key)))
+}
+
+function sameEntries<Key, Value>(
+  a: ReadonlyMap<Key, Value>,
+  b: ReadonlyMap<Key, Value>,
+  same: (a: Value, b: Value) => boolean,
+): boolean {
+  if (a === b) return true
+  if (a.size !== b.size) return false
+  for (const [key, value] of a) {
+    const other = b.get(key)
+    if (other === undefined || !same(value, other)) return false
+  }
+  return true
 }
 
 function weekdaysIn(days: ReadonlySet<number>): Weekday[] {

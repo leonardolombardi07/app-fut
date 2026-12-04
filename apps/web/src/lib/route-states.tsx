@@ -1,4 +1,4 @@
-import { Link, useRouter } from '@tanstack/react-router'
+import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 
@@ -7,20 +7,27 @@ import { Button, buttonClass } from '@/components/ui/button'
  * matches nothing. Plain, calm, with one way forward.
  */
 
-export function RouteError() {
+export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter()
+  /*
+   * A screen's data that could not be loaded is not a crash: say so. Told by
+   * name, so this file, on every page, does not import the data layer.
+   */
+  const unloaded = error instanceof Error && error.name === 'DataLoadFailed'
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-3 px-6">
       <h1 className="font-display text-4xl leading-none uppercase">
-        <FormattedMessage id="route.error.title" />
+        <FormattedMessage id={unloaded ? 'data.failed.title' : 'route.error.title'} />
       </h1>
       <p className="text-text-muted">
-        <FormattedMessage id="route.error.description" />
+        <FormattedMessage id={unloaded ? 'data.failed.description' : 'route.error.description'} />
       </p>
       <Button
         data-testid="route-retry"
         onClick={() => {
-          void router.invalidate()
+          /* What failed to load is read again from scratch, as after the shell's own failure. */
+          if (unloaded) window.location.reload()
+          else void router.invalidate()
         }}
       >
         <FormattedMessage id="data.failed.retry" />

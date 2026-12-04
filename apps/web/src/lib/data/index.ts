@@ -24,7 +24,7 @@ export {
 } from './history'
 export { boardTeam, editTeams, newTeamId } from './team-commands'
 export { setCurrentGroup } from './current-group'
-export { DataGate } from './data-gate'
+export { DataBoundary, DataGate } from './data-gate'
 export { FailureNotice } from './failure-notice'
 export * from './errors'
 export * from './insights'

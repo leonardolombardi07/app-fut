@@ -1,11 +1,21 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, useLocation, useParams } from '@tanstack/react-router'
-import { DataGate, useGroupIdBehind, useHomeGroupId, useMembershipsOf, useViewer } from '@/lib/data'
+import { Suspense } from 'react'
+import {
+  DataBoundary,
+  useLoadGrace,
+  useGroupIdBehind,
+  useHomeGroupId,
+  useMembershipsOf,
+  useViewer,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useAppTheme } from '@/lib/theme'
 import { PeekHost } from './-shared/player-peek'
+import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
 import { HistoryNoticeBar } from './-route/history-notice'
+import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryKeys } from './-route/use-history-keys'
 import { pageHead } from '@/lib/head'
 
@@ -28,11 +38,22 @@ export const Route = createFileRoute('/app')({
 
 function AppLayout() {
   useAppTheme()
+  const { pathname } = useLocation()
   return (
-    <DataGate>
+    /*
+     * Progressive: the shell shows once its own reads are in, and each screen
+     * once its are, behind a skeleton shaped like it (its route's own
+     * Suspense, else the one around the outlet below).
+     */
+    <DataBoundary fallback={<AppSkeleton pathname={pathname} immersive={isImmersive(pathname)} />}>
       <Shell />
-    </DataGate>
+    </DataBoundary>
   )
+}
+
+/* The session-day board and the scoreboard own the whole screen. */
+function isImmersive(pathname: string): boolean {
+  return pathname.endsWith('/campo') || pathname.endsWith('/placar')
 }
 
 /**
@@ -51,22 +72,28 @@ function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
 }
 
 function Shell() {
+  useLoadGrace()
   useHistoryKeys()
   const viewer = useViewer()
   const groupId = useShownGroupId(viewer.playerId)
   const { pathname } = useLocation()
-  /* The session-day board and the scoreboard own the whole screen. */
-  const immersive = pathname.endsWith('/campo') || pathname.endsWith('/placar')
+  const immersive = isImmersive(pathname)
 
   return (
     <>
       <div className={cn('min-h-dvh w-full bg-surface', !immersive && 'md:flex')}>
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
-        {immersive ? null : <BottomNav viewerId={viewer.playerId} groupId={groupId} />}
+        {immersive ? null : (
+          <Suspense fallback={<RailSkeleton />}>
+            <BottomNav viewerId={viewer.playerId} groupId={groupId} />
+          </Suspense>
+        )}
         {/* A player opened from any screen shows beside it, or over it where it owns the window. */}
         <PeekHost groupId={groupId} full={immersive}>
           <div className="min-w-0 flex-1">
-            <Outlet />
+            <Suspense fallback={<SkeletonFor pathname={pathname} />}>
+              <Outlet />
+            </Suspense>
           </div>
         </PeekHost>
       </div>

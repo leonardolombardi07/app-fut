@@ -1,6 +1,8 @@
 import { Navigate, createFileRoute } from '@tanstack/react-router'
-import { useStanding, useViewer } from '@/lib/data'
+import { Suspense } from 'react'
+import { useGroup, useStanding, useViewer } from '@/lib/data'
 import { GroupHome } from './-index/group-home'
+import { HomeSkeleton } from './-index/home-skeleton'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/grupo/$groupId/')({
@@ -12,9 +14,18 @@ export const Route = createFileRoute('/app/grupo/$groupId/')({
 function GroupHomeScreen() {
   const { groupId } = Route.useParams()
   const viewer = useViewer()
-  const { standing } = useStanding(groupId, viewer.playerId)
+  const { standing, can } = useStanding(groupId, viewer.playerId)
+  const group = useGroup(groupId)
   if (standing === 'outsider') {
     return <Navigate to="/app/grupo/$groupId/sobre" params={{ groupId }} replace />
   }
-  return <GroupHome groupId={groupId} viewerId={viewer.playerId} />
+  /* The same rules as the home's own shortcuts, so the skeleton leaves them their row. */
+  const shortcuts = [can('session.manage'), can('roster.edit'), can('competition.manage')].filter(
+    Boolean,
+  ).length
+  return (
+    <Suspense fallback={<HomeSkeleton group={group} shortcuts={shortcuts} />}>
+      <GroupHome groupId={groupId} viewerId={viewer.playerId} />
+    </Suspense>
+  )
 }
