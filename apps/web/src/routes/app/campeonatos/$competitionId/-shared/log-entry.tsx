@@ -1,4 +1,11 @@
-import { displayName, type LogEntry, type MatchId, type StageId, type TeamId } from '@repo/domain'
+import {
+  displayName,
+  type LogEntry,
+  type MatchId,
+  type PlayerId,
+  type StageId,
+  type TeamId,
+} from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { usePlayers } from '@/lib/data'
 import { useDescribeRuling } from '@/lib/competition/describe-ruling'
@@ -10,6 +17,7 @@ import { space, versus } from '@/lib/punctuation'
 export function useDescribeEntry(championship: Championship) {
   const intl = useIntl()
   const describeRuling = useDescribeRuling(championship.competition)
+  const players = usePlayers()
   const { matches, teams, competition } = championship
   function game(matchId: MatchId): string {
     const match = matches.find((row) => row.id === matchId)
@@ -18,6 +26,14 @@ export function useDescribeEntry(championship: Championship) {
   }
   function teamList(ids: readonly TeamId[]): string {
     return intl.formatList(ids.map((id) => teams.get(id)?.name ?? ''))
+  }
+  function playerList(ids: readonly PlayerId[]): string {
+    return intl.formatList(
+      ids.map((id) => {
+        const player = players.get(id)
+        return player ? displayName(player) : intl.formatMessage({ id: 'log.unknownPlayer' })
+      }),
+    )
   }
   function stageList(ids: readonly StageId[]): string {
     return intl.formatList(
@@ -45,6 +61,28 @@ export function useDescribeEntry(championship: Championship) {
               : []),
             ...(body.edited.length > 0
               ? [intl.formatMessage({ id: 'log.teams.edited' }, { teams: teamList(body.edited) })]
+              : []),
+          ],
+        }
+      case 'players':
+        return {
+          title: intl.formatMessage({ id: 'log.players' }),
+          details: [
+            ...(body.added.length > 0
+              ? [
+                  intl.formatMessage(
+                    { id: 'log.players.added' },
+                    { players: playerList(body.added) },
+                  ),
+                ]
+              : []),
+            ...(body.removed.length > 0
+              ? [
+                  intl.formatMessage(
+                    { id: 'log.players.removed' },
+                    { players: playerList(body.removed) },
+                  ),
+                ]
               : []),
           ],
         }

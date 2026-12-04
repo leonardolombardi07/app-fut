@@ -1,11 +1,13 @@
-import { displayName, type TeamId } from '@repo/domain'
+import { championshipNumbers, type TeamNumbers } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
+import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { usePlayers } from '@/lib/data'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { ScorerList } from '../-shared/scorer-list'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/artilharia/')({
@@ -22,76 +24,130 @@ function ScorersScreen() {
   )
 }
 
-/** Goals and assists, and the cards each team took: the fair-play table. */
+/** Best attack first; then the fewest conceded. */
+function byAttack(a: TeamNumbers, b: TeamNumbers): number {
+  return b.goalsFor - a.goalsFor || a.goalsAgainst - b.goalsAgainst
+}
+
+const cellClass = 'px-2 py-2 text-right tabular-nums'
+
+/**
+ * Goals and assists, with each scorer's face and team, beside each team's
+ * numbers: attack, defence, clean sheets and the cards it took (the fair-play
+ * count). Only games with a score of their own count for goals.
+ */
 function Scorers({ championship }: { championship: Championship }) {
   const intl = useIntl()
-  const players = usePlayers()
-  const cards = new Map<TeamId, { yellows: number; reds: number }>()
-  for (const [, log] of championship.events) {
-    for (const event of log) {
-      if (event.type !== 'card' || event.status !== 'official') continue
-      const row = cards.get(event.teamId) ?? { yellows: 0, reds: 0 }
-      if (event.card === 'red') row.reds += 1
-      else row.yellows += 1
-      cards.set(event.teamId, row)
-    }
-  }
+  const { competition, matches, events, view, teams } = championship
+  const numbers = useMemo(
+    () =>
+      championshipNumbers({
+        teamIds: competition.teams.map((team) => team.id),
+        matches,
+        events,
+        outcomes: view.outcomes,
+      }),
+    [competition.teams, matches, events, view.outcomes],
+  )
+  const rows = [...numbers.teams].sort(byAttack)
+  const caption = intl.formatMessage({ id: 'championship.teamNumbers.title' })
   return (
-    <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-2">
+    <div className="grid grid-cols-1 items-start gap-8 @5xl/hub:grid-cols-2">
       <Section title={intl.formatMessage({ id: 'competition.tab.scorers' })}>
         {championship.scorers.length === 0 ? (
           <EmptyState title={intl.formatMessage({ id: 'competition.scorers.empty' })} />
         ) : (
-          <ol
-            className="divide-y divide-border rounded-2xl border border-border"
-            data-testid="scorers"
-          >
-            {championship.scorers.slice(0, 30).map((row, index) => (
-              <li key={row.playerId} className="flex min-h-12 items-center gap-3 px-3 py-2">
-                <span className="w-6 text-center font-display text-xl text-text-muted">
-                  {index + 1}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {(() => {
-                    const player = players.get(row.playerId)
-                    return player ? displayName(player) : null
-                  })()}
-                </span>
-                <span className="text-sm text-text-muted">
-                  <FormattedMessage id="scorers.assists" values={{ count: row.assists }} />
-                </span>
-                <span className="font-semibold">
-                  <FormattedMessage id="competition.scorers.goals" values={{ count: row.goals }} />
-                </span>
-              </li>
-            ))}
-          </ol>
+          <ScorerList
+            championship={championship}
+            rows={championship.scorers.slice(0, 30)}
+            testId="scorers"
+          />
         )}
       </Section>
-      <Section title={intl.formatMessage({ id: 'scorers.fairPlay' })}>
-        {cards.size === 0 ? (
+      <Section title={caption}>
+        {numbers.games === 0 ? (
           <p className="text-sm text-text-muted">
-            <FormattedMessage id="scorers.fairPlay.none" />
+            <FormattedMessage id="championship.teamNumbers.none" />
           </p>
         ) : (
-          <ol
-            className="divide-y divide-border rounded-2xl border border-border"
-            data-testid="fair-play"
-          >
-            {[...cards]
-              .sort(([, a], [, b]) => a.reds * 3 + a.yellows - (b.reds * 3 + b.yellows))
-              .map(([teamId, row]) => (
-                <li key={teamId} className="flex min-h-12 items-center gap-3 px-3 py-2">
-                  <span className="min-w-0 flex-1 truncate font-semibold">
-                    {championship.teams.get(teamId)?.name}
-                  </span>
-                  <FormattedMessage
-                    id="scorers.cards"
-                    values={{ yellows: row.yellows, reds: row.reds }}
-                  />
-                </li>
-              ))}
-          </ol>
+          <div className="overflow-x-auto rounded-2xl border border-border">
+            <table className="w-full text-sm" data-testid="team-numbers">
+              <caption className="sr-only">{caption}</caption>
+              <thead className="text-xs text-text-muted">
+                <tr className="border-b border-border">
+                  <th scope="col" className="px-3 py-2 text-left font-semibold">
+                    <FormattedMessage id="championship.teamNumbers.team" />
+                  </th>
+                  {(
+                    [
+                      [
+                        'played',
+                        'championship.teamNumbers.played',
+                        'championship.teamNumbers.played.full',
+                      ],
+                      ['for', 'championship.teamNumbers.for', 'championship.teamNumbers.for.full'],
+                      [
+                        'against',
+                        'championship.teamNumbers.against',
+                        'championship.teamNumbers.against.full',
+                      ],
+                      [
+                        'clean',
+                        'championship.teamNumbers.clean',
+                        'championship.teamNumbers.clean.full',
+                      ],
+                      [
+                        'blanks',
+                        'championship.teamNumbers.blanks',
+                        'championship.teamNumbers.blanks.full',
+                      ],
+                      [
+                        'yellows',
+                        'championship.teamNumbers.yellows',
+                        'championship.teamNumbers.yellows.full',
+                      ],
+                      [
+                        'reds',
+                        'championship.teamNumbers.reds',
+                        'championship.teamNumbers.reds.full',
+                      ],
+                    ] as const
+                  ).map(([key, id, full]) => (
+                    <th key={key} scope="col" className={`${cellClass} font-semibold`}>
+                      {/* Short in the column, said in full to whoever hovers or listens. */}
+                      <abbr title={intl.formatMessage({ id: full })} className="no-underline">
+                        <FormattedMessage id={id} />
+                      </abbr>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((row) => {
+                  const team = teams.get(row.teamId)
+                  return (
+                    <tr key={row.teamId}>
+                      <th scope="row" className="px-3 py-2 text-left font-semibold">
+                        <span className="flex min-w-0 items-center gap-2">
+                          {team ? (
+                            <TeamBadge name={team.name} colours={team.colours} size="sm" />
+                          ) : null}
+                          <span className="truncate">{team?.name}</span>
+                        </span>
+                      </th>
+                      <td className={cellClass}>{row.played}</td>
+                      <td className={cellClass}>{row.goalsFor}</td>
+                      <td className={cellClass}>{row.goalsAgainst}</td>
+                      <td className={cellClass}>{row.cleanSheets}</td>
+                      <td className={cellClass}>{row.blanks}</td>
+                      <td className={cellClass}>{row.yellows}</td>
+                      <td className={cellClass}>{row.reds}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </Section>
     </div>

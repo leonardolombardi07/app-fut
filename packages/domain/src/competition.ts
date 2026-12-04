@@ -47,6 +47,9 @@ export const formatTeamSize: Record<GameFormat, TeamSize> = { futsal: 5, society
 /** At most this many teams: one board, readable on a phone. */
 export const maxCompetitionTeams = 32
 
+/** At most this many players signed up for one championship. */
+export const maxCompetitionPlayers = 800
+
 /* --------------------------------- Rules ---------------------------------- */
 
 export const PointsRule = z.object({
@@ -436,6 +439,12 @@ export const Competition = z
     stages: z.array(Stage).min(1).max(6),
     /** In registration order, which is also the first seeding: never re-ordered. */
     teams: z.array(CompetitionTeam).max(maxCompetitionTeams),
+    /**
+     * Who the organizer signed up, one by one, whether on a team yet or not.
+     * Absent on a championship from before sign-ups: its rosters are who plays.
+     * Read it through `competitionPlayers`, which adds the rosters.
+     */
+    players: z.array(PlayerId).max(maxCompetitionPlayers).optional(),
     /** Players on the pitch per team, goalkeeper included. */
     playersPerTeam: TeamSize,
     ...CompetitionSettings.shape,
@@ -447,6 +456,17 @@ export const Competition = z
     'Stages that cannot run',
   )
 export type Competition = z.infer<typeof Competition>
+
+/**
+ * Who plays the championship: whoever was signed up, on a team or waiting for
+ * one, and everyone on a roster, in that order. Never the whole group by
+ * default: a championship is made of the people the organizer picked.
+ */
+export function competitionPlayers(
+  competition: Pick<Competition, 'players' | 'teams'>,
+): PlayerId[] {
+  return [...new Set([...(competition.players ?? []), ...competition.teams.flatMap(teamRoster)])]
+}
 
 /** The settings as one value, for compare-and-set. */
 export function settingsOf(competition: Competition): CompetitionSettings {

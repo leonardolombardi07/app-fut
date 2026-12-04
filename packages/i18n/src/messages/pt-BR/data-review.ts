@@ -12,7 +12,8 @@ export const dataReview = {
   'dataReview.lead.championship':
     'O que completar ou conferir nos dados do campeonato. Cada item leva ao jogo onde se corrige.',
   'dataReview.empty': 'Nada para avaliar ainda: a nota aparece quando houver jogo encerrado.',
-  'dataReview.allGood': 'Tudo certo. Nada para completar no nível em que os dados foram registrados.',
+  'dataReview.allGood':
+    'Tudo certo. Nada para completar no nível em que os dados foram registrados.',
   'dataReview.toCheck': '{count, plural, one {# para ver} other {# para ver}}',
   'dataReview.more': 'Para ir além',
   'dataReview.more.hint':

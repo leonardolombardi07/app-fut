@@ -1,4 +1,5 @@
 import {
+  competitionPlayers,
   emptyLineup,
   freePaletteEntry,
   paletteColours,
@@ -7,6 +8,7 @@ import {
   type GroupId,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
+import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import {
   competitionTeams,
@@ -21,6 +23,7 @@ import { TeamBoard } from '../../../-shared/team-board/team-board'
 import { useGroupSquad } from '../../../-shared/use-squad'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { pageHead } from '@/lib/head'
+import { SignUp } from './-index/sign-up'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/')({
   head: () => pageHead({ title: 'meta.competition.teams.title' }),
@@ -62,7 +65,13 @@ function Teams({
   const at = useNow()
   const { competition } = championship
   const insights = useGroupInsights(groupId)
-  const squad = useGroupSquad(groupId, insights)
+  const groupSquad = useGroupSquad(groupId, insights)
+  /* Only who was signed up waits for a team: never the whole group. */
+  const squad = useMemo(() => {
+    const signed = new Set(competitionPlayers(competition))
+    const pool = groupSquad.pool.filter((person) => signed.has(person.id))
+    return { ...groupSquad, pool, poolIds: pool.map((person) => person.id) }
+  }, [groupSquad, competition])
   const bonds = useBonds(groupId, insights, false)
   const teams = [...competition.teams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 
@@ -92,9 +101,14 @@ function Teams({
       <h2 className="sr-only">
         <FormattedMessage id="championship.area.teams" />
       </h2>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="championship.teams.hint" />
-      </p>
+      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="championship.teams.hint" />
+        </p>
+        {manages && competition.status !== 'finished' ? (
+          <SignUp competition={competition} groupId={groupId} />
+        ) : null}
+      </div>
       <TeamBoard
         groupId={groupId}
         teams={teams}

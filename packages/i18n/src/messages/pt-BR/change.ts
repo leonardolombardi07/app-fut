@@ -54,6 +54,9 @@ export const change = {
   'change.team.position': 'posição de {name}',
   'change.team.share': '{name} também no {team}',
   'change.team.add': 'time {team} criado',
+  'change.competition.players.add':
+    '{count, plural, one {# jogador inscrito} other {# jogadores inscritos}}',
+  'change.competition.players.remove': '{name} saiu do campeonato',
   'change.team.remove': 'time {team} excluído',
   'change.team.edit': 'time {team} editado',
   'change.game.added': 'jogo criado',
