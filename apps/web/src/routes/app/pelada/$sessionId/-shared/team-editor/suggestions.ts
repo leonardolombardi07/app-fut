@@ -38,7 +38,15 @@ export type Suggestion =
       /** Something `b` could wear instead: an alternative shirt of its own, else a palette colour. */
       swap: ColourSwap | undefined
     }
-  | { kind: 'size'; severity: 'warning'; most: BoardTeam; least: BoardTeam }
+  | {
+      kind: 'size'
+      /** One player apart is a heads-up (an odd count of people); two or more need a look. */
+      severity: 'warning' | 'info'
+      most: BoardTeam
+      least: BoardTeam
+      more: number
+      fewer: number
+    }
   | { kind: 'keeper'; severity: 'info'; teams: readonly BoardTeam[] }
   | { kind: 'unknown'; severity: 'info'; count: number }
 
@@ -177,8 +185,13 @@ export function suggestionsFor(input: {
     const bySize = [...playing].sort((x, y) => squadOf(y.lineup).length - squadOf(x.lineup).length)
     const most = bySize[0]
     const least = bySize.at(-1)
-    if (most && least && squadOf(most.lineup).length - squadOf(least.lineup).length >= 2) {
-      list.push({ kind: 'size', severity: 'warning', most, least })
+    if (most && least) {
+      const more = squadOf(most.lineup).length
+      const fewer = squadOf(least.lineup).length
+      if (more > fewer) {
+        const severity = more - fewer >= 2 ? 'warning' : 'info'
+        list.push({ kind: 'size', severity, most, least, more, fewer })
+      }
     }
   }
   const keeperless = playing.filter(

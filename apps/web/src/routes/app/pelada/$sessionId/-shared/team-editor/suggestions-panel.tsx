@@ -1,4 +1,4 @@
-import { paletteColours, type BoardTeam, type Bonds } from '@repo/domain'
+import { paletteColours, squadOf, type BoardTeam, type Bonds } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import {
   CircleAlert,
@@ -12,8 +12,11 @@ import { useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { TeamBadge } from '@/components/ui/team-badge'
+import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { space } from '@/lib/punctuation'
 import { BalanceTable } from '../../../../-shared/team-board/balance-table'
 import { painted, type Edit } from '../../../../-shared/team-board/team-actions'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
@@ -137,7 +140,12 @@ export function SuggestionsPanel({
         return (
           <FormattedMessage
             id="teams.tips.size"
-            values={{ most: item.most.name, least: item.least.name }}
+            values={{
+              most: item.most.name,
+              least: item.least.name,
+              more: item.more,
+              fewer: item.fewer,
+            }}
           />
         )
       case 'keeper':
@@ -235,6 +243,7 @@ export function SuggestionsPanel({
               <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
                 <FormattedMessage id={heading} />
               </h3>
+              {group === 'teams' ? <Headcounts teams={teams} /> : null}
               {items.length === 0 ? (
                 <p className="flex items-center gap-2 text-sm text-text-muted">
                   <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
@@ -267,5 +276,59 @@ export function SuggestionsPanel({
           )
         })}
     </ToolbarPanel>
+  )
+}
+
+/**
+ * How many players each team has, always in sight: a count that differs from
+ * the most common one is marked, so an uneven team reads at a glance.
+ */
+function Headcounts({ teams }: { teams: readonly BoardTeam[] }) {
+  const counts = teams.map((team) => ({ team, count: squadOf(team.lineup).length }))
+  const tally = new Map<number, number>()
+  for (const { count } of counts) tally.set(count, (tally.get(count) ?? 0) + 1)
+  /* The count most teams share; on a tie, the larger one, so the short team is marked. */
+  const usual = [...tally].reduce<[number, number] | undefined>(
+    (best, entry) =>
+      best === undefined || entry[1] > best[1] || (entry[1] === best[1] && entry[0] > best[0])
+        ? entry
+        : best,
+    undefined,
+  )?.[0]
+  return (
+    <ul className="flex flex-wrap gap-1.5" data-testid="tips-headcounts">
+      {counts.map(({ team, count }) => {
+        const uneven = count !== usual
+        return (
+          <li
+            key={team.id}
+            data-uneven={uneven || undefined}
+            className={cn(
+              'inline-flex min-h-8 max-w-full items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1 text-sm',
+              uneven ? 'border-warning' : 'border-border',
+            )}
+          >
+            <TeamBadge
+              colours={team.colours}
+              picture={teamPicture(team)}
+              name={team.name}
+              size="sm"
+            />
+            <span className="truncate">
+              <FormattedMessage id="teams.tips.headcount" values={{ team: team.name, count }} />
+            </span>
+            {uneven ? (
+              <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
+            ) : null}
+            {uneven ? (
+              <span className="sr-only">
+                {space}
+                <FormattedMessage id="teams.tips.headcount.uneven" />
+              </span>
+            ) : null}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
