@@ -84,9 +84,7 @@ export function suggestTeams(input: {
     )
     /* A fresh arrangement lines up in the team's default formation; the others are kept. */
     const formations =
-      before?.lineup.slots.length === lineup.slots.length
-        ? formationsAtDefault(before)
-        : undefined
+      before?.lineup.slots.length === lineup.slots.length ? formationsAtDefault(before) : undefined
     teams.push({
       id,
       name: before?.name ?? look.name,

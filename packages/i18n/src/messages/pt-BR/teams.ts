@@ -15,6 +15,18 @@ export const teams = {
   'board.leaveTeam': 'Remover do time',
   'board.absent': 'Faltou',
   'board.participants': 'Lista de participantes',
+  'board.cards': 'O que os cartões mostram',
+  'board.cards.count': '({count, plural, one {# escolha sua} other {# escolhas suas}})',
+  'board.cards.about': 'Só para você, neste aparelho: os times não mudam.',
+  'board.cards.position': 'Posição',
+  'board.cards.position.formation': 'Na formação',
+  'board.cards.position.main': 'Principal',
+  'board.cards.position.none': 'Nenhuma',
+  'board.cards.score': 'Nota',
+  'board.cards.photo': 'Foto',
+  'board.cards.notes': 'Avisos',
+  'board.cards.notes.about': 'No banco, não veio, em dois times',
+  'board.cards.reset': 'Voltar ao normal',
   'board.addPlayer': 'Adicionar jogador',
   'playerAdd.search': 'Buscar jogador para adicionar',
   'playerAdd.placeholder': 'Pesquisar jogador…',
@@ -83,6 +95,8 @@ export const teams = {
   'board.sortTeams.ratingDown': 'Nota (do melhor para o pior)',
   'board.sortTeams.ratingUp': 'Nota (do pior para o melhor)',
   'board.team.formationOf': 'Formação do {team}: {formation}',
+  'board.team.formationsKept': '({count} formações guardadas)',
+  'board.team.formationInUse': 'Formação em uso',
   'board.team.colours': 'Cores',
 
   'board.filter': 'Filtrar',
@@ -127,7 +141,11 @@ export const teams = {
   'teams.tips.colours.near': '{a} e {b} estão com cores parecidas.',
   'teams.tips.colours.swap': 'Vestir o {team} de {colour}',
   'teams.tips.colours.shirt': 'Usar a {number}ª camisa do {team}',
-  'teams.tips.size': '{most} tem bem mais jogadores que {least}.',
+  'teams.tips.size':
+    'Times com números diferentes: {most} tem {more, plural, one {# jogador} other {# jogadores}} e {least}, {fewer}.',
+  'teams.tips.headcount':
+    '{team}: {count, plural, =0 {ninguém} one {# jogador} other {# jogadores}}',
+  'teams.tips.headcount.uneven': '(número diferente dos outros)',
   'teams.tips.keeper':
     '{count, plural, one {{teams} está sem goleiro.} other {{teams} estão sem goleiro.}}',
   'teams.tips.unknown':

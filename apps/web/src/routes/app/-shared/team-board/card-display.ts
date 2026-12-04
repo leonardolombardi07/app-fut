@@ -1,0 +1,85 @@
+import { useSyncExternalStore } from 'react'
+import { z } from 'zod'
+
+/*
+ * What a board card shows, as this person likes to read the board: a view,
+ * never part of the teams, kept on this device for every board it shows.
+ */
+
+export const cardPositions = ['formation', 'main', 'none'] as const
+export type CardPosition = (typeof cardPositions)[number]
+
+const schema = z.object({
+  /** The player's score. */
+  score: z.boolean().catch(true),
+  /** The player's photo, else their initials. */
+  photo: z.boolean().catch(true),
+  /** Where they stand in the team's formation (their main position off it), their main position, or nothing. */
+  position: z.enum(cardPositions).catch('formation'),
+  /** On the bench, not here, in two teams. */
+  notes: z.boolean().catch(true),
+})
+
+export type CardDisplay = z.infer<typeof schema>
+
+export const defaultCardDisplay: CardDisplay = {
+  score: true,
+  photo: true,
+  position: 'formation',
+  notes: true,
+}
+
+const storageKey = 'board:cards'
+const listeners = new Set<() => void>()
+/* Parsed once per stored value, so the snapshot keeps its identity while nothing changes. */
+let cache: { raw: string | null; value: CardDisplay } = { raw: null, value: defaultCardDisplay }
+
+function read(): CardDisplay {
+  const raw = window.localStorage.getItem(storageKey)
+  if (raw === cache.raw) return cache.value
+  let value = defaultCardDisplay
+  if (raw !== null) {
+    try {
+      const parsed = schema.safeParse(JSON.parse(raw))
+      if (parsed.success) value = parsed.data
+    } catch {
+      /* Something else wrote the key: the defaults hold. */
+    }
+  }
+  cache = { raw, value }
+  return value
+}
+
+function onServer(): CardDisplay {
+  return defaultCardDisplay
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  window.addEventListener('storage', listener)
+  return function unsubscribe() {
+    listeners.delete(listener)
+    window.removeEventListener('storage', listener)
+  }
+}
+
+export function useCardDisplay(): CardDisplay {
+  return useSyncExternalStore(subscribe, read, onServer)
+}
+
+export function setCardDisplay(next: CardDisplay): void {
+  window.localStorage.setItem(storageKey, JSON.stringify(next))
+  for (const listener of listeners) listener()
+}
+
+/** How many choices differ from the defaults: what the header's button counts. */
+export function changedCount(display: CardDisplay): number {
+  return choices.filter((key) => display[key] !== defaultCardDisplay[key]).length
+}
+
+const choices = [
+  'score',
+  'photo',
+  'position',
+  'notes',
+] as const satisfies readonly (keyof CardDisplay)[]
