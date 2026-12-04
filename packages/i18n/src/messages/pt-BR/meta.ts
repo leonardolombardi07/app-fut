@@ -30,6 +30,7 @@ export const meta = {
   'meta.group.stats.title': 'Estatísticas',
   'meta.group.ranking.title': 'Ranking geral',
   'meta.group.compare.title': 'Mano a mano',
+  'meta.group.abilities.title': 'Baralho de habilidades',
   'meta.group.about.title': 'Sobre o grupo',
 
   'meta.session.description':
