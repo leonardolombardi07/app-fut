@@ -10,6 +10,7 @@ import { Menu, MenuItem, MenuLink } from '@/components/ui/menu'
 import { lazySheet } from '@/components/ui/sheet'
 import { useGroup, useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { allowedQuickActions, type QuickActionId } from './allowed'
 
 /*
  * What an organizer starts most, from anywhere in the group: the header of
@@ -28,13 +29,51 @@ const sheets = {
 export type QuickSheet = keyof typeof sheets
 
 type QuickAction = {
-  id: QuickSheet | 'expense' | 'invite'
+  id: QuickActionId
   label: MessageKey
   icon: LucideIcon
 } & (
   | { kind: 'sheet'; sheet: QuickSheet }
   | { kind: 'link'; link: Pick<LinkProps, 'to' | 'params' | 'search'> }
 )
+
+/** Each action as it is offered: a drawer, or the screen where it is done. */
+function definitions(groupId: GroupId): Record<QuickActionId, QuickAction> {
+  const params = { groupId }
+  return {
+    session: {
+      id: 'session',
+      label: 'quick.session',
+      icon: CalendarPlus,
+      kind: 'sheet',
+      sheet: 'session',
+    },
+    person: { id: 'person', label: 'quick.person', icon: UserPlus, kind: 'sheet', sheet: 'person' },
+    championship: {
+      id: 'championship',
+      label: 'quick.championship',
+      icon: Trophy,
+      kind: 'sheet',
+      sheet: 'championship',
+    },
+    /* The caixa's own drawer, opened by its address: it needs the caixa's whole picture. */
+    expense: {
+      id: 'expense',
+      label: 'quick.expense',
+      icon: Receipt,
+      kind: 'link',
+      link: { to: '/app/grupo/$groupId/caixa', params, search: { acao: 'despesa' } },
+    },
+    /* A link others will use: made where its uses and expiry are seen, not from a menu. */
+    invite: {
+      id: 'invite',
+      label: 'quick.invite',
+      icon: Link2,
+      kind: 'link',
+      link: { to: '/app/grupo/$groupId/sobre', params, search: { aba: 'ajustes' } },
+    },
+  }
+}
 
 export type QuickActions = {
   /** What the viewer may start, in the order they are offered; empty for players. */
@@ -56,67 +95,10 @@ export function useQuickActions(group: Group): QuickActions {
   const viewer = useViewer()
   const { can, standing } = useStanding(group.id, viewer.playerId)
   const [opened, setOpened] = useState<QuickSheet>()
-  const params = { groupId: group.id }
-  const access = ledgerAccess(standing, group.ledger)
-  const actions: QuickAction[] = [
-    ...(can('session.manage')
-      ? [
-          {
-            id: 'session',
-            label: 'quick.session',
-            icon: CalendarPlus,
-            kind: 'sheet',
-            sheet: 'session',
-          } satisfies QuickAction,
-        ]
-      : []),
-    ...(can('roster.edit')
-      ? [
-          {
-            id: 'person',
-            label: 'quick.person',
-            icon: UserPlus,
-            kind: 'sheet',
-            sheet: 'person',
-          } satisfies QuickAction,
-        ]
-      : []),
-    ...(can('competition.manage')
-      ? [
-          {
-            id: 'championship',
-            label: 'quick.championship',
-            icon: Trophy,
-            kind: 'sheet',
-            sheet: 'championship',
-          } satisfies QuickAction,
-        ]
-      : []),
-    /* The caixa's own drawer, opened by its address: it needs the caixa's whole picture. */
-    ...(access.manage
-      ? [
-          {
-            id: 'expense',
-            label: 'quick.expense',
-            icon: Receipt,
-            kind: 'link',
-            link: { to: '/app/grupo/$groupId/caixa', params, search: { acao: 'despesa' } },
-          } satisfies QuickAction,
-        ]
-      : []),
-    /* A link others will use: made where its uses and expiry are seen, not from a menu. */
-    ...(can('session.manage')
-      ? [
-          {
-            id: 'invite',
-            label: 'quick.invite',
-            icon: Link2,
-            kind: 'link',
-            link: { to: '/app/grupo/$groupId/sobre', params, search: { aba: 'ajustes' } },
-          } satisfies QuickAction,
-        ]
-      : []),
-  ]
+  const all = definitions(group.id)
+  const actions = allowedQuickActions(can, ledgerAccess(standing, group.ledger)).map(
+    (id) => all[id],
+  )
   function onOpenChange(sheet: QuickSheet) {
     return function change(open: boolean) {
       setOpened(open ? sheet : undefined)
