@@ -378,7 +378,7 @@ Ten improvements ranked by impact and reach, user experience included (backlog C
 
 ### Wave 6 (backlog C6.x, 2026-12-04)
 
-Built in nine parallel streams and merged into main; the participants stream (C6.1, C6.2.2, C6.2.9, C6.2.10, C6.10) follows. Reasoning for the model changes is in architecture.md.
+Built in ten parallel streams and merged into main (participants last, on top of the board work). Reasoning for the model changes is in architecture.md.
 
 - [x] **Times board, Quadro** (C6.2.3, C6.2.4, C6.2.6, C6.2.7): "Adicionar jogador" at a column's foot searches participants and others as you type, and creates a new player; the waiting column sorts and follows the header's filters; a team's average opens its attribute groups, with or without the bench; columns filter by position, line and score.
 - [x] **Times board, Campo and header** (C6.2.1, C6.5, C6.2.5, C6.2.8, C6.12): the waiting players fold away, and stand beside the pitches when there are many; a team's formations are switched and added from its pitch; Sugestões counts players per team and flags uneven ones; a header control chooses what the cards show, kept per device; an empty board opens the participants list.
@@ -386,6 +386,7 @@ Built in nine parallel streams and merged into main; the participants stream (C6
 - [x] **Data assistant and the editable day** (C6.4, C6.7): a 0-100 logging score and a list of what to complete or check, judged against what the organizer chose to log, for sessions and championships; Dia da pelada edits and adds every event, with media, and ends on review tools instead of "O dia em números".
 - [x] **Pelada polish** (C6.6, C6.8, C6.9, C6.11): the field price becomes the court's expense in the pelada; a rich-text description; no matches list on the resenha; explanations behind "?".
 - [x] **Home** (C6.13, C6.15, C6.16, C6.19): the navigation's icons in "Tudo do grupo"; quick actions for organizers in the group header and home; the group's stories on its home; the scrollbar keeps its room so views never shift.
+- [x] **Pelada header and participants** (C6.1, C6.2.2, C6.2.9, C6.2.10, C6.10): the participants list is a side panel beside the board (Quadro and Campo), searchable, with the add-player search on top and "Confirmados · 24/30" coloured by how full it is; the header gains, right of the settings, "Mais ações", the participants count, the dates (scheduled and actual), locations and fields, the confirmed players' average level (hover for every attribute group) and the data assistant.
 - [x] **Abilities deck** (C6.14): flip cards to discover who has each ability, at `/app/grupo/$groupId/habilidades`.
 - [x] **Player reviews** (C6.17): dated reviews of a player's level (a main score, optionally attributes) replace peer stars; players see averages only from three reviewers per attribute, organizers see who reviewed.
 - [x] **Affinity** (C6.18): an Afinidade tab on the player view and one compact, searchable editor everywhere; the three levels stay.
