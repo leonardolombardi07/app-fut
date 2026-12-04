@@ -75,14 +75,7 @@ export type LedgerSubject =
 
 /** Shortcuts that make sense where the subject is. */
 type Shortcut =
-  | 'courtDay'
-  | 'court'
-  | 'goalkeeper'
-  | 'referee'
-  | 'food'
-  | 'equipment'
-  | 'prize'
-  | 'other'
+  'courtDay' | 'court' | 'goalkeeper' | 'referee' | 'food' | 'equipment' | 'prize' | 'other'
 
 const shortcutsOf: Record<LedgerSubject['kind'], readonly Shortcut[]> = {
   session: ['courtDay', 'goalkeeper', 'referee', 'food', 'equipment', 'other'],
@@ -454,7 +447,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     personId === undefined ? (
       <div
         className={
-          seesBalances ? 'grid grid-cols-2 gap-2 md:grid-cols-4' : 'grid grid-cols-2 gap-2'
+          seesBalances ? 'grid grid-cols-2 gap-2 @xl:grid-cols-4' : 'grid grid-cols-2 gap-2'
         }
         data-testid="scoped-ledger-tiles"
       >
@@ -492,7 +485,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
         ) : null}
       </div>
     ) : (
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3" data-testid="scoped-ledger-tiles">
+      <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3" data-testid="scoped-ledger-tiles">
         <Tile
           label={intl.formatMessage({ id: 'embedded.ledger.position' })}
           value={
@@ -579,13 +572,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
             setOpenKey(item.key)
           }}
           menu={(item, title) => (
-            <EntryMenu
-              item={item}
-              title={title}
-              access={access}
-              viewer={viewer}
-              onEdit={edit}
-            />
+            <EntryMenu item={item} title={title} access={access} viewer={viewer} onEdit={edit} />
           )}
         />
       )}
@@ -661,7 +648,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     ) : null
 
   return (
-    <div className="flex flex-col gap-6" data-testid="scoped-ledger">
+    <div className="@container flex flex-col gap-6" data-testid="scoped-ledger">
       {intro}
       {/* The caixa's bar: what to record on one side, how to see it on the other. */}
       {actions === null && controls === null ? null : (
@@ -671,12 +658,12 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
         </div>
       )}
       {tiles}
-      {/* Side by side from desktop; a phone switches between the list and the balances. */}
+      {/* Side by side where the caixa itself is wide (a panel beside it narrows it); else it switches between the list and the balances. */}
       {side === null ? (
         activity
       ) : (
         <>
-          <div className="lg:hidden">
+          <div className="@3xl:hidden">
             <Segmented
               label={intl.formatMessage({ id: 'ledger.views' })}
               value={tab}
@@ -690,17 +677,21 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
               ]}
             />
           </div>
-          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-5">
+          <div className="grid grid-cols-1 items-start gap-8 @3xl:grid-cols-5">
             <div
               className={
-                tab === 'activity' ? 'min-w-0 lg:col-span-3' : 'min-w-0 max-lg:hidden lg:col-span-3'
+                tab === 'activity'
+                  ? 'min-w-0 @3xl:col-span-3'
+                  : 'min-w-0 @max-3xl:hidden @3xl:col-span-3'
               }
             >
               {activity}
             </div>
             <div
               className={
-                tab === 'balances' ? 'min-w-0 lg:col-span-2' : 'min-w-0 max-lg:hidden lg:col-span-2'
+                tab === 'balances'
+                  ? 'min-w-0 @3xl:col-span-2'
+                  : 'min-w-0 @max-3xl:hidden @3xl:col-span-2'
               }
             >
               {side}
