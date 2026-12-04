@@ -32,6 +32,8 @@ import { type Squad } from '../../../../-shared/use-squad'
  *   be true.
  * - Entered later, lineups are never guessed. After a rotation the default is
  *   "no lineup", because a wrong lineup silently credits the wrong people.
+ *   `pickTeams` is the exception, for a form whose question is the teams: it
+ *   starts on two teams picked by hand, their squads shown before saving.
  */
 
 export type Choice =

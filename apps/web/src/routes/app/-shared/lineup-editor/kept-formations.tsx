@@ -62,7 +62,12 @@ export function KeptFormations({
   const fits = teamSize === size
   const list = fits ? (kept?.list ?? []) : []
   const hasDefault = kept?.hasDefault === true
-  const at = list.findIndex((shape) => formationText(shape.formation) === current)
+  /* Two kept shapes may read the same, placed differently: where people stand tells them apart. */
+  const same = list.flatMap((shape, index) =>
+    formationText(shape.formation) === current ? [index] : [],
+  )
+  const spots = JSON.stringify(lineup.spots)
+  const at = same.find((index) => JSON.stringify(list[index]?.spots) === spots) ?? same[0] ?? -1
   const isDefault = hasDefault && at === 0
   const room = list.length < maxShapes
   const taken = new Set(list.map((shape) => formationText(shape.formation)))
