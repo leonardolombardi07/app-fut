@@ -5,7 +5,16 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { fullName, initials, shownPhoto, type Player } from '@repo/domain'
 import { photoUrl } from '@/lib/data'
-import { renderPoster, type Poster, type PosterFace } from './poster'
+import { type Poster, type PosterFace } from './poster'
+
+/** The drawing code loads on demand: most cards are never shared. Fetched on intent. */
+function loadPoster() {
+  return import('./poster')
+}
+
+function preloadPoster(): void {
+  void loadPoster()
+}
 
 /** A player's face on a poster: the photo the app would show (never a minor's), else initials. */
 export function posterFace(
@@ -67,7 +76,9 @@ export function PosterShare({
     setFailed(false)
     setCopied(false)
     const made = poster()
-    const blob = await renderPoster(made).catch(() => undefined)
+    const blob = await loadPoster()
+      .then((module) => module.renderPoster(made))
+      .catch(() => undefined)
     setBusy(false)
     if (!blob) {
       setFailed(true)
@@ -90,6 +101,9 @@ export function PosterShare({
         aria-busy={busy || undefined}
         disabled={busy}
         className="inline-flex min-h-11 items-center gap-2 rounded-full bg-volt px-4 text-sm font-semibold text-on-volt active:scale-95 disabled:opacity-50"
+        onPointerEnter={preloadPoster}
+        onFocus={preloadPoster}
+        onTouchStart={preloadPoster}
         onClick={() => {
           void open()
         }}

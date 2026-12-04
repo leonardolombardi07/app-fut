@@ -21,6 +21,7 @@ import {
 } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
+import { useOpenChangeComplete } from '@/components/ui/sheet'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { addMediaNote, editMediaNote, useMediaNotes } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -62,10 +63,12 @@ export function MediaViewerHost({ media, scope }: { media: readonly Media[]; sco
     muted: false,
     rate: '1',
   })
+  const onOpenChangeComplete = useOpenChangeComplete()
 
   return (
     <Dialog.Root
       open={current !== undefined}
+      onOpenChangeComplete={onOpenChangeComplete}
       onOpenChange={(open) => {
         if (!open) viewer.close()
       }}

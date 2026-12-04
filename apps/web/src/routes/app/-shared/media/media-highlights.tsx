@@ -7,9 +7,8 @@ import { Button } from '@/components/ui/button'
 import { useNoteCounts } from '@/lib/data'
 import { useCardText } from './media-card'
 import { MediaRail } from './media-rail'
-import { MediaViewerHost } from './media-viewer'
+import { MediaViewerHost, preloadMediaOnIntent, UploadSheet } from './on-demand'
 import { type MediaScope } from './scope'
-import { UploadSheet } from './upload-sheet'
 import { useMediaViewer } from './viewer-search'
 
 /** How many a summary shows before "see all". */
@@ -55,6 +54,7 @@ export function MediaHighlights({
       className="flex min-w-0 flex-col gap-3"
       aria-labelledby="media-highlights-heading"
       data-testid="media-highlights"
+      {...preloadMediaOnIntent}
     >
       <div className="flex items-center gap-2">
         <h2
@@ -126,7 +126,7 @@ export function MediaHighlights({
           }}
         />
       ) : null}
-      <MediaViewerHost media={media} scope={scope} />
+      <MediaViewerHost open={viewer.open !== undefined} media={media} scope={scope} />
     </section>
   )
 }
