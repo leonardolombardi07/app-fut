@@ -48,7 +48,16 @@ import {
   type Row,
 } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
-import { Eye, Pencil, SlidersHorizontal, Sparkles, Trophy, UserMinus, UserPen } from 'lucide-react'
+import {
+  Eye,
+  HeartHandshake,
+  Pencil,
+  SlidersHorizontal,
+  Sparkles,
+  Trophy,
+  UserMinus,
+  UserPen,
+} from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
@@ -123,6 +132,8 @@ export type TableMeta = {
   editPlaystyles: (playerId: Player['id']) => void
   /** Opens what an organizer edits about the player: position, role, payment, details. */
   editPlayer: (playerId: Player['id']) => void
+  /** Opens who the player should play with or apart from; absent without `ties.edit`. */
+  editTies: ((playerId: Player['id']) => void) | undefined
   /** Asks to take the member out of the group; absent where the table does not offer it. */
   removeMember: ((playerId: Player['id']) => void) | undefined
   /** Who is looking: nobody removes themselves from a row. */
@@ -399,6 +410,17 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
             >
               {intl.formatMessage({ id: 'attribute.table.editPlayer' })}
             </MenuItem>
+            {meta?.editTies ? (
+              <MenuItem
+                icon={<HeartHandshake className="size-4" />}
+                testId={`ties-${player.id}`}
+                onSelect={() => {
+                  meta.editTies?.(player.id)
+                }}
+              >
+                {intl.formatMessage({ id: 'board.ties' })}
+              </MenuItem>
+            ) : null}
           </MenuGroup>
           {meta?.removeMember && meta.viewerId !== player.id ? (
             <MenuItem

@@ -8,7 +8,15 @@ import {
   type Player,
   type PlayerStats,
 } from '@repo/domain'
-import { BarChart3, Gamepad2, List, SlidersHorizontal, Users, Wallet } from 'lucide-react'
+import {
+  BarChart3,
+  Gamepad2,
+  HeartHandshake,
+  List,
+  SlidersHorizontal,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { type ProfileTab } from './profile-tab'
@@ -27,6 +35,7 @@ import { ScopedLedger } from '../ledger/scoped-ledger'
 import { OverallTooltip } from '../skill/overall-tooltip'
 import { ScoreChange } from '../skill/score-change'
 import { shownScore } from '../skill/score-chip'
+import { AffinityTab } from './affinity-tab'
 import { AttributesTab } from './attributes-tab'
 import { OverviewTab } from './overview-tab'
 import { PlayerCard } from './player-card'
@@ -217,6 +226,8 @@ export function PlayerView({
   const seesMoney =
     access.sees !== 'none' &&
     (player.id === viewer.playerId || access.manage || access.sees === 'everything')
+  /* Who to keep together or apart is the organizers' alone. */
+  const seesTies = viewerStanding.can('ties.view') && membership !== undefined
 
   const items: readonly TabItem<ProfileTab>[] = [
     {
@@ -259,7 +270,19 @@ export function PlayerView({
       icon: <Users />,
       testId: 'profile-tab-similar',
     },
+    ...(seesTies
+      ? [
+          {
+            value: 'afinidade' as const,
+            label: intl.formatMessage({ id: 'profile.tab.affinity' }),
+            icon: <HeartHandshake />,
+            testId: 'profile-tab-affinity',
+          },
+        ]
+      : []),
   ]
+  /* A tab the viewer may not see (a link, a tab kept from another player) shows the overview. */
+  const shownTab = items.some((item) => item.value === tab) ? tab : 'geral'
 
   return (
     <div className="@container flex flex-col gap-6" data-testid="player-view">
@@ -283,7 +306,7 @@ export function PlayerView({
 
       <Tabs
         label={intl.formatMessage({ id: 'profile.tabs' })}
-        value={tab}
+        value={shownTab}
         onValueChange={onTabChange}
         items={items}
       >
@@ -323,6 +346,16 @@ export function PlayerView({
             insights={insights}
           />
         </TabPanel>
+        {seesTies ? (
+          <TabPanel value="afinidade">
+            <AffinityTab
+              groupId={groupId}
+              playerId={player.id}
+              insights={insights}
+              editable={viewerStanding.can('ties.edit')}
+            />
+          </TabPanel>
+        ) : null}
       </Tabs>
     </div>
   )

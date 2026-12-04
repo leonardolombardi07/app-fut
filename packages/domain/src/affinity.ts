@@ -21,6 +21,15 @@ export const Tie = z.object({
 })
 export type Tie = z.infer<typeof Tie>
 
+/**
+ * What an organizer can say about a pair: three levels, not a score
+ * (architecture.md, "Affinity is three levels"). `none` is nothing said.
+ */
+export type TieChoice = Tie['kind'] | 'none'
+
+/** The levels in the order they are offered: together, nothing said, apart. */
+export const tieChoices = ['together', 'none', 'apart'] as const satisfies readonly TieChoice[]
+
 export function pairKey(a: PlayerId, b: PlayerId): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`
 }

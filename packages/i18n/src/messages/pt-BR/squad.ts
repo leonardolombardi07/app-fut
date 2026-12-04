@@ -121,6 +121,13 @@ export const squad = {
     '{count, plural, one {# partida no mesmo time} other {# partidas no mesmo time}}',
   'ties.evidence.sessions': '{count, plural, one {# pelada em comum} other {# peladas em comum}}',
   'ties.evidence.none': 'Sem histórico juntos',
+  'ties.with': 'Afinidade com {name}',
+  'ties.search': 'Buscar jogador',
+  'ties.count.together': '{count, plural, =0 {nenhum junto} one {# junto} other {# juntos}}',
+  'ties.count.apart': '{count, plural, =0 {nenhum separado} one {# separado} other {# separados}}',
+  'ties.empty': 'Ninguém encontrado',
+  'ties.part.session': 'Nesta pelada',
+  'ties.part.group': 'Resto do grupo',
 
   'players.title': 'Confirmados',
   'players.hint.edit':
@@ -134,6 +141,7 @@ export const squad = {
   'profile.tab.playstyles': 'Habilidades',
   'profile.tab.stats': 'Estatísticas',
   'profile.tab.similar': 'Parecidos',
+  'profile.tab.affinity': 'Afinidade',
   'profile.card': 'Carta de {name}',
   'profile.fact.position': 'Posição',
   'profile.fact.country': 'Nacionalidade',

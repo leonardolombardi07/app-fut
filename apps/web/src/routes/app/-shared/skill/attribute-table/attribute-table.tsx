@@ -22,11 +22,18 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
-import { removeMember, saveAttributes, setPlaystyles, useViewer } from '@/lib/data'
+import {
+  removeMember,
+  saveAttributes,
+  setPlaystyles,
+  useViewer,
+  type GroupInsights,
+} from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
 import { Pager, usePages } from '../../data-table/pages'
 import { TablePane } from '../../data-table/table-pane'
+import { TiesSheet } from '../../affinity/ties-sheet'
 import { ConfirmDelete } from '../../confirm-delete'
 import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
@@ -101,6 +108,7 @@ export function AttributeTable({
   onAttributeInfo,
   tableKey = 'players',
   removable = false,
+  affinity,
 }: {
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
@@ -131,6 +139,11 @@ export function AttributeTable({
    * the group's own table offers it: a pelada's or championship's is about play.
    */
   removable?: boolean
+  /**
+   * For organizers with `ties.edit`: each row's menu opens who the player
+   * should play with or apart from. `first`: a pelada's players, listed first.
+   */
+  affinity?: { insights: GroupInsights; first?: readonly Player['id'][] } | undefined
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -144,7 +157,7 @@ export function AttributeTable({
   /* Which sheet is open, for whom: the scores, or what an organizer edits about the player. */
   const [editing, setEditing] = useState<{
     playerId: Player['id']
-    what: 'attributes' | 'playstyles' | 'player' | 'remove'
+    what: 'attributes' | 'playstyles' | 'player' | 'remove' | 'ties'
   }>()
   /*
    * While the organizer types scores, rows stay where they are: a row that
@@ -264,6 +277,11 @@ export function AttributeTable({
     editPlayer: (playerId) => {
       setEditing({ playerId, what: 'player' })
     },
+    editTies: affinity
+      ? (playerId) => {
+          setEditing({ playerId, what: 'ties' })
+        }
+      : undefined,
     removeMember: removable
       ? (playerId) => {
           if (playerId !== viewer.playerId) setEditing({ playerId, what: 'remove' })
@@ -384,6 +402,9 @@ export function AttributeTable({
   }
   const activeCount = filterCount(filters)
   const selected = rows.find((row) => row.player.id === editing?.playerId)
+  /* Kept while the sheet closes, so it slides away rather than vanishing. */
+  const tiesGroup =
+    selected?.membership?.groupId ?? rows.find((row) => row.membership)?.membership?.groupId
 
   const body: ReactNode = (
     <>
@@ -591,6 +612,17 @@ export function AttributeTable({
               ? removeMember({ membershipId: selected.membership.id })
               : Promise.resolve(false)
           }
+        />
+      ) : null}
+      {affinity && tiesGroup !== undefined ? (
+        <TiesSheet
+          groupId={tiesGroup}
+          playerId={editing?.what === 'ties' ? selected?.player.id : undefined}
+          source={{ kind: 'insights', insights: affinity.insights }}
+          first={affinity.first}
+          onClose={() => {
+            setEditing(undefined)
+          }}
         />
       ) : null}
       <Sheet

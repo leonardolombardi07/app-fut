@@ -55,6 +55,7 @@ function Players({ session }: { session: Session }) {
             diffs={insights.attributeDiffs}
             editable={can('ratings.edit')}
             caption={title}
+            affinity={can('ties.edit') ? { insights, first: squad.poolIds } : undefined}
           />
         )}
       </Section>
