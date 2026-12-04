@@ -394,6 +394,7 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Series` | A league of divisions played season after season; each championship is one division of one season |
 | `LogEntry` | One line of a championship's history: who did what, as data |
 | `SessionTally` | The day's goals logged without matches (só os gols do dia) |
+| `LoggingReview` | What an organizer could complete or check in a pelada's or championship's log, and its 0-100 logging score; a projection (assistente de dados) |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
 | `Rating` | The number used for teams: attributes, peers and results blended (nota) |
 | `Review` | One person's dated view of a player's level in a group (avaliação): a main score and optionally attributes, maybe about one pelada |
@@ -656,9 +657,28 @@ Every number of the statistics opens what it counts beside the screen, through `
 - **One column, one view.** A screen with a column of its own (the group's statistics) hosts these views there (`PeekProvider`'s `side`, or `SideProvider`), in place of its ranking or player; a screen whose ranking takes its own column while players use the shell's (a pelada's or championship's statistics) closes the shell's panel first (`useCloseSide`). Two panels never stand side by side.
 - **A way back, never a stack.** A view opened from a list in the panel (a day from the days) or from a player's panel (a player's games, a day of their calendar) takes the panel's place with a way back (`SideView`'s `back`; on a phone, at the top of the sheet). Panels are not stacked: one view, and the way to the one before.
 - **Nobody else's numbers across groups**: on `/app/voce/estatisticas` and "Seus numeros", numbers open the person's own games and days, never a ranking.
-- How the days were logged (`DayDetail`) is not shown for now: no chips, no logging section.
+- How the days were logged (`DayDetail`) is not shown as chips or a section of the statistics. What is missing from a day's log is the organizers' business, and they see it in the data assistant (below, "The logging review").
 
 Rejected: a panel per kind of thing (a days panel beside a ranking beside a player); opening a number's games inline under the numbers (moves the page, and a long list pushes the rest away).
+
+### The logging review (2026-12-04)
+
+A pelada and a championship each have a **data assistant** for their organizers (`session.manage`; a championship's admins): what to complete or check in the log, and a 0-100 **logging score**. Both are one pure projection, `loggingReview` in `@repo/domain` (`logging-review.ts`), over the ended matches whose result counts, their logs and, for a pelada, its day total and confirmed answers. Nothing is stored; the domain never reads the clock, so the screen says whether the day is over: finished, still scheduled after its usual block (`sessionBlockMinutes` from its start: the day nobody logged, without a red 0 at kick-off for a group that logs afterwards), or being closed on the board's step 4.
+
+- **Judged against the level the organizer chose.** Every level of logging is valid (above, "Detail is derived"), so a detail nobody started (scorers, the goals' minutes, lineups) is a suggestion (`info`, never counted), and the same detail missing from some matches once it was logged in others is a gap (`warning`). A contradiction is `danger`: someone marked absent who is in a lineup or named in a goal, a scorer on the other side's squad. Pending claims and a day total above what the matches hold are gaps too.
+- **The score** is a weighted mean of parts (result 3, scorers 3, presence 2, lineups 2, minutes 1), each 0 to 1, less 10 points per contradiction, rounded down so a day with a gap never reads 100. A detail part is worth half when nobody started it and climbs to whole as it is completed (`0.5 + 0.5 x done / total`), so logging more never lowers the score; a day logged in full at its own level, a tally with its scorers included, reaches 100. A day still to come has no score (`null`). Bands: under 50 red, under 80 yellow, else green, always with the band in words.
+- **Presence** is judged only where it can be: a confirmed answer counts as present until someone is marked absent, so an unmarked list is valid. Once the day is over and every match has lineups, someone confirmed and unmarked who is in none of them is a gap ("faltaram?"); while it is played a resting team is not a team that missed. Otherwise an unchecked list is a suggestion.
+- **Minutes** are judged on goals only, as the complete level (above) asks: a card or a moment without a minute is not a gap.
+- **A championship** has no day total and no presence, and is not judged on lineups (`lineups: false`) nor on pending claims: a game takes its sides from the rosters at kick-off and has no lineup editor or page where a claim is answered yet, and an item must lead to where it is fixed. W.O.s and games whose goals do not count are left out.
+- **Cost.** The header icon reads only the matches, their logs, the tally and the answers, never the day's numbers or a championship's tables; the list and its sheets load on demand when it opens.
+- **Where.** An icon in the hub's header (the score as a ring, a count coloured by the worst item) opens the list beside the screen (`SideView`), so the page stays in view: a header icon rather than a card, because it is there on every area of the pelada without pushing anything down, and reads at a glance, like the board's Sugestões. Each item carries its fix: a line opens its form in place (`EventSheet`), a player is marked present or absent with one tap, a match opens its page, the day total its sheet. The same list closes the session-day board (step 4, in place of "O dia em números").
+- **No new command**: fixes go through `amendEvent`, `markPresence` and `saveTally`, with their undo.
+
+Rejected: a stored completeness flag (a second source of truth); a per-group logging mode to judge against (section 18 rejects modes; the level is read off the data); a score that rewards only the complete level (a group that keeps only the total would always be red).
+
+### Lines and media on the session-day board (2026-12-04)
+
+The board stays simple but every line is editable: under the live match, and under the match just played, its lines are listed (tap to edit, a bin to take out, a "+" for any kind of line, through the same `LogEvent` as the match page). Step 4 lists every match with its lines. A new or edited line can take photos or videos: they are picked in the line's form and, once the line is saved and has its id, the upload sheet opens with its match and that line chosen (`useLineMedia`), since a medium points at its lines and never the reverse (section 24). Finishing the day replaces the board in the history with the recap, so Back leads to the pelada, not into a finished day.
 
 ### A player's games, and their own numbers across groups (2026-12-02)
 

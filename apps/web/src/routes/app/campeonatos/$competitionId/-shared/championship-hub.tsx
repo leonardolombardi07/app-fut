@@ -26,6 +26,7 @@ import { HistoryControls } from '../../../-shared/history-controls'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
+import { ChampionshipReview } from './review/championship-review'
 
 export type ChampionshipArea =
   | 'overview'
@@ -227,6 +228,7 @@ export function ChampionshipHub({
                   ) : null}
                 </p>
               </div>
+              {manages ? <ChampionshipReview competition={competition} /> : null}
               <HistoryControls />
               {manages ? <PlacesButton target={{ kind: 'competition', competition }} /> : null}
               <Tooltip label={publicLabel}>

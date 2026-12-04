@@ -50,7 +50,7 @@ function Board({ session }: { session: Session }) {
   const group = useGroup(session.groupId)
   const players = usePlayers()
   const day = useSessionDay(session)
-  const { can, roster, play, squad } = day
+  const { can, roster, play } = day
 
   const [theme, setTheme] = useState<'court' | 'court-night'>('court')
   /*
@@ -186,14 +186,18 @@ function Board({ session }: { session: Session }) {
         ) : null}
         {step === 'wrap' ? (
           <WrapStep
-            sessionId={sessionId}
-            session={session}
+            day={day}
             group={group}
-            roster={roster}
-            play={play}
-            squad={squad}
+            onPresence={() => {
+              go('presence')
+            }}
             onFinished={() => {
-              void navigate({ to: '/app/pelada/$sessionId/resenha', params: { sessionId } })
+              /* Replaces the day in the history: Back from the recap leads out, not into a finished day. */
+              void navigate({
+                to: '/app/pelada/$sessionId/resenha',
+                params: { sessionId },
+                replace: true,
+              })
             }}
           />
         ) : null}

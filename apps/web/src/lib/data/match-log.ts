@@ -216,7 +216,7 @@ export async function recordOwnGoal(input: {
   playerId?: string
   minute?: MatchMinute | null
   description?: string
-}): Promise<void> {
+}): Promise<MatchEventId> {
   const base = stamp(MatchId.parse(input.matchId))
   const event: OwnGoalEvent = {
     ...base,
@@ -227,9 +227,10 @@ export async function recordOwnGoal(input: {
     ...descriptionOf(input.description),
   }
   await logged(event, { id: 'change.ownGoal' })
+  return event.id
 }
 
-/** Optimistic. */
+/** Optimistic. Resolves to the new event's id as soon as it is on screen. */
 export async function recordCard(input: {
   matchId: string
   teamId: string
@@ -237,7 +238,7 @@ export async function recordCard(input: {
   card: CardColour
   minute?: MatchMinute | null
   description?: string
-}): Promise<void> {
+}): Promise<MatchEventId> {
   const base = stamp(MatchId.parse(input.matchId))
   const event: CardEvent = {
     ...base,
@@ -249,6 +250,7 @@ export async function recordCard(input: {
     ...descriptionOf(input.description),
   }
   await logged(event, { id: 'change.card' })
+  return event.id
 }
 
 /** Optimistic. A moment of the match: a save, a miss, a foul, a comment. */
@@ -260,7 +262,7 @@ export async function recordMoment(input: {
   players: readonly string[]
   minute?: MatchMinute | null
   description?: string
-}): Promise<void> {
+}): Promise<MatchEventId> {
   const base = stamp(MatchId.parse(input.matchId))
   const event: MomentEvent = {
     ...base,
@@ -272,6 +274,7 @@ export async function recordMoment(input: {
     ...descriptionOf(input.description),
   }
   await logged(event, { id: 'change.moment' })
+  return event.id
 }
 
 /** Optimistic. Someone comes in, goes out, or two trade places. */

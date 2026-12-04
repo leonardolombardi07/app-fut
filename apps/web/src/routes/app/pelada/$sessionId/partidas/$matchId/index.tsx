@@ -28,6 +28,7 @@ import {
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { MediaHighlights } from '../../../../-shared/media/media-highlights'
+import { useLineMedia } from '../../../../-shared/media/line-media'
 import { ConfirmDelete } from '../../../../-shared/confirm-delete'
 import { NotFound } from '../../../../-shared/not-found'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
@@ -89,6 +90,7 @@ function MatchDetail({
   const mediaScope = useSessionMediaScope(session, day.play)
   const media = useMediaOfMatch(session.groupId, matchId)
   const venues = useVenues()
+  const lineMedia = useLineMedia(mediaScope)
 
   const index = day.play.matches.findIndex((row) => row.id === matchId)
   const match = day.play.matches[index]
@@ -278,7 +280,9 @@ function MatchDetail({
           day={day}
           editable={editable}
           mediaByLine={mediaByLine}
+          onAttach={lineMedia.onAttach}
         />
+        {lineMedia.sheet}
       </aside>
 
       {editable ? (

@@ -1,38 +1,49 @@
-import { splitEvenly, type Group, type Roster, type Session, type SessionId } from '@repo/domain'
+import { splitEvenly, timelineOf, type Group } from '@repo/domain'
+import { ChevronDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { chargeDropIns, finishSession, splitCourt, useMemberships } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { DaySummaryCard } from '../../-shared/day-summary'
+import { dot } from '@/lib/punctuation'
+import { cn } from '@/lib/cn'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchRow } from '../../-shared/match-row'
+import { useSessionMediaScope } from '../../-shared/media-scope'
+import { ReviewList } from '../../-shared/review/review-list'
+import { useSessionReview } from '../../-shared/review/use-session-review'
 import { TallySheet } from '../../-shared/tally-sheet'
 import { useTeamPages } from '../../-shared/team-link'
-import { type SessionPlay } from '../../-shared/use-session-play'
-import { type Squad } from '../../../../-shared/use-squad'
+import { type SessionDay } from '../../-shared/use-session-day'
+import { useLineMedia } from '../../../../-shared/media/line-media'
+import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { buzz } from './buzz'
+import { MatchLines } from './match-lines'
 
-/** Step 4. Summary, who still owes, and the handoff to the recap. */
+/**
+ * Step 4. Review and fix the day's data, who still owes, and the handoff to
+ * the recap. The numbers of the day are the recap's; here the organizer
+ * checks what was logged while everyone is still around to ask.
+ */
 export function WrapStep({
-  sessionId,
-  session,
+  day,
   group,
-  roster,
-  play,
-  squad,
+  onPresence,
   onFinished,
 }: {
-  sessionId: SessionId
-  session: Session
+  day: SessionDay
   group: Group
-  roster: Roster
-  play: SessionPlay
-  squad: Squad
+  /** Back to the list of who came, to mark who missed. */
+  onPresence: () => void
   onFinished: () => void
 }) {
+  const { session, roster, play, squad } = day
+  const sessionId = session.id
   const intl = useIntl()
+  const review = useSessionReview(session, play, roster, true)
+  const lineMedia = useLineMedia(useSessionMediaScope(session, play))
+  const [opened, setOpened] = useState<string>()
   const format = useFormat()
   const memberships = useMemberships(group.id)
   const teamPages = useTeamPages(session)
@@ -58,30 +69,78 @@ export function WrapStep({
         <FormattedMessage id="wrap.title" />
       </h2>
 
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="wrap-review"
+        data-testid="wrap-review"
+      >
+        <h3
+          id="wrap-review"
+          className="text-sm font-semibold tracking-wide text-text-muted uppercase"
+        >
+          <FormattedMessage id="dataReview.day.title" />
+        </h3>
+        <ReviewSummary review={review} lead={intl.formatMessage({ id: 'dataReview.lead.session' })} />
+        <ReviewList day={day} review={review} onPresence={onPresence} />
+      </section>
+
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-          <FormattedMessage id="wrap.matches" />
+          <FormattedMessage id="dataReview.day.matches" />
         </h3>
         {finished.length === 0 ? (
           <p className="text-text-muted">
             <FormattedMessage id="wrap.noMatches" />
           </p>
         ) : (
-          <ol className="divide-y divide-border" data-testid="wrap-matches">
-            {finished.map((match, index) => (
-              <li key={match.id}>
-                <MatchRow
-                  match={match}
-                  number={index + 1}
-                  events={play.eventsByMatch.get(match.id) ?? []}
-                />
-              </li>
-            ))}
+          <ol className="flex flex-col gap-3" data-testid="wrap-matches">
+            {finished.map((match, index) => {
+              const events = play.eventsByMatch.get(match.id) ?? []
+              const open = opened === match.id
+              const title = intl.formatMessage({ id: 'match.title' }, { number: index + 1 })
+              return (
+                <li key={match.id} className="flex flex-col gap-2">
+                  <MatchRow match={match} number={index + 1} events={events} />
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    data-testid="wrap-lines"
+                    onClick={() => {
+                      setOpened(open ? undefined : match.id)
+                    }}
+                    className="flex min-h-12 items-center justify-between gap-2 rounded-xl border-2 border-text px-3 font-semibold"
+                  >
+                    <span>
+                      {title}
+                      {dot}
+                      <FormattedMessage
+                        id="dataReview.day.lines"
+                        values={{ count: effectiveCount(events) }}
+                      />
+                    </span>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={cn('size-5 transition-transform', open && 'rotate-180')}
+                    />
+                  </button>
+                  {open ? (
+                    <MatchLines
+                      match={match}
+                      events={events}
+                      day={day}
+                      title={title}
+                      titled={false}
+                      onAttach={lineMedia.onAttach}
+                    />
+                  ) : null}
+                </li>
+              )
+            })}
           </ol>
         )}
+        {lineMedia.sheet}
       </section>
 
-      {play.day.detail === 'none' ? null : <DaySummaryCard play={play} squad={squad} />}
       <DayTableCard table={play.table} sessionId={sessionId} pages={teamPages} />
       <Button
         variant="secondary"
@@ -196,4 +255,8 @@ export function WrapStep({
       </p>
     </div>
   )
+}
+
+function effectiveCount(events: Parameters<typeof timelineOf>[0]): number {
+  return timelineOf(events).length
 }

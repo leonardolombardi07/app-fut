@@ -33,6 +33,7 @@ import { startOf } from './event-sheet'
 import { LogEvent, type LogDraft } from './log-event'
 import { useMediaViewer } from '../../../../-shared/media/viewer-search'
 import { PlayerLink } from '../../../../-shared/player-peek'
+import { type AttachMedia } from '../../../../-shared/media/line-media'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
@@ -41,6 +42,7 @@ export function Timeline({
   day,
   editable,
   mediaByLine,
+  onAttach,
 }: {
   match: Match
   events: readonly MatchEvent[]
@@ -48,6 +50,8 @@ export function Timeline({
   editable: boolean
   /** Photos and videos that show each line, by the line's id. */
   mediaByLine: ReadonlyMap<MatchEventId, readonly LineMedia[]>
+  /** Offers photos and videos with a new or edited line. */
+  onAttach?: AttachMedia | undefined
 }) {
   const intl = useIntl()
   const viewer = useMediaViewer()
@@ -228,6 +232,7 @@ export function Timeline({
           events={events}
           squad={squad}
           session={session}
+          onAttach={onAttach}
         />
       ) : null}
     </div>
