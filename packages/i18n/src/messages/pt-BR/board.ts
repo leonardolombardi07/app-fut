@@ -120,7 +120,6 @@ export const board = {
   'recap.wins': '{count, plural, one {# vitória} other {# vitórias}}',
   'recap.share': 'Compartilhar resenha',
   'recap.shareText': 'Resenha da {group}: {headline}',
-  'recap.matches': 'Placar dos jogos',
   'recap.poll.bestGoal': 'Gol mais bonito',
   'recap.best.title': 'Melhores da pelada',
   'recap.best.open': 'Cada um monta seu ranking. Dá para mudar até fechar.',

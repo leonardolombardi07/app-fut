@@ -35,10 +35,8 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { NotFound } from '../../../-shared/not-found'
-import { Screen, Section } from '../../../-shared/screen'
+import { Screen } from '../../../-shared/screen'
 import { PlayerLink } from '../../../-shared/player-peek'
-import { MatchRow } from '../-shared/match-row'
-import { useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { BestOfCard } from './-index/best-of-card'
 import { Claims } from './-index/claims'
@@ -197,7 +195,6 @@ function Recap({ session }: { session: Session }) {
   const viewer = useViewer()
   const group = useGroup(groupId)
   const side = useResenhaSide(session)
-  const teamPages = useTeamPages(session)
   const players = usePlayers()
   const polls = usePolls(sessionId)
   const { can, standing } = useStanding(groupId, viewer.playerId)
@@ -438,35 +435,6 @@ function Recap({ session }: { session: Session }) {
           {bestGoal?.kind === 'bestGoal' ? (
             <PollCard poll={bestGoal} candidates={summary.candidates} viewerId={viewer.playerId} />
           ) : null}
-
-          {summary.finished.length === 0 ? null : (
-            <Section title={intl.formatMessage({ id: 'recap.matches' })}>
-              <ol className="divide-y divide-border">
-                {summary.finished.map((match, index) => (
-                  <li key={match.id} className="flex">
-                    <MatchRow
-                      match={match}
-                      number={index + 1}
-                      events={eventsByMatch.get(match.id) ?? []}
-                      open={{
-                        sessionId,
-                        testId: `recap-match-${String(index + 1)}`,
-                        ...(side === undefined
-                          ? {}
-                          : {
-                              onOpen: () => {
-                                side.match(match.id)
-                              },
-                            }),
-                      }}
-                      pages={teamPages}
-                      onOpenTeam={side?.team}
-                    />
-                  </li>
-                ))}
-              </ol>
-            </Section>
-          )}
 
           <Claims
             viewerId={viewer.playerId}
