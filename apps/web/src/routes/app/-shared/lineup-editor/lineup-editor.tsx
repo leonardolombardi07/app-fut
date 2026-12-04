@@ -11,8 +11,8 @@ import {
   type TeamId,
   type TeamSheet,
 } from '@repo/domain'
-import { X } from 'lucide-react'
-import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { ChevronDown, X } from 'lucide-react'
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
@@ -40,6 +40,9 @@ import { TeamShape } from './team-shape'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
+
+/* More waiting than one row holds on a wide board: they go in a column beside the pitches. */
+const besideFrom = 9
 
 /* How far an arrow key moves a selected player, in hundredths of the half; with Shift, further. */
 const nudge = 4
@@ -169,6 +172,9 @@ export function LineupEditor<Team extends TeamSheet>({
   const [versus, setVersus] = useState<{ of: PlayerId; with: PlayerId }>()
   const peek = usePeek()
   const [ownLens, setLens] = useState<Lens>('rating')
+  /* This person's view of who waits: folded away, the pitches have the room. Never saved. */
+  const [waitingOpen, setWaitingOpen] = useState(true)
+  const waitingListId = useId()
   const lens = shownLens ?? ownLens
   const read = useLens(lens, squad, insights)
   const editable = onEdit !== undefined
@@ -440,6 +446,12 @@ export function LineupEditor<Team extends TeamSheet>({
     )
   }
 
+  /*
+   * Many waiting, unfolded and not beside one team: on a wide board they get a
+   * column of their own beside the pitches, so neither pushes the other away.
+   */
+  const beside = !focused && waitingOpen && waiting.length >= besideFrom
+
   /* Nobody waiting: one quiet line that still takes a drop. */
   const waitingArea =
     waiting.length === 0 && editable && !picked ? (
@@ -458,20 +470,55 @@ export function LineupEditor<Team extends TeamSheet>({
         aria-label={intl.formatMessage({ id: 'board.waiting' })}
         data-drop={editable ? keyOf.waiting : undefined}
         data-testid="board-waiting"
-        className={cn('rounded-2xl bg-surface-muted p-2', over === keyOf.waiting && 'bg-drop')}
+        className={cn(
+          'rounded-2xl bg-surface-muted p-2',
+          !focused && '@container/waiting',
+          beside && '@5xl:sticky @5xl:top-0 @5xl:order-last @5xl:w-72 @5xl:shrink-0',
+          over === keyOf.waiting && 'bg-drop',
+        )}
       >
-        <h3 className="px-1 text-sm font-semibold">
-          <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-        </h3>
-        {waiting.length === 0 ? (
+        {focused ? (
+          <h3 className="px-1 text-sm font-semibold">
+            <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+          </h3>
+        ) : (
+          /* Folded, it is still where a player is dropped to take them off a team. */
+          <h3 className="text-sm font-semibold">
+            <button
+              type="button"
+              aria-expanded={waitingOpen}
+              aria-controls={waitingListId}
+              data-testid="board-waiting-toggle"
+              className="-m-1 flex min-h-11 w-full items-center gap-1 rounded-xl px-2 text-left hover:bg-surface md:min-h-9"
+              onClick={() => {
+                setWaitingOpen(!waitingOpen)
+              }}
+            >
+              <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+              <ChevronDown
+                aria-hidden="true"
+                className={cn('ml-auto size-4 transition-transform', waitingOpen && 'rotate-180')}
+              />
+            </button>
+          </h3>
+        )}
+        {!focused && !waitingOpen ? null : waiting.length === 0 ? (
           <p className="px-1 text-sm text-text-muted">
             <FormattedMessage id="board.waiting.none" />
           </p>
         ) : (
           <ul
+            id={waitingListId}
             className={cn(
-              'mt-2 grid grid-cols-4 gap-1',
-              focused ? '@xl:grid-cols-3' : '@xl:grid-cols-8 @5xl:grid-cols-12',
+              'mt-2 grid gap-1',
+              focused
+                ? 'grid-cols-4 @xl:grid-cols-3'
+                : /*
+                   * Sized by its own width, beside the pitches or above them,
+                   * and never taller than a few rows: the pitches stay in sight.
+                   */
+                  'max-h-60 grid-cols-3 overflow-y-auto @xs/waiting:grid-cols-4 @xl/waiting:grid-cols-8 @5xl/waiting:grid-cols-12',
+              beside && '@5xl:max-h-160',
             )}
           >
             {waiting.map((playerId) => (
@@ -501,115 +548,120 @@ export function LineupEditor<Team extends TeamSheet>({
       {insights && shownLens === undefined ? (
         <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
       ) : null}
-      {focused ? null : waitingArea}
+      <div className={cn('flex flex-col gap-3', beside && '@5xl:flex-row @5xl:items-start')}>
+        {focused ? null : waitingArea}
 
-      <div
-        className={cn(
-          'grid grid-cols-1 items-start gap-3',
-          /* Focused: the pitch takes two thirds, its bench and who waits the rest. */
-          focused
-            ? '@xl:grid-cols-3'
-            : shown.length === 2
-              ? '@xl:grid-cols-2'
-              : '@xl:grid-cols-2 @5xl:grid-cols-3',
-        )}
-      >
-        {shown.map((team) => {
-          const canReceive = picked && !squadOf(team.lineup).includes(picked.playerId)
-          const { average } = levelOf(team.lineup, squad)
-          return (
-            <section
-              key={team.id}
-              aria-label={team.name}
-              data-drop={editable ? keyOf.team(team.id) : undefined}
-              data-testid={`team-${team.id}`}
-              className={cn('min-w-0', focused && '@xl:col-span-2')}
-            >
-              <div className="overflow-hidden rounded-2xl">
-                <PitchHeading
-                  team={team}
-                  menu={teamMenu?.(team)}
-                  badge={teamBadge?.(team)}
-                  formation={teamFormation?.(team)}
-                  name={teamName?.(team)}
+        {/* Its own container: beside who waits, the pitches lay out by the room left. */}
+        <div className="@container min-w-0 flex-1">
+          <div
+            className={cn(
+              'grid grid-cols-1 items-start gap-3',
+              /* Focused: the pitch takes two thirds, its bench and who waits the rest. */
+              focused
+                ? '@xl:grid-cols-3'
+                : shown.length === 2
+                  ? '@xl:grid-cols-2'
+                  : '@xl:grid-cols-2 @5xl:grid-cols-3',
+            )}
+          >
+            {shown.map((team) => {
+              const canReceive = picked && !squadOf(team.lineup).includes(picked.playerId)
+              const { average } = levelOf(team.lineup, squad)
+              return (
+                <section
+                  key={team.id}
+                  aria-label={team.name}
+                  data-drop={editable ? keyOf.team(team.id) : undefined}
+                  data-testid={`team-${team.id}`}
+                  className={cn('min-w-0', focused && '@xl:col-span-2')}
                 >
-                  {average === null ? null : (
-                    <span className="font-display text-xl leading-none">
-                      <span className="sr-only">
-                        <FormattedMessage id="board.average" />
-                        {space}
-                      </span>
-                      <span data-testid={`average-${team.id}`}>{format.average(average)}</span>
-                    </span>
-                  )}
-                </PitchHeading>
-                <Pitch
-                  lineup={team.lineup}
-                  renderPlace={(spot) => place(team, spot)}
-                  free={editable}
-                  zones={placing === team.id}
-                  areaRef={(element) => {
-                    if (element) areas.current.set(team.id, element)
-                    else areas.current.delete(team.id)
-                  }}
-                  moving={
-                    nudged?.pick.teamId === team.id
-                      ? {
-                          index: team.lineup.slots.indexOf(nudged.pick.playerId),
-                          spot: nudged.spot,
-                        }
-                      : undefined
-                  }
-                  onAreaClick={
-                    picked
-                      ? (point) => {
-                          const area = areas.current.get(team.id)
-                          const spot = area && spotIn(area, point)
-                          if (spot) stand(picked, team.id, spot)
-                        }
-                      : undefined
-                  }
-                  {...(focused ? { className: 'min-h-144' } : {})}
-                />
-                {focused ? null : <div className="bg-surface-muted">{bench(team)}</div>}
-              </div>
-              <div className="mt-2 flex flex-col gap-2">
-                {picked && canReceive ? (
-                  <button
-                    type="button"
-                    data-testid={`move-to-${team.id}`}
-                    className={dropButton}
-                    onClick={() => {
-                      apply(picked, keyOf.team(team.id))
-                    }}
-                  >
-                    <FormattedMessage id="board.move.team" values={{ team: team.name }} />
-                  </button>
-                ) : null}
-                {shapes && onEdit ? (
-                  <div data-testid={`shape-${team.id}`}>
-                    <TeamShape
+                  <div className="overflow-hidden rounded-2xl">
+                    <PitchHeading
+                      team={team}
+                      menu={teamMenu?.(team)}
+                      badge={teamBadge?.(team)}
+                      formation={teamFormation?.(team)}
+                      name={teamName?.(team)}
+                    >
+                      {average === null ? null : (
+                        <span className="font-display text-xl leading-none">
+                          <span className="sr-only">
+                            <FormattedMessage id="board.average" />
+                            {space}
+                          </span>
+                          <span data-testid={`average-${team.id}`}>{format.average(average)}</span>
+                        </span>
+                      )}
+                    </PitchHeading>
+                    <Pitch
                       lineup={team.lineup}
-                      onChange={(lineup) => {
-                        onEdit(reshaped(teams, team, lineup))
+                      renderPlace={(spot) => place(team, spot)}
+                      free={editable}
+                      zones={placing === team.id}
+                      areaRef={(element) => {
+                        if (element) areas.current.set(team.id, element)
+                        else areas.current.delete(team.id)
                       }}
+                      moving={
+                        nudged?.pick.teamId === team.id
+                          ? {
+                              index: team.lineup.slots.indexOf(nudged.pick.playerId),
+                              spot: nudged.spot,
+                            }
+                          : undefined
+                      }
+                      onAreaClick={
+                        picked
+                          ? (point) => {
+                              const area = areas.current.get(team.id)
+                              const spot = area && spotIn(area, point)
+                              if (spot) stand(picked, team.id, spot)
+                            }
+                          : undefined
+                      }
+                      {...(focused ? { className: 'min-h-144' } : {})}
                     />
+                    {focused ? null : <div className="bg-surface-muted">{bench(team)}</div>}
                   </div>
-                ) : null}
+                  <div className="mt-2 flex flex-col gap-2">
+                    {picked && canReceive ? (
+                      <button
+                        type="button"
+                        data-testid={`move-to-${team.id}`}
+                        className={dropButton}
+                        onClick={() => {
+                          apply(picked, keyOf.team(team.id))
+                        }}
+                      >
+                        <FormattedMessage id="board.move.team" values={{ team: team.name }} />
+                      </button>
+                    ) : null}
+                    {shapes && onEdit ? (
+                      <div data-testid={`shape-${team.id}`}>
+                        <TeamShape
+                          lineup={team.lineup}
+                          onChange={(lineup) => {
+                            onEdit(reshaped(teams, team, lineup))
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </section>
+              )
+            })}
+            {focused ? (
+              <div className="flex min-w-0 flex-col gap-3">
+                {shown.map((team) => (
+                  <div key={team.id} className="rounded-2xl bg-surface-muted">
+                    {bench(team)}
+                  </div>
+                ))}
+                {waitingArea}
               </div>
-            </section>
-          )
-        })}
-        {focused ? (
-          <div className="flex min-w-0 flex-col gap-3">
-            {shown.map((team) => (
-              <div key={team.id} className="rounded-2xl bg-surface-muted">
-                {bench(team)}
-              </div>
-            ))}
-            {waitingArea}
+            ) : null}
           </div>
-        ) : null}
+        </div>
       </div>
 
       {picked && pickedPerson ? (
