@@ -109,7 +109,7 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
                   setConfirming(false)
                   if (!removed) return
                   void navigate({
-                    to: '/app/grupo/$groupId/elenco',
+                    to: '/app/grupo/$groupId/jogadores',
                     params: { groupId: membership.groupId },
                   })
                 })

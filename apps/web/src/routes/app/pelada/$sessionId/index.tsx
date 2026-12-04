@@ -2,7 +2,6 @@ import { ledgerAccess, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
@@ -16,7 +15,6 @@ import {
   useSession,
   useVenues,
 } from '@/lib/data'
-import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
@@ -180,16 +178,6 @@ function SessionDetail({ session }: { session: Session }) {
         className="max-sm:w-full"
         onOpen={openPresence}
       />
-      {session.status === 'finished' ? (
-        <Link
-          to="/app/pelada/$sessionId/resenha"
-          params={{ sessionId }}
-          data-testid="open-recap"
-          className={cn(buttonClass({ size: 'sm' }), 'max-sm:w-full')}
-        >
-          <FormattedMessage id="session.recap.open" />
-        </Link>
-      ) : null}
     </Card>
   )
 

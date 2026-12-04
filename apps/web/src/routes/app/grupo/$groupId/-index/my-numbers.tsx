@@ -97,7 +97,7 @@ export function MyNumbers({
       title={intl.formatMessage({ id: 'home.mine.title' }, { year })}
       action={
         <Link
-          to="/app/grupo/$groupId/estatisticas"
+          to="/app/grupo/$groupId/jogadores"
           params={{ groupId }}
           search={{ aba: 'voce' }}
           className="text-sm font-semibold underline underline-offset-4"

@@ -747,7 +747,7 @@ export function LineupEditor<Team extends TeamSheet>({
         <section
           aria-label={intl.formatMessage({ id: 'board.selected' }, { name: pickedPerson.name })}
           data-testid="board-selection"
-          className="sticky bottom-20 z-10 rounded-2xl border-2 border-text bg-surface p-3 md:bottom-4"
+          className="bottom-over-nav sticky z-10 rounded-2xl border-2 border-text bg-surface p-3"
         >
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1">

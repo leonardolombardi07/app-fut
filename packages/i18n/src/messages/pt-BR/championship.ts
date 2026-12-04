@@ -11,7 +11,8 @@ export const championship = {
   'championship.area.format': 'Formato',
   'championship.area.games.list': 'Lista',
   'championship.area.standings': 'Classificação',
-  'championship.area.stats.general': 'Geral',
+  /** The attribute table of who plays it, a view of the Jogadores tab. */
+  'championship.area.roster': 'Elenco',
   'championship.area.more': 'Mais',
   'championship.group': 'Grupo {letter}',
   'championship.upcoming': 'Próximos jogos',

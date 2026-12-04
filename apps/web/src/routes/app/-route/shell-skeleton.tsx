@@ -13,8 +13,9 @@ export function RailSkeleton() {
   return (
     <div
       aria-hidden="true"
+      data-app-bar=""
       className={cn(
-        'pb-safe fixed inset-x-0 bottom-0 z-30 flex w-full gap-1 border-t border-border bg-surface px-2 pt-1',
+        'pb-bar fixed inset-x-0 bottom-0 z-30 flex w-full gap-1 border-t border-border bg-surface px-2',
         'md:sticky md:inset-auto md:top-0 md:h-dvh md:shrink-0 md:flex-col md:gap-1 md:border-t-0 md:border-r md:pt-4 md:pb-4',
         rail.open ? 'md:w-56 md:px-3' : 'md:w-18 md:px-2',
       )}
@@ -22,7 +23,7 @@ export function RailSkeleton() {
       {Array.from({ length: 6 }, (_, index) => (
         <span
           key={index}
-          className="flex min-h-14 flex-1 items-center justify-center md:min-h-11 md:flex-none"
+          className="flex min-h-12 flex-1 items-center justify-center md:min-h-11 md:flex-none"
         >
           <Bar className={cn('h-6 w-10', rail.open ? 'md:w-full' : 'md:w-10')} />
         </span>

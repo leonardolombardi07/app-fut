@@ -65,7 +65,7 @@ function Compare({ groupId }: { groupId: GroupId }) {
       back={
         session
           ? { to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }
-          : { to: '/app/grupo/$groupId/elenco', params: { groupId } }
+          : { to: '/app/grupo/$groupId/jogadores', params: { groupId } }
       }
     >
       <ManoAMano

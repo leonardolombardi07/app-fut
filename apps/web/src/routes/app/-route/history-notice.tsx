@@ -15,7 +15,7 @@ export function HistoryNoticeBar() {
   return createPortal(
     <div
       role="status"
-      className="pointer-events-none fixed inset-x-0 bottom-20 z-50 flex justify-center px-3 md:bottom-4"
+      className="pointer-events-none bottom-over-nav fixed inset-x-0 z-50 flex justify-center px-3"
     >
       {notice ? <Bar key={notice.sequence} notice={notice} /> : null}
     </div>,

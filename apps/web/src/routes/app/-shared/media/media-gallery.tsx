@@ -269,7 +269,7 @@ export function MediaGallery({ scope, media }: { scope: MediaScope; media: reado
 
       {/* A phone adds from under the thumb. */}
       {canAdd && media.length > 0 ? (
-        <div className="fixed right-4 bottom-20 z-30 md:hidden">
+        <div className="bottom-over-nav fixed right-4 z-30 md:hidden">
           <Button
             onClick={() => {
               setFiles([])

@@ -393,7 +393,7 @@ export function PulseSection({
       help={intl.formatMessage({ id: 'home.pulse.help' })}
       action={
         <Link
-          to="/app/grupo/$groupId/estatisticas"
+          to="/app/grupo/$groupId/jogadores"
           params={{ groupId }}
           search={{ aba: 'destaques', periodo: 'tudo' }}
           className="text-sm font-semibold underline underline-offset-4"

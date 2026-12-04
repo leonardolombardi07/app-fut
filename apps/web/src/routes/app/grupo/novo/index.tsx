@@ -73,7 +73,7 @@ function NewGroupScreen() {
             slot: { weekday, startTime: time, venueId: selectedVenue },
           }).then((groupId) => {
             if (groupId === undefined) return
-            void navigate({ to: '/app/grupo/$groupId/elenco', params: { groupId } })
+            void navigate({ to: '/app/grupo/$groupId/jogadores', params: { groupId } })
           })
         }}
       >

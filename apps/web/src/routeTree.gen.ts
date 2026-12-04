@@ -58,6 +58,7 @@ import { Route as AppGrupoGroupIdCompararIndexRouteImport } from './routes/app/g
 import { Route as AppGrupoGroupIdElencoIndexRouteImport } from './routes/app/grupo/$groupId/elenco/index'
 import { Route as AppGrupoGroupIdEstatisticasIndexRouteImport } from './routes/app/grupo/$groupId/estatisticas/index'
 import { Route as AppGrupoGroupIdHabilidadesIndexRouteImport } from './routes/app/grupo/$groupId/habilidades/index'
+import { Route as AppGrupoGroupIdJogadoresIndexRouteImport } from './routes/app/grupo/$groupId/jogadores/index'
 import { Route as AppGrupoGroupIdPeladasIndexRouteImport } from './routes/app/grupo/$groupId/peladas/index'
 import { Route as AppGrupoGroupIdRankingIndexRouteImport } from './routes/app/grupo/$groupId/ranking/index'
 import { Route as AppGrupoGroupIdSobreIndexRouteImport } from './routes/app/grupo/$groupId/sobre/index'
@@ -346,6 +347,12 @@ const AppGrupoGroupIdHabilidadesIndexRoute =
     path: '/habilidades/',
     getParentRoute: () => AppGrupoGroupIdRouteRoute,
   } as any)
+const AppGrupoGroupIdJogadoresIndexRoute =
+  AppGrupoGroupIdJogadoresIndexRouteImport.update({
+    id: '/jogadores/',
+    path: '/jogadores/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
 const AppGrupoGroupIdPeladasIndexRoute =
   AppGrupoGroupIdPeladasIndexRouteImport.update({
     id: '/peladas/',
@@ -487,6 +494,7 @@ export interface FileRoutesByFullPath {
   '/app/grupo/$groupId/elenco/': typeof AppGrupoGroupIdElencoIndexRoute
   '/app/grupo/$groupId/estatisticas/': typeof AppGrupoGroupIdEstatisticasIndexRoute
   '/app/grupo/$groupId/habilidades/': typeof AppGrupoGroupIdHabilidadesIndexRoute
+  '/app/grupo/$groupId/jogadores/': typeof AppGrupoGroupIdJogadoresIndexRoute
   '/app/grupo/$groupId/peladas/': typeof AppGrupoGroupIdPeladasIndexRoute
   '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
   '/app/grupo/$groupId/sobre/': typeof AppGrupoGroupIdSobreIndexRoute
@@ -548,6 +556,7 @@ export interface FileRoutesByTo {
   '/app/grupo/$groupId/elenco': typeof AppGrupoGroupIdElencoIndexRoute
   '/app/grupo/$groupId/estatisticas': typeof AppGrupoGroupIdEstatisticasIndexRoute
   '/app/grupo/$groupId/habilidades': typeof AppGrupoGroupIdHabilidadesIndexRoute
+  '/app/grupo/$groupId/jogadores': typeof AppGrupoGroupIdJogadoresIndexRoute
   '/app/grupo/$groupId/peladas': typeof AppGrupoGroupIdPeladasIndexRoute
   '/app/grupo/$groupId/ranking': typeof AppGrupoGroupIdRankingIndexRoute
   '/app/grupo/$groupId/sobre': typeof AppGrupoGroupIdSobreIndexRoute
@@ -615,6 +624,7 @@ export interface FileRoutesById {
   '/app/grupo/$groupId/elenco/': typeof AppGrupoGroupIdElencoIndexRoute
   '/app/grupo/$groupId/estatisticas/': typeof AppGrupoGroupIdEstatisticasIndexRoute
   '/app/grupo/$groupId/habilidades/': typeof AppGrupoGroupIdHabilidadesIndexRoute
+  '/app/grupo/$groupId/jogadores/': typeof AppGrupoGroupIdJogadoresIndexRoute
   '/app/grupo/$groupId/peladas/': typeof AppGrupoGroupIdPeladasIndexRoute
   '/app/grupo/$groupId/ranking/': typeof AppGrupoGroupIdRankingIndexRoute
   '/app/grupo/$groupId/sobre/': typeof AppGrupoGroupIdSobreIndexRoute
@@ -683,6 +693,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/elenco/'
     | '/app/grupo/$groupId/estatisticas/'
     | '/app/grupo/$groupId/habilidades/'
+    | '/app/grupo/$groupId/jogadores/'
     | '/app/grupo/$groupId/peladas/'
     | '/app/grupo/$groupId/ranking/'
     | '/app/grupo/$groupId/sobre/'
@@ -744,6 +755,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/elenco'
     | '/app/grupo/$groupId/estatisticas'
     | '/app/grupo/$groupId/habilidades'
+    | '/app/grupo/$groupId/jogadores'
     | '/app/grupo/$groupId/peladas'
     | '/app/grupo/$groupId/ranking'
     | '/app/grupo/$groupId/sobre'
@@ -810,6 +822,7 @@ export interface FileRouteTypes {
     | '/app/grupo/$groupId/elenco/'
     | '/app/grupo/$groupId/estatisticas/'
     | '/app/grupo/$groupId/habilidades/'
+    | '/app/grupo/$groupId/jogadores/'
     | '/app/grupo/$groupId/peladas/'
     | '/app/grupo/$groupId/ranking/'
     | '/app/grupo/$groupId/sobre/'
@@ -1182,6 +1195,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppGrupoGroupIdHabilidadesIndexRouteImport
       parentRoute: typeof AppGrupoGroupIdRouteRoute
     }
+    '/app/grupo/$groupId/jogadores/': {
+      id: '/app/grupo/$groupId/jogadores/'
+      path: '/jogadores'
+      fullPath: '/app/grupo/$groupId/jogadores/'
+      preLoaderRoute: typeof AppGrupoGroupIdJogadoresIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
     '/app/grupo/$groupId/peladas/': {
       id: '/app/grupo/$groupId/peladas/'
       path: '/peladas'
@@ -1374,6 +1394,7 @@ interface AppGrupoGroupIdRouteRouteChildren {
   AppGrupoGroupIdElencoIndexRoute: typeof AppGrupoGroupIdElencoIndexRoute
   AppGrupoGroupIdEstatisticasIndexRoute: typeof AppGrupoGroupIdEstatisticasIndexRoute
   AppGrupoGroupIdHabilidadesIndexRoute: typeof AppGrupoGroupIdHabilidadesIndexRoute
+  AppGrupoGroupIdJogadoresIndexRoute: typeof AppGrupoGroupIdJogadoresIndexRoute
   AppGrupoGroupIdPeladasIndexRoute: typeof AppGrupoGroupIdPeladasIndexRoute
   AppGrupoGroupIdRankingIndexRoute: typeof AppGrupoGroupIdRankingIndexRoute
   AppGrupoGroupIdSobreIndexRoute: typeof AppGrupoGroupIdSobreIndexRoute
@@ -1387,6 +1408,7 @@ const AppGrupoGroupIdRouteRouteChildren: AppGrupoGroupIdRouteRouteChildren = {
   AppGrupoGroupIdElencoIndexRoute: AppGrupoGroupIdElencoIndexRoute,
   AppGrupoGroupIdEstatisticasIndexRoute: AppGrupoGroupIdEstatisticasIndexRoute,
   AppGrupoGroupIdHabilidadesIndexRoute: AppGrupoGroupIdHabilidadesIndexRoute,
+  AppGrupoGroupIdJogadoresIndexRoute: AppGrupoGroupIdJogadoresIndexRoute,
   AppGrupoGroupIdPeladasIndexRoute: AppGrupoGroupIdPeladasIndexRoute,
   AppGrupoGroupIdRankingIndexRoute: AppGrupoGroupIdRankingIndexRoute,
   AppGrupoGroupIdSobreIndexRoute: AppGrupoGroupIdSobreIndexRoute,
