@@ -392,6 +392,18 @@ Built in ten parallel streams and merged into main (participants last, on top of
 - [x] **Affinity** (C6.18): an Afinidade tab on the player view and one compact, searchable editor everywhere; the three levels stay.
 - Merging renamed match-data's message area to `dataReview` (it collided with player reviews' `review` ids).
 
+### Wave 7 (backlog C7.x, 2026-12-04)
+
+Built in seven parallel streams and merged into main. The championship teams board and matches (C7.9.2, C7.9.3) follow, on top of the board and match work.
+
+- [x] **Pelada statistics** (C7.1.1-C7.1.3): no link to the group's statistics; Recordes are the day's own; rankings filter by matches played that day, at least and at most.
+- [x] **Times board** (C7.2.1-C7.2.8): cards shrink with what they show (Quadro); discreet zoom steps from tablet width up; Sugestões compares teams in their colours, average first; "Adicionar jogador" on Esperando too; the participants panel adds and removes players, without the repeated count; thin scrollbars in menus and popovers; Campo opens the participants and adds players. Organizers may now answer for a player on a live or finished day, to correct the list (never a cancelled one).
+- [x] **Pelada page** (C7.3.1, C7.3.2, C7.5, C7.7.1-C7.7.3): no scrollbar on any sideways strip or carousel; no Times card; Jogadores is only the table; header tools grouped and small, the date opens the dates sheet; cards fill their columns.
+- [x] **Matches** (C7.4.1-C7.4.4, C7.6.1, C7.6.2): a wide sheet with team badges and search, "Editar locais" in the place picker, and "Partida" to record a full match on its screen; a lineup fix picks or adds the team's formations and can make one the default; teams open their page.
+- [x] **Caixa** (C7.8.1-C7.8.5): transfers edited from their menu; "Dividir o campo" and more shortcuts; a controls bar on top ("Simplificar as dívidas"); a status badge on the pelada's Caixa tab; less text in the pelada's caixa.
+- [x] **Championship** (C7.9.1, C7.9.4, C7.9.5): five tabs with their views in a second row and the rest under Mais; the data assistant, championship numbers and scorers with faces; players and teams picked one by one when creating it.
+- [x] **Abilities on the group home** (C7.10.1, C7.10.2): a taste of the deck on the home and a card to it in "Tudo do grupo".
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
