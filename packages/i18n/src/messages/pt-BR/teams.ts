@@ -31,7 +31,7 @@ export const teams = {
   'board.zoom.out': 'Diminuir o quadro',
   'board.zoom.in': 'Aumentar o quadro',
   'board.zoom.reset': 'Voltar ao tamanho normal',
-  'board.zoom.reset.hint': ', voltar ao tamanho normal',
+  'board.zoom.reset.hint': '(voltar ao tamanho normal)',
   'board.zoom.value': '{percent, number, percent}',
   'board.addPlayer': 'Adicionar jogador',
   'playerAdd.search': 'Buscar jogador para adicionar',

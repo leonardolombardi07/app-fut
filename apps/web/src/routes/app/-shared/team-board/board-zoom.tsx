@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
+import { space } from '@/lib/punctuation'
 
 /*
  * How big the board is drawn (C7.2.2): a view of this person on this device,
@@ -113,6 +114,7 @@ export function ZoomControls() {
         >
           <FormattedMessage id="board.zoom.value" values={{ percent: zoom / 100 }} />
           <span className="sr-only">
+            {space}
             <FormattedMessage id="board.zoom.reset.hint" />
           </span>
         </button>
