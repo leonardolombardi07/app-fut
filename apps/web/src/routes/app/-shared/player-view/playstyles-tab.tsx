@@ -7,7 +7,8 @@ import {
   type Membership,
   type Player,
 } from '@repo/domain'
-import { Pencil } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { Layers, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
@@ -84,9 +85,23 @@ export function PlaystylesTab({
   function shown(onEdit?: (playstyle: CustomPlaystyle) => void) {
     return (
       <div className="flex min-w-0 flex-col gap-3">
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="playstyles.hint" />
-        </p>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="text-sm text-text-muted">
+            <FormattedMessage id="playstyles.hint" />
+          </p>
+          {membership === undefined ? null : (
+            /* The whole group's abilities, as a deck to discover. */
+            <Link
+              to="/app/grupo/$groupId/habilidades"
+              params={{ groupId: membership.groupId }}
+              data-testid="playstyles-deck"
+              className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-action underline-offset-4 hover:underline md:min-h-0"
+            >
+              <Layers aria-hidden="true" className="size-4" />
+              <FormattedMessage id="abilities.openDeck" />
+            </Link>
+          )}
+        </div>
         {chosen.length === 0 ? (
           <EmptyState title={intl.formatMessage({ id: 'playstyles.empty' })} />
         ) : (

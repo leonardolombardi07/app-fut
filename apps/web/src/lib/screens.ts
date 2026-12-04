@@ -198,6 +198,21 @@ export const screenGroups: ScreenGroup[] = [
     screens: [
       { title: 'Ranking', path: `${group}/ranking`, persona: 'player' },
       {
+        title: 'Abilities deck (flip cards, guessing game)',
+        path: `${group}/habilidades`,
+        persona: 'player',
+      },
+      {
+        title: 'Real group: abilities deck (40 cards)',
+        path: `${realGroup}/habilidades`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Empty group: abilities deck',
+        path: `${emptyGroup}/habilidades`,
+        persona: 'organizer',
+      },
+      {
         title: 'Player profile with attribute editor',
         path: '/app/jogador/player-gabriel',
         persona: 'organizer',
