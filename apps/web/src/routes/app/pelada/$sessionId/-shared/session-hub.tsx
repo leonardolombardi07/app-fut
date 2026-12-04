@@ -15,6 +15,7 @@ import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
 import { ScrollTop } from '../../../-shared/scroll-top'
+import { SessionReview } from './review/session-review'
 import { SessionRulesSheet } from './session-rules'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
@@ -160,6 +161,7 @@ export function SessionHub({
                   ) : null}
                 </p>
               </div>
+              {can('session.manage') ? <SessionReview session={session} /> : null}
               <HistoryControls />
               {actions}
             </div>

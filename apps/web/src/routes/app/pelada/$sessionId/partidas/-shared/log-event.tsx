@@ -4,6 +4,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { SubstitutionSheet } from '../../-shared/substitution-sheet'
 import { type Squad } from '../../../../-shared/use-squad'
 import { LookIcon, lookLabel, type Look } from './event-look'
+import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { EventSheet, type EventDraft, type FormStart } from './event-sheet'
 
 /** What is being logged: still choosing, a substitution, or a line in its form. */
@@ -59,6 +60,7 @@ export function LogEvent({
   squad,
   session,
   subject,
+  onAttach,
 }: {
   draft: LogDraft | undefined
   onDraftChange: (draft: LogDraft | undefined) => void
@@ -68,6 +70,8 @@ export function LogEvent({
   session: Session
   /** Which match, when the screen does not already say it: "Partida 2". */
   subject?: string
+  /** Offers photos and videos with a line, for whoever may add them. */
+  onAttach?: AttachMedia | undefined
 }) {
   const intl = useIntl()
   function choose(choice: Choice): void {
@@ -119,6 +123,7 @@ export function LogEvent({
         events={events}
         squad={squad}
         session={session}
+        onAttach={onAttach}
         onClose={close}
       />
       <SubstitutionSheet

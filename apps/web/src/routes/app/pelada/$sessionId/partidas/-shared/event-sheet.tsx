@@ -13,6 +13,7 @@ import {
   type CardColour,
   type Instant,
   type Match,
+  type MatchEventId,
   type MatchEvent,
   type MomentKind,
   type PlayContent,
@@ -20,8 +21,8 @@ import {
   type Side,
   type TeamSheet,
 } from '@repo/domain'
-import { Plus, X } from 'lucide-react'
-import { useState, type ReactNode, useId } from 'react'
+import { ImagePlus, Plus, X } from 'lucide-react'
+import { useRef, useState, type ReactNode, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -38,6 +39,7 @@ import {
   amendEvent,
   descriptionOf,
   type EditableEvent,
+  mediaAccept,
   now,
   recordCard,
   recordGoal,
@@ -46,6 +48,7 @@ import {
   useNow,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { LookIcon, lookLabel } from './event-look'
@@ -80,6 +83,9 @@ export type FormStart =
 
 export type EventDraft = { start: FormStart; editing?: EditableEvent }
 
+/** What the form needs of the pelada or championship: how long its matches are meant to last. */
+export type MatchLength = Pick<Session, 'matchMinutes'>
+
 /** The start that matches a line being edited. */
 export function startOf(event: EditableEvent): FormStart {
   switch (event.type) {
@@ -104,7 +110,7 @@ const fallbackLength = 60
  */
 export function minuteRange(
   match: Match,
-  session: Session,
+  session: MatchLength,
   known: number | null,
   at: Instant,
 ): number {
@@ -125,13 +131,16 @@ export function EventSheet({
   events,
   squad,
   session,
+  onAttach,
   onClose,
 }: {
   draft: EventDraft | undefined
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  session: Session
+  session: MatchLength
+  /** Offers photos and videos with the line, for whoever may add them. */
+  onAttach?: AttachMedia | undefined
   onClose: () => void
 }) {
   const intl = useIntl()
@@ -156,6 +165,7 @@ export function EventSheet({
           events={events}
           squad={squad}
           session={session}
+          onAttach={onAttach}
           onClose={onClose}
         />
       ) : null}
@@ -258,13 +268,15 @@ function Form({
   events,
   squad,
   session,
+  onAttach,
   onClose,
 }: {
   draft: EventDraft
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  session: Session
+  session: MatchLength
+  onAttach: AttachMedia | undefined
   onClose: () => void
 }) {
   const intl = useIntl()
@@ -283,6 +295,7 @@ function Form({
   const [description, setDescription] = useState(initial.description)
   const [writing, setWriting] = useState(kind === 'moment' || initial.description !== '')
   const [showError, setShowError] = useState(false)
+  const [files, setFiles] = useState<readonly File[]>([])
 
   const home = sideNow(match, events, 'home')
   const away = sideNow(match, events, 'away')
@@ -421,7 +434,7 @@ function Form({
     }
     const { editing } = draft
     if (editing) {
-      void amendEvent({ eventId: editing.id, content })
+      attach(amendEvent({ eventId: editing.id, content }))
       onClose()
       return
     }
@@ -429,7 +442,8 @@ function Form({
     const text = typed.description
     switch (content.type) {
       case 'goal':
-        void recordGoal({
+        attach(
+          recordGoal({
           matchId: match.id,
           teamId: content.teamId,
           minute: minuteGiven,
@@ -437,39 +451,58 @@ function Form({
           ...(content.assistId === undefined ? {} : { assistId: content.assistId }),
           ...(content.penalty ? { penalty: true } : {}),
           ...(text === undefined ? {} : { description: text }),
-        })
+          }),
+        )
         break
       case 'ownGoal':
-        void recordOwnGoal({
+        attach(
+          recordOwnGoal({
           matchId: match.id,
           teamId: content.teamId,
           minute: minuteGiven,
           ...(content.playerId === undefined ? {} : { playerId: content.playerId }),
           ...(text === undefined ? {} : { description: text }),
-        })
+          }),
+        )
         break
       case 'card':
-        void recordCard({
+        attach(
+          recordCard({
           matchId: match.id,
           teamId: content.teamId,
           playerId: content.playerId,
           card: content.card,
           minute: minuteGiven,
           ...(text === undefined ? {} : { description: text }),
-        })
+          }),
+        )
         break
       case 'moment':
-        void recordMoment({
+        attach(
+          recordMoment({
           matchId: match.id,
           kind: content.kind,
           players: content.players,
           minute: minuteGiven,
           ...(content.teamId === undefined ? {} : { teamId: content.teamId }),
           ...(text === undefined ? {} : { description: text }),
-        })
+          }),
+        )
         break
     }
     onClose()
+  }
+
+  /* The media go up once the line is on screen with its id: a medium points at its line, never the reverse. */
+  function attach(saved: Promise<MatchEventId | undefined>): void {
+    if (onAttach === undefined || files.length === 0) {
+      void saved
+      return
+    }
+    const picked = files
+    void saved.then((eventId) => {
+      if (eventId !== undefined) onAttach({ files: picked, matchId: match.id, eventId })
+    })
   }
 
   const playerLabel = intl.formatMessage({
@@ -629,6 +662,8 @@ function Form({
           <FormattedMessage id="event.description.add" />
         </Button>
       )}
+
+      {onAttach === undefined ? null : <MediaField files={files} onChange={setFiles} />}
 
       <SheetFooter>
         <Button type="submit" form={formId} fullWidth data-testid="event-save">
@@ -861,6 +896,76 @@ function MinuteField({
           values={{ max }}
         />
       </p>
+    </div>
+  )
+}
+
+/**
+ * Photos or videos of the line, picked here and sent with the upload sheet
+ * once the line is saved, where who is in them and a title can be added.
+ */
+function MediaField({
+  files,
+  onChange,
+}: {
+  files: readonly File[]
+  onChange: (files: readonly File[]) => void
+}) {
+  const intl = useIntl()
+  const picker = useRef<HTMLInputElement>(null)
+  return (
+    <div className="flex flex-col gap-2" data-testid="event-media">
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        accept={mediaAccept}
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          const picked = [...(event.currentTarget.files ?? [])]
+          event.currentTarget.value = ''
+          if (picked.length > 0) onChange([...files, ...picked])
+        }}
+      />
+      <Button
+        variant="ghost"
+        className="self-start px-0"
+        data-testid="event-media-pick"
+        onClick={() => {
+          picker.current?.click()
+        }}
+      >
+        <ImagePlus aria-hidden="true" className="size-4" />
+        <FormattedMessage id="event.media.add" />
+      </Button>
+      {files.length === 0 ? null : (
+        <ul className="flex flex-wrap gap-2">
+          {files.map((file, index) => (
+            <li
+              key={`${file.name}-${String(index)}`}
+              className="flex min-h-9 max-w-full items-center gap-1 rounded-full border border-border pl-3 text-sm"
+            >
+              <span className="min-w-0 truncate">{file.name}</span>
+              <IconButton
+                label={intl.formatMessage({ id: 'event.media.remove' }, { name: file.name })}
+                className="size-9"
+                onClick={() => {
+                  onChange(files.filter((_, at) => at !== index))
+                }}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+      )}
+      {files.length === 0 ? null : (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="event.media.hint" />
+        </p>
+      )}
     </div>
   )
 }

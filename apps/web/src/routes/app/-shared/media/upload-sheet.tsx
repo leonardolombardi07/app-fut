@@ -3,6 +3,7 @@ import {
   MediaTitle,
   type MatchMinute,
   maxMarkdownLength,
+  type MatchEventId,
   type MatchId,
   type MediaId,
   type PlayerId,
@@ -40,6 +41,7 @@ type Item = {
 }
 
 const noMatch = 'none'
+const noLines: readonly MatchEventId[] = []
 
 /**
  * Adding photos and videos: pick, drop, paste or shoot several at once, say
@@ -53,6 +55,7 @@ export function UploadSheet({
   scope,
   files,
   matchId,
+  lineIds = noLines,
   onPublished,
 }: {
   open: boolean
@@ -62,13 +65,15 @@ export function UploadSheet({
   files: readonly File[]
   /** The match to start from, when adding from a match. */
   matchId?: MatchId | undefined
+  /** The lines of that match it shows, when adding from a line just logged. */
+  lineIds?: readonly MatchEventId[]
   /** What was added, in order. */
   onPublished?: (ids: MediaId[]) => void
 }) {
   const intl = useIntl()
   const [items, setItems] = useState<Item[]>([])
   const [match, setMatch] = useState<string>(matchId ?? noMatch)
-  const [lines, setLines] = useState<readonly string[]>([])
+  const [lines, setLines] = useState<readonly string[]>(lineIds)
   const [minute, setMinute] = useState<MatchMinute>()
   const [people, setPeople] = useState<readonly PlayerId[]>([])
   const [title, setTitle] = useState('')
@@ -135,7 +140,7 @@ export function UploadSheet({
     for (const url of previews.current) URL.revokeObjectURL(url)
     previews.current.clear()
     setItems([])
-    setLines([])
+    setLines(lineIds)
     setMinute(undefined)
     setPeople([])
     setTitle('')

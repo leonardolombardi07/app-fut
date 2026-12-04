@@ -9,6 +9,9 @@ import { useMatchUp } from '../../-shared/match-up/use-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { buzz } from './buzz'
 import { LiveMatch } from './live-match'
+import { MatchLines } from './match-lines'
+import { useLineMedia } from '../../../../-shared/media/line-media'
+import { useSessionMediaScope } from '../../-shared/media-scope'
 
 const usualLengths = [7, 10, 15]
 
@@ -78,20 +81,35 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
  * The rules of a pelada are proposals: nothing starts by itself.
  */
 export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void }) {
+  const intl = useIntl()
   const { session, play, squad } = day
   const live = play.matches.find((match) => match.status === 'live')
   const finished = play.matches.filter((match) => match.status === 'finished')
+  const lineMedia = useLineMedia(useSessionMediaScope(session, play))
 
   if (live) {
+    const events = play.eventsByMatch.get(live.id) ?? []
     return (
-      <LiveMatch
-        key={live.id}
-        session={session}
-        match={live}
-        number={finished.length + 1}
-        events={play.eventsByMatch.get(live.id) ?? []}
-        squad={squad}
-      />
+      <div className="flex flex-col gap-6">
+        <LiveMatch
+          key={live.id}
+          session={session}
+          match={live}
+          number={finished.length + 1}
+          events={events}
+          squad={squad}
+        />
+        <div className="mx-auto w-full max-w-md md:max-w-3xl">
+          <MatchLines
+            match={live}
+            events={events}
+            day={day}
+            title={intl.formatMessage({ id: 'review.lines.title' })}
+            onAttach={lineMedia.onAttach}
+          />
+        </div>
+        {lineMedia.sheet}
+      </div>
     )
   }
 
@@ -127,6 +145,17 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
       ) : (
         <NextMatchSetup key={last?.id ?? 'first'} day={day} />
       )}
+      {/* The match just played stays at hand: a goal tapped in a hurry gets its scorer here. */}
+      {last ? (
+        <MatchLines
+          match={last}
+          events={lastEvents}
+          day={day}
+          title={intl.formatMessage({ id: 'match.title' }, { number: finished.length })}
+          onAttach={lineMedia.onAttach}
+        />
+      ) : null}
+      {lineMedia.sheet}
       {last ? (
         <Button variant="secondary" size="court" fullWidth onClick={onWrap} data-testid="play-wrap">
           <FormattedMessage id="play.finishSession" />

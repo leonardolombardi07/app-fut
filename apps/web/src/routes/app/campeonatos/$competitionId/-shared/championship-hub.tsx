@@ -23,6 +23,7 @@ import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
+import { ChampionshipReview } from './review/championship-review'
 
 export type ChampionshipArea =
   | 'overview'
@@ -217,6 +218,7 @@ export function ChampionshipHub({
                   ) : null}
                 </p>
               </div>
+              {manages ? <ChampionshipReview competition={competition} /> : null}
               <HistoryControls />
               <Tooltip label={publicLabel}>
                 <Link
