@@ -1,23 +1,29 @@
 import {
+  formationsOf,
+  keepFormation,
+  makeDefaultFormation,
   matchPerformances,
   sideNow,
   sideStart,
   squadOf,
+  type BoardTeam,
   type Match,
   type MatchEvent,
   type PlayerId,
+  type SessionId,
   type TeamSheet,
 } from '@repo/domain'
 import { Palette, Pencil, RectangleHorizontal, RectangleVertical } from 'lucide-react'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import { correctLineups, teamPicture } from '@/lib/data'
+import { correctLineups, editTeams, teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
+import { KeptFormations } from '../../../../../-shared/lineup-editor/kept-formations'
 import { LineupEditor } from '../../../../../-shared/lineup-editor/lineup-editor'
 import { PitchHeading } from '../../../../../-shared/lineup-editor/pitch-heading'
 import { factLenses, outsiderLenses, useLens, type Lens } from '../../../../../-shared/lens/lens'
@@ -72,11 +78,14 @@ export function Lineups({
   editable,
   member,
   onColours,
+  teamName,
 }: {
   match: Match
   events: readonly MatchEvent[]
   day: SessionDay
   editable: boolean
+  /** In place of a side's name, such as a link to its team's page. */
+  teamName?: ((team: TeamSheet) => ReactNode) | undefined
   /** Opens what each side wore, from its badge over the pitch. */
   onColours?: (() => void) | undefined
   /** Outsiders see what happened in the match, never the group's numbers. */
@@ -114,6 +123,24 @@ export function Lineups({
           bonds={bonds}
           insights={insights}
           shapes
+          teamShape={(side, change) => {
+            /* The team as it is now, whose formations a side picks from: only while it still exists. */
+            const team = day.play.teams.find((row) => row.id === side.id)
+            return (
+              <KeptFormations
+                teamName={side.name}
+                lineup={side.lineup}
+                kept={team === undefined ? undefined : formationsOf(team)}
+                onLineup={change}
+                onKeep={(shape) => {
+                  if (team) keepTeamShape(day.session.id, team, keepFormation(team, shape))
+                }}
+                onDefault={(index) => {
+                  if (team) keepTeamShape(day.session.id, team, makeDefaultFormation(team, index))
+                }}
+              />
+            )
+          }}
           onEdit={(edit) => {
             setDraft(edit.teams)
           }}
@@ -245,6 +272,7 @@ export function Lineups({
           >
             <PitchHeading
               team={home}
+              name={teamName?.(home)}
               className="flat:order-1"
               badge={onColours ? <ColoursCue team={home} onOpen={onColours} /> : undefined}
             />
@@ -257,6 +285,7 @@ export function Lineups({
             </div>
             <PitchHeading
               team={away}
+              name={teamName?.(away)}
               className="flat:order-2"
               badge={onColours ? <ColoursCue team={away} onOpen={onColours} /> : undefined}
             />
@@ -341,6 +370,20 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
       </button>
     </Tooltip>
   )
+}
+
+/**
+ * What a team keeps, changed from a match's correction: the team's own
+ * edit, live and undoable at once, apart from the correction's draft.
+ */
+function keepTeamShape(sessionId: SessionId, team: BoardTeam, next: BoardTeam | undefined): void {
+  if (next === undefined) return
+  void editTeams({
+    sessionId,
+    before: [team],
+    after: [next],
+    label: { id: 'change.team.formation', values: { team: team.name } },
+  })
 }
 
 /** Only the sides that changed, in one command. */

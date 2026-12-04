@@ -7,6 +7,7 @@ import {
   Hash,
   ListPlus,
   Plus,
+  Swords,
   Timer,
   type LucideIcon,
 } from 'lucide-react'
@@ -158,6 +159,14 @@ function Matches({ session }: { session: Session }) {
                   titleId="matches.way.result"
                   hintId="matches.way.result.hint"
                 />
+              </button>
+              <button
+                type="button"
+                data-testid="way-match"
+                className={wayClass}
+                onClick={recording.match}
+              >
+                <Way icon={Swords} titleId="matches.way.match" hintId="matches.way.match.hint" />
               </button>
               {recording.event ? (
                 <button

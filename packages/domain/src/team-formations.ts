@@ -98,6 +98,26 @@ export function addFormation<Team extends BoardTeam>(
   return withFormations(team, [...list, { formation: [...formation] }], list.length, hasDefault)
 }
 
+/**
+ * Keep one more formation without switching to it, as when a match's lineup
+ * is corrected into a shape the team had not kept: the team's own lineup is
+ * the present and stays as it is. Refused past `maxShapes`, for another size
+ * than the team's, or for one the team has.
+ */
+export function keepFormation<Team extends BoardTeam>(team: Team, shape: Shape): Team | undefined {
+  const { list, active, hasDefault } = formationsOf(team)
+  if (list.length >= maxShapes) return undefined
+  if (outfieldCount(shape.formation) !== team.lineup.slots.length - 1) return undefined
+  if (list.some((kept) => formationText(kept.formation) === formationText(shape.formation))) {
+    return undefined
+  }
+  const kept: Shape = {
+    formation: [...shape.formation],
+    ...(shape.spots === undefined ? {} : { spots: shape.spots }),
+  }
+  return withFormations(team, [...list, kept], active, hasDefault)
+}
+
 /** Change the formation in use, keeping it where it is in the list. */
 export function changeFormation<Team extends BoardTeam>(team: Team, formation: Formation): Team {
   const { list, active, hasDefault } = formationsOf(team)

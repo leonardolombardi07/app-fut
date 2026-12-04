@@ -14,6 +14,7 @@ import {
   type TeamId,
   type TeamSheet,
 } from '@repo/domain'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
@@ -88,7 +89,16 @@ function Count({ value, side, best }: { value: number; side: TeamSheet; best: bo
   )
 }
 
-export function MatchNumbers({ match, events }: { match: Match; events: readonly MatchEvent[] }) {
+export function MatchNumbers({
+  match,
+  events,
+  teamName,
+}: {
+  match: Match
+  events: readonly MatchEvent[]
+  /** In place of a side's name over its column, such as a link to its team. */
+  teamName?: ((team: TeamSheet) => ReactNode) | undefined
+}) {
   const intl = useIntl()
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
@@ -164,11 +174,11 @@ export function MatchNumbers({ match, events }: { match: Match; events: readonly
       <thead>
         <tr>
           <th scope="col" className="truncate py-2">
-            {home.name}
+            {teamName?.(home) ?? home.name}
           </th>
           <td />
           <th scope="col" className="truncate py-2">
-            {away.name}
+            {teamName?.(away) ?? away.name}
           </th>
         </tr>
       </thead>

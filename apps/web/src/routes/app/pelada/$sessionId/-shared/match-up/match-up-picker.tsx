@@ -2,14 +2,16 @@ import {
   participantsOf,
   sideStart,
   squadOf,
+  type BoardTeam,
   type Bonds,
   type PlayerId,
+  type TeamId,
   type TeamSheet,
 } from '@repo/domain'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
+import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
@@ -88,6 +90,17 @@ function SidePreview({
       )}
     </div>
   )
+}
+
+/** A team in a picker: its badge, then its name, which the search finds. */
+function teamOption(team: BoardTeam): ComboboxOption<TeamId> {
+  return {
+    value: team.id,
+    label: team.name,
+    media: (
+      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="sm" />
+    ),
+  }
 }
 
 /**
@@ -185,14 +198,15 @@ export function MatchUpPicker({
         </>
       )}
 
-      {selected?.choice.kind === 'teams' && matchUp.teams.length > 2 ? (
+      {/* In a form even two teams are shown, badges first: which is which is the point of it. */}
+      {selected?.choice.kind === 'teams' && matchUp.teams.length > (layout === 'select' ? 1 : 2) ? (
         <div className="grid grid-cols-2 gap-2">
           <Combobox
             label={intl.formatMessage({ id: 'play.home' })}
             required
             value={picks.home?.id}
             data-testid="pick-home"
-            options={matchUp.teams.map((team) => ({ value: team.id, label: team.name }))}
+            options={matchUp.teams.map(teamOption)}
             onValueChange={(home) => {
               const away = picks.away?.id
               matchUp.pickTeams(away === undefined || away === home ? { home } : { home, away })
@@ -203,9 +217,7 @@ export function MatchUpPicker({
             required
             value={picks.away?.id}
             data-testid="pick-away"
-            options={matchUp.teams
-              .filter((team) => team.id !== picks.home?.id)
-              .map((team) => ({ value: team.id, label: team.name }))}
+            options={matchUp.teams.filter((team) => team.id !== picks.home?.id).map(teamOption)}
             onValueChange={(away) => {
               const home = picks.home?.id
               if (home !== undefined) matchUp.pickTeams({ home, away })
