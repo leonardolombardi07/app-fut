@@ -2,6 +2,7 @@ import { networkCardOf, type GroupId, type NetworkCard, type PlayerId } from '@r
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
+import { useReady } from './ready'
 import { useAllSessions, usePlayers, useVouches } from './queries'
 
 /*
@@ -13,6 +14,7 @@ import { useAllSessions, usePlayers, useVouches } from './queries'
 
 /** Everyone's role in a few groups: how each group's policy sees the people asking. */
 export function useMembershipsIn(groupIds: readonly GroupId[]) {
+  useReady('memberships')
   const ids = useMemo(() => [...groupIds], [groupIds])
   return useLiveQuery((q) =>
     q.from({ row: collections().memberships }).where(({ row }) => inArray(row.groupId, ids)),
@@ -20,11 +22,13 @@ export function useMembershipsIn(groupIds: readonly GroupId[]) {
 }
 
 export function useAvailabilities() {
+  useReady('availabilities')
   return useLiveQuery((q) => q.from({ row: collections().availabilities })).data
 }
 
 /** One card per person asked for; a minor gets none. */
 export function useNetworkCards(playerIds: readonly PlayerId[]): Map<PlayerId, NetworkCard> {
+  useReady('attendances')
   const ids = useMemo(() => [...new Set(playerIds)].sort(), [playerIds])
   const attendances = useLiveQuery((q) =>
     q.from({ row: collections().attendances }).where(({ row }) => inArray(row.playerId, ids)),

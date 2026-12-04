@@ -1,6 +1,6 @@
 import { ledgerAccess, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -35,6 +35,7 @@ import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-index/add-guest-sheet'
+import { SessionSkeleton } from './-index/session-skeleton'
 import { SessionMenu } from '../../-shared/session-menu'
 import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard, TeamsCard } from './-index/day-cards'
 import {
@@ -55,7 +56,17 @@ function SessionScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <SessionDetail session={session} />
+  return <SessionLoading session={session} />
+}
+
+/** The pelada's page shows its frame while the rest of what it reads arrives. */
+function SessionLoading({ session }: { session: Session }) {
+  const group = useGroup(session.groupId)
+  return (
+    <Suspense fallback={<SessionSkeleton session={session} group={group} />}>
+      <SessionDetail session={session} />
+    </Suspense>
+  )
 }
 
 /*

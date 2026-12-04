@@ -39,6 +39,7 @@ import {
 import { useMemo, useSyncExternalStore } from 'react'
 import { collections } from './collections'
 import { usePickedGroupId } from './current-group'
+import { useReady } from './ready'
 import { useAttendances, useMemberships, useMembershipsOf, useTies, useVouches } from './queries'
 
 /** Group events by match once, so projections do not rescan the whole log. */
@@ -292,12 +293,23 @@ function sharedInsights(groupId: GroupId): Shared {
 }
 
 /**
+ * Derives a group's insights ahead of their first reader, e.g. when the
+ * pointer rests on a player who will open beside the screen. Does nothing
+ * until what they are derived from has arrived.
+ */
+export function primeGroupInsights(groupId: GroupId): void {
+  const all = collections()
+  if (insightsReads.every((name) => all[name].isReady())) sharedInsights(groupId).read()
+}
+
+/**
  * Everything derived from a group's history: results, ratings, reliability and
  * balances. Computed from the logs by the domain's projection functions, once
  * per change to the group's history, and shared by every caller: a screen and
  * the player opened beside it read the same object.
  */
 export function useGroupInsights(groupId: GroupId): GroupInsights {
+  useReady(...insightsReads)
   const entry = sharedInsights(groupId)
   return useSyncExternalStore(entry.subscribe, entry.read, entry.read)
 }

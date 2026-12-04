@@ -8,6 +8,7 @@ import {
 import { inArray, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
 import { collections } from './collections'
+import { useReady } from './ready'
 import { useViewer } from './persona'
 import { useAllSessions, usePlayers } from './queries'
 
@@ -18,6 +19,7 @@ import { useAllSessions, usePlayers } from './queries'
  * (architecture.md, "What the mock fakes").
  */
 export function useContacts(playerIds: readonly PlayerId[]): ReadonlyMap<PlayerId, ContactLink[]> {
+  useReady('memberships', 'attendances')
   const viewerId = useViewer().playerId
   const ids = useMemo(() => [...new Set([viewerId, ...playerIds])].sort(), [viewerId, playerIds])
   const memberships = useLiveQuery((q) =>

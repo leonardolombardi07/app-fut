@@ -51,7 +51,7 @@ let listening = false
 /**
  * Keep this client up to date with everyone else's changes, from now until the
  * page goes. Safe to call many times. It must run before the first read
- * (`warm`, `DataGate`), so nothing that changes while loading is missed.
+ * (`warm`, `DataBoundary`, `DataGate`), so nothing that changes while loading is missed.
  */
 export function startRealtime(): void {
   /* Rendering on the server has nobody to hear from. */

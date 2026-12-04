@@ -3,6 +3,7 @@ import { AttachmentId, AttachmentType, maxAttachmentBytes, type GroupId } from '
 import { api, ensureBackend } from './backend'
 import { newId } from './clock'
 import { collections, refresh } from './collections'
+import { useReady } from './ready'
 import { reportFailure } from './errors'
 import { inOrder } from './write-queue'
 
@@ -80,6 +81,7 @@ export function attachmentUrl(id: AttachmentId): string {
 }
 
 export function useAttachments(ids: readonly AttachmentId[]) {
+  useReady('attachments')
   return useLiveQuery((q) =>
     q.from({ row: collections().attachments }).where(({ row }) => inArray(row.id, [...ids])),
   ).data
