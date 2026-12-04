@@ -473,7 +473,7 @@ export function LineupEditor<Team extends TeamSheet>({
         className={cn(
           'rounded-2xl bg-surface-muted p-2',
           !focused && '@container/waiting',
-          beside && '@5xl:sticky @5xl:top-0 @5xl:order-last @5xl:w-72 @5xl:shrink-0',
+          beside && '@4xl:sticky @4xl:top-0 @4xl:order-last @4xl:w-64 @4xl:shrink-0',
           over === keyOf.waiting && 'bg-drop',
         )}
       >
@@ -518,7 +518,7 @@ export function LineupEditor<Team extends TeamSheet>({
                    * and never taller than a few rows: the pitches stay in sight.
                    */
                   'max-h-60 grid-cols-3 overflow-y-auto @xs/waiting:grid-cols-4 @xl/waiting:grid-cols-8 @5xl/waiting:grid-cols-12',
-              beside && '@5xl:max-h-160',
+              beside && '@4xl:max-h-160',
             )}
           >
             {waiting.map((playerId) => (
@@ -548,7 +548,7 @@ export function LineupEditor<Team extends TeamSheet>({
       {insights && shownLens === undefined ? (
         <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
       ) : null}
-      <div className={cn('flex flex-col gap-3', beside && '@5xl:flex-row @5xl:items-start')}>
+      <div className={cn('flex flex-col gap-3', beside && '@4xl:flex-row @4xl:items-start')}>
         {focused ? null : waitingArea}
 
         {/* Its own container: beside who waits, the pitches lay out by the room left. */}

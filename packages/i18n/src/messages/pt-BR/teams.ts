@@ -122,7 +122,8 @@ export const teams = {
   'teams.tips.colours.shirt': 'Usar a {number}ª camisa do {team}',
   'teams.tips.size':
     'Times com números diferentes: {most} tem {more, plural, one {# jogador} other {# jogadores}} e {least}, {fewer}.',
-  'teams.tips.headcount': '{team}: {count, plural, one {# jogador} other {# jogadores}}',
+  'teams.tips.headcount':
+    '{team}: {count, plural, =0 {ninguém} one {# jogador} other {# jogadores}}',
   'teams.tips.headcount.uneven': '(número diferente dos outros)',
   'teams.tips.keeper':
     '{count, plural, one {{teams} está sem goleiro.} other {{teams} estão sem goleiro.}}',
