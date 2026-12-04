@@ -5,8 +5,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { StageCard } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
-import { abilityIcon, abilityText } from './ability-card'
-import { shuffled, type AbilityCard } from './deck'
+import { abilityIcon, abilityText } from '../../-shared/abilities/ability-card'
+import { shuffled, type AbilityCard } from '../../-shared/abilities/deck'
 
 /* One who has it and three who do not, at most. */
 const optionCount = 4

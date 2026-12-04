@@ -7,6 +7,7 @@ import {
   Compass,
   Hand,
   Info,
+  Layers,
   ListOrdered,
   Trophy,
 } from 'lucide-react'
@@ -85,6 +86,13 @@ export function Explore({
       hint: 'home.explore.roster',
       icon: SlideTackle,
       link: { to: '/app/grupo/$groupId/elenco', params },
+    },
+    {
+      id: 'abilities',
+      title: 'home.explore.abilitiesTitle',
+      hint: 'home.explore.abilities',
+      icon: Layers,
+      link: { to: '/app/grupo/$groupId/habilidades', params },
     },
     {
       id: 'ranking',

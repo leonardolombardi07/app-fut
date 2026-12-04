@@ -115,6 +115,12 @@ export const home = {
   'home.explore.compareTitle': 'Mano a mano',
   'home.explore.rankingTitle': 'Ranking geral',
   'home.explore.keeperTitle': 'Goleiro',
+  'home.explore.abilitiesTitle': 'Baralho de habilidades',
+  'home.explore.abilities': 'Vire as cartas e descubra quem tem cada uma',
+  'home.abilities.title': 'Carta do dia',
+  'home.abilities.hint':
+    'Uma habilidade do grupo por dia. Vire a carta para ver quem tem, e complete a coleção no baralho.',
+  'home.abilities.open': 'Abrir o baralho',
   'home.moves.title': 'Quem subiu e quem caiu',
   'home.moves.when': 'Em {date}',
   'home.moves.list': 'Mudanças recentes no geral dos jogadores',
