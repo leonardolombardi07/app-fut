@@ -348,10 +348,27 @@ export function useOpenCalls() {
   return useLiveQuery((q) => q.from({ row: collections().openCalls })).data
 }
 
-export function usePeerRatings(groupId: GroupId) {
-  useReady('peerRatings')
+/**
+ * Every review of one player in a group, withdrawn ones included (the
+ * reviewer's own history shows them). Read them through `reviewSummary`,
+ * `reviewTrend` and `reviewAccess`: who reviewed is for the organizers only.
+ */
+export function usePlayerReviews(groupId: GroupId, playerId: PlayerId) {
+  useReady('reviews')
   return useLiveQuery((q) =>
-    q.from({ row: collections().peerRatings }).where(({ row }) => eq(row.groupId, groupId)),
+    q
+      .from({ row: collections().reviews })
+      .where(({ row }) => and(eq(row.groupId, groupId), eq(row.playerId, playerId))),
+  ).data
+}
+
+/** The viewer's own reviews in a group, withdrawn ones included: who they reviewed and when. */
+export function useMyReviews(groupId: GroupId, reviewerId: PlayerId) {
+  useReady('reviews')
+  return useLiveQuery((q) =>
+    q
+      .from({ row: collections().reviews })
+      .where(({ row }) => and(eq(row.groupId, groupId), eq(row.reviewerId, reviewerId))),
   ).data
 }
 

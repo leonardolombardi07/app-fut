@@ -8,7 +8,15 @@ import {
   type Player,
   type PlayerStats,
 } from '@repo/domain'
-import { BarChart3, Gamepad2, List, SlidersHorizontal, Users, Wallet } from 'lucide-react'
+import {
+  BarChart3,
+  Gamepad2,
+  List,
+  MessagesSquare,
+  SlidersHorizontal,
+  Users,
+  Wallet,
+} from 'lucide-react'
 import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { type ProfileTab } from './profile-tab'
@@ -28,6 +36,7 @@ import { OverallTooltip } from '../skill/overall-tooltip'
 import { ScoreChange } from '../skill/score-change'
 import { shownScore } from '../skill/score-chip'
 import { AttributesTab } from './attributes-tab'
+import { ReviewsTab } from '../reviews/reviews-tab'
 import { OverviewTab } from './overview-tab'
 import { PlayerCard } from './player-card'
 import { PlayerGamesSide, wholeHistory } from './player-games'
@@ -243,6 +252,12 @@ export function PlayerView({
       icon: <BarChart3 />,
       testId: 'profile-tab-stats',
     },
+    {
+      value: 'avaliacoes',
+      label: intl.formatMessage({ id: 'profile.tab.reviews' }),
+      icon: <MessagesSquare />,
+      testId: 'profile-tab-reviews',
+    },
     ...(seesMoney
       ? [
           {
@@ -309,6 +324,9 @@ export function PlayerView({
         </TabPanel>
         <TabPanel value="estatisticas">
           <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
+        </TabPanel>
+        <TabPanel value="avaliacoes">
+          <ReviewsTab player={player} groupId={groupId} insights={insights} />
         </TabPanel>
         {seesMoney ? (
           <TabPanel value="caixa">

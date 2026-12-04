@@ -1,4 +1,4 @@
-import { noticesSeenKey, peerRatingKey, tieKey, type ResourceName } from '@repo/domain'
+import { noticesSeenKey, tieKey, type ResourceName } from '@repo/domain'
 import { queryCollectionOptions } from '@tanstack/query-db-collection'
 import { createCollection } from '@tanstack/react-db'
 import { QueryClient } from '@tanstack/react-query'
@@ -369,14 +369,14 @@ function createAll() {
         }),
       ),
     ),
-    peerRatings: createCollection(
+    reviews: createCollection(
       whole(
         queryCollectionOptions({
-          id: 'peerRatings',
-          queryKey: ['peerRatings'],
-          queryFn: () => load('peerRatings'),
+          id: 'reviews',
+          queryKey: ['reviews'],
+          queryFn: () => load('reviews'),
           queryClient,
-          getKey: (row) => peerRatingKey(row),
+          getKey: (row) => row.id,
         }),
       ),
     ),

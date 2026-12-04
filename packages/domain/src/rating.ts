@@ -32,8 +32,8 @@ export type Rating = {
 export type RatingInput = {
   /** The overall of the attributes the organizers set. */
   overall: SkillScore | null
-  /** Anonymous ratings from teammates, 1 to 5. */
-  peerRatings: readonly number[]
+  /** The main score of each reviewer's latest review (`peerScoresOf`), 0 to 100. */
+  peerScores: readonly number[]
   results: { won: number; drawn: number; lost: number }
 }
 
@@ -44,26 +44,21 @@ const maxResultsWeight = 0.55
 /** Points between losing every game and winning every game. */
 const formRange = 30
 
-/** Teammates rate in 1 to 5: 3 is the neutral score and each step is 12 points. */
-export function scoreOfStars(stars: number): SkillScore {
-  return skillScore(neutralScore + (stars - 3) * 12)
-}
-
-function mean(values: readonly number[]): number {
-  return values.reduce((sum, value) => sum + value, 0) / values.length
-}
-
-/** Drop the single highest and lowest rating once there are enough to spare. */
-function trimmed(values: readonly number[]): number[] {
+/**
+ * The mean without the single highest and lowest once there are five to spare,
+ * so one extreme opinion moves little. `null` for no values.
+ */
+export function trimmedMean(values: readonly number[]): number | null {
   const sorted = [...values].sort((a, b) => a - b)
-  return sorted.length >= 5 ? sorted.slice(1, -1) : sorted
+  const kept = sorted.length >= 5 ? sorted.slice(1, -1) : sorted
+  return kept.length === 0 ? null : kept.reduce((sum, value) => sum + value, 0) / kept.length
 }
 
 export function computeRating(input: RatingInput): Rating {
   const games = input.results.won + input.results.drawn + input.results.lost
-  const peers = trimmed(input.peerRatings)
-
-  const peerValue = peers.length > 0 ? scoreOfStars(mean(peers)) : null
+  const peers = input.peerScores
+  const peerMean = trimmedMean(peers)
+  const peerValue = peerMean === null ? null : skillScore(peerMean)
   const base = input.overall ?? neutralScore
   /*
    * Results say better or worse than expected, not how good: winning half the

@@ -11,6 +11,7 @@ export const ProfileTab = z.enum([
   'habilidades',
   'atributos',
   'estatisticas',
+  'avaliacoes',
   'caixa',
   'parecidos',
 ])

@@ -20,6 +20,7 @@ import { network } from './network'
 import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
+import { review } from './review'
 import { playerView } from './player-view'
 import { session } from './session'
 import { snapshots } from './snapshots'
@@ -57,6 +58,7 @@ export const ptBR = {
   ...places,
   ...photo,
   ...playerView,
+  ...review,
   ...squad,
   ...stats,
   ...statsMore,

@@ -16,12 +16,9 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Segmented } from '@/components/ui/segmented'
 import {
   type GroupInsights,
-  ratePeer,
   useNow,
-  usePeerRatings,
   useStanding,
   useTrustProfile,
   useViewer,
@@ -37,6 +34,7 @@ import { ContactEditor } from '../hiring/contact-editor'
 import { sectionOf } from '../roster-section'
 import { Section } from '../screen'
 import { shownScore } from '../skill/score-chip'
+import { QuickReviewCard } from '../reviews/quick-review-card'
 import { MemberEditor } from './member-editor'
 
 const sourceLabel: Record<RatingSource, MessageKey> = {
@@ -44,14 +42,6 @@ const sourceLabel: Record<RatingSource, MessageKey> = {
   peer: 'profile.rating.source.peer',
   results: 'profile.rating.source.results',
 }
-
-const peerChoices = ['1', '2', '3', '4', '5'] as const
-/** `none` is the state before the viewer has rated; it is never offered as an option. */
-type PeerChoice = (typeof peerChoices)[number] | 'none'
-const peerOptions: readonly { value: PeerChoice; label: string }[] = peerChoices.map((value) => ({
-  value,
-  label: value,
-}))
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -278,18 +268,10 @@ export function OverviewTab({
   const trust = useTrustProfile(groupId, player, insights)
   const viewerStanding = useStanding(groupId, viewer.playerId)
   const { membership } = useStanding(groupId, playerId)
-  const peerRatings = usePeerRatings(groupId)
 
   const rating = insights.ratings.get(playerId)
   const isSelf = viewer.playerId === playerId
   const isAdmin = viewerStanding.standing === 'admin'
-  /* Teammates rate each other; you cannot rate yourself or a group you are not in. */
-  const canRate = !isSelf && viewerStanding.standing !== 'outsider' && membership !== undefined
-  const mine = peerRatings.find(
-    (peer) => peer.raterId === viewer.playerId && peer.playerId === playerId,
-  )
-  const myRating: PeerChoice =
-    peerChoices.find((choice) => choice === String(Math.round(mine?.value ?? 0))) ?? 'none'
   /* Reliability stays private: only the player and the admins see it. */
   const showReliability = isSelf || isAdmin
 
@@ -304,25 +286,7 @@ export function OverviewTab({
           </Section>
         ) : null}
 
-        {canRate ? (
-          <Card className="flex flex-col gap-2" data-testid="peer-rating">
-            <p className="font-semibold">
-              <FormattedMessage id="profile.peer.title" />
-            </p>
-            <Segmented
-              label={intl.formatMessage({ id: 'profile.peer.label' })}
-              value={myRating}
-              onValueChange={(value) => {
-                if (value === 'none') return
-                void ratePeer({ groupId, playerId, value: Number(value) })
-              }}
-              options={peerOptions}
-            />
-            <p className="text-sm text-text-muted">
-              <FormattedMessage id="profile.peer.hint" />
-            </p>
-          </Card>
-        ) : null}
+        <QuickReviewCard player={player} groupId={groupId} insights={insights} />
       </div>
       <div className="flex min-w-0 flex-col gap-4">
         {isAdmin && membership && !isSelf ? (

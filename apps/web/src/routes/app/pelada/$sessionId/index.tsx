@@ -22,6 +22,7 @@ import { dot } from '@/lib/punctuation'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
 import { useOpenSide } from '../../-shared/player-peek'
+import { SessionReviewsCard } from '../../-shared/reviews/session-reviews-card'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
 import { AttributeTable } from '../../-shared/skill/attribute-table/attribute-table'
@@ -240,6 +241,11 @@ function SessionDetail({ session }: { session: Session }) {
     <TeamsCard key="teams" sessionId={sessionId} play={play} pages={teamPages} />
   ) : null
   const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
+  /* Right after the day is when people remember how everyone played. */
+  const reviews =
+    member && session.status === 'finished' ? (
+      <SessionReviewsCard key="reviews" session={session} insights={insights} />
+    ) : null
   const about =
     seesDay && session.description !== undefined ? (
       <AboutCard key="about" description={session.description} />
@@ -254,7 +260,7 @@ function SessionDetail({ session }: { session: Session }) {
       ? [actions, ledger, hero, about, keeper, matches, table, numbers, teams]
       : session.status === 'live'
         ? [actions, ledger, matches, table, numbers, about, teams, keeper]
-        : [actions, ledger, matches, about, table, numbers, teams, keeper]
+        : [actions, ledger, reviews, matches, about, table, numbers, teams, keeper]
 
   return (
     <SessionHub

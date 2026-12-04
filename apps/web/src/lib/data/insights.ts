@@ -9,6 +9,7 @@ import {
   lastDiffs,
   lastOverallChanges,
   overallOf,
+  peerScoresOf,
   reliabilityOf,
   rosterOf,
   showUpHistory,
@@ -86,7 +87,7 @@ export const insightsReads = [
   'matchEvents',
   'attendances',
   'memberships',
-  'peerRatings',
+  'reviews',
   'ledger',
   'attributeChanges',
 ] as const satisfies readonly ResourceName[]
@@ -142,7 +143,7 @@ function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
     finished.has(attendance.sessionId),
   )
   const memberships = all.memberships.toArray.filter((membership) => membership.groupId === groupId)
-  const peerRatings = all.peerRatings.toArray.filter((rating) => rating.groupId === groupId)
+  const reviews = all.reviews.toArray.filter((review) => review.groupId === groupId)
   const ledger = all.ledger.toArray.filter((entry) => entry.groupId === groupId)
   const attributeChanges = all.attributeChanges.toArray.filter(
     (change) => change.groupId === groupId,
@@ -161,9 +162,9 @@ function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
           membership.attributes,
           players.get(membership.playerId)?.position ?? defaultPosition(false),
         ),
-        peerRatings: peerRatings
-          .filter((rating) => rating.playerId === membership.playerId)
-          .map((rating) => rating.value),
+        peerScores: peerScoresOf(
+          reviews.filter((review) => review.playerId === membership.playerId),
+        ),
         results: {
           won: record?.won ?? 0,
           drawn: record?.drawn ?? 0,
@@ -279,7 +280,7 @@ function sharedInsights(groupId: GroupId): Shared {
   all.memberships.subscribeChanges((changes) => {
     changed(anyReaches(changes, reaches(groupId, entry.scope).ofGroup))
   })
-  all.peerRatings.subscribeChanges((changes) => {
+  all.reviews.subscribeChanges((changes) => {
     changed(anyReaches(changes, reaches(groupId, entry.scope).ofGroup))
   })
   all.ledger.subscribeChanges((changes) => {

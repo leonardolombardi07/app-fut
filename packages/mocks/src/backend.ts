@@ -90,7 +90,8 @@ import {
   isPlayEvent,
   mayClaim,
   participantsOf,
-  peerRatingKey,
+  reviewRefusal,
+  type ReviewRefusal,
   isPlayed,
   manualStages,
   reconcile,
@@ -251,6 +252,53 @@ function allowMatch(ctx: Context, match: Match): PlayerId {
   const competition = found(ctx.db.get('competitions', match.context.competitionId), 'Competition')
   if (competition.groupId === undefined) refuse('forbidden', 'This competition has no organizer')
   return allow(ctx, competition.groupId, 'competition.manage')
+}
+
+/** Who was at a session: present, or on the pitch in one of its finished matches. */
+function whoWasThere(ctx: Context, sessionId: SessionId): Set<PlayerId> {
+  const there = new Set<PlayerId>(
+    ctx.db
+      .rows('attendances')
+      .filter((row) => row.sessionId === sessionId && row.answer === 'in' && row.present !== false)
+      .map((row) => row.playerId),
+  )
+  for (const match of ctx.db.rows('matches')) {
+    if (match.context.kind !== 'session' || match.context.sessionId !== sessionId) continue
+    if (match.status !== 'finished') continue
+    const { played } = playedIn(ctx, match)
+    for (const playerId of [...played.home, ...played.away]) there.add(playerId)
+  }
+  return there
+}
+
+/** How many finished sessions of a group two people were both at. */
+function sharedSessions(ctx: Context, groupId: GroupId, a: PlayerId, b: PlayerId): number {
+  let count = 0
+  for (const session of ctx.db.rows('sessions')) {
+    if (session.groupId !== groupId || session.status !== 'finished') continue
+    const there = whoWasThere(ctx, session.id)
+    if (there.has(a) && there.has(b)) count++
+  }
+  return count
+}
+
+function refuseReview(refusal: ReviewRefusal): never {
+  switch (refusal) {
+    case 'self':
+      return refuse('forbidden', 'You cannot review yourself')
+    case 'outsider':
+      return refuse('forbidden', 'Only people in the group review its players')
+    case 'notInGroup':
+      return refuse('notFound', 'Player is not in this group')
+    case 'minor':
+      return refuse('forbidden', 'Only organizers review a minor')
+    case 'neverPlayedTogether':
+      return refuse('forbidden', 'Review only someone you have played with')
+    case 'notAtSession':
+      return refuse('forbidden', 'Both must have been at that session')
+    case 'sessionNotFinished':
+      return refuse('conflict', 'The session has not finished')
+  }
 }
 
 /** The facts an entry policy can ask about one person in one group. */
@@ -2764,21 +2812,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           }
     if (poll.status !== 'open') refuse('conflict', 'This poll is closed')
 
-    /* Who was there: present, or on the pitch in one of the day's matches. */
-    const there = new Set<PlayerId>(
-      ctx.db
-        .rows('attendances')
-        .filter(
-          (row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false,
-        )
-        .map((row) => row.playerId),
-    )
-    for (const match of ctx.db.rows('matches')) {
-      if (match.context.kind !== 'session' || match.context.sessionId !== session.id) continue
-      if (match.status !== 'finished') continue
-      const { played } = playedIn(ctx, match)
-      for (const playerId of [...played.home, ...played.away]) there.add(playerId)
-    }
+    const there = whoWasThere(ctx, session.id)
 
     /* Organizers rank whether or not they played; players only a day they were at. */
     const voice = standingOf(ctx, session.groupId, voter) === 'admin' ? 'organizer' : 'player'
@@ -2800,18 +2834,60 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
-  ratePeer(ctx, input) {
-    const rater = signedIn(ctx)
-    if (rater === input.playerId) refuse('forbidden', 'You cannot rate yourself')
-    if (standingOf(ctx, input.groupId, rater) === 'outsider') {
-      refuse('forbidden', 'Only teammates rate each other')
-    }
-    if (standingOf(ctx, input.groupId, input.playerId) === 'outsider') {
-      refuse('notFound', 'Player is not in this group')
-    }
-    const key = { groupId: input.groupId, raterId: rater, playerId: input.playerId }
-    if (input.value === null) ctx.db.remove('peerRatings', peerRatingKey(key))
-    else ctx.db.put('peerRatings', { ...key, value: input.value })
+  reviewPlayer(ctx, input) {
+    const reviewer = signedIn(ctx)
+    if (ctx.db.get('reviews', input.reviewId)) refuse('conflict', 'This review already exists')
+    const player = found(ctx.db.get('players', input.playerId), 'Player')
+    const standing = standingOf(ctx, input.groupId, reviewer)
+    const session =
+      input.sessionId === undefined
+        ? undefined
+        : found(ctx.db.get('sessions', input.sessionId), 'Session')
+    if (session && session.groupId !== input.groupId)
+      refuse('invalid', 'The session is of another group')
+    const there = session ? whoWasThere(ctx, session.id) : undefined
+    const refusal = reviewRefusal({
+      reviewer: { id: reviewer, standing },
+      player: {
+        id: player.id,
+        standing: standingOf(ctx, input.groupId, player.id),
+        ageBand: player.ageBand,
+      },
+      /* Only a player reviewer needs it, and it reads every finished day: counted only then. */
+      sharedSessions:
+        standing === 'admin' || session
+          ? 0
+          : sharedSessions(ctx, input.groupId, reviewer, player.id),
+      ...(session && there
+        ? {
+            session: {
+              finished: session.status === 'finished',
+              reviewerThere: there.has(reviewer),
+              playerThere: there.has(player.id),
+            },
+          }
+        : {}),
+    })
+    if (refusal !== null) refuseReview(refusal)
+    ctx.db.put('reviews', {
+      id: input.reviewId,
+      groupId: input.groupId,
+      playerId: player.id,
+      reviewerId: reviewer,
+      at: ctx.now,
+      ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+      voice: standing === 'admin' ? 'organizer' : 'player',
+      overall: input.overall,
+      attributes: input.attributes,
+    })
+  },
+
+  withdrawReview(ctx, input) {
+    const actor = signedIn(ctx)
+    const review = found(ctx.db.get('reviews', input.reviewId), 'Review')
+    if (review.reviewerId !== actor) refuse('forbidden', 'Only its author takes a review back')
+    if (review.withdrawnAt !== undefined) return
+    ctx.db.put('reviews', { ...review, withdrawnAt: ctx.now })
   },
 
   vouchFor(ctx, input) {
