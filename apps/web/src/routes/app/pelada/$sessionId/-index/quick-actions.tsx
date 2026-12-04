@@ -1,4 +1,4 @@
-import { type CallRole, type InviteId } from '@repo/domain'
+import { effectiveEntries, type CallRole, type InviteId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import {
   ClipboardList,
@@ -11,10 +11,12 @@ import {
   Users,
 } from 'lucide-react'
 import { useState } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { finishSession, useNow, useOpenCalls } from '@/lib/data'
+import { FieldHelp } from '@/components/ui/field'
+import { finishSession, useLedger, useNow, useOpenCalls } from '@/lib/data'
+import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
@@ -59,11 +61,22 @@ export function QuickActions({
   onAddGuest: () => void
 }) {
   const { session, can, play } = day
+  const intl = useIntl()
   const at = useNow()
   /* Which call is being opened here, if any: a player or a goalkeeper for the day. */
   const [calling, setCalling] = useState<CallRole>()
   const [spending, setSpending] = useState(false)
   const calls = useOpenCalls()
+  const format = useFormat()
+  const ledger = useLedger(session.groupId)
+  /* Finishing records the court price among those present: said before the tap, since it moves money. */
+  const courtOnFinish =
+    money &&
+    session.courtCost > 0 &&
+    !effectiveEntries(ledger).some(
+      (entry) =>
+        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+    )
   const keeperCalls = useKeeperCalls(session.id)
   /* A keeper offer already out, or a keeper booked: the tile leads to who answered instead. */
   const keeperAsked = keeperCalls.some(
@@ -92,9 +105,18 @@ export function QuickActions({
   return (
     /* Sized by its own box: in a narrow column of the overview the tiles stack instead of crushing their labels. */
     <Card className="@container flex flex-col gap-3" data-testid="quick-actions">
-      <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-        <FormattedMessage id="session.quick.title" />
-      </h2>
+      <div className="flex items-center gap-1">
+        <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="session.quick.title" />
+        </h2>
+        {/* What the recording tiles take is an explanation, not something to read every time. */}
+        {records && started ? (
+          <FieldHelp
+            label={intl.formatMessage({ id: 'session.quick.title' })}
+            help={intl.formatMessage({ id: 'session.quick.record' })}
+          />
+        ) : null}
+      </div>
       {manages && open ? (
         <div className="flex flex-col gap-1">
           <Link
@@ -109,11 +131,6 @@ export function QuickActions({
             <FormattedMessage id="session.manage.boardHint" />
           </p>
         </div>
-      ) : null}
-      {records && started ? (
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="session.quick.record" />
-        </p>
       ) : null}
       <div className="grid grid-cols-1 gap-2 @2xs:grid-cols-2">
         {records && started ? (
@@ -262,6 +279,13 @@ export function QuickActions({
           {playing ? (
             <p className="text-center text-sm text-text-muted">
               <FormattedMessage id="session.quick.playing" />
+            </p>
+          ) : courtOnFinish ? (
+            <p className="text-center text-sm text-text-muted" data-testid="finish-court-note">
+              <FormattedMessage
+                id="session.quick.courtOnFinish"
+                values={{ amount: format.money(session.courtCost) }}
+              />
             </p>
           ) : null}
         </div>

@@ -62,6 +62,8 @@ export const pelada = {
   'session.quick.event': 'Lance',
   'session.quick.teams': 'Montar times',
   'session.quick.expense': 'Lançar despesa',
+  'session.quick.courtOnFinish':
+    'Ao encerrar, o campo de {amount} entra no caixa, dividido entre quem está presente.',
   'session.quick.playing': 'Tem partida rolando: encerre-a antes de encerrar a pelada.',
   'session.latest.title': 'Últimas partidas',
   'session.latest.only': 'A partida do dia',
@@ -72,6 +74,19 @@ export const pelada = {
   'session.about.title': 'Sobre a pelada',
   'session.about.more': 'Ler tudo',
   'session.about.less': 'Mostrar menos',
+  'session.about.edit': 'Editar a descrição',
+  'session.about.write': 'Escrever a descrição',
+  'session.about.empty':
+    'Conte o que saber antes do dia, ou como ele foi. Todos do grupo veem aqui.',
+  'session.about.placeholder': 'O que saber antes da pelada, ou como ela foi…',
+  'session.about.done': 'Pronto',
+  'session.about.tooLong': 'Passou de {max} caracteres. Encurte para salvar.',
+  'session.about.strike': 'Riscado',
+  'session.about.numbered': 'Lista numerada',
+  'session.about.quote': 'Citação',
+  'session.about.linkUrl': 'Endereço do link',
+  'session.about.linkApply': 'Aplicar',
+  'session.about.unlink': 'Tirar o link',
 
   'place.label': 'Local',
   'place.anyCourt': '{venue}, campo a definir',

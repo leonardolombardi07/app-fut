@@ -178,6 +178,16 @@ export const group = {
   'ledger.row.paid': '{name} pagou {amount}',
   'ledger.row.potPaid': 'Pago pelo caixa',
   'ledger.row.absorbed': 'O caixa bancou',
+  'ledger.planned.court': 'Campo',
+  'ledger.planned.notYet': 'Ainda não lançado',
+  'ledger.planned.share':
+    'dividido entre {count, plural, one {# pessoa} other {# pessoas}}, {share} cada',
+  'ledger.planned.nobody': 'dividido entre quem for',
+  'ledger.planned.yours': 'sua parte {amount}',
+  'ledger.planned.record': 'Lançar agora',
+  'ledger.planned.cardLate': 'Campo de {amount}: ainda não lançado no caixa.',
+  'ledger.planned.card':
+    'Campo de {amount}: entra no caixa, dividido entre quem foi, quando a pelada for encerrada.',
   'ledger.row.split': 'dividido entre {count, plural, one {# pessoa} other {# pessoas}}',
   'ledger.row.yourShare': 'sua parte {amount}',
   'ledger.row.youLent': 'você recebe {amount}',

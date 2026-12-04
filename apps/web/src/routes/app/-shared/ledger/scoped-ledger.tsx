@@ -57,6 +57,7 @@ import { Mine } from './mine'
 import { feedOf, moneyText, visibleTo, type FeedItem } from './model'
 import { usePartyNames } from './parties'
 import { PaymentSheet, type PaymentTarget } from './payment-sheet'
+import { PlannedCourt } from './planned-court'
 import { viewTotals } from './totals'
 
 /*
@@ -187,6 +188,21 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
         .map((row) => row.playerId),
     [attendances],
   )
+  /*
+   * The price set when the pelada was marked, until its court expense stands:
+   * finishing the day records it among those present. Read from the whole
+   * ledger, not what this viewer sees, so it never shows twice.
+   */
+  const plannedCourt = useMemo(() => {
+    if (subject.kind !== 'session') return undefined
+    const { session } = subject
+    if (session.status === 'cancelled' || session.courtCost <= 0) return undefined
+    const recorded = effectiveEntries(ledger).some(
+      (entry) =>
+        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+    )
+    return recorded ? undefined : session.courtCost
+  }, [subject, ledger])
   const sessionChoices: SessionChoice[] = useMemo(() => {
     if (subject.kind !== 'session') {
       /* Elsewhere any recent pelada of the group may be named. */
@@ -485,6 +501,8 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       : subject.kind === 'competition'
         ? 'embedded.ledger.empty.competition'
         : 'embedded.ledger.empty.player'
+  /* What the pot will spend shows to whoever sees its spending. */
+  const showsPlanned = plannedCourt !== undefined && access.sees !== 'own'
   const activity = (
     <Section title={intl.formatMessage({ id: 'embedded.ledger.activity' })}>
       {access.manage || seesBalances ? null : (
@@ -492,11 +510,27 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
           <FormattedMessage id="ledger.hiddenNote" values={{ visibility: access.sees }} />
         </p>
       )}
-      {feed.length === 0 ? (
-        <EmptyState
-          title={intl.formatMessage({ id: 'embedded.ledger.empty' })}
-          description={intl.formatMessage({ id: emptyHint })}
+      {showsPlanned ? (
+        <PlannedCourt
+          amount={plannedCourt}
+          among={present}
+          viewer={viewer}
+          onRecord={
+            shortcuts.includes('courtDay')
+              ? () => {
+                  shortcut('courtDay')
+                }
+              : undefined
+          }
         />
+      ) : null}
+      {feed.length === 0 ? (
+        showsPlanned ? null : (
+          <EmptyState
+            title={intl.formatMessage({ id: 'embedded.ledger.empty' })}
+            description={intl.formatMessage({ id: emptyHint })}
+          />
+        )
       ) : (
         <Feed
           items={feed}

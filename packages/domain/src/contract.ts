@@ -724,6 +724,14 @@ export const commands = {
     touches: ['sessions'],
   }),
   /**
+   * What to know before the day, or how it went: Markdown, written by its organizers at any
+   * time but after it is called off. `null` takes it away.
+   */
+  setSessionDescription: command({
+    input: z.object({ sessionId: SessionId, description: Markdown.nullable() }),
+    touches: ['sessions'],
+  }),
+  /**
    * How the day is played, places included. Unlike when and where, it can change while it is
    * happening and after it, until the day is called off: places decide who waits, and a list set
    * too short is corrected afterwards. Money never reads places (expenses split by presence).
@@ -795,9 +803,14 @@ export const commands = {
     input: z.object({ sessionId: SessionId }),
     touches: ['sessions'],
   }),
+  /**
+   * Close the day. With a court price set and someone present, it also records
+   * the court expense among those present (`courtEntryId`), as `splitCourt`
+   * does, unless one already stands or the actor may not edit the caixa.
+   */
   finishSession: command({
-    input: z.object({ sessionId: SessionId, pollId: PollId }),
-    touches: ['sessions', 'polls'],
+    input: z.object({ sessionId: SessionId, pollId: PollId, courtEntryId: LedgerEntryId }),
+    touches: ['sessions', 'polls', 'ledger'],
   }),
   /**
    * Edit the session's teams, compare-and-set: each change says what the team

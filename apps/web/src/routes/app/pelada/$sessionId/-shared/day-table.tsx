@@ -1,6 +1,7 @@
 import { type DayTable, type SessionId } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
+import { FieldHelp } from '@/components/ui/field'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { TeamLink, type TeamPages } from './team-link'
 
@@ -21,13 +22,15 @@ export function DayTableCard({
   if (table.games < fewestGames) return null
   return (
     <Card className="flex flex-col gap-3" data-testid="day-table">
-      <div className="flex flex-col gap-1">
+      {/* How it counts is behind the "?": the table itself is what people came for. */}
+      <div className="flex items-center gap-1">
         <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
           <FormattedMessage id="day.table.title" />
         </h2>
-        <p className="text-xs text-text-muted">
-          <FormattedMessage id="day.table.hint" values={{ games: table.games }} />
-        </p>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'day.table.title' })}
+          help={intl.formatMessage({ id: 'day.table.hint' }, { games: table.games })}
+        />
       </div>
       <StandingsTable
         rows={table.rows}
