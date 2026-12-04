@@ -58,12 +58,19 @@ import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
 import { Block } from '../../../-shared/screen-skeleton'
+import { deckOf } from '../-shared/abilities/deck'
 
 /* The group's stories need its pairs and rivalries, the costly part of the statistics: their own chunk. */
 function loadPulse() {
   return import('./pulse-section').then((module) => ({ default: module.PulseSection }))
 }
 const PulseSection = lazy(loadPulse)
+
+/* Today's ability card: the deck's card and its 3D turn are the home's least urgent code. */
+function loadAbilities() {
+  return import('./abilities-teaser').then((module) => ({ default: module.AbilitiesTeaser }))
+}
+const AbilitiesTeaser = lazy(loadAbilities)
 
 /**
  * True once the browser has a quiet moment after the home is drawn, so what
@@ -96,6 +103,9 @@ function useIdle(): boolean {
 
 /** Holds the stories' place while they load, so the areas below do not jump. */
 const pulseSkeleton = <Block className="h-56" />
+
+/** Holds the card of the day's place: a section heading over a card. */
+const abilitiesSkeleton = <Block className="h-80" />
 
 const noMatches: readonly Match[] = []
 
@@ -235,6 +245,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   /* Its code comes with the home's, in parallel: only the counting waits for a quiet moment. */
   useEffect(() => {
     void loadPulse()
+    void loadAbilities()
   }, [])
 
   /*
@@ -299,6 +310,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       (row) => row.playerId === viewerId && row.answer === 'in' && row.present !== false,
     )
 
+  /* Only the cards someone holds are a game: without them the home says nothing about abilities. */
+  const held = useMemo(() => deckOf(memberships, players).held, [memberships, players])
+
   const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
 
   const viewer = players.get(viewerId)
@@ -333,15 +347,15 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         {/* The header's quick actions, every one in sight: what an organizer starts most. */}
         <QuickActionsStrip quick={quick} className="-mx-4 px-4 md:mx-0 md:flex-wrap md:px-0" />
 
-        {/* On a phone one column in priority order; from desktop, the person's corner sits beside. */}
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
-          <div className="contents lg:col-span-2 lg:flex lg:flex-col lg:gap-6">
+        {/* On a phone one column in priority order; where the screen has room (a side panel takes some), the person's corner sits beside. */}
+        <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
+          <div className="contents @3xl/screen:col-span-2 @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
             {owed !== undefined && owed > 0 ? (
-              <div className="order-first lg:order-none">
+              <div className="order-first @3xl/screen:order-none">
                 <DebtBanner groupId={groupId} owed={owed} />
               </div>
             ) : null}
-            <div className="order-1 lg:order-none">
+            <div className="order-1 @3xl/screen:order-none">
               <Section
                 id={homeSections.recent}
                 title={intl.formatMessage({ id: 'home.recent.title' })}
@@ -393,12 +407,12 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 )}
               </Section>
             </div>
-            <div className="order-2 lg:order-none">
+            <div className="order-2 @3xl/screen:order-none">
               <Todos todos={todos} />
             </div>
             {/* Only a group with a finished day has stories to tell. */}
             {insights.history.finished.size === 0 ? null : (
-              <div className="order-4 lg:order-none">
+              <div className="order-4 @3xl/screen:order-none">
                 {idle ? (
                   <Suspense fallback={pulseSkeleton}>
                     <PulseSection
@@ -413,26 +427,39 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 )}
               </div>
             )}
-            <div className="order-9 lg:order-none">
+            <div className="order-9 @3xl/screen:order-none">
               <Explore groupId={groupId} seesLedger={access.sees !== 'none'} keeper={isKeeper} />
             </div>
           </div>
-          <div className="contents lg:flex lg:flex-col lg:gap-6">
+          <div className="contents @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
             {isKeeper ? (
-              <div className="order-3 empty:hidden lg:order-none">
+              <div className="order-3 empty:hidden @3xl/screen:order-none">
                 <KeeperCard playerId={viewerId} />
               </div>
             ) : null}
-            <div className="order-3 lg:order-none">
+            <div className="order-3 @3xl/screen:order-none">
               <MyNumbers groupId={groupId} viewerId={viewerId} insights={insights} />
             </div>
             {last ? (
-              <div className="order-6 lg:order-none">
+              <div className="order-6 @3xl/screen:order-none">
                 <RecapCard session={last} players={players} />
               </div>
             ) : null}
+            {/* After the news, a game: the same rank as the recap on a phone, below it by order in the page. */}
+            {held.length === 0 ? null : (
+              <div className="order-6 @3xl/screen:order-none">
+                <Suspense fallback={abilitiesSkeleton}>
+                  <AbilitiesTeaser
+                    groupId={groupId}
+                    viewerId={viewerId}
+                    held={held}
+                    ratings={insights.ratings}
+                  />
+                </Suspense>
+              </div>
+            )}
             {top.length === 0 ? null : (
-              <div className="order-7 lg:order-none">
+              <div className="order-7 @3xl/screen:order-none">
                 <Section
                   title={intl.formatMessage({ id: 'home.ranking.title' })}
                   action={
@@ -460,7 +487,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 </Section>
               </div>
             )}
-            <div className="order-8 empty:hidden lg:order-none">
+            <div className="order-8 empty:hidden @3xl/screen:order-none">
               <RatingMoves groupId={groupId} insights={insights} />
             </div>
           </div>

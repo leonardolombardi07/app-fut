@@ -5,8 +5,8 @@ import { Card } from '@/components/ui/card'
 import { Tooltip } from '@/components/ui/tooltip'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
-import { abilityIcon, abilityText } from './ability-card'
-import { type AbilityCard } from './deck'
+import { abilityIcon, abilityText } from '../../-shared/abilities/ability-card'
+import { type AbilityCard } from '../../-shared/abilities/deck'
 
 /**
  * Every player with an ability and what they have, the ones not discovered

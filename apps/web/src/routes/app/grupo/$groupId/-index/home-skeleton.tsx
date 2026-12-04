@@ -27,8 +27,8 @@ export function HomeSkeleton({
             ))}
           </div>
         )}
-        <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
-          <div className="flex flex-col gap-6 lg:col-span-2">
+        <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
+          <div className="flex flex-col gap-6 @3xl/screen:col-span-2">
             <SectionSkeleton>
               <Card className="p-0">
                 <RecentSkeleton count={recentCount} />
