@@ -10,7 +10,7 @@ import {
 } from '@repo/domain'
 import { Link, useRouter } from '@tanstack/react-router'
 import { Share2, Timer } from 'lucide-react'
-import { useMemo } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { useIdlePrefetch } from '@/lib/prefetch'
@@ -57,6 +57,45 @@ import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
+import { Block } from '../../../-shared/screen-skeleton'
+
+/* The group's stories need its pairs and rivalries, the costly part of the statistics: their own chunk. */
+function loadPulse() {
+  return import('./pulse-section').then((module) => ({ default: module.PulseSection }))
+}
+const PulseSection = lazy(loadPulse)
+
+/**
+ * True once the browser has a quiet moment after the home is drawn, so what
+ * can wait (the stories) never holds up what needs the person now.
+ */
+function useIdle(): boolean {
+  const [idle, setIdle] = useState(false)
+  useEffect(() => {
+    /* Safari has no idle callback: a pause after the screen is drawn stands in for it. */
+    if (typeof requestIdleCallback !== 'function') {
+      const timer = setTimeout(() => {
+        setIdle(true)
+      }, 300)
+      return function cancel() {
+        clearTimeout(timer)
+      }
+    }
+    const handle = requestIdleCallback(
+      () => {
+        setIdle(true)
+      },
+      { timeout: 1500 },
+    )
+    return function cancel() {
+      cancelIdleCallback(handle)
+    }
+  }, [])
+  return idle
+}
+
+/** Holds the stories' place while they load, so the areas below do not jump. */
+const pulseSkeleton = <Block className="h-56" />
 
 const noMatches: readonly Match[] = []
 
@@ -192,6 +231,11 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const { can, standing } = useStanding(groupId, viewerId)
   const access = ledgerAccess(standing, group.ledger)
   const quick = useQuickActions(group)
+  const idle = useIdle()
+  /* Its code comes with the home's, in parallel: only the counting waits for a quiet moment. */
+  useEffect(() => {
+    void loadPulse()
+  }, [])
 
   /*
    * One order for the whole block: what is on, what comes next, what was
@@ -352,6 +396,23 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-2 lg:order-none">
               <Todos todos={todos} />
             </div>
+            {/* Only a group with a finished day has stories to tell. */}
+            {insights.history.finished.size === 0 ? null : (
+              <div className="order-4 lg:order-none">
+                {idle ? (
+                  <Suspense fallback={pulseSkeleton}>
+                    <PulseSection
+                      groupId={groupId}
+                      viewerId={viewerId}
+                      insights={insights}
+                      players={players}
+                    />
+                  </Suspense>
+                ) : (
+                  pulseSkeleton
+                )}
+              </div>
+            )}
             <div className="order-9 lg:order-none">
               <Explore groupId={groupId} seesLedger={access.sees !== 'none'} keeper={isKeeper} />
             </div>

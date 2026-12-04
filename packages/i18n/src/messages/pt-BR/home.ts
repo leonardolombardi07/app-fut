@@ -39,6 +39,35 @@ export const home = {
   'home.mine.none': 'Você ainda não jogou este ano.',
   'home.mine.open': 'Ver tudo',
 
+  'home.pulse.title': 'O grupo agora',
+  'home.pulse.help':
+    'Contado de toda a história do grupo, peladas e campeonatos. Duplas e rivalidades precisam de times lançados nas partidas.',
+  'home.pulse.open': 'Ver destaques',
+  'home.pulse.run.kicker': '[ Em chamas ]',
+  'home.pulse.run.value': '{count, plural, one {# vitória seguida} other {# vitórias seguidas}}',
+  'home.pulse.run.record':
+    '{state, select, equal {É o recorde do grupo} near {{left, plural, one {Falta # para o recorde do grupo ({record})} other {Faltam # para o recorde do grupo ({record})}}} other {Recorde do grupo: {record}}}',
+  'home.pulse.chase.kicker': '[ Artilharia ]',
+  'home.pulse.chase.tie': 'Empatados na ponta com {goals, plural, one {# gol} other {# gols}}',
+  'home.pulse.chase.gap': '{chaser} está a {gap, plural, one {# gol} other {# gols}} de {leader}',
+  'home.pulse.chase.leader': 'Na ponta com {goals, plural, one {# gol} other {# gols}}',
+  'home.pulse.form.kicker': '[ Em boa fase ]',
+  'home.pulse.form.more': '{count, plural, one {e mais # jogador} other {e mais # jogadores}}',
+  'home.pulse.duo.kicker': '[ Dupla de ouro ]',
+  'home.pulse.duo.games': '{count, plural, one {# jogo juntos} other {# jogos juntos}}',
+  'home.pulse.classic.kicker': '[ O clássico ]',
+  'home.pulse.classic.games':
+    '{games, plural, one {# jogo} other {# jogos}} frente a frente, {drawn, plural, =0 {nenhum empate} one {# empate} other {# empates}}',
+  'home.pulse.service.kicker': '[ Garçom ]',
+  'home.pulse.service.text': '{assist} para {scorer}',
+  'home.pulse.tied': '{count, plural, one {e mais # empatado} other {e mais # empatados}}',
+  'home.pulse.mine.title': 'Você no grupo',
+  'home.pulse.mine.partner': 'Seu parceiro ideal',
+  'home.pulse.mine.partnerDetail':
+    '{rate} em {count, plural, one {# jogo juntos} other {# jogos juntos}}',
+  'home.pulse.mine.victim': 'Seu freguês',
+  'home.pulse.mine.nemesis': 'Seu carrasco',
+
   'home.recent.title': 'Peladas e campeonatos',
   'home.noSession.player': 'Quando o organizador marcar a próxima, ela aparece aqui.',
   'home.recent.empty': 'Nenhuma pelada ou campeonato por aqui ainda.',
