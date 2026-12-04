@@ -384,10 +384,11 @@ function NumbersRail({
           </div>
         )}
       </div>
+      {/* Relative, so the numbers' hidden labels scroll inside it instead of widening the page. */}
       <ul
         ref={list}
         aria-label={label}
-        className="scroll-strip -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 @lg:gap-3"
+        className="scroll-strip relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-1 overflow-x-auto px-4 pb-1 @lg:gap-3"
         data-testid="day-numbers"
       >
         {children}

@@ -34,7 +34,7 @@ export function TimesTrigger({
           className={cn(
             'relative inline-block max-w-full min-w-0 cursor-pointer rounded-sm text-left underline decoration-text-muted decoration-dotted underline-offset-4 hover:decoration-text hover:decoration-solid focus-visible:outline-2 focus-visible:outline-action',
             /* A finger gets the 44px it needs without the line growing. */
-            'pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3 pointer-coarse:after:inset-x-0',
+            'pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:inset-x-0',
             className,
           )}
           {...editor.intent}
@@ -44,7 +44,7 @@ export function TimesTrigger({
         >
           {/* Truncated inside, so the larger hit area around it is not clipped. */}
           <span className="block truncate">{children}</span>
-          <span className="sr-only">{label}</span>
+          <span className="sr-only"> {label}</span>
         </button>
       </Tooltip>
       <editor.Sheet open={open} onOpenChange={setOpen} session={session} />
