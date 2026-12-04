@@ -15,7 +15,7 @@ export const review = {
   'review.sheet.skip': 'Pular',
   'review.sheet.done':
     'Pronto: você avaliou {count, plural, =0 {ninguém} one {# pessoa} other {# pessoas}}.',
-  'review.sheet.lastMine': 'Sua última avaliação: {score}, em {date}.',
+  'review.sheet.lastMine': 'Sua última avaliação: {score}, em {date}',
   'review.sheet.overall': 'Nota geral',
   'review.sheet.overallHelp':
     'De 0 a 100, na mesma escala dos atributos: 70 é um jogador mediano do grupo.',
@@ -74,13 +74,15 @@ export const review = {
   'review.attributes.organizers': 'Organizadores',
   'review.attributes.count': '{count, plural, one {# pessoa} other {# pessoas}}',
   'review.attributes.none': 'Ninguém avaliou atributos ainda.',
+  'review.attributes.tooFew':
+    'Poucas pessoas avaliaram atributos: cada um aparece quando 3 pessoas o avaliarem.',
 
   'review.list.title': 'Quem avaliou',
   'review.list.hint': 'Só os organizadores veem. Vale a última avaliação de cada pessoa.',
   'review.list.organizer': 'Organizador',
   'review.list.outlier': 'Longe da média',
   'review.list.outlierHint': 'Está a {gap} pontos ou mais da média do grupo.',
-  'review.list.withAttributes': '{count, plural, one {e # atributo} other {e # atributos}}',
+  'review.list.withAttributes': '{count, plural, one {# atributo} other {# atributos}}',
   'review.list.empty': 'Ninguém avaliou ainda.',
 
   'review.session.title': 'Avalie quem jogou',

@@ -1946,7 +1946,7 @@ export function createSeed(now: Date): Seed {
   ]
 
   /*
-   * Reviews: six teammates and an organizer, each reviewing twice, five weeks
+   * Reviews: six teammates and an organizer, each reviewing twice, weeks
    * apart, so the trend has a past. Some also rate the groups of the player's
    * position. Guests have none, and Diego only two: too few to show.
    */
@@ -1960,15 +1960,16 @@ export function createSeed(now: Date): Seed {
         .flatMap((reviewer, index) => {
           /* The old 1 to 5 seed rating on the 0 to 100 scale: 3 is 70, a step 12. */
           const base = 70 + (person.rating - 3) * 12
-          const detailed = index % 3 === 0
-          return [6, 1].map((weeks, round) => {
+          const detailed = index % 2 === 0
+          /* A first round some two months ago and a second in the last weeks, spread by reviewer. */
+          return [8 - (index % 3), 1 + (index % 3)].map((weeks, round) => {
             const overall = skillScore(base - (1 - round) * 3 + Math.floor(random() * 9) - 4)
             return {
               id: `review-${person.key}-${reviewer}-${String(round)}`,
               groupId: seedIds.group,
               playerId: pid(person.key),
               reviewerId: pid(reviewer),
-              at: iso(kickoff - weeks * 7 * day + (3 + index) * hour),
+              at: iso(nowMs - weeks * 7 * day + index * hour),
               voice: reviewer === 'leo' ? ('organizer' as const) : ('player' as const),
               overall,
               attributes: detailed

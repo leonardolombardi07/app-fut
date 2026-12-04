@@ -15,6 +15,7 @@ import {
   type Player,
   type Review,
   type ReviewAccess,
+  type Consensus,
   type ReviewSummary,
   type ReviewTrendPoint,
 } from '@repo/domain'
@@ -91,7 +92,12 @@ export function ReviewsTab({
           <TrendSection trend={trend} mine={mine} everything={access.kind === 'everything'} />
         ) : null}
         {reads ? (
-          <AttributesSection player={player} summary={summary} membership={membership} />
+          <AttributesSection
+            player={player}
+            summary={summary}
+            membership={membership}
+            everything={access.kind === 'everything'}
+          />
         ) : null}
         {access.kind === 'everything' ? <WhoSection summary={summary} groupId={groupId} /> : null}
       </div>
@@ -424,24 +430,35 @@ function TrendSection({
   )
 }
 
-/** The group's view of each attribute beside the organizers' numbers. */
+/**
+ * The group's view of each attribute beside the organizers' numbers. Others
+ * than the organizers see an attribute only once three people rated it, as
+ * with the main score: fewer would give one opinion away.
+ */
 function AttributesSection({
   player,
   summary,
   membership,
+  everything,
 }: {
   player: Player
   summary: ReviewSummary
   membership: Membership | undefined
+  everything: boolean
 }) {
   const intl = useIntl()
-  const groups = groupsFor(player.position).filter((group) => summary.groups.has(group))
+  function shown(consensus: Consensus | undefined): consensus is Consensus {
+    return consensus !== undefined && (everything || consensus.reviewers >= minReviewersShown)
+  }
+  const groups = groupsFor(player.position).filter((group) => shown(summary.groups.get(group)))
   return (
     <Section title={intl.formatMessage({ id: 'review.attributes.title' })}>
       <Card className="flex flex-col gap-2" data-testid="review-attributes-summary">
         {groups.length === 0 ? (
           <p className="text-text-muted">
-            <FormattedMessage id="review.attributes.none" />
+            <FormattedMessage
+              id={summary.groups.size === 0 ? 'review.attributes.none' : 'review.attributes.tooFew'}
+            />
           </p>
         ) : (
           <>
@@ -491,7 +508,7 @@ function AttributesSection({
                   ]
                   for (const detail of attributesIn(group)) {
                     const value = summary.details.get(detail.name)
-                    if (value === undefined) continue
+                    if (!shown(value)) continue
                     rows.push(
                       <tr key={detail.name} className="text-sm">
                         <th scope="row" className="py-1.5 pl-4 font-normal">
