@@ -966,7 +966,12 @@ function extras(input: EntryExtras): { note?: string; attachments?: AttachmentId
   }
 }
 
-/** Money handed from one party to another: a player paying the pot, the pot paying someone back. */
+/**
+ * Money handed from one party to another: a player paying the pot, the pot
+ * paying someone back. With `replacesId` it is an edit: the new version takes
+ * the place of the old, which stays in the log. Money: confirmed first and
+ * never in the undo history.
+ */
 export function registerPayment(
   input: {
     groupId: string
@@ -977,6 +982,7 @@ export function registerPayment(
     poolId?: string
     sessionId?: string
     competitionId?: string
+    replacesId?: string
   } & EntryExtras,
 ): Promise<boolean> {
   return send('registerPayment', {
@@ -988,6 +994,7 @@ export function registerPayment(
     ...(input.poolId === undefined ? {} : { poolId: input.poolId }),
     ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
     ...(input.competitionId === undefined ? {} : { competitionId: input.competitionId }),
+    ...(input.replacesId === undefined ? {} : { replacesId: input.replacesId }),
     ...extras(input),
     entryId: LedgerEntryId.parse(newId()),
   })

@@ -85,7 +85,13 @@ export function SummaryTiles({
 }
 
 /** Shortcuts for what an organizer records every week or month. */
-export type Preset = 'courtMonth' | 'courtDay' | 'goalkeeper' | 'equipment'
+export type Preset =
+  | 'courtMonth'
+  | 'courtDay'
+  | 'goalkeeper'
+  | 'referee'
+  | 'food'
+  | 'equipment'
 
 export type MonthlyAction =
   | { state: 'due'; monthName: string; onCharge: () => Promise<boolean> }

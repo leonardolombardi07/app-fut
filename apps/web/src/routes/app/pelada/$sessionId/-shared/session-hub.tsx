@@ -2,7 +2,7 @@ import { type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { Settings } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Suspense, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
@@ -12,6 +12,7 @@ import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
+import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { courtOf } from '../../../-shared/place-select'
 import { PlacesButton } from '../../../-shared/places/places-button'
@@ -232,6 +233,12 @@ export function SessionHub({
                   className={cn(chipClass(item.tab === tab), 'max-md:px-3')}
                 >
                   <FormattedMessage id={item.label} />
+                  {item.tab === 'ledger' ? (
+                    /* Its own boundary: waiting for the caixa never holds up the header. */
+                    <Suspense fallback={null}>
+                      <SessionLedgerBadge session={session} />
+                    </Suspense>
+                  ) : null}
                 </Link>
               ))}
             </nav>
