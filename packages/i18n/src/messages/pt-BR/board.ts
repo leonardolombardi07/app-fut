@@ -24,6 +24,7 @@ export const board = {
   'teams.balance.fair': 'Equilíbrio razoável',
   'teams.balance.poor': 'Desequilibrado',
   'teams.few': 'São precisos pelo menos 4 presentes para montar times.',
+  'teams.few.hint': 'Confirme quem vai na lista de participantes, e os times saem daqui.',
 
   'play.pick': 'Quem joga agora?',
   'play.length': 'Tempo de jogo',

@@ -8,7 +8,7 @@ import {
   type PlayerId,
   type TeamSetup,
 } from '@repo/domain'
-import { Check, Goal, Shuffle, SquareKanban, X } from 'lucide-react'
+import { Check, Goal, Shuffle, SquareKanban, UserPlus, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -42,8 +42,8 @@ import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
 import { type SessionDay } from '../use-session-day'
 import { FilterPanel } from './filter-panel'
-import { ParticipantsSheet } from '../presence/presence'
 import { GenerateSheet } from './generate-sheet'
+import { useParticipants } from './participants'
 import { SetupChoices } from './setup-choices'
 import { SortMenu } from './sort-menu'
 import { TeamLink } from './team-link'
@@ -85,11 +85,15 @@ export function TeamEditor({
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
   const [tiesOf, setTiesOf] = useState<PlayerId>()
-  const [participantsOpen, setParticipantsOpen] = useState(false)
   /* What this person looks at: never saved, never part of an edit. */
   const [filter, setFilter] = useState<BoardFilter>(noFilter)
   /* Ids for suggested teams, so they are the same team from render to render. */
   const [teamIds] = useState(() => Array.from({ length: maxBoardTeams }, () => newTeamId()))
+  const participants = useParticipants({
+    session,
+    roster,
+    manages: can('session.manage') && session.status !== 'cancelled',
+  })
 
   const setups = useMemo(
     () => teamSetups(squad.pool.length, session.playersPerTeam),
@@ -169,18 +173,29 @@ export function TeamEditor({
 
   if (teams.length === 0 && (!editable || squad.pool.length < 4)) {
     return (
-      <EmptyState
-        title={intl.formatMessage({ id: editable ? 'teams.few' : 'teams.none' })}
-        {...(editable
-          ? {
-              action: (
-                <Button variant="secondary" onClick={addTeam}>
-                  <FormattedMessage id="teams.add" />
-                </Button>
-              ),
-            }
-          : {})}
-      />
+      <>
+        <EmptyState
+          title={intl.formatMessage({ id: editable ? 'teams.few' : 'teams.none' })}
+          {...(editable
+            ? {
+                description: intl.formatMessage({ id: 'teams.few.hint' }),
+                /* Who is going comes first: teams are made from them. */
+                action: (
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <Button data-testid="teams-empty-participants" onClick={participants.open}>
+                      <UserPlus aria-hidden="true" className="size-4" />
+                      <FormattedMessage id="board.participants" />
+                    </Button>
+                    <Button variant="secondary" onClick={addTeam}>
+                      <FormattedMessage id="teams.add" />
+                    </Button>
+                  </div>
+                ),
+              }
+            : {})}
+        />
+        {participants.host}
+      </>
     )
   }
 
@@ -367,9 +382,7 @@ export function TeamEditor({
           onDuplicate={onDuplicate}
           matches={matches}
           hiddenTeams={hiddenTeams}
-          onParticipants={() => {
-            setParticipantsOpen(true)
-          }}
+          onParticipants={participants.open}
         />
       ) : (
         <LineupEditor
@@ -477,13 +490,7 @@ export function TeamEditor({
           })
         }}
       />
-      <ParticipantsSheet
-        open={participantsOpen}
-        onOpenChange={setParticipantsOpen}
-        session={session}
-        roster={roster}
-        manages={can('session.manage') && session.status !== 'cancelled'}
-      />
+      {participants.host}
       {can('ties.edit') ? (
         <TiesSheet
           groupId={session.groupId}
