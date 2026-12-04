@@ -1,4 +1,6 @@
 import {
+  competitionPlaces,
+  placeList,
   occupancyOf,
   slotsOf,
   type Competition,
@@ -44,7 +46,11 @@ export function useAgenda(venue: Venue): Agenda {
       courtId: session.courtId,
       start: Date.parse(session.startsAt),
     }))
-    const competitions = allCompetitions.filter((row) => row.venueId === venue.id)
+    /* A championship plays here when any of its venues is this one (section 18, "Places"). */
+    const competitions = allCompetitions.filter((row) =>
+      placeList(competitionPlaces(row)).some((use) => use.venueId === venue.id),
+    )
+    const courtsHere = new Set(venue.courts.map((court) => court.id))
     const games: GameSpan[] = competitions.flatMap((competition) =>
       slotsOf(
         matches.filter(
@@ -52,13 +58,20 @@ export function useAgenda(venue: Venue): Agenda {
             match.context.kind === 'competition' && match.context.competitionId === competition.id,
         ),
         competition.matchMinutes,
-      ).map((slot) => ({
-        matchId: slot.match.id,
-        competitionId: competition.id,
-        courtId: slot.courtId,
-        start: slot.start,
-        end: slot.end,
-      })),
+      )
+        /* A game's court names its venue; one with no court yet is at the main venue. */
+        .filter((slot) =>
+          slot.courtId === undefined
+            ? competition.venueId === venue.id
+            : courtsHere.has(slot.courtId),
+        )
+        .map((slot) => ({
+          matchId: slot.match.id,
+          competitionId: competition.id,
+          courtId: slot.courtId,
+          start: slot.start,
+          end: slot.end,
+        })),
     )
     return {
       items: occupancyOf({ bookings, sessions, games }),

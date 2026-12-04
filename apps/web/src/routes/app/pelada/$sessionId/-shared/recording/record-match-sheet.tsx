@@ -77,10 +77,8 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
   const [naming, setNaming] = useState(false)
   const [saving, setSaving] = useState(false)
   const venues = useVenues()
-  /* The default until said otherwise: the common case costs nothing. */
-  const [place, setPlace] = useState<MatchPlace>(() =>
-    matchPlaceAt(session.venueId, session.courtId),
-  )
+  /* The default until said otherwise, which the server stamps: the common case costs nothing. */
+  const [place, setPlace] = useState<MatchPlace>()
   const { pair } = matchUp
 
   function candidates(side: Side): readonly PlayerId[] {
@@ -110,7 +108,12 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
         }
       })
     })
-    void recordMatch({ sessionId: session.id, ...pair, goals, place }).then((saved) => {
+    void recordMatch({
+      sessionId: session.id,
+      ...pair,
+      goals,
+      ...(place === undefined ? {} : { place }),
+    }).then((saved) => {
       setSaving(false)
       if (saved !== undefined) onSaved(another)
     })
@@ -234,7 +237,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
       <MatchPlaceLine
         venues={venues}
         places={sessionPlaces(session)}
-        value={place}
+        value={place ?? matchPlaceAt(session.venueId, session.courtId)}
         onChange={setPlace}
         testId="record-place"
       />

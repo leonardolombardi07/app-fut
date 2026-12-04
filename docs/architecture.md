@@ -561,7 +561,7 @@ A session or a championship can play at more than one venue, each with the court
 - **Commands**, all compare-and-set and undoable: `setSessionPlaces` (the default and the others; the default moves only while the day is scheduled, like `updateSession`, the others until it is called off), `setCompetitionPlaces` (the main venue first) and `setMatchPlace` (session matches; a championship game moves court through `planMatches`). A match's place must be one of the places in use. `startSessionMatch` and `recordMatch` take an optional `place`.
 - **Shown quietly.** The match screen, the live start and recording a match show one muted line, the default marked as such, which opens the places in use only when there is a choice. The pelada and championship headers have a pin icon (with the number of venues when more than one) that opens the places, edited live.
 - **Still in use stays**: a court or venue named by a session's or championship's places, or by a match's place, cannot be removed or deleted.
-- **No upgrade of saved data was needed**: the new fields are optional, so a blob saved before them parses as it is, and reads as everything at the default.
+- **No upgrade of saved data was needed**: the new fields are optional, so a blob saved before them parses as it is, and reads as everything at the default. The one gap: a match saved before stamping, in a session still scheduled, follows the default if it changes; matches made since are stamped.
 
 Rejected: a list of places replacing `venueId` (hundreds of reads and the bookings would change for a case most days never have); copying the venue onto championship games (the court already says it).
 

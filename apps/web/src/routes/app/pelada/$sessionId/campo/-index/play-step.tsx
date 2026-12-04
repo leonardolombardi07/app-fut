@@ -47,10 +47,8 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
   const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'live' })
   const [starting, setStarting] = useState(false)
   const venues = useVenues()
-  /* The default until said otherwise: the common case costs nothing. */
-  const [place, setPlace] = useState<MatchPlace>(() =>
-    matchPlaceAt(session.venueId, session.courtId),
-  )
+  /* The default until said otherwise, which the server stamps: the common case costs nothing. */
+  const [place, setPlace] = useState<MatchPlace>()
 
   return (
     <div className="flex flex-col gap-4">
@@ -62,7 +60,7 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
       <MatchPlaceLine
         venues={venues}
         places={sessionPlaces(session)}
-        value={place}
+        value={place ?? matchPlaceAt(session.venueId, session.courtId)}
         onChange={setPlace}
         testId="play-place"
       />
@@ -74,11 +72,13 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
         onClick={() => {
           buzz([30, 50, 30])
           setStarting(true)
-          void startSessionMatch({ sessionId: session.id, ...matchUp.pair, place }).then(
-            (started) => {
-              if (started === undefined) setStarting(false)
-            },
-          )
+          void startSessionMatch({
+            sessionId: session.id,
+            ...matchUp.pair,
+            ...(place === undefined ? {} : { place }),
+          }).then((started) => {
+            if (started === undefined) setStarting(false)
+          })
         }}
       >
         <FormattedMessage id="play.start" />

@@ -37,7 +37,7 @@ export function MatchPlaceLine({
   const intl = useIntl()
   const listed = placeCourts(venues, places)
   /* One venue in use: the court alone says where. */
-  const courtOnly = listed.length === 1
+  const courtOnly = listed.length === 1 && listed[0]?.venue.id === value?.venueId
   const main = places.main
   const isDefault = main !== undefined && samePlace(value, main)
   const label =

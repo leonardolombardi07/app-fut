@@ -1793,8 +1793,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (input.place) checkPlace(ctx, place.venueId, place.courtId)
     /* `null` lifts the limit; absent keeps it. */
     const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
+    /* A new default court is in use where the places narrow its venue's courts. */
+    const places = rest.places?.map((use) =>
+      use.venueId === place.venueId &&
+      place.courtId !== undefined &&
+      use.courtIds.length > 0 &&
+      !use.courtIds.includes(place.courtId)
+        ? { ...use, courtIds: [...use.courtIds, place.courtId] }
+        : use,
+    )
     ctx.db.put('sessions', {
       ...rest,
+      ...(places === undefined ? {} : { places }),
       venueId: place.venueId,
       ...(place.courtId === undefined ? {} : { courtId: place.courtId }),
       ...(input.startsAt === undefined ? {} : { startsAt: input.startsAt }),

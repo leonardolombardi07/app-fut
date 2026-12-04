@@ -1,4 +1,6 @@
 import {
+  competitionPlaces,
+  placeCourts,
   abandonmentOf,
   CompetitionId,
   displayName,
@@ -141,7 +143,14 @@ function PublicTab({ championship, tab }: { championship: Championship; tab: Tab
   const venues = useVenues()
   const { competition, view, teams, matches, events } = championship
   const zonesFor = useZonesFor(competition)
-  const courts = venues.find((venue) => venue.id === competition.venueId)?.courts ?? []
+  /* Every venue's courts, named with their venue when there is more than one (section 18). */
+  const listed = placeCourts(venues, competitionPlaces(competition))
+  const courts = listed.flatMap(({ venue, courts: here }) =>
+    here.map((court) => ({
+      ...court,
+      name: listed.length > 1 ? `${venue.name}${dot}${court.name}` : court.name,
+    })),
+  )
   if (tab === 'table') {
     return (
       <div className="flex flex-col gap-6">
