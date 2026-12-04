@@ -376,6 +376,21 @@ Ten improvements ranked by impact and reach, user experience included (backlog C
 - [x] **Avatars fetch their size** (C5.9): photos served at 64/128/256/512 (`GET /photos/{id}?w=`, in the contract) in a `srcset`; the roster loads 33 kB instead of 362. Initials first, the photo fading in over them, no shift; lazy and async, high priority on the player card.
 - [x] **Tabs never block input** (C5.10): panels draw from a deferred value and hold the previous view until the next is ready (`Held`). Statistics tab switch input delay 78-435 ms to 11-50 ms. The pelada hub is unchanged.
 
+### Wave 6 (backlog C6.x, 2026-12-04)
+
+Built in nine parallel streams and merged into main; the participants stream (C6.1, C6.2.2, C6.2.9, C6.2.10, C6.10) follows. Reasoning for the model changes is in architecture.md.
+
+- [x] **Times board, Quadro** (C6.2.3, C6.2.4, C6.2.6, C6.2.7): "Adicionar jogador" at a column's foot searches participants and others as you type, and creates a new player; the waiting column sorts and follows the header's filters; a team's average opens its attribute groups, with or without the bench; columns filter by position, line and score.
+- [x] **Times board, Campo and header** (C6.2.1, C6.5, C6.2.5, C6.2.8, C6.12): the waiting players fold away, and stand beside the pitches when there are many; a team's formations are switched and added from its pitch; Sugestões counts players per team and flags uneven ones; a header control chooses what the cards show, kept per device; an empty board opens the participants list.
+- [x] **Places** (C6.3): sessions and championships can play at several venues, each with its courts; every match has a venue and a court, the default costing nothing. Shown on the venue agenda and public page.
+- [x] **Data assistant and the editable day** (C6.4, C6.7): a 0-100 logging score and a list of what to complete or check, judged against what the organizer chose to log, for sessions and championships; Dia da pelada edits and adds every event, with media, and ends on review tools instead of "O dia em números".
+- [x] **Pelada polish** (C6.6, C6.8, C6.9, C6.11): the field price becomes the court's expense in the pelada; a rich-text description; no matches list on the resenha; explanations behind "?".
+- [x] **Home** (C6.13, C6.15, C6.16, C6.19): the navigation's icons in "Tudo do grupo"; quick actions for organizers in the group header and home; the group's stories on its home; the scrollbar keeps its room so views never shift.
+- [x] **Abilities deck** (C6.14): flip cards to discover who has each ability, at `/app/grupo/$groupId/habilidades`.
+- [x] **Player reviews** (C6.17): dated reviews of a player's level (a main score, optionally attributes) replace peer stars; players see averages only from three reviewers per attribute, organizers see who reviewed.
+- [x] **Affinity** (C6.18): an Afinidade tab on the player view and one compact, searchable editor everywhere; the three levels stay.
+- Merging renamed match-data's message area to `dataReview` (it collided with player reviews' `review` ids).
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
