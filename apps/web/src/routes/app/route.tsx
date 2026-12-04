@@ -3,6 +3,7 @@ import { Outlet, createFileRoute, useLocation, useParams } from '@tanstack/react
 import { Suspense } from 'react'
 import {
   DataBoundary,
+  useLoadGrace,
   useGroupIdBehind,
   useHomeGroupId,
   useMembershipsOf,
@@ -71,6 +72,7 @@ function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
 }
 
 function Shell() {
+  useLoadGrace()
   useHistoryKeys()
   const viewer = useViewer()
   const groupId = useShownGroupId(viewer.playerId)
