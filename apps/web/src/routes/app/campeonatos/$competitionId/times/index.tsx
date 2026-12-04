@@ -62,11 +62,16 @@ function Teams({
   /*
    * Made automatically, the signed-up are shared among the teams there are,
    * at the championship's size: a championship's teams are set by its format,
-   * and a new player joins one only while registration is open.
+   * and a new player joins one only while registration is open. Once a game
+   * is played, rosters change one move at a time, never all at once.
    */
   const count = data.teams.length
   const generates =
-    editable && registrationOpen(competition, at) && count >= 2 && count <= maxBoardTeams
+    editable &&
+    registrationOpen(competition, at) &&
+    !championship.matches.some((match) => championship.played(match)) &&
+    count >= 2 &&
+    count <= maxBoardTeams
   const setups = useMemo(
     (): TeamSetup[] =>
       generates && squad.pool.length >= 4
