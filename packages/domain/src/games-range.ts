@@ -109,17 +109,62 @@ export function chosenGames(filter: GamesFilter): boolean {
  * records stay: they are the period's, not the players'.
  */
 export function playersInRange(stats: GroupStats, range: GamesRange): GroupStats {
-  return keepPlayers(stats, (days) => inGamesRange(days, range))
+  return keepPlayers(stats, (row) => inGamesRange(row.days, range))
 }
 
 /** The statistics without the players above the cap. */
 export function capPlayers(stats: GroupStats, max: number | undefined): GroupStats {
   if (max === undefined) return stats
-  return keepPlayers(stats, (days) => days <= max)
+  return keepPlayers(stats, (row) => row.days <= max)
 }
 
-function keepPlayers(stats: GroupStats, keep: (days: number) => boolean): GroupStats {
-  const players = new Map([...stats.players].filter(([, row]) => keep(row.days)))
+/*
+ * One pelada: everyone there played the one day, so who the lists hold is
+ * told by how many of the day's matches each one played. Only a match with a
+ * lineup says who played it, so on a day logged without lineups there is
+ * nothing to count and the filter is not offered.
+ */
+
+/** A bound left out is none: without either, everyone who was there counts. */
+export const DayGamesFilter = z.object({
+  min: z.number().int().positive().optional(),
+  max: z.number().int().positive().optional(),
+})
+export type DayGamesFilter = z.infer<typeof DayGamesFilter>
+
+export const everyDayGame: DayGamesFilter = {}
+
+/**
+ * The most matches anyone played: the top of what a bound can ask for. Never
+ * more than the matches with a lineup, since a floating goalkeeper on both
+ * sides of a match has it counted once for each.
+ */
+export function mostGames(stats: GroupStats): number {
+  let most = 0
+  for (const row of stats.players.values()) most = Math.max(most, row.games)
+  return Math.min(most, stats.totals.lineupMatches)
+}
+
+/** Whether a number of the day's matches falls inside the filter. */
+export function inDayGames(games: number, filter: DayGamesFilter): boolean {
+  return (
+    (filter.min === undefined || games >= filter.min) &&
+    (filter.max === undefined || games <= filter.max)
+  )
+}
+
+/**
+ * The day's statistics of the players inside the filter, as `playersInRange`
+ * keeps the period's. Someone on the day's tally only has no match to count,
+ * so any bound leaves them out, and no bound keeps them.
+ */
+export function playersByGames(stats: GroupStats, filter: DayGamesFilter): GroupStats {
+  if (filter.min === undefined && filter.max === undefined) return stats
+  return keepPlayers(stats, (row) => inDayGames(row.games, filter))
+}
+
+function keepPlayers(stats: GroupStats, keep: (row: PlayerStats) => boolean): GroupStats {
+  const players = new Map([...stats.players].filter(([, row]) => keep(row)))
   if (players.size === stats.players.size) return stats
   function kept(ids: readonly PlayerId[]): boolean {
     return ids.every((id) => players.has(id))

@@ -1,7 +1,10 @@
 import { LayoutDashboard, Sparkles, Table2, Trophy } from 'lucide-react'
 import {
   capPlayers,
+  everyDayGame,
   gamesRange,
+  playersByGames,
+  type DayGamesFilter,
   type GamesFilter,
   type GroupStats,
   type Membership,
@@ -24,7 +27,7 @@ import {
   type PeekOptions,
 } from '../player-peek'
 import { BestTeam, shapeOf, teamBoardId, useTeamBoard, type TeamShape } from './best-team'
-import { FilterHelp } from './filter-help'
+import { DayGamesControl, dayGamesLabel } from './day-games-control'
 import { automaticGames } from './games-filter'
 import { type CardOrigin } from './highlight-card'
 import { Highlights } from './highlights'
@@ -34,6 +37,7 @@ import { type MetricId } from './metrics'
 import { Overview, type DayRange } from './overview'
 import { StatsFilters } from './stats-filters'
 import { RankingPanel, type OpenRanking } from './ranking-panel'
+import { type Sample } from './sample'
 import { StatsTable } from './stats-table/stats-table'
 import { useBoards, useMetricBoard } from './use-boards'
 
@@ -56,7 +60,7 @@ export function ScopedStats({
   onTabChange,
   origin,
   empty,
-  gamesFilter = true,
+  oneDay = false,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -74,22 +78,30 @@ export function ScopedStats({
   /** What to say before anything was played. */
   empty: ReactNode
   /**
-   * Whether the tabs that rank offer who has played enough. Off for one
-   * pelada, where everyone played the one day and the default counts them all.
+   * One pelada: everyone played the one day, so the tabs that rank count the
+   * day's matches instead of peladas, and the records are the day's own.
    */
-  gamesFilter?: boolean
+  oneDay?: boolean
 }) {
   const intl = useIntl()
   const navigate = useNavigate()
   const peek = usePeek()
   const [games, setGames] = useState<GamesFilter>(automaticGames)
+  const [dayGames, setDayGames] = useState<DayGamesFilter>(everyDayGame)
   const needed = useMemo(() => gamesRange(games, stats), [games, stats])
-  const listed = useMemo(() => capPlayers(stats, needed.max), [stats, needed.max])
+  const listed = useMemo(
+    () => (oneDay ? playersByGames(stats, dayGames) : capPlayers(stats, needed.max)),
+    [oneDay, stats, dayGames, needed.max],
+  )
+  /* On one pelada the minimum is said in the day's matches: the one asked for, else any. */
+  const sample: Sample | undefined = oneDay
+    ? { unit: 'matches', count: dayGames.min ?? 1 }
+    : undefined
   const capNote =
-    needed.max === undefined
+    oneDay || needed.max === undefined
       ? undefined
       : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
-  const boards = useBoards(listed, players, needed.min, capNote)
+  const boards = useBoards(listed, players, needed.min, capNote, sample)
   const [opened, setOpenedHere] = useState<OpenRanking>()
   const openSide = useOpenSide()
   const closeSide = useCloseSide()
@@ -119,17 +131,20 @@ export function ScopedStats({
     players,
     needed.min,
     capNote,
+    sample,
   )
   const teamOpen = opened?.kind === 'highlight' && opened.id === teamBoardId
-  const teamBoard = useTeamBoard(listed, players, needed.min, teamOpen)
+  const teamBoard = useTeamBoard(listed, players, needed.min, teamOpen, sample)
   const openBoard =
     opened?.kind === 'highlight'
       ? teamOpen
         ? teamBoard
         : boards.find((board) => board.id === opened.id)
       : metricBoard
-  const listsOrigin: CardOrigin =
-    needed.max === undefined
+  const dayGamesOn = oneDay && (dayGames.min !== undefined || dayGames.max !== undefined)
+  const listsOrigin: CardOrigin = dayGamesOn
+    ? { ...origin, periodLabel: `${origin.periodLabel}${dot}${dayGamesLabel(intl, dayGames)}` }
+    : oneDay || needed.max === undefined
       ? origin
       : {
           ...origin,
@@ -168,21 +183,9 @@ export function ScopedStats({
 
   /* One subject has no period or sources to pick: only who has played enough, on the tabs that rank. */
   function gamesControl() {
-    /* No range to pick on one pelada, but who counts is asked there too: the same labelled "?". */
-    if (!gamesFilter) {
-      return (
-        <div className="-ml-2 flex">
-          <FilterHelp
-            label={intl.formatMessage({ id: 'stats.games.help' })}
-            title={intl.formatMessage({ id: 'stats.games.oneDay.title' })}
-            testId="stats-filters-games-help"
-          >
-            <p className="text-text-muted" data-testid="stats-filters-games-summary">
-              {intl.formatMessage({ id: 'stats.games.oneDay' }, { count: stats.players.size })}
-            </p>
-          </FilterHelp>
-        </div>
-      )
+    /* One pelada counts the day's matches, with the same labelled "?" beside it. */
+    if (oneDay) {
+      return <DayGamesControl stats={stats} filter={dayGames} onChange={setDayGames} />
     }
     return (
       <StatsFilters
@@ -199,6 +202,7 @@ export function ScopedStats({
       stats={stats}
       players={players}
       range={range}
+      oneDay={oneDay}
       onOpenRanking={(id) => {
         setOpened({ kind: 'metric', id })
       }}
@@ -256,6 +260,7 @@ export function ScopedStats({
                     shape={teamShape}
                     onShapeChange={setChosenShape}
                     minGames={needed.min}
+                    {...(sample === undefined ? {} : { sample })}
                     origin={listsOrigin}
                     onOpenRanking={() => {
                       setOpened({ kind: 'highlight', id: teamBoardId })
@@ -272,6 +277,7 @@ export function ScopedStats({
                 players={players}
                 viewerId={viewerId}
                 minGames={needed.min}
+                {...(sample === undefined ? {} : { sample })}
                 onOpenRanking={setOpened}
               />
             </TabPanel>
@@ -286,6 +292,7 @@ export function ScopedStats({
                   players={players}
                   memberships={memberships}
                   minGames={needed.min}
+                  {...(sample === undefined ? {} : { sample })}
                   initialSort={sort}
                   onOpenPlayer={(playerId) => {
                     if (peek) {

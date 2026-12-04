@@ -17,7 +17,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
-import { space, unknownValue, versus } from '@/lib/punctuation'
+import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { useOpenSide } from '../player-peek'
 import { Section } from '../screen'
 import { DayPanel, useOpenDay, type OpenDay } from './day-panel'
@@ -451,13 +451,21 @@ function Record({
   )
 }
 
+/**
+ * The period's records, each leading to its day and match. On one pelada they
+ * are the day's own (most goals in a match, the widest win, the team that
+ * went longest unbeaten, the fastest goal), never a period's (the pelada with
+ * most goals), and without a date: there is one.
+ */
 function Records({
   stats,
   players,
+  oneDay,
   onOpenRanking,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
+  oneDay: boolean
   onOpenRanking: ((metric: MetricId) => void) | undefined
 }) {
   const intl = useIntl()
@@ -481,8 +489,179 @@ function Records({
     const startsAt = startOf(stats.days, occasion)
     return startsAt === undefined ? '' : format.shortDay(startsAt)
   }
-  const items: ReactNode[] = []
-  if (records.biggestWin) {
+  function nameOf(playerId: PlayerId): string {
+    const player = players.get(playerId)
+    return player === undefined ? '' : displayName(player)
+  }
+  /* The day's records, in the order a resenha tells them. */
+  function dayItems(): ReactNode[] {
+    const day: ReactNode[] = []
+    const show = records.bestMatch
+    if (show) {
+      const sides = show.match.context.sides
+      day.push(
+        <Record
+          key="show"
+          testId="record-best-match"
+          title={intl.formatMessage({ id: 'stats.record.bestMatch' })}
+          occasion={show.occasion}
+          match={show.match}
+          openDay={openDay}
+        >
+          <span className="font-display text-3xl leading-none tabular-nums">
+            <FormattedMessage id="stats.record.goals" values={{ count: show.goals }} />
+          </span>
+          <span className="flex items-center gap-2 text-sm text-text-muted">
+            <Faces ids={[show.playerId]} players={players} />
+            <span className="min-w-0">
+              {nameOf(show.playerId)}
+              {sides ? (
+                <>
+                  {dot}
+                  <FormattedMessage
+                    id="stats.historic.show.detail"
+                    values={{
+                      home: sides.home.name,
+                      away: sides.away.name,
+                      score: intl.formatMessage(
+                        { id: 'stats.highlight.score' },
+                        { won: show.home, lost: show.away },
+                      ),
+                    }}
+                  />
+                </>
+              ) : null}
+            </span>
+          </span>
+        </Record>,
+      )
+    }
+    if (records.biggestWin) {
+      day.push(
+        <Record
+          key="win"
+          testId="record-biggest-win"
+          title={intl.formatMessage({ id: 'stats.record.biggestWin' })}
+          occasion={records.biggestWin.occasion}
+          match={records.biggestWin.match}
+          openDay={openDay}
+        >
+          <Score moment={records.biggestWin} />
+        </Record>,
+      )
+    }
+    const unbeaten = records.longestUnbeaten
+    if (unbeaten) {
+      day.push(
+        <Record
+          key="unbeaten"
+          testId="record-unbeaten"
+          title={intl.formatMessage({ id: 'stats.record.unbeaten' })}
+          occasion={{ kind: 'session', sessionId: unbeaten.sessionId }}
+          openDay={openDay}
+        >
+          <span className="font-display text-3xl leading-none tabular-nums">
+            <FormattedMessage id="stats.record.unbeaten.value" values={{ count: unbeaten.games }} />
+          </span>
+          <span className="text-sm text-text-muted">
+            <FormattedMessage
+              id="stats.record.unbeaten.detail"
+              values={{ team: unbeaten.team, won: unbeaten.won, drawn: unbeaten.drawn }}
+            />
+          </span>
+        </Record>,
+      )
+    }
+    /* Who stayed on longest, unless it is the unbeaten run told again. */
+    const stay = records.longestStay
+    if (stay && !(unbeaten?.team === stay.team && unbeaten.games === stay.wins)) {
+      day.push(
+        <Record
+          key="stay"
+          testId="record-stay"
+          title={intl.formatMessage({ id: 'stats.historic.stay' })}
+          occasion={{ kind: 'session', sessionId: stay.sessionId }}
+          openDay={openDay}
+        >
+          <span className="font-display text-3xl leading-none tabular-nums">
+            <FormattedMessage id="stats.record.wins" values={{ count: stay.wins }} />
+          </span>
+          <span className="text-sm text-text-muted">{stay.team}</span>
+        </Record>,
+      )
+    }
+    const fastest = records.fastestGoal
+    if (fastest) {
+      const team = fastest.match.context.sides?.[fastest.side].name ?? ''
+      day.push(
+        <Record
+          key="fastest"
+          testId="record-fastest-goal"
+          title={intl.formatMessage({ id: 'stats.record.fastestGoal' })}
+          occasion={fastest.occasion}
+          match={fastest.match}
+          openDay={openDay}
+        >
+          <span className="font-display text-3xl leading-none tabular-nums">
+            <FormattedMessage id="stats.record.minute" values={{ minute: fastest.minute }} />
+          </span>
+          <span className="flex items-center gap-2 text-sm text-text-muted">
+            {fastest.scorerId === undefined ? (
+              team
+            ) : (
+              <>
+                <Faces ids={[fastest.scorerId]} players={players} />
+                <FormattedMessage
+                  id="stats.record.fastestGoal.by"
+                  values={{ name: nameOf(fastest.scorerId), team }}
+                />
+              </>
+            )}
+          </span>
+        </Record>,
+      )
+    }
+    if (records.mostGoalsMatch) {
+      day.push(
+        <Record
+          key="match"
+          testId="record-most-goals-match"
+          title={intl.formatMessage({ id: 'stats.record.mostGoalsMatch' })}
+          occasion={records.mostGoalsMatch.occasion}
+          match={records.mostGoalsMatch.match}
+          openDay={openDay}
+        >
+          <Score moment={records.mostGoalsMatch} />
+        </Record>,
+      )
+    }
+    const comeback = records.biggestComeback
+    if (comeback) {
+      const sides = comeback.match.context.sides
+      const loser = comeback.winner === 'home' ? sides?.away.name : sides?.home.name
+      day.push(
+        <Record
+          key="comeback"
+          testId="record-comeback"
+          title={intl.formatMessage({ id: 'stats.historic.comeback' })}
+          occasion={comeback.occasion}
+          match={comeback.match}
+          openDay={openDay}
+        >
+          <Score moment={comeback} />
+          <span className="text-sm text-text-muted">
+            <FormattedMessage
+              id="stats.historic.comeback.detail"
+              values={{ deficit: comeback.deficit, loser: loser ?? '' }}
+            />
+          </span>
+        </Record>,
+      )
+    }
+    return day
+  }
+  const items: ReactNode[] = oneDay ? dayItems() : []
+  if (!oneDay && records.biggestWin) {
     items.push(
       <Record
         key="win"
@@ -497,7 +676,7 @@ function Records({
       </Record>,
     )
   }
-  if (records.mostGoalsMatch) {
+  if (!oneDay && records.mostGoalsMatch) {
     items.push(
       <Record
         key="match"
@@ -512,7 +691,7 @@ function Records({
       </Record>,
     )
   }
-  if (records.mostGoalsDay) {
+  if (!oneDay && records.mostGoalsDay) {
     items.push(
       <Record
         key="day"
@@ -532,7 +711,7 @@ function Records({
     )
   }
   const bestDayPlayer = records.bestDay ? players.get(records.bestDay.playerId) : undefined
-  if (records.bestDay && bestDayPlayer) {
+  if (!oneDay && records.bestDay && bestDayPlayer) {
     items.push(
       <Record
         key="player-day"
@@ -586,7 +765,10 @@ function Records({
   }
   if (items.length === 0) return null
   return (
-    <Section title={intl.formatMessage({ id: 'stats.records.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'stats.records.title' })}
+      {...(oneDay ? { help: intl.formatMessage({ id: 'stats.dayRecords.hint' }) } : {})}
+    >
       <ul className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3 @7xl:grid-cols-5">
         {items}
       </ul>
@@ -602,6 +784,7 @@ export function Overview({
   stats,
   players,
   range,
+  oneDay = false,
   periodLabel,
   onOpenRanking,
   onOpenTable,
@@ -610,6 +793,8 @@ export function Overview({
   players: ReadonlyMap<PlayerId, Player>
   /** The calendar the period covers; without it (one pelada) there are no days to compare. */
   range: DayRange | undefined
+  /** One pelada: its records are the day's own. */
+  oneDay?: boolean
   /** What the numbers cover, said again on what a card opens. */
   periodLabel?: string
 } & OverviewOpeners) {
@@ -623,7 +808,7 @@ export function Overview({
         {...(onOpenTable === undefined ? {} : { onOpenTable })}
       />
       {range === undefined ? null : <DayByDay days={stats.days} range={range} />}
-      <Records stats={stats} players={players} onOpenRanking={onOpenRanking} />
+      <Records stats={stats} players={players} oneDay={oneDay} onOpenRanking={onOpenRanking} />
     </div>
   )
 }

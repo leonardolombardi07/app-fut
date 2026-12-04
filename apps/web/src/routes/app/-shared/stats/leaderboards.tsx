@@ -20,6 +20,7 @@ import { PointsHelp } from './points'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { ResultRecord } from '../result-disc'
+import { daysSample, type Sample } from './sample'
 
 /** The boards, in the order they are shown: the headline numbers first. */
 const boards: readonly MetricId[] = [
@@ -112,14 +113,14 @@ function Board({
   entries,
   players,
   viewerId,
-  minGames,
+  sample,
   onOpenRanking,
 }: {
   metricId: MetricId
   entries: readonly Ranked[]
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
-  minGames: number
+  sample: Sample
   onOpenRanking: (ranking: OpenRanking) => void
 }) {
   const intl = useIntl()
@@ -173,7 +174,7 @@ function Board({
             <span className="block truncate font-semibold">{title}</span>
             {metric.rate === true ? (
               <span className="block text-xs text-text-muted">
-                <FormattedMessage id="stats.board.minGames" values={{ count: minGames }} />
+                <FormattedMessage id="stats.board.minGames" values={sample} />
               </span>
             ) : null}
           </span>
@@ -296,15 +297,19 @@ export function Leaderboards({
   players,
   viewerId,
   minGames,
+  sample,
   onOpenRanking,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
   minGames: number
+  /** How the boards say the minimum; peladas by default. */
+  sample?: Sample
   onOpenRanking: (ranking: OpenRanking) => void
 }) {
   const intl = useIntl()
+  const said = sample ?? daysSample(minGames)
   const filled = useMemo(() => {
     function nameOf(row: PlayerStats): string {
       const player = players.get(row.playerId)
@@ -335,7 +340,7 @@ export function Leaderboards({
             entries={entries}
             players={players}
             viewerId={viewerId}
-            minGames={minGames}
+            sample={said}
             onOpenRanking={onOpenRanking}
           />
         ))}

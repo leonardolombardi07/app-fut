@@ -15,6 +15,7 @@ import {
   timedMinutes,
   type Match,
   type MatchEvent,
+  type MatchMinute,
   type Side,
 } from './match'
 import { type Attendance, type Session, type SessionTally } from './session'
@@ -260,6 +261,20 @@ export type GroupRecords = {
    * longest. A championship has no "winner stays on", so it never counts.
    */
   longestStay: { sessionId: SessionId; team: string; wins: number } | undefined
+  /**
+   * Most matches in a row without a loss by one team in one pelada, two at
+   * least: a draw keeps the run going, only a defeat ends it. Read from the
+   * match's own sides, like the stay.
+   */
+  longestUnbeaten:
+    { sessionId: SessionId; team: string; games: number; won: number; drawn: number } | undefined
+  /**
+   * The goal scored earliest into its match, by the minute it carries. Goals
+   * without a minute never count: a minute is never guessed. Own goals are
+   * left out; `scorerId` is absent for a goal nobody was credited with.
+   */
+  fastestGoal:
+    (MatchMoment & { minute: MatchMinute; side: Side; scorerId: PlayerId | undefined }) | undefined
 }
 
 export type GroupStats = {
@@ -511,9 +526,13 @@ export function groupStats(input: GroupStatsInput): GroupStats {
     bestMatch: undefined,
     biggestComeback: undefined,
     longestStay: undefined,
+    longestUnbeaten: undefined,
+    fastestGoal: undefined,
   }
   /** Wins in a row of each team of each pelada, while it lasts. */
   const stays = new Map<string, number>()
+  /** Matches without a loss of each team of each pelada, while it lasts. */
+  const unbeaten = new Map<string, { games: number; won: number; drawn: number }>()
   let assists = 0
   let yellow = 0
   let red = 0
@@ -570,6 +589,26 @@ export function groupStats(input: GroupStatsInput): GroupStats {
         if (wins >= 2 && wins > (records.longestStay?.wins ?? 0)) {
           records.longestStay = { sessionId, team: match.context.sides[side].name, wins }
         }
+        const previous = unbeaten.get(stayKey) ?? { games: 0, won: 0, drawn: 0 }
+        const run =
+          outcome === 'draw'
+            ? { ...previous, games: previous.games + 1, drawn: previous.drawn + 1 }
+            : outcome === side
+              ? { ...previous, games: previous.games + 1, won: previous.won + 1 }
+              : { games: 0, won: 0, drawn: 0 }
+        unbeaten.set(stayKey, run)
+        if (run.games >= 2 && run.games > (records.longestUnbeaten?.games ?? 0)) {
+          records.longestUnbeaten = { sessionId, team: match.context.sides[side].name, ...run }
+        }
+      }
+    }
+    // A goal without a minute says nothing about when it went in.
+    for (const goal of creditedGoals(events)) {
+      if (goal.minute === undefined) continue
+      const side = scoringSideOf(match, goal)
+      if (side === undefined) continue
+      if (goal.minute < (records.fastestGoal?.minute ?? Number.POSITIVE_INFINITY)) {
+        records.fastestGoal = { ...moment, minute: goal.minute, side, scorerId: goal.scorerId }
       }
     }
 

@@ -1,9 +1,7 @@
 import { type Membership, type Session } from '@repo/domain'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
-import { BarChart3 } from 'lucide-react'
-import { FormattedMessage, useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
+import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useGroup, useMemberships, usePlayers, useSession, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -50,30 +48,9 @@ function Stats({ session }: { session: Session }) {
   const squad = useSessionSquad(session)
   const day = format.shortDay(session.startsAt)
   const label = session.name === undefined ? day : `${day}${dot}${session.name}`
-  const year = new Date(session.startsAt).getFullYear()
 
   return (
-    <SessionHub
-      session={session}
-      tab="stats"
-      squad={squad}
-      actions={
-        access === 'member' ? (
-          <Link
-            to="/app/grupo/$groupId/estatisticas"
-            params={{ groupId: session.groupId }}
-            search={{ periodo: String(year) }}
-            className={buttonClass({ variant: 'ghost', size: 'sm' })}
-            data-testid="stats-in-group"
-          >
-            <BarChart3 aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">
-              <FormattedMessage id="embedded.stats.inGroup" />
-            </span>
-          </Link>
-        ) : null
-      }
-    >
+    <SessionHub session={session} tab="stats" squad={squad}>
       <ScopedStats
         stats={stats}
         players={players}
@@ -82,7 +59,7 @@ function Stats({ session }: { session: Session }) {
         viewerId={viewer.playerId}
         teamSize={session.playersPerTeam}
         range={undefined}
-        gamesFilter={false}
+        oneDay
         tab={aba ?? 'geral'}
         onTabChange={(next) => {
           void navigate({

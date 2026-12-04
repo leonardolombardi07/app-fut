@@ -13,22 +13,22 @@ export const stats = {
   'stats.highlight.charm.value': '+{points} pp',
   'stats.highlight.charm.detail': 'Aproveitamento dos companheiros: {with} com ele, {without} sem',
   'stats.highlight.missing.charm':
-    'Ainda não dá para comparar ninguém: é preciso {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} com e sem os mesmos companheiros. Diminua o mínimo de peladas para ver.',
+    '{unit, select, matches {Ainda não dá para comparar ninguém: é preciso {count, plural, one {# partida} other {# partidas}} com e sem os mesmos companheiros. Diminua o mínimo de partidas para ver.} other {Ainda não dá para comparar ninguém: é preciso {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} com e sem os mesmos companheiros. Diminua o mínimo de peladas para ver.}}',
   'stats.rule.charm':
-    'Quanto o aproveitamento dos companheiros sobe quando jogam com ele, em pontos percentuais, contra os jogos deles sem ele; com pelo menos {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} para comparar. Só aparece quem melhora o time',
+    '{unit, select, matches {Quanto o aproveitamento dos companheiros sobe quando jogam com ele, em pontos percentuais, contra os jogos deles sem ele; com pelo menos {count, plural, one {# partida} other {# partidas}} no dia. Só aparece quem melhora o time} other {Quanto o aproveitamento dos companheiros sobe quando jogam com ele, em pontos percentuais, contra os jogos deles sem ele; com pelo menos {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} para comparar. Só aparece quem melhora o time}}',
 
   'stats.team.title': 'Seleção',
   'stats.team.rule':
-    'No gol, quem menos sofreu gols por jogo como goleiro. Na linha, a maior nota: pontos por jogo mais gols e assistências por jogo. Todos com pelo menos {count, plural, one {# pelada} other {# peladas}}; no gol, também {count, plural, one {# jogo} other {# jogos}} como goleiro. Nota igual: mais jogos, depois mais gols.',
+    '{unit, select, matches {No gol, quem menos sofreu gols por jogo como goleiro. Na linha, a maior nota: pontos por jogo mais gols e assistências por jogo. Todos com pelo menos {count, plural, one {# partida} other {# partidas}} no dia. Nota igual: mais jogos, depois mais gols.} other {No gol, quem menos sofreu gols por jogo como goleiro. Na linha, a maior nota: pontos por jogo mais gols e assistências por jogo. Todos com pelo menos {count, plural, one {# pelada} other {# peladas}}; no gol, também {count, plural, one {# jogo} other {# jogos}} como goleiro. Nota igual: mais jogos, depois mais gols.}}',
   'stats.team.missing':
-    '{open, plural, one {Falta # jogador} other {Faltam # jogadores}} de linha com {count, plural, one {# pelada} other {# peladas}} para completar o time. Diminua o mínimo de peladas ou escolha um time menor.',
+    '{unit, select, matches {{open, plural, one {Falta # jogador} other {Faltam # jogadores}} de linha com {count, plural, one {# partida} other {# partidas}} para completar o time. Diminua o mínimo de partidas ou escolha um time menor.} other {{open, plural, one {Falta # jogador} other {Faltam # jogadores}} de linha com {count, plural, one {# pelada} other {# peladas}} para completar o time. Diminua o mínimo de peladas ou escolha um time menor.}}',
   'stats.team.open': 'Vaga',
   'stats.condensed.you':
     '{games, plural, one {# jogo} other {# jogos}} · {rate} de aproveitamento · {goals, plural, one {# gol} other {# gols}}',
   'stats.team.open.why':
-    '{placed, plural, =0 {Nenhum jogador de linha tem} one {Só # jogador de linha tem} other {Só # jogadores de linha têm}} {count, plural, one {# pelada} other {# peladas}} ou mais, e {placed, plural, =0 {não há quem pôr aqui} one {ele já está no time} other {todos já estão no time}}. Diminua o mínimo de peladas para preencher.',
+    '{unit, select, matches {{placed, plural, =0 {Nenhum jogador de linha tem} one {Só # jogador de linha tem} other {Só # jogadores de linha têm}} {count, plural, one {# partida} other {# partidas}} ou mais, e {placed, plural, =0 {não há quem pôr aqui} one {ele já está no time} other {todos já estão no time}}. Diminua o mínimo de partidas para preencher.} other {{placed, plural, =0 {Nenhum jogador de linha tem} one {Só # jogador de linha tem} other {Só # jogadores de linha têm}} {count, plural, one {# pelada} other {# peladas}} ou mais, e {placed, plural, =0 {não há quem pôr aqui} one {ele já está no time} other {todos já estão no time}}. Diminua o mínimo de peladas para preencher.}}',
   'stats.team.noKeeper.why':
-    'Ninguém tem {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} no gol. Diminua o mínimo de peladas para ver um goleiro.',
+    '{unit, select, matches {Ninguém com {count, plural, one {# partida} other {# partidas}} jogou no gol. Diminua o mínimo de partidas para ver um goleiro.} other {Ninguém tem {count, plural, one {# pelada} other {# peladas}} e {count, plural, one {# jogo} other {# jogos}} no gol. Diminua o mínimo de peladas para ver um goleiro.}}',
   'stats.team.noKeeper': 'Sem goleiro com o mínimo',
   'stats.team.score': 'Nota',
   'stats.team.conceded': 'Gols sofridos por jogo',
@@ -139,7 +139,7 @@ export const stats = {
   'stats.highlight.allDays': '{days}/{total}',
   'stats.highlight.goalsCount': '{count, plural, one {# gol} other {# gols}}',
   'stats.highlight.missing.games':
-    'Ninguém tem {count, plural, one {# pelada} other {# peladas}} ainda. Diminua o mínimo de peladas para ver.',
+    '{unit, select, matches {Ninguém tem {count, plural, one {# partida} other {# partidas}} no dia. Diminua o mínimo de partidas para ver.} other {Ninguém tem {count, plural, one {# pelada} other {# peladas}} ainda. Diminua o mínimo de peladas para ver.}}',
   'stats.highlight.missing.together':
     'Nenhum grupo assim venceu jogando junto {count, plural, one {# jogo} other {# jogos}} ou mais. Diminua o mínimo de peladas para ver.',
   'stats.highlight.goals': 'Artilheiro',
@@ -232,16 +232,16 @@ export const stats = {
   'stats.ranking.table': 'Abrir na tabela',
   'stats.ranking.resize': 'Largura do ranking',
   'stats.ranking.rateRule':
-    '{hint} Com pelo menos {count, plural, one {# pelada} other {# peladas}}.',
+    '{unit, select, matches {{hint} Com pelo menos {count, plural, one {# partida} other {# partidas}} no dia.} other {{hint} Com pelo menos {count, plural, one {# pelada} other {# peladas}}.}}',
   'stats.ranking.sample':
-    '{games, plural, =0 {sem jogos registrados} one {# jogo} other {# jogos}} · {days, plural, one {# pelada} other {# peladas}}',
+    '{unit, select, matches {{games, plural, =0 {sem jogos registrados} one {# partida} other {# partidas}}} other {{games, plural, =0 {sem jogos registrados} one {# jogo} other {# jogos}} · {days, plural, one {# pelada} other {# peladas}}}}',
   'stats.board.open': 'Ver o ranking completo',
   'stats.ranking.search': 'Filtrar por jogador',
   'stats.ranking.mine': 'Só os meus',
   'stats.ranking.empty': 'Ninguém com esse nome nesse ranking',
   'stats.rule.goals': 'Todos os gols do período, inclusive os do total do dia',
   'stats.rule.pointsRate':
-    'Pontos sobre pontos possíveis, com pelo menos {count, plural, one {# pelada} other {# peladas}}',
+    '{unit, select, matches {Pontos sobre pontos possíveis, com pelo menos {count, plural, one {# partida} other {# partidas}} no dia} other {Pontos sobre pontos possíveis, com pelo menos {count, plural, one {# pelada} other {# peladas}}}}',
   'stats.rule.combo':
     'Aproveitamento no mesmo time, com pelo menos {count, plural, one {# jogo} other {# jogos}} juntos; empate: mais jogos, depois mais vitórias',
   'stats.rule.link': 'Gols de um com passe do outro',
@@ -251,7 +251,7 @@ export const stats = {
   'stats.rule.classic': 'Quem mais se enfrentou em lados opostos; empate: o mais equilibrado',
   'stats.rule.assists': 'Passes para gol anotados',
   'stats.rule.wall':
-    'Gols sofridos pelo time por jogo, com pelo menos {count, plural, one {# pelada} other {# peladas}}; menos é melhor',
+    '{unit, select, matches {Gols sofridos pelo time por jogo, com pelo menos {count, plural, one {# partida} other {# partidas}} no dia; menos é melhor} other {Gols sofridos pelo time por jogo, com pelo menos {count, plural, one {# pelada} other {# peladas}}; menos é melhor}}',
   'stats.rule.hatTricks': 'Jogos com três gols ou mais',
   'stats.rule.crowns': 'Vezes eleito o melhor da pelada',
   'stats.rule.always': 'Peladas do período em que esteve',
@@ -398,7 +398,8 @@ export const stats = {
   'stats.logging.count': '{count} de {total}',
 
   'stats.board.you': 'Você',
-  'stats.board.minGames': 'Com pelo menos {count, plural, one {# pelada} other {# peladas}}',
+  'stats.board.minGames':
+    '{unit, select, matches {Com pelo menos {count, plural, one {# partida} other {# partidas}}} other {Com pelo menos {count, plural, one {# pelada} other {# peladas}}}}',
   'stats.board.alsoTied':
     '{count, plural, one {E mais # empatado nessa posição} other {E mais # empatados nessa posição}}',
   'stats.board.pairs': 'Duplas que mais vencem',
@@ -414,7 +415,7 @@ export const stats = {
   'stats.table.player': 'Jogador',
   'stats.table.search.clear': 'Limpar a busca',
   'stats.table.hint':
-    'Médias contam a partir de {count, plural, one {# pelada} other {# peladas}}. Um traço é o que não foi anotado.',
+    '{unit, select, matches {{count, plural, one {Todo mundo que jogou entra, com qualquer número de partidas.} other {Só entra quem jogou pelo menos # partidas do dia.}} Um traço é o que não foi anotado.} other {Médias contam a partir de {count, plural, one {# pelada} other {# peladas}}. Um traço é o que não foi anotado.}}',
   'stats.table.fewGames': 'Poucos jogos para entrar no ranking',
   'stats.table.ranges': 'Números',
   'stats.table.ranges.hint': 'Médias só contam quem chegou ao mínimo de jogos, como nos rankings.',

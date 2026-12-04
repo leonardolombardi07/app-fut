@@ -23,6 +23,7 @@ import { countsOf, type ResultCounts } from '../result-disc'
 import { metrics, rank, type MetricId } from './metrics'
 import { useMetricFormat } from './metric-format'
 import { type PointsNote } from './points'
+import { type Sample } from './sample'
 
 /*
  * Every highlight is the top of a full ranking: the card shows who is first,
@@ -148,6 +149,7 @@ export function useBoards<Stats extends GroupStats | undefined>(
   players: ReadonlyMap<PlayerId, Player>,
   minGames: number,
   capNote: string | undefined,
+  sample?: Sample,
 ): Stats extends GroupStats ? readonly Board[] : undefined
 export function useBoards(
   stats: GroupStats | undefined,
@@ -155,7 +157,12 @@ export function useBoards(
   minGames: number,
   /** Who the maximum of games left out, said under every rule. */
   capNote: string | undefined,
+  /** How the rules say the minimum; peladas by default. */
+  sample?: Sample,
 ): readonly Board[] | undefined {
+  /* Plain values, so the lists are not worked out again for an equal sample. */
+  const sampleUnit = sample?.unit ?? 'days'
+  const sampleCount = sample?.count ?? minGames
   const intl = useIntl()
   const format = useFormat()
   return useMemo(() => {
@@ -168,7 +175,7 @@ export function useBoards(
       return intl.formatMessage({ id: 'stats.highlight.games' }, { count })
     }
     function rule(id: MessageKey): string {
-      const text = intl.formatMessage({ id }, { count: minGames })
+      const text = intl.formatMessage({ id }, { unit: sampleUnit, count: sampleCount })
       return capNote === undefined ? text : `${text}${dot}${capNote}`
     }
     const rows = [...stats.players.values()]
@@ -459,7 +466,7 @@ export function useBoards(
       { least: Math.max(2, days), rule: rule('stats.rule.always') },
     )
     return boards
-  }, [stats, players, minGames, capNote, intl, format])
+  }, [stats, players, minGames, capNote, sampleUnit, sampleCount, intl, format])
 }
 
 /** The full ranking of one statistic, in the same shape as a highlight's. */
@@ -469,9 +476,12 @@ export function useMetricBoard(
   players: ReadonlyMap<PlayerId, Player>,
   minGames: number,
   capNote: string | undefined,
+  sample?: Sample,
 ): Board | undefined {
   const intl = useIntl()
   const formatValue = useMetricFormat()
+  const sampleUnit = sample?.unit ?? 'days'
+  const sampleCount = sample?.count ?? minGames
   return useMemo(() => {
     if (metricId === undefined) return undefined
     const metric = metrics[metricId]
@@ -483,7 +493,7 @@ export function useMetricBoard(
       metric.rate === true
         ? intl.formatMessage(
             { id: 'stats.ranking.rateRule' },
-            { hint: intl.formatMessage({ id: metric.hint }), count: minGames },
+            { hint: intl.formatMessage({ id: metric.hint }), unit: sampleUnit, count: sampleCount },
           )
         : intl.formatMessage({ id: metric.hint })
     return {
@@ -502,12 +512,12 @@ export function useMetricBoard(
           value: formatValue(metric, entry.value),
           detail: intl.formatMessage(
             { id: 'stats.ranking.sample' },
-            { games: entry.row.games, days: entry.row.days },
+            { games: entry.row.games, days: entry.row.days, unit: sampleUnit },
           ),
           haystack: normalize(name),
           place: entry.place,
         }
       }),
     }
-  }, [metricId, stats, players, minGames, capNote, intl, formatValue])
+  }, [metricId, stats, players, minGames, capNote, sampleUnit, sampleCount, intl, formatValue])
 }
