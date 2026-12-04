@@ -292,7 +292,7 @@ export const pelada = {
   'play.assist.hint': 'Opcional.',
   'play.assist.skip': 'Pular',
   'play.assist.done': 'Passe de {name}',
-  'play.over': 'Esta pelada já foi encerrada. Para completar, use Partidas.',
+  'play.over': 'Esta pelada já foi encerrada. Ainda dá para corrigir e completar os lances.',
   'wrap.finishBlocked': 'Termine a partida que está rolando antes de encerrar.',
   'recap.headline.goals': '{count, plural, one {# gol} other {# gols}} na conta.',
 } as const

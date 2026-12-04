@@ -23,6 +23,7 @@ export function MatchLines({
   events,
   day,
   title,
+  titled = true,
   onAttach,
 }: {
   match: Match
@@ -30,6 +31,8 @@ export function MatchLines({
   day: SessionDay
   /** "Partida 2", over the list. */
   title: string
+  /** False where the match is already named just above, as in the day's review. */
+  titled?: boolean
   onAttach: AttachMedia | undefined
 }) {
   const intl = useIntl()
@@ -44,8 +47,14 @@ export function MatchLines({
 
   return (
     <section className="flex flex-col gap-2" data-testid="match-lines">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold tracking-wide uppercase">{title}</h3>
+      <div
+        className={
+          titled ? 'flex items-center justify-between gap-2' : 'flex items-center justify-end gap-2'
+        }
+      >
+        <h3 className={titled ? 'text-sm font-semibold tracking-wide uppercase' : 'sr-only'}>
+          {title}
+        </h3>
         <IconButton
           label={addLabel}
           data-testid="lines-add"
@@ -64,7 +73,8 @@ export function MatchLines({
       ) : (
         <ol className="divide-y divide-border rounded-2xl border-2 border-text">
           {lines.map((event) => {
-            const team = event.teamId === home.id ? home : event.teamId === away.id ? away : undefined
+            const team =
+              event.teamId === home.id ? home : event.teamId === away.id ? away : undefined
             const { title: line, detail } = describe(intl, context, event)
             const current = event.type === 'goal' ? (credited.get(event.id) ?? event) : event
             const body = (
@@ -112,7 +122,10 @@ export function MatchLines({
                     data-testid="lines-edit"
                     className="flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-xl px-2 text-left active:bg-surface-muted"
                     onClick={() => {
-                      setDraft({ step: 'form', draft: { start: startOf(current), editing: current } })
+                      setDraft({
+                        step: 'form',
+                        draft: { start: startOf(current), editing: current },
+                      })
                     }}
                   >
                     {body}
@@ -121,7 +134,9 @@ export function MatchLines({
                     </span>
                   </button>
                 ) : (
-                  <span className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-2">{body}</span>
+                  <span className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-2">
+                    {body}
+                  </span>
                 )}
                 <IconButton
                   label={intl.formatMessage({ id: 'event.remove' })}

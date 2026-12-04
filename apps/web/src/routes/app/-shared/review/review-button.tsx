@@ -9,13 +9,7 @@ import { ScoreGauge } from './score-gauge'
  * score as a small ring, and a count of what needs a look. Like the board's
  * Sugestoes button, the state reads at a glance and one tap opens the list.
  */
-export function ReviewButton({
-  review,
-  onOpen,
-}: {
-  review: LoggingReview
-  onOpen: () => void
-}) {
+export function ReviewButton({ review, onOpen }: { review: LoggingReview; onOpen: () => void }) {
   const intl = useIntl()
   const label = intl.formatMessage(
     { id: 'review.open' },

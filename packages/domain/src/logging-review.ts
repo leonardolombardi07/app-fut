@@ -93,6 +93,11 @@ export type ReviewInput = {
    * still being played. A championship passes false.
    */
   over: boolean
+  /**
+   * Whether lineups can be logged here, and so judged. A championship game
+   * takes its sides from the rosters at kick-off and has no lineup editor yet.
+   */
+  lineups?: boolean
 }
 
 /*
@@ -140,10 +145,12 @@ export function loggingReview(input: ReviewInput): LoggingReview {
    * the lineups only when every match has them.
    */
   if (confirmed !== undefined && confirmed.length > 0 && (over || matches.length > 0)) {
-    const lined = logs.length > 0 && logs.every(({ match, log }) => {
-      const sides = participantsOf(match, log, input.rosters)
-      return sides.home.length > 0 && sides.away.length > 0
-    })
+    const lined =
+      logs.length > 0 &&
+      logs.every(({ match, log }) => {
+        const sides = participantsOf(match, log, input.rosters)
+        return sides.home.length > 0 && sides.away.length > 0
+      })
     if (lined) {
       const onPitch = new Set(
         logs.flatMap(({ match, log }) => {
@@ -167,7 +174,9 @@ export function loggingReview(input: ReviewInput): LoggingReview {
     } else if (over && confirmed.every((row) => row.present === null)) {
       items.push({ kind: 'presenceUnchecked', severity: 'info', confirmed: confirmed.length })
     }
-    const absent = new Set(confirmed.flatMap((row) => (row.present === false ? [row.playerId] : [])))
+    const absent = new Set(
+      confirmed.flatMap((row) => (row.present === false ? [row.playerId] : [])),
+    )
     const played = new Set<PlayerId>()
     const where = new Set<MatchId>()
     for (const { match, log } of logs) {
@@ -272,7 +281,7 @@ export function loggingReview(input: ReviewInput): LoggingReview {
   }
 
   /* Lineups: who played each match. */
-  if (logs.length > 0) {
+  if (logs.length > 0 && input.lineups !== false) {
     const without = logs.filter(({ match, log }) => {
       const sides = participantsOf(match, log, input.rosters)
       return sides.home.length === 0 || sides.away.length === 0
@@ -306,17 +315,13 @@ export function loggingReview(input: ReviewInput): LoggingReview {
   items.sort((a, b) => order[a.severity] - order[b.severity])
 
   const weight = parts.reduce((sum, part) => sum + part.weight, 0)
-  const score =
+  const share =
     weight === 0
-      ? null
-      : Math.round(
-          100 *
-            Math.max(
-              0,
-              parts.reduce((sum, part) => sum + part.value * part.weight, 0) / weight -
-                (contradictionCost / 100) * contradictions,
-            ),
-        )
+      ? 0
+      : parts.reduce((sum, part) => sum + part.value * part.weight, 0) / weight -
+        (contradictionCost / 100) * contradictions
+  /* Down, so a day with anything left to fix never reads 100; the epsilon absorbs float error. */
+  const score = weight === 0 ? null : Math.floor(100 * Math.max(0, share) + 1e-9)
   return {
     items,
     count: items.filter((item) => item.severity !== 'info').length,

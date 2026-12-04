@@ -15,7 +15,8 @@ export const review = {
   'review.allGood': 'Tudo certo. Nada para completar no nível em que os dados foram registrados.',
   'review.toCheck': '{count, plural, one {# para ver} other {# para ver}}',
   'review.more': 'Para ir além',
-  'review.more.hint': 'Opcional: cada nível de registro vale. Mais detalhe rende mais estatísticas.',
+  'review.more.hint':
+    'Opcional: cada nível de registro vale. Mais detalhe rende mais estatísticas.',
   'review.how': 'Como a nota é calculada',
   'review.how.body':
     'A nota mede o que foi registrado no nível escolhido: um dia só com o total de gols também chega a 100. Um detalhe que ninguém começou (autores, minutos, escalações) vale metade, e sobe à medida que é completado. Cada contradição tira {cost} pontos.',
@@ -28,7 +29,7 @@ export const review = {
   'review.item.nothingLogged.hint': 'Lance os gols do dia ou registre as partidas.',
   'review.item.presenceUnchecked': 'Ninguém marcado como ausente',
   'review.item.presenceUnchecked.hint':
-    '{count, plural, one {O confirmado conta} other {Os # confirmados contam}} como presente. Marque quem faltou.',
+    '{count, plural, one {O confirmado conta como presente} other {Os # confirmados contam como presentes}}. Marque quem faltou.',
   'review.item.confirmedNotPlayed': 'Confirmados fora de todas as partidas',
   'review.item.confirmedNotPlayed.hint':
     '{count, plural, one {# confirmado não aparece} other {# confirmados não aparecem}} em nenhuma escalação. Faltaram?',
@@ -61,9 +62,7 @@ export const review = {
     'Com as partidas, saem a tabela do dia, as vitórias e quem jogou com quem.',
 
   'review.fix': 'Corrigir',
-  'review.fix.line': 'Corrigir: {line}',
-  'review.openMatch': 'Abrir',
-  'review.openMatch.named': 'Abrir {match}',
+  'review.pool.teams': 'Nos dois times',
   'review.markPresent': 'Veio',
   'review.markAbsent': 'Faltou',
   'review.markPresent.named': 'Marcar que {name} veio',
@@ -71,14 +70,11 @@ export const review = {
   'review.openPresence': 'Marcar quem faltou',
   'review.openTally': 'Gols do dia',
   'review.openMatches': 'Ver partidas',
-  'review.openTeams': 'Ver times',
-  'review.andMore': 'e mais {count}',
 
   'review.day.title': 'Revisar o dia',
   'review.day.matches': 'Lances de cada partida',
   'review.day.lines': '{count, plural, =0 {Nenhum lance} one {# lance} other {# lances}}',
   'review.lines.title': 'Lances da partida',
   'review.lines.add': 'Adicionar lance',
-  'review.lines.edit': 'Editar: {line}',
   'review.lines.empty': 'Nenhum lance ainda. Toque em + para adicionar qualquer um.',
 } as const

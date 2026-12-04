@@ -131,6 +131,7 @@ export function EventSheet({
   events,
   squad,
   session,
+  poolLabel,
   onAttach,
   onClose,
 }: {
@@ -139,6 +140,8 @@ export function EventSheet({
   events: readonly MatchEvent[]
   squad: Squad
   session: MatchLength
+  /** What the people of a side with no lineup are, over their list: by default, who came to the pelada. */
+  poolLabel?: string | undefined
   /** Offers photos and videos with the line, for whoever may add them. */
   onAttach?: AttachMedia | undefined
   onClose: () => void
@@ -165,6 +168,7 @@ export function EventSheet({
           events={events}
           squad={squad}
           session={session}
+          poolLabel={poolLabel}
           onAttach={onAttach}
           onClose={onClose}
         />
@@ -268,6 +272,7 @@ function Form({
   events,
   squad,
   session,
+  poolLabel,
   onAttach,
   onClose,
 }: {
@@ -276,6 +281,7 @@ function Form({
   events: readonly MatchEvent[]
   squad: Squad
   session: MatchLength
+  poolLabel: string | undefined
   onAttach: AttachMedia | undefined
   onClose: () => void
 }) {
@@ -321,7 +327,7 @@ function Form({
     const bench = team.lineup.bench
     if (onPitch.length + bench.length === 0) {
       return squad.poolIds.map((id) =>
-        option(id, intl.formatMessage({ id: 'event.group.present' })),
+        option(id, poolLabel ?? intl.formatMessage({ id: 'event.group.present' })),
       )
     }
     return [
@@ -444,48 +450,48 @@ function Form({
       case 'goal':
         attach(
           recordGoal({
-          matchId: match.id,
-          teamId: content.teamId,
-          minute: minuteGiven,
-          ...(content.scorerId === undefined ? {} : { scorerId: content.scorerId }),
-          ...(content.assistId === undefined ? {} : { assistId: content.assistId }),
-          ...(content.penalty ? { penalty: true } : {}),
-          ...(text === undefined ? {} : { description: text }),
+            matchId: match.id,
+            teamId: content.teamId,
+            minute: minuteGiven,
+            ...(content.scorerId === undefined ? {} : { scorerId: content.scorerId }),
+            ...(content.assistId === undefined ? {} : { assistId: content.assistId }),
+            ...(content.penalty ? { penalty: true } : {}),
+            ...(text === undefined ? {} : { description: text }),
           }),
         )
         break
       case 'ownGoal':
         attach(
           recordOwnGoal({
-          matchId: match.id,
-          teamId: content.teamId,
-          minute: minuteGiven,
-          ...(content.playerId === undefined ? {} : { playerId: content.playerId }),
-          ...(text === undefined ? {} : { description: text }),
+            matchId: match.id,
+            teamId: content.teamId,
+            minute: minuteGiven,
+            ...(content.playerId === undefined ? {} : { playerId: content.playerId }),
+            ...(text === undefined ? {} : { description: text }),
           }),
         )
         break
       case 'card':
         attach(
           recordCard({
-          matchId: match.id,
-          teamId: content.teamId,
-          playerId: content.playerId,
-          card: content.card,
-          minute: minuteGiven,
-          ...(text === undefined ? {} : { description: text }),
+            matchId: match.id,
+            teamId: content.teamId,
+            playerId: content.playerId,
+            card: content.card,
+            minute: minuteGiven,
+            ...(text === undefined ? {} : { description: text }),
           }),
         )
         break
       case 'moment':
         attach(
           recordMoment({
-          matchId: match.id,
-          kind: content.kind,
-          players: content.players,
-          minute: minuteGiven,
-          ...(content.teamId === undefined ? {} : { teamId: content.teamId }),
-          ...(text === undefined ? {} : { description: text }),
+            matchId: match.id,
+            kind: content.kind,
+            players: content.players,
+            minute: minuteGiven,
+            ...(content.teamId === undefined ? {} : { teamId: content.teamId }),
+            ...(text === undefined ? {} : { description: text }),
           }),
         )
         break

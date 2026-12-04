@@ -9,14 +9,22 @@ import {
   type ReviewItem,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, CircleAlert, Info, Pencil, TriangleAlert, type LucideIcon } from 'lucide-react'
+import {
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Info,
+  Pencil,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { isEditable, markPresence, type EditableEvent } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { minuteText } from '@/lib/punctuation'
+import { dot, minuteText } from '@/lib/punctuation'
 import { itemText } from '../../../../-shared/review/item-text'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf } from '../../../../-shared/use-squad'
@@ -73,7 +81,10 @@ export function ReviewList({
   return (
     <div className="flex flex-col gap-4" data-testid="review-list">
       {review.score !== null && gaps.length === 0 ? (
-        <EmptyState title={intl.formatMessage({ id: 'review.allGood' })} />
+        <p className="flex items-center gap-2 rounded-2xl border border-border p-3 text-sm font-semibold">
+          <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
+          <FormattedMessage id="review.allGood" />
+        </p>
       ) : null}
       {review.score === null ? (
         <EmptyState title={intl.formatMessage({ id: 'review.empty' })} />
@@ -90,7 +101,10 @@ export function ReviewList({
       {more.length > 0 ? (
         <section className="flex flex-col gap-2" aria-labelledby="review-more">
           <div>
-            <h3 id="review-more" className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+            <h3
+              id="review-more"
+              className="text-sm font-semibold tracking-wide text-text-muted uppercase"
+            >
               <FormattedMessage id="review.more" />
             </h3>
             <p className="text-sm text-text-muted">
@@ -278,7 +292,8 @@ function LinesFix({
             <ul className="divide-y divide-border">
               {lines.map((event) => {
                 const { title } = describe(intl, context, event)
-                const team = event.teamId === home.id ? home : event.teamId === away.id ? away : undefined
+                const team =
+                  event.teamId === home.id ? home : event.teamId === away.id ? away : undefined
                 const current = event.type === 'goal' ? (credited.get(event.id) ?? event) : event
                 return (
                   <li key={event.id}>
@@ -297,7 +312,10 @@ function LinesFix({
                       <span className="min-w-0 flex-1 truncate text-sm">
                         {title}
                         {team === undefined ? null : (
-                          <span className="text-text-muted"> {team.name}</span>
+                          <span className="text-text-muted">
+                            {dot}
+                            {team.name}
+                          </span>
                         )}
                       </span>
                       <span className="inline-flex items-center gap-1 text-sm font-semibold">

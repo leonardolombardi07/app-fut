@@ -10,7 +10,7 @@ import { PresenceSide } from '../presence/presence'
 import { useSessionDay } from '../use-session-day'
 import { useSessionPlay } from '../use-session-play'
 import { ReviewList } from './review-list'
-import { useSessionReview } from './use-session-review'
+import { useReviewable, useSessionReview } from './use-session-review'
 
 /*
  * The data assistant of a pelada (C6.4), for its organizers. An icon in the
@@ -20,12 +20,11 @@ import { useSessionReview } from './use-session-review'
  * view. The same list closes the day on the board (`WrapStep`).
  */
 
-/** The header's way in; draws nothing until the pelada has begun. */
+/** The header's way in; draws nothing until the pelada has begun or its time has passed. */
 export function SessionReview({ session }: { session: Session }) {
   const openSide = useOpenSide()
-  if (openSide === undefined || session.status === 'scheduled' || session.status === 'cancelled') {
-    return null
-  }
+  const { reviewable } = useReviewable(session)
+  if (openSide === undefined || !reviewable) return null
   return (
     /* Its own reads must never hold back the header. */
     <Suspense fallback={<span aria-hidden="true" className="size-11 shrink-0" />}>
@@ -81,7 +80,11 @@ function OpenReviewSide({
   const day = useSessionDay(session)
   const review = useSessionReview(session, day.play, day.roster)
   return (
-    <SideView title={intl.formatMessage({ id: 'review.title' })} onClose={onClose} testId="review-side">
+    <SideView
+      title={intl.formatMessage({ id: 'review.title' })}
+      onClose={onClose}
+      testId="review-side"
+    >
       <div className="flex flex-col gap-5">
         <ReviewSummary review={review} lead={intl.formatMessage({ id: 'review.lead.session' })} />
         <ReviewList

@@ -9,13 +9,22 @@ import {
   type Competition,
   type CompetitionId,
   type LoggingReview,
+  type Match,
   type MatchId,
   type MatchLines,
   type PlayerId,
   type ReviewItem,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { ChevronRight, CircleAlert, Info, Pencil, TriangleAlert, type LucideIcon } from 'lucide-react'
+import {
+  ChevronRight,
+  CircleAlert,
+  CircleCheck,
+  Info,
+  Pencil,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -30,7 +39,11 @@ import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { SideView } from '../../../../-shared/side-view'
 import { type Squad, type SquadPlayer } from '../../../../-shared/use-squad'
 /* The match log's form is the pelada's: a championship game has no page of its own yet. */
-import { describe, LookIcon, lookOf } from '../../../../pelada/$sessionId/partidas/-shared/event-look'
+import {
+  describe,
+  LookIcon,
+  lookOf,
+} from '../../../../pelada/$sessionId/partidas/-shared/event-look'
 import { EventSheet, startOf } from '../../../../pelada/$sessionId/partidas/-shared/event-sheet'
 
 /*
@@ -56,6 +69,7 @@ function useChampionshipReview(championship: Championship): LoggingReview {
       eventsByMatch: events,
       rosters,
       over: false,
+      lineups: false,
     })
   }, [competition.teams, matches, events])
 }
@@ -131,7 +145,24 @@ function useCompetitionSquad(competition: Competition): Squad {
 
 type Editing = { matchId: MatchId; event: EditableEvent }
 
-function OpenReviewSide({ competition, onClose }: { competition: Competition; onClose: () => void }) {
+/** A game logged without lineups could have been anyone on either roster, and no one else. */
+function sidesOf(squad: Squad, competition: Competition, match: Match): Squad {
+  const ids = new Set(
+    competition.teams
+      .filter((team) => team.id === match.homeTeamId || team.id === match.awayTeamId)
+      .flatMap(teamRoster),
+  )
+  const pool = squad.pool.filter((person) => ids.has(person.id))
+  return { ...squad, pool, poolIds: pool.map((person) => person.id) }
+}
+
+function OpenReviewSide({
+  competition,
+  onClose,
+}: {
+  competition: Competition
+  onClose: () => void
+}) {
   const intl = useIntl()
   const championship = useChampionship(competition)
   const review = useChampionshipReview(championship)
@@ -144,12 +175,7 @@ function OpenReviewSide({ competition, onClose }: { competition: Competition; on
   function card(item: ReviewItem): ReactNode {
     return (
       <ItemCard key={item.kind} item={item}>
-        <Fixes
-          item={item}
-          championship={championship}
-          squad={squad}
-          onEdit={setEditing}
-        />
+        <Fixes item={item} championship={championship} squad={squad} onEdit={setEditing} />
       </ItemCard>
     )
   }
@@ -169,7 +195,10 @@ function OpenReviewSide({ competition, onClose }: { competition: Competition; on
         {review.score === null ? (
           <EmptyState title={intl.formatMessage({ id: 'review.empty' })} />
         ) : gaps.length === 0 ? (
-          <EmptyState title={intl.formatMessage({ id: 'review.allGood' })} />
+          <p className="flex items-center gap-2 rounded-2xl border border-border p-3 text-sm font-semibold">
+            <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
+            <FormattedMessage id="review.allGood" />
+          </p>
         ) : (
           <ul className="flex flex-col gap-3">{gaps.map(card)}</ul>
         )}
@@ -195,8 +224,9 @@ function OpenReviewSide({ competition, onClose }: { competition: Competition; on
           draft={{ start: startOf(editing.event), editing: editing.event }}
           match={editedMatch}
           events={championship.events.get(editedMatch.id) ?? []}
-          squad={squad}
+          squad={sidesOf(squad, competition, editedMatch)}
           session={competition}
+          poolLabel={intl.formatMessage({ id: 'review.pool.teams' })}
           onClose={() => {
             setEditing(undefined)
           }}
@@ -252,12 +282,17 @@ function Fixes({
     case 'goalsWithoutMinute':
     case 'scorerNotOnSide':
       return (
-        <LinesFix matches={item.matches} championship={championship} squad={squad} onEdit={onEdit} />
+        <LinesFix
+          matches={item.matches}
+          championship={championship}
+          squad={squad}
+          onEdit={onEdit}
+        />
       )
     case 'pendingClaims':
-    case 'matchesWithoutLineups':
       return <GamesLink championship={championship} />
-    /* A pelada's own: a championship has no day total and no presence. */
+    /* A pelada's own: a championship has no day total, no presence and no lineup editor. */
+    case 'matchesWithoutLineups':
     case 'nothingLogged':
     case 'presenceUnchecked':
     case 'confirmedNotPlayed':

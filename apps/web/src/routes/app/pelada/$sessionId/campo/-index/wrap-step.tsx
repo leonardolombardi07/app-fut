@@ -69,8 +69,15 @@ export function WrapStep({
         <FormattedMessage id="wrap.title" />
       </h2>
 
-      <section className="flex flex-col gap-3" aria-labelledby="wrap-review" data-testid="wrap-review">
-        <h3 id="wrap-review" className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+      <section
+        className="flex flex-col gap-3"
+        aria-labelledby="wrap-review"
+        data-testid="wrap-review"
+      >
+        <h3
+          id="wrap-review"
+          className="text-sm font-semibold tracking-wide text-text-muted uppercase"
+        >
           <FormattedMessage id="review.day.title" />
         </h3>
         <ReviewSummary review={review} lead={intl.formatMessage({ id: 'review.lead.session' })} />
@@ -122,6 +129,7 @@ export function WrapStep({
                       events={events}
                       day={day}
                       title={title}
+                      titled={false}
                       onAttach={lineMedia.onAttach}
                     />
                   ) : null}
