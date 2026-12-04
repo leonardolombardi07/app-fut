@@ -13,6 +13,7 @@ import { BackLink } from './back-link'
 import { GroupMark, GroupPaint, type GroupLook } from './group-mark'
 import { GroupSwitcherSheet } from './group-switcher'
 import { HistoryControls } from './history-controls'
+import { QuickActionsMenu } from './quick-actions/quick-actions'
 
 /* A form reads best as one column; everything else takes the whole width. */
 const widths = { form: 'mx-auto max-w-2xl', wide: '' } as const
@@ -124,6 +125,10 @@ export function Screen({
               </div>
             </div>
             <HistoryControls />
+            {/* A group's hubs offer an organizer's quick actions wherever they are. */}
+            {group?.id !== undefined && back === undefined ? (
+              <QuickActionsMenu groupId={group.id} />
+            ) : null}
             {actions}
           </header>
         </GroupPaint>

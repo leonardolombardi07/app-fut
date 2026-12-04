@@ -9,8 +9,8 @@ import {
   type PlayerId,
 } from '@repo/domain'
 import { Link, useRouter } from '@tanstack/react-router'
-import { CalendarPlus, Share2, Timer, Trophy, UserPlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Share2, Timer } from 'lucide-react'
+import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { useIdlePrefetch } from '@/lib/prefetch'
@@ -19,7 +19,6 @@ import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   useGroup,
-  useGroupCompetitions,
   useGroupInsights,
   useLedger,
   useMemberships,
@@ -49,7 +48,7 @@ import { topRated } from '../../../-shared/top-rated/top-rated'
 import { FactLinks, phaseValues } from '../../../-shared/recent/recent-row'
 import { RecentSkeleton } from '../../../-shared/recent/recent-skeleton'
 import { homeSections } from '../../../-shared/home-sections'
-import { lazySheet } from '@/components/ui/sheet'
+import { QuickActionsStrip, useQuickActions } from '../../../-shared/quick-actions/quick-actions'
 import { Recent } from './recent'
 import { DebtBanner } from './debt-banner'
 import { Explore } from './explore'
@@ -58,21 +57,6 @@ import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
 import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
-
-/* What the home creates is a drawer each, loaded as its button is neared, not with the home. */
-const sheets = {
-  session: lazySheet(() =>
-    import('../../../-shared/schedule-sheet').then((module) => module.ScheduleSheet),
-  ),
-  person: lazySheet(() =>
-    import('../../../-shared/add-person-sheet').then((module) => module.AddPersonSheet),
-  ),
-  championship: lazySheet(() =>
-    import('../../../campeonatos/-shared/new-championship-sheet').then(
-      (module) => module.NewChampionshipSheet,
-    ),
-  ),
-}
 
 const noMatches: readonly Match[] = []
 
@@ -147,7 +131,15 @@ function NextSession({
 }
 
 /** In the lead's place when nothing is coming: says so, and lets an organizer fix it. */
-function NoneScheduled({ manages, onSchedule }: { manages: boolean; onSchedule: () => void }) {
+function NoneScheduled({
+  manages,
+  onSchedule,
+  onIntent,
+}: {
+  manages: boolean
+  onSchedule: () => void
+  onIntent: { onPointerEnter: () => void; onFocus: () => void; onTouchStart: () => void }
+}) {
   return (
     <Card className="flex flex-col gap-3" data-testid="next-session-none">
       <div>
@@ -162,7 +154,7 @@ function NoneScheduled({ manages, onSchedule }: { manages: boolean; onSchedule: 
         <Button
           className="self-start"
           data-testid="schedule-open"
-          {...sheets.session.intent}
+          {...onIntent}
           onClick={onSchedule}
         >
           <FormattedMessage id="home.schedule" />
@@ -196,11 +188,10 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   /* Computed once here and passed down. */
   const insights = useGroupInsights(groupId)
   const ledger = useLedger(groupId)
-  const competitions = useGroupCompetitions(groupId)
   const source = useRecent(groupId)
   const { can, standing } = useStanding(groupId, viewerId)
   const access = ledgerAccess(standing, group.ledger)
-  const [creating, setCreating] = useState<'session' | 'person' | 'championship'>()
+  const quick = useQuickActions(group)
 
   /*
    * One order for the whole block: what is on, what comes next, what was
@@ -271,10 +262,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const owed = insights.balances.get(viewerId)
   const manages = can('session.manage')
   const isKeeper = viewer !== undefined && lineOf(viewer.position) === 'goalkeeper'
-  const pastChampionships = useMemo(
-    () => [...competitions].sort((a, b) => b.id.localeCompare(a.id)),
-    [competitions],
-  )
   const todos = useTodos({
     group,
     viewerId,
@@ -290,18 +277,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     keeper: isKeeper,
   })
 
-  const creates = [
-    ...(manages
-      ? [{ id: 'session' as const, icon: CalendarPlus, label: 'home.schedule' as const }]
-      : []),
-    ...(can('roster.edit')
-      ? [{ id: 'person' as const, icon: UserPlus, label: 'home.create.person' as const }]
-      : []),
-    ...(can('competition.manage')
-      ? [{ id: 'championship' as const, icon: Trophy, label: 'home.create.championship' as const }]
-      : []),
-  ]
-
   return (
     <Screen
       group={group}
@@ -311,33 +286,8 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       )}
     >
       <div className="@container flex flex-col gap-6">
-        {/* What an organizer starts most, one tap away; scrolls sideways on a phone. */}
-        {creates.length === 0 ? null : (
-          <div
-            className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
-            data-testid="home-create"
-          >
-            {creates.map((create) => {
-              const Icon = create.icon
-              return (
-                <Button
-                  key={create.id}
-                  variant="secondary"
-                  size="sm"
-                  className="shrink-0"
-                  data-testid={`home-create-${create.id}`}
-                  {...sheets[create.id].intent}
-                  onClick={() => {
-                    setCreating(create.id)
-                  }}
-                >
-                  <Icon aria-hidden="true" className="size-4" />
-                  <FormattedMessage id={create.label} />
-                </Button>
-              )
-            })}
-          </div>
-        )}
+        {/* The header's quick actions, every one in sight: what an organizer starts most. */}
+        <QuickActionsStrip quick={quick} className="-mx-4 px-4 md:mx-0 md:flex-wrap md:px-0" />
 
         {/* On a phone one column in priority order; from desktop, the person's corner sits beside. */}
         <div className="flex flex-col gap-6 lg:grid lg:grid-cols-3 lg:items-start lg:gap-8">
@@ -365,9 +315,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                           action: (
                             <Button
                               data-testid="schedule-open"
-                              {...sheets.session.intent}
+                              {...quick.intent('session')}
                               onClick={() => {
-                                setCreating('session')
+                                quick.open('session')
                               }}
                             >
                               <FormattedMessage id="home.schedule" />
@@ -381,8 +331,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                     {lead === undefined ? (
                       <NoneScheduled
                         manages={manages}
+                        onIntent={quick.intent('session')}
                         onSchedule={() => {
-                          setCreating('session')
+                          quick.open('session')
                         }}
                       />
                     ) : (
@@ -454,28 +405,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
           </div>
         </div>
       </div>
-      <sheets.session.Sheet
-        group={group}
-        open={creating === 'session'}
-        onOpenChange={(open) => {
-          setCreating(open ? 'session' : undefined)
-        }}
-      />
-      <sheets.person.Sheet
-        groupId={groupId}
-        open={creating === 'person'}
-        onOpenChange={(open) => {
-          setCreating(open ? 'person' : undefined)
-        }}
-      />
-      <sheets.championship.Sheet
-        group={group}
-        past={pastChampionships}
-        open={creating === 'championship'}
-        onOpenChange={(open) => {
-          setCreating(open ? 'championship' : undefined)
-        }}
-      />
+      {quick.sheets}
     </Screen>
   )
 }
