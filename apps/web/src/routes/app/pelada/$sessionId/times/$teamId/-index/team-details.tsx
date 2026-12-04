@@ -1,7 +1,5 @@
 import {
   bondOf,
-  fieldGroups,
-  groupValue,
   knowEachOther,
   scoreOf,
   sideStart,
@@ -18,7 +16,7 @@ import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
 import { scoreText, versus } from '@/lib/punctuation'
 import { TeamFormations } from '../../../../../-shared/lineup-editor/team-formations'
-import { relationOf } from '../../../../../-shared/team-board/board-state'
+import { relationOf, strengthOf } from '../../../../../-shared/team-board/board-state'
 import {
   pictured,
   reformed,
@@ -91,20 +89,7 @@ export function TeamSettings({
 export function teamFacts(team: BoardTeam, day: SessionDay) {
   const { squad, bonds } = day
   const members = squadOf(team.lineup)
-  const groups = fieldGroups.map((group) => {
-    const scores = members.flatMap((id) => {
-      const person = squad.byId.get(id)
-      if (!person || person.position === 'goalkeeper') return []
-      return groupValue(person.attributes, group) ?? []
-    })
-    return {
-      group,
-      value:
-        scores.length === 0
-          ? null
-          : Math.round(scores.reduce<number>((sum, score) => sum + score, 0) / scores.length),
-    }
-  })
+  const groups = strengthOf(members, squad)
 
   let pairs = 0
   let acquainted = 0

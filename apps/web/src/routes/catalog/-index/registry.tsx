@@ -28,6 +28,7 @@ import {
   MenuLink,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuSubmenu,
 } from '@/components/ui/menu'
 import { Meter } from '@/components/ui/meter'
 import { NavigationProgress } from '@/components/ui/navigation-progress'
@@ -1257,6 +1258,35 @@ export const catalog: CatalogEntry[] = [
       {
         name: 'several on or off, staying open',
         render: () => <ColumnsMenuDemo />,
+      },
+      {
+        name: 'nested menus',
+        render: () => (
+          <Menu trigger={<Button variant="secondary">Coluna</Button>}>
+            <MenuSubmenu label="Ordenar">
+              <MenuItem onSelect={() => undefined}>Nota</MenuItem>
+              <MenuItem onSelect={() => undefined}>Nome</MenuItem>
+            </MenuSubmenu>
+            <MenuSubmenu label="Filtrar" detail="2">
+              <MenuGroup heading="Setor">
+                <MenuCheckboxItem checked onCheckedChange={() => undefined}>
+                  Defesa
+                </MenuCheckboxItem>
+                <MenuCheckboxItem checked={false} onCheckedChange={() => undefined}>
+                  Ataque
+                </MenuCheckboxItem>
+              </MenuGroup>
+              <MenuSubmenu label="Posição">
+                <MenuCheckboxItem checked onCheckedChange={() => undefined}>
+                  Zagueiro
+                </MenuCheckboxItem>
+              </MenuSubmenu>
+            </MenuSubmenu>
+            <MenuItem tone="danger" onSelect={() => undefined}>
+              Remover
+            </MenuItem>
+          </Menu>
+        ),
       },
     ],
   },

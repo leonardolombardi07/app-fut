@@ -1,9 +1,19 @@
-import { formationText, squadOf, type BoardTeam, type GroupId, type SessionId } from '@repo/domain'
+import {
+  formationText,
+  squadOf,
+  type BoardTeam,
+  type GroupId,
+  type PlayerId,
+  type SessionId,
+} from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { LayoutPanelTop, Pin, PinOff } from 'lucide-react'
+import { LayoutPanelTop, ListFilter, Pin, PinOff } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
+import { Menu } from '@/components/ui/menu'
+import { Popover } from '@/components/ui/popover'
+import { Switch } from '@/components/ui/switch'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -11,7 +21,9 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, unknownValue, space } from '@/lib/punctuation'
 import { type Squad } from '../use-squad'
-import { levelOf } from './board-state'
+import { columnCount, type ColumnFilter } from './board-filter'
+import { levelOf, levelOfPeople, strengthOf } from './board-state'
+import { ColumnFilterItems } from './column-filter'
 import { renamed, type Edit } from './team-actions'
 import { TeamColourEditor } from './team-colour'
 import { TeamMenu } from './team-menu'
@@ -19,18 +31,88 @@ import { TeamMenu } from './team-menu'
 const badgeClass =
   'flex h-7 min-w-7 items-center justify-center rounded-full border border-border px-1.5 text-xs font-bold'
 
+/** Whether the bench counts in a team's numbers: one choice for the whole board. */
+export type BenchCount = { counts: boolean; onChange: (counts: boolean) => void }
+
+/**
+ * What a team's average is made of, as the players table's overall shows a
+ * player's: its level and its strength per group of attributes, for everyone
+ * or the starters alone. The badge itself keeps everyone, as the board's sort
+ * by average does.
+ */
+function AverageCard({
+  team,
+  squad,
+  bench,
+}: {
+  team: BoardTeam
+  squad: Squad
+  /** Absent when no team has a bench: there is nothing to choose. */
+  bench: BenchCount | undefined
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const { lineup } = team
+  const counted =
+    bench === undefined || bench.counts
+      ? squadOf(lineup)
+      : lineup.slots.filter((id): id is PlayerId => id !== null)
+  const level = levelOfPeople(counted, squad)
+  const groups = strengthOf(counted, squad)
+  return (
+    <div className="flex flex-col gap-3" data-testid={`average-card-${team.id}`}>
+      <p className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-text-muted">
+          <FormattedMessage id="board.team.count" values={{ count: counted.length }} />
+        </span>
+        <span className="font-display text-2xl leading-none tabular-nums">
+          {level.average === null ? unknownValue : format.average(level.average)}
+        </span>
+      </p>
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-1">
+        {groups.map(({ group, value }) => (
+          <div key={group} className="flex items-baseline justify-between gap-2">
+            <dt className="text-xs font-semibold text-text-muted uppercase">
+              <abbr
+                title={intl.formatMessage({ id: `attribute.group.${group}` })}
+                className="no-underline"
+              >
+                <FormattedMessage id={`attribute.short.${group}`} />
+              </abbr>
+            </dt>
+            <dd className="font-semibold tabular-nums">{format.score(value)}</dd>
+          </div>
+        ))}
+      </dl>
+      {bench === undefined ? null : (
+        <div className="border-t border-border pt-2">
+          <Switch
+            label={intl.formatMessage({ id: 'board.average.bench' })}
+            description={intl.formatMessage({ id: 'board.average.bench.hint' })}
+            checked={bench.counts}
+            onCheckedChange={bench.onChange}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** The colours, how many and their average: overlapping the column's top corner. */
 function Badges({
   team,
   teams,
   squad,
   onEdit,
+  bench,
 }: {
   team: BoardTeam
   teams: BoardTeam[]
   squad: Squad
   onEdit: ((edit: Edit) => void) | undefined
+  bench: BenchCount | undefined
 }) {
+  const intl = useIntl()
   const format = useFormat()
   const level = levelOf(team.lineup, squad)
   return (
@@ -52,23 +134,34 @@ function Badges({
           <FormattedMessage id="board.team.count" values={{ count: squadOf(team.lineup).length }} />
         </span>
       </span>
-      <span
-        className={cn(
-          badgeClass,
-          'rounded-md',
-          level.average === null
-            ? 'border-dashed bg-surface'
-            : 'border-transparent bg-linear-to-br from-rating-from to-rating-to text-on-rating',
-        )}
+      <Popover
+        openOnHover
+        className="w-72"
+        title={intl.formatMessage({ id: 'board.average.of' }, { team: team.name })}
+        trigger={
+          <button
+            type="button"
+            data-testid={`average-open-${team.id}`}
+            className={cn(
+              badgeClass,
+              'cursor-pointer rounded-md',
+              level.average === null
+                ? 'border-dashed bg-surface'
+                : 'border-transparent bg-linear-to-br from-rating-from to-rating-to text-on-rating',
+            )}
+          >
+            <span className="sr-only">
+              <FormattedMessage id="board.average" />
+              {space}
+            </span>
+            <span data-testid={`average-${team.id}`}>
+              {level.average === null ? unknownValue : format.average(level.average)}
+            </span>
+          </button>
+        }
       >
-        <span className="sr-only">
-          <FormattedMessage id="board.average" />
-          {space}
-        </span>
-        <span data-testid={`average-${team.id}`}>
-          {level.average === null ? unknownValue : format.average(level.average)}
-        </span>
-      </span>
+        <AverageCard team={team} squad={squad} bench={bench} />
+      </Popover>
     </div>
   )
 }
@@ -146,6 +239,9 @@ export function TeamHeader({
   onPin,
   onEdit,
   onDuplicate,
+  filter,
+  onFilter,
+  bench,
 }: {
   team: BoardTeam
   /** In board order. */
@@ -159,6 +255,11 @@ export function TeamHeader({
   onPin: () => void
   onEdit: ((edit: Edit) => void) | undefined
   onDuplicate: ((team: BoardTeam) => void) | undefined
+  /** This person's filter of the column. */
+  filter: ColumnFilter
+  onFilter: (filter: ColumnFilter) => void
+  /** Whether the average's card counts the bench. Absent when no team has one. */
+  bench: BenchCount | undefined
 }) {
   const intl = useIntl()
   const { lineup } = team
@@ -175,7 +276,7 @@ export function TeamHeader({
 
   return (
     <>
-      <Badges team={team} teams={teams} squad={squad} onEdit={onEdit} />
+      <Badges team={team} teams={teams} squad={squad} onEdit={onEdit} bench={bench} />
       <div className="flex items-center gap-1 px-2 pt-4">
         <div className="min-w-0 flex-1">
           <Name team={team} teams={teams} onEdit={onEdit} />
@@ -216,8 +317,28 @@ export function TeamHeader({
               onEdit={onEdit}
               onDuplicate={onDuplicate}
               sortable
+              filter={{ value: filter, onChange: onFilter }}
             />
-          ) : null}
+          ) : (
+            /* Who only looks has no team menu, but may still narrow a column. */
+            <Menu
+              trigger={
+                <IconButton
+                  label={intl.formatMessage({ id: 'board.column.filterOf' }, { team: team.name })}
+                  data-testid={`team-filter-${team.id}`}
+                  className={cn('size-9', columnCount(filter) > 0 && 'bg-surface')}
+                >
+                  <ListFilter aria-hidden="true" className="size-4.5" />
+                </IconButton>
+              }
+            >
+              <ColumnFilterItems
+                filter={filter}
+                onChange={onFilter}
+                testId={`team-filter-${team.id}`}
+              />
+            </Menu>
+          )}
         </span>
       </div>
       <p className="truncate px-2 pb-2 text-xs text-text-muted">

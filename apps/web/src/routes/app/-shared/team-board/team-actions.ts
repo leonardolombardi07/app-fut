@@ -279,6 +279,19 @@ function cardComparer(
   }
 }
 
+/**
+ * People in a sort's order, for a column with no stored order of its own:
+ * the people waiting, sorted only for whoever looks.
+ */
+export function sortedIds(
+  intl: IntlShape,
+  squad: Squad,
+  sort: CardSort,
+  ids: readonly PlayerId[],
+): PlayerId[] {
+  return [...ids].sort(cardComparer(intl, squad, sort))
+}
+
 /** A team with its cards in a sort's order, or the same team when they already are. */
 function inOrder(team: BoardTeam, compare: (a: PlayerId, b: PlayerId) => number): BoardTeam {
   const cards = cardsOf(team)
