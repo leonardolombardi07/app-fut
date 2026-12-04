@@ -37,10 +37,15 @@ import { HeaderAction, Screen, Section } from '../../../-shared/screen'
 import { AttributePanel } from '../../../-shared/skill/attribute-info'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
-import { AddPersonSheet } from '../../../-shared/add-person-sheet'
 import { PlayerPanel, opened, type OpenPlayer } from '../../../-shared/player-panel'
 import { PeekProvider } from '../../../-shared/player-peek'
 import { pageHead } from '@/lib/head'
+import { lazySheet } from '@/components/ui/sheet'
+
+/* Adding someone is a drawer with photo and country pickers: loaded as its button is neared. */
+const addPerson = lazySheet(() =>
+  import('../../../-shared/add-person-sheet').then((module) => module.AddPersonSheet),
+)
 
 export const Route = createFileRoute('/app/grupo/$groupId/elenco/')({
   head: () => pageHead({ title: 'meta.group.roster.title' }),
@@ -91,11 +96,12 @@ function RosterScreen() {
         icon={<UserPlus />}
         label={intl.formatMessage({ id: 'roster.add.title' })}
         testId="roster-add"
+        onIntent={addPerson.preload}
         onClick={() => {
           setAdding(true)
         }}
       />
-      <AddPersonSheet
+      <addPerson.Sheet
         groupId={groupId}
         open={adding}
         onOpenChange={setAdding}

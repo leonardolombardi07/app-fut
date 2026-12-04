@@ -1,12 +1,21 @@
-import { useState, useId } from 'react'
+import { useState, useId, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function AddGuestSheet(props: ComponentProps<typeof AddGuestSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <AddGuestSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /** Someone from outside the group, straight into the day: a first name is enough. */
-export function AddGuestSheet({
+function AddGuestSheetContent({
   open,
   onOpenChange,
   onAdd,

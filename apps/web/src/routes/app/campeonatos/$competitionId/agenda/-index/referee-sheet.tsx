@@ -1,19 +1,28 @@
 import { assignReferees, planOf, slotsOf } from '@repo/domain'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { planGames } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { colon, dot, versus } from '@/lib/punctuation'
+
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function RefereeSheet(props: ComponentProps<typeof RefereeSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <RefereeSheetContent {...props} />
+    </WhileOpen>
+  )
+}
 
 /**
  * Referees for the games that have a time and none yet: the least used one
  * who is free and has no tie to either team. A proposal, applied as one change
  * and one undo, like auto-scheduling.
  */
-export function RefereeSheet({
+function RefereeSheetContent({
   open,
   onOpenChange,
   championship,

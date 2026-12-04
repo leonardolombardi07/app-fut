@@ -1,13 +1,13 @@
 import { AttributeGroup, Line, Position, attributesIn, lineOf, type Billing } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { space } from '@/lib/punctuation'
 import { rosterSectionTitle } from '../../roster-section'
@@ -84,11 +84,20 @@ export function Choices<Value extends string>({
   )
 }
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function FilterSheet(props: ComponentProps<typeof FilterSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <FilterSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * Every filter in one place: who, position, payment and score ranges. They
  * apply as they change, so the count on the button below is always current.
  */
-export function FilterSheet({
+function FilterSheetContent({
   open,
   onOpenChange,
   filters,

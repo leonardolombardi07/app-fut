@@ -3,6 +3,7 @@ import { X } from 'lucide-react'
 import { useState, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
+import { useOpenChangeComplete } from './sheet'
 
 /*
  * A modal panel for making something new. From tablet width up it comes in
@@ -60,8 +61,13 @@ export function Drawer({
   initialFocus,
   testId,
 }: DrawerProps) {
+  const onOpenChangeComplete = useOpenChangeComplete()
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-action opacity-40 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup

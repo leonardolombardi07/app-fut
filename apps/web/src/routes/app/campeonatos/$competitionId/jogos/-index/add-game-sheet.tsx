@@ -1,20 +1,29 @@
 import { manualStages, type Court } from '@repo/domain'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { addGame } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { fromLocal } from '@/lib/local-time'
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function AddGameSheet(props: ComponentProps<typeof AddGameSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <AddGameSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /**
  * A game added by hand: a friendly within the league, a replay, a tiebreak.
  * Creating is a form with a button; everything about it afterwards is live.
  */
-export function AddGameSheet({
+function AddGameSheetContent({
   open,
   onOpenChange,
   championship,

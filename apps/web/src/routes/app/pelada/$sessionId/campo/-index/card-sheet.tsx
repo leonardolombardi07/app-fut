@@ -1,15 +1,24 @@
 import { squadOf, type Match, type TeamSheet } from '@repo/domain'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { recordCard } from '@/lib/data'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { buzz } from './buzz'
 
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function CardSheet(props: ComponentProps<typeof CardSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <CardSheetContent {...props} />
+    </WhileOpen>
+  )
+}
+
 /** Log a card: pick the colour and the team, then tap the player. */
-export function CardSheet({
+function CardSheetContent({
   open,
   onOpenChange,
   match,

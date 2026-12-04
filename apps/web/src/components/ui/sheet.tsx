@@ -1,6 +1,16 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
-import { createContext, use, useState, type ReactNode, type RefObject } from 'react'
+import {
+  createContext,
+  lazy,
+  Suspense,
+  use,
+  useCallback,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type RefObject,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
@@ -40,6 +50,72 @@ type SheetProps = {
   /** Where focus lands on opening, when it is not the first control (the close button). */
   initialFocus?: RefObject<HTMLElement | null>
   testId?: string
+}
+
+/** Tells the nearest `WhileOpen` that a modal inside it has finished closing. */
+const Settled = createContext<(() => void) | undefined>(undefined)
+
+/**
+ * Renders a modal and whatever reads data for it only from the first time it
+ * opens, and drops them again once it has finished closing, so its closing
+ * animation still plays. A screen with many sheets then pays for none of them
+ * until one is used. A sheet inside that never closes keeps them mounted, as
+ * before.
+ */
+export function WhileOpen({ open, children }: { open: boolean; children: ReactNode }) {
+  const [state, setState] = useState({ open, mounted: open })
+  if (state.open !== open) setState({ open, mounted: state.mounted || open })
+  /* Ignored while open again: a nested modal closing says nothing about this one. */
+  const settle = useCallback(() => {
+    setState((current) => (current.open ? current : { ...current, mounted: false }))
+  }, [])
+  return state.mounted || open ? <Settled value={settle}>{children}</Settled> : null
+}
+
+/**
+ * For a modal built on `Dialog.Root` directly: give the result to its
+ * `onOpenChangeComplete`, so a `WhileOpen` around it unmounts once it has closed.
+ */
+export function useOpenChangeComplete(): (open: boolean) => void {
+  const settle = use(Settled)
+  return function onOpenChangeComplete(open) {
+    if (!open) settle?.()
+  }
+}
+
+/**
+ * A heavy sheet whose code loads on demand: not with the screen, but as a
+ * pointer, a finger or focus comes to what opens it (spread `intent` on the
+ * trigger), or at the latest when it opens. It is drawn only while open, as
+ * with `WhileOpen`. Declare it once, at module scope.
+ */
+export function lazySheet<Props extends { open: boolean }>(
+  load: () => Promise<ComponentType<Props>>,
+) {
+  let loading: Promise<{ default: ComponentType<Props> }> | undefined
+  function start() {
+    loading ??= load().then((component) => ({ default: component }))
+    return loading
+  }
+  function preload(): void {
+    void start()
+  }
+  const Loaded = lazy(start)
+  function OnDemand(props: Props) {
+    return (
+      <WhileOpen open={props.open}>
+        {/* A sheet slides in over the screen: until its code is here, nothing moves. */}
+        <Suspense fallback={null}>
+          <Loaded {...props} />
+        </Suspense>
+      </WhileOpen>
+    )
+  }
+  return {
+    Sheet: OnDemand,
+    preload,
+    intent: { onPointerEnter: preload, onFocus: preload, onTouchStart: preload },
+  }
 }
 
 /** Where `SheetFooter` puts its actions: the open sheet's footer. */
@@ -82,8 +158,13 @@ export function Sheet({
   testId,
 }: SheetProps) {
   const [slot, setSlot] = useState<HTMLElement | null>(null)
+  const onOpenChangeComplete = useOpenChangeComplete()
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+    >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-action opacity-40 transition-opacity data-ending-style:opacity-0 data-starting-style:opacity-0" />
         <Dialog.Popup

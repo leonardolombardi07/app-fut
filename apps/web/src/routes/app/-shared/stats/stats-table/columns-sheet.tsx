@@ -1,16 +1,26 @@
+import { type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { metrics } from '../metrics'
 import { metricGroupIds, metricGroups, toggled, type HideableColumnId } from './filters'
+
+/** Drawn only while open or closing: closed, it costs the screen nothing. */
+export function ColumnsSheet(props: ComponentProps<typeof ColumnsSheetContent>) {
+  return (
+    <WhileOpen open={props.open}>
+      <ColumnsSheetContent {...props} />
+    </WhileOpen>
+  )
+}
 
 /**
  * Which statistics the table shows, family by family, with a switch to take a
  * whole family on or off. Applies as it changes: the table is right behind
  * the sheet on a wide screen.
  */
-export function ColumnsSheet({
+function ColumnsSheetContent({
   open,
   onOpenChange,
   hidden,
