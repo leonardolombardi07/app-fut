@@ -22,6 +22,7 @@ import { sectionOf } from '../../roster-section'
 import { standings as allStandings } from '../../skill/attribute-table/filters'
 import { metricIds, metrics, qualifies, type MetricId } from '../metrics'
 import { columns, features, playerSearch, type TableMeta, type TableRow } from './columns'
+import { daysSample, type Sample } from '../sample'
 import { ColumnsSheet } from './columns-sheet'
 import { FilterSheet, type Counts } from './filter-sheet'
 import {
@@ -57,6 +58,7 @@ export function StatsTable({
   players,
   memberships,
   minGames,
+  sample,
   initialSort,
   onOpenPlayer,
   openId,
@@ -68,6 +70,8 @@ export function StatsTable({
   /** Who is in the group and how: someone who played without being in it is `outside`. */
   memberships: readonly Membership[]
   minGames: number
+  /** How the hint says the minimum; peladas by default. */
+  sample?: Sample
   /** The column a ranking card opened the table at. */
   initialSort: MetricId
   onOpenPlayer: (playerId: PlayerId) => void
@@ -298,7 +302,7 @@ export function StatsTable({
           total={data.length}
         />
         <p className="text-xs text-text-muted">
-          <FormattedMessage id="stats.table.hint" values={{ count: minGames }} />
+          <FormattedMessage id="stats.table.hint" values={sample ?? daysSample(minGames)} />
         </p>
       </div>
       {/* Focusable, so the columns off screen can be reached with the keyboard. */}

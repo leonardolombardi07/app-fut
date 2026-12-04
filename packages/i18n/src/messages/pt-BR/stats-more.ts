@@ -3,7 +3,36 @@ export const statsMore = {
   'stats.games.help': 'Quem conta?',
   'stats.games.oneDay.title': 'Quem entra nas listas',
   'stats.games.oneDay':
-    'Numa pelada só, todo mundo que jogou conta, com qualquer número de jogos: {count, plural, =0 {ninguém ainda} one {# jogador} other {# jogadores}}. Nas estatísticas do grupo ou de um campeonato dá para escolher quantas peladas alguém precisa ter jogado para entrar.',
+    'Numa pelada só, todo mundo que jogou conta: {count, plural, =0 {ninguém ainda} one {# jogador} other {# jogadores}}. Com as escalações das partidas anotadas, dá para filtrar por quantas partidas cada um jogou no dia.',
+  'stats.dayGames': 'Partidas de cada jogador',
+  'stats.dayGames.short': 'Partidas',
+  'stats.dayGames.all': 'Todos',
+  'stats.dayGames.atLeast': 'Pelo menos quantas partidas',
+  'stats.dayGames.atMost': 'No máximo quantas partidas',
+  'stats.dayGames.noLimit': 'Sem limite',
+  'stats.dayGames.count': '{count, plural, one {# partida} other {# partidas}}',
+  'stats.dayGames.label.atLeast': 'Pelo menos {count, plural, one {# partida} other {# partidas}}',
+  'stats.dayGames.label.atMost': 'Até {count, plural, one {# partida} other {# partidas}}',
+  'stats.dayGames.label.between': 'De {min} a {max} partidas',
+  'stats.dayGames.help':
+    'Numa pelada, quem entra nas listas é contado pelas partidas que jogou no dia, nas que têm escalação anotada. Quem só aparece nos gols do dia entra apenas sem filtro.',
+  'stats.dayGames.capNote':
+    'Só jogadores com até {count, plural, one {# partida} other {# partidas}} no dia',
+  'stats.dayGames.empty': 'Ninguém jogou esse número de partidas',
+  'stats.dayGames.empty.hint': 'Mude as partidas de cada jogador para ver as listas do dia.',
+  'stats.dayGames.summary':
+    '{inside} de {total, plural, one {# jogador} other {# jogadores}} na faixa; o dia teve {matches, plural, one {# partida} other {# partidas}}.',
+
+  'stats.dayRecords.hint':
+    'Recordes só desta pelada, contados com as partidas do dia. Os do grupo ficam nas estatísticas do grupo.',
+  'stats.record.bestMatch': 'Mais gols num jogo',
+  'stats.record.unbeaten': 'Invicto por mais tempo',
+  'stats.record.unbeaten.value': '{count, plural, one {# jogo} other {# jogos}} sem perder',
+  'stats.record.unbeaten.detail':
+    '{team}: {won, plural, one {# vitória} other {# vitórias}} e {drawn, plural, one {# empate} other {# empates}}',
+  'stats.record.fastestGoal': 'Gol mais rápido',
+  'stats.record.minute': 'Aos {minute} min',
+  'stats.record.fastestGoal.by': '{name}, pelo {team}',
 
   'ranking.tab.attributes': 'Atributos',
   'ranking.tab.position': 'Posição',

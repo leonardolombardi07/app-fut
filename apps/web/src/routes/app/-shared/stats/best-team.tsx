@@ -35,6 +35,7 @@ import { useMetricFormat } from './metric-format'
 import { metrics, type MetricId } from './metrics'
 import { type PosterPlace } from './poster'
 import { PosterShare, posterFace } from './poster-share'
+import { daysSample, type Sample } from './sample'
 import { type Board } from './use-boards'
 
 /**
@@ -74,6 +75,7 @@ export function BestTeam({
   shape,
   onShapeChange,
   minGames,
+  sample,
   origin,
   onOpenRanking,
 }: {
@@ -82,6 +84,8 @@ export function BestTeam({
   shape: TeamShape
   onShapeChange: (shape: TeamShape) => void
   minGames: number
+  /** How the texts say the minimum; peladas by default. */
+  sample?: Sample
   origin: CardOrigin
   /** Opens everyone in the running, by the score that picks the team (`useTeamBoard`). */
   onOpenRanking?: () => void
@@ -97,15 +101,16 @@ export function BestTeam({
   const title = intl.formatMessage({ id: 'stats.team.title' })
   /** Where and when it was picked: the group (or pelada) and the period, each said once. */
   const context = [...new Set([origin.groupName, origin.periodLabel])].filter(Boolean).join(dot)
-  const rule = intl.formatMessage({ id: 'stats.team.rule' }, { count: minGames })
+  const said = sample ?? daysSample(minGames)
+  const rule = intl.formatMessage({ id: 'stats.team.rule' }, said)
   const open = team.lineup.slots.slice(1).filter((id) => id === null).length
   const formationLabel = intl.formatMessage({ id: 'team.formation' })
   /* Why a place is empty: everyone with the minimum is already on the pitch. */
   const openWhy = intl.formatMessage(
     { id: 'stats.team.open.why' },
-    { count: minGames, placed: team.lineup.slots.length - 1 - open },
+    { ...said, placed: team.lineup.slots.length - 1 - open },
   )
-  const keeperWhy = intl.formatMessage({ id: 'stats.team.noKeeper.why' }, { count: minGames })
+  const keeperWhy = intl.formatMessage({ id: 'stats.team.noKeeper.why' }, said)
 
   const { lineup, scores, keeperConceded } = team
   const keeperId = lineup.slots[0] ?? null
@@ -295,7 +300,7 @@ export function BestTeam({
           <div className="flex min-w-0 flex-col gap-4 @4xl:flex-1">
             {open === 0 ? null : (
               <p className="text-sm font-semibold text-on-stage" data-testid="best-team-missing">
-                <FormattedMessage id="stats.team.missing" values={{ count: minGames, open }} />
+                <FormattedMessage id="stats.team.missing" values={{ ...said, open }} />
               </p>
             )}
             <TeamTable
@@ -366,9 +371,12 @@ export function useTeamBoard(
   players: ReadonlyMap<PlayerId, Player>,
   minGames: number,
   open: boolean,
+  sample?: Sample,
 ): Board | undefined {
   const intl = useIntl()
   const format = useFormat()
+  const unit = sample?.unit ?? 'days'
+  const count = sample?.count ?? minGames
   return useMemo(() => {
     if (!open) return undefined
     const scored = [...stats.players.values()]
@@ -411,10 +419,10 @@ export function useTeamBoard(
       title: 'stats.team.title',
       shape: 'one',
       least: Number.NEGATIVE_INFINITY,
-      rule: intl.formatMessage({ id: 'stats.team.rule' }, { count: minGames }),
+      rule: intl.formatMessage({ id: 'stats.team.rule' }, { unit, count }),
       rows,
     }
-  }, [open, stats, players, minGames, intl, format])
+  }, [open, stats, players, minGames, unit, count, intl, format])
 }
 
 /** What the players on the pitch did in the period, added up. */

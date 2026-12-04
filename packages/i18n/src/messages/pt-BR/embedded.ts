@@ -8,7 +8,6 @@ export const embedded = {
   'embedded.stats.competition.empty': 'Nenhum jogo terminado ainda',
   'embedded.stats.competition.emptyHint':
     'Artilharia, rankings e destaques aparecem com o primeiro resultado.',
-  'embedded.stats.inGroup': 'Ver nas estatísticas do grupo',
   'embedded.stats.competition.hint':
     'Os números deste campeonato, com as mesmas regras das estatísticas do grupo.',
   'embedded.ledger.inGroup': 'Abrir no caixa do grupo',
