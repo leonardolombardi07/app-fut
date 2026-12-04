@@ -42,6 +42,7 @@ import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
 import { type SessionDay } from '../use-session-day'
 import { FilterPanel } from './filter-panel'
+import { CardDisplayPanel } from './card-display-panel'
 import { GenerateSheet } from './generate-sheet'
 import { useParticipants } from './participants'
 import { SetupChoices } from './setup-choices'
@@ -296,6 +297,8 @@ export function TeamEditor({
               }
             />
           ) : null}
+          {/* What a card shows: cards are only on the board, the pitch has its lens. */}
+          {view === 'board' ? <CardDisplayPanel /> : null}
           <FilterPanel
             filter={filter}
             onChange={setFilter}

@@ -12,6 +12,7 @@ import { space } from '@/lib/punctuation'
 import { CompareIcon } from '../compare-icon'
 import { type SquadPlayer } from '../use-squad'
 import { type Relation } from './board-state'
+import { useCardDisplay } from './card-display'
 import { RelationMark } from './relation-mark'
 import { PlayerAvatar } from '../player-avatar'
 
@@ -25,42 +26,56 @@ export type CardFacts = {
   relation: Relation
 }
 
-/** What a card shows, also used as the ghost that follows the pointer. */
+/**
+ * What a card shows, also used as the ghost that follows the pointer. Which
+ * parts show is this person's choice (`useCardDisplay`).
+ */
 export function CardFace({ person, role, benched, shared, relation }: CardFacts) {
   const format = useFormat()
+  const display = useCardDisplay()
   return (
     <span className="flex h-full min-w-0 flex-col justify-between p-2">
       <span className="flex h-8 min-w-0 items-center gap-2 pr-17">
-        <PlayerAvatar player={person.player} size="sm" shape="square" zoomable={false} />
+        {display.photo ? (
+          <PlayerAvatar player={person.player} size="sm" shape="square" zoomable={false} />
+        ) : null}
         <span className="truncate text-sm font-semibold">{person.name}</span>
       </span>
       <span className="flex min-w-0 items-center gap-1.5">
-        <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
-          {role === undefined ? (
-            <FormattedMessage id={`position.short.${person.position}`} />
-          ) : (
-            <FormattedMessage id={`slot.${role}`} />
-          )}
-        </span>
-        <span
-          className={cn(
-            'inline-flex h-6 min-w-8 items-center justify-center rounded-md px-1 text-sm font-bold',
-            person.score === null
-              ? 'border border-dashed border-border'
-              : 'bg-linear-to-br from-rating-from to-rating-to text-on-rating',
-          )}
-        >
-          <span className="sr-only">
-            <FormattedMessage id={person.score === null ? 'skill.unknown' : 'skill.score'} />
-            {space}
+        {display.position === 'none' ? null : (
+          <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
+            {role === undefined || display.position === 'main' ? (
+              <FormattedMessage id={`position.short.${person.position}`} />
+            ) : (
+              <FormattedMessage id={`slot.${role}`} />
+            )}
           </span>
-          <span aria-hidden={person.score === null || undefined}>{format.score(person.score)}</span>
-        </span>
-        <span className="flex min-w-0 gap-1.5 truncate text-xs text-text-muted">
-          {benched ? <FormattedMessage id="board.bench" /> : null}
-          {person.available ? null : <FormattedMessage id="board.notHere" />}
-          {shared ? <FormattedMessage id="board.shared" /> : null}
-        </span>
+        )}
+        {display.score ? (
+          <span
+            className={cn(
+              'inline-flex h-6 min-w-8 items-center justify-center rounded-md px-1 text-sm font-bold',
+              person.score === null
+                ? 'border border-dashed border-border'
+                : 'bg-linear-to-br from-rating-from to-rating-to text-on-rating',
+            )}
+          >
+            <span className="sr-only">
+              <FormattedMessage id={person.score === null ? 'skill.unknown' : 'skill.score'} />
+              {space}
+            </span>
+            <span aria-hidden={person.score === null || undefined}>
+              {format.score(person.score)}
+            </span>
+          </span>
+        ) : null}
+        {display.notes ? (
+          <span className="flex min-w-0 gap-1.5 truncate text-xs text-text-muted">
+            {benched ? <FormattedMessage id="board.bench" /> : null}
+            {person.available ? null : <FormattedMessage id="board.notHere" />}
+            {shared ? <FormattedMessage id="board.shared" /> : null}
+          </span>
+        ) : null}
         <span className="ml-auto">
           <RelationMark relation={relation} />
         </span>
