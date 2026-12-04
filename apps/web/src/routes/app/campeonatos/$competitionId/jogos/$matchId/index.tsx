@@ -5,6 +5,7 @@ import {
   effectiveEvents,
   planOf,
   reinforcementsOf,
+  walkoverOf,
   sideAtKickOff,
   sideStart,
   squadOf,
@@ -281,7 +282,7 @@ function Game({
       away={away}
       squad={squad}
       candidates={candidates}
-      editable={editable}
+      editable={editable && walkoverOf(events) === undefined}
       words={{ match: 'reinforcement.scope.game', whole: 'reinforcement.scope.championship' }}
       whole={(side) =>
         competition.status !== 'finished' &&

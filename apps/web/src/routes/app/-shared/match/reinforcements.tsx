@@ -65,7 +65,14 @@ export function Reinforcements({
   const marked = sides.flatMap((side) =>
     reinforcementsOf(bySide[side]).map((playerId) => ({ side, playerId })),
   )
-  if (marked.length === 0 && !editable) return null
+  /*
+   * Only a side whose people are known takes one: added to a match logged as a
+   * score alone, a reforco would become all of that side, and lineups are
+   * never guessed (section 18).
+   */
+  const askable = sides.filter((side) => squadOf(bySide[side].lineup).length > 0)
+  const asks = editable && askable.length > 0
+  if (marked.length === 0 && !asks) return null
 
   return (
     <section
@@ -125,7 +132,7 @@ export function Reinforcements({
           )
         })}
       </ul>
-      {editable ? (
+      {asks ? (
         <Button
           variant="ghost"
           size="sm"
@@ -138,7 +145,7 @@ export function Reinforcements({
           <FormattedMessage id="reinforcement.ask" />
         </Button>
       ) : null}
-      {editable ? (
+      {asks ? (
         <AskSheet
           open={asking}
           onOpenChange={setAsking}
@@ -215,9 +222,11 @@ function AskForm({
   const intl = useIntl()
   const formId = useId()
   const bySide = { home, away }
-  /* The side that is short asks first: fewer people, more need. */
+  const homeCount = squadOf(home.lineup).length
+  const awayCount = squadOf(away.lineup).length
+  /* The side that is short asks first (fewer people, more need), among those whose people are known. */
   const [side, setSide] = useState<Side>(() =>
-    squadOf(away.lineup).length < squadOf(home.lineup).length ? 'away' : 'home',
+    awayCount > 0 && (homeCount === 0 || awayCount < homeCount) ? 'away' : 'home',
   )
   const [playerId, setPlayerId] = useState<PlayerId>()
   const [scope, setScope] = useState<ReinforcementScope>('match')
@@ -282,6 +291,7 @@ function AskForm({
               <button
                 key={value}
                 type="button"
+                disabled={squadOf(sheet.lineup).length === 0}
                 aria-pressed={chosen}
                 data-testid={`reinforcement-side-${value}`}
                 onClick={() => {

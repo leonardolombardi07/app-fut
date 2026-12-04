@@ -4121,7 +4121,12 @@ function sidesOf(competition: Competition, match: Match) {
       competition.teams.find((row) => row.id === teamId),
       'Team',
     )
-    return sideOf(sideAtKickOff(team, askedReinforcements(match, which)))
+    /* A roster changed since the ask may now hold them on the other side: they stay there. */
+    const otherId = which === 'home' ? match.awayTeamId : match.homeTeamId
+    const rival = competition.teams.find((row) => row.id === otherId)
+    const other = new Set(rival === undefined ? [] : teamRoster(rival))
+    const asked = askedReinforcements(match, which).filter((id) => !other.has(id))
+    return sideOf(sideAtKickOff(team, asked))
   }
   return { home: side(match.homeTeamId, 'home'), away: side(match.awayTeamId, 'away') }
 }

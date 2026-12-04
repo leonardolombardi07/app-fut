@@ -80,10 +80,7 @@ export function WrapStep({
         >
           <FormattedMessage id="dataReview.day.title" />
         </h3>
-        <ReviewSummary
-          review={review}
-          lead={intl.formatMessage({ id: 'dataReview.lead.session' })}
-        />
+        <ReviewSummary review={review} lead={intl.formatMessage({ id: 'dataReview.lead.session' })} />
         <ReviewList day={day} review={review} onPresence={onPresence} />
       </section>
 

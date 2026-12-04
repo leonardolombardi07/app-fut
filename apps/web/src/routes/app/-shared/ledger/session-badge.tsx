@@ -1,4 +1,9 @@
-import { balances, defaultLedgerSettings, ledgerAccess, type Session } from '@repo/domain'
+import {
+  balances,
+  defaultLedgerSettings,
+  ledgerAccess,
+  type Session,
+} from '@repo/domain'
 import { Check } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -81,10 +86,7 @@ export function SessionLedgerBadge({ session }: { session: Session }) {
       {short(status.amount)}
     </span>
   ) : (
-    <span
-      data-testid="tab-ledger-settled"
-      className={cn(pill, 'size-5 justify-center bg-positive')}
-    >
+    <span data-testid="tab-ledger-settled" className={cn(pill, 'size-5 justify-center bg-positive')}>
       <Check aria-hidden="true" className="size-3.5" strokeWidth={3} />
       <span className="sr-only">
         <FormattedMessage id="ledger.pending.settled" />

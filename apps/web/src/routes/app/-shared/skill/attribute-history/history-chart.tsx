@@ -176,12 +176,7 @@ export function HistoryChart({ series, end }: { series: readonly Series[]; end: 
           <text x={pad.left} y={height - 6} className="fill-text-muted text-xs">
             {edgeDate(first)}
           </text>
-          <text
-            x={width - pad.right}
-            y={height - 6}
-            textAnchor="end"
-            className="fill-text-muted text-xs"
-          >
+          <text x={width - pad.right} y={height - 6} textAnchor="end" className="fill-text-muted text-xs">
             {edgeDate(last)}
           </text>
           {series.map((each) => {
@@ -189,10 +184,7 @@ export function HistoryChart({ series, end }: { series: readonly Series[]; end: 
               const at = Date.parse(point.at)
               const next = each.points[index + 1]
               const until = next === undefined ? last : Date.parse(next.at)
-              return [
-                `${x(at).toFixed(1)},${y(point.value).toFixed(1)}`,
-                `${x(until).toFixed(1)},${y(point.value).toFixed(1)}`,
-              ]
+              return [`${x(at).toFixed(1)},${y(point.value).toFixed(1)}`, `${x(until).toFixed(1)},${y(point.value).toFixed(1)}`]
             })
             return (
               <g key={each.id}>

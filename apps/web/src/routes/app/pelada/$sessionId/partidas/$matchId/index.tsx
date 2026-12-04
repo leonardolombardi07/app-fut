@@ -155,6 +155,8 @@ function MatchDetail({
                 <IconButton
                   label={intl.formatMessage({ id: 'match.discard' })}
                   data-testid="match-discard"
+                  /* On a phone the page's foot has it in words: the header keeps room for the title. */
+                  className="max-md:hidden"
                   onClick={() => {
                     setDeleting(true)
                   }}
