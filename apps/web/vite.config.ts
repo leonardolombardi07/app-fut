@@ -4,6 +4,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact, { reactCompilerPreset } from '@vitejs/plugin-react'
 import { nitro } from 'nitro/vite'
 import { defineConfig } from 'vite'
+import { messagesByArea } from './vite/messages-by-area.ts'
 
 /**
  * React Compiler memoizes the components and hooks of the client build.
@@ -31,5 +32,6 @@ export default defineConfig({
     // The React plugin must come after the Start plugin.
     viteReact(),
     babel({ presets: [compiler] }),
+    messagesByArea(),
   ],
 })

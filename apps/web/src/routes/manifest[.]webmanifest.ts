@@ -1,6 +1,7 @@
 import { resolveFixed } from '@repo/design-tokens'
-import { defaultLocale, messages } from '@repo/i18n'
+import { defaultLocale } from '@repo/i18n'
 import { createFileRoute } from '@tanstack/react-router'
+import { messageText as text } from '@/lib/messages'
 
 /*
  * The web app manifest, served rather than kept in `public/`: the product's
@@ -11,13 +12,12 @@ export const Route = createFileRoute('/manifest.webmanifest')({
   server: {
     handlers: {
       GET() {
-        const text = messages[defaultLocale]
         /* The brand's ink, the stage the icons are drawn on. */
         const ink = resolveFixed().stage
         const manifest = {
-          name: text['app.name'],
-          short_name: text['app.name'],
-          description: text['meta.description'],
+          name: text('app.name'),
+          short_name: text('app.name'),
+          description: text('meta.description'),
           lang: defaultLocale,
           start_url: '/app',
           scope: '/',

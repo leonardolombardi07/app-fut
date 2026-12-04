@@ -1,6 +1,5 @@
 /* The player's view: how they stand in the group, their numbers and the overall's summary. */
 export const playerView = {
-  'matchHistory.filter.assisted': 'Com assistência',
   'profile.games': 'Jogos',
   'profile.stats.open': 'Ver {label}',
   'profile.standing.admins': 'Organizador',

@@ -1,5 +1,6 @@
 import { resolveTheme } from '@repo/design-tokens'
-import { defaultLocale, messages, type MessageKey } from '@repo/i18n'
+import { defaultLocale, type MessageKey } from '@repo/i18n'
+import { messageText as text } from './messages'
 import { dot } from './punctuation'
 
 /*
@@ -11,8 +12,6 @@ import { dot } from './punctuation'
  * route sets what its subtree shares (a description, `noindex`) and a leaf
  * sets its title, overriding the root's.
  */
-
-const text = messages[defaultLocale]
 
 /** The light theme's surface, as a value: the head cannot read CSS variables. */
 const lightSurface = resolveTheme('light').surface
@@ -56,8 +55,8 @@ export function pageHead({ title, description, path, hidden = false }: PageHead)
   meta: Meta[]
   links: Link[]
 } {
-  const name = text['app.name']
-  const full = title === undefined ? name : `${text[title]}${dot}${name}`
+  const name = text('app.name')
+  const full = title === undefined ? name : `${text(title)}${dot}${name}`
   const meta: Meta[] = [
     { title: full },
     { property: 'og:title', content: full },
@@ -65,9 +64,9 @@ export function pageHead({ title, description, path, hidden = false }: PageHead)
   ]
   if (description !== undefined) {
     meta.push(
-      { name: 'description', content: text[description] },
-      { property: 'og:description', content: text[description] },
-      { name: 'twitter:description', content: text[description] },
+      { name: 'description', content: text(description) },
+      { property: 'og:description', content: text(description) },
+      { name: 'twitter:description', content: text(description) },
     )
   }
   if (hidden) meta.push({ name: 'robots', content: 'noindex, nofollow' })
@@ -81,7 +80,7 @@ export function pageHead({ title, description, path, hidden = false }: PageHead)
 
 /** What every page carries: the defaults a page overrides, the icons, the share image. */
 export function siteHead(): { meta: Meta[]; links: Link[] } {
-  const name = text['app.name']
+  const name = text('app.name')
   const image = siteHref('/og.png')
   const own = pageHead({ description: 'meta.description' })
   return {
@@ -98,7 +97,7 @@ export function siteHead(): { meta: Meta[]; links: Link[] } {
       { property: 'og:image:type', content: 'image/png' },
       { property: 'og:image:width', content: '1200' },
       { property: 'og:image:height', content: '630' },
-      { property: 'og:image:alt', content: `${name}${dot}${text['meta.tagline']}` },
+      { property: 'og:image:alt', content: `${name}${dot}${text('meta.tagline')}` },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:image', content: image },
     ],

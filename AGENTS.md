@@ -110,6 +110,8 @@ Measured on 2026-12-03 (see the roadmap); these keep it:
 - **`@repo/mocks` is imported by value only as `@repo/mocks/ids`.** Anything else from it is a type import or goes through the dynamic import in `@/lib/data/backend`.
 - **The workspace packages are declared `sideEffects: false`**: a module in them must not rely on being imported for its effect alone.
 - **`@/lib/intl` is the app's `intl`**: do not mount react-intl's own `IntlProvider`, which formats every label from scratch on every render.
+- **Messages load with the code that names them** (`apps/web/vite/messages-by-area.ts`): name a message id as a literal or the fixed start of one (`'stats.title'`, `` `position.${p}` ``), never built from a variable prefix, and never import `@repo/i18n` message areas by value. A route's `head` title lives in `meta.ts`; an id named in first-script code pulls its whole area into the first script, so keep the shell's ids in `common.ts` or `meta.ts`.
+- **React Compiler memoizes components and hooks** (client build). Read the clock in a component through `useNow()` from `@/lib/data`, never `now()` or `Date.now()` in its body: the compiler keeps a call with no inputs. The TanStack Table folders are left out of the compiler (`vite.config.ts`); a component that reads table state through `column`, `row` or `table` methods belongs there too.
 - **Measure before and after** on a production build (`vite build`, then `node .output/server/index.mjs`), not on the dev server: two changes that looked obvious here made things slower.
 
 ## Known limits
