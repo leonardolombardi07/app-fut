@@ -1,5 +1,5 @@
 import { Menu as BaseMenu } from '@base-ui/react/menu'
-import { Check } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { type ReactElement, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 
@@ -94,6 +94,52 @@ export function MenuLink({
       )}
       {children}
     </BaseMenu.LinkItem>
+  )
+}
+
+/**
+ * A nested menu behind one item, to keep a long menu short: the item opens it
+ * beside the menu (by hover, tap, Enter or the right arrow) and the left arrow
+ * comes back. `detail` says what is chosen inside, such as "2 filtros".
+ */
+export function MenuSubmenu({
+  label,
+  icon,
+  detail,
+  children,
+  testId,
+}: {
+  label: ReactNode
+  icon?: ReactNode
+  detail?: ReactNode
+  children: ReactNode
+  testId?: string
+}) {
+  return (
+    <BaseMenu.SubmenuRoot>
+      <BaseMenu.SubmenuTrigger
+        data-testid={testId}
+        className={cn(itemClass, 'data-popup-open:bg-surface-muted')}
+      >
+        {icon === undefined ? null : (
+          <span aria-hidden="true" className="flex size-4 items-center justify-center">
+            {icon}
+          </span>
+        )}
+        <span className="min-w-0 flex-1">{label}</span>
+        {detail === undefined ? null : (
+          <span className="shrink-0 text-xs text-text-muted">{detail}</span>
+        )}
+        <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
+      </BaseMenu.SubmenuTrigger>
+      <BaseMenu.Portal>
+        <BaseMenu.Positioner sideOffset={4} alignOffset={-4} collisionPadding={8} className="z-50">
+          <BaseMenu.Popup className="max-h-96 max-w-dvw min-w-48 overflow-y-auto rounded-xl border border-border bg-surface p-1 text-text shadow-lg outline-none">
+            {children}
+          </BaseMenu.Popup>
+        </BaseMenu.Positioner>
+      </BaseMenu.Portal>
+    </BaseMenu.SubmenuRoot>
   )
 }
 

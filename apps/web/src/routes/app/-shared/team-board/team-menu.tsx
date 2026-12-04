@@ -1,6 +1,7 @@
 import { cardsOf, moveTeam, type BoardTeam, type GroupId, type SessionId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import {
+  ArrowDownUp,
   ArrowDownWideNarrow,
   ArrowLeft,
   ArrowRight,
@@ -22,9 +23,11 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
-import { Menu, MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
+import { Menu, MenuGroup, MenuItem, MenuLink, MenuSubmenu } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { type Squad } from '../use-squad'
+import { type ColumnFilter } from './board-filter'
+import { ColumnFilterMenu } from './column-filter'
 import { TeamAvatarField } from './team-avatar-field'
 import { ColourChoices } from './team-colour'
 import {
@@ -47,9 +50,10 @@ export const sortIcons: Record<CardSort, LucideIcon> = {
 
 /**
  * Everything a team's column can do, behind its "..." as a Trello list's:
- * open it, compare it with another, order its cards, move it, change its
- * picture, copy, empty or delete it. The board and the pitch share it, so a
- * team does the same things in either view.
+ * open it, compare it with another, order its cards, filter them, move it,
+ * change its picture, copy, empty or delete it. The board and the pitch share
+ * it, so a team does the same things in either view. Lists of choices
+ * (comparing, sorting, filtering) sit one level in, so the menu stays short.
  */
 export function TeamMenu({
   team,
@@ -60,6 +64,7 @@ export function TeamMenu({
   onEdit,
   onDuplicate,
   sortable,
+  filter,
   tone = 'default',
 }: {
   team: BoardTeam
@@ -74,6 +79,8 @@ export function TeamMenu({
   onDuplicate: ((team: BoardTeam) => void) | undefined
   /** Card order shows only on the board: on the pitch, places decide. */
   sortable: boolean
+  /** This person's filter of the column, on the board only. */
+  filter?: { value: ColumnFilter; onChange: (filter: ColumnFilter) => void } | undefined
   /** Over the grass, the button takes the pitch's colours. */
   tone?: 'default' | 'onPitch'
 }) {
@@ -135,47 +142,61 @@ export function TeamMenu({
           >
             <FormattedMessage id="board.team.right" />
           </MenuItem>
-        </MenuGroup>
-        {sessionId !== undefined && others.length > 0 ? (
-          <MenuGroup heading={<FormattedMessage id="team.compare" />}>
-            {others.map((other) => (
-              <MenuLink
-                key={other.id}
-                icon={<Columns2 />}
-                link={
-                  <Link
-                    to="/app/pelada/$sessionId/times/$teamId"
-                    params={{ sessionId, teamId: team.id }}
-                    search={{ com: other.id }}
-                    data-testid={`team-menu-compare-${other.id}`}
-                  />
-                }
-              >
-                {other.name}
-              </MenuLink>
-            ))}
-          </MenuGroup>
-        ) : null}
-        {sortable && cards.length > 1 ? (
-          <MenuGroup heading={<FormattedMessage id="board.sort" />}>
-            {cardSorts.map((sort) => {
-              const Icon = sortIcons[sort]
-              return (
-                <MenuItem
-                  key={sort}
-                  icon={<Icon />}
-                  testId={`team-sort-${sort}`}
-                  onSelect={() => {
-                    const edit = sorted(intl, teams, team, squad, sort)
-                    if (edit) onEdit(edit)
-                  }}
+          {sessionId !== undefined && others.length > 0 ? (
+            <MenuSubmenu
+              icon={<Columns2 />}
+              label={<FormattedMessage id="team.compare" />}
+              testId="team-menu-compare"
+            >
+              {others.map((other) => (
+                <MenuLink
+                  key={other.id}
+                  link={
+                    <Link
+                      to="/app/pelada/$sessionId/times/$teamId"
+                      params={{ sessionId, teamId: team.id }}
+                      search={{ com: other.id }}
+                      data-testid={`team-menu-compare-${other.id}`}
+                    />
+                  }
                 >
-                  <FormattedMessage id={cardSortLabels[sort]} />
-                </MenuItem>
-              )
-            })}
-          </MenuGroup>
-        ) : null}
+                  {other.name}
+                </MenuLink>
+              ))}
+            </MenuSubmenu>
+          ) : null}
+          {sortable && cards.length > 1 ? (
+            <MenuSubmenu
+              icon={<ArrowDownUp />}
+              label={<FormattedMessage id="board.sort" />}
+              testId="team-sort"
+            >
+              {cardSorts.map((sort) => {
+                const Icon = sortIcons[sort]
+                return (
+                  <MenuItem
+                    key={sort}
+                    icon={<Icon />}
+                    testId={`team-sort-${sort}`}
+                    onSelect={() => {
+                      const edit = sorted(intl, teams, team, squad, sort)
+                      if (edit) onEdit(edit)
+                    }}
+                  >
+                    <FormattedMessage id={cardSortLabels[sort]} />
+                  </MenuItem>
+                )
+              })}
+            </MenuSubmenu>
+          ) : null}
+          {filter === undefined ? null : (
+            <ColumnFilterMenu
+              filter={filter.value}
+              onChange={filter.onChange}
+              testId={`team-filter-${team.id}`}
+            />
+          )}
+        </MenuGroup>
         <MenuGroup heading={<FormattedMessage id="board.team.more" />}>
           <MenuItem
             icon={<Palette />}

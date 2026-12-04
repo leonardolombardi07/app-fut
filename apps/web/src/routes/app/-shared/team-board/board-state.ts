@@ -1,9 +1,12 @@
 import {
   bondOf,
   closenessOf,
+  fieldGroups,
+  groupValue,
   knowEachOther,
   neutralScore,
   squadOf,
+  type AttributeGroup,
   type Bonds,
   type Lineup,
   type PlayerId,
@@ -18,7 +21,11 @@ export type TeamLevel = { average: number | null; unknown: number }
 
 /** A team's average. Someone unknown counts as neutral, and is counted as unknown. */
 export function levelOf(lineup: Lineup, squad: Squad): TeamLevel {
-  const ids = squadOf(lineup)
+  return levelOfPeople(squadOf(lineup), squad)
+}
+
+/** The same average for some of a team, such as its starters without the bench. */
+export function levelOfPeople(ids: readonly PlayerId[], squad: Squad): TeamLevel {
   let total = 0
   let unknown = 0
   for (const id of ids) {
@@ -27,6 +34,30 @@ export function levelOf(lineup: Lineup, squad: Squad): TeamLevel {
     if ((person?.score ?? null) === null) unknown += 1
   }
   return { average: ids.length === 0 ? null : total / ids.length, unknown }
+}
+
+export type GroupStrength = { group: AttributeGroup; value: number | null }
+
+/**
+ * Strength per group of attributes: the average over the outfield players
+ * whose group is known. A goalkeeper's outfield numbers say little of the
+ * team, and an unknown group counts nowhere rather than as zero.
+ */
+export function strengthOf(ids: readonly PlayerId[], squad: Squad): GroupStrength[] {
+  return fieldGroups.map((group) => {
+    const scores = ids.flatMap((id) => {
+      const person = squad.byId.get(id)
+      if (!person || person.position === 'goalkeeper') return []
+      return groupValue(person.attributes, group) ?? []
+    })
+    return {
+      group,
+      value:
+        scores.length === 0
+          ? null
+          : Math.round(scores.reduce<number>((sum, score) => sum + score, 0) / scores.length),
+    }
+  })
 }
 
 /** Strongest minus weakest average, over the teams that have people. */

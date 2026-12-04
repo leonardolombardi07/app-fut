@@ -1,4 +1,4 @@
-import { Line, lineOf, type PlayerId, type TeamId } from '@repo/domain'
+import { Line, Position, lineOf, type PlayerId, type TeamId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { type Squad, type SquadPlayer } from '../use-squad'
 
@@ -21,6 +21,7 @@ export const scoreBandLabels: Record<ScoreBand, MessageKey> = {
 }
 
 export const lines = Line.options
+export const positions = Position.options
 
 export type BoardFilter = {
   /** Part of a name, any case and accents. */
@@ -35,7 +36,7 @@ export type BoardFilter = {
 
 export const noFilter: BoardFilter = { query: '', lines: [], scores: [], hiddenTeams: [] }
 
-function bandOf(person: SquadPlayer): ScoreBand {
+export function bandOf(person: SquadPlayer): ScoreBand {
   const { score } = person
   if (score === null) return 'unknown'
   if (score >= 90) return 'top'
@@ -79,4 +80,45 @@ export function playerMatcher(
     if (scoreSet.size > 0 && !scoreSet.has(bandOf(person))) return false
     return true
   }
+}
+
+/**
+ * One column's own filter, on top of the board's: by line, position and
+ * score. Also one person's view, never saved; empty lists keep everyone.
+ */
+export type ColumnFilter = {
+  lines: readonly Line[]
+  positions: readonly Position[]
+  scores: readonly ScoreBand[]
+}
+
+export const noColumnFilter: ColumnFilter = { lines: [], positions: [], scores: [] }
+
+/** How many choices narrow a column. */
+export function columnCount(filter: ColumnFilter): number {
+  return filter.lines.length + filter.positions.length + filter.scores.length
+}
+
+/** Whether someone shows in a column. `undefined` when the column keeps everyone. */
+export function columnMatcher(
+  filter: ColumnFilter,
+  squad: Squad,
+): ((playerId: PlayerId) => boolean) | undefined {
+  if (columnCount(filter) === 0) return undefined
+  const lineSet = new Set(filter.lines)
+  const positionSet = new Set(filter.positions)
+  const scoreSet = new Set(filter.scores)
+  return function matches(playerId) {
+    const person = squad.byId.get(playerId)
+    if (!person) return false
+    if (lineSet.size > 0 && !lineSet.has(lineOf(person.position))) return false
+    if (positionSet.size > 0 && !positionSet.has(person.position)) return false
+    if (scoreSet.size > 0 && !scoreSet.has(bandOf(person))) return false
+    return true
+  }
+}
+
+/** Adds a choice to a list, or takes it out. */
+export function toggled<Value>(list: readonly Value[], value: Value): Value[] {
+  return list.includes(value) ? list.filter((item) => item !== value) : [...list, value]
 }

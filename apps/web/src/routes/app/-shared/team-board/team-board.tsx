@@ -16,30 +16,55 @@ import { Link } from '@tanstack/react-router'
 import { Plus, UserPlus } from 'lucide-react'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Menu, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { DragGhost } from '../drag/drag-ghost'
 import { useDrag, type Point } from '../drag/use-drag'
 import { usePan } from '../drag/use-pan'
+import { ColumnAdd } from '../player-add/column-add'
+import { type CandidateGroup } from '../player-add/player-search'
 import { nameOf, type Squad } from '../use-squad'
+import { columnMatcher, noColumnFilter, type ColumnFilter } from './board-filter'
 import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
+import { ColumnFilterCue } from './column-filter'
 import { usePeek } from '../player-peek'
 import { PlayerMenu, PlayerPanelActions, type PlayerCommands } from './player-actions'
 import { CardGhost, CardShadow, PlayerCard, type CardFacts } from './player-card'
 import { PlayerFacts } from './player-facts'
-import { inserted, moved, shared as sharedInto, type Edit } from './team-actions'
-import { TeamHeader } from './team-header'
+import {
+  cardSortLabels,
+  inserted,
+  moved,
+  shared as sharedInto,
+  sortedIds,
+  type Edit,
+} from './team-actions'
+import { TeamHeader, type BenchCount } from './team-header'
+import { WaitingMenu, type WaitingOrder } from './waiting-menu'
 
 type Item = { kind: 'card'; pick: BoardPick } | { kind: 'team'; teamId: TeamId }
 /** `index` counts the others in sight: what is dragged is not among them. */
 type Drop = { kind: 'card'; teamId: TeamId | null; index: number } | { kind: 'team'; index: number }
 
 const waitingColumn = 'waiting'
+/** A column of the board: a team's, or the people waiting. */
+type ColumnKey = TeamId | typeof waitingColumn
 const columnClass =
   'relative flex w-72 shrink-0 snap-start flex-col rounded-2xl border border-border bg-surface-muted'
 const footerClass =
   'flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-sm font-semibold text-text-muted hover:bg-surface hover:text-text md:min-h-10'
+
+/**
+ * Who a column's "Adicionar jogador" offers, and what picking someone does.
+ * The board alone knows only who is waiting; a session also knows who else
+ * could come.
+ */
+export type BoardAdding = {
+  groups: (column: TeamId | null) => readonly CandidateGroup[]
+  pick: (playerId: PlayerId, column: TeamId | null) => void
+  /** Someone new, named as typed, into the column. Absent where nobody new can join. */
+  create?: ((name: string, column: TeamId | null) => Promise<boolean>) | undefined
+}
 
 /**
  * A place among the others in sight as a place among all of them: before the
@@ -76,6 +101,9 @@ export function TeamBoard({
   matches,
   hiddenTeams,
   onParticipants,
+  waitingOrder: heldOrder,
+  onWaitingOrder,
+  adding: givenAdding,
   fill,
 }: {
   groupId: GroupId
@@ -98,6 +126,14 @@ export function TeamBoard({
   hiddenTeams?: ReadonlySet<TeamId> | undefined
   /** Shows the list of who is going; without it the waiting column links to the session's page. */
   onParticipants?: (() => void) | undefined
+  /**
+   * How the people waiting are ordered, when the caller holds it because its
+   * header sorts them too. Otherwise the board keeps it.
+   */
+  waitingOrder?: WaitingOrder | undefined
+  onWaitingOrder?: ((order: WaitingOrder) => void) | undefined
+  /** Who a column's foot can add. Without it, a team's column offers the people waiting. */
+  adding?: BoardAdding | undefined
   /** Takes the height that is left. Otherwise it is as tall as its tallest column. */
   fill: boolean
 }) {
@@ -115,9 +151,57 @@ export function TeamBoard({
     () => (hiddenTeams ? teams.filter((team) => !hiddenTeams.has(team.id)) : teams),
     [teams, hiddenTeams],
   )
-  function inSight(ids: readonly PlayerId[]): readonly PlayerId[] {
-    return matches ? ids.filter(matches) : ids
+  /* Whether a team's average card counts the bench: one view for every column. */
+  const [countsBench, setCountsBench] = useState(true)
+  const bench: BenchCount | undefined = teams.some((team) => team.lineup.bench.length > 0)
+    ? { counts: countsBench, onChange: setCountsBench }
+    : undefined
+  const [ownOrder, setOwnOrder] = useState<WaitingOrder>('confirmed')
+  const waitingOrder = heldOrder ?? ownOrder
+  const setWaitingOrder = onWaitingOrder ?? setOwnOrder
+  /* Each column's own filter, on top of the board's. Also only a view. */
+  const [columnFilters, setColumnFilters] = useState<ReadonlyMap<ColumnKey, ColumnFilter>>(
+    () => new Map(),
+  )
+  const columnMatchers = useMemo(
+    () =>
+      new Map(
+        [...columnFilters].flatMap(([key, filter]) => {
+          const own = columnMatcher(filter, squad)
+          return own ? [[key, own] as const] : []
+        }),
+      ),
+    [columnFilters, squad],
+  )
+  function filterOf(column: ColumnKey): ColumnFilter {
+    return columnFilters.get(column) ?? noColumnFilter
   }
+  function setFilterOf(column: ColumnKey, filter: ColumnFilter): void {
+    const next = new Map(columnFilters)
+    next.set(column, filter)
+    setColumnFilters(next)
+  }
+  /** Who a column shows: the board's filter and the column's own both have to let them through. */
+  function inSight(column: ColumnKey, ids: readonly PlayerId[]): readonly PlayerId[] {
+    const own = columnMatchers.get(column)
+    if (!matches && !own) return ids
+    return ids.filter((id) => (!matches || matches(id)) && (!own || own(id)))
+  }
+  /**
+   * The people waiting in the order this person looks at them. By
+   * confirmation, they are in the pool's order, which `waitingOf` keeps.
+   */
+  function ordered(ids: readonly PlayerId[]): readonly PlayerId[] {
+    if (waitingOrder === 'confirmed') {
+      const these = new Set(ids)
+      return squad.poolIds.filter((id) => these.has(id))
+    }
+    return sortedIds(intl, squad, waitingOrder, ids)
+  }
+  const waitingShown = useMemo(
+    () => (waitingOrder === 'confirmed' ? waiting : sortedIds(intl, squad, waitingOrder, waiting)),
+    [waitingOrder, waiting, intl, squad],
+  )
   const sharedIds = useSharedPlayers(teams)
 
   function locate(item: Item, point: Point): Drop | undefined {
@@ -154,9 +238,11 @@ export function TeamBoard({
     if (!column) return undefined
     const { pick } = item
     if (column.dataset.column === waitingColumn) {
-      /* Waiting has no order of its own: it shows where they will really be. */
-      const before = new Set(squad.poolIds.slice(0, squad.poolIds.indexOf(pick.playerId)))
-      const others = inSight(waiting).filter((id) => id !== pick.playerId)
+      /* Waiting has no order of its own: it shows where they will really be, in the order shown. */
+      const all = ordered([...waiting.filter((id) => id !== pick.playerId), pick.playerId])
+      const at = all.indexOf(pick.playerId)
+      const before = new Set(at < 0 ? all : all.slice(0, at))
+      const others = inSight(waitingColumn, all).filter((id) => id !== pick.playerId)
       return { kind: 'card', teamId: null, index: others.filter((id) => before.has(id)).length }
     }
     const team = teams.find((row) => row.id === column.dataset.column)
@@ -205,7 +291,7 @@ export function TeamBoard({
     const team = teams.find((row) => row.id === teamId)
     if (!team) return index
     const all = cardsOf(team).filter((id) => id !== pick.playerId)
-    return realIndex(all, inSight(all), index)
+    return realIndex(all, inSight(teamId, all), index)
   }
 
   const drag = useDrag<Item, Drop>({ locate, onDrop: land })
@@ -266,6 +352,32 @@ export function TeamBoard({
       : {}),
   }
 
+  const adding: BoardAdding | undefined =
+    givenAdding ??
+    (onEdit && waiting.length > 0
+      ? {
+          groups(column) {
+            if (column === null) return []
+            const people = waitingShown.flatMap((id) => {
+              const person = squad.byId.get(id)
+              return person ? [{ player: person.player, name: person.name }] : []
+            })
+            return [
+              {
+                key: 'waiting',
+                label: intl.formatMessage({ id: 'board.add.waiting' }),
+                people,
+                idle: true,
+              },
+            ]
+          },
+          pick(playerId, column) {
+            if (column === null) return
+            commands.move?.({ playerId, teamId: null }, { kind: 'team', teamId: column })
+          },
+        }
+      : undefined)
+
   function factsOf(pick: BoardPick): CardFacts | undefined {
     const person = squad.byId.get(pick.playerId)
     if (!person) return undefined
@@ -284,11 +396,18 @@ export function TeamBoard({
   function cardList(teamId: TeamId | null, all: readonly PlayerId[]): ReactNode {
     const shadowAt = cardDrop?.teamId === teamId ? cardDrop.index : undefined
     const source = heldPick?.teamId === teamId ? heldPick.playerId : undefined
-    const ids = inSight(all)
+    const column = teamId ?? waitingColumn
+    const ids = inSight(column, all)
     const others = ids.filter((id) => id !== source)
     const hidden = all.length - ids.length
     return (
       <>
+        <ColumnFilterCue
+          filter={filterOf(column)}
+          onClear={() => {
+            setFilterOf(column, noColumnFilter)
+          }}
+        />
         {/* Nothing is reordered while dragging: shadows come and go inside the items. */}
         <ul
           data-scroll-y
@@ -391,17 +510,46 @@ export function TeamBoard({
               cardDrop?.teamId === null && 'bg-drop',
             )}
           >
-            <div className="px-3 pt-4 pb-2">
-              <h3 className="font-display text-2xl leading-none uppercase">
-                <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-              </h3>
-              {waiting.length === 0 ? (
-                <p className="mt-1 text-xs text-text-muted">
-                  <FormattedMessage id="board.waiting.none" />
-                </p>
-              ) : null}
+            <div className="flex items-start gap-1 pt-3 pr-2 pb-2 pl-3">
+              <div className="min-w-0 flex-1 pt-1">
+                <h3 className="font-display text-2xl leading-none uppercase">
+                  <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+                </h3>
+                {waiting.length === 0 ? (
+                  <p className="mt-1 text-xs text-text-muted">
+                    <FormattedMessage id="board.waiting.none" />
+                  </p>
+                ) : waitingOrder === 'confirmed' ? null : (
+                  <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
+                    <FormattedMessage id={cardSortLabels[waitingOrder]} />
+                  </p>
+                )}
+              </div>
+              {waiting.length === 0 ? null : (
+                <WaitingMenu
+                  order={waitingOrder}
+                  onOrderChange={setWaitingOrder}
+                  filter={filterOf(waitingColumn)}
+                  onFilterChange={(filter) => {
+                    setFilterOf(waitingColumn, filter)
+                  }}
+                />
+              )}
             </div>
-            {cardList(null, waiting)}
+            {cardList(null, waitingShown)}
+            {adding?.create === undefined ? null : (
+              <div className="p-1">
+                <ColumnAdd
+                  groups={() => adding.groups(null)}
+                  onPick={(playerId) => {
+                    adding.pick(playerId, null)
+                  }}
+                  onCreate={(name) => adding.create?.(name, null) ?? Promise.resolve(false)}
+                  buttonClass={footerClass}
+                  testId="add-player-waiting"
+                />
+              </div>
+            )}
             {onParticipants ? (
               <div className="p-1">
                 <button
@@ -434,7 +582,6 @@ export function TeamBoard({
                   id !== heldPick.playerId && relationOf(bonds, heldPick.playerId, id) === 'friend',
               ).length
             : 0
-          const addable = waiting.flatMap((id) => squad.byId.get(id) ?? [])
           return (
             <Fragment key={team.id}>
               {teamDrop && otherTeamIds[teamDrop.index] === team.id ? columnShadow : null}
@@ -468,6 +615,11 @@ export function TeamBoard({
                     }}
                     onEdit={onEdit}
                     onDuplicate={onDuplicate}
+                    bench={bench}
+                    filter={filterOf(team.id)}
+                    onFilter={(filter) => {
+                      setFilterOf(team.id, filter)
+                    }}
                   />
                 </div>
                 {friendsHere === 0 ? null : (
@@ -476,37 +628,23 @@ export function TeamBoard({
                   </p>
                 )}
                 {cardList(team.id, cardsOf(team))}
-                {editable && addable.length > 0 ? (
+                {adding === undefined ? null : (
                   <div className="p-1">
-                    <Menu
-                      align="start"
-                      trigger={
-                        <button
-                          type="button"
-                          data-testid={`add-player-${team.id}`}
-                          className={footerClass}
-                        >
-                          <Plus aria-hidden="true" className="size-4" />
-                          <FormattedMessage id="board.addPlayer" />
-                        </button>
+                    <ColumnAdd
+                      groups={() => adding.groups(team.id)}
+                      onPick={(playerId) => {
+                        adding.pick(playerId, team.id)
+                      }}
+                      onCreate={
+                        adding.create === undefined
+                          ? undefined
+                          : (name) => adding.create?.(name, team.id) ?? Promise.resolve(false)
                       }
-                    >
-                      {addable.map((person) => (
-                        <MenuItem
-                          key={person.id}
-                          onSelect={() => {
-                            commands.move?.(
-                              { playerId: person.id, teamId: null },
-                              { kind: 'team', teamId: team.id },
-                            )
-                          }}
-                        >
-                          {person.name}
-                        </MenuItem>
-                      ))}
-                    </Menu>
+                      buttonClass={footerClass}
+                      testId={`add-player-${team.id}`}
+                    />
                   </div>
-                ) : null}
+                )}
               </section>
             </Fragment>
           )

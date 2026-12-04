@@ -39,8 +39,10 @@ import { TeamBoard } from '../../../../-shared/team-board/team-board'
 import { TeamColourEditor } from '../../../../-shared/team-board/team-colour'
 import { TeamMenu } from '../../../../-shared/team-board/team-menu'
 import { TiesSheet } from '../../../../-shared/affinity/ties-sheet'
+import { type WaitingOrder } from '../../../../-shared/team-board/waiting-menu'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
 import { type SessionDay } from '../use-session-day'
+import { useBoardAdding } from './board-adding'
 import { FilterPanel } from './filter-panel'
 import { ParticipantsSheet } from '../presence/presence'
 import { GenerateSheet } from './generate-sheet'
@@ -88,6 +90,8 @@ export function TeamEditor({
   const [participantsOpen, setParticipantsOpen] = useState(false)
   /* What this person looks at: never saved, never part of an edit. */
   const [filter, setFilter] = useState<BoardFilter>(noFilter)
+  /* The people waiting have no stored order: sorting them is only a view, as filtering is. */
+  const [waitingOrder, setWaitingOrder] = useState<WaitingOrder>('confirmed')
   /* Ids for suggested teams, so they are the same team from render to render. */
   const [teamIds] = useState(() => Array.from({ length: maxBoardTeams }, () => newTeamId()))
 
@@ -149,6 +153,8 @@ export function TeamEditor({
       announce: edit.teams.length < saved.length,
     })
   }
+
+  const adding = useBoardAdding(day, teams, (edit) => void commit(edit))
 
   function addTeam(): void {
     if (teams.length >= maxBoardTeams) return
@@ -274,6 +280,7 @@ export function TeamEditor({
               onSortCards={
                 view === 'board'
                   ? (sort) => {
+                      setWaitingOrder(sort)
                       const edit = sortedAll(intl, teams, squad, sort)
                       if (edit) void commit(edit)
                     }
@@ -370,6 +377,9 @@ export function TeamEditor({
           onParticipants={() => {
             setParticipantsOpen(true)
           }}
+          waitingOrder={waitingOrder}
+          onWaitingOrder={setWaitingOrder}
+          adding={editable ? adding : undefined}
         />
       ) : (
         <LineupEditor
