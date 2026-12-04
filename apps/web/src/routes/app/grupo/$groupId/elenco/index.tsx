@@ -143,6 +143,7 @@ function RosterScreen() {
                 caption={intl.formatMessage({ id: 'roster.title' })}
                 tableKey="roster"
                 removable={can('roster.edit')}
+                affinity={can('ties.edit') ? { insights } : undefined}
                 search={search}
                 onSearchChange={setSearch}
                 onOpenPlayer={openFromPage}

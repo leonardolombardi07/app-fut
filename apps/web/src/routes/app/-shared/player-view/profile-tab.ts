@@ -14,5 +14,7 @@ export const ProfileTab = z.enum([
   'avaliacoes',
   'caixa',
   'parecidos',
+  /** Organizers only (`ties.view`); anyone else lands on the overview. */
+  'afinidade',
 ])
 export type ProfileTab = z.infer<typeof ProfileTab>

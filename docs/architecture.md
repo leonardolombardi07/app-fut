@@ -573,6 +573,14 @@ Rejected: a list of places replacing `venueId` (hundreds of reads and the bookin
 - **The rating** blends attributes, peers (the main score of each reviewer's latest review, section 26) and results. Results move a player around their attributes, up to 15 points each way before weighting, and winning half the games moves nothing.
 - **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together. The balancer treats "apart" as a constraint and closeness as a preference whose weight the organizer picks.
 
+### Affinity is three levels (2026-12-04)
+
+- **A tie is one of three levels**, not a score: `together` ("Gostam de jogar juntos"), nothing said ("Tanto faz", no row) and `apart` ("Melhor separar"). The saved model is unchanged, so nothing is migrated.
+- Why levels: each one means something different to the balancer. `apart` is a constraint, `together` is a preference whose weight the organizer picks per draw, and nothing said leaves it to the history. A score would put these on one line and then need thresholds to get the constraint back. Nobody can tell a 35 from a 40 about a friendship either, and two organizers would mean different things by the same number. The gradation a score would add already comes from the evidence (invites, vouches, matches on the same side, peladas together), which `closenessOf` weighs and the editor shows beside every row. Three levels also fit on one row as three icon radios, so a tie is set with one tap.
+- **One editor everywhere** (`-shared/affinity/tie-editor.tsx`): a search, the counts, then a row per member with the evidence and the three levels. Who has a tie comes first, then who is closest, in an order fixed while it is open. Opened from a pelada (the board, its players table, the panel beside its pages), that pelada's players come first and the rest of the group follows. It is the player view's Afinidade tab, and a sheet from the board's and the players table's menus. Only `ties.view` sees it; only `ties.edit` changes it.
+
+Rejected: a score from -100 to 100 or a slider (see above); a fourth level splitting "avoid" from "never" (no organizer asked for it, and the balancer already reports what it could not honour).
+
 ### Who a player is (2026-11-26)
 
 - **A first name, an optional last name and an optional display name** (`nickname`, what the group calls them). Nothing stores a joined name: `fullName` joins first and last, `displayName` is the display name else the full name. A guest added by first name alone is complete.

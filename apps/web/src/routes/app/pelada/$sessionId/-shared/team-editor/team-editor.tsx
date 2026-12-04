@@ -38,7 +38,7 @@ import {
 import { TeamBoard } from '../../../../-shared/team-board/team-board'
 import { TeamColourEditor } from '../../../../-shared/team-board/team-colour'
 import { TeamMenu } from '../../../../-shared/team-board/team-menu'
-import { TiesSheet } from '../../../../-shared/team-board/ties-sheet'
+import { TiesSheet } from '../../../../-shared/affinity/ties-sheet'
 import { ViewMenu, type ViewOption } from '../../../../-shared/view-menu'
 import { type SessionDay } from '../use-session-day'
 import { FilterPanel } from './filter-panel'
@@ -488,8 +488,8 @@ export function TeamEditor({
         <TiesSheet
           groupId={session.groupId}
           playerId={tiesOf}
-          squad={squad}
-          bonds={bonds}
+          source={{ kind: 'bonds', bonds }}
+          first={squad.poolIds}
           onClose={() => {
             setTiesOf(undefined)
           }}
