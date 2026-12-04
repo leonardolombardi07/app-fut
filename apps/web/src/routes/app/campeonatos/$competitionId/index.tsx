@@ -1,8 +1,8 @@
-import { fullName, abandonmentOf, noticesFor, planOf, teamRoster } from '@repo/domain'
+import { abandonmentOf, championshipNumbers, noticesFor, planOf, teamRoster } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AlertTriangle, ChevronRight, Trophy } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
@@ -12,7 +12,6 @@ import {
   useMediaOf,
   useNoticesSeen,
   useNow,
-  usePlayers,
   useViewer,
 } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
@@ -26,6 +25,8 @@ import { attentionOf, type Attention } from './-shared/attention'
 import { ChampionshipScreen } from './-shared/championship-screen'
 import { GameSheet } from './-shared/game-sheet'
 import { useCourts } from './-shared/championship-hub'
+import { ScorerList } from './-shared/scorer-list'
+import { NumbersCard } from './-index/numbers-card'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
 import { useChampionshipMediaScope } from './-shared/media-scope'
 import { pageHead } from '@/lib/head'
@@ -79,7 +80,6 @@ function attentionArea(kind: Attention['kind']) {
 function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
   const at = useNow()
-  const players = usePlayers()
   const courts = useCourts(championship.competition)
   const [openId, setOpenId] = useState<string>()
   const { competition, matches, view, teams } = championship
@@ -97,7 +97,17 @@ function Overview({ championship, manages }: { championship: Championship; manag
     )
     .slice(0, 4)
   const table = view.stages.find((state) => state.tables.length === 1 && state.entrants)
-  const topScorer = championship.scorers[0]
+  const numbers = useMemo(
+    () =>
+      championshipNumbers({
+        teamIds: competition.teams.map((team) => team.id),
+        matches,
+        events: championship.events,
+        outcomes: view.outcomes,
+      }),
+    [competition.teams, matches, championship.events, view.outcomes],
+  )
+  const topScorers = championship.scorers.slice(0, 5)
   function courtName(match: (typeof matches)[number]): string | undefined {
     return courts.find((court) => court.id === planOf(match).courtId)?.name
   }
@@ -125,8 +135,8 @@ function Overview({ championship, manages }: { championship: Championship; manag
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
-      <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+    <div className="grid grid-cols-1 items-start gap-6 @5xl/hub:grid-cols-3">
+      <div className="flex min-w-0 flex-col gap-6 @5xl/hub:col-span-2">
         {champion ? (
           <StageCard>
             <p
@@ -141,6 +151,8 @@ function Overview({ championship, manages }: { championship: Championship; manag
         ) : null}
 
         <Notices championship={championship} />
+
+        <NumbersCard championship={championship} numbers={numbers} />
 
         <ChampionshipMedia championship={championship} />
 
@@ -178,7 +190,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
           </Section>
         ) : null}
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 @3xl/hub:grid-cols-2">
           <Section title={intl.formatMessage({ id: 'championship.upcoming' })}>
             {upcoming.length === 0 ? (
               <p className="text-sm text-text-muted">
@@ -213,19 +225,20 @@ function Overview({ championship, manages }: { championship: Championship; manag
             />
           </Section>
         ) : null}
-        {topScorer ? (
-          <Section title={intl.formatMessage({ id: 'championship.topScorer' })}>
-            <StageCard>
-              <p className="font-display text-3xl uppercase">
-                {fullName(players.get(topScorer.playerId))}
-              </p>
-              <p className="text-on-stage-muted">
-                <FormattedMessage
-                  id="competition.scorers.goals"
-                  values={{ count: topScorer.goals }}
-                />
-              </p>
-            </StageCard>
+        {topScorers.length > 0 ? (
+          <Section
+            title={intl.formatMessage({ id: 'championship.topScorers' })}
+            action={
+              <Link
+                to="/app/campeonatos/$competitionId/artilharia"
+                params={{ competitionId: competition.id }}
+                className="text-sm font-semibold underline"
+              >
+                <FormattedMessage id="championship.topScorers.all" />
+              </Link>
+            }
+          >
+            <ScorerList championship={championship} rows={topScorers} testId="overview-scorers" />
           </Section>
         ) : null}
       </div>

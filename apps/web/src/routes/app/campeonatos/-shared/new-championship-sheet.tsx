@@ -187,7 +187,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     name: defaultName,
     teams: [],
     players: [],
-    choice: { kind: 'preset', preset: 'worldCup' },
+    // Fits from three teams, so the first teams added already make a championship.
+    choice: { kind: 'preset', preset: 'league' },
     thirdPlace: undefined,
     twoLegs: false,
     format: group.format,

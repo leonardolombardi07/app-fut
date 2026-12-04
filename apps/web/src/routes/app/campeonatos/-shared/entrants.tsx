@@ -149,7 +149,7 @@ export function PlayersField({
   groupId,
   players: picked,
   taken,
-  hint = 'championship.new.playersHint',
+  hintId = 'championship.new.playersHint',
   onChange,
 }: {
   groupId: GroupId
@@ -157,7 +157,7 @@ export function PlayersField({
   /** Already in some other way, such as on a team: never offered. */
   taken?: ReadonlySet<PlayerId> | undefined
   /** What picking means here. */
-  hint?: 'championship.new.playersHint' | 'championship.signUp.hint'
+  hintId?: 'championship.new.playersHint' | 'championship.signUp.hint'
   onChange: (players: PlayerId[]) => void
 }) {
   const intl = useIntl()
@@ -190,7 +190,7 @@ export function PlayersField({
         <FormattedMessage id="championship.new.playersPicked" values={{ count: picked.length }} />
       </span>
       <p className="text-sm text-text-muted">
-        <FormattedMessage id={hint} />
+        <FormattedMessage id={hintId} />
       </p>
       <PlayerSearch
         label={intl.formatMessage({ id: 'championship.new.playersSearch' })}

@@ -145,6 +145,11 @@ const more = [
   'format',
 ] as const satisfies readonly ChampionshipArea[]
 
+/** A phone's tabs scroll sideways: the one open now is brought into view, never cut off. */
+function revealInStrip(element: HTMLElement | null): void {
+  element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
 /** Whether this person organizes the championship: an admin of its group. */
 export function useManages(competition: Competition): boolean {
   const viewer = useViewer()
@@ -208,8 +213,8 @@ export function ChampionshipHub({
         return hasTable
       case 'bracket':
         return hasBracket
+      /* The caixa and the attributes are the group's: only its people see them. */
       case 'ledger':
-      /* Attributes are the group's, like its caixa. */
       case 'players':
         return inGroup
       case 'media':
@@ -218,7 +223,14 @@ export function ChampionshipHub({
       case 'format':
       case 'rules':
         return manages
-      default:
+      case 'overview':
+      case 'games':
+      case 'schedule':
+      case 'teams':
+      case 'scorers':
+      case 'discipline':
+      case 'stats':
+      case 'history':
         return true
     }
   }
@@ -317,7 +329,10 @@ export function ChampionshipHub({
                     key={item.tab}
                     to={item.first.to}
                     params={{ competitionId: competition.id }}
+                    /* The router would call the overview current on every area under it. */
+                    activeOptions={{ exact: true }}
                     aria-current={active ? (item.first.area === area ? 'page' : 'true') : undefined}
+                    ref={active ? revealInStrip : undefined}
                     data-testid={`tab-${item.tab}`}
                     className={cn(chipClass(active), 'max-md:px-3')}
                   >
@@ -338,6 +353,7 @@ export function ChampionshipHub({
                   trigger={
                     <button
                       type="button"
+                      ref={currentMore ? revealInStrip : undefined}
                       data-testid="tab-more"
                       aria-current={currentMore ? 'true' : undefined}
                       className={cn(chipClass(currentMore !== undefined), 'max-md:px-3')}
@@ -356,6 +372,7 @@ export function ChampionshipHub({
                         <Link
                           to={link.to}
                           params={{ competitionId: competition.id }}
+                          activeOptions={{ exact: true }}
                           aria-current={link.area === area ? 'page' : undefined}
                         />
                       }
@@ -376,6 +393,7 @@ export function ChampionshipHub({
                     key={link.area}
                     to={link.to}
                     params={{ competitionId: competition.id }}
+                    activeOptions={{ exact: true }}
                     aria-current={link.area === area ? 'page' : undefined}
                     data-testid={`area-${link.area}`}
                     className={cn(

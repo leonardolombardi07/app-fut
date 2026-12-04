@@ -72,7 +72,7 @@ function SignUpDrawer({
         groupId={groupId}
         players={waiting}
         taken={rostered}
-        hint="championship.signUp.hint"
+        hintId="championship.signUp.hint"
         onChange={(next) => {
           const now = new Set(next)
           const before = new Set(waiting)

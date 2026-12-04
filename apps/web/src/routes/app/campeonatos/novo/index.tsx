@@ -59,7 +59,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const [players, setPlayers] = useState<PlayerId[]>([])
   const teamCount = draftTeams.length
   const fewTeams = teamCount < 3
-  const [preset, setPreset] = useState<PresetId | 'custom'>('worldCup')
+  const [preset, setPreset] = useState<PresetId | 'custom'>('league')
   const [custom, setCustom] = useState<Stage[]>([])
   const [thirdPlace, setThirdPlace] = useState<boolean>()
   const [twoLegs, setTwoLegs] = useState(false)

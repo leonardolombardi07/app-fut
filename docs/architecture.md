@@ -363,6 +363,16 @@ A championship never assumes the whole group. **`Competition.players`** holds wh
 
 Rejected: rosters only, with no list (someone picked but not yet placed would be lost); the group as the default with players taken out (the organizer of eight friends in a group of sixty would untick fifty-two); picking players into teams inside the creation sheet (the board does it better, with balancing and dragging).
 
+### What a championship takes from the pelada (2026-12-04)
+
+Session features ported to championships, adapted:
+
+- **The data assistant** (section 18, "The logging review") was already in the championship's header; nothing changed. Presence, tallies and lineups stay out of its score there, since a championship game has none of them to fix.
+- **The championship in numbers** (`championshipNumbers`, `championship-numbers.ts`): the pelada's "O dia em números" for the whole championship on its overview (games, goals, goals per game, scorers, players with a line, cards, the biggest win), each number opening where it is counted; and **each team's numbers** (games, goals for and against, clean sheets, games without scoring, cards) on Artilharia, replacing the fair-play count the screen did by hand. Only games with a score of their own count for goals (no W.O., award, annulled or replayed game); cards count whenever the game was played. A game without a score counts nowhere rather than as 0.
+- **Faces in the rankings**: the scorers show each player's face, team and a tap to open them beside the screen, on the overview (top five) and on Artilharia.
+
+Not ported, on purpose: player reviews, the best-of poll and presence (they belong to a day of a group, and a championship game has no session of voters, see "The best of the session"); quick actions and the caixa card (the caixa sits under "Mais" and the group's quick actions are already in its home); a description card (it needs its own command; left for later).
+
 ## 12. Quality gate
 
 Every change passes all of this, locally and in CI, from the first commit:
