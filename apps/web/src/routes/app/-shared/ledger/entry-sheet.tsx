@@ -1,6 +1,5 @@
 import {
   mayAmend,
-  type ExpenseEntry,
   type LedgerAccess,
   type LedgerEntry,
   type LedgerEntryId,
@@ -20,7 +19,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { AttachmentList } from './attachments'
-import { categoryLabel, type FeedItem } from './model'
+import { categoryLabel, editableOf, type EditableEntry, type FeedItem } from './model'
 import { type NameOf } from './parties'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -158,8 +157,8 @@ function Trail({ entry, nameOf }: { entry: LedgerEntry; nameOf: NameOf }) {
 
 /**
  * One line of the feed, opened: every share, the note, the files, and what
- * the viewer may do about it. Nothing is edited in place: an expense is
- * replaced by a new version, anything else is reversed.
+ * the viewer may do about it. Nothing is edited in place: an expense or a
+ * payment is replaced by a new version, anything else is reversed.
  */
 export function EntrySheet({
   item,
@@ -175,7 +174,7 @@ export function EntrySheet({
   item: FeedItem
   title: string
   onClose: () => void
-  onEdit: (entry: ExpenseEntry) => void
+  onEdit: (entry: EditableEntry) => void
   access: LedgerAccess
   viewer: PlayerId
   nameOf: NameOf
@@ -186,19 +185,20 @@ export function EntrySheet({
   const intl = useIntl()
   const format = useFormat()
   const total = 'entries' in item ? item.total : item.entry.amount
+  const editable = editableOf(item, access, viewer)
   const footer =
-    item.kind === 'expense' && mayAmend(access, viewer, item.entry) ? (
+    editable !== undefined ? (
       <div className="flex flex-col gap-2">
         <Button
           variant="secondary"
           onClick={() => {
-            onEdit(item.entry)
+            onEdit(editable)
           }}
           data-testid="entry-edit"
         >
           <FormattedMessage id="ledger.entry.edit" />
         </Button>
-        <ReverseButton entryId={item.entry.id} onDone={onClose} />
+        <ReverseButton entryId={editable.id} onDone={onClose} />
       </div>
     ) : item.kind === 'payment' && mayAmend(access, viewer, item.entry) ? (
       <ReverseButton entryId={item.entry.id} onDone={onClose} />

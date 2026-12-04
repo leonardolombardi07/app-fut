@@ -12,8 +12,6 @@ export const embedded = {
   'embedded.stats.competition.hint':
     'Os números deste campeonato, com as mesmas regras das estatísticas do grupo.',
   'embedded.ledger.inGroup': 'Abrir no caixa do grupo',
-  'embedded.ledger.session.hint':
-    'O que foi gasto e cobrado nesta pelada, e quem ainda deve o quê.',
   'embedded.ledger.competition.hint':
     'O que foi gasto e cobrado neste campeonato, e quem ainda deve o quê.',
   'embedded.ledger.player.hint':
@@ -35,12 +33,16 @@ export const embedded = {
   'embedded.ledger.fees.detail': '{paid} de {total} {total, plural, one {paga} other {pagas}}',
   'embedded.ledger.activity': 'Lançamentos',
   'embedded.ledger.empty': 'Nada lançado ainda',
-  'embedded.ledger.empty.session': 'Divida a quadra, o goleiro ou outra despesa desta pelada.',
+  'embedded.ledger.empty.session': 'Divida o campo, o goleiro ou outra despesa desta pelada.',
   'embedded.ledger.empty.competition':
     'Lance a inscrição, a arbitragem, a premiação ou outra despesa.',
   'embedded.ledger.empty.player': 'Nenhum lançamento envolve este jogador.',
-  'embedded.ledger.splitCourt': 'Dividir a quadra',
+  'embedded.ledger.splitCourt': 'Dividir o campo',
+  'embedded.ledger.court': 'Aluguel do campo',
   'embedded.ledger.goalkeeper': 'Pagar goleiro',
   'embedded.ledger.referee': 'Arbitragem',
+  'embedded.ledger.food': 'Dividir a resenha',
+  'embedded.ledger.equipment': 'Bola ou material',
+  'embedded.ledger.prize': 'Premiação',
   'embedded.ledger.otherExpense': 'Outra despesa',
 } as const

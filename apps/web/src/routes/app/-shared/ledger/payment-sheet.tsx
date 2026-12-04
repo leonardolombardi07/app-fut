@@ -4,6 +4,7 @@ import {
   type GroupId,
   type LedgerAccess,
   type Party,
+  type PaymentEntry,
   type CompetitionId,
   type PoolId,
   type PlayerId,
@@ -18,16 +19,29 @@ import { Sheet } from '@/components/ui/sheet'
 import { registerPayment, usePlayers } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { AttachmentPicker } from './attachments'
+import { moneyText } from './model'
 import { PartyAvatar } from './party-avatar'
 import { type NameOf } from './parties'
 
-/** Who pays whom and how much, as suggested by the settle plan or a tap on a balance. */
-export type PaymentTarget = { from: Party; to: Party; amount: number }
+/**
+ * Who pays whom and how much, as suggested by the settle plan or a tap on a
+ * balance; or a payment already recorded, to correct (`replaces`).
+ */
+export type PaymentTarget =
+  | { from: Party; to: Party; amount: number; replaces?: undefined }
+  | { from: Party; to: Party; amount: number; replaces: PaymentEntry }
+
+/** The sheet that corrects a recorded payment, filled with what it holds. */
+export function editTarget(entry: PaymentEntry): PaymentTarget {
+  return { from: entry.from, to: entry.to, amount: entry.amount, replaces: entry }
+}
 
 /**
  * Record money handed over: a player paying the pot, the pot paying someone
  * back, or two players settling between themselves. Never optimistic: it shows
- * as paid only after the API has it.
+ * as paid only after the API has it. Correcting one records a new version that
+ * takes its place, in the same pelada, championship or rateio as the old one,
+ * whatever view it was opened from.
  */
 export function PaymentSheet({
   target,
@@ -58,12 +72,15 @@ export function PaymentSheet({
   const players = usePlayers()
   const formId = useId()
   const format = useFormat()
+  const editing = target.replaces
   const [from, setFrom] = useState<Party>(target.from)
   const [to, setTo] = useState<Party>(target.to)
-  /* Empty means the suggested amount, so the common case needs no typing. */
-  const [reais, setReais] = useState('')
-  const [note, setNote] = useState('')
-  const [attachments, setAttachments] = useState<readonly AttachmentId[]>([])
+  /* Empty means the suggested amount, so the common case needs no typing. An edit shows what it holds. */
+  const [reais, setReais] = useState(editing === undefined ? '' : moneyText(editing.amount))
+  const [note, setNote] = useState(editing?.note ?? '')
+  const [attachments, setAttachments] = useState<readonly AttachmentId[]>(
+    editing?.attachments ?? [],
+  )
   const [uploading, setUploading] = useState(false)
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
@@ -76,6 +93,15 @@ export function PaymentSheet({
   const toChoices: readonly Party[] = access.manage
     ? ['pot', ...people]
     : people.filter((person) => person !== viewer)
+  /* Where it counts: an edit stays where the payment was, a new one goes where the caixa is looking. */
+  const place =
+    editing === undefined
+      ? { poolId, sessionId, competitionId }
+      : {
+          poolId: editing.poolId,
+          sessionId: editing.sessionId,
+          competitionId: editing.competitionId,
+        }
 
   return (
     <Sheet
@@ -84,7 +110,9 @@ export function PaymentSheet({
       onOpenChange={(open) => {
         if (!open) onClose()
       }}
-      title={intl.formatMessage({ id: 'ledger.pay.title' })}
+      title={intl.formatMessage({
+        id: editing === undefined ? 'ledger.pay.title' : 'ledger.pay.title.edit',
+      })}
       footer={
         <Button
           type="submit"
@@ -95,7 +123,7 @@ export function PaymentSheet({
           data-testid="payment-submit"
         >
           <FormattedMessage
-            id="ledger.pay.submit"
+            id={editing === undefined ? 'ledger.pay.submit' : 'ledger.pay.submit.edit'}
             values={{ amount: valid ? format.money(amount) : '' }}
           />
         </Button>
@@ -120,9 +148,11 @@ export function PaymentSheet({
             amount,
             note,
             attachments,
-            ...(poolId === undefined ? {} : { poolId }),
-            ...(sessionId === undefined ? {} : { sessionId }),
-            ...(competitionId === undefined ? {} : { competitionId }),
+            ...(editing?.method === undefined ? {} : { method: editing.method }),
+            ...(place.poolId === undefined ? {} : { poolId: place.poolId }),
+            ...(place.sessionId === undefined ? {} : { sessionId: place.sessionId }),
+            ...(place.competitionId === undefined ? {} : { competitionId: place.competitionId }),
+            ...(editing === undefined ? {} : { replacesId: editing.id }),
           }).then((applied) => {
             setSending(false)
             if (applied) onClose()

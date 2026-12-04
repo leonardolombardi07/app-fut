@@ -2679,6 +2679,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (input.competitionId !== undefined) {
       ledgerCompetition(ctx, input.groupId, input.competitionId)
     }
+    if (input.replacesId !== undefined) {
+      const target = found(ctx.db.get('ledger', input.replacesId), 'Entry')
+      if (target.groupId !== input.groupId || target.kind !== 'payment') {
+        refuse('invalid', 'Only a payment of this group can be edited')
+      }
+      if (target.settles !== undefined) refuse('invalid', 'A fee is marked paid, not edited')
+      if (!mayAmend(access, actor, target)) refuse('forbidden', 'Not allowed to edit this payment')
+      /* Compare-and-set: editing a version someone already replaced or reversed is refused. */
+      if (supersededIds(groupLedger(ctx, input.groupId)).has(target.id)) {
+        refuse('conflict', 'This payment was changed in the meantime')
+      }
+    }
     const { entryId, attachments, ...payment } = input
     ctx.db.put('ledger', {
       ...payment,

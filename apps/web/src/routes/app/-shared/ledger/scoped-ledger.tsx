@@ -11,7 +11,6 @@ import {
   settlePlan,
   type ChargeEntry,
   type Competition,
-  type ExpenseEntry,
   type GroupId,
   type LedgerEntryId,
   type PlayerId,
@@ -25,7 +24,6 @@ import { Button, buttonClass } from '@/components/ui/button'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
-import { Switch } from '@/components/ui/switch'
 import {
   useAttendancesOfSessions,
   useGroup,
@@ -41,6 +39,7 @@ import {
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
 import { Balances, Tile } from './balances'
+import { ViewControls, ViewToggle } from './controls'
 import { useDescribe } from './describe'
 import { EntryMenu } from './entry-menu'
 import { EntrySheet } from './entry-sheet'
@@ -54,9 +53,9 @@ import {
 import { Feed } from './feed'
 import { entriesIn, noFilters, type Filters } from './filters'
 import { Mine } from './mine'
-import { feedOf, moneyText, visibleTo, type FeedItem } from './model'
+import { feedOf, moneyText, visibleTo, type EditableEntry, type FeedItem } from './model'
 import { usePartyNames } from './parties'
-import { PaymentSheet, type PaymentTarget } from './payment-sheet'
+import { PaymentSheet, editTarget, type PaymentTarget } from './payment-sheet'
 import { PlannedCourt } from './planned-court'
 import { viewTotals } from './totals'
 
@@ -75,18 +74,30 @@ export type LedgerSubject =
   | { kind: 'player'; playerId: PlayerId }
 
 /** Shortcuts that make sense where the subject is. */
-type Shortcut = 'courtDay' | 'goalkeeper' | 'referee' | 'other'
+type Shortcut =
+  | 'courtDay'
+  | 'court'
+  | 'goalkeeper'
+  | 'referee'
+  | 'food'
+  | 'equipment'
+  | 'prize'
+  | 'other'
 
 const shortcutsOf: Record<LedgerSubject['kind'], readonly Shortcut[]> = {
-  session: ['courtDay', 'goalkeeper', 'other'],
-  competition: ['referee', 'other'],
+  session: ['courtDay', 'goalkeeper', 'referee', 'food', 'equipment', 'other'],
+  competition: ['court', 'referee', 'prize', 'food', 'other'],
   player: [],
 }
 
 const shortcutLabel = {
   courtDay: 'embedded.ledger.splitCourt',
+  court: 'embedded.ledger.court',
   goalkeeper: 'embedded.ledger.goalkeeper',
   referee: 'embedded.ledger.referee',
+  food: 'embedded.ledger.food',
+  equipment: 'embedded.ledger.equipment',
+  prize: 'embedded.ledger.prize',
   other: 'embedded.ledger.otherExpense',
 } as const
 
@@ -149,14 +160,16 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     const own = balancesOf(effectiveEntries(ledger)).get(personId)
     return new Map(own === undefined ? [] : [[personId, own]])
   }, [personId, inView, ledger])
+  /* Who owes whom pair by pair; simplifying only pays off where there are several. */
+  const pairs = useMemo(() => pairwiseDebts(inView), [inView])
   const plan = useMemo(() => {
     if (personId === undefined) {
-      return simplify ? settlePlan(positions(inView)) : pairwiseDebts(inView)
+      return simplify ? settlePlan(positions(inView)) : pairs
     }
     return pairwiseDebts(effectiveEntries(ledger)).filter(
       (each) => each.from === personId || each.to === personId,
     )
-  }, [personId, simplify, inView, ledger])
+  }, [personId, simplify, inView, pairs, ledger])
 
   /*
    * The numbers come from what this person may see, so a total never tells a
@@ -297,16 +310,39 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
         })
         break
       }
+      case 'court':
+        startExpense({ category: 'court', selected: ['pot'] })
+        break
       case 'goalkeeper':
         startExpense({ category: 'goalkeeper', selected: ['pot'] })
         break
       case 'referee':
         startExpense({ category: 'referee', selected: ['pot'] })
         break
+      /* A pelada's resenha is shared by who went; a championship's, chosen by hand. */
+      case 'food':
+        startExpense({ category: 'food', selected: present })
+        break
+      case 'equipment':
+        startExpense({ category: 'equipment', selected: ['pot'] })
+        break
+      case 'prize':
+        startExpense({
+          category: 'equipment',
+          title: intl.formatMessage({ id: 'embedded.ledger.prize' }),
+          selected: ['pot'],
+        })
+        break
       case 'other':
         startExpense({})
         break
     }
+  }
+
+  /** Correct an entry: the sheet that recorded it, filled in, records the new version. */
+  function edit(entry: EditableEntry) {
+    if (entry.kind === 'expense') startExpense(draftOf(entry), entry.id)
+    else setPaying(editTarget(entry))
   }
 
   function contextOf(item: FeedItem): string | undefined {
@@ -357,7 +393,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   const shortcuts = canRecord && access.manage ? shortcutsOf[subject.kind] : []
   const actions =
     canRecord || seesBalances ? (
-      <div className="flex flex-wrap gap-2">
+      <div className="flex min-w-0 flex-1 basis-72 flex-wrap gap-2">
         {canRecord ? (
           <Button
             size="sm"
@@ -543,7 +579,13 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
             setOpenKey(item.key)
           }}
           menu={(item, title) => (
-            <EntryMenu item={item} title={title} access={access} viewer={viewer} />
+            <EntryMenu
+              item={item}
+              title={title}
+              access={access}
+              viewer={viewer}
+              onEdit={edit}
+            />
           )}
         />
       )}
@@ -553,25 +595,15 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   /* Who owes whom here; a member who does not see everyone's money gets their own instead. */
   const side = seesBalances ? (
     <Section title={intl.formatMessage({ id: 'ledger.view.balances' })}>
-      <div className="flex flex-col gap-4">
-        <Balances
-          balances={viewBalances}
-          plan={plan}
-          players={players}
-          access={access}
-          nameOf={nameOf}
-          feesOf={feesOf}
-          onPay={setPaying}
-        />
-        {personId === undefined && plan.length > 1 ? (
-          <Switch
-            label={intl.formatMessage({ id: 'ledger.simplify' })}
-            help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
-            checked={simplify}
-            onCheckedChange={setSimplify}
-          />
-        ) : null}
-      </div>
+      <Balances
+        balances={viewBalances}
+        plan={plan}
+        players={players}
+        access={access}
+        nameOf={nameOf}
+        feesOf={feesOf}
+        onPay={setPaying}
+      />
     </Section>
   ) : personId === undefined || personId === viewer ? (
     <Mine
@@ -584,35 +616,61 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     />
   ) : null
 
-  const hint =
-    subject.kind === 'player' ? (
-      <FormattedMessage
-        id="embedded.ledger.player.hint"
-        values={{ name: nameOf(subject.playerId) }}
-      />
-    ) : (
-      <FormattedMessage
-        id={
-          subject.kind === 'session'
-            ? 'embedded.ledger.session.hint'
-            : 'embedded.ledger.competition.hint'
-        }
-      />
-    )
-
-  return (
-    <div className="flex flex-col gap-6" data-testid="scoped-ledger">
+  /*
+   * A championship's and a player's caixa say what they hold and lead to the
+   * group's. A pelada's goes straight to its numbers: its tab already says
+   * where it is, and the rail leads to the group's caixa.
+   */
+  const intro =
+    subject.kind === 'session' ? null : (
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 text-sm text-text-muted">
-          <p>{hint}</p>
+          <p>
+            {subject.kind === 'player' ? (
+              <FormattedMessage
+                id="embedded.ledger.player.hint"
+                values={{ name: nameOf(subject.playerId) }}
+              />
+            ) : (
+              <FormattedMessage id="embedded.ledger.competition.hint" />
+            )}
+          </p>
           <p className="text-xs">
             <FormattedMessage id="ledger.noCustody" />
           </p>
         </div>
         {groupCaixa}
       </div>
+    )
+
+  /*
+   * How the balances read. Shown while it changes something: based on the
+   * pairs before simplifying, so turning it on never hides what turns it off.
+   */
+  const controls =
+    seesBalances && personId === undefined && pairs.length > 1 ? (
+      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
+        <ViewToggle
+          label={intl.formatMessage({ id: 'ledger.simplify' })}
+          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
+          checked={simplify}
+          onCheckedChange={setSimplify}
+          testId="ledger-simplify"
+        />
+      </ViewControls>
+    ) : null
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="scoped-ledger">
+      {intro}
+      {/* The caixa's bar: what to record on one side, how to see it on the other. */}
+      {actions === null && controls === null ? null : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {actions}
+          {controls}
+        </div>
+      )}
       {tiles}
-      {actions}
       {/* Side by side from desktop; a phone switches between the list and the balances. */}
       {side === null ? (
         activity
@@ -673,6 +731,7 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       ) : null}
       {paying ? (
         <PaymentSheet
+          key={paying.replaces?.id ?? 'new'}
           target={paying}
           onClose={() => {
             setPaying(undefined)
@@ -694,9 +753,9 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
           onClose={() => {
             setOpenKey(undefined)
           }}
-          onEdit={(entry: ExpenseEntry) => {
+          onEdit={(entry) => {
             setOpenKey(undefined)
-            startExpense(draftOf(entry), entry.id)
+            edit(entry)
           }}
           access={access}
           viewer={viewer}

@@ -6366,6 +6366,10 @@
                               "competitionId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "replacesId": {
+                                "type": "string",
+                                "minLength": 1
                               }
                             },
                             "required": [
@@ -35431,6 +35435,10 @@
                           "type": "string",
                           "minLength": 1
                         }
+                      },
+                      "replacesId": {
+                        "type": "string",
+                        "minLength": 1
                       }
                     },
                     "required": [

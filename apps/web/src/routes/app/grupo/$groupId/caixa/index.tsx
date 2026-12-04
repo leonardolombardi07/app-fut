@@ -16,7 +16,6 @@ import {
   type ChargeEntry,
   type CompetitionId,
   type ExpenseCategory,
-  type ExpenseEntry,
   type LedgerEntryId,
   type Pool,
   type PoolId,
@@ -32,7 +31,6 @@ import { ComboboxMenu } from '@/components/ui/combobox'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { useSplitView } from '@/components/ui/side-panel'
-import { Switch } from '@/components/ui/switch'
 import {
   chargeMonthly,
   useAttendancesOfSessions,
@@ -62,6 +60,7 @@ import {
   type PoolChoice,
   type SessionChoice,
 } from '../../../-shared/ledger/expense-sheet'
+import { ViewControls, ViewToggle } from '../../../-shared/ledger/controls'
 import { Feed } from '../../../-shared/ledger/feed'
 import { EntryMenu } from '../../../-shared/ledger/entry-menu'
 import { FilterBar } from './-index/filter-bar'
@@ -75,11 +74,16 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
-import { feedOf, moneyText, type FeedItem } from '../../../-shared/ledger/model'
+import {
+  feedOf,
+  moneyText,
+  type EditableEntry,
+  type FeedItem,
+} from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
 import { usePartyNames } from '../../../-shared/ledger/parties'
-import { PaymentSheet, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
+import { PaymentSheet, editTarget, type PaymentTarget } from '../../../-shared/ledger/payment-sheet'
 import { PoolSheet } from './-index/pool-sheet'
 import { ViewsPanel, type ScopeChoice } from './-index/views-panel'
 import { pageHead } from '@/lib/head'
@@ -117,7 +121,17 @@ function nextPeriod(period: string): string {
 
 type ExpenseForm = { draft: ExpenseDraft; replacesId: LedgerEntryId | undefined; key: number }
 
-const presets: readonly Preset[] = ['courtMonth', 'courtDay', 'goalkeeper', 'equipment']
+const presets: readonly Preset[] = [
+  'courtMonth',
+  'courtDay',
+  'goalkeeper',
+  'referee',
+  'food',
+  'equipment',
+]
+
+/** The shortcuts about one pelada: off while the group has none to name. */
+const aboutSession: ReadonlySet<Preset> = new Set(['courtDay', 'goalkeeper', 'referee', 'food'])
 
 function LedgerScreen() {
   const intl = useIntl()
@@ -336,9 +350,11 @@ function LedgerScreen() {
   const current = useMemo(() => positions(inView), [inView])
   const balances = useMemo(() => balancesOf(inView), [inView])
   const [simplify, setSimplify] = useState(false)
+  /* Who owes whom pair by pair; simplifying only pays off where there are several. */
+  const pairs = useMemo(() => pairwiseDebts(inView), [inView])
   const plan = useMemo(
-    () => (simplify ? settlePlan(current) : pairwiseDebts(inView)),
-    [simplify, current, inView],
+    () => (simplify ? settlePlan(current) : pairs),
+    [simplify, current, pairs],
   )
   /* The viewer's own position is always the whole caixa: it is what they owe. */
   const mine = useMemo(() => positions(ledger).get(viewer), [ledger, viewer])
@@ -458,6 +474,23 @@ function LedgerScreen() {
           selected: ['pot'],
         })
         break
+      case 'referee':
+        startExpense({
+          category: 'referee',
+          sessionId: target?.id,
+          date: targetDay,
+          selected: ['pot'],
+        })
+        break
+      /* The resenha is shared by who went, as the court is. */
+      case 'food':
+        startExpense({
+          category: 'food',
+          sessionId: target?.id,
+          date: targetDay,
+          selected: target?.present ?? [],
+        })
+        break
       case 'equipment':
         startExpense({ category: 'equipment' })
         break
@@ -490,6 +523,12 @@ function LedgerScreen() {
   }, [asked, ready])
   /* Only someone who sees everyone's money narrows the caixa down by person. */
   const filterPeople = seesBalances ? people : []
+
+  /** Correct an entry: the sheet that recorded it, filled in, records the new version. */
+  function edit(entry: EditableEntry) {
+    if (entry.kind === 'expense') startExpense(draftOf(entry), entry.id)
+    else setPaying(editTarget(entry))
+  }
 
   function contextOf(item: FeedItem): string | undefined {
     if (scope.kind === 'session' || scope.kind === 'competition' || scope.kind === 'pool') {
@@ -590,7 +629,7 @@ function LedgerScreen() {
           options={presets.map((each) => ({
             value: each,
             label: intl.formatMessage({ id: `ledger.quick.${each}` }),
-            disabled: (each === 'courtDay' || each === 'goalkeeper') && target === undefined,
+            disabled: aboutSession.has(each) && target === undefined,
           }))}
           onValueChange={preset}
           trigger={
@@ -772,7 +811,13 @@ function LedgerScreen() {
             setOpenKey(item.key)
           }}
           menu={(item, title) => (
-            <EntryMenu item={item} title={title} access={access} viewer={viewer} />
+            <EntryMenu
+              item={item}
+              title={title}
+              access={access}
+              viewer={viewer}
+              onEdit={edit}
+            />
           )}
         />
       )}
@@ -795,16 +840,26 @@ function LedgerScreen() {
         feesOf={feesOf}
         onPay={setPaying}
       />
-      {plan.length > 1 ? (
-        <Switch
+    </div>
+  ) : null
+
+  /*
+   * How the balances read, at the top of the caixa. Shown while it changes
+   * something: based on the pairs before simplifying, so turning it on never
+   * hides the control that turns it off.
+   */
+  const controls =
+    seesBalances && pairs.length > 1 ? (
+      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
+        <ViewToggle
           label={intl.formatMessage({ id: 'ledger.simplify' })}
           help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
           checked={simplify}
           onCheckedChange={setSimplify}
+          testId="ledger-simplify"
         />
-      ) : null}
-    </div>
-  ) : null
+      </ViewControls>
+    ) : null
 
   const views = (
     <ViewsPanel
@@ -861,6 +916,7 @@ function LedgerScreen() {
           <div className="flex min-w-0 flex-1 flex-col">
             {bar}
             <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-8 py-6">
+              {controls}
               {home && !currentPool ? null : <div>{scopeDetails}</div>}
               {main}
               {noCustody}
@@ -904,6 +960,7 @@ function LedgerScreen() {
             </Button>
           </div>
           {header}
+          {controls}
           {balancesPanel ? (
             <Segmented
               label={intl.formatMessage({ id: 'ledger.views' })}
@@ -966,6 +1023,7 @@ function LedgerScreen() {
       ) : null}
       {paying ? (
         <PaymentSheet
+          key={paying.replaces?.id ?? 'new'}
           target={paying}
           onClose={() => {
             setPaying(undefined)
@@ -1003,9 +1061,9 @@ function LedgerScreen() {
           onClose={() => {
             setOpenKey(undefined)
           }}
-          onEdit={(entry: ExpenseEntry) => {
+          onEdit={(entry) => {
             setOpenKey(undefined)
-            startExpense(draftOf(entry), entry.id)
+            edit(entry)
           }}
           access={access}
           viewer={viewer}

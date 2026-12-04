@@ -1,5 +1,6 @@
 import {
   involves,
+  mayAmend,
   type ChargeEntry,
   type ChargeReason,
   type ExpenseCategory,
@@ -217,4 +218,23 @@ export function moneyText(amount: number): string {
   const whole = Math.floor(amount / 100)
   const cents = String(amount % 100).padStart(2, '0')
   return `${String(whole)},${cents}`
+}
+
+/** An entry that is corrected by recording a new version of it. */
+export type EditableEntry = ExpenseEntry | PaymentEntry
+
+/**
+ * What one line lets this person correct: an expense or a payment they may
+ * amend. A payment that marks a fee paid is not edited: the fee's toggle
+ * unmarks it, and the fee itself carries the amount.
+ */
+export function editableOf(
+  item: FeedItem,
+  access: LedgerAccess,
+  viewer: PlayerId,
+): EditableEntry | undefined {
+  if (item.kind !== 'expense' && item.kind !== 'payment') return undefined
+  if (!mayAmend(access, viewer, item.entry)) return undefined
+  if (item.kind === 'payment' && item.entry.settles !== undefined) return undefined
+  return item.entry
 }

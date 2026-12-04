@@ -132,6 +132,8 @@ export const LedgerEntry = z.discriminatedUnion('kind', [
     sessionId: SessionId.optional(),
     /** Settling up for a championship: it counts in that championship's balances. */
     competitionId: CompetitionId.optional(),
+    /** An edit: this payment takes the place of an earlier one, which then counts for nothing. */
+    replacesId: LedgerEntryId.optional(),
   }),
   /**
    * Money spent on something, by one party, divided among others. Paid by the
@@ -235,12 +237,14 @@ function negate(amount: number): number {
   return 0 - amount
 }
 
-/** Ids that no longer count: reversed, or replaced by a newer version of an expense. */
+/** Ids that no longer count: reversed, or replaced by a newer version of an expense or a payment. */
 export function supersededIds(entries: readonly LedgerEntry[]): Set<LedgerEntryId> {
   const ids = new Set<LedgerEntryId>()
   for (const entry of entries) {
     if (entry.kind === 'reversal') ids.add(entry.reversesId)
-    if (entry.kind === 'expense' && entry.replacesId !== undefined) ids.add(entry.replacesId)
+    if ((entry.kind === 'expense' || entry.kind === 'payment') && entry.replacesId !== undefined) {
+      ids.add(entry.replacesId)
+    }
   }
   return ids
 }

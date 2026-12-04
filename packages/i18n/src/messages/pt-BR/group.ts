@@ -60,6 +60,8 @@ export const group = {
   'ledger.quick.courtMonth': 'Aluguel do campo do mês',
   'ledger.quick.courtDay': 'Campo da última pelada',
   'ledger.quick.goalkeeper': 'Goleiro da última pelada',
+  'ledger.quick.referee': 'Juiz da última pelada',
+  'ledger.quick.food': 'Resenha da última pelada',
   'ledger.quick.equipment': 'Bola ou material',
   'ledger.mine.title': 'Sua situação',
   'ledger.mine.owes': 'Você deve {amount}',
@@ -82,6 +84,7 @@ export const group = {
   'ledger.register': 'Marcar pago',
   'ledger.remind': 'Lembrar todos',
   'ledger.reminded': 'Lembretes enviados',
+  'ledger.controls': 'Como ver o caixa',
   'ledger.simplify': 'Simplificar dívidas',
   'ledger.simplify.hint':
     'Junta as dívidas para que todos acertem com o menor número de pagamentos, mesmo com quem não dividiu nada direto.',
@@ -133,6 +136,7 @@ export const group = {
     '{count, plural, one {# lançamento} other {# lançamentos}} · {spent} em despesas',
   'ledger.pending.open': 'faltam {amount}',
   'ledger.pending.settled': 'tudo pago',
+  'ledger.tab.owed': 'falta pagar',
   'ledger.scope.balancesHint': 'Só o que foi lançado nesta pelada ou campeonato.',
   'ledger.shortcuts': 'Atalhos',
   'ledger.expense.context': 'Pelada, campeonato ou rateio',
@@ -255,6 +259,8 @@ export const group = {
   'ledger.pay.amount': 'Valor',
   'ledger.pay.note': 'Observação',
   'ledger.pay.submit': 'Registrar {amount}',
+  'ledger.pay.title.edit': 'Editar pagamento',
+  'ledger.pay.submit.edit': 'Salvar {amount}',
   'ledger.pay.error': 'Digite um valor maior que zero.',
   'ledger.pay.same': 'Quem paga e quem recebe precisam ser diferentes.',
 

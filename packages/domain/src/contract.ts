@@ -1051,8 +1051,14 @@ export const commands = {
         competitionId: CompetitionId.optional(),
         note: EntryNote.optional(),
         attachments: AttachmentList.optional(),
+        /** An edit of an earlier payment, which then stops counting. Never one that settles a fee. */
+        replacesId: LedgerEntryId.optional(),
       })
-      .refine((input) => input.from !== input.to, 'A payment goes from one party to another'),
+      .refine((input) => input.from !== input.to, 'A payment goes from one party to another')
+      .refine(
+        (input) => input.replacesId === undefined || input.settles === undefined,
+        'A fee is marked paid or unpaid, not edited',
+      ),
     touches: ['ledger'],
   }),
   addCharge: command({
