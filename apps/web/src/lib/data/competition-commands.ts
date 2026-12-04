@@ -6,6 +6,9 @@ import {
   SeriesId,
   TeamId,
   planOf,
+  competitionPlayers,
+  squadOf,
+  type PlayerId,
   sameSettings,
   settingsOf,
   type AbandonDecision,
@@ -55,6 +58,8 @@ export async function createChampionship(input: {
   discipline?: Discipline
   timeZone?: string
   teams: { name: string; colours?: TeamColours }[]
+  /** Picked one by one: never the whole group by default. */
+  players?: PlayerId[]
 }): Promise<CompetitionId | undefined> {
   const competitionId = CompetitionId.parse(newId())
   const applied = await send('createCompetition', {
@@ -63,6 +68,56 @@ export async function createChampionship(input: {
     teams: input.teams.map((team) => ({ ...team, teamId: TeamId.parse(newId()) })),
   })
   return applied ? competitionId : undefined
+}
+
+/** Who is signed up now, rosters included. */
+function signedUp(competitionId: CompetitionId): ReadonlySet<PlayerId> {
+  const competition = collections().competitions.get(competitionId)
+  return new Set(competition ? competitionPlayers(competition) : [])
+}
+
+function sendPlayers(
+  competitionId: CompetitionId,
+  add: readonly PlayerId[],
+  remove: readonly PlayerId[],
+) {
+  return send('changeCompetitionPlayers', { competitionId, add: [...add], remove: [...remove] })
+}
+
+/**
+ * Sign players up for a championship or take them off, one or a few at a
+ * time. Confirmed first like the rosters, and undoable while those players
+ * are still as this left them: an undo never takes off someone placed on a
+ * team since, nor signs up again someone another organizer took off.
+ */
+export async function changeCompetitionPlayers(input: {
+  competitionId: CompetitionId
+  add: readonly PlayerId[]
+  remove: readonly PlayerId[]
+  label: ChangeLabel
+}): Promise<boolean> {
+  const { competitionId, add, remove } = input
+  if (!(await sendPlayers(competitionId, add, remove))) return false
+  function standsAt(end: 'before' | 'after'): boolean {
+    const now = signedUp(competitionId)
+    const rostered = new Set(
+      competitionTeams(competitionId).flatMap((team) => squadOf(team.lineup)),
+    )
+    const inNow = end === 'after' ? add : remove
+    const outNow = end === 'after' ? remove : add
+    return (
+      inNow.every((id) => now.has(id) && !rostered.has(id)) && outNow.every((id) => !now.has(id))
+    )
+  }
+  remember({
+    label: input.label,
+    announce: remove.length > 0,
+    undo: () =>
+      standsAt('after') ? sendPlayers(competitionId, remove, add) : Promise.resolve(reportStale()),
+    redo: () =>
+      standsAt('before') ? sendPlayers(competitionId, add, remove) : Promise.resolve(reportStale()),
+  })
+  return true
 }
 
 /** A competition's teams as stored now, in board order. */

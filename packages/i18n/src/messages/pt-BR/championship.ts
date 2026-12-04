@@ -41,6 +41,25 @@ export const championship = {
   'championship.new.teamsHint':
     'Dá para mudar nomes, cores e elencos depois, e até incluir times nos pontos corridos.',
   'championship.new.teamName': 'Nome do time {number}',
+  'championship.new.teamsPicked':
+    '{count, plural, =0 {Times} one {Times (# time)} other {Times (# times)}}',
+  'championship.new.teamAdd': 'Adicionar time',
+  'championship.new.teamRemove': 'Tirar {team}',
+  'championship.new.fewTeams': 'Adicione pelo menos {count} times, um por um.',
+  'championship.new.playersPicked':
+    '{count, plural, =0 {Jogadores} one {Jogadores (# escolhido)} other {Jogadores (# escolhidos)}}',
+  'championship.new.playersHint':
+    'Escolha quem vai jogar, um por um: ninguém do grupo entra sem ser escolhido. Dá para incluir mais depois, em Times.',
+  'championship.new.playersSearch': 'Buscar jogador do grupo',
+  'championship.new.playersNone': 'Ninguém do grupo com esse nome.',
+  'championship.new.playersMembers': 'Membros do grupo',
+  'championship.new.playerRemove': 'Tirar do campeonato',
+  'championship.signUp.open': 'Inscrever jogadores',
+  'championship.signUp.title': 'Inscritos sem time',
+  'championship.signUp.description':
+    '{count, plural, =0 {Ninguém nos times ainda.} one {# jogador já está num time.} other {# jogadores já estão nos times.}}',
+  'championship.signUp.hint':
+    'Quem você inscrever aparece esperando no quadro, pronto para entrar num time. Só membros do grupo escolhidos jogam.',
   'championship.new.estimate':
     '{games, plural, one {# jogo} other {# jogos}} · {dates, plural, one {# data} other {# datas}}',
   'championship.new.byes': '({count, plural, one {# folga} other {# folgas}} na 1ª fase)',

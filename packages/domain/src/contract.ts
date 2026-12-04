@@ -21,6 +21,7 @@ import {
   Ruling,
   RulingBody,
   Stage,
+  maxCompetitionPlayers,
   maxCompetitionTeams,
   stagesProblem,
 } from './competition'
@@ -1359,8 +1360,33 @@ export const commands = {
         .array(z.object({ teamId: TeamId, name, colours: TeamColours.optional() }))
         .min(2)
         .max(maxCompetitionTeams),
+      /**
+       * The players the organizer picked, one by one, to make the teams from.
+       * Never the whole group by default. Absent: nobody yet.
+       */
+      players: z.array(PlayerId).max(maxCompetitionPlayers).optional(),
     }),
     touches: ['competitions', 'matches', 'competitionLog'],
+  }),
+  /**
+   * Sign players up for a championship, or take them off, before or between
+   * placing them on teams. Taking off someone on a roster is refused: they
+   * leave their team first. Signing up is not joining a roster, so the
+   * registration deadline does not apply here; `changeCompetitionTeams` checks it.
+   */
+  changeCompetitionPlayers: command({
+    input: z
+      .object({
+        competitionId: CompetitionId,
+        add: z.array(PlayerId).max(maxCompetitionPlayers),
+        remove: z.array(PlayerId).max(maxCompetitionPlayers),
+      })
+      .refine((input) => input.add.length + input.remove.length > 0, 'Nothing to change')
+      .refine(
+        (input) => !input.add.some((id) => input.remove.includes(id)),
+        'A player is added or removed, not both',
+      ),
+    touches: ['competitions', 'competitionLog'],
   }),
   /**
    * Edit a competition's teams and rosters, compare-and-set like `changeTeams`.

@@ -64,6 +64,7 @@ import {
   planOf,
   samePlan,
   teamRoster,
+  competitionPlayers,
   balances,
   calendarDay,
   can,
@@ -3282,7 +3283,32 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
       timeZone: input.timeZone ?? defaultSettings.timeZone,
       discipline: input.discipline ?? defaultSettings.discipline,
+      players: [...new Set(input.players ?? [])],
     })
+  },
+
+  changeCompetitionPlayers(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (competition.status === 'finished') refuse('conflict', 'This competition is over')
+    for (const id of input.add) found(ctx.db.get('players', id), 'Player')
+    if (competition.groupId !== undefined) {
+      const members = new Set(
+        ctx.db
+          .rows('memberships')
+          .filter((row) => row.groupId === competition.groupId)
+          .map((row) => row.playerId),
+      )
+      if (input.add.some((id) => !members.has(id))) refuse('invalid', 'Not a player of this group')
+    }
+    const rostered = new Set(competition.teams.flatMap(teamRoster))
+    if (input.remove.some((id) => rostered.has(id))) {
+      refuse('conflict', 'This player is on a team: they leave it first')
+    }
+    const removed = new Set(input.remove)
+    const players = [...new Set([...competitionPlayers(competition), ...input.add])].filter(
+      (id) => !removed.has(id),
+    )
+    ctx.db.put('competitions', { ...competition, players })
   },
 
   changeCompetitionTeams(ctx, input) {
@@ -3338,7 +3364,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       )
       if (joining.some((id) => !members.has(id))) refuse('invalid', 'Not a player of this group')
     }
-    ctx.db.put('competitions', { ...competition, teams })
+    /* Whoever leaves a team stays signed up, waiting for another one. */
+    ctx.db.put('competitions', { ...competition, teams, players: competitionPlayers(competition) })
   },
 
   scheduleCompetitionMatch(ctx, input) {
@@ -4023,6 +4050,7 @@ type Written = { competitionId: CompetitionId; body: LogBody; teams: TeamId[] }
 const historied = [
   'createCompetition',
   'changeCompetitionTeams',
+  'changeCompetitionPlayers',
   'scheduleCompetitionMatch',
   'planMatches',
   'recordWalkover',
@@ -4071,6 +4099,19 @@ function historyOf(name: Historied, ctx: Context, data: unknown, before: Before)
     case 'changeCompetitionTeams': {
       const { competitionId } = commands.changeCompetitionTeams.input.parse(input)
       return teamsEntry(competitionId)
+    }
+    case 'changeCompetitionPlayers': {
+      const { competitionId } = commands.changeCompetitionPlayers.input.parse(input)
+      const after = ctx.db.get('competitions', competitionId)
+      const old = before.competitions.get(competitionId)
+      if (!after || !old) return []
+      const was = new Set(competitionPlayers(old))
+      const now = new Set(competitionPlayers(after))
+      const added = [...now].filter((id) => !was.has(id))
+      const removed = [...was].filter((id) => !now.has(id))
+      return added.length + removed.length === 0
+        ? []
+        : [{ competitionId, body: { kind: 'players', added, removed }, teams: [] }]
     }
     case 'decideApplication':
     case 'answerInvitation': {

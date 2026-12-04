@@ -47,6 +47,12 @@ export const LogBody = z.discriminatedUnion('kind', [
     edited: teamIds,
   }),
   z.object({ kind: z.literal('gameAdded'), matchId: MatchId }),
+  /** Players signed up or taken off, not on any team: rosters are `teams`. */
+  z.object({
+    kind: z.literal('players'),
+    added: z.array(PlayerId).max(800),
+    removed: z.array(PlayerId).max(800),
+  }),
   z.object({
     kind: z.literal('planned'),
     changes: z
@@ -117,6 +123,7 @@ export function isNotice(body: LogBody): boolean {
       return true
     case 'created':
     case 'teams':
+    case 'players':
     case 'result':
     case 'voided':
     case 'settings':

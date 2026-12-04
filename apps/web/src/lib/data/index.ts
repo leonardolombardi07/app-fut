@@ -42,6 +42,7 @@ export { prototypeEnabled } from './prototype'
 export {
   abandonGame,
   addGame,
+  changeCompetitionPlayers,
   changeSettings,
   changeStages,
   competitionTeams,

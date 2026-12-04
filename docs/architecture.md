@@ -333,6 +333,36 @@ The Formato screen edits stages one by one (kind, entries, rules) as a draft wit
 
 Rejected: adopting a bracket library as the engine; storing tables or brackets; W.O., postponed or abandoned as match statuses; deleting the games of a withdrawn team; storing suspensions or notices.
 
+### The championship's areas (2026-12-04)
+
+Fifteen areas were fifteen chips, two rows on a laptop and a long sideways scroll on a phone. They are now **five tabs and a menu**, grouped by what people come for, and every area keeps its own URL (`championship-hub.tsx`, `tabs`):
+
+| Tab | Its views (second row) | Why it is a tab |
+| --- | --- | --- |
+| Visão geral | - | Where everyone lands: what is next, the latest results, notices, the table at a glance |
+| Jogos | Lista, Agenda | Players look up when and where they play; organizers enter results and move games. The agenda is the same games by court and time |
+| Classificação | Tabela, Chave | What everyone checks after a round. A league shows "Tabela" and a cup "Chave" when only one exists |
+| Times | Times, Jogadores | Organizers build rosters; players look up who is on which team. The attribute table is the same people |
+| Estatísticas | Geral, Artilharia, Disciplina | The players' favourite after the table: scorers, cards, suspensions and records are all numbers about the same games |
+| Mais (menu) | Mídia, Caixa, Histórico, Regras, Formato | Opened now and then (media, money, history) or only by organizers while setting up (rules, format) |
+
+- A tab whose views are more than one shows them as a second row of plain tabs under the first; a tab with one view shows no second row. The filters stay what they were (no bracket for a league, the caixa and the attributes for the group's people, rules and format for organizers), applied before grouping, so a tab with nothing left disappears.
+- Inside "Mais" the area open now names the menu's button, so the place is never lost.
+- Links into an area (attention items, notices, the screen index) are unchanged.
+
+Rejected: a menu for everything past the first four (Classificação and Estatísticas are opened as often as the games); moving areas under new URLs (shared links would break); merging the scorers into the statistics page (the area is the one players open, and the page is long).
+
+### Who plays a championship (2026-12-04)
+
+A championship never assumes the whole group. **`Competition.players`** holds who the organizer signed up, one by one, on a team or waiting for one; `competitionPlayers` adds everyone on a roster and is what every screen reads (the board's people waiting, for instance). A championship from before sign-ups has no list, so its rosters are who plays.
+
+- **Creating** picks the teams one at a time (their number is the championship's size, at least three) and the players one at a time from the group's members, none chosen by default (`campeonatos/-shared/entrants.tsx`, in the sheet and on the custom-format page). A copy of a past championship starts with its teams and players, each removable.
+- **Afterwards**, `changeCompetitionPlayers` signs players up or takes them off (the board's "Inscrever jogadores"). It is confirmed first, logged (`players` entry, not a notice) and undoable while those players are as it left them. Taking off someone on a roster is refused: they leave the team first. Whoever leaves a team stays signed up (`changeCompetitionTeams` keeps the list).
+- **Registration** (`registration.closesAt`) closes rosters, not sign-ups: being signed up is waiting, and joining a roster is still checked by `changeCompetitionTeams`.
+- A new season copies the list with the rest of the competition.
+
+Rejected: rosters only, with no list (someone picked but not yet placed would be lost); the group as the default with players taken out (the organizer of eight friends in a group of sixty would untick fifty-two); picking players into teams inside the creation sheet (the board does it better, with balancing and dragging).
+
 ## 12. Quality gate
 
 Every change passes all of this, locally and in CI, from the first commit:

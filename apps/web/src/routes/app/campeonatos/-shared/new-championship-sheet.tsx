@@ -16,7 +16,8 @@ import {
   type PresetId,
   type StageNames,
   type Stage,
-  type TeamColours,
+  type PlayerId,
+  competitionPlayers,
 } from '@repo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
@@ -34,6 +35,7 @@ import { FormatPreview } from '@/lib/competition/format-preview'
 import { useStageNames } from '@/lib/competition/stage-names'
 import { createChampionship, useNow, useVenues } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
+import { type DraftTeam, PlayersField, TeamsField } from './entrants'
 import { FormatCard } from './format-card'
 import { WhileOpen } from '@/components/ui/sheet'
 import { FormatCheck, useFormatCheck } from './stage-builder'
@@ -61,10 +63,11 @@ export function adjusted(
 type FormatChoice =
   { kind: 'preset'; preset: PresetId } | { kind: 'copied'; stages: Stage[]; from: string }
 
-/** The championship being set up. Teams are named later, unless copied. */
+/** The championship being set up: its teams and players are picked one by one. */
 type Draft = {
   name: string
-  teamCount: number
+  teams: DraftTeam[]
+  players: PlayerId[]
   choice: FormatChoice
   /** Absent: as the preset has it. */
   thirdPlace: boolean | undefined
@@ -75,8 +78,7 @@ type Draft = {
   restMinutes: number
   venueId: string | undefined
   /** What only a copy carries: kept as the source had it. */
-  copied:
-    { source: Competition; discipline: Discipline; timeZone: string; teams: boolean } | undefined
+  copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
 }
 
 const noVenue = 'none'
@@ -100,16 +102,26 @@ function presetOf(competition: Competition, names: StageNames): PresetId | undef
   return JSON.stringify(rebuilt) === JSON.stringify(competition.stages) ? preset : undefined
 }
 
-/** The fewest and most teams a championship can start with here. */
+/** The fewest teams a championship can start with here. */
 const fewest = 3
-const most = 32
 
+/**
+ * A copy starts with the source's teams and players, every one of them
+ * removable: the next edition is usually the same people, but not all.
+ */
 function draftFrom(source: Competition, name: string, names: StageNames): Draft {
   const preset = presetOf(source, names)
   const knockouts = source.stages.filter((stage) => stage.kind === 'knockout')
   return {
     name,
-    teamCount: Math.min(most, Math.max(fewest, source.teams.length)),
+    teams: [...source.teams]
+      .sort((a, b) => a.order - b.order)
+      .map((team) => ({
+        key: team.id,
+        name: team.name,
+        colours: team.colours ?? paletteColours(teamPalette[0]),
+      })),
+    players: competitionPlayers(source),
     choice:
       preset === undefined
         ? { kind: 'copied', stages: source.stages, from: source.name }
@@ -125,7 +137,6 @@ function draftFrom(source: Competition, name: string, names: StageNames): Draft 
       source,
       discipline: source.discipline,
       timeZone: source.timeZone,
-      teams: false,
     },
   }
 }
@@ -174,7 +185,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   )
   const blank: Draft = {
     name: defaultName,
-    teamCount: 8,
+    teams: [],
+    players: [],
     choice: { kind: 'preset', preset: 'worldCup' },
     thirdPlace: undefined,
     twoLegs: false,
@@ -194,7 +206,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     setDraft((current) => ({ ...current, ...next }))
   }
 
-  const { choice, teamCount } = draft
+  const { choice } = draft
+  const teamCount = draft.teams.length
   const fit = choice.kind === 'preset' ? presetFor(choice.preset, teamCount, names) : undefined
   const presetStages = fit?.fits === true ? fit.stages : undefined
   const defaultThird =
@@ -217,30 +230,10 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const summary = usable && stages.length > 0 ? estimate(stages, teamCount) : undefined
   const hasKnockout = choice.kind === 'preset' && Boolean(presetStages?.some(isBracketStage))
   const nameError = draft.name.trim().length < 2
-
-  function teams(): { name: string; colours?: TeamColours }[] {
-    const copiedTeams = draft.copied?.teams === true ? draft.copied.source.teams : []
-    return Array.from({ length: teamCount }, (_, index) => {
-      const copiedTeam = copiedTeams[index]
-      if (copiedTeam) {
-        return {
-          name: copiedTeam.name,
-          ...(copiedTeam.colours === undefined ? {} : { colours: copiedTeam.colours }),
-        }
-      }
-      const entry = teamPalette[index % teamPalette.length] ?? teamPalette[0]
-      return {
-        name:
-          index < teamPalette.length
-            ? intl.formatMessage({ id: `colour.${entry.name}` })
-            : intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 }),
-        colours: paletteColours(entry),
-      }
-    })
-  }
+  const fewTeams = teamCount < fewest
 
   async function submit(): Promise<void> {
-    if (nameError || !stages || !usable) {
+    if (nameError || fewTeams || !stages || !usable) {
       setShowErrors(true)
       return
     }
@@ -258,7 +251,14 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       ...(draft.copied === undefined
         ? {}
         : { discipline: draft.copied.discipline, timeZone: draft.copied.timeZone }),
-      teams: teams(),
+      teams: draft.teams.map((team, index) => ({
+        name:
+          team.name.trim() === ''
+            ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
+            : team.name.trim(),
+        colours: team.colours,
+      })),
+      players: draft.players,
     })
     setSaving(false)
     if (!competitionId) return
@@ -277,7 +277,11 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       footer={
         <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
           <p className="flex-1 text-sm" data-testid="championship-summary" aria-live="polite">
-            {summary ? (
+            {fewTeams ? (
+              <span className="text-text-muted">
+                <FormattedMessage id="championship.new.fewTeams" values={{ count: fewest }} />
+              </span>
+            ) : summary ? (
               <FormattedMessage
                 id="championship.new.summary"
                 values={{ teams: teamCount, games: summary.games, dates: summary.dates }}
@@ -292,7 +296,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             type="submit"
             form={formId}
             pending={saving}
-            disabled={!usable}
+            disabled={!usable || fewTeams}
             className="w-full md:w-auto"
             data-testid="championship-create"
           >
@@ -366,32 +370,22 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             change({ name: event.target.value })
           }}
         />
-        <Stepper
-          label={intl.formatMessage({ id: 'competitions.create.teams' })}
-          required
-          decreaseLabel={intl.formatMessage({ id: 'championship.new.teams.less' })}
-          increaseLabel={intl.formatMessage({ id: 'championship.new.teams.more' })}
-          min={fewest}
-          max={most}
-          value={teamCount}
-          testId="championship-teams"
-          onValueChange={(next) => {
-            change({ teamCount: next })
+        <TeamsField
+          teams={draft.teams}
+          onChange={(next) => {
+            change({ teams: next })
+          }}
+          {...(showErrors && fewTeams
+            ? { error: intl.formatMessage({ id: 'championship.new.fewTeams' }, { count: fewest }) }
+            : {})}
+        />
+        <PlayersField
+          groupId={group.id}
+          players={draft.players}
+          onChange={(next) => {
+            change({ players: next })
           }}
         />
-        {draft.copied === undefined ? null : (
-          <Switch
-            label={intl.formatMessage({ id: 'create.championship.copyTeams' })}
-            help={intl.formatMessage(
-              { id: 'create.championship.copyTeams.hint' },
-              { name: draft.copied.source.name },
-            )}
-            checked={draft.copied.teams}
-            onCheckedChange={(next) => {
-              if (draft.copied) change({ copied: { ...draft.copied, teams: next } })
-            }}
-          />
-        )}
         <FormatField
           choice={choice}
           stages={stages}

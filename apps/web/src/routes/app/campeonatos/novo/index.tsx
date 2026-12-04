@@ -1,14 +1,12 @@
 import {
   GameFormat,
-  paletteColours,
-  teamPalette,
-  type PaletteName,
   TeamSize,
   estimate,
   formatTeamSize,
   presetFor,
   presetsInOrder,
   type GroupId,
+  type PlayerId,
   type PresetId,
   type Stage,
   isBracketStage,
@@ -19,7 +17,6 @@ import { Blocks, Check } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
@@ -29,6 +26,7 @@ import { createChampionship, useGroup, useHomeGroupId, useStanding, useViewer } 
 import { NotFound } from '../../-shared/not-found'
 import { Screen, Section } from '../../-shared/screen'
 import { FormatCard } from '../-shared/format-card'
+import { type DraftTeam, PlayersField, TeamsField } from '../-shared/entrants'
 import { adjusted } from '../-shared/new-championship-sheet'
 import { FormatCheck, StageBuilder, newStage, useFormatCheck } from '../-shared/stage-builder'
 import { useStageNames } from '@/lib/competition/stage-names'
@@ -57,7 +55,10 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const navigate = useNavigate()
   const group = useGroup(groupId)
   const names = useStageNames()
-  const [teamCount, setTeamCount] = useState(8)
+  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>([])
+  const [players, setPlayers] = useState<PlayerId[]>([])
+  const teamCount = draftTeams.length
+  const fewTeams = teamCount < 3
   const [preset, setPreset] = useState<PresetId | 'custom'>('worldCup')
   const [custom, setCustom] = useState<Stage[]>([])
   const [thirdPlace, setThirdPlace] = useState<boolean>()
@@ -74,8 +75,6 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   )
   const [matchMinutes, setMatchMinutes] = useState(40)
   const [restMinutes, setRestMinutes] = useState(0)
-  const [teamNames, setTeamNames] = useState<string[]>([])
-  const [shirts, setShirts] = useState<PaletteName[]>([])
   const [saving, setSaving] = useState(false)
   const [showErrors, setShowErrors] = useState(false)
 
@@ -93,24 +92,10 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const usable = stages !== undefined && (preset !== 'custom' || check.ok)
   const summary = stages && stages.length > 0 ? estimate(stages, teamCount) : undefined
 
-  const teams = Array.from({ length: teamCount }, (_, index) => {
-    const entry = teamPalette[index % teamPalette.length] ?? teamPalette[0]
-    const shirt = teamPalette.find((option) => option.name === shirts[index]) ?? entry
-    const fallback =
-      index < teamPalette.length
-        ? intl.formatMessage({ id: `colour.${entry.name}` })
-        : intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
-    const typed = teamNames[index]?.trim() ?? ''
-    return {
-      name: typed === '' ? fallback : typed,
-      shirt: shirt.name,
-      colours: paletteColours(shirt),
-    }
-  })
   const nameError = name.trim().length < 2
 
   async function create(): Promise<void> {
-    if (nameError || !stages || !usable) {
+    if (nameError || fewTeams || !stages || !usable) {
       setShowErrors(true)
       return
     }
@@ -125,7 +110,14 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       playersPerTeam: TeamSize.parse(playersPerTeam),
       matchMinutes,
       restMinutes,
-      teams: teams.map((team) => ({ name: team.name, colours: team.colours })),
+      teams: draftTeams.map((team, index) => ({
+        name:
+          team.name.trim() === ''
+            ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
+            : team.name.trim(),
+        colours: team.colours,
+      })),
+      players,
     })
     setSaving(false)
     if (competitionId) {
@@ -141,20 +133,23 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
     >
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          <Section title={intl.formatMessage({ id: 'championship.new.format' })}>
-            <div className="max-w-sm">
-              <Stepper
-                label={intl.formatMessage({ id: 'competitions.create.teams' })}
-                required
-                decreaseLabel={intl.formatMessage({ id: 'championship.new.teams.less' })}
-                increaseLabel={intl.formatMessage({ id: 'championship.new.teams.more' })}
-                min={3}
-                max={32}
-                value={teamCount}
-                testId="championship-teams"
-                onValueChange={setTeamCount}
+          <Section
+            title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
+            help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
+          >
+            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+              <TeamsField
+                teams={draftTeams}
+                onChange={setDraftTeams}
+                {...(showErrors && fewTeams
+                  ? { error: intl.formatMessage({ id: 'championship.new.fewTeams' }, { count: 3 }) }
+                  : {})}
               />
+              <PlayersField groupId={groupId} players={players} onChange={setPlayers} />
             </div>
+          </Section>
+
+          <Section title={intl.formatMessage({ id: 'championship.new.format' })}>
             <div
               role="radiogroup"
               aria-label={intl.formatMessage({ id: 'championship.new.format' })}
@@ -287,48 +282,6 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               />
             </div>
           </Section>
-
-          <Section
-            title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
-            help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
-          >
-            <ol className="grid grid-cols-1 gap-2 md:grid-cols-2">
-              {teams.map((team, index) => (
-                <li key={index} className="grid grid-cols-3 items-end gap-2">
-                  <div className="col-span-2">
-                    <TextField
-                      label={intl.formatMessage(
-                        { id: 'championship.new.teamName' },
-                        { number: index + 1 },
-                      )}
-                      placeholder={team.name}
-                      value={teamNames[index] ?? ''}
-                      maxLength={24}
-                      onChange={(event) => {
-                        const next = [...teamNames]
-                        next[index] = event.target.value
-                        setTeamNames(next)
-                      }}
-                    />
-                  </div>
-                  <Combobox
-                    label={intl.formatMessage({ id: 'team.colour' })}
-                    required
-                    value={team.shirt}
-                    options={teamPalette.map((option) => ({
-                      value: option.name,
-                      label: intl.formatMessage({ id: `colour.${option.name}` }),
-                    }))}
-                    onValueChange={(shirt) => {
-                      const next = [...shirts]
-                      next[index] = shirt
-                      setShirts(next)
-                    }}
-                  />
-                </li>
-              ))}
-            </ol>
-          </Section>
         </div>
 
         <aside className="flex flex-col gap-3 rounded-2xl border border-border p-4 xl:sticky xl:top-24">
@@ -336,7 +289,11 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             <FormattedMessage id={`preset.${preset}.name`} />
           </h2>
           {preset === 'custom' ? <FormatCheck check={check} teams={teamCount} /> : null}
-          {summary ? (
+          {fewTeams ? (
+            <p className="text-text-muted">
+              <FormattedMessage id="championship.new.fewTeams" values={{ count: 3 }} />
+            </p>
+          ) : summary ? (
             <p data-testid="championship-summary">
               <FormattedMessage
                 id="championship.new.summary"
@@ -354,7 +311,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
           <Button
             fullWidth
             pending={saving}
-            disabled={!usable}
+            disabled={!usable || fewTeams}
             data-testid="championship-create"
             onClick={() => {
               void create()

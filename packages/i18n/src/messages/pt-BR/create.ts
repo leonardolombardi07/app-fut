@@ -68,8 +68,6 @@ export const create = {
     'O mínimo para começar. Times, datas e regras se ajustam depois, dentro do campeonato.',
   'create.championship.fresh': 'Do zero',
   'create.championship.from': 'Como {name}',
-  'create.championship.copyTeams': 'Usar os mesmos times',
-  'create.championship.copyTeams.hint': 'Nomes e cores de {name}, na mesma ordem.',
   'create.championship.venue': 'Local',
   'create.championship.venue.none': 'Sem local fixo',
   'create.championship.copied': 'O formato de {name}',
