@@ -249,9 +249,7 @@ function StageScore({
   )
 }
 
-/** A minor is named plainly: no stencil, no volt beside them. */
-function nameClass(player: Player, big: boolean): string {
-  if (player.ageBand === 'teen') return 'font-semibold'
+function nameClass(big: boolean): string {
   return big
     ? 'font-stencil text-2xl leading-none uppercase @2xs:text-3xl'
     : 'font-stencil text-xl uppercase'
@@ -279,7 +277,7 @@ function Holders({
             playerId={only.id}
             className={cn(
               'break-words underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-volt',
-              nameClass(only, true),
+              nameClass(true),
             )}
           >
             <You player={only} viewerId={viewerId}>
@@ -308,7 +306,7 @@ function Holders({
             playerId={player.id}
             className={cn(
               'min-w-0 flex-1 truncate underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-volt',
-              nameClass(player, false),
+              nameClass(false),
             )}
           >
             <You player={player} viewerId={viewerId}>
@@ -337,11 +335,7 @@ function You({
   viewerId: PlayerId
   children: ReactNode
 }) {
-  return player.id === viewerId && player.ageBand !== 'teen' ? (
-    <span className="text-volt">{children}</span>
-  ) : (
-    <>{children}</>
-  )
+  return player.id === viewerId ? <span className="text-volt">{children}</span> : <>{children}</>
 }
 
 /** A card not dealt yet: its back, a shape to fill. */

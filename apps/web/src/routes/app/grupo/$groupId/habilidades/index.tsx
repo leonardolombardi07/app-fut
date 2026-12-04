@@ -81,13 +81,22 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
   const players = usePlayers()
   const deck = useMemo(() => deckOf(memberships, players), [memberships, players])
   const members = useMemo(
-    () => memberships.flatMap((membership) => players.get(membership.playerId) ?? []),
+    /* The game's faces, minors left out as in the deck. */
+    () =>
+      memberships.flatMap((membership) => {
+        const player = players.get(membership.playerId)
+        return player === undefined || player.ageBand === 'teen' ? [] : [player]
+      }),
     [memberships, players],
   )
   const collection = useDiscovered(groupId, viewerId)
   const { discovered } = collection
   const [hand, setHand] = useState<Hand>({ deal: 0, keys: [] })
-  const [filter, setFilter] = useState<Filter>('all')
+  /* Filtered against the collection as it was when the chip was pressed: a card turned under "A descobrir" stays until the filter is chosen again. */
+  const [filter, setFilter] = useState<{ value: Filter; base: ReadonlySet<string> }>({
+    value: 'all',
+    base: discovered,
+  })
   const [restarted, setRestarted] = useState(false)
   const handRef = useRef<HTMLDivElement>(null)
 
@@ -96,7 +105,7 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
   const complete = total > 0 && found === total
   const byKey = new Map(deck.cards.map((card) => [card.key, card]))
   const dealt = hand.keys.flatMap((key) => byKey.get(key) ?? [])
-  const shown = deck.cards.filter((card) => shows(filter, card, discovered))
+  const shown = deck.cards.filter((card) => shows(filter.value, card, filter.base))
 
   function discover(key: string): void {
     collection.discover([key])
@@ -104,10 +113,8 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
   }
 
   function draw(): void {
-    setHand((before) => ({
-      deal: before.deal + 1,
-      keys: drawFrom(deck.held, discovered, handSize).map((card) => card.key),
-    }))
+    const keys = drawFrom(deck.held, discovered, handSize).map((card) => card.key)
+    setHand((before) => ({ deal: before.deal + 1, keys }))
     reveal(handRef)
   }
 
@@ -168,6 +175,7 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
                     onClick={() => {
                       collection.restart()
                       setHand((before) => ({ deal: before.deal + 1, keys: [] }))
+                      setFilter((before) => ({ ...before, base: new Set() }))
                       setRestarted(true)
                     }}
                   >
@@ -238,10 +246,10 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
                 {filters.map((option) => (
                   <Chip
                     key={option.value}
-                    active={filter === option.value}
+                    active={filter.value === option.value}
                     data-testid={`abilities-filter-${option.value}`}
                     onClick={() => {
-                      setFilter(option.value)
+                      setFilter({ value: option.value, base: discovered })
                     }}
                   >
                     <FormattedMessage id={option.label} />

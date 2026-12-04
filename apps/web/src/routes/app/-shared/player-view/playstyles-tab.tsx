@@ -98,7 +98,7 @@ export function PlaystylesTab({
               className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-action underline-offset-4 hover:underline md:min-h-0"
             >
               <Layers aria-hidden="true" className="size-4" />
-              <FormattedMessage id="abilities.openDeck" />
+              <FormattedMessage id="playstyles.openDeck" />
             </Link>
           )}
         </div>

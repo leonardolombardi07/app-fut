@@ -49,5 +49,4 @@ export const abilities = {
   'abilities.byPlayer': 'Quem tem o quê',
   'abilities.byPlayer.hint': 'As que você ainda não descobriu aparecem como "?".',
   'abilities.byPlayer.hidden': 'Habilidade a descobrir',
-  'abilities.openDeck': 'Ver baralho do grupo',
 } as const

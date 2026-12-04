@@ -156,6 +156,7 @@ export const squad = {
   'foot.both': 'Os dois',
   'playstyles.hint': 'O que o organizador diz que este jogador tem de especial. Não entra na nota.',
   'playstyles.empty': 'Nenhuma habilidade marcada ainda.',
+  'playstyles.openDeck': 'Ver baralho do grupo',
   'playstyles.edit': 'Marcar habilidades',
   'playstyles.editHint':
     'Até {limit}. As mais comuns para a posição vêm primeiro, ou crie uma só deste jogador.',

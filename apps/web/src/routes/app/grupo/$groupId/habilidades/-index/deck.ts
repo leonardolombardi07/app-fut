@@ -74,7 +74,8 @@ export function deckOf(
   const ownedBy = new Map<PlayerId, string[]>()
   for (const membership of memberships) {
     const player = players.get(membership.playerId)
-    if (player === undefined) continue
+    /* A minor is kept off the celebration surfaces: the deck and the game are one. */
+    if (player === undefined || player.ageBand === 'teen') continue
     for (const style of membership.playstyles ?? []) {
       const key = isCustomPlaystyle(style) ? customKey(style) : style
       const entry = found.get(key) ?? {
