@@ -185,6 +185,7 @@ export const group = {
   'ledger.planned.nobody': 'dividido entre quem for',
   'ledger.planned.yours': 'sua parte {amount}',
   'ledger.planned.record': 'Lançar agora',
+  'ledger.planned.cardLate': 'Campo de {amount}: ainda não lançado no caixa.',
   'ledger.planned.card':
     'Campo de {amount}: entra no caixa, dividido entre quem foi, quando a pelada for encerrada.',
   'ledger.row.split': 'dividido entre {count, plural, one {# pessoa} other {# pessoas}}',

@@ -1,4 +1,4 @@
-import { type CallRole, type InviteId } from '@repo/domain'
+import { effectiveEntries, type CallRole, type InviteId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import {
   ClipboardList,
@@ -15,7 +15,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { FieldHelp } from '@/components/ui/field'
-import { finishSession, useNow, useOpenCalls } from '@/lib/data'
+import { finishSession, useLedger, useNow, useOpenCalls } from '@/lib/data'
+import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
@@ -66,6 +67,16 @@ export function QuickActions({
   const [calling, setCalling] = useState<CallRole>()
   const [spending, setSpending] = useState(false)
   const calls = useOpenCalls()
+  const format = useFormat()
+  const ledger = useLedger(session.groupId)
+  /* Finishing records the court price among those present: said before the tap, since it moves money. */
+  const courtOnFinish =
+    money &&
+    session.courtCost > 0 &&
+    !effectiveEntries(ledger).some(
+      (entry) =>
+        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+    )
   const keeperCalls = useKeeperCalls(session.id)
   /* A keeper offer already out, or a keeper booked: the tile leads to who answered instead. */
   const keeperAsked = keeperCalls.some(
@@ -268,6 +279,13 @@ export function QuickActions({
           {playing ? (
             <p className="text-center text-sm text-text-muted">
               <FormattedMessage id="session.quick.playing" />
+            </p>
+          ) : courtOnFinish ? (
+            <p className="text-center text-sm text-text-muted" data-testid="finish-court-note">
+              <FormattedMessage
+                id="session.quick.courtOnFinish"
+                values={{ amount: format.money(session.courtCost) }}
+              />
             </p>
           ) : null}
         </div>

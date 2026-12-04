@@ -62,6 +62,8 @@ export const pelada = {
   'session.quick.event': 'Lance',
   'session.quick.teams': 'Montar times',
   'session.quick.expense': 'Lançar despesa',
+  'session.quick.courtOnFinish':
+    'Ao encerrar, o campo de {amount} entra no caixa, dividido entre quem está presente.',
   'session.quick.playing': 'Tem partida rolando: encerre-a antes de encerrar a pelada.',
   'session.latest.title': 'Últimas partidas',
   'session.latest.only': 'A partida do dia',

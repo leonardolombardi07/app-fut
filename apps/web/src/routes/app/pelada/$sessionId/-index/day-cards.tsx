@@ -387,7 +387,7 @@ export function LedgerCard({ session }: { session: Session }) {
       {planned && access.sees !== 'own' ? (
         <p className="text-sm text-text-muted" data-testid="overview-planned-court">
           <FormattedMessage
-            id="ledger.planned.card"
+            id={session.status === 'finished' ? 'ledger.planned.cardLate' : 'ledger.planned.card'}
             values={{ amount: format.money(session.courtCost) }}
           />
         </p>

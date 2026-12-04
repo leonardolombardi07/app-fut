@@ -23,21 +23,24 @@ import './description-editor.css'
 
 /*
  * The pelada's description written as it will look (architecture.md, section
- * 23): bold, italic, strike-through, lists, quotes and links, and nothing the
- * app's Markdown would not show. What is kept is the Markdown underneath, so
- * the page shows it with the same renderer as everything else. This file is
- * the editor's whole weight: it loads only when an organizer opens it.
+ * 23). The toolbar offers the app's reduced Markdown: bold, italic,
+ * strike-through, lists, quotes and links. What is kept is the Markdown
+ * underneath, so the page shows it with the same renderer as everything else.
+ * This file is the editor's whole weight: it loads only when an organizer
+ * opens it.
  */
 
 const safeLink = /^(?:https?:\/\/|mailto:)/i
 
-/** Only what the renderer shows: no headings, code blocks, rules, underline or images. */
+/*
+ * Headings, code blocks and rules have no button, but stay in the schema:
+ * write-ups imported or written before have them, and opening one must not
+ * lose them (the renderer shows a heading as a bold line, the others as text).
+ * Underline has no Markdown, so it is off.
+ */
 function extensionsFor(placeholder: string) {
   return [
     StarterKit.configure({
-      heading: false,
-      codeBlock: false,
-      horizontalRule: false,
       underline: false,
       link: {
         openOnClick: false,
@@ -216,7 +219,7 @@ export function DescriptionEditor({
         role: 'textbox',
         'data-testid': 'description-input',
         class:
-          'description-editor flex min-h-40 flex-col gap-2 px-4 py-3 text-base text-text outline-none [&_a]:font-semibold [&_a]:text-action [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-text-muted [&_code]:rounded-sm [&_code]:bg-surface-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5',
+          'description-editor flex min-h-40 flex-col gap-2 px-4 py-3 text-base text-text outline-none [&_a]:font-semibold [&_a]:text-action [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-text-muted [&_code]:rounded-sm [&_code]:bg-surface-muted [&_code]:px-1 [&_code]:font-mono [&_code]:text-sm [&_h1]:font-semibold [&_h2]:font-semibold [&_h3]:font-semibold [&_h4]:font-semibold [&_h5]:font-semibold [&_h6]:font-semibold [&_ol]:list-decimal [&_ol]:pl-5 [&_ul]:list-disc [&_ul]:pl-5',
       },
     },
     onUpdate: ({ editor: changed }) => {
