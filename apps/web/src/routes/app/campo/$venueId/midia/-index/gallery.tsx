@@ -171,6 +171,7 @@ export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }
                     src={mediaUrl(thumbnailOf(item.source))}
                     alt=""
                     loading="lazy"
+                    decoding="async"
                     className="aspect-video w-full object-cover"
                   />
                   {item.source.kind === 'video' ? (

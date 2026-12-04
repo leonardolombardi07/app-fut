@@ -11,7 +11,7 @@ export {
   useAttachments,
   type UploadProblem,
 } from './attachments'
-export { photoUrl } from './photos'
+export { photoSrcSet, photoUrl } from './photos'
 export * from './media'
 export * from './match-log'
 export {

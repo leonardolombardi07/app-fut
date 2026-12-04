@@ -3,6 +3,7 @@ import {
   actorHeader,
   apiPaths,
   fileNameHeader,
+  photoPixels,
   resources,
   type ApiErrorCode,
   type AttachmentId,
@@ -13,6 +14,7 @@ import {
   type MediaFileType,
   type PhotoId,
   type PhotoType,
+  type PhotoWidth,
   type PlayerId,
   type CommandInput,
   type CommandName,
@@ -75,8 +77,8 @@ export type ApiClient = {
     contentType: PhotoType
     bytes: Blob | ArrayBuffer
   }) => Promise<void>
-  /** Where a photo is read, for an `<img>`. */
-  photoUrl: (id: PhotoId) => string
+  /** Where a photo is read, for an `<img>`: whole, or as the smaller square `width` pixels a side. */
+  photoUrl: (id: PhotoId, width?: PhotoWidth) => string
   /** Send a photo, video or poster of a pelada or championship; the `mediaFiles` row appears under `id`. */
   uploadMedia: (input: {
     id: MediaFileId
@@ -172,7 +174,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (!response.ok) throw await failure(response)
     },
 
-    photoUrl: (id) => baseUrl + apiPaths.photo(id),
+    photoUrl: (id, width) =>
+      baseUrl +
+      apiPaths.photo(id) +
+      (width === undefined || width === photoPixels ? '' : `?w=${String(width)}`),
 
     async uploadMedia(input) {
       const actor = options.actor()

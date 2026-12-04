@@ -1,6 +1,6 @@
-import { actorHeader, fileNameHeader } from '@repo/domain'
+import { PhotoWidth, actorHeader, fileNameHeader, photoPixels } from '@repo/domain'
 import { HttpResponse, delay, http, type HttpHandler } from 'msw'
-import { type ApiResponse, type MockBackend } from './backend'
+import { type ApiResponse, type MockBackend, type StoredFile } from './backend'
 
 function toResponse(response: ApiResponse): Response {
   if (response.status === 204) return new HttpResponse(null, { status: 204 })
@@ -14,8 +14,18 @@ function toResponse(response: ApiResponse): Response {
  */
 export function createHttpHandlers(
   backend: MockBackend,
-  options: { /** Artificial delay per command, in milliseconds. */ latency?: () => number } = {},
+  options: {
+    /** Artificial delay per command, in milliseconds. */
+    latency?: () => number
+    /**
+     * Makes the smaller square of a photo asked for with `w`. Absent (under
+     * Node), the photo itself is sent: right, only larger.
+     */
+    resizePhoto?: (photo: StoredFile, width: PhotoWidth) => Promise<StoredFile>
+  } = {},
 ): HttpHandler[] {
+  /* A derived square never changes either: made once per photo and width. */
+  const derived = new Map<string, Promise<StoredFile>>()
   return [
     http.post('*/api/v1/commands/:name', async ({ params, request }) => {
       const wait = options.latency?.() ?? 0
@@ -73,13 +83,29 @@ export function createHttpHandlers(
         ),
       )
     }),
-    http.get('*/api/v1/photos/:id', async ({ params }) => {
-      const photo = await backend.downloadPhoto(String(params.id))
-      if (!photo)
+    http.get('*/api/v1/photos/:id', async ({ params, request }) => {
+      const id = String(params.id)
+      const whole = await backend.downloadPhoto(id)
+      if (!whole)
         return toResponse({
           status: 404,
           body: { error: { code: 'notFound', message: 'Photo not found' } },
         })
+      const asked = new URL(request.url).searchParams.get('w')
+      const width = PhotoWidth.safeParse(Number(asked))
+      if (asked !== null && !width.success)
+        return toResponse({
+          status: 400,
+          body: { error: { code: 'invalid', message: 'w is not one of the photo widths' } },
+        })
+      const resize = options.resizePhoto
+      let photo = whole
+      if (width.success && width.data !== photoPixels && resize !== undefined) {
+        const key = `${id}:${String(width.data)}`
+        const made = derived.get(key) ?? resize(whole, width.data)
+        derived.set(key, made)
+        photo = await made
+      }
       /* A photo never changes under its id: a new picture is a new photo. */
       return new HttpResponse(photo.bytes, {
         headers: {

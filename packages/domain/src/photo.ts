@@ -6,13 +6,22 @@ import { type Player } from './player'
  * A player's picture. Every photo is the same thing whatever it was made from
  * (a phone's camera, a webcam, a file): a square of `photoPixels` a side,
  * cropped and encoded by the client, so lists, cards and the court board never
- * scale or crop. It belongs to the player, not to a group: their avatar is the
+ * crop; the API serves smaller copies of it (`photoWidths`). It belongs to the player, not to a group: their avatar is the
  * same in every group they play in. Bytes go through the file store; the
  * player row refers to the photo by id.
  */
 
 /** The side of every photo, in pixels: sharp on the largest avatar at 3x density. */
 export const photoPixels = 512
+
+/**
+ * The smaller squares the API derives from a photo, in pixels a side, so an
+ * avatar downloads what it shows: a 32px face on a 2x screen needs 64, not
+ * 512. The client asks for one with `w`; the photo itself is the largest.
+ */
+export const photoWidths = [64, 128, 256, photoPixels] as const
+export const PhotoWidth = z.literal(photoWidths)
+export type PhotoWidth = (typeof photoWidths)[number]
 
 /** WebP where the browser can encode it, JPEG where it cannot (older Safari). */
 export const PhotoType = z.enum(['image/webp', 'image/jpeg'])

@@ -2,9 +2,9 @@ import { displayName, fullName, initials, shownPhoto, type Player } from '@repo/
 import { type ComponentProps } from 'react'
 import { useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
-import { photoUrl } from '@/lib/data'
+import { photoSrcSet, photoUrl } from '@/lib/data'
 
-type Props = Omit<ComponentProps<typeof Avatar>, 'initials' | 'src' | 'zoom'> & {
+type Props = Omit<ComponentProps<typeof Avatar>, 'initials' | 'src' | 'srcSet' | 'zoom'> & {
   player: Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'ageBand' | 'photo'>
   /**
    * The photo opens full screen when clicked. Off only where clicking the
@@ -24,6 +24,7 @@ export function PlayerAvatar({ player, zoomable = true, ...props }: Props) {
     <Avatar
       initials={initials(fullName(player))}
       src={photo === undefined ? undefined : photoUrl(photo)}
+      srcSet={photo === undefined ? undefined : photoSrcSet(photo)}
       zoom={
         zoomable
           ? {

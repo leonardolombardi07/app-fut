@@ -37,6 +37,7 @@ function Tile({ attachment }: { attachment: Attachment }) {
           alt=""
           className="size-full object-cover"
           loading="lazy"
+          decoding="async"
         />
       ) : (
         <>

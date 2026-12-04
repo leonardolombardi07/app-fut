@@ -86,6 +86,7 @@ export function PlayerCard({
           player={player}
           size="xl"
           shape="square"
+          priority="high"
           testId="player-photo"
           className="size-full rounded-none border-0 bg-transparent text-6xl text-on-award mask-b-from-80%"
         />
