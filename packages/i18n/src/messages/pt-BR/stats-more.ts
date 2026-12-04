@@ -16,6 +16,10 @@ export const statsMore = {
   'stats.dayGames.label.between': 'De {min} a {max} partidas',
   'stats.dayGames.help':
     'Numa pelada, quem entra nas listas é contado pelas partidas que jogou no dia, nas que têm escalação anotada. Quem só aparece nos gols do dia entra apenas sem filtro.',
+  'stats.dayGames.capNote':
+    'Só jogadores com até {count, plural, one {# partida} other {# partidas}} no dia',
+  'stats.dayGames.empty': 'Ninguém jogou esse número de partidas',
+  'stats.dayGames.empty.hint': 'Mude as partidas de cada jogador para ver as listas do dia.',
   'stats.dayGames.summary':
     '{inside} de {total, plural, one {# jogador} other {# jogadores}} na faixa; o dia teve {matches, plural, one {# partida} other {# partidas}}.',
 
@@ -29,7 +33,6 @@ export const statsMore = {
   'stats.record.fastestGoal': 'Gol mais rápido',
   'stats.record.minute': 'Aos {minute} min',
   'stats.record.fastestGoal.by': '{name}, pelo {team}',
-  'stats.record.inMatch': 'Contra {against}',
 
   'ranking.tab.attributes': 'Atributos',
   'ranking.tab.position': 'Posição',

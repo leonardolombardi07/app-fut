@@ -97,8 +97,11 @@ export function ScopedStats({
   const sample: Sample | undefined = oneDay
     ? { unit: 'matches', count: dayGames.min ?? 1 }
     : undefined
-  const capNote =
-    oneDay || needed.max === undefined
+  const capNote = oneDay
+    ? dayGames.max === undefined
+      ? undefined
+      : intl.formatMessage({ id: 'stats.dayGames.capNote' }, { count: dayGames.max })
+    : needed.max === undefined
       ? undefined
       : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
   const boards = useBoards(listed, players, needed.min, capNote, sample)
@@ -142,6 +145,14 @@ export function ScopedStats({
         : boards.find((board) => board.id === opened.id)
       : metricBoard
   const dayGamesOn = oneDay && (dayGames.min !== undefined || dayGames.max !== undefined)
+  /* Everyone left out by the day's filter: say so, rather than that nothing was played. */
+  const nobodyInDay = dayGamesOn && listed.players.size === 0
+  const dayEmpty = (
+    <EmptyState
+      title={intl.formatMessage({ id: 'stats.dayGames.empty' })}
+      description={intl.formatMessage({ id: 'stats.dayGames.empty.hint' })}
+    />
+  )
   const listsOrigin: CardOrigin = dayGamesOn
     ? { ...origin, periodLabel: `${origin.periodLabel}${dot}${dayGamesLabel(intl, dayGames)}` }
     : oneDay || needed.max === undefined
@@ -247,43 +258,53 @@ export function ScopedStats({
             {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
             <TabPanel value="destaques" className="@container flex flex-col gap-4">
               {gamesControl()}
-              <Highlights
-                boards={boards}
-                players={players}
-                onOpenRanking={setOpened}
-                origin={listsOrigin}
-              >
-                {teamShape === undefined ? null : (
-                  <BestTeam
-                    stats={listed}
-                    players={players}
-                    shape={teamShape}
-                    onShapeChange={setChosenShape}
-                    minGames={needed.min}
-                    {...(sample === undefined ? {} : { sample })}
-                    origin={listsOrigin}
-                    onOpenRanking={() => {
-                      setOpened({ kind: 'highlight', id: teamBoardId })
-                    }}
-                  />
-                )}
-              </Highlights>
+              {nobodyInDay ? (
+                dayEmpty
+              ) : (
+                <Highlights
+                  boards={boards}
+                  players={players}
+                  onOpenRanking={setOpened}
+                  origin={listsOrigin}
+                >
+                  {teamShape === undefined ? null : (
+                    <BestTeam
+                      stats={listed}
+                      players={players}
+                      shape={teamShape}
+                      onShapeChange={setChosenShape}
+                      minGames={needed.min}
+                      {...(sample === undefined ? {} : { sample })}
+                      origin={listsOrigin}
+                      onOpenRanking={() => {
+                        setOpened({ kind: 'highlight', id: teamBoardId })
+                      }}
+                    />
+                  )}
+                </Highlights>
+              )}
               <Historic stats={stats} players={players} origin={origin} />
             </TabPanel>
             <TabPanel value="rankings" className="@container flex flex-col gap-4">
               {gamesControl()}
-              <Leaderboards
-                stats={listed}
-                players={players}
-                viewerId={viewerId}
-                minGames={needed.min}
-                {...(sample === undefined ? {} : { sample })}
-                onOpenRanking={setOpened}
-              />
+              {nobodyInDay ? (
+                dayEmpty
+              ) : (
+                <Leaderboards
+                  stats={listed}
+                  players={players}
+                  viewerId={viewerId}
+                  minGames={needed.min}
+                  {...(sample === undefined ? {} : { sample })}
+                  onOpenRanking={setOpened}
+                />
+              )}
             </TabPanel>
             <TabPanel value="tabela" className="flex flex-col gap-4">
               {gamesControl()}
-              {listed.players.size === 0 ? (
+              {nobodyInDay ? (
+                dayEmpty
+              ) : listed.players.size === 0 ? (
                 <EmptyState title={intl.formatMessage({ id: 'stats.period.empty' })} />
               ) : (
                 <StatsTable
