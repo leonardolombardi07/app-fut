@@ -438,6 +438,9 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `LogEntry` | One line of a championship's history: who did what, as data |
 | `SessionTally` | The day's goals logged without matches (só os gols do dia) |
 | `LoggingReview` | What an organizer could complete or check in a pelada's or championship's log, and its 0-100 logging score; a projection (assistente de dados) |
+| `NextMatchPlan` | What was said about a session's next match: overrides of the proposal, resolved when the match starts, gone once it does (próxima partida) |
+| Day's line | Who is playing, who is next and who is outside, in the order they come in (a fila, "de fora"); derived from the matches' sides, never stored |
+| Loan | Someone playing one match for a team that is not theirs: a reforço marked on that match's side at kick-off, never a board move |
 | `reinforcements` | Reforços: who of a side or team is lending a hand to a team that is not theirs; a mark, never a team (section 18) |
 | `MatchTimes` | A match's planned and real start and end, as one value |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
@@ -595,11 +598,32 @@ There is no "simple mode". A day sits wherever its data puts it and can move up 
 
 Rejected: a per-group or per-session recording mode; a stored score for lazy results (a second source of truth for the score).
 
-### The next match is a proposal
+### The next match is a plan (2026-12-05, C10.7)
 
-`proposeNextMatches` turns the last match into options (a side stays, both out, remix, rematch) and `repeatMatch` brings back an older one. Who rested longest enters first, then who played least; ties are broken by a stable hash. Nothing starts by itself and every proposal is editable. `keepAsTeams` says whether the session's teams follow the lineups: true after a mix, false when a fixed team borrows someone for one match.
+Teams change during a day: a short team borrows to play, the winner stays, people outside come in, someone arrives late. The model of the past does not change for it (a session team is the present, a match's sides are the past, no team versions); what is new is that **the next match is a thing**, shared and prepared before the whistle. The design is `docs/design/dynamic-teams.md`.
 
-Rejected: a rotation engine with configured rules. Real peladas change the rule in the middle of the night.
+- **The proposals** (`rotation.ts`). `proposeNextMatches` turns the matches played into options, the likeliest first (a side stays, both out, remix, rematch; the side that lost staying is offered last), and `repeatMatch` brings back an older one. Who rested longest enters first, then who played least; ties are broken by who ended the last match on the bench and then by a stable hash (`byTurn`). Nothing starts by itself and every proposal is editable.
+- **The day's habit is the default rule** (`habitOf`): what the last change of match was (one side kept, both out, the same teams, a mix) goes first, else winner stays. So a day's house rule is never configured.
+- **A short team is still that team.** Any team of the board with one free person can come in; it keeps its id, name and shirt and is completed for that match. Who completes a side, in order: people outside with no team, people of teams that are outside, then those who just played, fewest games first; a goalkeeper only if the side has none, otherwise last.
+- **A borrowed player is a reforco of that match, marked without anyone asking**: whoever is on a side without being of its board team goes into the side's `reinforcements` (`withLoansMarked`, applied to every pair a match starts or is recorded with). The board is not touched.
+- **A loan never leaks into the board.** `keepAsTeams` is true only when the teams themselves changed: a mix, or a team made of the people outside while no side carries a loan. Then nobody is borrowed (they are the team) and a side carries only the marks its board team already had; the server refuses a `keepAsTeams` side that marks anyone else, on `startSessionMatch` and `recordMatch` alike. With no team to come in, the line and the losers wear the shirt that goes out as loans, so the board no longer churns every match.
+- **A loan lasts while the borrowing team stays on and the lender is not playing.** A side that stays keeps its lineup, loans included. When the lender itself comes in, its people go back to it (a team coming in has first call on its own people, wherever they just played) and the staying side is completed again, unless a pick keeps them.
+- **The rematch reads the board** for teams that still exist, so a swap made on Times between two matches is in it; the last side is read only for people the board places in neither team.
+- **A team of the people outside** ("Time de fora"): when the people with no team make half a side, they can come in as a new team (a free palette colour, no name). Its id comes from the caller (`RotationInput.outsideTeamId`), as every id does.
+
+**The plan** (`next-match.ts`, resource `nextMatches`, at most one row per session, keyed by `sessionId`):
+
+- **A suggestion is not data.** With no plan stored the next match is the proposal. The first change stores a `NextMatchPlan` holding only that change: `rule`, `stays` (after a draw, or against the rule), `entering` (the teams coming in), `picks` (people named for a side beyond its own team), `out` (people kept out of this match), `outside` (the id the team of the people outside takes, once someone asked for one) and `sides` (both sides spelled out by hand, which win over everything else).
+- **Resolved late** (`resolveNext(plan, input)`). Between matches the result is concrete. While a match is being played it is resolved as if that match had ended, and "winner stays" with nobody named to stay has an open side (whoever wins) and open places on the team coming in (filled from whoever loses): the two outcomes are resolved and what they share is what is known. This is why the plan is overrides and not two team sheets: before the whistle nobody knows who lost.
+- **Read tolerantly**: a pick for someone who left or for a team that is not playing, an `entering` team that was deleted, a `stays` for a team that did not play, people of `sides` who left: ignored, never refused. A plan cannot make the next match unstartable, so the server checks nothing in it against the day.
+- **It lives one match.** `startSessionMatch` deletes it; `recordMatch` neither reads nor clears it, so a match written afterwards never takes a guessed lineup from it. It is not a setting and never applies twice. A day that finished may keep a last plan nobody reads: readers ignore it once the session is finished.
+- **Written by `planNextMatch`**: `{ sessionId, before, after }`, compare-and-set like `changeTeams` (`sameNextPlan`; no plan and an empty one are the same), permission `board.operate`, refused once the session is finished or cancelled. `startSessionMatch`'s input is unchanged: the client sends the resolved sheets, so the server still never guesses a lineup.
+- **Its own resource, not a field of `Session`**: the read barrier is per resource (section 19), so an optimistic plan edit in flight would hold every read of `sessions`, which nearly every screen reads; and the plan is written under `board.operate`, while most of `Session` is the organizers' settings.
+- **In the web app** the plan is read by `useNextMatch` and only by the live match-up (`useLiveMatchUp`); the forms that write a match down afterwards keep their own unshared state (`useMatchUp` alone) and their "never guess a lineup" default.
+
+**The day's line** (`day-line.ts`), derived, never stored: `dayLine` says for everyone of the day whether they are playing, in the next match or outside, and for those outside their turn (the order of `byTurn`), how many games they have today, for how long they have been out, their board team and whether they are lent. `teamLine` lists the teams off the pitch, longest rested first, with how many of their own people are free; `streakOf` counts a team's wins in a row; `teamStory` is a team over the day, read from the sides that wore its id (who was in, who was a reforco, who changed since its match before). On a day with no lineups none of it exists: the functions return empty.
+
+Rejected: a rotation engine with configured rules (real peladas change the rule in the middle of the night; the plan is not one: nothing is configured on the group or the day, nothing starts by itself, and it dies with the match it describes); team versions or a team row per mix (the match's side already is that version); the next match as a `Match` with status `scheduled` (a mutable past that every reader must skip, and it cannot say "whoever wins"); dropping session teams on dynamic days (a mode switch per day).
 
 ### Defaults
 
@@ -656,7 +680,8 @@ A **reforco** is someone lending a hand to a team that is not theirs: a pelada t
 | Where | How long | Stored | Written by |
 | --- | --- | --- | --- |
 | Pelada | The whole day (common) | `TeamSheet.reinforcements` on the session team: who of its lineup is a reforco | `editTeams` |
-| Pelada | One match (rare) | the match's side: a `lineup` fix that adds them and carries `reinforcements` | `correctLineups` |
+| Pelada | One match, borrowed at kick-off (common on a day whose teams change) | the match's side: whoever is on it without being of its board team (`withLoansMarked`) | `startSessionMatch`, `recordMatch` |
+| Pelada | One match, asked afterwards (rare) | the match's side: a `lineup` fix that adds them and carries `reinforcements` | `correctLineups` |
 | Championship | One game (common), still ahead | the game's plan, `MatchPlan.reinforcements` by side; at kick-off they join the side's lineup (an empty place first, else the bench), marked | `planMatches` |
 | Championship | One game, started or played | as a pelada match: a lineup fix | `correctLineups` |
 | Championship | The whole championship | `TeamSheet.reinforcements` on the roster | `editCompetitionTeams` |
@@ -667,7 +692,8 @@ A **reforco** is someone lending a hand to a team that is not theirs: a pelada t
 - **Who may be one**: in a pelada, anyone who may play the day (`mayPlay`); in a championship, anyone it knows: signed up, on a roster, or of its group. Never on the other side of the same match. A whole-championship reforco joins a roster like anyone else, so the roster rules hold (one roster per player, `maxPlayers`, registration closing): the mark says they are lending a hand, not that the rules bend. A one-game reforco may come from any other team.
 - **Asking** is the match screen's "Pedir reforco", under the lineups (pick the team, the player, and for how long: this match, or the rest of the day or championship while the team still exists). Asking the network is the existing open call (`OpenCall`, Descobrir's "Reforcos" tab, a game's `GameHiring`), linked from the same sheet; an approved application does not mark anyone by itself.
 - **Undo**: each write keeps its own: a lineup fix, a plan change, a team edit. Asked from a match for the rest of the day it is two steps (the match's fix, then the team's).
-- Not built: a mark on the session board's cards (that board is stream `championship-teams`'s), reforcos in a player's stats or the affinity reads (they count as anyone who played), and marking someone as a reforco while starting or recording a pelada match (the match-up's "borrowing" for one match is the natural place).
+- **A loan at kick-off is marked by itself** (C10.7, "The next match is a plan"): nobody asks for it. "Fica no time" turns it into a board move (`editTeams`).
+- Not built: a mark on the session board's cards (that board is stream `championship-teams`'s), and reforcos in a player's stats or the affinity reads (they count as anyone who played).
 
 Rejected: a reforco row with its own lifetime (a third source of who played, beside the team and the match); reading `teams` to tell who was a reforco in a past match; letting a whole-championship reforco sit on two rosters (two teams of the same championship meet, and the side would have them twice).
 
@@ -826,7 +852,8 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 - **A read barrier per resource.** While optimistic writes of a resource are in flight, reads of it wait; a read overtaken by a write is made again. A signal therefore cannot erase what was just tapped.
 - **Signals carry resource names only** (section 9). The backend publishes after commit. The client gathers signals that arrive together and refetches those resources. It subscribes before its first read, so nothing that changes while loading is missed: the first read is started by the `/app` route's loader (`warm`), beside the screen's code and not after it renders, and `warm` and `DataGate` both subscribe first (`startRealtime`, once for the page's life). A tab does not hear its own signals.
 - **Teams change by `changeTeams`**: a list of before and after per team, applied all or none, refused if any "before" is no longer true. Two organizers editing different teams both succeed; editing the same team, the second is told.
-- **A suggestion is not data.** It is saved by "use these teams" or by the first change made to it.
+- **A suggestion is not data.** It is saved by "use these teams" or by the first change made to it. The next match is the same: with nothing said it is the proposal, and the first change stores a plan holding only that change (section 18, "The next match is a plan").
+- **The next match's plan changes by `planNextMatch`**: the whole plan before and after, refused if it is no longer the "before". It is optimistic like team edits and does not refetch on success: several are in flight while someone taps through the panel.
 
 ### Undo and redo
 
@@ -853,6 +880,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | Places: a session's or championship's venues and courts, and where a session match was played (compare-and-set) | |
 | A session's times: planned start and end, real start and end, as one step (compare-and-set) | |
 | A match's times, the same four as one step (`setMatchTimes`, compare-and-set), and which side of a session match is home (`swapMatchSides`, undone by swapping back while nobody swapped since) | |
+| The next match's plan (`planNextMatch`): rule, who stays, who comes in, picks and who sits out, one step each (the same command backwards, refused if someone changed the plan since); brought back when a match's start is undone, if none stands, and cleared again by its redo | |
 | Reforcos: for one match a lineup fix (in the history as lineup fixes are), for a game ahead a change of its plan, for the day or the championship a team edit (`editTeams`, `editCompetitionTeams`); asking from a match for the rest of the day is two steps, the match's fix and the team's | |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |
 | Championship games: add, move, postpone, re-pair, discard, restore, W.O., an auto-scheduled round | Changing a championship's format: confirmed with a preview, and the server generates games from it |

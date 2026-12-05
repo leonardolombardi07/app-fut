@@ -20,6 +20,7 @@ import { meta } from './meta'
 import { media } from './media'
 import { navCards } from './nav-cards'
 import { network } from './network'
+import { nextMatch } from './next-match'
 import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
@@ -64,6 +65,7 @@ export const ptBR = {
   ...board,
   ...navCards,
   ...network,
+  ...nextMatch,
   ...pelada,
   ...places,
   ...photo,

@@ -4188,6 +4188,360 @@
         }
       }
     },
+    "/api/v1/nextMatches": {
+      "get": {
+        "operationId": "list_nextMatches",
+        "tags": [
+          "resources"
+        ],
+        "responses": {
+          "200": {
+            "description": "All nextMatches the actor may see",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "sessionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "rule": {
+                            "type": "string",
+                            "enum": [
+                              "winnerStays",
+                              "bothOut",
+                              "rematch",
+                              "remix"
+                            ]
+                          },
+                          "stays": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "entering": {
+                            "maxItems": 2,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "outside": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "picks": {
+                            "maxItems": 22,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "teamId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "playerId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "teamId",
+                                "playerId"
+                              ]
+                            }
+                          },
+                          "out": {
+                            "maxItems": 40,
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "sides": {
+                            "type": "object",
+                            "properties": {
+                              "home": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 24
+                                  },
+                                  "colours": {
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    }
+                                  },
+                                  "avatar": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "lineup": {
+                                    "type": "object",
+                                    "properties": {
+                                      "formation": {
+                                        "minItems": 1,
+                                        "maxItems": 5,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 5
+                                        }
+                                      },
+                                      "slots": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "bench": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "spots": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "x": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 100
+                                            },
+                                            "y": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 100
+                                            }
+                                          },
+                                          "required": [
+                                            "x",
+                                            "y"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "formation",
+                                      "slots",
+                                      "bench"
+                                    ]
+                                  },
+                                  "reinforcements": {
+                                    "maxItems": 11,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "lineup"
+                                ]
+                              },
+                              "away": {
+                                "type": "object",
+                                "properties": {
+                                  "id": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 24
+                                  },
+                                  "colours": {
+                                    "minItems": 1,
+                                    "maxItems": 3,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "pattern": "^#[0-9a-f]{6}$"
+                                    }
+                                  },
+                                  "avatar": {
+                                    "type": "string",
+                                    "minLength": 1
+                                  },
+                                  "lineup": {
+                                    "type": "object",
+                                    "properties": {
+                                      "formation": {
+                                        "minItems": 1,
+                                        "maxItems": 5,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "integer",
+                                          "minimum": 1,
+                                          "maximum": 5
+                                        }
+                                      },
+                                      "slots": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "anyOf": [
+                                            {
+                                              "type": "string",
+                                              "minLength": 1
+                                            },
+                                            {
+                                              "type": "null"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "bench": {
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      },
+                                      "spots": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "object",
+                                          "properties": {
+                                            "x": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 100
+                                            },
+                                            "y": {
+                                              "type": "integer",
+                                              "minimum": 0,
+                                              "maximum": 100
+                                            }
+                                          },
+                                          "required": [
+                                            "x",
+                                            "y"
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "formation",
+                                      "slots",
+                                      "bench"
+                                    ]
+                                  },
+                                  "reinforcements": {
+                                    "maxItems": 11,
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  }
+                                },
+                                "required": [
+                                  "id",
+                                  "lineup"
+                                ]
+                              },
+                              "keepAsTeams": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "home",
+                              "away",
+                              "keepAsTeams"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "sessionId"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tallies": {
       "get": {
         "operationId": "list_tallies",
@@ -28855,13 +29209,851 @@
         }
       }
     },
+    "/api/v1/commands/planNextMatch": {
+      "post": {
+        "operationId": "planNextMatch",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes: nextMatches.",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "sessionId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "before": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch",
+                                  "remix"
+                                ]
+                              },
+                              "stays": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "entering": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "outside": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "picks": {
+                                "maxItems": 22,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "teamId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "playerId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "teamId",
+                                    "playerId"
+                                  ]
+                                }
+                              },
+                              "out": {
+                                "maxItems": 40,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "sides": {
+                                "type": "object",
+                                "properties": {
+                                  "home": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 24
+                                      },
+                                      "colours": {
+                                        "minItems": 1,
+                                        "maxItems": 3,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        }
+                                      },
+                                      "avatar": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "lineup": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "slots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "bench": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation",
+                                          "slots",
+                                          "bench"
+                                        ]
+                                      },
+                                      "reinforcements": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "lineup"
+                                    ]
+                                  },
+                                  "away": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 24
+                                      },
+                                      "colours": {
+                                        "minItems": 1,
+                                        "maxItems": 3,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        }
+                                      },
+                                      "avatar": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "lineup": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "slots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "bench": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation",
+                                          "slots",
+                                          "bench"
+                                        ]
+                                      },
+                                      "reinforcements": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "lineup"
+                                    ]
+                                  },
+                                  "keepAsTeams": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "home",
+                                  "away",
+                                  "keepAsTeams"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "sessionId"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "after": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "sessionId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch",
+                                  "remix"
+                                ]
+                              },
+                              "stays": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "entering": {
+                                "maxItems": 2,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "outside": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "picks": {
+                                "maxItems": 22,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "teamId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "playerId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    }
+                                  },
+                                  "required": [
+                                    "teamId",
+                                    "playerId"
+                                  ]
+                                }
+                              },
+                              "out": {
+                                "maxItems": 40,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "sides": {
+                                "type": "object",
+                                "properties": {
+                                  "home": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 24
+                                      },
+                                      "colours": {
+                                        "minItems": 1,
+                                        "maxItems": 3,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        }
+                                      },
+                                      "avatar": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "lineup": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "slots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "bench": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation",
+                                          "slots",
+                                          "bench"
+                                        ]
+                                      },
+                                      "reinforcements": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "lineup"
+                                    ]
+                                  },
+                                  "away": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "name": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "maxLength": 24
+                                      },
+                                      "colours": {
+                                        "minItems": 1,
+                                        "maxItems": 3,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "pattern": "^#[0-9a-f]{6}$"
+                                        }
+                                      },
+                                      "avatar": {
+                                        "type": "string",
+                                        "minLength": 1
+                                      },
+                                      "lineup": {
+                                        "type": "object",
+                                        "properties": {
+                                          "formation": {
+                                            "minItems": 1,
+                                            "maxItems": 5,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "integer",
+                                              "minimum": 1,
+                                              "maximum": 5
+                                            }
+                                          },
+                                          "slots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "anyOf": [
+                                                {
+                                                  "type": "string",
+                                                  "minLength": 1
+                                                },
+                                                {
+                                                  "type": "null"
+                                                }
+                                              ]
+                                            }
+                                          },
+                                          "bench": {
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1
+                                            }
+                                          },
+                                          "spots": {
+                                            "maxItems": 11,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "x": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                },
+                                                "y": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 100
+                                                }
+                                              },
+                                              "required": [
+                                                "x",
+                                                "y"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "formation",
+                                          "slots",
+                                          "bench"
+                                        ]
+                                      },
+                                      "reinforcements": {
+                                        "maxItems": 11,
+                                        "type": "array",
+                                        "items": {
+                                          "type": "string",
+                                          "minLength": 1
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "lineup"
+                                    ]
+                                  },
+                                  "keepAsTeams": {
+                                    "type": "boolean"
+                                  }
+                                },
+                                "required": [
+                                  "home",
+                                  "away",
+                                  "keepAsTeams"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "sessionId"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "sessionId",
+                      "before",
+                      "after"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/commands/startSessionMatch": {
       "post": {
         "operationId": "startSessionMatch",
         "tags": [
           "commands"
         ],
-        "description": "Changes: matches, teams, sessions.",
+        "description": "Changes: matches, teams, sessions, nextMatches.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -55762,7 +56954,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: sessions, attendances, teams, tallies, matches, matchEvents, polls, media, mediaNotes, openCalls, invites, bookings.",
+        "description": "Changes: sessions, attendances, teams, nextMatches, tallies, matches, matchEvents, polls, media, mediaNotes, openCalls, invites, bookings.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -56010,7 +57202,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: sessions, attendances, teams, tallies, matches, matchEvents, polls, media, mediaNotes, openCalls, invites.",
+        "description": "Changes: sessions, attendances, teams, nextMatches, tallies, matches, matchEvents, polls, media, mediaNotes, openCalls, invites.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -56754,7 +57946,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, reviews, overrides, bookings.",
+        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, reviews, overrides, bookings.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -57002,7 +58194,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, reviews, overrides.",
+        "description": "Changes: groups, memberships, attributeChanges, invites, sessions, attendances, teams, nextMatches, tallies, ties, matches, matchEvents, ledger, attachments, mediaFiles, media, mediaNotes, pools, competitions, rulings, competitionLog, noticesSeen, series, polls, vouches, openCalls, reviews, overrides.",
         "parameters": [
           {
             "name": "x-actor-id",

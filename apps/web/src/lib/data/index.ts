@@ -23,6 +23,7 @@ export {
   type HistoryNotice,
 } from './history'
 export { boardTeam, editTeams, newTeamId } from './team-commands'
+export { planNextMatch } from './next-match-commands'
 export { setCurrentGroup } from './current-group'
 export { DataBoundary, DataGate } from './data-gate'
 export { FailureNotice } from './failure-notice'

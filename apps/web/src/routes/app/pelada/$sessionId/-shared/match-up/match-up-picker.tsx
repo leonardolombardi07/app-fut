@@ -1,6 +1,5 @@
 import {
   participantsOf,
-  sideStart,
   squadOf,
   type BoardTeam,
   type Bonds,
@@ -9,7 +8,7 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { useMemo, useState } from 'react'
-import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
 import { teamPicture } from '@/lib/data'
@@ -20,26 +19,8 @@ import { levelOf } from '../../../../-shared/team-board/board-state'
 import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from './use-match-up'
-import { sideName, type TeamNamer, useTeamName } from '@/lib/team-label'
-
-function optionLabel(
-  intl: IntlShape,
-  matchUp: MatchUp,
-  option: MatchUp['options'][number],
-): string {
-  const { choice } = option
-  if (choice.kind !== 'plan') return intl.formatMessage({ id: `next.${choice.kind}` })
-  const { plan } = choice
-  if (plan.kind === 'repeat') {
-    return intl.formatMessage({ id: 'next.repeat' }, { number: option.number ?? 1 })
-  }
-  if (plan.kind !== 'stays') return intl.formatMessage({ id: `next.${plan.kind}` })
-  const { last } = matchUp
-  const home = last && sideStart(last.match, last.events, 'home')
-  const away = last && sideStart(last.match, last.events, 'away')
-  const team = home?.id === plan.teamId ? home : away
-  return intl.formatMessage({ id: 'next.stays' }, { team: sideName(intl, team) })
-}
+import { type TeamNamer, useTeamName } from '@/lib/team-label'
+import { optionLabel } from '../next-match/option-label'
 
 function SidePreview({
   team,
@@ -116,21 +97,19 @@ function teamOption(teamName: TeamNamer, team: BoardTeam): ComboboxOption<TeamId
 }
 
 /**
- * The next match from the last one: the usual rules as one tap each, then a
- * preview of exactly who enters and who leaves, editable by hand.
+ * Who played a match written down afterwards: one list of the ways to put it
+ * together, then a preview of both squads, editable by hand. At the pitch the
+ * next match is `NextMatchPanel` instead.
  */
 export function MatchUpPicker({
   matchUp,
   squad,
   bonds,
-  layout,
   preview = true,
 }: {
   matchUp: MatchUp
   squad: Squad
   bonds: Bonds
-  /** `chips` on court, one tap; `select` in a form. */
-  layout: 'chips' | 'select'
   /** Off where both squads are already listed right beside it, as where a score is entered. */
   preview?: boolean
 }) {
@@ -153,69 +132,23 @@ export function MatchUpPicker({
     }
   }, [last, bare, pair.home, pair.away])
 
-  /* Repeating an older match is rarer: it stays in a list. */
-  const main = options.filter((option) => option.number === undefined)
-  const older = options.filter((option) => option.number !== undefined)
-
   return (
     <div className="flex flex-col gap-3" data-testid="match-up">
-      {layout === 'select' ? (
-        <Combobox
-          label={intl.formatMessage({ id: 'next.lineup' })}
-          value={selected?.key}
-          data-testid="match-up-select"
-          options={options.map((option) => ({
-            value: option.key,
-            label: optionLabel(intl, matchUp, option),
-          }))}
-          onValueChange={(key) => {
-            matchUp.choose(key)
-          }}
-        />
-      ) : (
-        <>
-          <div className="flex flex-wrap gap-1.5">
-            {main.map((option) => (
-              <button
-                key={option.key}
-                type="button"
-                aria-pressed={option.key === selected?.key}
-                data-testid={`next-${option.key.split(':')[0] ?? ''}`}
-                onClick={() => {
-                  matchUp.choose(option.key)
-                  setAdjusting(false)
-                }}
-                className={cn(
-                  'min-h-12 rounded-full border-2 px-4 text-sm font-semibold',
-                  option.key === selected?.key
-                    ? 'border-action bg-action text-on-action'
-                    : 'border-border',
-                )}
-              >
-                {optionLabel(intl, matchUp, option)}
-              </button>
-            ))}
-          </div>
-          {older.length === 0 ? null : (
-            <Combobox
-              label={intl.formatMessage({ id: 'next.repeat.label' })}
-              value={selected?.number === undefined ? undefined : selected.key}
-              placeholder={intl.formatMessage({ id: 'next.repeat.none' })}
-              data-testid="next-repeat"
-              options={older.map((option) => ({
-                value: option.key,
-                label: optionLabel(intl, matchUp, option),
-              }))}
-              onValueChange={(key) => {
-                matchUp.choose(key)
-              }}
-            />
-          )}
-        </>
-      )}
+      <Combobox
+        label={intl.formatMessage({ id: 'next.lineup' })}
+        value={selected?.key}
+        data-testid="match-up-select"
+        options={options.map((option) => ({
+          value: option.key,
+          label: optionLabel(intl, matchUp, option),
+        }))}
+        onValueChange={(key) => {
+          matchUp.choose(key)
+        }}
+      />
 
       {/* In a form even two teams are shown, badges first: which is which is the point of it. */}
-      {selected?.choice.kind === 'teams' && matchUp.teams.length > (layout === 'select' ? 1 : 2) ? (
+      {selected?.choice.kind === 'teams' && matchUp.teams.length > 1 ? (
         <div className="grid grid-cols-2 gap-2">
           <Combobox
             label={intl.formatMessage({ id: 'play.home' })}
@@ -244,9 +177,9 @@ export function MatchUpPicker({
         </div>
       ) : null}
 
-      {layout === 'select' && bare ? null : (
+      {bare ? null : (
         <>
-          {adjusting && !bare ? (
+          {adjusting ? (
             <LineupEditor
               teams={[pair.home, pair.away]}
               squad={squad}
@@ -274,19 +207,17 @@ export function MatchUpPicker({
               />
             </p>
           )}
-          {bare ? null : (
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-expanded={adjusting}
-              data-testid="next-adjust"
-              onClick={() => {
-                setAdjusting(!adjusting)
-              }}
-            >
-              <FormattedMessage id={adjusting ? 'next.adjust.done' : 'next.adjust'} />
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-expanded={adjusting}
+            data-testid="next-adjust"
+            onClick={() => {
+              setAdjusting(!adjusting)
+            }}
+          >
+            <FormattedMessage id={adjusting ? 'next.adjust.done' : 'next.adjust'} />
+          </Button>
         </>
       )}
     </div>

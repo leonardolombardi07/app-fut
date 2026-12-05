@@ -20,6 +20,7 @@ import {
   LogEntry,
   Match,
   MatchEvent,
+  NextMatchPlan,
   Membership,
   NoticesSeen,
   OpenCall,
@@ -51,6 +52,7 @@ import {
   lineOf,
   presetFor,
   proposeNextMatches,
+  withLoansMarked,
   reconcile,
   setDetail,
   setGroup,
@@ -96,6 +98,8 @@ export const Seed = z.object({
   sessions: z.array(Session),
   attendances: z.array(Attendance),
   teams: z.array(SessionTeam),
+  /* No day is seeded with something said about its next match. */
+  nextMatches: z.array(NextMatchPlan).default([]),
   tallies: z.array(SessionTally),
   ties: z.array(Tie),
   matches: z.array(Match),
@@ -1090,7 +1094,10 @@ export function createSeed(now: Date): Seed {
         })
         const wanted = number === 3 ? 'remix' : 'stays'
         const next = options.find((option) => option.plan.kind === wanted) ?? options[0]
-        if (next) sessionTeams = [next.home, next.away]
+        /* The seeded evening's teams follow every match: a loan's mark is the match's, not the board's. */
+        if (next) {
+          sessionTeams = [next.home, next.away].map((side) => withLoansMarked(side, [], true))
+        }
       }
       teams.push(
         ...sessionTeams.map((team, order) => ({ ...team, sessionId, order, cardOrder: [] })),

@@ -22,6 +22,7 @@ import {
   currentTallies,
   ReviewId,
   reverseChanges,
+  sameNextPlan,
   teamChanges,
   tieKey,
   type AttachmentId,
@@ -65,6 +66,7 @@ import { stamp } from './match-log'
 import { uploadPhoto } from './photos'
 import { currentPlayerId } from './persona'
 import { reportStale, reversible, send, sendOptimistic } from './send'
+import { applyNextPlan, currentNextPlan } from './next-match-commands'
 import { applyTeamChanges, currentTeams, teamsStandAt } from './team-commands'
 
 /*
@@ -829,6 +831,8 @@ async function matchMade(
   matchUp: MatchUp,
   command: 'change.matchStarted' | 'change.matchRecorded',
   make: (matchId: MatchId) => Promise<boolean>,
+  /** What else the match's making changed, taken back and redone after it. */
+  also?: { undone: () => Promise<boolean>; redone: () => Promise<boolean> },
 ): Promise<MatchId | undefined> {
   const matchId = MatchId.parse(newId())
   const sessionId = SessionId.parse(matchUp.sessionId)
@@ -841,20 +845,44 @@ async function matchMade(
       /* Checked first, so a refusal does not leave the match gone and its mix standing. */
       if (!teamsStandAt(sessionId, moved, 'after')) return reportStale()
       if (!(await send('discardMatch', { matchId }))) return false
-      return applyTeamChanges(sessionId, reverseChanges(moved))
+      if (!(await applyTeamChanges(sessionId, reverseChanges(moved)))) return false
+      return also ? also.undone() : true
     },
     async redo() {
       if (!teamsStandAt(sessionId, moved, 'before')) return reportStale()
       if (!(await send('restoreMatch', { matchId }))) return false
-      return applyTeamChanges(sessionId, moved)
+      if (!(await applyTeamChanges(sessionId, moved))) return false
+      return also ? also.redone() : true
     },
   })
   return matchId
 }
 
+/**
+ * Starting a match is one step of undo: the match is discarded, the teams go
+ * back, and the plan for the next match, which the start deleted, is put back
+ * if none stands. Redo restores the match and clears the plan again.
+ */
 export function startSessionMatch(input: MatchUp): Promise<MatchId | undefined> {
-  return matchMade(input, 'change.matchStarted', (matchId) =>
-    send('startSessionMatch', { ...input, matchId, at: now() }),
+  const sessionId = SessionId.parse(input.sessionId)
+  const plan = currentNextPlan(sessionId)
+  return matchMade(
+    input,
+    'change.matchStarted',
+    (matchId) => send('startSessionMatch', { ...input, matchId, at: now() }),
+    plan === null
+      ? undefined
+      : {
+          /* Someone may have said something new meanwhile: theirs stands. */
+          undone: () =>
+            currentNextPlan(sessionId) === null
+              ? applyNextPlan(sessionId, null, plan)
+              : Promise.resolve(true),
+          redone: () =>
+            sameNextPlan(currentNextPlan(sessionId), plan)
+              ? applyNextPlan(sessionId, plan, null)
+              : Promise.resolve(true),
+        },
   )
 }
 

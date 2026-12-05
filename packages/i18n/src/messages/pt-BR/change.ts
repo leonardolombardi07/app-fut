@@ -35,6 +35,7 @@ export const change = {
   'change.tally': 'gols do dia',
   'change.presence': 'presença',
   'change.matchStarted': 'partida começada',
+  'change.nextMatch': 'próxima partida',
   'change.matchRecorded': 'partida lançada',
   'change.matchDiscarded': 'partida descartada',
   'change.sessionDeleted': 'pelada excluída',

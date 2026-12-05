@@ -182,6 +182,17 @@ export function useSessionTeams(sessionId: SessionId) {
   ).data
 }
 
+/**
+ * What was said about the session's next match, shared by everyone on the
+ * day. `undefined`: nothing was said, so the next match is the proposal.
+ */
+export function useNextMatch(sessionId: SessionId) {
+  useReady('nextMatches')
+  return useLiveQuery((q) =>
+    q.from({ row: collections().nextMatches }).where(({ row }) => eq(row.sessionId, sessionId)),
+  ).data[0]
+}
+
 export function useTallies(sessionIds: SessionId[]) {
   useReady('tallies')
   return useLiveQuery((q) =>
