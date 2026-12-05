@@ -8,6 +8,10 @@ import {
   Markdown,
   maxMarkdownLength,
   plainTextOf,
+  scoreOf,
+  sideStart,
+  squadOf,
+  type PreviewSide,
   type Session,
   type SessionId,
 } from '@repo/domain'
@@ -29,9 +33,13 @@ import { Tile } from '../../../-shared/ledger/balances'
 import { entriesIn, noFilters, type Filters } from '../../../-shared/ledger/filters'
 import { visibleTo } from '../../../-shared/ledger/model'
 import { viewTotals } from '../../../-shared/ledger/totals'
+import { useTeamName } from '@/lib/team-label'
 import { MatchRow } from '../-shared/match-row'
+import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
+import { DayStrip, type StripSide } from '../-shared/next-match/day-strip'
 import { pickableMatches } from '../-shared/recording/match-picker-sheet'
 import { type TeamPages } from '../-shared/team-link'
+import { type SessionDay } from '../-shared/use-session-day'
 import { type SessionPlay } from '../-shared/use-session-play'
 
 /*
@@ -371,5 +379,58 @@ export function LedgerCard({ session }: { session: Session }) {
         <FormattedMessage id="session.card.ledger" />
       </AreaLink>
     </Card>
+  )
+}
+
+/** A side of the next match as the strip names it. */
+function stripSide(side: PreviewSide): StripSide {
+  return side.kind === 'winner'
+    ? { kind: 'winner' }
+    : {
+        kind: 'team',
+        team: side.sheet,
+        have: squadOf(side.sheet.lineup).length,
+        size: side.sheet.lineup.slots.length,
+      }
+}
+
+/**
+ * "Agora / Próxima / De fora" while the day is played, read-only: the same
+ * strip Times opens the panel from, for everyone who sees the day, with the
+ * viewer's own place in it said in words (dynamic-teams.md 4.5). Mount it
+ * only on a live day with a match: the stored plan outlives a finished day.
+ */
+export function DayStripCard({ day }: { day: SessionDay }) {
+  const teamName = useTeamName()
+  const matchUp = useLiveMatchUp(day)
+  const { play, squad, viewer } = day
+  const live = play.matches.find((match) => match.status === 'live')
+  const events = live ? (play.eventsByMatch.get(live.id) ?? []) : []
+  const home = live && sideStart(live, events, 'home')
+  const away = live && sideStart(live, events, 'away')
+  const now = live && home && away ? { home, away, score: scoreOf(live, events) } : undefined
+  const sameTeams =
+    matchUp.selected?.choice.kind === 'plan' && matchUp.selected.choice.plan.kind === 'rematch'
+  const next = {
+    home: stripSide(matchUp.shown.home),
+    away: stripSide(matchUp.shown.away),
+    sameTeams,
+  }
+  const mine = matchUp.line.find((row) => row.playerId === viewer.playerId)
+  const standing = mine?.standing
+  const mySide = standing?.where === 'next' ? matchUp.sheetAt(standing.side) : undefined
+  return (
+    <div className="flex flex-col gap-1.5" data-testid="overview-day-strip">
+      <DayStrip now={now} next={next} line={matchUp.line} squad={squad} />
+      {mySide !== undefined ? (
+        <p className="px-1 text-sm font-semibold" data-testid="overview-day-strip-you">
+          <FormattedMessage id="dayLine.you.next" values={{ team: teamName(mySide) }} />
+        </p>
+      ) : standing?.where === 'outside' ? (
+        <p className="px-1 text-sm font-semibold" data-testid="overview-day-strip-you">
+          <FormattedMessage id="dayLine.you.outside" values={{ turn: standing.turn }} />
+        </p>
+      ) : null}
+    </div>
   )
 }

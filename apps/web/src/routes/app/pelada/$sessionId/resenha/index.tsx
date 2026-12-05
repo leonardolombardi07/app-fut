@@ -35,7 +35,9 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { NotFound } from '../../../-shared/not-found'
+import { DayTableCard } from '../-shared/day-table'
 import { SessionHub } from '../-shared/session-hub'
+import { useTeamPages } from '../-shared/team-link'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { BestOfCard } from './-index/best-of-card'
@@ -251,6 +253,17 @@ function Recap({ session }: { session: Session }) {
   }, [matches, eventsByMatch, attendees, players])
   const scorers = useMemo(() => leadersBy(day.scorers, (row) => row.goals), [day.scorers])
   const assisters = useMemo(() => leadersBy(leaders.rows, (row) => row.assists), [leaders.rows])
+  /*
+   * Teams that did not keep their people (a redraw, people rotating one by
+   * one) are no one's team to crown: the day's best record is a person's,
+   * and the players' table leads (dynamic-teams.md 3.4).
+   */
+  const byPlayer = !table.stable && leaders.lineupsKnown
+  const winners = useMemo(
+    () => (byPlayer ? leadersBy(leaders.rows, (row) => row.won) : undefined),
+    [byPlayer, leaders.rows],
+  )
+  const teamPages = useTeamPages(session)
 
   if (!group) return <NotFound />
 
@@ -262,13 +275,18 @@ function Recap({ session }: { session: Session }) {
     )
   }
 
-  const headline = summary.bestTeam
-    ? intl.formatMessage({ id: 'recap.headline.winner' }, { team: summary.bestTeam })
-    : summary.finished.length > 0
-      ? intl.formatMessage({ id: 'recap.headline.even' })
-      : day.goals > 0
-        ? intl.formatMessage({ id: 'recap.headline.goals' }, { count: day.goals })
-        : intl.formatMessage({ id: 'recap.headline.none' })
+  const [soleWinner] = winners?.playerIds.length === 1 ? winners.playerIds : []
+  const soleWinnerPlayer = soleWinner === undefined ? undefined : players.get(soleWinner)
+  const bestTeam = byPlayer ? undefined : summary.bestTeam
+  const headline = soleWinnerPlayer
+    ? intl.formatMessage({ id: 'recap.headline.winner' }, { team: displayName(soleWinnerPlayer) })
+    : bestTeam
+      ? intl.formatMessage({ id: 'recap.headline.winner' }, { team: bestTeam })
+      : summary.finished.length > 0
+        ? intl.formatMessage({ id: 'recap.headline.even' })
+        : day.goals > 0
+          ? intl.formatMessage({ id: 'recap.headline.goals' }, { count: day.goals })
+          : intl.formatMessage({ id: 'recap.headline.none' })
   const busiest = summary.busiest
   const biggest = numbers.biggestWin
   const biggestTeam = biggest ? sideName(intl, table.teams.get(biggest.winner)) : undefined
@@ -291,7 +309,17 @@ function Recap({ session }: { session: Session }) {
             </p>
             <h2 className="mt-1 font-stencil text-6xl leading-none uppercase">{headline}</h2>
             <dl className="mt-4 divide-y divide-stage-line border-t border-stage-line">
-              {summary.bestTeam ? (
+              {winners ? (
+                <LeaderFact
+                  label={<FormattedMessage id="recap.bestRecord" />}
+                  testId="recap-best-player"
+                  leader={winners}
+                  players={players}
+                >
+                  <FormattedMessage id="recap.wins" values={{ count: winners.value }} />
+                </LeaderFact>
+              ) : null}
+              {bestTeam ? (
                 <Fact label={<FormattedMessage id="recap.bestRecord" />} testId="recap-best-team">
                   <Opener
                     testId="recap-best-team-open"
@@ -303,7 +331,7 @@ function Recap({ session }: { session: Session }) {
                           }
                     }
                   >
-                    {summary.bestTeam}
+                    {bestTeam}
                   </Opener>
                   {dot}
                   <FormattedMessage id="recap.wins" values={{ count: summary.bestWins }} />
@@ -419,6 +447,9 @@ function Recap({ session }: { session: Session }) {
           </StageCard>
         </div>
         <div className="flex min-w-0 flex-col gap-4">
+          {byPlayer ? (
+            <DayTableCard table={table} leaders={leaders} sessionId={sessionId} pages={teamPages} />
+          ) : null}
           <BestOfCard
             sessionId={sessionId}
             poll={best?.kind === 'bestPlayer' ? best : undefined}
