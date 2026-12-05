@@ -1,0 +1,76 @@
+import { z } from 'zod'
+import { PlayerId, SessionId, TeamId } from './ids'
+import { TeamSheet } from './session'
+
+/*
+ * The next match of a session, as far as someone said anything about it
+ * (architecture.md section 18, "The next match is a plan"). With nothing said
+ * the next match is the proposal, and nothing is stored: a suggestion is not
+ * data. What is stored is a set of overrides, resolved against the facts when
+ * the whistle blows (`resolveNext`), because before it nobody knows who lost.
+ * It lives one match: the server deletes it when a match of the session starts.
+ */
+
+/** The usual rules of a pelada, as the chips name them. */
+export const NextRule = z.enum(['winnerStays', 'bothOut', 'rematch', 'remix'])
+export type NextRule = z.infer<typeof NextRule>
+
+/** Someone named for a side beyond its own team. */
+export const NextPick = z.object({ teamId: TeamId, playerId: PlayerId })
+export type NextPick = z.infer<typeof NextPick>
+
+/** What the organizer said about the next match. Every field is an override of the proposal. */
+export const NextMatchPlan = z.object({
+  sessionId: SessionId,
+  /** Absent: the day's habit (`habitOf`), else winner stays. */
+  rule: NextRule.optional(),
+  /** After a draw, or against the rule: the team that stays. */
+  stays: TeamId.optional(),
+  /** The teams coming in, in order. Absent: longest rested first. */
+  entering: z.array(TeamId).max(2).optional(),
+  /**
+   * The id a team made of the people with no team takes, when one was asked
+   * to come in: it is not on the board yet, so `entering` alone could not
+   * tell it from a team that was deleted.
+   */
+  outside: TeamId.optional(),
+  /** People named for a side beyond its own team, and people kept out of this match. */
+  picks: z.array(NextPick).max(22).optional(),
+  out: z.array(PlayerId).max(40).optional(),
+  /** Both sides spelled out by hand ("Escolher times" then edited): wins over everything above. */
+  sides: z.object({ home: TeamSheet, away: TeamSheet, keepAsTeams: z.boolean() }).optional(),
+})
+export type NextMatchPlan = z.infer<typeof NextMatchPlan>
+
+/** A plan that says nothing: stored as no plan at all. */
+export function isEmptyNextPlan(plan: NextMatchPlan): boolean {
+  return (
+    plan.rule === undefined &&
+    plan.stays === undefined &&
+    plan.sides === undefined &&
+    plan.outside === undefined &&
+    (plan.entering?.length ?? 0) === 0 &&
+    (plan.picks?.length ?? 0) === 0 &&
+    (plan.out?.length ?? 0) === 0
+  )
+}
+
+/** A value written the same way whatever order its keys were set in. */
+function canonical(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, inner]) => inner !== undefined)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([key, inner]) => [key, canonical(inner)]),
+  )
+}
+
+/** Whether two plans say the same, for compare-and-set. No plan and an empty one are the same. */
+export function sameNextPlan(a: NextMatchPlan | null, b: NextMatchPlan | null): boolean {
+  const first = a === null || isEmptyNextPlan(a) ? null : a
+  const second = b === null || isEmptyNextPlan(b) ? null : b
+  if (first === null || second === null) return first === second
+  return JSON.stringify(canonical(first)) === JSON.stringify(canonical(second))
+}

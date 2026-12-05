@@ -19,6 +19,8 @@ export const nextMatch = {
   'nextMatch.outside.show': 'Ver a fila de fora',
   'nextMatch.sameTeams': 'mesmos times',
   'nextMatch.winner': 'quem ganhar',
+  'nextMatch.winner.of': '{home} ou {away}',
+  'nextMatch.winnerStays': 'Quem ganha fica',
   'nextMatch.loser': 'de quem perder',
   'nextMatch.byHand': 'Escalação à mão',
   'nextMatch.more': 'Mais opções',

@@ -11,6 +11,7 @@ export function optionLabel(
 ): string {
   const { choice } = option
   if (choice.kind === 'sides') return intl.formatMessage({ id: 'nextMatch.byHand' })
+  if (choice.kind === 'winner') return intl.formatMessage({ id: 'nextMatch.winnerStays' })
   if (choice.kind !== 'plan') return intl.formatMessage({ id: `next.${choice.kind}` })
   const { plan } = choice
   if (plan.kind === 'repeat') {

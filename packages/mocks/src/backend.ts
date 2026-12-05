@@ -116,6 +116,8 @@ import {
   askedReinforcements,
   matchTimesOf,
   reinforcementsOf,
+  sameNextPlan,
+  isEmptyNextPlan,
   type Side,
   sideStart,
   squadOf,
@@ -601,6 +603,20 @@ function newSessionMatch(
     const row = ctx.db.get('teams', team.id)
     if (row && row.sessionId !== session.id) refuse('conflict', 'A team of another session')
     mayPlay(ctx, session, squadOf(team.lineup))
+  }
+  /*
+   * With `keepAsTeams` the board follows the lineups, so nobody is borrowed:
+   * a side may only mark as reforcos who its board team marks. A one-match
+   * loan would otherwise be written back as a reforco for the whole day.
+   */
+  if (input.keepAsTeams) {
+    for (const team of [home, away]) {
+      const row = ctx.db.get('teams', team.id)
+      const carried = new Set(row ? reinforcementsOf(row) : [])
+      if (reinforcementsOf(team).some((id) => !carried.has(id))) {
+        refuse('invalid', 'Teams that follow the match lend nobody')
+      }
+    }
   }
   const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
   if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), place)
@@ -2283,6 +2299,24 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
   },
 
+  planNextMatch(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'board.operate')
+    if (session.status === 'finished' || session.status === 'cancelled') {
+      refuse('conflict', 'This session has no next match')
+    }
+    if (!sameNextPlan(ctx.db.get('nextMatches', session.id) ?? null, input.before)) {
+      refuse('conflict', 'Someone changed the next match')
+    }
+    const { after } = input
+    if (after !== null && after.sessionId !== session.id) {
+      refuse('invalid', 'A plan of another session')
+    }
+    /* Read tolerantly when resolved, so nothing in it is checked against the day here. */
+    if (after === null || isEmptyNextPlan(after)) ctx.db.remove('nextMatches', session.id)
+    else ctx.db.put('nextMatches', after)
+  },
+
   startSessionMatch(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'board.operate')
@@ -2300,6 +2334,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('matches', { ...match, status: 'live', startedAt: input.at })
     if (session.status === 'scheduled') ctx.db.put('sessions', { ...session, status: 'live' })
     if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
+    /* The plan described this match: it never applies twice. */
+    ctx.db.remove('nextMatches', session.id)
   },
 
   recordMatch(ctx, input) {

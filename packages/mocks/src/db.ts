@@ -99,6 +99,22 @@ function upgraded(value: unknown): unknown {
   return bib === undefined ? rest : { ...rest, colours: [bib.colour] }
 }
 
+/**
+ * A blob saved before a resource existed has no table for it: it reads as an
+ * empty one, so adding a resource never throws saved data away.
+ */
+function withEveryTable(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || !('tables' in value)) return value
+  const { tables } = value
+  if (typeof tables !== 'object' || tables === null) return value
+  const missing = resourceNames.filter((name) => !(name in tables))
+  if (missing.length === 0) return value
+  return {
+    ...value,
+    tables: { ...tables, ...Object.fromEntries(missing.map((name) => [name, []])) },
+  }
+}
+
 function deletionKey(kind: DeletionKind, id: string): string {
   return `${kind}:${id}`
 }
@@ -124,7 +140,7 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
   function read(blob: string): boolean {
     let snapshot: z.infer<typeof Snapshot>
     try {
-      snapshot = Snapshot.parse(upgraded(JSON.parse(blob)))
+      snapshot = Snapshot.parse(withEveryTable(upgraded(JSON.parse(blob))))
     } catch {
       return false
     }

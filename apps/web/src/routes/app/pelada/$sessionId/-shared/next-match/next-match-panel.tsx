@@ -3,6 +3,7 @@ import {
   squadOf,
   type Bonds,
   type PlayerId,
+  type PreviewSide,
   type Side,
   type TeamSheet,
 } from '@repo/domain'
@@ -42,9 +43,40 @@ function teamOption(teamName: TeamNamer, team: TeamSheet): ComboboxOption<TeamSh
 }
 
 /** One side of the next match: its shirt, then a row per player and per empty place. */
+/** The side nobody knows before the whistle: whoever wins the match being played. */
+function WinnerColumn({ side, of }: { side: Side; of: readonly [TeamSheet, TeamSheet] }) {
+  const teamName = useTeamName()
+  return (
+    <div
+      className="flex min-w-0 flex-col gap-2 rounded-2xl border-2 border-dashed border-border p-3"
+      data-testid={`next-side-${side}`}
+    >
+      <p className="font-display text-xl leading-none uppercase">
+        <FormattedMessage id="nextMatch.winner" />
+      </p>
+      <p className="flex flex-wrap items-center gap-1.5 text-sm text-text-muted">
+        {of.map((team) => (
+          <TeamBadge
+            key={team.id}
+            colours={team.colours}
+            picture={teamPicture(team)}
+            name={teamName(team)}
+            size="sm"
+          />
+        ))}
+        <FormattedMessage
+          id="nextMatch.winner.of"
+          values={{ home: teamName(of[0]), away: teamName(of[1]) }}
+        />
+      </p>
+    </div>
+  )
+}
+
 function SideColumn({
   side,
   team,
+  open,
   squad,
   entering,
   canChange,
@@ -52,6 +84,8 @@ function SideColumn({
 }: {
   side: Side
   team: TeamSheet
+  /** How many of its empty places wait for whoever loses the match being played. */
+  open: number
   squad: Squad
   /** Who did not play the last match. */
   entering: ReadonlySet<PlayerId>
@@ -176,11 +210,11 @@ function SideColumn({
                       className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-dashed border-border px-2 text-left text-sm text-text-muted hover:bg-surface-muted"
                     >
                       <Plus aria-hidden="true" className="size-4" />
-                      <FormattedMessage id="nextMatch.place" />
+                      <FormattedMessage id={index < open ? 'nextMatch.loser' : 'nextMatch.place'} />
                     </button>
                   ) : (
                     <div className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-border px-2 text-sm text-text-muted">
-                      <FormattedMessage id="nextMatch.place" />
+                      <FormattedMessage id={index < open ? 'nextMatch.loser' : 'nextMatch.place'} />
                     </div>
                   )}
                 </li>
@@ -218,7 +252,7 @@ export function NextMatchPanel({
   const teamName = useTeamName()
   const [adjusting, setAdjusting] = useState(false)
   const [target, setTarget] = useState<FillTarget>()
-  const { options, selected, pair, picks, line, hint, entry } = matchUp
+  const { options, selected, pair, shown, picks, line, hint, entry } = matchUp
   const kind = selected?.choice.kind
   const bare = kind === 'bare'
   const entering = new Set(
@@ -233,6 +267,8 @@ export function NextMatchPanel({
   )
   const rare = options.filter((option) => !chips.includes(option))
   const onAsk = readOnly || bare ? undefined : setTarget
+  /* A side nobody knows yet cannot be placed on a pitch. */
+  const open = shown.home.kind === 'winner' || shown.away.kind === 'winner'
 
   return (
     <div className="@container flex flex-col gap-3" data-testid="next-match-panel">
@@ -334,7 +370,7 @@ export function NextMatchPanel({
         </div>
       ) : null}
 
-      {adjusting && !bare && !readOnly ? (
+      {adjusting && !bare && !readOnly && !open ? (
         <LineupEditor
           teams={[pair.home, pair.away]}
           squad={squad}
@@ -345,20 +381,26 @@ export function NextMatchPanel({
         />
       ) : (
         <div className="grid grid-cols-1 gap-2 @xs:grid-cols-2">
-          {(['home', 'away'] as const).map((side) => (
-            <SideColumn
-              key={side}
-              side={side}
-              team={pair[side]}
-              squad={squad}
-              entering={entering}
-              canChange={entry.sides.includes(side)}
-              onAsk={onAsk}
-            />
-          ))}
+          {(['home', 'away'] as const).map((side) => {
+            const there: PreviewSide = shown[side]
+            return there.kind === 'winner' ? (
+              <WinnerColumn key={side} side={side} of={there.of} />
+            ) : (
+              <SideColumn
+                key={side}
+                side={side}
+                team={there.sheet}
+                open={there.open}
+                squad={squad}
+                entering={entering}
+                canChange={entry.sides.includes(side)}
+                onAsk={onAsk}
+              />
+            )
+          })}
         </div>
       )}
-      {bare || readOnly ? null : (
+      {bare || readOnly || open ? null : (
         <Button
           variant="ghost"
           size="sm"

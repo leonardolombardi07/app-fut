@@ -14,7 +14,8 @@ import {
   type SideSheet,
 } from './match'
 import { reinforcementsOf } from './reinforcement'
-import { type NextRule, type PlayedMatch, type RotationInput } from './rotation'
+import { type NextRule } from './next-match'
+import { type PlayedMatch, type RotationInput } from './rotation'
 import { type TeamSheet } from './session'
 
 /*

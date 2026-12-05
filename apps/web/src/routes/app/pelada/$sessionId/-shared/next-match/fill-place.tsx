@@ -80,7 +80,7 @@ export function FillPlace({
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const { pair, line } = matchUp
+  const { line, sheetAt } = matchUp
   /* What was asked stays on screen while the sheet slides away. */
   const [shown, setShown] = useState(asked)
   if (asked !== undefined && asked !== shown) setShown(asked)
@@ -118,9 +118,9 @@ export function FillPlace({
 
   /** The line outside, then the other side: who can take a place on `side`. */
   function candidates(side: Side, replacing?: PlayerId): ReactNode {
-    const other = pair[side === 'home' ? 'away' : 'home']
+    const other = sheetAt(side === 'home' ? 'away' : 'home')
     const outside = line.filter((row) => row.standing.where === 'outside')
-    const others = squadOf(other.lineup)
+    const others = other ? squadOf(other.lineup) : []
     if (outside.length + others.length === 0) {
       return (
         <p className="px-2 py-4 text-sm text-text-muted">
@@ -144,7 +144,7 @@ export function FillPlace({
             </ul>
           </>
         )}
-        {others.length === 0 ? null : (
+        {others.length === 0 || !other ? null : (
           <>
             <Heading>
               <FormattedMessage id="nextMatch.fill.fromOther" values={{ team: teamName(other) }} />
@@ -180,15 +180,18 @@ export function FillPlace({
   function content(): { title: string; body: ReactNode } {
     if (target === undefined)
       return { title: intl.formatMessage({ id: 'nextMatch.title' }), body: null }
+    const closed = { title: intl.formatMessage({ id: 'nextMatch.title' }), body: null }
     if (target.kind === 'place') {
-      const team = pair[target.side]
+      const team = sheetAt(target.side)
+      if (!team) return closed
       return {
         title: intl.formatMessage({ id: 'nextMatch.fill.place.title' }, { team: teamName(team) }),
         body: candidates(target.side),
       }
     }
     if (target.kind === 'player') {
-      const team = pair[target.side]
+      const team = sheetAt(target.side)
+      if (!team) return closed
       const { playerId } = target
       const lent = isReinforcement(team, playerId)
       const onBoard = matchUp.boardTeamIds.has(team.id)
@@ -237,29 +240,29 @@ export function FillPlace({
         ),
         body: (
           <ul>
-            {(['home', 'away'] as const).map((side) => (
-              <Row
-                key={side}
-                testId={`fill-enter-${side}`}
-                onPick={() => {
-                  matchUp.fill(side, playerId)
-                  onClose()
-                }}
-                media={
-                  <TeamBadge
-                    colours={pair[side].colours}
-                    picture={teamPicture(pair[side])}
-                    name={teamName(pair[side])}
-                    size="sm"
-                  />
-                }
-              >
-                <FormattedMessage
-                  id="nextMatch.fill.enter"
-                  values={{ team: teamName(pair[side]) }}
-                />
-              </Row>
-            ))}
+            {(['home', 'away'] as const).map((side) => {
+              const team = sheetAt(side)
+              return team ? (
+                <Row
+                  key={side}
+                  testId={`fill-enter-${side}`}
+                  onPick={() => {
+                    matchUp.fill(side, playerId)
+                    onClose()
+                  }}
+                  media={
+                    <TeamBadge
+                      colours={team.colours}
+                      picture={teamPicture(team)}
+                      name={teamName(team)}
+                      size="sm"
+                    />
+                  }
+                >
+                  <FormattedMessage id="nextMatch.fill.enter" values={{ team: teamName(team) }} />
+                </Row>
+              ) : null
+            })}
             {resting
               ? action('fill-back', <FormattedMessage id="nextMatch.fill.back" />, () => {
                   matchUp.release(playerId)
@@ -272,9 +275,8 @@ export function FillPlace({
       }
     }
     const { side } = target
-    const options = matchUp.entry.options.filter(
-      (option) => option.teamId !== pair[side === 'home' ? 'away' : 'home'].id,
-    )
+    const facing = sheetAt(side === 'home' ? 'away' : 'home')
+    const options = matchUp.entry.options.filter((option) => option.teamId !== facing?.id)
     return {
       title: intl.formatMessage({ id: 'nextMatch.fill.team.title' }),
       body:

@@ -10,7 +10,16 @@ import {
   type Lineup,
   type TeamSize,
 } from './lineup'
-import { outcomeOf, scoreOf, sideNow, sideStart, type Match, type MatchEvent } from './match'
+import {
+  outcomeOf,
+  scoreOf,
+  sideNow,
+  sideStart,
+  type Match,
+  type MatchEvent,
+  type Side,
+} from './match'
+import { type NextMatchPlan, type NextPick, type NextRule } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
 import {
   freePaletteEntry,
@@ -34,9 +43,6 @@ export type NextPlan =
   /** Everyone mixed and balanced; whoever rested is guaranteed a place. */
   | { kind: 'remix' }
   | { kind: 'repeat'; matchId: MatchId }
-
-/** The usual rules of a pelada, as the chips name them. */
-export type NextRule = 'winnerStays' | 'bothOut' | 'rematch' | 'remix'
 
 export type NextMatch = {
   plan: NextPlan
@@ -70,9 +76,6 @@ export type RotationInput = {
    */
   outsideTeamId?: TeamId
 }
-
-/** Someone named for a side beyond its own team. */
-export type NextPick = { teamId: TeamId; playerId: PlayerId }
 
 /**
  * What the organizer said about who plays, over what the rules propose. Read
@@ -586,4 +589,162 @@ export function repeatMatch(
     entering: [],
     leaving: [],
   }
+}
+
+/** One side of the next match while it may still wait for a result. */
+export type PreviewSide =
+  /** A team, with the places still to be filled from whoever loses the match being played. */
+  | { kind: 'team'; sheet: TeamSheet; open: number }
+  /** Whoever wins the match being played. */
+  | { kind: 'winner'; of: readonly [TeamSheet, TeamSheet] }
+
+export type NextPreview = {
+  /** The ways to put the next match together, the likeliest first, as the plan's picks shape them. */
+  proposals: NextMatch[]
+  /** The one the plan asks for. Absent with both sides by hand, or with nothing to propose. */
+  chosen: NextMatch | undefined
+  /** Both sides were spelled out by hand. */
+  byHand: boolean
+  home: PreviewSide
+  away: PreviewSide
+  keepAsTeams: boolean
+  /** Nothing in it waits for a result: `home` and `away` are teams with no open place. */
+  settled: boolean
+}
+
+export type ResolveInput = RotationInput & {
+  /** The match being played: the next one is then prepared before anyone knows who lost. */
+  live?: PlayedMatch
+}
+
+/** The plan's fields the proposals read. */
+function overridesOf(plan: NextMatchPlan | null | undefined): NextOverrides {
+  return {
+    ...(plan?.entering === undefined ? {} : { entering: plan.entering }),
+    ...(plan?.picks === undefined ? {} : { picks: plan.picks }),
+    ...(plan?.out === undefined ? {} : { out: plan.out }),
+  }
+}
+
+/**
+ * The next match as the plan and the facts put it, resolved late. Between
+ * matches it is concrete. While one is being played, "winner stays" has an
+ * open side (whoever wins) and the team coming in may have open places (to be
+ * filled from whoever loses); every other rule, a named stayer and sides by
+ * hand are already concrete. Read tolerantly: nothing in a plan can make the
+ * next match unstartable. `undefined` when there is nothing to go by (no match
+ * yet, or none with lineups) and no sides by hand.
+ */
+export function resolveNext(
+  plan: NextMatchPlan | null | undefined,
+  input: ResolveInput,
+): NextPreview | undefined {
+  const { live } = input
+  const played = live ? [...input.played, live] : input.played
+  const outsideTeamId = plan?.outside ?? input.outsideTeamId
+  const rotation: RotationInput = {
+    players: input.players,
+    teams: input.teams,
+    played,
+    playersPerTeam: input.playersPerTeam,
+    ...(input.balance === undefined ? {} : { balance: input.balance }),
+    ...(outsideTeamId === undefined ? {} : { outsideTeamId }),
+  }
+  const proposals = proposeNextMatches(rotation, overridesOf(plan))
+
+  if (plan?.sides) {
+    /* Whoever left since is out; with nobody marked present the day is being written up. */
+    const lending = new Set(input.teams.flatMap((team) => reinforcementsOf(team)))
+    const here = new Set(input.players.map((player) => player.id))
+    const gone = new Set(
+      here.size === 0
+        ? []
+        : [...squadOf(plan.sides.home.lineup), ...squadOf(plan.sides.away.lineup)].filter(
+            (id) => !here.has(id) && !lending.has(id),
+          ),
+    )
+    const { keepAsTeams } = plan.sides
+    function cleaned(sheet: TeamSheet): TeamSheet {
+      const lineup = gone.size === 0 ? sheet.lineup : withoutPlayers(sheet.lineup, gone)
+      return withLoansMarked({ ...sheet, lineup }, input.teams, keepAsTeams)
+    }
+    return {
+      proposals,
+      chosen: undefined,
+      byHand: true,
+      home: { kind: 'team', sheet: cleaned(plan.sides.home), open: 0 },
+      away: { kind: 'team', sheet: cleaned(plan.sides.away), open: 0 },
+      keepAsTeams,
+      settled: true,
+    }
+  }
+
+  const chosen = chooseProposal(proposals, { rule: plan?.rule, stays: plan?.stays })
+  if (!chosen) return undefined
+  const concrete: NextPreview = {
+    proposals,
+    chosen,
+    byHand: false,
+    home: { kind: 'team', sheet: chosen.home, open: 0 },
+    away: { kind: 'team', sheet: chosen.away, open: 0 },
+    keepAsTeams: chosen.keepAsTeams,
+    settled: true,
+  }
+  /* Only "winner stays" with nobody named to stay waits for the result. */
+  if (!live || chosen.plan.kind !== 'stays' || plan?.stays !== undefined) return concrete
+  const homeId = live.match.homeTeamId
+  const awayId = live.match.awayTeamId
+  function ifStays(teamId: TeamId): { stayer: TeamSheet; incoming: TeamSheet } | undefined {
+    const option = proposals.find(
+      (proposal) => proposal.plan.kind === 'stays' && proposal.plan.teamId === teamId,
+    )
+    if (!option) return undefined
+    return option.home.id === teamId
+      ? { stayer: option.home, incoming: option.away }
+      : { stayer: option.away, incoming: option.home }
+  }
+  const first = ifStays(homeId)
+  const second = ifStays(awayId)
+  if (!first || !second) return concrete
+  if (first.incoming.id !== second.incoming.id) return concrete
+  /* Who comes in whoever wins is known now; the rest are places for whoever loses. */
+  const either = new Set(squadOf(second.incoming.lineup))
+  const known = squadOf(first.incoming.lineup).filter((id) => either.has(id))
+  const waitsForResult = new Set(squadOf(first.incoming.lineup).filter((id) => !either.has(id)))
+  const sheet = withLoansMarked(
+    {
+      ...first.incoming,
+      lineup: {
+        ...first.incoming.lineup,
+        slots: first.incoming.lineup.slots.map((id) =>
+          id !== null && waitsForResult.has(id) ? null : id,
+        ),
+        bench: first.incoming.lineup.bench.filter((id) => !waitsForResult.has(id)),
+      },
+    },
+    input.teams,
+    false,
+  )
+  const open = Math.max(
+    squadOf(first.incoming.lineup).length - known.length,
+    squadOf(second.incoming.lineup).length - known.length,
+  )
+  return {
+    proposals,
+    chosen,
+    byHand: false,
+    home: { kind: 'winner', of: [first.stayer, second.stayer] },
+    away: { kind: 'team', sheet, open },
+    keepAsTeams: false,
+    settled: false,
+  }
+}
+
+/** The side of a preview someone is in, when it is a team. */
+export function previewSideOf(preview: NextPreview, playerId: PlayerId): Side | undefined {
+  for (const side of ['home', 'away'] as const) {
+    const shown = preview[side]
+    if (shown.kind === 'team' && squadOf(shown.sheet.lineup).includes(playerId)) return side
+  }
+  return undefined
 }

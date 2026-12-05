@@ -158,6 +158,7 @@ import {
   otherPositionLimit,
   BirthDate,
 } from './player'
+import { NextMatchPlan } from './next-match'
 import { Playstyles } from './playstyle'
 import {
   Attendance,
@@ -209,6 +210,8 @@ export const resources = {
   sessions: Session,
   attendances: Attendance,
   teams: SessionTeam,
+  /** What was said about a session's next match: at most one per session, keyed by it. */
+  nextMatches: NextMatchPlan,
   tallies: SessionTally,
   ties: Tie,
   matches: Match,
@@ -244,6 +247,7 @@ export function rowKey<Name extends ResourceName>(name: Name, row: Row<Name>): s
     const seen = row as Row<'noticesSeen'>
     return noticesSeenKey(seen.competitionId, seen.playerId)
   }
+  if (name === 'nextMatches') return (row as Row<'nextMatches'>).sessionId
   return (row as { id: string }).id
 }
 
@@ -294,6 +298,7 @@ const groupScoped = [
   'sessions',
   'attendances',
   'teams',
+  'nextMatches',
   'tallies',
   'ties',
   'matches',
@@ -864,10 +869,31 @@ export const commands = {
     touches: ['teams'],
   }),
 
+  /**
+   * Say something about the session's next match, compare-and-set like
+   * `changeTeams`: refused if the plan is no longer `before`, so two organizers
+   * never overwrite each other and undoing is the same command backwards.
+   * `null` is no plan: the next match is the proposal again. Refused once the
+   * session is finished or cancelled.
+   */
+  planNextMatch: command({
+    input: z.object({
+      sessionId: SessionId,
+      before: NextMatchPlan.nullable(),
+      after: NextMatchPlan.nullable(),
+    }),
+    touches: ['nextMatches'],
+  }),
+
   /* Matches and their append-only log */
+  /**
+   * The client sends the resolved sheets, so the server never guesses a
+   * lineup. The session's plan for the next match dies with the start. A side
+   * sent with `keepAsTeams` may only mark as reforcos who its board team marks.
+   */
   startSessionMatch: command({
     input: z.object(matchUp),
-    touches: ['matches', 'teams', 'sessions'],
+    touches: ['matches', 'teams', 'sessions', 'nextMatches'],
   }),
   /** A match entered after it happened: the result, and as much more as is known. */
   recordMatch: command({
@@ -1700,6 +1726,7 @@ export const commands = {
       'sessions',
       'attendances',
       'teams',
+      'nextMatches',
       'tallies',
       'matches',
       'matchEvents',
@@ -1718,6 +1745,7 @@ export const commands = {
       'sessions',
       'attendances',
       'teams',
+      'nextMatches',
       'tallies',
       'matches',
       'matchEvents',

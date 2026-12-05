@@ -8,7 +8,7 @@ import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
 import { NextMatchPanel } from '../../-shared/next-match/next-match-panel'
 import { OutsideLine } from '../../-shared/next-match/outside-line'
-import { useMatchUp } from '../../-shared/match-up/use-match-up'
+import { useLiveMatchUp } from '../../-shared/match-up/use-live-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { buzz } from './buzz'
 import { LiveMatch } from './live-match'
@@ -54,8 +54,8 @@ function LengthPicker({ day }: { day: SessionDay }) {
  * both sides and who is outside.
  */
 function NextMatchSetup({ day }: { day: SessionDay }) {
-  const { session, play, squad, bonds } = day
-  const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'live' })
+  const { session, squad, bonds } = day
+  const matchUp = useLiveMatchUp(day)
   const [starting, setStarting] = useState(false)
   const [asked, setAsked] = useState<FillTarget>()
   const venues = useVenues()

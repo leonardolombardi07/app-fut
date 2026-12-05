@@ -182,6 +182,18 @@ function createAll() {
         }),
       ),
     ),
+    nextMatches: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'nextMatches',
+          queryKey: ['nextMatches'],
+          queryFn: () => load('nextMatches'),
+          queryClient,
+          /* At most one per session. */
+          getKey: (row) => row.sessionId,
+        }),
+      ),
+    ),
     tallies: createCollection(
       whole(
         queryCollectionOptions({
