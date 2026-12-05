@@ -17,10 +17,15 @@ import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
  * the board, kept on this device and never part of the teams. The button
  * counts the choices that differ from the usual card.
  */
-export function CardDisplayPanel() {
+export function CardDisplayPanel({
+  games,
+}: {
+  /** The switch for how much each one played, on a board that knows it. */
+  games?: { label: string } | undefined
+}) {
   const intl = useIntl()
   const display = useCardDisplay()
-  const count = changedCount(display)
+  const count = changedCount(display, games !== undefined)
   const label = intl.formatMessage({ id: 'board.cards' })
   const positions: readonly { value: CardPosition; label: string }[] = [
     { value: 'formation', label: intl.formatMessage({ id: 'board.cards.position.formation' }) },
@@ -91,6 +96,15 @@ export function CardDisplayPanel() {
           setCardDisplay({ ...display, notes })
         }}
       />
+      {games === undefined ? null : (
+        <Switch
+          label={games.label}
+          checked={display.games}
+          onCheckedChange={(shown) => {
+            setCardDisplay({ ...display, games: shown })
+          }}
+        />
+      )}
     </ToolbarPanel>
   )
 }
