@@ -244,7 +244,7 @@ Points (win, draw, loss) and an ordered **tiebreaker chain** (wins, goal differe
 
 ### Games: the plan and the facts
 
-- A game row is the **plan**: who, round, when, where, which leg. It changes until the game is played, compare-and-set (`editCompetitionMatch`).
+- A game row is the **plan**: who, round, when, where, which leg, and the reforcos asked for it alone (section 18, "Reforcos"). It changes until the game is played, compare-and-set (`planMatches`).
 - **Postponing** clears the time and keeps when it was and why. It is plan, not a status.
 - What happened is the **match log**. A **W.O.** is one more event (`walkover`, with who did not come: one team or both). Its score comes from the stage's W.O. rule and counts in tables, never in scorers, records or ratings. It is undone like any event.
 - `Match.status` gains nothing: every session screen reads it.
@@ -368,7 +368,8 @@ Rejected: rosters only, with no list (someone picked but not yet placed would be
 
 Session features ported to championships, adapted:
 
-- **The data assistant** (section 18, "The logging review") was already in the championship's header; nothing changed. Presence, tallies and lineups stay out of its score there, since a championship game has none of them to fix.
+- **The data assistant** (section 18, "The logging review") was already in the championship's header; nothing changed. Presence and tallies stay out of its score there. Lineups still do too: a game now has a lineup editor (below), so they could join it; left for later.
+- **A game has the pelada match's page** (C7.9.3, `campeonatos/$competitionId/jogos/$matchId`), inside the championship's frame: the scoreboard with who did what, the lines with their minutes (any kind, added, fixed and removed as in a pelada), the lineups on one pitch with their formations and the correction that picks from each team's formations (kept by the roster through `editCompetitionTeams`), the numbers, the shirts each side wore, reforcos and dates. It is the same code, not a copy: the match components moved to `routes/app/-shared/match/` and take plain props (a squad, the match length, the teams of now, a team-edit callback, a wrapper for a team's name) instead of a session day. The plan stays in the game sheet ("Planejar jogo" on the page, and in each game's menu on the list); a tap on a game in the list opens its page, for everyone. Before kick-off the page shows each roster (reforcos marked) instead of a pitch, since a game has no sides until it starts; a game logged with no lineup says so and shows the rosters. `correctLineups` and `recordSubstitution` take a championship game once it has sides, checking newcomers against the championship's people (signed up, on a roster, or of its group). A championship with no group shows the page without lenses or lineups. Team names stay plain text until the championship's team pages exist (stream `championship-teams`); the scoreboard takes a wrapper for them.
 - **The championship in numbers** (`championshipNumbers`, `championship-numbers.ts`): the pelada's "O dia em números" for the whole championship on its overview (games, goals, goals per game, scorers, players with a line, cards, the biggest win), each number opening where it is counted; and **each team's numbers** (games, goals for and against, clean sheets, games without scoring, cards) on Artilharia, replacing the fair-play count the screen did by hand. Only games with a score of their own count for goals (no W.O., award, annulled or replayed game); cards count whenever the game was played. A game without a score counts nowhere rather than as 0.
 - **Faces in the rankings**: the scorers show each player's face, team and a tap to open them beside the screen, on the overview (top five) and on Artilharia.
 
@@ -436,6 +437,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `LogEntry` | One line of a championship's history: who did what, as data |
 | `SessionTally` | The day's goals logged without matches (só os gols do dia) |
 | `LoggingReview` | What an organizer could complete or check in a pelada's or championship's log, and its 0-100 logging score; a projection (assistente de dados) |
+| `reinforcements` | Reforços: who of a side or team is lending a hand to a team that is not theirs; a mark, never a team (section 18) |
+| `MatchTimes` | A match's planned and real start and end, as one value |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
 | `Rating` | The number used for teams: attributes, peers and results blended (nota) |
 | `Review` | One person's dated view of a player's level in a group (avaliação): a main score and optionally attributes, maybe about one pelada |
@@ -621,6 +624,39 @@ Rejected: a list of places replacing `venueId` (hundreds of reads and the bookin
 - **One command, `setSessionTimes`**, compare-and-set on all four (`SessionTimes`, checked by `sessionTimesProblem`: an end after its start, no day over 24 hours, no real end without a real start) and undoable as one step. The plan moves only while the day is scheduled, as with `updateSession`; the real start once it has started, the real end once it is finished.
 - **A form that submits**, not a live edit (section 19): the four hold together, and a half-typed date would be an invalid day.
 
+### When a match is played (2026-12-04, C8.6.6)
+
+- **The same four times as a day**: `scheduledAt` (as before), `scheduledEndAt` (new), `startedAt` and `endedAt`, all optional; a saved match without the new field parses as it is.
+- **Quiet**: nothing to fill for the common pelada match. The match screen shows one muted line only for what is known ("Marcada das 20:00 às 20:40", "Jogada das 20:05 às 20:47 (42 min)"), which opens the dates sheet for who may change them; the header's calendar icon opens it when nothing is known yet. A match recorded afterwards keeps showing no played span: its `endedAt` is when it was entered, and nobody ran a clock.
+- **One command, `setMatchTimes`**, compare-and-set on all four (`MatchTimes`, checked by `matchTimesProblem`: an end needs a start, comes after it, and no match spans more than 4 hours), undoable as one step. The real start only once the match started, the real end once it finished. Correcting a live match's start moves its clock, as it should: the clock is read from it. A championship game's planned start is its plan's and moves only through `planMatches`; its planned end and real times move here.
+- **`minute` is untouched**: still optional, never derived from these times or from when a line was typed in.
+
+### Home and away in a pelada (2026-12-04)
+
+Ported from championships, discreetly: a session match's sides already are home and away (the score reads home first). The dates sheet shows which team is the mandante and swaps them (`swapMatchSides`, compare-and-set on who is home, undone by swapping back), since in a pelada it only says which side of the score a team reads on. Nothing else reads it. A championship game's home and away stay its plan's.
+
+### Reforcos (2026-12-04, C7.9.3)
+
+A **reforco** is someone lending a hand to a team that is not theirs: a pelada team short of people, a championship team with players missing. It is a **mark on a side or a team, never a team or a row of its own** (`reinforcement.ts`):
+
+| Where | How long | Stored | Written by |
+| --- | --- | --- | --- |
+| Pelada | The whole day (common) | `TeamSheet.reinforcements` on the session team: who of its lineup is a reforco | `editTeams` |
+| Pelada | One match (rare) | the match's side: a `lineup` fix that adds them and carries `reinforcements` | `correctLineups` |
+| Championship | One game (common), still ahead | the game's plan, `MatchPlan.reinforcements` by side; at kick-off they join the side's lineup (an empty place first, else the bench), marked | `planMatches` |
+| Championship | One game, started or played | as a pelada match: a lineup fix | `correctLineups` |
+| Championship | The whole championship | `TeamSheet.reinforcements` on the roster | `editCompetitionTeams` |
+
+- **A match's sides are the past.** A team's mark is copied with the side when a match starts (`sideOf`), and a fix's `reinforcements` replaces the side's (absent leaves it). So who was a reforco in a match is read from `sideStart` (and `sideNow`, `participantsOf`, which see them as anyone else who played), never from the teams of now.
+- **Read tolerantly**: `reinforcementsOf` keeps only who is still in the lineup, so a re-mix, a substitution of the lineup or a team edit that drops the player drops the mark with them, and nothing is refused for a stale mark. A side carries at most 11.
+- **Adding** puts them in the first empty place (why one asks), else on the bench; **taking one off** a match takes them out of its lineup, their place left empty. Taking a whole-day reforco off one match leaves the team's mark: the board, or the game page for a roster's reforco ahead, takes it off the team.
+- **Who may be one**: in a pelada, anyone who may play the day (`mayPlay`); in a championship, anyone it knows: signed up, on a roster, or of its group. Never on the other side of the same match. A whole-championship reforco joins a roster like anyone else, so the roster rules hold (one roster per player, `maxPlayers`, registration closing): the mark says they are lending a hand, not that the rules bend. A one-game reforco may come from any other team.
+- **Asking** is the match screen's "Pedir reforco", under the lineups (pick the team, the player, and for how long: this match, or the rest of the day or championship while the team still exists). Asking the network is the existing open call (`OpenCall`, Descobrir's "Reforcos" tab, a game's `GameHiring`), linked from the same sheet; an approved application does not mark anyone by itself.
+- **Undo**: each write keeps its own: a lineup fix, a plan change, a team edit. Asked from a match for the rest of the day it is two steps (the match's fix, then the team's).
+- Not built: a mark on the session board's cards (that board is stream `championship-teams`'s), reforcos in a player's stats or the affinity reads (they count as anyone who played), and marking someone as a reforco while starting or recording a pelada match (the match-up's "borrowing" for one match is the natural place).
+
+Rejected: a reforco row with its own lifetime (a third source of who played, beside the team and the match); reading `teams` to tell who was a reforco in a past match; letting a whole-championship reforco sit on two rosters (two teams of the same championship meet, and the side would have them twice).
+
 ### The participants panel (2026-12-04)
 
 - **One panel for who is going**, `ParticipantsSide` beside the screen (`useOpenParticipants`, one key per session): the header's count, the overview, the board's Quadro and Campo, the data assistant and the empty board all open it. It is always the resizable column (C7.2.6, 2026-12-04): on a screen that owns the window (`/campo`) too, where the shell's row lets it stand beside (`SideView column`); only a phone, or the panel's own "expand", shows it otherwise.
@@ -801,6 +837,8 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 | A match's own colours for one side (`setMatchColours`), while the side still wears what the change put on it | |
 | Places: a session's or championship's venues and courts, and where a session match was played (compare-and-set) | |
 | A session's times: planned start and end, real start and end, as one step (compare-and-set) | |
+| A match's times, the same four as one step (`setMatchTimes`, compare-and-set), and which side of a session match is home (`swapMatchSides`, undone by swapping back while nobody swapped since) | |
+| Reforcos: for one match a lineup fix (in the history as lineup fixes are), for a game ahead a change of its plan, for the day or the championship a team edit (`editTeams`, `editCompetitionTeams`); asking from a match for the rest of the day is two steps, the match's fix and the team's | |
 | Championship rosters, team names and colours, adding and removing teams | Rulings: withdrawals, points deductions (public statements, reversed by a void ruling) |
 | Championship games: add, move, postpone, re-pair, discard, restore, W.O., an auto-scheduled round | Changing a championship's format: confirmed with a preview, and the server generates games from it |
 | Championship settings: timing, time zone, discipline, registration, availability, referees (compare-and-set) | Abandoned games and their decisions: the teams act on them; a different decision is a new event |

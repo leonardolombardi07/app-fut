@@ -224,6 +224,7 @@ export const league = {
   'log.part.round': 'rodada',
   'log.part.postponed': 'adiamento',
   'log.part.referee': 'árbitro',
+  'log.part.reinforcements': 'reforços',
   'log.gameAdded': 'Criou o jogo {game}',
   'log.result': 'Lançou o resultado de {game}',
   'log.walkover':

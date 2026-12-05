@@ -7,9 +7,9 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { isEditable, removeEvent, teamPicture } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
 import { type AttachMedia } from '../../../../-shared/media/line-media'
-import { describe, LookIcon, lookOf } from '../../partidas/-shared/event-look'
-import { startOf } from '../../partidas/-shared/event-sheet'
-import { LogEvent, type LogDraft } from '../../partidas/-shared/log-event'
+import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look'
+import { startOf } from '../../../../-shared/match/event-sheet'
+import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
 import { type SessionDay } from '../../-shared/use-session-day'
 
 /**

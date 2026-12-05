@@ -6,6 +6,7 @@ import {
   sessionPlaces,
   sideStart,
   squadOf,
+  withReinforcement,
   type Match,
   type Session,
 } from '@repo/domain'
@@ -19,9 +20,11 @@ import { Segmented } from '@/components/ui/segmented'
 import { Tooltip } from '@/components/ui/tooltip'
 import {
   discardMatch,
+  editTeams,
   setMatchPlace,
   useGroup,
   useMediaOfMatch,
+  useMemberships,
   useSession,
   useVenues,
 } from '@/lib/data'
@@ -37,11 +40,14 @@ import { useSessionMediaScope } from '../../-shared/media-scope'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { useSessionDay } from '../../-shared/use-session-day'
-import { Lineups } from './-index/lineups'
-import { MatchColoursSheet } from './-index/match-colours'
-import { MatchNumbers } from './-index/match-numbers'
-import { Scoreboard } from '../-shared/scoreboard'
-import { Timeline } from '../-shared/timeline'
+import { Lineups } from '../../../../-shared/match/lineups'
+import { MatchColoursSheet } from '../../../../-shared/match/match-colours'
+import { MatchNumbers } from '../../../../-shared/match/match-numbers'
+import { MatchTimesButton, MatchTimesLine } from '../../../../-shared/match/match-times'
+import { Reinforcements } from '../../../../-shared/match/reinforcements'
+import { Scoreboard } from '../../../../-shared/match/scoreboard'
+import { Timeline } from '../../../../-shared/match/timeline'
+import { dropFromMatch, reinforceMatch } from '../../../../-shared/match/reinforce'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({
@@ -91,6 +97,7 @@ function MatchDetail({
   const media = useMediaOfMatch(session.groupId, matchId)
   const venues = useVenues()
   const lineMedia = useLineMedia(mediaScope)
+  const members = useMemberships(session.groupId)
 
   const index = day.play.matches.findIndex((row) => row.id === matchId)
   const match = day.play.matches[index]
@@ -126,6 +133,9 @@ function MatchDetail({
         ? {
             actions: (
               <>
+                {match.status === 'discarded' ? null : (
+                  <MatchTimesButton match={match} day={session.startsAt} />
+                )}
                 {/* Named in words from a tablet up: the colours are easy to miss as an icon. */}
                 <Tooltip label={intl.formatMessage({ id: 'match.colours' })}>
                   <button
@@ -145,6 +155,8 @@ function MatchDetail({
                 <IconButton
                   label={intl.formatMessage({ id: 'match.discard' })}
                   data-testid="match-discard"
+                  /* On a phone the page's foot has it in words: the header keeps room for the title. */
+                  className="max-md:hidden"
                   onClick={() => {
                     setDeleting(true)
                   }}
@@ -162,13 +174,21 @@ function MatchDetail({
         data-testid="match-main"
       >
         <Scoreboard
-          session={session}
           match={match}
           events={events}
           home={home}
           away={away}
           squad={day.squad}
-          pages={teamPages}
+          wrap={(team, content, className) => (
+            <TeamLink
+              sessionId={session.id}
+              teamId={team.id}
+              pages={teamPages}
+              className={className}
+            >
+              {content}
+            </TeamLink>
+          )}
         />
         {/* Quiet where it was the default; one tap to say it was elsewhere. */}
         <MatchPlaceLine
@@ -183,6 +203,13 @@ function MatchDetail({
                 }
               : undefined
           }
+        />
+        {/* When it was meant to be and how long it ran: only what is known. */}
+        <MatchTimesLine
+          match={match}
+          day={session.startsAt}
+          editable={editable && match.status !== 'discarded'}
+          className="-mt-3 self-center md:-mt-5"
         />
 
         <MediaHighlights
@@ -222,7 +249,47 @@ function MatchDetail({
             <Lineups
               match={match}
               events={events}
-              day={day}
+              squad={day.squad}
+              bonds={day.bonds}
+              insights={day.insights}
+              teams={day.play.teams}
+              onTeamEdit={(team, next) => {
+                void editTeams({
+                  sessionId: session.id,
+                  before: [team],
+                  after: [next],
+                  label: { id: 'change.team.formation', values: { team: team.name } },
+                })
+              }}
+              reinforcements={
+                <Reinforcements
+                  home={home}
+                  away={away}
+                  squad={day.squad}
+                  candidates={[...day.squad.poolIds, ...members.map((row) => row.playerId)]}
+                  editable={editable && match.status !== 'discarded'}
+                  words={{ match: 'reinforcement.scope.match', whole: 'reinforcement.scope.day' }}
+                  whole={(side) =>
+                    day.play.teams.some((team) => team.id === (side === 'home' ? home : away).id)
+                  }
+                  onAsk={async (side, playerId, scope) => {
+                    const sheet = side === 'home' ? home : away
+                    if (!(await reinforceMatch(match, sheet, playerId))) return false
+                    /* For the rest of the day the team of now carries them too: its own edit. */
+                    const team = day.play.teams.find((row) => row.id === sheet.id)
+                    if (scope !== 'whole' || team === undefined) return true
+                    return editTeams({
+                      sessionId: session.id,
+                      before: [team],
+                      after: [withReinforcement(team, playerId)],
+                      label: { id: 'change.match.reinforcement', values: { team: team.name } },
+                    })
+                  }}
+                  onRemove={(side, playerId) =>
+                    dropFromMatch(match, side === 'home' ? home : away, playerId)
+                  }
+                />
+              }
               editable={editable}
               member={member}
               teamName={(team) => (
@@ -295,7 +362,8 @@ function MatchDetail({
         <Timeline
           match={match}
           events={events}
-          day={day}
+          squad={day.squad}
+          session={session}
           editable={editable}
           mediaByLine={mediaByLine}
           onAttach={lineMedia.onAttach}

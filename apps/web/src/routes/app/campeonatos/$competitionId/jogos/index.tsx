@@ -258,13 +258,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
                       )?.name
                     }
                     clashes={clashes.get(match.id)?.length ?? 0}
-                    {...(manages
-                      ? {
-                          onOpen: () => {
-                            setOpenId(match.id)
-                          },
-                        }
-                      : {})}
+                    page={{ competitionId: competition.id }}
                   />
                   {manages ? (
                     <GameMenu
@@ -272,6 +266,9 @@ function Games({ championship, manages }: { championship: Championship; manages:
                       match={match}
                       home={teams.get(match.homeTeamId)?.name ?? ''}
                       away={teams.get(match.awayTeamId)?.name ?? ''}
+                      onPlan={() => {
+                        setOpenId(match.id)
+                      }}
                     />
                   ) : null}
                 </li>

@@ -1,11 +1,11 @@
-import { momentKinds, type Match, type MatchEvent, type Session } from '@repo/domain'
+import { momentKinds, type Match, type MatchEvent } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
-import { SubstitutionSheet } from '../../-shared/substitution-sheet'
-import { type Squad } from '../../../../-shared/use-squad'
+import { SubstitutionSheet } from './substitution-sheet'
+import { type Squad } from '../use-squad'
 import { LookIcon, lookLabel, type Look } from './event-look'
-import { type AttachMedia } from '../../../../-shared/media/line-media'
-import { EventSheet, type EventDraft, type FormStart } from './event-sheet'
+import { type AttachMedia } from '../media/line-media'
+import { EventSheet, type EventDraft, type FormStart, type MatchLength } from './event-sheet'
 
 /** What is being logged: still choosing, a substitution, or a line in its form. */
 export type LogDraft =
@@ -67,7 +67,8 @@ export function LogEvent({
   match: Match
   events: readonly MatchEvent[]
   squad: Squad
-  session: Session
+  /** How long its matches are meant to last: the pelada's or the championship's. */
+  session: MatchLength
   /** Which match, when the screen does not already say it: "Partida 2". */
   subject?: string
   /** Offers photos and videos with a line, for whoever may add them. */

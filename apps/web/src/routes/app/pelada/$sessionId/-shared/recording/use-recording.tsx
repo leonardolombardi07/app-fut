@@ -1,7 +1,7 @@
 import { type MatchId } from '@repo/domain'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
-import { LogEvent, type LogDraft } from '../../partidas/-shared/log-event'
+import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
 import { TallySheet } from '../tally-sheet'
 import { type SessionDay } from '../use-session-day'
 import { MatchPickerSheet, pickableMatches, type Pickable } from './match-picker-sheet'

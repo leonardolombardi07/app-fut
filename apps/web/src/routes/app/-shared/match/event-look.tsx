@@ -29,7 +29,7 @@ import { type ReactNode } from 'react'
 import { type IntlShape } from 'react-intl'
 import { CardMark } from '@/components/ui/card-mark'
 import { cn } from '@/lib/cn'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { nameOf, type Squad } from '../use-squad'
 
 /*
  * How each kind of line looks and reads, wherever a match shows it: the

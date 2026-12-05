@@ -118,6 +118,7 @@ import {
   Match,
   MatchEvent,
   MatchMinute,
+  MatchTimes,
   MomentKind,
   MomentPlayers,
   PlayContent,
@@ -169,6 +170,7 @@ import {
   TeamChange,
   TeamColours,
   maxBoardTeams,
+  maxReinforcements,
   TeamSheet,
   tallyProblem,
 } from './session'
@@ -912,7 +914,12 @@ export const commands = {
     input: z.object({ matchId: MatchId, before: MatchPlace, after: MatchPlace }),
     touches: ['matches'],
   }),
-  /** One command for both sides, so moving someone across can never half-apply. */
+  /**
+   * One command for both sides, so moving someone across can never half-apply. Any match with
+   * sides: a session match, or a championship game once it started. `reinforcements` says who of
+   * the lineup is a reforco in this match alone (architecture.md section 18, "Reforcos"); absent
+   * leaves the side's as they were.
+   */
   correctLineups: command({
     input: z.object({
       matchId: MatchId,
@@ -920,11 +927,37 @@ export const commands = {
       /** Of the first change; each next one is one higher. */
       seq: z.number().int().nonnegative(),
       changes: z
-        .array(z.object({ eventId: MatchEventId, teamId: TeamId, lineup: Lineup }))
+        .array(
+          z.object({
+            eventId: MatchEventId,
+            teamId: TeamId,
+            lineup: Lineup,
+            reinforcements: z.array(PlayerId).max(maxReinforcements).optional(),
+          }),
+        )
         .min(1)
         .max(2),
     }),
     touches: ['matchEvents'],
+  }),
+  /**
+   * When a match is meant to be and when it really was (architecture.md section 18, "When a
+   * match is played"), compare-and-set on all four. A championship game's scheduled start is its
+   * plan's and moves only by `planMatches`. The real start is set once the match started, the
+   * real end once it finished; a match recorded afterwards may be given both.
+   */
+  setMatchTimes: command({
+    input: z.object({ matchId: MatchId, before: MatchTimes, after: MatchTimes }),
+    touches: ['matches'],
+  }),
+  /**
+   * Home becomes away and away home, in a session match: which side a team is on only says how
+   * the score reads. Compare-and-set on who is home now; undone by the same command back. A
+   * championship game's home and away are its plan's (`planMatches`).
+   */
+  swapMatchSides: command({
+    input: z.object({ matchId: MatchId, homeTeamId: TeamId }),
+    touches: ['matches'],
   }),
   startMatch: command({
     input: z.object({ matchId: MatchId, at: Instant }),

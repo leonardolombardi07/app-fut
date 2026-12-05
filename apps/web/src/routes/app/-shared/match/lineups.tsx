@@ -3,14 +3,15 @@ import {
   keepFormation,
   makeDefaultFormation,
   matchPerformances,
+  reinforcementsOf,
   sideNow,
   sideStart,
   squadOf,
   type BoardTeam,
+  type Bonds,
   type Match,
   type MatchEvent,
   type PlayerId,
-  type SessionId,
   type TeamSheet,
 } from '@repo/domain'
 import { Palette, Pencil, RectangleHorizontal, RectangleVertical } from 'lucide-react'
@@ -21,17 +22,17 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import { correctLineups, editTeams, teamPicture } from '@/lib/data'
+import { correctLineups, teamPicture, type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { KeptFormations } from '../../../../../-shared/lineup-editor/kept-formations'
-import { LineupEditor } from '../../../../../-shared/lineup-editor/lineup-editor'
-import { PitchHeading } from '../../../../../-shared/lineup-editor/pitch-heading'
-import { factLenses, outsiderLenses, useLens, type Lens } from '../../../../../-shared/lens/lens'
-import { LensMenu } from '../../../../../-shared/lens/lens-menu'
-import { Pitch } from '../../../../../-shared/pitch'
-import { PlayerMarker } from '../../../../../-shared/player-marker'
-import { PlayerLink } from '../../../../../-shared/player-peek'
-import { type SessionDay } from '../../../-shared/use-session-day'
+import { KeptFormations } from '../lineup-editor/kept-formations'
+import { LineupEditor } from '../lineup-editor/lineup-editor'
+import { PitchHeading } from '../lineup-editor/pitch-heading'
+import { factLenses, outsiderLenses, useLens, type Lens } from '../lens/lens'
+import { LensMenu } from '../lens/lens-menu'
+import { Pitch } from '../pitch'
+import { PlayerMarker } from '../player-marker'
+import { PlayerLink } from '../player-peek'
+import { type Squad } from '../use-squad'
 
 type Moment = 'start' | 'end'
 
@@ -74,16 +75,32 @@ function useOrientation(): [(element: HTMLDivElement | null) => () => void, bool
 export function Lineups({
   match,
   events,
-  day,
+  squad,
+  bonds,
+  insights,
+  teams,
+  onTeamEdit,
   editable,
   member,
   onColours,
   teamName,
+  reinforcements,
 }: {
   match: Match
   events: readonly MatchEvent[]
-  day: SessionDay
+  squad: Squad
+  bonds: Bonds
+  insights: GroupInsights
+  /**
+   * The teams as they are now (the pelada's of the day, a championship's), whose
+   * formations a correction picks from, only while a side's team still exists.
+   */
+  teams: readonly BoardTeam[]
+  /** Writes one team's own edit, such as a formation it keeps: live and undoable. */
+  onTeamEdit: (team: BoardTeam, next: BoardTeam) => void
   editable: boolean
+  /** Under the sides, asking for a reforco and the list of who is one: by the screen, which knows who may be asked. */
+  reinforcements?: ReactNode
   /** In place of a side's name, such as a link to its team's page. */
   teamName?: ((team: TeamSheet) => ReactNode) | undefined
   /** Opens what each side wore, from its badge over the pitch. */
@@ -92,7 +109,6 @@ export function Lineups({
   member: boolean
 }) {
   const intl = useIntl()
-  const { squad, bonds, insights } = day
   const [moment, setMoment] = useState<Moment>('start')
   const [lens, setLens] = useState<Lens>('performance')
   const [draft, setDraft] = useState<TeamSheet[]>()
@@ -125,7 +141,7 @@ export function Lineups({
           shapes
           teamShape={(side, change) => {
             /* The team as it is now, whose formations a side picks from: only while it still exists. */
-            const team = day.play.teams.find((row) => row.id === side.id)
+            const team = teams.find((row) => row.id === side.id)
             return (
               <KeptFormations
                 teamName={side.name}
@@ -133,10 +149,12 @@ export function Lineups({
                 kept={team === undefined ? undefined : formationsOf(team)}
                 onLineup={change}
                 onKeep={(shape) => {
-                  if (team) keepTeamShape(day.session.id, team, keepFormation(team, shape))
+                  const next = team && keepFormation(team, shape)
+                  if (team && next) onTeamEdit(team, next)
                 }}
                 onDefault={(index) => {
-                  if (team) keepTeamShape(day.session.id, team, makeDefaultFormation(team, index))
+                  const next = team && makeDefaultFormation(team, index)
+                  if (team && next) onTeamEdit(team, next)
                 }}
               />
             )
@@ -262,6 +280,8 @@ export function Lineups({
         ) : null}
       </div>
 
+      {reinforcements}
+
       {recorded ? (
         <>
           {/* Home, its half, away's half, away: so standing up; lying down, two headings side by side. */}
@@ -372,29 +392,17 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
   )
 }
 
-/**
- * What a team keeps, changed from a match's correction: the team's own
- * edit, live and undoable at once, apart from the correction's draft.
- */
-function keepTeamShape(sessionId: SessionId, team: BoardTeam, next: BoardTeam | undefined): void {
-  if (next === undefined) return
-  void editTeams({
-    sessionId,
-    before: [team],
-    after: [next],
-    label: { id: 'change.team.formation', values: { team: team.name } },
-  })
-}
-
-/** Only the sides that changed, in one command. */
+/** Only the sides that changed, in one command. Reforcos stay marked while they stay in the side. */
 function saveLineups(
   match: Match,
   original: readonly TeamSheet[],
   next: readonly TeamSheet[],
 ): Promise<boolean> {
-  const changes = next.flatMap(({ id, lineup }) => {
-    const before = original.find((side) => side.id === id)?.lineup
-    return JSON.stringify(before) === JSON.stringify(lineup) ? [] : [{ teamId: id, lineup }]
+  const changes = next.flatMap((side) => {
+    const before = original.find((row) => row.id === side.id)?.lineup
+    return JSON.stringify(before) === JSON.stringify(side.lineup)
+      ? []
+      : [{ teamId: side.id, lineup: side.lineup, reinforcements: reinforcementsOf(side) }]
   })
   return changes.length === 0
     ? Promise.resolve(true)

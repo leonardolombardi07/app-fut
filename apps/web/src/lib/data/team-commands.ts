@@ -32,6 +32,7 @@ export function boardTeam({
   order,
   cardOrder,
   formations,
+  reinforcements,
 }: BoardTeam): BoardTeam {
   return {
     id,
@@ -42,6 +43,8 @@ export function boardTeam({
     order,
     cardOrder,
     ...(formations === undefined ? {} : { formations }),
+    /* Kept only while they are in the team: a re-mix drops the mark with the player. */
+    ...(reinforcements === undefined ? {} : { reinforcements }),
   }
 }
 

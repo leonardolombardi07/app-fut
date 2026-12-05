@@ -14,7 +14,7 @@ import {
 import { Lineup, squadOf, startersOf } from './lineup'
 import { Markdown } from './markdown'
 import { MatchPlace } from './place'
-import { TeamSheet } from './session'
+import { TeamSheet, maxReinforcements } from './session'
 
 /** A team as it lined up for one match. Its id is the match's home or away team id. */
 export const MatchSide = TeamSheet.omit({ id: true })
@@ -27,8 +27,20 @@ export function sideOf(team: TeamSheet): MatchSide {
     ...(team.colours === undefined ? {} : { colours: team.colours }),
     ...(team.avatar === undefined ? {} : { avatar: team.avatar }),
     lineup: team.lineup,
+    /* A reforco for the whole day or championship plays every match as one. */
+    ...(team.reinforcements === undefined ? {} : { reinforcements: team.reinforcements }),
   }
 }
+
+/**
+ * Reforcos asked for one championship game before it starts, by side: part
+ * of the game's plan, and added to its sides when it kicks off.
+ */
+export const MatchReinforcements = z.object({
+  home: z.array(PlayerId).max(maxReinforcements),
+  away: z.array(PlayerId).max(maxReinforcements),
+})
+export type MatchReinforcements = z.infer<typeof MatchReinforcements>
 
 export type Side = 'home' | 'away'
 export const sides: readonly Side[] = ['home', 'away']
@@ -78,6 +90,11 @@ export const MatchContext = z.discriminatedUnion('kind', [
     postponed: z.enum(['rain', 'court', 'team', 'other']).optional(),
     refereeId: RefereeId.optional(),
     /**
+     * Reforcos asked for this game alone, while it is still ahead (plan, through
+     * `planMatches`). At kick-off they join the side's bench, marked. Absent: none.
+     */
+    reinforcements: MatchReinforcements.optional(),
+    /**
      * Taken when the match starts: a roster that changes later never changes
      * who played. Absent while the match is still to be played.
      */
@@ -93,11 +110,69 @@ export const Match = z.object({
   awayTeamId: TeamId,
   /** `discarded` was recorded by mistake: kept, and counted nowhere. */
   status: z.enum(['scheduled', 'live', 'finished', 'discarded']),
+  /** When it is meant to start. A championship game's is its plan's (`planMatches`). */
   scheduledAt: Instant.optional(),
+  /** When it is meant to end. Absent: not said, the usual for a pelada match. */
+  scheduledEndAt: Instant.optional(),
+  /** When it really started: stamped by the clock, corrected by `setMatchTimes`. */
   startedAt: Instant.optional(),
   endedAt: Instant.optional(),
 })
 export type Match = z.infer<typeof Match>
+
+/** The longest a match can last, planned or played: past it, a date was typed wrong. */
+export const maxMatchHours = 4
+
+/**
+ * When a match is meant to be and when it really was, as one value, so the
+ * four change and undo together, as a session's do. `null` is not known.
+ */
+export const MatchTimes = z
+  .object({
+    scheduledAt: Instant.nullable(),
+    scheduledEndAt: Instant.nullable(),
+    startedAt: Instant.nullable(),
+    endedAt: Instant.nullable(),
+  })
+  .superRefine((times, context) => {
+    const problem = matchTimesProblem(times)
+    if (problem !== undefined) context.addIssue({ code: 'custom', message: problem })
+  })
+export type MatchTimes = z.infer<typeof MatchTimes>
+
+export type MatchTimesProblem = 'endBeforeStart' | 'tooLong' | 'endWithoutStart'
+
+/** What is wrong with a match's times: an end with no start, before its start, or too far after. */
+export function matchTimesProblem(times: {
+  scheduledAt: string | null
+  scheduledEndAt: string | null
+  startedAt: string | null
+  endedAt: string | null
+}): MatchTimesProblem | undefined {
+  if (times.scheduledEndAt !== null && times.scheduledAt === null) return 'endWithoutStart'
+  if (times.endedAt !== null && times.startedAt === null) return 'endWithoutStart'
+  const spans: [string | null, string | null][] = [
+    [times.scheduledAt, times.scheduledEndAt],
+    [times.startedAt, times.endedAt],
+  ]
+  for (const [start, end] of spans) {
+    if (start === null || end === null) continue
+    const length = Date.parse(end) - Date.parse(start)
+    if (length <= 0) return 'endBeforeStart'
+    if (length > maxMatchHours * 3_600_000) return 'tooLong'
+  }
+  return undefined
+}
+
+/** A match's times as the value `setMatchTimes` compares and sets. */
+export function matchTimesOf(match: Match): MatchTimes {
+  return {
+    scheduledAt: match.scheduledAt ?? null,
+    scheduledEndAt: match.scheduledEndAt ?? null,
+    startedAt: match.startedAt ?? null,
+    endedAt: match.endedAt ?? null,
+  }
+}
 
 const eventBase = {
   id: MatchEventId,
@@ -284,8 +359,18 @@ export const MatchEvent = z.discriminatedUnion('type', [
     minute,
   }),
   z.object({ ...eventBase, ...momentContent }),
-  /* A fix to who started. The latest stands; substitutions apply on top of it. */
-  z.object({ ...eventBase, type: z.literal('lineup'), teamId: TeamId, lineup: Lineup }),
+  /*
+   * A fix to who started. The latest stands; substitutions apply on top of it.
+   * `reinforcements`, when given, says who of it was a reforco in this match
+   * alone; absent leaves the side's as they were.
+   */
+  z.object({
+    ...eventBase,
+    type: z.literal('lineup'),
+    teamId: TeamId,
+    lineup: Lineup,
+    reinforcements: z.array(PlayerId).max(maxReinforcements).optional(),
+  }),
   z.object({ ...eventBase, type: z.literal('void'), targetId: MatchEventId }),
   /*
    * Claims: a player says a score-only goal was theirs. The claim and what
@@ -438,7 +523,11 @@ export function minuteAt(startedAt: Instant, at: Instant): MatchMinute {
  * goes through these projections, and none reads a session's current teams.
  */
 
-/** A side as it started, with corrections applied. `undefined` for competition matches. */
+/**
+ * A side as it started, with corrections applied: its reforcos too, for this
+ * match alone or carried from the team. `undefined` for a championship game
+ * that has not started (its sides are copied at kick-off).
+ */
 export function sideStart(
   match: Match,
   events: readonly MatchEvent[],
@@ -452,7 +541,10 @@ export function sideStart(
       (event) => event.type === 'lineup' && event.teamId === id && event.status === 'official',
     ),
   ).at(-1)
-  return { ...snapshot, id, lineup: fix?.type === 'lineup' ? fix.lineup : snapshot.lineup }
+  if (fix?.type !== 'lineup') return { ...snapshot, id }
+  const sheet: TeamSheet = { ...snapshot, id, lineup: fix.lineup }
+  if (fix.reinforcements !== undefined) sheet.reinforcements = fix.reinforcements
+  return sheet
 }
 
 /** Apply one change. One that no longer makes sense (its cause was undone) changes nothing. */

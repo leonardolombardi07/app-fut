@@ -27,26 +27,29 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownText } from '@/components/ui/markdown'
 import { isEditable, removeEvent, teamPicture } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
-import { type SessionDay } from '../../-shared/use-session-day'
 import { describe, LookIcon, lookOf } from './event-look'
-import { startOf } from './event-sheet'
+import { startOf, type MatchLength } from './event-sheet'
 import { LogEvent, type LogDraft } from './log-event'
-import { useMediaViewer } from '../../../../-shared/media/viewer-search'
-import { PlayerLink } from '../../../../-shared/player-peek'
-import { type AttachMedia } from '../../../../-shared/media/line-media'
+import { useMediaViewer } from '../media/viewer-search'
+import { PlayerLink } from '../player-peek'
+import { type AttachMedia } from '../media/line-media'
+import { type Squad } from '../use-squad'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
   match,
   events,
-  day,
+  squad,
+  session,
   editable,
   mediaByLine,
   onAttach,
 }: {
   match: Match
   events: readonly MatchEvent[]
-  day: SessionDay
+  squad: Squad
+  /** How long its matches are meant to last: the pelada's or the championship's. */
+  session: MatchLength
   editable: boolean
   /** Photos and videos that show each line, by the line's id. */
   mediaByLine: ReadonlyMap<MatchEventId, readonly LineMedia[]>
@@ -55,7 +58,6 @@ export function Timeline({
 }) {
   const intl = useIntl()
   const viewer = useMediaViewer()
-  const { squad, session } = day
   const [draft, setDraft] = useState<LogDraft>()
 
   const home = sideStart(match, events, 'home')

@@ -1,16 +1,26 @@
-import { scoreOf, type Match, type MatchEvent, type Session, type TeamSheet } from '@repo/domain'
+import { scoreOf, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { minuteText, scoreText } from '@/lib/punctuation'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
-import { PlayerLink } from '../../../../-shared/player-peek'
-import { TeamLink, type TeamPages } from '../../-shared/team-link'
+import { nameOf, type Squad } from '../use-squad'
+import { PlayerLink } from '../player-peek'
 import { LookIcon, lookLabel } from './event-look'
 import { marksBySide, type PlayerMarks } from './marks'
 
 type Align = 'end' | 'start'
+
+/**
+ * Wraps a side's badge and name: a link to its team's page where it has one
+ * (a pelada's team of the day, a championship's team), else plain text.
+ */
+export type TeamWrap = (team: TeamSheet, content: ReactNode, className: string) => ReactNode
+
+function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNode {
+  return <span className={className}>{content}</span>
+}
 
 /**
  * The match at a glance: both teams facing the score, and under each team who
@@ -18,21 +28,25 @@ type Align = 'end' | 'start'
  * off is left to the lineups and the timeline, where it reads as a change.
  */
 export function Scoreboard({
-  session,
   match,
   events,
   home,
   away,
   squad,
-  pages,
+  wrap = plain,
+  score,
+  status,
 }: {
-  session: Session
   match: Match
   events: readonly MatchEvent[]
   home: TeamSheet
   away: TeamSheet
   squad: Squad
-  pages: TeamPages
+  wrap?: TeamWrap
+  /** In place of the score its lines add up to, such as a W.O. or an award. */
+  score?: ReactNode
+  /** Said under the score, such as a game ahead's time. */
+  status?: ReactNode
 }) {
   const intl = useIntl()
   const marks = marksBySide(match, events)
@@ -44,35 +58,24 @@ export function Scoreboard({
     >
       {/* Both sides lean on the score, so the eye reads one line across. */}
       <div className="mx-auto flex max-w-3xl items-start gap-2 @lg:gap-6">
-        <Side
-          session={session}
-          team={home}
-          marks={marks.home}
-          squad={squad}
-          pages={pages}
-          align="end"
-        />
+        <Side team={home} marks={marks.home} squad={squad} wrap={wrap} align="end" />
         <div className="flex shrink-0 flex-col items-center gap-1 pt-1">
           <span
             className="font-display text-5xl leading-none tabular-nums @lg:text-6xl"
             data-testid="match-score"
           >
-            {scoreText(scoreOf(match, events))}
+            {score ?? scoreText(scoreOf(match, events))}
           </span>
           {match.status === 'live' ? (
             <span className="text-sm font-semibold text-positive">
               <FormattedMessage id="matches.live" />
             </span>
           ) : null}
+          {status === undefined ? null : (
+            <span className="text-center text-sm text-text-muted">{status}</span>
+          )}
         </div>
-        <Side
-          session={session}
-          team={away}
-          marks={marks.away}
-          squad={squad}
-          pages={pages}
-          align="start"
-        />
+        <Side team={away} marks={marks.away} squad={squad} wrap={wrap} align="start" />
       </div>
     </section>
   )
@@ -80,18 +83,16 @@ export function Scoreboard({
 
 /** A team's badge and name, then what its players did, all toward the score. */
 function Side({
-  session,
   team,
   marks,
   squad,
-  pages,
+  wrap,
   align,
 }: {
-  session: Session
   team: TeamSheet
   marks: readonly PlayerMarks[]
   squad: Squad
-  pages: TeamPages
+  wrap: TeamWrap
   align: Align
 }) {
   const shown = keyMarks(marks)
@@ -102,18 +103,22 @@ function Side({
         align === 'end' ? 'items-end text-right' : 'items-start text-left',
       )}
     >
-      <TeamLink
-        sessionId={session.id}
-        teamId={team.id}
-        pages={pages}
-        className={cn(
+      {wrap(
+        team,
+        <>
+          <TeamBadge
+            colours={team.colours}
+            picture={teamPicture(team)}
+            name={team.name}
+            size="lg"
+          />
+          <span className="max-w-full truncate font-semibold @lg:text-lg">{team.name}</span>
+        </>,
+        cn(
           'flex max-w-full min-w-0 flex-col items-center gap-1 p-1 @lg:gap-3',
           align === 'end' ? '@lg:flex-row-reverse' : '@lg:flex-row',
-        )}
-      >
-        <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="lg" />
-        <span className="max-w-full truncate font-semibold @lg:text-lg">{team.name}</span>
-      </TeamLink>
+        ),
+      )}
       {shown.length === 0 ? null : (
         <ul className="flex max-w-full flex-col gap-1 text-sm" data-testid="side-summary">
           {shown.map(({ playerId, marks: done }) => (

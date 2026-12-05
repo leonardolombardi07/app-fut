@@ -264,6 +264,9 @@ export function sameColours(
   return a.length === b.length && a.every((colour, index) => colour === b[index])
 }
 
+/** The most reforcos one side carries: more and it is another team. */
+export const maxReinforcements = 11
+
 /** A team as put on a pitch: who it is and how it lines up. */
 export const TeamSheet = z.object({
   id: TeamId,
@@ -276,6 +279,13 @@ export const TeamSheet = z.object({
    */
   avatar: MediaFileId.optional(),
   lineup: Lineup,
+  /**
+   * Who in the lineup is a reforco: lending a hand to a team that is not
+   * theirs (architecture.md section 18, "Reforcos"). Read through
+   * `reinforcementsOf`, which keeps only who is still in the lineup, so a
+   * re-mix never strands the mark. Absent: everyone is the team's own.
+   */
+  reinforcements: z.array(PlayerId).max(maxReinforcements).optional(),
 })
 export type TeamSheet = z.infer<typeof TeamSheet>
 
@@ -356,6 +366,7 @@ export function sameBoardTeam(a: BoardTeam | null, b: BoardTeam | null): boolean
     a.avatar === b.avatar &&
     a.order === b.order &&
     sameList(a.cardOrder, b.cardOrder) &&
+    sameList(a.reinforcements ?? [], b.reinforcements ?? []) &&
     sameFormations(a.formations, b.formations) &&
     sameList(a.lineup.formation, b.lineup.formation) &&
     sameList(a.lineup.slots, b.lineup.slots) &&

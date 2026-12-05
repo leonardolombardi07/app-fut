@@ -344,6 +344,16 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       {
+        title: 'League: a game played (lines, lineups, reforcos, dates)',
+        path: `/app/campeonatos/${seedIds.competition}/jogos/${seedIds.competition}.liga.cup-botafogo~cup-lapa`,
+        persona: 'organizer',
+      },
+      {
+        title: 'League: a game ahead (rosters, reforcos asked for it)',
+        path: `/app/campeonatos/${seedIds.competition}/jogos/${seedIds.competition}.liga.cup-aterro~cup-lapa`,
+        persona: 'organizer',
+      },
+      {
         title: 'Knockout bracket (organizer)',
         path: `/app/campeonatos/${seedIds.knockout}/chave`,
         persona: 'organizer',

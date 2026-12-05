@@ -15,7 +15,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
 import { recordSubstitution } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { nameOf, type Squad } from '../../../-shared/use-squad'
+import { nameOf, type Squad } from '../use-squad'
 
 /**
  * A substitution in two taps: who goes out, then who comes in. It saves on the

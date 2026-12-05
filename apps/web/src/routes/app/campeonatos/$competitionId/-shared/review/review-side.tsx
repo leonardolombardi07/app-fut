@@ -1,7 +1,5 @@
 import {
   creditedGoals,
-  displayName,
-  neutralScore,
   sideNow,
   teamRoster,
   type Competition,
@@ -9,7 +7,6 @@ import {
   type Match,
   type MatchId,
   type MatchLines,
-  type PlayerId,
   type ReviewItem,
 } from '@repo/domain'
 import {
@@ -20,24 +17,20 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { isEditable, useCompetition, usePlayers, type EditableEvent } from '@/lib/data'
+import { isEditable, useCompetition, type EditableEvent } from '@/lib/data'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { cn } from '@/lib/cn'
 import { minuteText, versus } from '@/lib/punctuation'
 import { itemText } from '../../../../-shared/review/item-text'
 import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { SideView } from '../../../../-shared/side-view'
-import { type Squad, type SquadPlayer } from '../../../../-shared/use-squad'
-/* The match log's form is the pelada's: a championship game has no page of its own yet. */
-import {
-  describe,
-  LookIcon,
-  lookOf,
-} from '../../../../pelada/$sessionId/partidas/-shared/event-look'
-import { EventSheet, startOf } from '../../../../pelada/$sessionId/partidas/-shared/event-sheet'
+import { type Squad } from '../../../../-shared/use-squad'
+import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look'
+import { EventSheet, startOf } from '../../../../-shared/match/event-sheet'
+import { useCompetitionSquad } from '../competition-squad'
 import { useChampionshipReview } from './use-championship-review'
 
 /** The assistant's list beside the screen. Loaded on demand: the header carries only the icon. */
@@ -57,32 +50,6 @@ export function ReviewSide({
   const competition = useCompetition(competitionId)
   if (competition === undefined) return null
   return <OpenReviewSide competition={competition} onClose={onClose} />
-}
-
-/**
- * Everyone who may be named in a game, as the line form needs them: each
- * team's roster. Skill is not read here, so nothing about the group is computed.
- */
-function useCompetitionSquad(competition: Competition): Squad {
-  const players = usePlayers()
-  return useMemo(() => {
-    const byId = new Map<PlayerId, SquadPlayer>()
-    for (const player of players.values()) {
-      byId.set(player.id, {
-        id: player.id,
-        position: player.position,
-        rating: neutralScore,
-        player,
-        name: displayName(player),
-        score: null,
-        attributes: {},
-        available: true,
-      })
-    }
-    const ids = [...new Set(competition.teams.flatMap(teamRoster))]
-    const pool = ids.flatMap((id) => byId.get(id) ?? [])
-    return { byId, pool, poolIds: pool.map((person) => person.id) }
-  }, [players, competition.teams])
 }
 
 type Editing = { matchId: MatchId; event: EditableEvent }
