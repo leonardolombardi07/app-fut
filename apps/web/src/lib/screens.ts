@@ -228,6 +228,21 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'organizer',
       },
       {
+        title: 'Group affinity (organizer: list, matrix from desktop)',
+        path: `${group}/afinidade`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Real group: affinity matrix',
+        path: `${realGroup}/afinidade`,
+        persona: 'macacos',
+      },
+      {
+        title: 'Empty group: affinity',
+        path: `${emptyGroup}/afinidade`,
+        persona: 'organizer',
+      },
+      {
         title: 'Player profile with attribute editor',
         path: '/app/jogador/player-gabriel',
         persona: 'organizer',

@@ -38,7 +38,7 @@ const looks = {
 const rowHeight = 56
 
 /** What the history says about two people, in one short line. */
-function evidenceOf(intl: ReturnType<typeof useIntl>, bond: Bond): string {
+export function evidenceOf(intl: ReturnType<typeof useIntl>, bond: Bond): string {
   const facts = [
     ...(bond.invited ? [intl.formatMessage({ id: 'ties.evidence.invited' })] : []),
     ...(bond.vouched ? [intl.formatMessage({ id: 'ties.evidence.vouched' })] : []),
@@ -59,7 +59,7 @@ function evidenceOf(intl: ReturnType<typeof useIntl>, bond: Bond): string {
  * between them. Icons, so a row stays one line on a phone; each says its
  * level to screen readers and in a tooltip.
  */
-function TieToggle({
+export function TieToggle({
   name,
   value,
   onChange,
@@ -118,7 +118,7 @@ function TieToggle({
 }
 
 /** A level as words, for who may see ties but not change them. */
-function TieLabel({ value }: { value: TieChoice }) {
+export function TieLabel({ value }: { value: TieChoice }) {
   const { icon: Icon, label } = looks[value]
   return (
     <span
