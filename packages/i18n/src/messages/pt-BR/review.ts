@@ -8,13 +8,8 @@ export const review = {
 
   'review.sheet.title': 'Avaliar {name}',
   'review.sheet.queueTitle': 'Avaliar quem jogou',
-  'review.sheet.queueProgress': '{at} de {total}',
-  'review.sheet.about': 'Sobre a pelada de {date}',
+  'review.sheet.listTitle': 'Avaliar jogadores',
   'review.sheet.send': 'Enviar',
-  'review.sheet.sendNext': 'Enviar e próximo',
-  'review.sheet.skip': 'Pular',
-  'review.sheet.done':
-    'Pronto: você avaliou {count, plural, =0 {ninguém} one {# pessoa} other {# pessoas}}.',
   'review.sheet.lastMine': 'Sua última avaliação: {score}, em {date}',
   'review.sheet.overall': 'Nota geral',
   'review.sheet.overallHelp':
@@ -26,7 +21,28 @@ export const review = {
   'review.sheet.simplify': 'Só a nota de {group}',
   'review.sheet.privacy':
     'Os jogadores veem só a média, a partir de 3 avaliações. Os organizadores veem quem avaliou. Só a sua última avaliação conta.',
-  'review.sheet.nobody': 'Ninguém para avaliar nesta pelada.',
+
+  'review.pick.group': 'Grupo',
+  'review.pick.search': 'Buscar jogador',
+  'review.pick.placeholder': 'Buscar pelo nome',
+  'review.pick.reviewed': 'Avaliado',
+  'review.pick.reviewedOn': 'avaliado em {date}',
+  'review.pick.empty': 'Ninguém com esse nome.',
+  'review.pick.nobody': 'Ninguém para avaliar aqui ainda: você avalia quem já jogou com você.',
+  'review.pick.allDone': 'Você avaliou todo mundo. Toque em alguém para avaliar de novo.',
+  'review.pick.back': 'Todos',
+
+  'review.about.label': 'Sobre:',
+  'review.about.choose': 'Sobre o que é a avaliação',
+  'review.about.change': 'Mudar sobre o que é a avaliação',
+  'review.about.overall': 'Impressão geral',
+  'review.about.session': 'Pelada de {date}',
+  'review.about.someSession': 'Uma pelada',
+  'review.about.match': 'Jogo de {date}',
+  'review.about.championshipMatch': 'Jogo de {date}, {name}',
+  'review.about.someMatch': 'Um jogo',
+  'review.about.competition': 'Campeonato {name}',
+  'review.about.day': '{name}, dia {date}',
 
   'review.summary.title': 'Avaliação do grupo',
   'review.summary.reviewers':
@@ -58,8 +74,9 @@ export const review = {
   'review.refusal.minor': 'Menores de idade são avaliados só pelos organizadores.',
   'review.refusal.neverPlayedTogether':
     'Você avalia quem já jogou com você: depois da primeira pelada juntos, dá para avaliar.',
-  'review.refusal.notAtSession': 'Só vale para quem esteve na pelada.',
-  'review.refusal.sessionNotFinished': 'Dá para avaliar quando a pelada terminar.',
+  'review.refusal.notThere': 'Só vale para quem jogou.',
+  'review.refusal.notFinished': 'Dá para avaliar quando terminar.',
+  'review.refusal.otherGroup': 'Isso não é deste grupo.',
 
   'review.trend.title': 'Ao longo do tempo',
   'review.trend.group': 'Média do grupo',
@@ -92,5 +109,14 @@ export const review = {
     '{done, plural, =0 {Você não avaliou ninguém} one {Você avaliou #} other {Você avaliou #}} de {total}',
   'review.session.start': 'Avaliar',
   'review.session.continue': 'Continuar',
+  'review.session.pick': 'Escolher jogador',
   'review.session.allDone': 'Você avaliou todo mundo desta pelada.',
+
+  'review.you.title': 'Avaliações',
+  'review.you.body':
+    'Diga o que acha de quem joga com você. Os jogadores veem só a média, a partir de 3 avaliações.',
+  'review.you.action': 'Avaliar alguém',
+
+  'review.menu.open': 'Mais sobre {player}',
+  'review.menu.details': 'Ver atributos',
 } as const

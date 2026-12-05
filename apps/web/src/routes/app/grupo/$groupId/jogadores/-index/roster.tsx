@@ -36,6 +36,7 @@ import {
 } from '../../../../-shared/roster-section'
 import { HeaderAction, Screen, Section } from '../../../../-shared/screen'
 import { AttributePanel } from '../../../../-shared/skill/attribute-info'
+import { useTableReview } from '../../../../-shared/reviews/eligibility'
 import { AttributeTable } from '../../../../-shared/skill/attribute-table/attribute-table'
 import { ScoreChip, shownScore } from '../../../../-shared/skill/score-chip'
 import { PlayerPanel, opened, type OpenPlayer } from '../../../../-shared/player-panel'
@@ -78,6 +79,8 @@ export function Roster({
   const { can, standing } = useStanding(groupId, viewer.playerId)
   const [search, setSearch] = useState('')
   const [adding, setAdding] = useState(false)
+  /* The group's own table: an overall impression, linked to something only if the reviewer says. */
+  const review = useTableReview(groupId, insights)
   const [open, setOpen] = useState<OpenPlayer>()
   /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
   const [attribute, setAttribute] = useState<AttributeRef>()
@@ -159,6 +162,7 @@ export function Roster({
                     tableKey="roster"
                     removable={can('roster.edit')}
                     affinity={can('ties.edit') ? { insights } : undefined}
+                    review={review}
                     search={search}
                     onSearchChange={setSearch}
                     onOpenPlayer={openFromPage}

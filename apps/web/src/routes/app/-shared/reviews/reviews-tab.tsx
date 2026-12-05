@@ -31,7 +31,6 @@ import {
   useNow,
   usePlayerReviews,
   usePlayers,
-  useSessions,
   useStanding,
   useViewer,
   withdrawReview,
@@ -43,6 +42,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { Section } from '../screen'
 import { ScoreChip } from '../skill/score-chip'
 import { HistoryChart, swatches, type Series } from '../skill/attribute-history/history-chart'
+import { useAboutLabel } from './about-label'
 import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
@@ -205,6 +205,7 @@ function MineCard({
   const [open, setOpen] = useState(false)
   const [withdrawing, setWithdrawing] = useState<Review>()
   const counts = currentReviews(mine)[0]
+  const aboutLabel = useAboutLabel(groupId)
   if (refusal === 'self') return null
 
   return (
@@ -260,9 +261,14 @@ function MineCard({
                   className="flex min-h-11 items-center justify-between gap-3 py-1"
                   data-testid={`review-mine-${review.id}`}
                 >
-                  <span className="flex min-w-0 items-center gap-2">
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <ScoreChip value={review.overall} size="sm" />
-                    <span className="truncate">{format.date(review.at)}</span>
+                    <span className="flex min-w-0 flex-col">
+                      <span className="truncate">{format.date(review.at)}</span>
+                      <span className="truncate text-sm text-text-muted">
+                        {aboutLabel(review.about)}
+                      </span>
+                    </span>
                     {review.withdrawnAt !== undefined ? (
                       <Badge>
                         <FormattedMessage id="review.mine.withdrawn" />
@@ -302,7 +308,7 @@ function MineCard({
         open={open}
         onOpenChange={setOpen}
         groupId={groupId}
-        playerIds={[player.id]}
+        playerId={player.id}
       />
       <WithdrawSheet
         review={withdrawing}
@@ -537,7 +543,7 @@ function WhoSection({ summary, groupId }: { summary: ReviewSummary; groupId: Gro
   const intl = useIntl()
   const format = useFormat()
   const players = usePlayers()
-  const sessions = useSessions(groupId)
+  const aboutLabel = useAboutLabel(groupId)
   const rows = [...summary.current].sort((a, b) => b.at.localeCompare(a.at))
   return (
     <Section
@@ -553,7 +559,6 @@ function WhoSection({ summary, groupId }: { summary: ReviewSummary; groupId: Gro
           <ul className="divide-y divide-border">
             {rows.map((review) => {
               const reviewer = players.get(review.reviewerId)
-              const session = sessions.find((row) => row.id === review.sessionId)
               const rated = Object.keys(review.attributes).length
               return (
                 <li
@@ -587,15 +592,8 @@ function WhoSection({ summary, groupId }: { summary: ReviewSummary; groupId: Gro
                     </span>
                     <span className="text-sm text-text-muted">
                       {format.date(review.at)}
-                      {session === undefined ? null : (
-                        <>
-                          {dot}
-                          <FormattedMessage
-                            id="review.sheet.about"
-                            values={{ date: format.date(session.startsAt) }}
-                          />
-                        </>
-                      )}
+                      {dot}
+                      <span data-testid="review-about-label">{aboutLabel(review.about)}</span>
                       {rated === 0 ? null : (
                         <>
                           {dot}

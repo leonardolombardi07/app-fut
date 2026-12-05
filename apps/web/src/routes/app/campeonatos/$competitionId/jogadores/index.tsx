@@ -1,4 +1,4 @@
-import { teamRoster, type GroupId, type PlayerId } from '@repo/domain'
+import { teamRoster, type GroupId, type PlayerId, type ReviewAbout } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -8,6 +8,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { pageHead } from '@/lib/head'
 import { NotFound } from '../../../-shared/not-found'
 import { Section } from '../../../-shared/screen'
+import { useAboutHistory, useTableReview } from '../../../-shared/reviews/eligibility'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 
@@ -44,7 +45,14 @@ function Players({ championship, groupId }: { championship: Championship; groupI
   const insights = useGroupInsights(groupId)
   const players = usePlayers()
   const memberships = useMemberships(groupId)
-  const { teams } = championship.competition
+  const { teams, id: competitionId } = championship.competition
+  /* Reviews from here are about this championship, unless the reviewer says otherwise. */
+  const about = useMemo<ReviewAbout>(
+    () => ({ kind: 'competition', competitionId }),
+    [competitionId],
+  )
+  const history = useAboutHistory(groupId, insights)
+  const review = useTableReview(groupId, insights, about, history)
   const rows = useMemo(() => {
     const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
     const ids = new Set<PlayerId>(teams.flatMap(teamRoster))
@@ -71,6 +79,7 @@ function Players({ championship, groupId }: { championship: Championship; groupI
           diffs={insights.attributeDiffs}
           editable={can('ratings.edit')}
           caption={title}
+          review={review}
         />
       )}
     </Section>

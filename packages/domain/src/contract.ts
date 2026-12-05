@@ -175,7 +175,7 @@ import {
   tallyProblem,
 } from './session'
 import { EntryRule, PolicyOverride, Vouch } from './trust'
-import { Review, ReviewId } from './review'
+import { Review, ReviewAbout, ReviewId } from './review'
 import { SkillScore } from './score'
 
 /*
@@ -1202,8 +1202,12 @@ export const commands = {
       reviewId: ReviewId,
       groupId: GroupId,
       playerId: PlayerId,
-      /** The pelada it is about, finished, with the player there. */
-      sessionId: SessionId.optional(),
+      /**
+       * What it is about: a pelada, a game, a championship or one of its days,
+       * of this group, over, with the player there (and a player reviewer too).
+       * Absent: an overall impression.
+       */
+      about: ReviewAbout.optional(),
       overall: SkillScore,
       attributes: Attributes,
     }),

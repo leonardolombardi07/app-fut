@@ -86,6 +86,11 @@ function upgraded(value: unknown): unknown {
     upgraded(inner),
   ])
   const row = Object.fromEntries(entries)
+  /* A review from before links (section 26): its pelada becomes what it is about. */
+  if ('reviewerId' in row && 'voice' in row && typeof row.sessionId === 'string') {
+    const { sessionId, ...review } = row
+    return { ...review, about: { kind: 'session', sessionId } }
+  }
   if (!('kit' in row)) return row
   const { kit, colour, ...rest } = row
   if (Array.isArray(rest.colours)) return rest

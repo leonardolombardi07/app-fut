@@ -7,9 +7,20 @@ import {
   groupValue,
   type AttributeName,
 } from './attributes'
-import { GroupId, Instant, PlayerId, SessionId, type MatchId } from './ids'
+import { teamRoster, type Competition } from './competition'
+import {
+  CompetitionId,
+  GroupId,
+  Instant,
+  LocalDate,
+  MatchId,
+  PlayerId,
+  SessionId,
+  type TeamId,
+} from './ids'
 import { participantsOf, type Match, type MatchEvent } from './match'
-import { type Attendance } from './session'
+import { type Attendance, type Session } from './session'
+import { zoned } from './zoned-time'
 import { can, type Standing } from './permissions'
 import { type Player } from './player'
 import { trimmedMean } from './rating'
@@ -18,7 +29,8 @@ import { SkillScore, skillScore } from './score'
 /*
  * Player reviews (avaliações, section 26 of the architecture record): one
  * person's dated view of another's level in a group, from just the main score
- * to every attribute, optionally about one pelada. Rows are kept: reviewing
+ * to every attribute, optionally about one pelada, game, championship or
+ * championship day, or just an overall impression. Rows are kept: reviewing
  * again adds a row, so the trend has a past. Only the reviewer's latest
  * review counts, so reviewing often adds no weight. A review taken back keeps
  * its row with `withdrawnAt` and counts nowhere.
@@ -26,6 +38,52 @@ import { SkillScore, skillScore } from './score'
 
 export const ReviewId = z.string().min(1).brand<'ReviewId'>()
 export type ReviewId = z.infer<typeof ReviewId>
+
+/**
+ * What a review is about, when the reviewer says so: a pelada, one game (of a
+ * pelada or a championship), a championship, or one day of a championship's
+ * games. Absent: an overall impression. Either way only the reviewer's latest
+ * review counts: the link says where an opinion came from, it never makes
+ * one count twice.
+ */
+export const ReviewAbout = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('session'), sessionId: SessionId }),
+  z.object({ kind: z.literal('match'), matchId: MatchId }),
+  z.object({ kind: z.literal('competition'), competitionId: CompetitionId }),
+  /** A championship's games of one date, on the championship's own clock. */
+  z.object({ kind: z.literal('day'), competitionId: CompetitionId, date: LocalDate }),
+])
+export type ReviewAbout = z.infer<typeof ReviewAbout>
+
+/** Whether two links name the same thing; two overall impressions are the same too. */
+export function sameAbout(a: ReviewAbout | undefined, b: ReviewAbout | undefined): boolean {
+  if (a === undefined || b === undefined) return a === b
+  switch (a.kind) {
+    case 'session':
+      return b.kind === 'session' && a.sessionId === b.sessionId
+    case 'match':
+      return b.kind === 'match' && a.matchId === b.matchId
+    case 'competition':
+      return b.kind === 'competition' && a.competitionId === b.competitionId
+    case 'day':
+      return b.kind === 'day' && a.competitionId === b.competitionId && a.date === b.date
+  }
+}
+
+/** A stable text key for a link, for lists and select values. */
+export function aboutKey(about: ReviewAbout | undefined): string {
+  if (about === undefined) return 'overall'
+  switch (about.kind) {
+    case 'session':
+      return `session:${about.sessionId}`
+    case 'match':
+      return `match:${about.matchId}`
+    case 'competition':
+      return `competition:${about.competitionId}`
+    case 'day':
+      return `day:${about.competitionId}:${about.date}`
+  }
+}
 
 /** Whose view a review is, stamped by the server from the reviewer's standing when sent. */
 export const ReviewVoice = z.enum(['organizer', 'player'])
@@ -38,8 +96,8 @@ export const Review = z.object({
   playerId: PlayerId,
   reviewerId: PlayerId,
   at: Instant,
-  /** The pelada it is about, when it was given after one. */
-  sessionId: SessionId.optional(),
+  /** What it is about, when the reviewer said; absent: an overall impression. */
+  about: ReviewAbout.optional(),
   voice: ReviewVoice,
   /** The main score: every review has one, however little else it says. */
   overall: SkillScore,
@@ -175,18 +233,23 @@ export type ReviewRefusal =
   | 'minor'
   /** A player reviews only someone they have played a finished pelada with. */
   | 'neverPlayedTogether'
-  /** A review about a pelada needs the player there, and a player reviewer too. */
-  | 'notAtSession'
-  /** A review about a pelada waits until it is finished. */
-  | 'sessionNotFinished'
+  /** A review about something needs the player there, and a player reviewer too. */
+  | 'notThere'
+  /** A review about something waits until it is over (a championship: until a game of it is). */
+  | 'notFinished'
+  /** What it is about is not of this group. */
+  | 'otherGroup'
 
 export type ReviewCheck = {
   reviewer: { id: PlayerId; standing: Standing }
   player: { id: PlayerId; standing: Standing; ageBand: Player['ageBand'] }
   /** Finished peladas of the group both were at. */
   sharedSessions: number
-  /** Set for a review about one pelada. */
-  session?: { finished: boolean; reviewerThere: boolean; playerThere: boolean }
+  /**
+   * Set for a review about something (`aboutFacts`): whether it is over and who
+   * took part. `null`: it is not of this group, or does not exist.
+   */
+  about?: AboutFacts | null
 }
 
 /**
@@ -195,15 +258,18 @@ export type ReviewCheck = {
  * an opinion always comes from the pitch.
  */
 export function reviewRefusal(check: ReviewCheck): ReviewRefusal | null {
-  const { reviewer, player, session } = check
+  const { reviewer, player, about } = check
   if (reviewer.id === player.id) return 'self'
   if (reviewer.standing === 'outsider') return 'outsider'
   if (player.standing === 'outsider') return 'notInGroup'
   const organizer = reviewer.standing === 'admin'
   if (player.ageBand === 'teen' && !organizer) return 'minor'
-  if (session) {
-    if (!session.finished) return 'sessionNotFinished'
-    if (!session.playerThere || (!organizer && !session.reviewerThere)) return 'notAtSession'
+  if (about === null) return 'otherGroup'
+  if (about !== undefined) {
+    /* Taking part in it is playing together: the same pelada, game or championship. */
+    if (!about.finished) return 'notFinished'
+    if (!about.there.has(player.id) || (!organizer && !about.there.has(reviewer.id)))
+      return 'notThere'
     return null
   }
   if (!organizer && check.sharedSessions === 0) return 'neverPlayedTogether'
@@ -267,4 +333,90 @@ export function sessionsTogether(
   let count = 0
   for (const there of present.values()) if (there.has(a) && there.has(b)) count++
   return count
+}
+
+/** What a review's link says about the people in it: whether it is over, and who took part. */
+export type AboutFacts = { finished: boolean; there: ReadonlySet<PlayerId> }
+
+/** What `aboutFacts` reads: one group's history, championship games included. */
+export type AboutHistory = {
+  /** Who was at each session (`presentBySession`). */
+  present: ReadonlyMap<SessionId, ReadonlySet<PlayerId>>
+  sessions: readonly Pick<Session, 'id' | 'groupId' | 'status' | 'startsAt'>[]
+  /** Every match the links may name: the group's peladas' and championships'. */
+  matches: readonly Match[]
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
+  competitions: readonly Pick<Competition, 'id' | 'groupId' | 'timeZone' | 'teams'>[]
+}
+
+/** The date a championship game was played on, on the championship's clock. */
+export function gameDayOf(match: Match, timeZone: string): LocalDate | null {
+  const at = match.startedAt ?? match.scheduledAt
+  return at === undefined ? null : LocalDate.parse(zoned(Date.parse(at), timeZone).day)
+}
+
+function playedIn(
+  matches: readonly Match[],
+  history: AboutHistory,
+  competition?: Pick<Competition, 'teams'>,
+): AboutFacts {
+  /* A championship game from before kick-off snapshots is answered by the rosters. */
+  const rosters = new Map<TeamId, readonly PlayerId[]>(
+    competition?.teams.map((team) => [team.id, teamRoster(team)]),
+  )
+  const there = new Set<PlayerId>()
+  let finished = false
+  for (const match of matches) {
+    if (match.status !== 'finished') continue
+    finished = true
+    const played = participantsOf(match, history.eventsByMatch.get(match.id) ?? [], rosters)
+    for (const playerId of [...played.home, ...played.away]) there.add(playerId)
+  }
+  return { finished, there }
+}
+
+/**
+ * Whether what a review is about is over, and who took part, by the same
+ * reading as the pelada's (`presentBySession`): a game's are who were on its
+ * pitch, a championship's or a day's who played one of its finished games.
+ * `null` when it is not of this group.
+ */
+export function aboutFacts(
+  about: ReviewAbout,
+  groupId: GroupId,
+  history: AboutHistory,
+): AboutFacts | null {
+  switch (about.kind) {
+    case 'session': {
+      const session = history.sessions.find((row) => row.id === about.sessionId)
+      if (session?.groupId !== groupId) return null
+      return {
+        finished: session.status === 'finished',
+        there: history.present.get(session.id) ?? new Set(),
+      }
+    }
+    case 'match': {
+      const match = history.matches.find((row) => row.id === about.matchId)
+      if (match === undefined) return null
+      const context = match.context
+      if (context.kind === 'session') {
+        const session = history.sessions.find((row) => row.id === context.sessionId)
+        return session?.groupId === groupId ? playedIn([match], history) : null
+      }
+      const competition = history.competitions.find((row) => row.id === context.competitionId)
+      return competition?.groupId === groupId ? playedIn([match], history, competition) : null
+    }
+    case 'competition':
+    case 'day': {
+      const competition = history.competitions.find((row) => row.id === about.competitionId)
+      if (competition?.groupId !== groupId) return null
+      const games = history.matches.filter(
+        (match) =>
+          match.context.kind === 'competition' &&
+          match.context.competitionId === competition.id &&
+          (about.kind === 'competition' || gameDayOf(match, competition.timeZone) === about.date),
+      )
+      return playedIn(games, history, competition)
+    }
+  }
 }

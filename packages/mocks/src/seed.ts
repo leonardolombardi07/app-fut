@@ -1974,6 +1974,24 @@ export function createSeed(now: Date): Seed {
    * position. Guests have none, and Diego only two: too few to show.
    */
   const reviewers = ['leo', 'pedro', 'rafa', 'caio', 'bruno', 'lucas', 'marcos']
+  /** A link for a review given `weeks` ago: always to something played just before it. */
+  function aboutOf(
+    index: number,
+    weeks: number,
+  ): { about?: SeedInput['reviews'][number]['about'] } {
+    switch (index % 4) {
+      case 0:
+        return { about: { kind: 'session', sessionId: `session-past-${String(weeks + 1)}` } }
+      case 1:
+        return {
+          about: { kind: 'competition', competitionId: seedIds.competition },
+        }
+      case 2:
+        return { about: { kind: 'match', matchId: `match-${String(weeks + 1)}-1` } }
+      default:
+        return {}
+    }
+  }
   const reviews: SeedInput['reviews'] = squad
     .filter((person) => person.role !== 'guest')
     .flatMap((person) =>
@@ -1994,6 +2012,8 @@ export function createSeed(now: Date): Seed {
               reviewerId: pid(reviewer),
               at: iso(nowMs - weeks * 7 * day + index * hour),
               voice: reviewer === 'leo' ? ('organizer' as const) : ('player' as const),
+              /* The recent round says where some opinions came from (section 26, links). */
+              ...(round === 1 ? aboutOf(index, weeks) : {}),
               overall,
               attributes: detailed
                 ? Object.fromEntries(

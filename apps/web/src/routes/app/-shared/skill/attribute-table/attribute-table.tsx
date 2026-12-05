@@ -15,6 +15,8 @@ import {
   type Membership,
   type OverallChange,
   type Rating,
+  type GroupId,
+  type ReviewAbout,
 } from '@repo/domain'
 import { useTable, type SortingState } from '@tanstack/react-table'
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -34,6 +36,7 @@ import { normalize } from '@/lib/search'
 import { Pager, usePages } from '../../data-table/pages'
 import { TablePane } from '../../data-table/table-pane'
 import { TiesSheet } from '../../affinity/ties-sheet'
+import { reviewSheet } from '../../reviews/lazy-review-sheet'
 import { ConfirmDelete } from '../../confirm-delete'
 import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
 import { sectionOf } from '../../roster-section'
@@ -109,6 +112,7 @@ export function AttributeTable({
   tableKey = 'players',
   removable = false,
   affinity,
+  review,
 }: {
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
@@ -144,6 +148,14 @@ export function AttributeTable({
    * should play with or apart from. `first`: a pelada's players, listed first.
    */
   affinity?: { insights: GroupInsights; first?: readonly Player['id'][] } | undefined
+  /**
+   * Each row's menu offers to review the player, for whoever the viewer may
+   * review (`useReviewRefusal`), about what the table is of: a pelada, a
+   * championship, or nothing for the group's own table.
+   */
+  review?:
+    | { groupId: GroupId; about?: ReviewAbout; mayReview: (playerId: Player['id']) => boolean }
+    | undefined
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -171,6 +183,8 @@ export function AttributeTable({
    * that scrolls or filters out of view.
    */
   const [draft, setDraft] = useState(noDraft)
+  /* Kept after closing, so the sheet slides out with its player. */
+  const [reviewing, setReviewing] = useState<{ playerId: Player['id']; open: boolean }>()
   const [saving, setSaving] = useState(false)
 
   function edit(membership: Membership, attributes: Attributes): void {
@@ -288,6 +302,12 @@ export function AttributeTable({
         }
       : undefined,
     viewerId: viewer.playerId,
+    reviewPlayer: review
+      ? (playerId) => {
+          if (review.mayReview(playerId)) setReviewing({ playerId, open: true })
+        }
+      : undefined,
+    mayReview: review?.mayReview,
     openPlayer: onOpenPlayer,
     openId,
     aboutAttribute: onAttributeInfo,
@@ -612,6 +632,17 @@ export function AttributeTable({
               ? removeMember({ membershipId: selected.membership.id })
               : Promise.resolve(false)
           }
+        />
+      ) : null}
+      {review && reviewing ? (
+        <reviewSheet.Sheet
+          open={reviewing.open}
+          onOpenChange={(open) => {
+            setReviewing({ ...reviewing, open })
+          }}
+          groupId={review.groupId}
+          playerId={reviewing.playerId}
+          {...(review.about === undefined ? {} : { about: review.about })}
         />
       ) : null}
       {affinity && tiesGroup !== undefined ? (

@@ -1,114 +1,358 @@
 import {
+  aboutKey,
   attributesIn,
   currentReviews,
+  detailValue,
   displayName,
   groupValue,
   groupsFor,
   overallOf,
+  sameAbout,
   setDetail,
   setGroup,
   simplifyGroup,
   skillScore,
-  detailValue,
+  type AboutHistory,
   type AttributeGroup,
   type Attributes,
   type GroupId,
   type Player,
   type PlayerId,
-  type SessionId,
+  type Review,
+  type ReviewAbout,
   type SkillScore,
 } from '@repo/domain'
-import { useState } from 'react'
+import { ArrowLeft, Check, ChevronDown } from 'lucide-react'
+import { Suspense, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { Switch } from '@/components/ui/switch'
-import { reviewPlayer, useMyReviews, usePlayers, useSessions, useViewer } from '@/lib/data'
+import {
+  reviewPlayer,
+  useGroupInsights,
+  useGroups,
+  useMemberships,
+  useMyReviews,
+  usePlayers,
+  useViewer,
+} from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { dot } from '@/lib/punctuation'
+import { needlesOf, normalize } from '@/lib/search'
+import { SearchBox } from '../data-table/search-box'
 import { PlayerAvatar } from '../player-avatar'
+import { ScoreChip } from '../skill/score-chip'
+import { useAboutLabel } from './about-label'
+import { useAboutHistory, useReviewRefusal, type ReviewRefusalOf } from './eligibility'
 
 export type ReviewSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   groupId: GroupId
-  /** One player, or everyone to review after a pelada, in order. */
-  playerIds: readonly PlayerId[]
-  /** The pelada the reviews are about. */
-  sessionId?: SessionId
+  /** Opened from somewhere of no group (Você): the groups the viewer may pick, `groupId` first. */
+  groups?: readonly GroupId[]
+  /** Straight to one player, and closed once sent. Left out: the list of whoever may be reviewed. */
+  playerId?: PlayerId
+  /** Who the list offers, in order (a pelada's people). Left out: everyone the viewer may review. */
+  playerIds?: readonly PlayerId[]
+  /** Opens the list's form on this one rather than on the list. */
+  first?: PlayerId
+  /** What the reviews are about, prefilled from where the sheet was opened; the reviewer may change it. */
+  about?: ReviewAbout
 }
 
 /**
- * Review one player, or a pelada's players one after another: a main score,
- * and attributes only for whoever wants to say more. Each review is sent on
- * its own, confirmed first, so stopping half-way keeps what was sent.
+ * Review players (architecture.md section 26). From a list, searched by name,
+ * with whoever was already reviewed marked, or straight on one player. Each
+ * review is sent on its own, confirmed first, so stopping half-way keeps what
+ * was sent. After "Enviar" the list moves on to the next person not reviewed
+ * yet, and comes back to the list when nobody is left.
  */
-export function ReviewSheet({
-  open,
-  onOpenChange,
-  groupId,
-  playerIds,
-  sessionId,
-}: ReviewSheetProps) {
+export function ReviewSheet(props: ReviewSheetProps) {
   const intl = useIntl()
-  const format = useFormat()
+  const [groupId, setGroupId] = useState(props.groupId)
+  const [view, setView] = useState<{ playerId: PlayerId } | 'list'>(() => {
+    const opening = props.playerId ?? props.first
+    return opening === undefined ? 'list' : { playerId: opening }
+  })
   const players = usePlayers()
-  const sessions = useSessions(groupId)
-  const session = sessionId === undefined ? undefined : sessions.find((row) => row.id === sessionId)
-  const [at, setAt] = useState(0)
-  const playerId = playerIds[at]
-  const player = playerId === undefined ? undefined : players.get(playerId)
-  const queue = playerIds.length > 1
-
-  function next() {
-    if (at + 1 < playerIds.length) setAt(at + 1)
-    else onOpenChange(false)
-  }
+  const player = view === 'list' ? undefined : players.get(view.playerId)
+  const queueTitle =
+    props.about?.kind === 'session' ? 'review.sheet.queueTitle' : 'review.sheet.listTitle'
 
   return (
     <Sheet
-      open={open}
-      onOpenChange={onOpenChange}
+      open={props.open}
+      onOpenChange={props.onOpenChange}
       title={
-        queue || player === undefined
-          ? intl.formatMessage({ id: 'review.sheet.queueTitle' })
+        player === undefined
+          ? intl.formatMessage({ id: queueTitle })
           : intl.formatMessage({ id: 'review.sheet.title' }, { name: displayName(player) })
       }
-      {...(session === undefined
-        ? {}
-        : {
-            description: intl.formatMessage(
-              { id: 'review.sheet.about' },
-              { date: format.date(session.startsAt) },
-            ),
-          })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="review-sheet"
     >
-      {player === undefined ? (
+      {props.groups !== undefined && props.groups.length > 1 && view === 'list' ? (
+        <GroupPicker groups={props.groups} value={groupId} onChange={setGroupId} />
+      ) : null}
+      <Suspense fallback={<div className="h-40" />}>
+        <Body
+          key={groupId}
+          {...props}
+          groupId={groupId}
+          view={view}
+          onView={setView}
+          /* The about the sheet was opened with belongs to its own group. */
+          about={groupId === props.groupId ? props.about : undefined}
+        />
+      </Suspense>
+    </Sheet>
+  )
+}
+
+function GroupPicker({
+  groups,
+  value,
+  onChange,
+}: {
+  groups: readonly GroupId[]
+  value: GroupId
+  onChange: (groupId: GroupId) => void
+}) {
+  const intl = useIntl()
+  const all = useGroups()
+  const options = groups.flatMap((id): ComboboxOption<GroupId>[] => {
+    const group = all.find((row) => row.id === id)
+    return group === undefined ? [] : [{ value: id, label: group.name }]
+  })
+  return (
+    <div className="mb-4">
+      <Combobox
+        label={intl.formatMessage({ id: 'review.pick.group' })}
+        options={options}
+        value={value}
+        onValueChange={onChange}
+        data-testid="review-group"
+      />
+    </div>
+  )
+}
+
+type BodyProps = Omit<ReviewSheetProps, 'about'> & {
+  about: ReviewAbout | undefined
+  view: { playerId: PlayerId } | 'list'
+  onView: (view: { playerId: PlayerId } | 'list') => void
+}
+
+/** Whether a review of the viewer's counts as done for the list: not taken back, about the same thing. */
+function reviewedIn(mine: readonly Review[], about: ReviewAbout | undefined) {
+  const done = new Map<PlayerId, Review>()
+  for (const review of mine) {
+    if (review.withdrawnAt !== undefined) continue
+    if (about !== undefined && !sameAbout(review.about, about)) continue
+    const known = done.get(review.playerId)
+    if (known === undefined || review.at > known.at) done.set(review.playerId, review)
+  }
+  return done
+}
+
+function Body({ groupId, playerId, playerIds, about, view, onView, onOpenChange }: BodyProps) {
+  const viewer = useViewer()
+  const players = usePlayers()
+  const memberships = useMemberships(groupId)
+  const insights = useGroupInsights(groupId)
+  const history = useAboutHistory(groupId, insights)
+  const refusal = useReviewRefusal(groupId, insights, history)
+  const mine = useMyReviews(groupId, viewer.playerId)
+  const reviewed = useMemo(() => reviewedIn(mine, about), [about, mine])
+
+  /* Whoever the viewer may review here: about the prefilled thing, or at all. */
+  const candidates = useMemo(() => {
+    const pool = playerIds ?? memberships.map((row) => row.playerId)
+    const may = pool.flatMap((id) => {
+      const player = players.get(id)
+      if (player === undefined) return []
+      const allowed =
+        (about !== undefined && refusal(id, about) === null) ||
+        (playerIds === undefined && refusal(id) === null)
+      return allowed ? [player] : []
+    })
+    return playerIds === undefined
+      ? may.sort((a, b) => displayName(a).localeCompare(displayName(b)))
+      : may
+  }, [about, memberships, playerIds, players, refusal])
+
+  const listed = playerId === undefined
+  const current = view === 'list' ? undefined : players.get(view.playerId)
+
+  function afterSent(sent: PlayerId) {
+    if (!listed) {
+      onOpenChange(false)
+      return
+    }
+    /* On to the next one not reviewed yet, after this one; nobody left: back to the list. */
+    const at = candidates.findIndex((player) => player.id === sent)
+    const order = [...candidates.slice(at + 1), ...candidates.slice(0, Math.max(at, 0))]
+    const next = order.find((player) => player.id !== sent && !reviewed.has(player.id))
+    onView(next === undefined ? 'list' : { playerId: next.id })
+  }
+
+  if (current === undefined) {
+    return (
+      <PickList
+        candidates={candidates}
+        reviewed={reviewed}
+        onPick={(id) => {
+          onView({ playerId: id })
+        }}
+      />
+    )
+  }
+  const done = candidates.filter((player) => reviewed.has(player.id)).length
+  return (
+    <div className="flex flex-col gap-4">
+      {listed ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2"
+            onClick={() => {
+              onView('list')
+            }}
+            data-testid="review-back"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            <FormattedMessage id="review.pick.back" />
+          </Button>
+          <span className="text-sm text-text-muted tabular-nums">
+            <FormattedMessage
+              id="review.session.progress"
+              values={{ done, total: candidates.length }}
+            />
+          </span>
+        </div>
+      ) : null}
+      <PlayerReview
+        key={current.id}
+        groupId={groupId}
+        player={current}
+        about={about}
+        history={history}
+        refusal={refusal}
+        onSent={() => {
+          afterSent(current.id)
+        }}
+      />
+    </div>
+  )
+}
+
+/** Everyone to review, found by name, with who was reviewed already marked. */
+function PickList({
+  candidates,
+  reviewed,
+  onPick,
+}: {
+  candidates: readonly Player[]
+  reviewed: ReadonlyMap<PlayerId, Review>
+  onPick: (playerId: PlayerId) => void
+}) {
+  const intl = useIntl()
+  const format = useFormat()
+  const [query, setQuery] = useState('')
+  const needles = needlesOf(query)
+  const shown = candidates.filter((player) => {
+    const name = normalize(displayName(player))
+    return needles.every((needle) => name.includes(needle))
+  })
+  const done = candidates.filter((player) => reviewed.has(player.id)).length
+
+  if (candidates.length === 0) {
+    return (
+      <p className="text-text-muted" data-testid="review-nobody">
+        <FormattedMessage id="review.pick.nobody" />
+      </p>
+    )
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="text-sm text-text-muted">
+        {done === candidates.length ? (
+          <FormattedMessage id="review.pick.allDone" />
+        ) : (
+          <FormattedMessage id="review.session.body" />
+        )}
+      </p>
+      <div className="relative">
+        <SearchBox
+          query={query}
+          onQueryChange={setQuery}
+          testId="review-search"
+          label={intl.formatMessage({ id: 'review.pick.search' })}
+          placeholder={intl.formatMessage({ id: 'review.pick.placeholder' })}
+        />
+      </div>
+      <p className="text-sm text-text-muted tabular-nums">
+        <FormattedMessage
+          id="review.session.progress"
+          values={{ done, total: candidates.length }}
+        />
+      </p>
+      {shown.length === 0 ? (
         <p className="text-text-muted">
-          <FormattedMessage id="review.sheet.nobody" />
+          <FormattedMessage id="review.pick.empty" />
         </p>
       ) : (
-        <PlayerReview
-          key={player.id}
-          groupId={groupId}
-          player={player}
-          {...(sessionId === undefined ? {} : { sessionId })}
-          progress={
-            queue
-              ? intl.formatMessage(
-                  { id: 'review.sheet.queueProgress' },
-                  { at: at + 1, total: playerIds.length },
-                )
-              : undefined
-          }
-          last={at + 1 === playerIds.length}
-          onSent={next}
-          {...(queue ? { onSkip: next } : {})}
-        />
+        <ul className="-mx-2 flex flex-col" data-testid="review-pick-list">
+          {shown.map((player) => {
+            const review = reviewed.get(player.id)
+            return (
+              <li key={player.id}>
+                <button
+                  type="button"
+                  className="flex min-h-14 w-full items-center gap-3 rounded-xl px-2 py-1.5 text-left hover:bg-surface-muted focus-visible:bg-surface-muted"
+                  onClick={() => {
+                    onPick(player.id)
+                  }}
+                  data-testid={`review-pick-${player.id}`}
+                >
+                  <PlayerAvatar player={player} size="sm" zoomable={false} />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate font-semibold">{displayName(player)}</span>
+                    <span className="text-sm text-text-muted">
+                      <FormattedMessage id={`position.${player.position}`} />
+                      {review === undefined ? null : (
+                        <>
+                          {dot}
+                          <FormattedMessage
+                            id="review.pick.reviewedOn"
+                            values={{ date: format.date(review.at) }}
+                          />
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  {review === undefined ? null : (
+                    <>
+                      <ScoreChip value={review.overall} size="sm" />
+                      <Badge tone="positive">
+                        <Check aria-hidden="true" className="mr-1 size-3" />
+                        <FormattedMessage id="review.pick.reviewed" />
+                      </Badge>
+                    </>
+                  )}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
       )}
-    </Sheet>
+    </div>
   )
 }
 
@@ -134,27 +378,69 @@ function overallOfDraft(draft: Draft, player: Player): SkillScore | null {
   return overallOf(draft.attributes, player.position) ?? draft.overall
 }
 
+/** How many recent peladas a link may name: older ones are rarely what someone means. */
+const recentPeladas = 6
+
+/**
+ * What the review may be about, for this player: an overall impression, what
+ * the sheet was opened from, the recent peladas and the championships both
+ * took part in. Only what the API would accept.
+ */
+function useAboutOptions(
+  groupId: GroupId,
+  player: Player,
+  prefill: ReviewAbout | undefined,
+  history: AboutHistory,
+  refusal: ReviewRefusalOf,
+): (ReviewAbout | undefined)[] {
+  return useMemo(() => {
+    const peladas = [...history.sessions]
+      .filter((session) => session.status === 'finished')
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+      .map((session): ReviewAbout => ({ kind: 'session', sessionId: session.id }))
+      .filter((about) => refusal(player.id, about) === null)
+      .slice(0, recentPeladas)
+    const championships = history.competitions
+      .filter((competition) => competition.groupId === groupId)
+      .map((competition): ReviewAbout => ({ kind: 'competition', competitionId: competition.id }))
+      .filter((about) => refusal(player.id, about) === null)
+    const options: (ReviewAbout | undefined)[] = []
+    function add(about: ReviewAbout | undefined) {
+      if (options.some((known) => sameAbout(known, about))) return
+      if (refusal(player.id, about) !== null) return
+      options.push(about)
+    }
+    add(prefill)
+    add(undefined)
+    for (const about of [...peladas, ...championships]) add(about)
+    return options
+  }, [groupId, history, player.id, prefill, refusal])
+}
+
 function PlayerReview({
   groupId,
   player,
-  sessionId,
-  progress,
-  last,
+  about: prefill,
+  history,
+  refusal,
   onSent,
-  onSkip,
 }: {
   groupId: GroupId
   player: Player
-  sessionId?: SessionId
-  progress: string | undefined
-  last: boolean
+  about: ReviewAbout | undefined
+  history: AboutHistory
+  refusal: ReviewRefusalOf
   onSent: () => void
-  onSkip?: () => void
 }) {
   const intl = useIntl()
   const format = useFormat()
   const viewer = useViewer()
   const mine = useMyReviews(groupId, viewer.playerId)
+  const label = useAboutLabel(groupId)
+  const options = useAboutOptions(groupId, player, prefill, history, refusal)
+  const [chosen, setChosen] = useState<ReviewAbout | undefined>(prefill)
+  /* What was chosen, if the API still takes it; else the first thing it does. */
+  const about = options.some((option) => sameAbout(option, chosen)) ? chosen : options[0]
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [sending, setSending] = useState(false)
   const previous = currentReviews(mine.filter((review) => review.playerId === player.id))[0]
@@ -170,7 +456,7 @@ function PlayerReview({
     const sent = await reviewPlayer({
       groupId,
       playerId: player.id,
-      ...(sessionId === undefined ? {} : { sessionId }),
+      ...(about === undefined ? {} : { about }),
       overall,
       attributes: draft.withAttributes ? draft.attributes : {},
     })
@@ -200,6 +486,42 @@ function PlayerReview({
             </p>
           )}
         </div>
+      </div>
+
+      {/* Discreet: one line, prefilled from where the sheet was opened. */}
+      <div className="flex flex-wrap items-center gap-x-1 text-sm text-text-muted">
+        <span>
+          <FormattedMessage id="review.about.label" />
+        </span>
+        {options.length > 1 ? (
+          <ComboboxMenu
+            label={intl.formatMessage({ id: 'review.about.choose' })}
+            options={options.map((option) => ({ value: aboutKey(option), label: label(option) }))}
+            value={aboutKey(about)}
+            onValueChange={(key) => {
+              setChosen(options.find((option) => aboutKey(option) === key))
+            }}
+            testId="review-about"
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="px-1.5 text-text"
+                data-testid="review-about"
+              >
+                {label(about)}
+                <span className="sr-only">
+                  <FormattedMessage id="review.about.change" />
+                </span>
+                <ChevronDown aria-hidden="true" className="size-4" />
+              </Button>
+            }
+          />
+        ) : (
+          <span className="text-text" data-testid="review-about">
+            {label(about)}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-col gap-1">
@@ -249,28 +571,17 @@ function PlayerReview({
       </p>
 
       <SheetFooter>
-        <div className="flex w-full flex-wrap items-center justify-end gap-2">
-          {progress === undefined ? null : (
-            <span className="mr-auto text-sm text-text-muted tabular-nums">{progress}</span>
-          )}
-          {onSkip === undefined ? null : (
-            <Button variant="secondary" onClick={onSkip} data-testid="review-skip">
-              <FormattedMessage id="review.sheet.skip" />
-            </Button>
-          )}
-          <Button
-            disabled={overall === null}
-            pending={sending}
-            onClick={() => {
-              void send()
-            }}
-            data-testid="review-send"
-          >
-            <FormattedMessage
-              id={onSkip !== undefined && !last ? 'review.sheet.sendNext' : 'review.sheet.send'}
-            />
-          </Button>
-        </div>
+        <Button
+          className="w-full md:ml-auto md:w-auto"
+          disabled={overall === null}
+          pending={sending}
+          onClick={() => {
+            void send()
+          }}
+          data-testid="review-send"
+        >
+          <FormattedMessage id="review.sheet.send" />
+        </Button>
       </SheetFooter>
     </div>
   )

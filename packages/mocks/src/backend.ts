@@ -92,7 +92,10 @@ import {
   isPlayEvent,
   mayClaim,
   participantsOf,
+  aboutFacts,
   reviewRefusal,
+  type AboutFacts,
+  type ReviewAbout,
   type ReviewRefusal,
   isPlayed,
   manualStages,
@@ -289,6 +292,39 @@ function sharedSessions(ctx: Context, groupId: GroupId, a: PlayerId, b: PlayerId
   return count
 }
 
+/** What a review's link says, read from the group's rows the way the screens read them. */
+function reviewAboutFacts(ctx: Context, groupId: GroupId, about: ReviewAbout): AboutFacts | null {
+  const sessions = ctx.db.rows('sessions').filter((row) => row.groupId === groupId)
+  const present = new Map<SessionId, Set<PlayerId>>()
+  if (about.kind === 'session') present.set(about.sessionId, whoWasThere(ctx, about.sessionId))
+  const matches = ctx.db.rows('matches')
+  const named =
+    about.kind === 'match'
+      ? matches.filter((match) => match.id === about.matchId)
+      : about.kind === 'session'
+        ? []
+        : matches.filter(
+            (match) =>
+              match.context.kind === 'competition' &&
+              match.context.competitionId === about.competitionId,
+          )
+  const ids = new Set(named.map((match) => match.id))
+  const eventsByMatch = new Map<MatchId, MatchEvent[]>()
+  for (const event of ctx.db.rows('matchEvents')) {
+    if (!ids.has(event.matchId)) continue
+    const list = eventsByMatch.get(event.matchId) ?? []
+    list.push(event)
+    eventsByMatch.set(event.matchId, list)
+  }
+  return aboutFacts(about, groupId, {
+    present,
+    sessions,
+    matches: named,
+    eventsByMatch,
+    competitions: ctx.db.rows('competitions'),
+  })
+}
+
 function refuseReview(refusal: ReviewRefusal): never {
   switch (refusal) {
     case 'self':
@@ -301,10 +337,12 @@ function refuseReview(refusal: ReviewRefusal): never {
       return refuse('forbidden', 'Only organizers review a minor')
     case 'neverPlayedTogether':
       return refuse('forbidden', 'Review only someone you have played with')
-    case 'notAtSession':
-      return refuse('forbidden', 'Both must have been at that session')
-    case 'sessionNotFinished':
-      return refuse('conflict', 'The session has not finished')
+    case 'notThere':
+      return refuse('forbidden', 'Both must have taken part in what the review is about')
+    case 'notFinished':
+      return refuse('conflict', 'What the review is about has not finished')
+    case 'otherGroup':
+      return refuse('invalid', 'What the review is about is not of this group')
   }
 }
 
@@ -3008,13 +3046,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (ctx.db.get('reviews', input.reviewId)) refuse('conflict', 'This review already exists')
     const player = found(ctx.db.get('players', input.playerId), 'Player')
     const standing = standingOf(ctx, input.groupId, reviewer)
-    const session =
-      input.sessionId === undefined
-        ? undefined
-        : found(ctx.db.get('sessions', input.sessionId), 'Session')
-    if (session && session.groupId !== input.groupId)
-      refuse('invalid', 'The session is of another group')
-    const there = session ? whoWasThere(ctx, session.id) : undefined
+    const about =
+      input.about === undefined ? undefined : reviewAboutFacts(ctx, input.groupId, input.about)
     const refusal = reviewRefusal({
       reviewer: { id: reviewer, standing },
       player: {
@@ -3022,20 +3055,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         standing: standingOf(ctx, input.groupId, player.id),
         ageBand: player.ageBand,
       },
-      /* Only a player reviewer needs it, and it reads every finished day: counted only then. */
+      /*
+       * Only a player reviewer of an overall impression needs it, and it reads
+       * every finished day: counted only then. A link checks both took part.
+       */
       sharedSessions:
-        standing === 'admin' || session
+        standing === 'admin' || about !== undefined
           ? 0
           : sharedSessions(ctx, input.groupId, reviewer, player.id),
-      ...(session && there
-        ? {
-            session: {
-              finished: session.status === 'finished',
-              reviewerThere: there.has(reviewer),
-              playerThere: there.has(player.id),
-            },
-          }
-        : {}),
+      ...(about === undefined ? {} : { about }),
     })
     if (refusal !== null) refuseReview(refusal)
     ctx.db.put('reviews', {
@@ -3044,7 +3072,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       playerId: player.id,
       reviewerId: reviewer,
       at: ctx.now,
-      ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
+      ...(input.about === undefined ? {} : { about: input.about }),
       voice: standing === 'admin' ? 'organizer' : 'player',
       overall: input.overall,
       attributes: input.attributes,
