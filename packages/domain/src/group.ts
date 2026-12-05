@@ -6,6 +6,7 @@ import {
   GroupId,
   Instant,
   InviteId,
+  MediaFileId,
   MembershipId,
   PlayerId,
   SessionId,
@@ -93,6 +94,12 @@ export const Group = z.object({
   shortName: GroupShortName.optional(),
   /** Absent: the group's initial. */
   icon: GroupIcon.optional(),
+  /**
+   * A picture for the group, shown over its icon: a square the device cropped,
+   * kept as one of the group's own media files. Not on `createGroup`: a file
+   * needs its group to exist first.
+   */
+  avatar: MediaFileId.optional(),
   /** Absent: the header keeps the screen's own surface. */
   colour: GroupColour.optional(),
   format: GameFormat,

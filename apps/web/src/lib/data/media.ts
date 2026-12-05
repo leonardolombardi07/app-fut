@@ -112,6 +112,9 @@ export function teamPicture(team: { avatar?: MediaFileId | undefined }): string 
   return team.avatar === undefined ? undefined : mediaUrl(team.avatar)
 }
 
+/** Where a group's own picture is read from, if it has one. Kept like a team's. */
+export const groupPicture = teamPicture
+
 /** The picture a list shows for a media item: the photo, or a video's poster. */
 export function thumbnailOf(source: MediaSource): MediaFileId {
   return source.kind === 'video' ? source.posterId : source.fileId
@@ -293,8 +296,9 @@ export async function uploadMedia(
 }
 
 /**
- * Upload a team's cropped picture as one of its group's files. Resolves to its
- * id, to set on the team by an edit of teams, or `undefined` after reporting why not.
+ * Upload a team's or a group's cropped picture as one of the group's files.
+ * Resolves to its id, to set on the team by an edit of teams or on the group
+ * by `setGroupIdentity`, or `undefined` after reporting why not.
  */
 export async function uploadTeamPicture(
   groupId: GroupId,
@@ -314,6 +318,9 @@ export async function uploadTeamPicture(
     await refresh(['mediaFiles']).catch(() => undefined)
   }
 }
+
+/** The same upload, named for where a group's own picture is chosen. */
+export const uploadGroupPicture = uploadTeamPicture
 
 /* --------------------------------- Commands -------------------------------- */
 

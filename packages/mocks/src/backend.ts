@@ -1036,6 +1036,11 @@ function teamAvatar(ctx: Context, groupId: GroupId | undefined, change: TeamChan
   const avatar = change.after?.avatar
   if (avatar === undefined || avatar === change.before?.avatar) return
   if (groupId === undefined) refuse('invalid', 'A team without a group has no picture')
+  groupPicture(ctx, groupId, avatar)
+}
+
+/** A picture set on a group or one of its teams must be an image that group keeps. */
+function groupPicture(ctx: Context, groupId: GroupId, avatar: MediaFileId): void {
   const file = found(ctx.db.get('mediaFiles', avatar), 'Picture')
   if (file.owner.kind !== 'group' || file.owner.groupId !== groupId) {
     refuse('invalid', 'A picture of another group')
@@ -1511,6 +1516,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     else if (input.icon !== undefined) next.icon = input.icon
     if (input.colour === null) delete next.colour
     else if (input.colour !== undefined) next.colour = input.colour
+    if (input.avatar === null) delete next.avatar
+    else if (input.avatar !== undefined) {
+      /* Like a team's: a new picture must be an image this group keeps; the one it has is not checked again, so an undo can put it back. */
+      if (input.avatar !== group.avatar) groupPicture(ctx, group.id, input.avatar)
+      next.avatar = input.avatar
+    }
     ctx.db.put('groups', next)
   },
 

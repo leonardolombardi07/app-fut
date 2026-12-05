@@ -41,6 +41,7 @@ import {
   type Foot,
   type GameFormat,
   type GroupColour,
+  type MediaFileId,
   type GroupIcon,
   type InviteRequirement,
   type MatchLength,
@@ -481,6 +482,8 @@ export function setGroupIdentity(input: {
   shortName?: string | null
   icon?: GroupIcon | null
   colour?: GroupColour | null
+  /** One of the group's files, from `uploadGroupPicture`; `null` takes it away. */
+  avatar?: MediaFileId | null
 }): Promise<boolean> {
   const { groupId, ...next } = input
   const id = GroupId.parse(groupId)
@@ -494,6 +497,7 @@ export function setGroupIdentity(input: {
         ...(input.shortName === undefined ? {} : { shortName: group.shortName ?? null }),
         ...(input.icon === undefined ? {} : { icon: group.icon ?? null }),
         ...(input.colour === undefined ? {} : { colour: group.colour ?? null }),
+        ...(input.avatar === undefined ? {} : { avatar: group.avatar ?? null }),
       }
     },
     write: (value) => send('setGroupIdentity', { groupId: id, ...value }),

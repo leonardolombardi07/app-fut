@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TeamBadge } from '@/components/ui/team-badge'
+import { teamPicture } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
@@ -132,7 +133,12 @@ function Scorers({ championship }: { championship: Championship }) {
                       <th scope="row" className="px-3 py-2 text-left font-semibold">
                         <span className="flex min-w-0 items-center gap-2">
                           {team ? (
-                            <TeamBadge name={teamName(team)} colours={team.colours} size="sm" />
+                            <TeamBadge
+                    name={teamName(team)}
+                    colours={team.colours}
+                    picture={teamPicture(team)}
+                    size="sm"
+                  />
                           ) : null}
                           <span className="truncate">{teamName(team)}</span>
                         </span>

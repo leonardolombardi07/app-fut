@@ -308,6 +308,8 @@ export const group = {
   'settings.identity.shortName': 'Nome curto',
   'settings.identity.shortName.hint':
     'Até 10 letras, para onde o nome não cabe, como a barra do celular. Vazio, vai o nome.',
+  'settings.identity.avatar': 'Imagem do grupo',
+  'settings.identity.avatar.hint': 'Aparece no lugar do ícone para todo mundo.',
   'settings.identity.icon': 'Ícone',
   'settings.identity.icon.initial': 'Inicial do nome',
   'settings.identity.colour': 'Cor do topo',

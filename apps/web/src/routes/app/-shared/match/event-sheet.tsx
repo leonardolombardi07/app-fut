@@ -45,6 +45,7 @@ import {
   recordGoal,
   recordMoment,
   recordOwnGoal,
+  teamPicture,
   useNow,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -702,7 +703,13 @@ function TeamChoice({
     ...(['home', 'away'] as const).map((side) => ({
       value: side,
       label: teamName(teams[side]),
-      badge: <TeamBadge colours={teams[side].colours} name={teamName(teams[side])} />,
+      badge: (
+        <TeamBadge
+          colours={teams[side].colours}
+          name={teamName(teams[side])}
+          picture={teamPicture(teams[side])}
+        />
+      ),
     })),
     ...(withNone
       ? [

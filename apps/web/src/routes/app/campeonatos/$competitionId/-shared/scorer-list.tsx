@@ -1,7 +1,7 @@
 import { displayName, teamRoster, type ScorerRow } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
-import { usePlayers } from '@/lib/data'
+import { teamPicture, usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
@@ -50,7 +50,12 @@ export function ScorerList({
               ) : null}
               {team ? (
                 <span className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
-                  <TeamBadge name={teamName(team)} colours={team.colours} size="sm" />
+                  <TeamBadge
+                    name={teamName(team)}
+                    colours={team.colours}
+                    picture={teamPicture(team)}
+                    size="sm"
+                  />
                   <span className="truncate">{teamName(team)}</span>
                 </span>
               ) : null}

@@ -23,8 +23,9 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { groupPicture } from '@/lib/data'
 
 /** How each of the domain's group icons is drawn. */
 export const groupIcons: Record<GroupIcon, LucideIcon> = {
@@ -51,7 +52,7 @@ export const groupIcons: Record<GroupIcon, LucideIcon> = {
 }
 
 /** What a header or a list needs to show a group as itself. */
-export type GroupLook = Pick<Group, 'name' | 'icon' | 'colour'>
+export type GroupLook = Pick<Group, 'name' | 'icon' | 'colour' | 'avatar'>
 
 function paintOf(colour: string): CSSProperties {
   return Object.fromEntries([
@@ -89,14 +90,16 @@ export function GroupPaint({
 }
 
 const sizes = {
-  sm: { box: 'size-8 rounded-lg text-sm', icon: 'size-4' },
-  base: { box: 'size-10 rounded-xl text-lg md:size-11', icon: 'size-5 md:size-6' },
+  sm: { box: 'size-8 rounded-lg text-sm', icon: 'size-4', pixels: 32 },
+  base: { box: 'size-10 rounded-xl text-lg md:size-11', icon: 'size-5 md:size-6', pixels: 44 },
 } as const
 
 /**
- * The group's icon, or its initial when it has none, in a tile. Decorative:
+ * The group's picture, else its icon, else its initial, in a tile. Decorative:
  * the group's name is always next to it. In a list the tile carries the
  * group's colour; in its own painted header it is a shade lifted from it.
+ * The picture lies over the icon and fades in, so the tile has its size and
+ * something in it from the start; one that fails to load leaves the icon.
  */
 export function GroupMark({
   group,
@@ -111,12 +114,16 @@ export function GroupMark({
   className?: string
 }) {
   const Icon = group.icon === undefined ? undefined : groupIcons[group.icon]
+  const src = groupPicture(group)
+  const [loaded, setLoaded] = useState<string>()
+  const [broken, setBroken] = useState<string>()
+  const picture = src !== undefined && src !== broken ? src : undefined
   const tile = (
     <span
       aria-hidden="true"
       data-testid="group-mark"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center border font-display uppercase',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden border font-display uppercase',
         'border-border text-text',
         onHeader || group.colour === undefined ? 'bg-surface-muted' : 'bg-surface',
         sizes[size].box,
@@ -124,6 +131,34 @@ export function GroupMark({
       )}
     >
       {Icon === undefined ? group.name.charAt(0) : <Icon className={sizes[size].icon} />}
+      {picture === undefined ? null : (
+        <img
+          src={picture}
+          alt=""
+          width={sizes[size].pixels}
+          height={sizes[size].pixels}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          data-testid="group-mark-picture"
+          className={cn(
+            'absolute inset-0 size-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
+            loaded === picture ? 'opacity-100' : 'opacity-0',
+          )}
+          /* A picture that loaded or failed before the page came alive fires no event: look on mount. */
+          ref={(element) => {
+            if (element?.complete !== true) return
+            if (element.naturalWidth === 0) setBroken(picture)
+            else if (loaded !== picture) setLoaded(picture)
+          }}
+          onLoad={() => {
+            setLoaded(picture)
+          }}
+          onError={() => {
+            setBroken(picture)
+          }}
+        />
+      )}
     </span>
   )
   return group.colour === undefined ? (

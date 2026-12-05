@@ -1336,6 +1336,10 @@
                               "beer"
                             ]
                           },
+                          "avatar": {
+                            "type": "string",
+                            "minLength": 1
+                          },
                           "colour": {
                             "type": "string",
                             "pattern": "^#[0-9a-f]{6}$"
@@ -17634,6 +17638,17 @@
                           {
                             "type": "string",
                             "pattern": "^#[0-9a-f]{6}$"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "avatar": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
                           },
                           {
                             "type": "null"
