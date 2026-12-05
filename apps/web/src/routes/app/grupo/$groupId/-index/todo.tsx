@@ -6,6 +6,7 @@ import {
   takesPrice,
   summarize,
   type Group,
+  type GroupId,
   type LedgerAccess,
   type LedgerEntry,
   type Membership,
@@ -34,6 +35,7 @@ import { Card } from '@/components/ui/card'
 import { now, useCompetitions, useMatches, useOpenCalls } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { headerLinkClass } from './header-links'
 import { Section } from '../../../-shared/screen'
 import { homeSections } from '../../../-shared/home-sections'
 import { useMonthName } from '../../../-shared/ledger/describe'
@@ -294,11 +296,39 @@ export function useTodos({
   ])
 }
 
-/** The list itself: a quiet "all done" when it is empty, never a missing section. */
-export function Todos({ todos }: { todos: readonly Todo[] }) {
+/**
+ * The list itself: a quiet "all done" when it is empty, never a missing
+ * section. Its header leads to the caixa, where most of what is owed and paid
+ * is settled, for whoever may open it.
+ */
+export function Todos({
+  todos,
+  groupId,
+  seesLedger,
+}: {
+  todos: readonly Todo[]
+  groupId: GroupId
+  /** Guests and outsiders have no caixa to open. */
+  seesLedger: boolean
+}) {
   const intl = useIntl()
   return (
-    <Section id={homeSections.todo} title={intl.formatMessage({ id: 'home.todo.title' })}>
+    <Section
+      id={homeSections.todo}
+      title={intl.formatMessage({ id: 'home.todo.title' })}
+      action={
+        seesLedger ? (
+          <Link
+            to="/app/grupo/$groupId/caixa"
+            params={{ groupId }}
+            className={headerLinkClass}
+            data-testid="home-ledger"
+          >
+            <FormattedMessage id="home.links.ledger" />
+          </Link>
+        ) : undefined
+      }
+    >
       {todos.length === 0 ? (
         <Card className="flex items-center gap-3" data-testid="todo-empty">
           <CheckCircle2 aria-hidden="true" className="size-5 text-positive" />

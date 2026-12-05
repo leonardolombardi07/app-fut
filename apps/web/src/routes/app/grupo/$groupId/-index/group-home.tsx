@@ -12,11 +12,9 @@ import { Link, useRouter } from '@tanstack/react-router'
 import { Share2, Timer } from 'lucide-react'
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
 import { useIdlePrefetch } from '@/lib/prefetch'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { EmptyState } from '@/components/ui/empty-state'
 import {
   useGroup,
   useGroupInsights,
@@ -35,23 +33,19 @@ import { Screen, Section } from '../../../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../../../-shared/session-panel'
 import { ScoreChip, shownScore } from '../../../-shared/skill/score-chip'
 import {
-  byPhase,
   keyOf,
-  recentCount,
   useFacts,
   useRecent,
   type Facts,
-  type RecentItem,
   type RecentSession,
 } from '../../../-shared/recent/recent'
+import { homeSections } from '../../../-shared/home-sections'
 import { topRated } from '../../../-shared/top-rated/top-rated'
 import { FactLinks, phaseValues } from '../../../-shared/recent/recent-row'
-import { RecentSkeleton } from '../../../-shared/recent/recent-skeleton'
-import { homeSections } from '../../../-shared/home-sections'
 import { QuickActionsStrip, useQuickActions } from '../../../-shared/quick-actions/quick-actions'
-import { Recent } from './recent'
+import { Competitions, Sessions } from './recent'
+import { HeaderLinks, headerLinkClass } from './header-links'
 import { DebtBanner } from './debt-banner'
-import { Explore } from './explore'
 import { KeeperCard } from '../../../-shared/keeper-card'
 import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
@@ -108,6 +102,9 @@ const pulseSkeleton = <Block className="h-56" />
 const abilitiesSkeleton = <Block className="h-80" />
 
 const noMatches: readonly Match[] = []
+
+/** Holds the peladas' place while the group's days arrive. */
+const recentSkeleton = <Block className="h-72" />
 
 const shortcutClass =
   'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
@@ -179,49 +176,19 @@ function NextSession({
   )
 }
 
-/** In the lead's place when nothing is coming: says so, and lets an organizer fix it. */
-function NoneScheduled({
-  manages,
-  onSchedule,
-  onIntent,
-}: {
-  manages: boolean
-  onSchedule: () => void
-  onIntent: { onPointerEnter: () => void; onFocus: () => void; onTouchStart: () => void }
-}) {
-  return (
-    <Card className="flex flex-col gap-3" data-testid="next-session-none">
-      <div>
-        <p className="font-semibold">
-          <FormattedMessage id="home.noSession.title" />
-        </p>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id={manages ? 'home.noSession.description' : 'home.noSession.player'} />
-        </p>
-      </div>
-      {manages ? (
-        <Button
-          className="self-start"
-          data-testid="schedule-open"
-          {...onIntent}
-          onClick={onSchedule}
-        >
-          <FormattedMessage id="home.schedule" />
-        </Button>
-      ) : null}
-    </Card>
-  )
-}
-
 /**
  * The home of one group, for whoever is looking at it. It answers two things
  * in order: what needs me now (the next pelada and my answer, then a list of
  * what is waiting on me, which is an organizer's desk and a player's short
  * reminder), and what is going on (my numbers, the championships, the last
- * recap, the ranking). It ends with every area of the group, each with a line
- * on what is there, so nothing is hidden behind the navigation. The week
- * across groups is on the person's own screen (`/app/voce`), not here. Phones read it as one column in that order; wide screens
- * put the person's own corner beside the main column.
+ * recap, the ranking). The group's other places are met where they belong, as
+ * small links in the header of the section they go on from (the ranking from
+ * the ranking, the deck from the card of the day), not in a list of their
+ * own. With nothing scheduled the home does not say so in a card: the
+ * organizer's quick actions above it already offer to schedule. The week
+ * across groups is on the person's own screen (`/app/voce`), not here. Phones
+ * read it as one column in that order; wide screens put the person's own
+ * corner beside the main column.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const group = useGroup(groupId)
@@ -253,14 +220,15 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
    * played. The same rule picks the pelada the home leads with, the last one
    * played and the one never recorded, so the block and the to-do list agree.
    */
-  const { lead, next, last, unrecorded, recent } = useMemo(() => {
+  const { lead, next, last, unrecorded, sessions, competitions } = useMemo(() => {
     if (source.status === 'loading') {
       return {
         lead: undefined,
         next: undefined,
         last: undefined,
         unrecorded: undefined,
-        recent: [],
+        sessions: [],
+        competitions: [],
       }
     }
     const { ordered } = source
@@ -272,17 +240,13 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       unrecorded: ordered.find(
         (item) => item.phase === 'history' && item.session.status !== 'finished',
       )?.session,
-      /* The lead pelada has its own card; the rest share one list. */
-      recent: [...source.sessions, ...source.competitions]
-        .sort(byPhase)
-        .filter((item) => item !== lead),
+      /* The lead pelada has its own card; the rest are the peladas screen's cards. */
+      sessions: source.sessions.filter((item) => item !== lead).map((item) => item.session),
+      competitions: source.competitions.map((item) => item.competition),
     }
   }, [source])
-  const shown = useMemo(
-    (): readonly RecentItem[] => (lead === undefined ? recent : [lead, ...recent]),
-    [lead, recent],
-  )
-  const facts = useFacts(shown, source.status === 'ready' ? source.matches : noMatches)
+  const leadItems = useMemo(() => (lead === undefined ? [] : [lead]), [lead])
+  const leadFacts = useFacts(leadItems, source.status === 'ready' ? source.matches : noMatches)
 
   /* The pelada the home leads with is the likeliest press: its screen is fetched once this one is drawn. */
   const router = useRouter()
@@ -355,61 +319,32 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 <DebtBanner groupId={groupId} owed={owed} />
               </div>
             ) : null}
-            <div className="order-1 @3xl/screen:order-none">
-              <Section
-                id={homeSections.recent}
-                title={intl.formatMessage({ id: 'home.recent.title' })}
-              >
-                {source.status === 'loading' ? (
-                  <Card className="p-0">
-                    <RecentSkeleton count={recentCount} />
-                  </Card>
-                ) : lead === undefined && recent.length === 0 ? (
-                  <EmptyState
-                    title={intl.formatMessage({ id: 'home.noSession.title' })}
-                    description={intl.formatMessage({ id: 'home.noSession.description' })}
-                    {...(manages
-                      ? {
-                          action: (
-                            <Button
-                              data-testid="schedule-open"
-                              {...quick.intent('session')}
-                              onClick={() => {
-                                quick.open('session')
-                              }}
-                            >
-                              <FormattedMessage id="home.schedule" />
-                            </Button>
-                          ),
-                        }
-                      : {})}
-                  />
-                ) : (
-                  <Recent groupId={groupId} items={recent} facts={facts}>
-                    {lead === undefined ? (
-                      <NoneScheduled
-                        manages={manages}
-                        onIntent={quick.intent('session')}
-                        onSchedule={() => {
-                          quick.open('session')
-                        }}
-                      />
-                    ) : (
-                      <NextSession
-                        item={lead}
-                        facts={facts.get(keyOf(lead))}
-                        viewerId={viewerId}
-                        insights={insights}
-                        manages={manages}
-                      />
-                    )}
-                  </Recent>
-                )}
-              </Section>
+            {/* Always there, even empty: the rail's Resumo card lands on it. */}
+            <div id={homeSections.recent} className="order-1 scroll-mt-24 @3xl/screen:order-none">
+              {source.status === 'loading' ? (
+                recentSkeleton
+              ) : lead === undefined && sessions.length === 0 ? null : (
+                <Sessions groupId={groupId} sessions={sessions} insights={insights}>
+                  {lead === undefined ? null : (
+                    <NextSession
+                      item={lead}
+                      facts={leadFacts.get(keyOf(lead))}
+                      viewerId={viewerId}
+                      insights={insights}
+                      manages={manages}
+                    />
+                  )}
+                </Sessions>
+              )}
             </div>
             <div className="order-2 @3xl/screen:order-none">
-              <Todos todos={todos} />
+              <Todos todos={todos} groupId={groupId} seesLedger={access.sees !== 'none'} />
             </div>
+            {competitions.length === 0 ? null : (
+              <div className="order-4 @3xl/screen:order-none">
+                <Competitions groupId={groupId} competitions={competitions} />
+              </div>
+            )}
             {/* Only a group with a finished day has stories to tell. */}
             {insights.history.finished.size === 0 ? null : (
               <div className="order-4 @3xl/screen:order-none">
@@ -427,9 +362,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 )}
               </div>
             )}
-            <div className="order-9 @3xl/screen:order-none">
-              <Explore groupId={groupId} seesLedger={access.sees !== 'none'} keeper={isKeeper} />
-            </div>
           </div>
           <div className="contents @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
             {isKeeper ? (
@@ -463,13 +395,27 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 <Section
                   title={intl.formatMessage({ id: 'home.ranking.title' })}
                   action={
-                    <Link
-                      to="/app/grupo/$groupId/ranking"
-                      params={{ groupId }}
-                      className="text-sm font-semibold underline underline-offset-4"
-                    >
-                      <FormattedMessage id="common.seeAll" />
-                    </Link>
+                    <HeaderLinks>
+                      {/* What the levels are for: balanced teams, which the affinity tunes. Organizers only. */}
+                      {can('ties.view') ? (
+                        <Link
+                          to="/app/grupo/$groupId/afinidade"
+                          params={{ groupId }}
+                          className={headerLinkClass}
+                          data-testid="home-affinity"
+                        >
+                          <FormattedMessage id="home.links.affinity" />
+                        </Link>
+                      ) : null}
+                      <Link
+                        to="/app/grupo/$groupId/ranking"
+                        params={{ groupId }}
+                        className={headerLinkClass}
+                        data-testid="home-ranking"
+                      >
+                        <FormattedMessage id="common.seeAll" />
+                      </Link>
+                    </HeaderLinks>
                   }
                 >
                   <ol className="divide-y divide-border">

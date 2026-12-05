@@ -334,6 +334,12 @@
  * down: an arrow taller than a row of small chips must not make it.
  */
 @utility scroll-strip {
+  /*
+   * Positioned, so it is the containing block of what is absolutely placed
+   * inside it (a visually hidden label, say): otherwise that escapes the
+   * scroll and widens the page by as much as the strip holds.
+   */
+  position: relative;
   overflow-y: hidden;
   scrollbar-width: none;
   &::-webkit-scrollbar {

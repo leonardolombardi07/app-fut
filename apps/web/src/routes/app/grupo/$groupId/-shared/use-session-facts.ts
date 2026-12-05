@@ -23,7 +23,7 @@ import {
   useTallies,
   type GroupInsights,
 } from '@/lib/data'
-import { shownScore } from '../../../../-shared/skill/score-chip'
+import { shownScore } from '../../../-shared/skill/score-chip'
 
 /** What a card says about one day, derived from its logs. */
 export type SessionFacts = {

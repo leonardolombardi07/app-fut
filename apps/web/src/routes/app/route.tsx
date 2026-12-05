@@ -80,8 +80,13 @@ function Shell() {
 
   return (
     <>
-      {/* A row on wide screens, also where the screen owns the window: a column may open beside it. */}
-      <div className="min-h-dvh w-full bg-surface md:flex">
+      {/*
+       * A row on wide screens, also where the screen owns the window: a column may open beside it.
+       * The page never scrolls sideways: a carousel scrolls inside itself. Clipping here is only the
+       * guard behind that rule (positioned, so it also clips what is absolutely placed without a
+       * positioned parent); what sticks out is fixed where it is.
+       */}
+      <div className="relative min-h-dvh w-full overflow-x-clip bg-surface md:flex">
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}
         {immersive ? null : (
           <Suspense fallback={<RailSkeleton />}>

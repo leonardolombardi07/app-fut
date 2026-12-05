@@ -1,7 +1,4 @@
-import { Card } from '@/components/ui/card'
 import { type GroupLook } from '../../../-shared/group-mark'
-import { recentCount } from '../../../-shared/recent/recent'
-import { RecentSkeleton } from '../../../-shared/recent/recent-skeleton'
 import { Bar, Block, ScreenSkeleton, SectionSkeleton } from '../../../-shared/screen-skeleton'
 
 /**
@@ -29,10 +26,9 @@ export function HomeSkeleton({
         )}
         <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
           <div className="flex flex-col gap-6 @3xl/screen:col-span-2">
+            {/* The next pelada's card and the others' beside it. */}
             <SectionSkeleton>
-              <Card className="p-0">
-                <RecentSkeleton count={recentCount} />
-              </Card>
+              <Block className="h-72" />
             </SectionSkeleton>
             <Block className="h-24" />
             {/* The group's stories, as the home holds their place. */}

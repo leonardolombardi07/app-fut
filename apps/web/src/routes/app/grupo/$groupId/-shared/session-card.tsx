@@ -8,10 +8,10 @@ import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, space, unknownValue } from '@/lib/punctuation'
-import { ScoreChip } from '../../../../-shared/skill/score-chip'
+import { ScoreChip } from '../../../-shared/skill/score-chip'
 import { type SessionFacts } from './use-session-facts'
-import { PlayerAvatar } from '../../../../-shared/player-avatar'
-import { PlayerLink } from '../../../../-shared/player-peek'
+import { PlayerAvatar } from '../../../-shared/player-avatar'
+import { PlayerLink } from '../../../-shared/player-peek'
 
 /**
  * A fact that leads to the screen that has it in full. Above the title's

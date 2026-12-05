@@ -5,7 +5,6 @@ export const session = {
   'home.noGroup.description': 'Crie sua pelada ou abra um link de convite.',
   'home.noGroup.action': 'Criar minha pelada',
   'home.next': 'Próxima pelada',
-  'home.noSession.title': 'Nenhuma pelada marcada',
   'home.noSession.description': 'Marque a próxima e mande o link no grupo.',
   'home.schedule': 'Marcar pelada',
   'home.scheduleAnother': 'Marcar outra pelada',
