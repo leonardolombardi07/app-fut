@@ -443,6 +443,18 @@ Built in seven parallel streams and merged into main, plus the design for teams 
 - [x] **Avatars** (C10.10): a group can have a custom picture; every team badge shows the team's picture.
 - [x] **Você and Caixa** (C10.11, C10.14): create group, Descobrir and Meu perfil within reach in Você; the Caixa laid out for phones.
 
+### Dynamic teams build (backlog C10.7, 2026-12-05)
+
+Built from `docs/design/dynamic-teams.md` in four sessions (foundation, then three in parallel) and merged into main. Clicked through by the coordinator at 360 and 1280 wide as organizer and as player; the sessions themselves could not open a browser.
+
+- [x] **Foundation** (steps 0 and 1): the day's line is derived (`day-line.ts`); the next match is a stored plan (`NextMatchPlan`, `planNextMatch`, undoable) shown by one shared panel.
+- [x] **Dia do jogo during a match** (step 2): the "Próxima" row under "Fim de jogo" and its sheet, the hint line, the viewer's own call-out; what is settled during a match is there in "Quem joga agora?" when it ends.
+- [x] **Times** (step 3): the day strip above the board, the panel in the side panel, column marks, lent-out cards, the waiting column in line order, starting a match from Times.
+- [x] **Reads** (step 4): the players' table leads on a day whose teams did not hold; "Ao longo do dia" on the team page; the strip read-only on the overview; "Próxima" on `/placar`.
+- [x] **Fixed after the merge**: "Mesmos times" after a match with loans proposed seven against five; the overview worded the viewer's turn by itself and missed a reforco.
+- [x] **Record** (step 5): architecture.md section 18, "On the screens".
+- [ ] Not checked: 768 and 1920 wide, the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once. Never tried at a real pelada.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
