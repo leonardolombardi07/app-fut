@@ -100,6 +100,7 @@ export function SessionReviewsCard({
         </div>
       </div>
       <reviewSheet.Sheet
+        key={first ?? 'list'}
         open={open}
         onOpenChange={setOpen}
         groupId={session.groupId}

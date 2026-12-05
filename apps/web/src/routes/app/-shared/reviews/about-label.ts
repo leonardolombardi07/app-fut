@@ -33,16 +33,38 @@ export function useAboutLabel(groupId: GroupId): (about: ReviewAbout | undefined
         case 'match': {
           const match = matchById.get(about.matchId)
           const at = match?.startedAt ?? match?.scheduledAt
-          const context = match?.context
-          const competition =
-            context?.kind === 'competition' ? competitionById.get(context.competitionId) : undefined
-          if (at === undefined) return intl.formatMessage({ id: 'review.about.someMatch' })
-          return competition === undefined
-            ? intl.formatMessage({ id: 'review.about.match' }, { date: format.date(at) })
-            : intl.formatMessage(
-                { id: 'review.about.championshipMatch' },
-                { date: format.date(at), name: competition.name },
-              )
+          if (match === undefined || at === undefined)
+            return intl.formatMessage({ id: 'review.about.someMatch' })
+          const context = match.context
+          if (context.kind === 'session') {
+            /* Several games a day: named by their place in it, as the day's list does. */
+            const number =
+              matches
+                .filter(
+                  (row) =>
+                    row.context.kind === 'session' &&
+                    row.context.sessionId === context.sessionId &&
+                    row.status !== 'discarded',
+                )
+                .sort((a, b) => (a.startedAt ?? '').localeCompare(b.startedAt ?? ''))
+                .findIndex((row) => row.id === match.id) + 1
+            return intl.formatMessage(
+              { id: 'review.about.match' },
+              { number, date: format.date(at) },
+            )
+          }
+          const competition = competitionById.get(context.competitionId)
+          function teamName(teamId: string) {
+            return competition?.teams.find((team) => team.id === teamId)?.name ?? ''
+          }
+          return intl.formatMessage(
+            { id: 'review.about.championshipMatch' },
+            {
+              home: teamName(match.homeTeamId),
+              away: teamName(match.awayTeamId),
+              date: format.date(at),
+            },
+          )
         }
         case 'competition':
           return intl.formatMessage(

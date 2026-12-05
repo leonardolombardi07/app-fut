@@ -374,7 +374,7 @@ Session features ported to championships, adapted:
 - **The championship in numbers** (`championshipNumbers`, `championship-numbers.ts`): the pelada's "O dia em números" for the whole championship on its overview (games, goals, goals per game, scorers, players with a line, cards, the biggest win), each number opening where it is counted; and **each team's numbers** (games, goals for and against, clean sheets, games without scoring, cards) on Artilharia, replacing the fair-play count the screen did by hand. Only games with a score of their own count for goals (no W.O., award, annulled or replayed game); cards count whenever the game was played. A game without a score counts nowhere rather than as 0.
 - **Faces in the rankings**: the scorers show each player's face, team and a tap to open them beside the screen, on the overview (top five) and on Artilharia.
 
-Not ported, on purpose: player reviews, the best-of poll and presence (they belong to a day of a group, and a championship game has no session of voters, see "The best of the session"); quick actions and the caixa card (the caixa sits under "Mais" and the group's quick actions are already in its home); a description card (it needs its own command; left for later).
+Not ported, on purpose: a championship's own review card, the best-of poll and presence (they belong to a day of a group, and a championship game has no session of voters, see "The best of the session"); quick actions and the caixa card (player reviews reach a championship through its players table and links, section 26; the caixa sits under "Mais" and the group's quick actions are already in its home); a description card (it needs its own command; left for later).
 
 ## 12. Quality gate
 

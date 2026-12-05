@@ -636,6 +636,7 @@ export function AttributeTable({
       ) : null}
       {review && reviewing ? (
         <reviewSheet.Sheet
+          key={reviewing.playerId}
           open={reviewing.open}
           onOpenChange={(open) => {
             setReviewing({ ...reviewing, open })

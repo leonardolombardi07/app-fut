@@ -1,5 +1,7 @@
 import {
   aboutFacts,
+  aboutKey,
+  type AboutFacts,
   presentBySession,
   reviewRefusal,
   sessionsTogether,
@@ -97,6 +99,13 @@ export function useReviewRefusal(
     const standings = new Map<PlayerId, Standing>(
       memberships.map((row) => [row.playerId, row.role]),
     )
+    /* A link's facts read every game of it: worked out once per link, not once per row. */
+    const facts = new Map<string, AboutFacts | null>()
+    function factsOf(about: ReviewAbout): AboutFacts | null {
+      const key = aboutKey(about)
+      if (!facts.has(key)) facts.set(key, aboutFacts(about, groupId, known))
+      return facts.get(key) ?? null
+    }
     return function refusal(playerId: PlayerId, about?: ReviewAbout) {
       return reviewRefusal({
         reviewer: { id: viewer.playerId, standing: standings.get(viewer.playerId) ?? 'outsider' },
@@ -106,7 +115,7 @@ export function useReviewRefusal(
           ageBand: players.get(playerId)?.ageBand ?? 'adult',
         },
         sharedSessions: sessionsTogether(known.present, viewer.playerId, playerId),
-        ...(about === undefined ? {} : { about: aboutFacts(about, groupId, known) }),
+        ...(about === undefined ? {} : { about: factsOf(about) }),
       })
     }
   }, [groupId, known, memberships, players, viewer.playerId])

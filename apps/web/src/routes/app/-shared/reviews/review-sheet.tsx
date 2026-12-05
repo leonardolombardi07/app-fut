@@ -4,6 +4,7 @@ import {
   currentReviews,
   detailValue,
   displayName,
+  gameDayOf,
   groupValue,
   groupsFor,
   overallOf,
@@ -16,6 +17,7 @@ import {
   type AttributeGroup,
   type Attributes,
   type GroupId,
+  type LocalDate,
   type Player,
   type PlayerId,
   type Review,
@@ -382,39 +384,77 @@ function overallOfDraft(draft: Draft, player: Player): SkillScore | null {
 const recentPeladas = 6
 
 /**
- * What the review may be about, for this player: an overall impression, what
- * the sheet was opened from, the recent peladas and the championships both
- * took part in. Only what the API would accept.
+ * What the review may be about, for this player: what the sheet was opened
+ * from, an overall impression, the recent peladas and the championships both
+ * took part in, and inside the pelada or championship in hand (`anchor`) its
+ * games or its days. Only what the API would accept.
  */
 function useAboutOptions(
   groupId: GroupId,
   player: Player,
   prefill: ReviewAbout | undefined,
+  anchor: ReviewAbout | undefined,
   history: AboutHistory,
   refusal: ReviewRefusalOf,
 ): (ReviewAbout | undefined)[] {
   return useMemo(() => {
-    const peladas = [...history.sessions]
-      .filter((session) => session.status === 'finished')
-      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
-      .map((session): ReviewAbout => ({ kind: 'session', sessionId: session.id }))
-      .filter((about) => refusal(player.id, about) === null)
-      .slice(0, recentPeladas)
-    const championships = history.competitions
-      .filter((competition) => competition.groupId === groupId)
-      .map((competition): ReviewAbout => ({ kind: 'competition', competitionId: competition.id }))
-      .filter((about) => refusal(player.id, about) === null)
     const options: (ReviewAbout | undefined)[] = []
     function add(about: ReviewAbout | undefined) {
       if (options.some((known) => sameAbout(known, about))) return
       if (refusal(player.id, about) !== null) return
       options.push(about)
     }
+    /* The pelada or championship in hand, so its games or days are offered too. */
+    const match =
+      anchor?.kind === 'match'
+        ? history.matches.find((row) => row.id === anchor.matchId)
+        : undefined
+    const sessionId =
+      anchor?.kind === 'session'
+        ? anchor.sessionId
+        : match?.context.kind === 'session'
+          ? match.context.sessionId
+          : undefined
+    const competitionId =
+      anchor?.kind === 'competition' || anchor?.kind === 'day'
+        ? anchor.competitionId
+        : match?.context.kind === 'competition'
+          ? match.context.competitionId
+          : undefined
+
     add(prefill)
     add(undefined)
-    for (const about of [...peladas, ...championships]) add(about)
+    const peladas = [...history.sessions]
+      .filter((session) => session.status === 'finished')
+      .sort((a, b) => b.startsAt.localeCompare(a.startsAt))
+      .map((session): ReviewAbout => ({ kind: 'session', sessionId: session.id }))
+      .filter((about) => refusal(player.id, about) === null)
+      .slice(0, recentPeladas)
+    for (const about of peladas) add(about)
+    if (sessionId !== undefined) {
+      add({ kind: 'session', sessionId })
+      for (const row of history.matches) {
+        if (row.context.kind === 'session' && row.context.sessionId === sessionId)
+          add({ kind: 'match', matchId: row.id })
+      }
+    }
+    for (const competition of history.competitions) {
+      if (competition.groupId !== groupId) continue
+      add({ kind: 'competition', competitionId: competition.id })
+      if (competition.id !== competitionId) continue
+      const days = new Set<LocalDate>()
+      for (const row of history.matches) {
+        if (row.context.kind !== 'competition' || row.context.competitionId !== competition.id)
+          continue
+        if (row.status !== 'finished') continue
+        const day = gameDayOf(row, competition.timeZone)
+        if (day !== null) days.add(day)
+      }
+      for (const date of [...days].sort().reverse())
+        add({ kind: 'day', competitionId: competition.id, date })
+    }
     return options
-  }, [groupId, history, player.id, prefill, refusal])
+  }, [anchor, groupId, history, player.id, prefill, refusal])
 }
 
 function PlayerReview({
@@ -437,8 +477,8 @@ function PlayerReview({
   const viewer = useViewer()
   const mine = useMyReviews(groupId, viewer.playerId)
   const label = useAboutLabel(groupId)
-  const options = useAboutOptions(groupId, player, prefill, history, refusal)
   const [chosen, setChosen] = useState<ReviewAbout | undefined>(prefill)
+  const options = useAboutOptions(groupId, player, prefill, chosen ?? prefill, history, refusal)
   /* What was chosen, if the API still takes it; else the first thing it does. */
   const about = options.some((option) => sameAbout(option, chosen)) ? chosen : options[0]
   const [draft, setDraft] = useState<Draft>(emptyDraft)
