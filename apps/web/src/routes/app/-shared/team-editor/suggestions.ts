@@ -11,8 +11,8 @@ import {
   type Bonds,
   type PlayerId,
 } from '@repo/domain'
-import { spreadOf } from '../../../../-shared/team-board/board-state'
-import { type Squad } from '../../../../-shared/use-squad'
+import { spreadOf } from '../team-board/board-state'
+import { type Squad } from '../use-squad'
 
 /*
  * What could be better about the teams, worst first. Pure and derived on

@@ -5,9 +5,9 @@ import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
-import { ColoursEditor } from '../../../../../-shared/colours-editor'
-import { TeamColourEditor } from '../../../../../-shared/team-board/team-colour'
-import { painted, type Edit } from '../../../../../-shared/team-board/team-actions'
+import { ColoursEditor } from '../colours-editor'
+import { TeamColourEditor } from '../team-board/team-colour'
+import { painted, type Edit } from '../team-board/team-actions'
 
 /**
  * A team's shirts with a "+" right beside them, so an organizer sees at once

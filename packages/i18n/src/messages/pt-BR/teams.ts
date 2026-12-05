@@ -127,6 +127,7 @@ export const teams = {
   'board.column.filtered': 'Só {choices}',
   'board.waiting.menu': 'Ordenar e filtrar quem espera',
   'board.waiting.order.confirmed': 'Ordem de confirmação',
+  'board.waiting.order.signedUp': 'Ordem de inscrição',
 
   'teams.tips': 'Sugestões',
   'teams.tips.count': '({count} para ver)',

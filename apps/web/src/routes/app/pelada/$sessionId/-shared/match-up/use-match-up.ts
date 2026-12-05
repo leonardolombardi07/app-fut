@@ -20,7 +20,7 @@ import {
 import { useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { newTeamId } from '@/lib/data'
-import { balanceRules } from '../team-editor/suggest-teams'
+import { balanceRules } from '../../../../-shared/team-editor/suggest-teams'
 import { type SessionPlay } from '../use-session-play'
 import { type Squad } from '../../../../-shared/use-squad'
 

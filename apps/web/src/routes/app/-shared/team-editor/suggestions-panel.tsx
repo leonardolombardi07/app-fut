@@ -17,9 +17,9 @@ import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
-import { BalanceTable, TeamAverages } from '../../../../-shared/team-board/balance-table'
-import { painted, type Edit } from '../../../../-shared/team-board/team-actions'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { BalanceTable, TeamAverages } from '../team-board/balance-table'
+import { painted, type Edit } from '../team-board/team-actions'
+import { nameOf, type Squad } from '../use-squad'
 import {
   groupOf,
   needsLook,

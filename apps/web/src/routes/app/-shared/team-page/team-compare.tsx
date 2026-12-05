@@ -1,6 +1,5 @@
-import { squadOf, type BoardTeam, type PlayerId, type SessionId, type TeamId } from '@repo/domain'
+import { squadOf, type BoardTeam, type PlayerId, type TeamId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Link } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -12,11 +11,12 @@ import { Button } from '@/components/ui/button'
 import { teamPicture } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
-import { usePeek } from '../../../../../-shared/player-peek'
-import { QuickCompare } from '../../../../../-shared/lineup-editor/quick-compare'
-import { CompareIcon } from '../../../../../-shared/compare-icon'
-import { levelOf } from '../../../../../-shared/team-board/board-state'
-import { type SessionDay } from '../../../-shared/use-session-day'
+import { usePeek } from '../player-peek'
+import { QuickCompare } from '../lineup-editor/quick-compare'
+import { CompareIcon } from '../compare-icon'
+import { levelOf } from '../team-board/board-state'
+import { TeamPageLink, type BoardPlace } from '../team-board/board-place'
+import { type TeamPageData } from './team-page-data'
 import { teamFacts } from './team-details'
 
 /**
@@ -24,12 +24,12 @@ import { teamFacts } from './team-details'
  * address, so the pair can be shared and Back undoes the choice.
  */
 export function CompareWith({
-  sessionId,
+  place,
   team,
   teams,
   compared,
 }: {
-  sessionId: SessionId
+  place: BoardPlace
   team: BoardTeam
   teams: readonly BoardTeam[]
   compared: TeamId | undefined
@@ -49,11 +49,11 @@ export function CompareWith({
       {others.map((row) => {
         const chosen = row.id === compared
         return (
-          <Link
+          <TeamPageLink
             key={row.id}
-            to="/app/pelada/$sessionId/times/$teamId"
-            params={{ sessionId, teamId: team.id }}
-            search={chosen ? {} : { com: row.id }}
+            place={place}
+            teamId={team.id}
+            compareWith={chosen ? undefined : row.id}
             aria-current={chosen ? 'true' : undefined}
             data-testid={`team-compare-${row.id}`}
             className={chipClass(chosen)}
@@ -74,7 +74,7 @@ export function CompareWith({
                 </span>
               </>
             ) : null}
-          </Link>
+          </TeamPageLink>
         )
       })}
     </nav>
@@ -106,7 +106,7 @@ export function TeamComparison({
   day,
 }: {
   teams: readonly [BoardTeam, BoardTeam]
-  day: SessionDay
+  day: TeamPageData
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -226,11 +226,11 @@ export function TeamComparison({
  * panel beside the screen, a tap away. From there each one's own view is a
  * tap on their name.
  */
-export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; day: SessionDay }) {
+export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; day: TeamPageData }) {
   const peek = usePeek()
   const [chosen, setChosen] = useState<readonly PlayerId[]>([])
   const titleId = useId()
-  const sessionId = day.session.id
+  const { sessionId } = day
   const [first, second] = chosen
   const a = first === undefined ? undefined : day.squad.byId.get(first)
   const b = second === undefined ? undefined : day.squad.byId.get(second)
@@ -308,7 +308,10 @@ export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; da
                 className="self-start"
                 data-testid="team-compare-players-open"
                 onClick={() => {
-                  peek(a.id, { compareWith: b.id, sessionId })
+                  peek(a.id, {
+                    compareWith: b.id,
+                    ...(sessionId === undefined ? {} : { sessionId }),
+                  })
                 }}
               >
                 <CompareIcon className="size-4" />

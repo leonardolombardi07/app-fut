@@ -1,30 +1,13 @@
-import {
-  bondOf,
-  knowEachOther,
-  scoreOf,
-  sideStart,
-  squadOf,
-  type BoardTeam,
-  type GroupId,
-} from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { bondOf, knowEachOther, squadOf, type BoardTeam, type GroupId } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TextField } from '@/components/ui/field'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
-import { scoreText, versus } from '@/lib/punctuation'
-import { TeamFormations } from '../../../../../-shared/lineup-editor/team-formations'
-import { relationOf, strengthOf } from '../../../../../-shared/team-board/board-state'
-import {
-  pictured,
-  reformed,
-  renamed,
-  type Edit,
-} from '../../../../../-shared/team-board/team-actions'
-import { TeamAvatarField } from '../../../../../-shared/team-board/team-avatar-field'
-import { type SessionDay } from '../../../-shared/use-session-day'
+import { TeamFormations } from '../lineup-editor/team-formations'
+import { relationOf, strengthOf } from '../team-board/board-state'
+import { pictured, reformed, renamed, type Edit } from '../team-board/team-actions'
+import { TeamAvatarField } from '../team-board/team-avatar-field'
+import { type TeamPageData } from './team-page-data'
 import { TeamColours } from './team-colours'
 
 /** Picture, name, colours, size and formation. Each applies as it is set. */
@@ -86,7 +69,7 @@ export function TeamSettings({
 }
 
 /** What a team is made of: its strength per group of attributes and who knows whom. */
-export function teamFacts(team: BoardTeam, day: SessionDay) {
+export function teamFacts(team: BoardTeam, day: TeamPageData) {
   const { squad, bonds } = day
   const members = squadOf(team.lineup)
   const groups = strengthOf(members, squad)
@@ -105,7 +88,7 @@ export function teamFacts(team: BoardTeam, day: SessionDay) {
 }
 
 /** What the team is good at: its strength per group of attributes. */
-export function TeamStrengths({ team, day }: { team: BoardTeam; day: SessionDay }) {
+export function TeamStrengths({ team, day }: { team: BoardTeam; day: TeamPageData }) {
   const intl = useIntl()
   const format = useFormat()
   const { groups } = teamFacts(team, day)
@@ -138,7 +121,7 @@ export function TeamStrengths({ team, day }: { team: BoardTeam; day: SessionDay 
 }
 
 /** Who knows whom in the team. */
-export function TeamChemistry({ team, day }: { team: BoardTeam; day: SessionDay }) {
+export function TeamChemistry({ team, day }: { team: BoardTeam; day: TeamPageData }) {
   const { pairs, acquainted, friends } = teamFacts(team, day)
   return pairs === 0 ? (
     <p className="text-sm text-text-muted" data-testid="team-chemistry">
@@ -152,56 +135,6 @@ export function TeamChemistry({ team, day }: { team: BoardTeam; day: SessionDay 
       <li className="py-1">
         <FormattedMessage id="team.chemistry.friends" values={{ count: friends }} />
       </li>
-    </ul>
-  )
-}
-
-/** What the team played today. */
-export function TeamMatches({ team, day }: { team: BoardTeam; day: SessionDay }) {
-  const { play } = day
-  const matches = play.matches.flatMap((match, index) => {
-    if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []
-    const events = play.eventsByMatch.get(match.id) ?? []
-    const home = sideStart(match, events, 'home')
-    const away = sideStart(match, events, 'away')
-    return home && away ? [{ match, number: index + 1, events, home, away }] : []
-  })
-  return matches.length === 0 ? (
-    <p className="text-sm text-text-muted" data-testid="team-matches">
-      <FormattedMessage id="team.matches.none" />
-    </p>
-  ) : (
-    <ul className="max-w-xl divide-y divide-border" data-testid="team-matches">
-      {matches.map(({ match, number, events, home, away }) => (
-        <li key={match.id}>
-          <Link
-            to="/app/pelada/$sessionId/partidas/$matchId"
-            params={{ sessionId: day.session.id, matchId: match.id }}
-            className="flex min-h-12 items-center gap-2 text-sm hover:bg-surface-muted"
-          >
-            <span className="w-20 shrink-0 text-text-muted">
-              <FormattedMessage id="match.title" values={{ number }} />
-            </span>
-            <TeamBadge
-              colours={home.colours}
-              picture={teamPicture(home)}
-              name={home.name}
-              size="sm"
-            />
-            <span className="sr-only">{home.name}</span>
-            <span className="font-display text-xl">
-              {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
-            </span>
-            <TeamBadge
-              colours={away.colours}
-              picture={teamPicture(away)}
-              name={away.name}
-              size="sm"
-            />
-            <span className="sr-only">{away.name}</span>
-          </Link>
-        </li>
-      ))}
     </ul>
   )
 }

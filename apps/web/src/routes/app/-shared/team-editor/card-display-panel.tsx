@@ -9,7 +9,7 @@ import {
   setCardDisplay,
   useCardDisplay,
   type CardPosition,
-} from '../../../../-shared/team-board/card-display'
+} from '../team-board/card-display'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
 
 /**

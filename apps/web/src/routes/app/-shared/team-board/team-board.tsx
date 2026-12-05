@@ -8,11 +8,10 @@ import {
   type BoardTeam,
   type Bonds,
   type GroupId,
-  type SessionId,
   type PlayerId,
   type TeamId,
 } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
+import { type MessageKey } from '@repo/i18n'
 import { Plus, UserPlus } from 'lucide-react'
 import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -24,6 +23,7 @@ import { usePan } from '../drag/use-pan'
 import { ColumnAdd } from '../player-add/column-add'
 import { nameOf, type Squad } from '../use-squad'
 import { addingOffers, type BoardAdding } from './adding'
+import { sessionOf, type BoardPlace } from './board-place'
 import { columnMatcher, noColumnFilter, type ColumnFilter } from './board-filter'
 import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
 import { useBoardZoom, zoomClass } from './board-zoom'
@@ -80,7 +80,7 @@ function placesBefore(boxes: DOMRect[], point: number, axis: 'x' | 'y'): number 
  */
 export function TeamBoard({
   groupId,
-  sessionId,
+  place,
   teams,
   squad,
   bonds,
@@ -94,12 +94,13 @@ export function TeamBoard({
   onParticipants,
   waitingOrder: heldOrder,
   onWaitingOrder,
+  waitingOrderLabel,
   adding: givenAdding,
   fill,
 }: {
   groupId: GroupId
-  /** Absent for a championship's teams: no session page, no attendance. */
-  sessionId?: SessionId | undefined
+  /** Whose teams these are: where a team's page lives, and whether there is a day's attendance. */
+  place?: BoardPlace | undefined
   /** In board order. */
   teams: BoardTeam[]
   squad: Squad
@@ -115,7 +116,7 @@ export function TeamBoard({
   matches?: ((playerId: PlayerId) => boolean) | undefined
   /** Columns out of sight, from the board's filter. */
   hiddenTeams?: ReadonlySet<TeamId> | undefined
-  /** Shows the list of who is going; without it the waiting column links to the session's page. */
+  /** Shows the list of who is going (who is signed up, for a championship). */
   onParticipants?: (() => void) | undefined
   /**
    * How the people waiting are ordered, when the caller holds it because its
@@ -123,6 +124,8 @@ export function TeamBoard({
    */
   waitingOrder?: WaitingOrder | undefined
   onWaitingOrder?: ((order: WaitingOrder) => void) | undefined
+  /** What the people waiting's own order is called here: confirming, or signing up. */
+  waitingOrderLabel?: MessageKey | undefined
   /** Who a column's foot can add. Without it, a team's column offers the people waiting. */
   adding?: BoardAdding | undefined
   /** Takes the height that is left. Otherwise it is as tall as its tallest column. */
@@ -136,6 +139,7 @@ export function TeamBoard({
   /* Kept in sight while the others scroll. This person's view, so never saved. */
   const [pinnedId, setPinnedId] = useState<TeamId>()
   const editable = onEdit !== undefined
+  const sessionId = sessionOf(place)
   const size = cardSize(useCardDisplay())
   const zoom = useBoardZoom()
 
@@ -546,6 +550,7 @@ export function TeamBoard({
                 <WaitingMenu
                   order={waitingOrder}
                   onOrderChange={setWaitingOrder}
+                  ownLabel={waitingOrderLabel}
                   filter={filterOf(waitingColumn)}
                   onFilterChange={(filter) => {
                     setFilterOf(waitingColumn, filter)
@@ -583,14 +588,7 @@ export function TeamBoard({
                   <FormattedMessage id="board.participants" />
                 </button>
               </div>
-            ) : sessionId === undefined ? null : (
-              <div className="p-1">
-                <Link to="/app/pelada/$sessionId" params={{ sessionId }} className={footerClass}>
-                  <UserPlus aria-hidden="true" className="size-4" />
-                  <FormattedMessage id="board.participants" />
-                </Link>
-              </div>
-            )}
+            ) : null}
           </section>
         ) : null}
 
@@ -628,7 +626,7 @@ export function TeamBoard({
                     team={team}
                     teams={teams}
                     squad={squad}
-                    sessionId={sessionId}
+                    place={place}
                     groupId={groupId}
                     pinned={pinnedId === team.id}
                     onPin={() => {

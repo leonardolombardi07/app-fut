@@ -1,0 +1,512 @@
+import {
+  maxBoardTeams,
+  emptyLineup,
+  squadOf,
+  withoutPlayers,
+  type BoardTeam,
+  type Bonds,
+  type GroupId,
+  type PlayerId,
+  type TeamSize,
+} from '@repo/domain'
+import { type MessageKey } from '@repo/i18n'
+import { Check, Goal, Shuffle, SquareKanban, UserPlus, X } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
+import { IconButton } from '@/components/ui/icon-button'
+import { Tooltip } from '@/components/ui/tooltip'
+import { newTeamId, type GroupInsights } from '@/lib/data'
+import { cn } from '@/lib/cn'
+import { teamLenses, type Lens } from '../lens/lens'
+import { LensMenu } from '../lens/lens-menu'
+import { FormationPicker } from '../lineup-editor/formation-picker'
+import { LineupEditor } from '../lineup-editor/lineup-editor'
+import { activeCount, noFilter, playerMatcher, type BoardFilter } from '../team-board/board-filter'
+import { type BoardAdding } from '../team-board/adding'
+import { sessionOf, type BoardPlace } from '../team-board/board-place'
+import {
+  duplicated,
+  newTeamLook,
+  sortedAll,
+  reformed,
+  sortedTeams,
+  type Edit,
+} from '../team-board/team-actions'
+import { TeamBoard } from '../team-board/team-board'
+import { ZoomControls, useBoardZoom, zoomClass } from '../team-board/board-zoom'
+import { TeamColourEditor } from '../team-board/team-colour'
+import { TeamMenu } from '../team-board/team-menu'
+import { TiesSheet } from '../affinity/ties-sheet'
+import { type WaitingOrder } from '../team-board/waiting-menu'
+import { type Squad } from '../use-squad'
+import { ViewMenu, type ViewOption } from '../view-menu'
+import { FilterPanel } from './filter-panel'
+import { CardDisplayPanel } from './card-display-panel'
+import { GenerateSheet } from './generate-sheet'
+import { SetupChoices } from './setup-choices'
+import { SortMenu } from './sort-menu'
+import { TeamLink } from './team-link'
+import { SuggestionsPanel } from './suggestions-panel'
+import { type BoardTeams } from './use-board-teams'
+
+type TeamsView = 'board' | 'pitch'
+
+const views: readonly ViewOption<TeamsView>[] = [
+  { value: 'board', label: 'teams.view.board', icon: SquareKanban },
+  { value: 'pitch', label: 'teams.view.pitch', icon: Goal },
+]
+
+/**
+ * The organizer's tool for teams, a pelada day's or a championship's, and it
+ * is live: each change is saved as it is made. What differs between the two
+ * comes in as props from a thin wrapper (`TeamEditor` for a session,
+ * `ChampionshipBoard` for a championship), which also owns the command that
+ * stores the teams: `editTeams` or `editCompetitionTeams`.
+ */
+export function BoardEditor({
+  place,
+  groupId,
+  board,
+  squad,
+  bonds,
+  insights,
+  playersPerTeam,
+  editable,
+  commit,
+  mayAddTeams,
+  generates,
+  generateAbout,
+  adding,
+  onParticipants,
+  onAbsent,
+  ties,
+  checksGone,
+  emptyText,
+  waitingOrderLabel,
+  fill = false,
+  next,
+}: {
+  place: BoardPlace
+  groupId: GroupId
+  /** The teams shown, from `useBoardTeams`. */
+  board: BoardTeams
+  squad: Squad
+  bonds: Bonds
+  insights: GroupInsights
+  playersPerTeam: TeamSize
+  editable: boolean
+  /** Stores the teams, resolving to whether it was stored. */
+  commit: (edit: Edit) => Promise<boolean>
+  /** Whether a team may be added (and copied) now. The board's own limit applies too. */
+  mayAddTeams: boolean
+  /** Whether the teams can be made automatically here at all. */
+  generates: boolean
+  /** In place of the choice of how the day plays, when there is only one way. */
+  generateAbout?: ReactNode
+  /** Who a column's foot adds. */
+  adding: BoardAdding | undefined
+  /** Opens the list of who plays, beside the screen. */
+  onParticipants: () => void
+  /** Marks someone on the list as not there. Only a session has attendance. */
+  onAbsent?: ((playerId: PlayerId) => void) | undefined
+  /** From the viewer's standing: never from managing the teams alone. */
+  ties: { view: boolean; edit: boolean }
+  /** Whether people on a team who can no longer play are pointed out. */
+  checksGone: boolean
+  /** What an empty board says: who may change it is told how to start. */
+  emptyText: { title: MessageKey; hint: MessageKey }
+  /** The waiting column's own order, as this place keeps it. */
+  waitingOrderLabel?: MessageKey | undefined
+  /** The board takes the height that is left, with each column scrolling by itself. */
+  fill?: boolean
+  /** On court: what follows having teams. */
+  next?: { label: ReactNode; onNext: () => void }
+}) {
+  const intl = useIntl()
+  const { teams, unsaved, suggesting, setups, setup } = board
+  const [view, setView] = useState<TeamsView>('board')
+  const [lens, setLens] = useState<Lens>('rating')
+  const [generating, setGenerating] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [tiesOf, setTiesOf] = useState<PlayerId>()
+  /* What this person looks at: never saved, never part of an edit. */
+  const [filter, setFilter] = useState<BoardFilter>(noFilter)
+  /* The people waiting have no stored order: sorting them is only a view, as filtering is. */
+  const [waitingOrder, setWaitingOrder] = useState<WaitingOrder>('confirmed')
+  const zoom = useBoardZoom()
+  const sessionId = sessionOf(place)
+
+  const gone = useMemo(
+    () =>
+      checksGone
+        ? new Set(
+            teams
+              .flatMap((team) => squadOf(team.lineup))
+              .filter((id) => squad.byId.get(id)?.available !== true),
+          )
+        : new Set<PlayerId>(),
+    [checksGone, teams, squad.byId],
+  )
+
+  const matches = useMemo(() => playerMatcher(filter, squad), [filter, squad])
+  const hiddenTeams = useMemo(() => new Set(filter.hiddenTeams), [filter.hiddenTeams])
+  /* Everyone on the board, and how many of them the filter leaves in sight. */
+  const sight = useMemo(() => {
+    const placed = new Map<PlayerId, boolean>()
+    for (const team of teams) {
+      for (const id of squadOf(team.lineup)) {
+        placed.set(id, placed.get(id) === true || !hiddenTeams.has(team.id))
+      }
+    }
+    const everyone = new Set([...squad.poolIds, ...placed.keys()])
+    const shown = [...everyone].filter(
+      (id) => placed.get(id) !== false && (matches === undefined || matches(id)),
+    ).length
+    return { shown, total: everyone.size }
+  }, [teams, squad.poolIds, hiddenTeams, matches])
+  const filtering = activeCount(filter) > 0
+
+  const room = mayAddTeams && teams.length < maxBoardTeams
+
+  function addTeam(): void {
+    if (!room) return
+    const { name, colours } = newTeamLook(intl, teams)
+    const team: BoardTeam = {
+      id: newTeamId(),
+      name,
+      colours,
+      lineup: emptyLineup(playersPerTeam),
+      order: Math.min(99, Math.max(-1, ...teams.map((row) => row.order)) + 1),
+      cardOrder: [],
+    }
+    void commit({
+      teams: [...teams, team],
+      label: { id: 'change.team.add', values: { team: name } },
+    })
+  }
+
+  if (teams.length === 0 && (!editable || squad.pool.length < 4)) {
+    return (
+      <EmptyState
+        title={intl.formatMessage({ id: editable ? emptyText.title : 'teams.none' })}
+        {...(editable
+          ? {
+              description: intl.formatMessage({ id: emptyText.hint }),
+              /* Who plays comes first: teams are made from them. */
+              action: (
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button data-testid="teams-empty-participants" onClick={onParticipants}>
+                    <UserPlus aria-hidden="true" className="size-4" />
+                    <FormattedMessage id="board.participants" />
+                  </Button>
+                  {room ? (
+                    <Button variant="secondary" onClick={addTeam}>
+                      <FormattedMessage id="teams.add" />
+                    </Button>
+                  ) : null}
+                </div>
+              ),
+            }
+          : {})}
+      />
+    )
+  }
+
+  function duplicate(team: BoardTeam): void {
+    void commit(duplicated(intl, teams, team, newTeamId()))
+  }
+  const onDuplicate = editable && room ? duplicate : undefined
+
+  return (
+    <div className={cn('flex flex-col gap-3', fill && 'md:flex-1')} data-testid="team-editor">
+      {suggesting && setup ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-sm text-text-muted" data-testid="teams-suggestion">
+            <FormattedMessage
+              id="teams.suggestion"
+              values={{ count: squad.pool.length, teams: setup.teamCount, size: setup.size }}
+            />
+          </p>
+          {/* One way to play is not a choice: the easy day goes straight to the teams. */}
+          {setups.length > 1 ? (
+            <SetupChoices setups={setups} value={setup.kind} onValueChange={board.setSetupKind} />
+          ) : null}
+        </div>
+      ) : null}
+
+      {/*
+        One bar, as a Trello board's header: how to look on the left; what
+        could be better, what to show and what to do on the right.
+      */}
+      <div
+        className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5"
+        data-testid="teams-toolbar"
+      >
+        <ViewMenu
+          value={view}
+          onValueChange={setView}
+          options={views}
+          about="teams.view"
+          testId="teams-view"
+        />
+        {view === 'pitch' ? (
+          <LensMenu
+            variant="menu"
+            value={lens}
+            onValueChange={setLens}
+            options={teamLenses}
+            attributes
+          />
+        ) : null}
+        {filtering ? (
+          <span
+            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface pl-3 text-sm font-semibold max-sm:hidden"
+            data-testid="teams-filtered"
+          >
+            <FormattedMessage
+              id="board.filter.shown"
+              values={{ shown: sight.shown, total: sight.total }}
+            />
+            <IconButton
+              label={intl.formatMessage({ id: 'board.filter.clear' })}
+              className="size-9"
+              onClick={() => {
+                setFilter(noFilter)
+              }}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </IconButton>
+          </span>
+        ) : null}
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+          <ZoomControls />
+          <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
+          <SuggestionsPanel
+            teams={teams}
+            squad={squad}
+            bonds={bonds}
+            ties={ties.view}
+            onEdit={editable ? (edit) => void commit(edit) : undefined}
+          />
+          {editable ? (
+            <SortMenu
+              onSortTeams={(sort) => {
+                const edit = sortedTeams(intl, teams, squad, sort)
+                if (edit) void commit(edit)
+              }}
+              /* Card order shows only on the board: on the pitch, places decide. */
+              onSortCards={
+                view === 'board'
+                  ? (sort) => {
+                      setWaitingOrder(sort)
+                      const edit = sortedAll(intl, teams, squad, sort)
+                      if (edit) void commit(edit)
+                    }
+                  : undefined
+              }
+            />
+          ) : null}
+          {/* What a card shows: cards are only on the board, the pitch has its lens. */}
+          {view === 'board' ? <CardDisplayPanel /> : null}
+          <FilterPanel
+            filter={filter}
+            onChange={setFilter}
+            teams={teams}
+            shown={sight.shown}
+            total={sight.total}
+          />
+          {editable && generates ? (
+            <>
+              <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
+              <Tooltip label={intl.formatMessage({ id: 'teams.generate' })}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={setups.length === 0}
+                  data-testid="teams-generate"
+                  onClick={() => {
+                    setGenerating(true)
+                  }}
+                >
+                  <Shuffle aria-hidden="true" className="size-4" />
+                  <span className="max-lg:sr-only">
+                    <FormattedMessage id="teams.generate" />
+                  </span>
+                </Button>
+              </Tooltip>
+            </>
+          ) : null}
+          {editable && unsaved && !next ? (
+            <Button
+              size="sm"
+              pending={saving}
+              data-testid="teams-save"
+              onClick={() => {
+                setSaving(true)
+                void commit({ teams, label: { id: 'change.team.balance' } }).then(() => {
+                  setSaving(false)
+                })
+              }}
+            >
+              <Check aria-hidden="true" className="size-4" />
+              <FormattedMessage id="teams.use" />
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      {editable && gone.size > 0 ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-warning p-2">
+          <p className="text-sm">
+            <FormattedMessage id="teams.gone" values={{ count: gone.size }} />
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="teams-remove-gone"
+            onClick={() => {
+              void commit({
+                teams: teams.map((team) => ({
+                  ...team,
+                  lineup: withoutPlayers(team.lineup, gone),
+                })),
+                label: { id: 'change.team.gone' },
+              })
+            }}
+          >
+            <FormattedMessage id="teams.gone.action" />
+          </Button>
+        </div>
+      ) : null}
+
+      {view === 'board' ? (
+        <TeamBoard
+          groupId={groupId}
+          place={place}
+          teams={teams}
+          fill={fill}
+          squad={squad}
+          bonds={bonds}
+          onEdit={editable ? (edit) => void commit(edit) : undefined}
+          onAddTeam={editable && room ? addTeam : undefined}
+          onAbsent={editable ? onAbsent : undefined}
+          onEditTies={ties.edit ? setTiesOf : undefined}
+          onDuplicate={onDuplicate}
+          matches={matches}
+          hiddenTeams={hiddenTeams}
+          onParticipants={onParticipants}
+          waitingOrder={waitingOrder}
+          onWaitingOrder={setWaitingOrder}
+          waitingOrderLabel={waitingOrderLabel}
+          adding={editable ? adding : undefined}
+        />
+      ) : (
+        <LineupEditor
+          teams={teams}
+          squad={squad}
+          bonds={bonds}
+          insights={insights}
+          lens={lens}
+          onEdit={editable ? (edit) => void commit(edit) : undefined}
+          matches={matches}
+          hiddenTeams={hiddenTeams}
+          sessionId={sessionId}
+          teamBadge={
+            editable
+              ? (team) => (
+                  <TeamColourEditor
+                    team={team}
+                    teams={teams}
+                    onEdit={(edit) => void commit(edit)}
+                    cue
+                  />
+                )
+              : undefined
+          }
+          teamFormation={
+            editable
+              ? (team) => (
+                  <FormationPicker
+                    team={team}
+                    onChange={(changed) => void commit(reformed(teams, changed))}
+                  />
+                )
+              : undefined
+          }
+          teamName={(team) => <TeamLink team={team} place={place} />}
+          onParticipants={onParticipants}
+          adding={editable ? adding : undefined}
+          contentClass={zoomClass[zoom]}
+          teamMenu={
+            editable
+              ? (team) => (
+                  <TeamMenu
+                    team={team}
+                    teams={teams}
+                    squad={squad}
+                    place={place}
+                    groupId={groupId}
+                    onEdit={(edit) => void commit(edit)}
+                    onDuplicate={onDuplicate}
+                    sortable={false}
+                    tone="onPitch"
+                  />
+                )
+              : undefined
+          }
+        />
+      )}
+
+      {next ? (
+        <Button
+          size="court"
+          fullWidth
+          pending={saving}
+          data-testid="teams-save"
+          onClick={() => {
+            if (!unsaved) {
+              next.onNext()
+              return
+            }
+            setSaving(true)
+            void commit({ teams, label: { id: 'change.team.balance' } }).then((stored) => {
+              setSaving(false)
+              if (stored) next.onNext()
+            })
+          }}
+        >
+          {unsaved ? <FormattedMessage id="teams.use" /> : next.label}
+        </Button>
+      ) : null}
+
+      <GenerateSheet
+        open={generating}
+        onOpenChange={setGenerating}
+        setups={setups}
+        kind={setup?.kind ?? 'bench'}
+        onKindChange={board.setSetupKind}
+        friendship={board.friendship}
+        onFriendshipChange={board.setFriendship}
+        about={generateAbout}
+        onGenerate={() => {
+          const generated = board.generate()
+          setGenerating(false)
+          if (generated) void commit({ teams: generated, label: { id: 'change.team.balance' } })
+        }}
+      />
+      {ties.edit ? (
+        <TiesSheet
+          groupId={groupId}
+          playerId={tiesOf}
+          source={{ kind: 'bonds', bonds }}
+          first={squad.poolIds}
+          onClose={() => {
+            setTiesOf(undefined)
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}

@@ -15,8 +15,8 @@ import {
   type TeamSetup,
 } from '@repo/domain'
 import { type IntlShape } from 'react-intl'
-import { newTeamLook } from '../../../../-shared/team-board/team-actions'
-import { type Squad } from '../../../../-shared/use-squad'
+import { newTeamLook } from '../team-board/team-actions'
+import { type Squad } from '../use-squad'
 
 /** How much friendship may cost in balance. The organizer's call. */
 export const friendships = ['balance', 'mixed', 'friends'] as const

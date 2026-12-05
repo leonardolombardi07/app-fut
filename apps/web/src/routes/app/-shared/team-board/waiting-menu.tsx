@@ -1,4 +1,5 @@
 import { ArrowDownUp, Ellipsis, ListOrdered } from 'lucide-react'
+import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuRadioGroup, MenuRadioItem, MenuSubmenu } from '@/components/ui/menu'
@@ -19,11 +20,14 @@ export function WaitingMenu({
   onOrderChange,
   filter,
   onFilterChange,
+  ownLabel = 'board.waiting.order.confirmed',
 }: {
   order: WaitingOrder
   onOrderChange: (order: WaitingOrder) => void
   filter: ColumnFilter
   onFilterChange: (filter: ColumnFilter) => void
+  /** What their own order is called where they wait. */
+  ownLabel?: MessageKey | undefined
 }) {
   const intl = useIntl()
   return (
@@ -45,7 +49,7 @@ export function WaitingMenu({
       >
         <MenuRadioGroup value={order} onValueChange={onOrderChange}>
           <MenuRadioItem value="confirmed" icon={<ListOrdered />} testId="waiting-sort-confirmed">
-            <FormattedMessage id="board.waiting.order.confirmed" />
+            <FormattedMessage id={ownLabel} />
           </MenuRadioItem>
           {cardSorts.map((sort) => {
             const Icon = sortIcons[sort]

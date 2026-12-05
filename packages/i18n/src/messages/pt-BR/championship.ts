@@ -96,6 +96,13 @@ export const championship = {
   'championship.new.playerPut': 'Inscrever {name}',
   'championship.new.playerTake': 'Tirar {name} do campeonato',
   'championship.signUp.open': 'Inscrever jogadores',
+  'championship.signUp.none': 'Ninguém inscrito esperando time.',
+  'championship.teams.few': 'Inscreva pelo menos 4 jogadores para montar times.',
+  'championship.teams.few.hint': 'Inscreva quem joga na lista de inscritos, e os times saem daqui.',
+  'championship.teams.generate.about':
+    'Os inscritos são divididos entre os {count} times, {size} em campo em cada um e o resto no banco. Nomes, cores e escudos ficam.',
+  'championship.add.others': 'Do grupo, não inscritos',
+  'championship.add.notSignedUp': 'Entra inscrito no campeonato',
   'championship.signUp.title': 'Inscritos sem time',
   'championship.signUp.description':
     '{count, plural, =0 {Ninguém nos times ainda.} one {# jogador já está num time.} other {# jogadores já estão nos times.}}',
