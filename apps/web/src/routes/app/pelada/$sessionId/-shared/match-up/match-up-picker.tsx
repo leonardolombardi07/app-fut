@@ -124,12 +124,15 @@ export function MatchUpPicker({
   squad,
   bonds,
   layout,
+  preview = true,
 }: {
   matchUp: MatchUp
   squad: Squad
   bonds: Bonds
   /** `chips` on court, one tap; `select` in a form. */
   layout: 'chips' | 'select'
+  /** Off where both squads are already listed right beside it, as where a score is entered. */
+  preview?: boolean
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
@@ -252,12 +255,12 @@ export function MatchUpPicker({
                 matchUp.adjust(edit.teams)
               }}
             />
-          ) : (
+          ) : preview ? (
             <div className="grid grid-cols-2 gap-2">
               <SidePreview team={pair.home} squad={squad} entering={entering} />
               <SidePreview team={pair.away} squad={squad} entering={entering} />
             </div>
-          )}
+          ) : null}
           {leaving.length === 0 ? null : (
             <p className="text-sm text-text-muted" data-testid="next-leaving">
               <FormattedMessage

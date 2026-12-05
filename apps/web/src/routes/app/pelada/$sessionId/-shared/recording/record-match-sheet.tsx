@@ -3,31 +3,25 @@ import {
   placeCourts,
   sessionPlaces,
   squadOf,
-  sides,
   type MatchId,
   type MatchPlace,
   type PlayerId,
-  type Side,
+  type TeamSheet,
   type Venue,
   type Places,
 } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
-import { ListPlus, Volleyball, X } from 'lucide-react'
+import { ListPlus } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { control } from '@/components/ui/field'
-import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
-import { Stepper } from '@/components/ui/stepper'
 import { recordMatch, useVenues } from '@/lib/data'
-import { cn } from '@/lib/cn'
 import { MatchUpPicker } from '../match-up/match-up-picker'
 import { useMatchUp } from '../match-up/use-match-up'
 import { type SessionDay } from '../use-session-day'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
-import { nameOf } from '../../../../-shared/use-squad'
-import { useTeamName } from '@/lib/team-label'
+import { ScoreEntry, useScoreEntry } from './score-entry'
 
 /**
  * What is being written down: `score`, the result alone and as much more as
@@ -172,24 +166,11 @@ function MatchForm({ day, onSaved }: { day: SessionDay; onSaved: () => void }) {
   )
 }
 
-/**
- * One named goal: who scored it, or with `own` who put it in their own net
- * from the other side, and the minute when someone says it. Never filled in
- * by itself: a match recorded afterwards had no clock.
- */
-type Named = { playerId: PlayerId; own: boolean; minute: number | null }
-
 /** What follows a save: closing, a fresh form for the next match, or the match's other lines. */
 type AfterSave = 'close' | 'another' | 'events'
 
-/** The highest minute a goal can be given, as `MatchMinute` allows. */
-const lastMinute = 240
-
-const noScorers: Record<Side, Named[]> = { home: [], away: [] }
-
-function otherSide(side: Side): Side {
-  return side === 'home' ? 'away' : 'home'
-}
+/** A long label wraps onto a second line instead of pushing its neighbour out. */
+const alternative = 'min-h-11 px-2 py-1 leading-tight whitespace-normal'
 
 function Form({
   day,
@@ -198,50 +179,27 @@ function Form({
   day: SessionDay
   onSaved: (next: AfterSave, matchId: MatchId) => void
 }) {
-  const teamName = useTeamName()
-  const intl = useIntl()
   const { session, play, squad, bonds } = day
   const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'afterwards' })
-  const [score, setScore] = useState<Record<Side, number>>({ home: 0, away: 0 })
-  /* One entry per named goal, so the same player can score twice. */
-  const [scorers, setScorers] = useState(noScorers)
-  const [naming, setNaming] = useState(false)
   const [saving, setSaving] = useState(false)
   const { place, line } = usePlace(day)
   const { pair } = matchUp
+  const teams = { home: pair.home, away: pair.away }
+  const people = { home: candidates(pair.home), away: candidates(pair.away) }
+  const entry = useScoreEntry(people)
 
-  function candidates(side: Side): readonly PlayerId[] {
-    const members = squadOf(pair[side].lineup)
+  function candidates(team: TeamSheet): readonly PlayerId[] {
+    const members = squadOf(team.lineup)
     /* With no lineup it could have been anyone who was there. */
     return members.length > 0 ? members : squad.poolIds
-  }
-  /* Changing the lineup forgets scorers who are no longer on that side. */
-  function namedFor(side: Side): Named[] {
-    const allowed = new Set(candidates(side))
-    const against = new Set(candidates(otherSide(side)))
-    return scorers[side].filter((goal) =>
-      goal.own ? against.has(goal.playerId) : allowed.has(goal.playerId),
-    )
   }
 
   function save(next: AfterSave): void {
     setSaving(true)
-    const goals = sides.flatMap((side) => {
-      const named = namedFor(side)
-      return Array.from({ length: Math.max(score[side], named.length) }, (_, index) => {
-        const goal = named[index]
-        return {
-          teamId: pair[side].id,
-          ...(goal === undefined ? {} : { scorerId: goal.playerId }),
-          ...(goal?.own === true ? { ownGoal: true as const } : {}),
-          ...(goal === undefined || goal.minute === null ? {} : { minute: goal.minute }),
-        }
-      })
-    })
     void recordMatch({
       sessionId: session.id,
       ...pair,
-      goals,
+      goals: entry.goals(teams),
       ...(place === undefined ? {} : { place }),
     }).then((matchId) => {
       setSaving(false)
@@ -250,141 +208,22 @@ function Form({
   }
 
   return (
-    /* Wide, the score and its scorers beside who played; narrow, the score first. */
-    <div className="@container" data-testid="record-match">
-      <div className="grid grid-cols-1 items-start gap-x-6 gap-y-3 @2xl:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-3">
-          {sides.map((side) => {
-            const team = pair[side]
-            const named = namedFor(side)
-            return (
-              <Stepper
-                key={side}
-                label={teamName(team)}
-                decreaseLabel={intl.formatMessage({ id: 'record.less' }, { team: teamName(team) })}
-                increaseLabel={intl.formatMessage({ id: 'record.more' }, { team: teamName(team) })}
-                min={named.length}
-                max={50}
-                value={Math.max(score[side], named.length)}
-                testId={`record-${side}`}
-                onValueChange={(value) => {
-                  setScore({ ...score, [side]: value })
-                }}
-              />
-            )
-          })}
-
-          <Button
-            variant="secondary"
-            aria-expanded={naming}
-            data-testid="record-scorers"
-            onClick={() => {
-              setNaming(!naming)
-            }}
-          >
-            <FormattedMessage id="record.scorers" />
-          </Button>
-          {naming
-            ? sides.map((side) => {
-                const named = namedFor(side)
-                return (
-                  <section key={side} className="flex flex-col gap-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold">{teamName(pair[side])}</h3>
-                      {named.length === 0 ? null : (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            setScorers({ ...scorers, [side]: named.slice(0, -1) })
-                          }}
-                        >
-                          <FormattedMessage id="record.scorers.undo" />
-                        </Button>
-                      )}
-                    </div>
-                    <ul className="flex flex-wrap gap-1.5">
-                      {candidates(side).map((id) => {
-                        const count = named.filter(
-                          (goal) => !goal.own && goal.playerId === id,
-                        ).length
-                        return (
-                          <li key={id}>
-                            <Button
-                              size="sm"
-                              variant={count > 0 ? 'primary' : 'secondary'}
-                              className="min-h-11"
-                              data-testid={`record-scorer-${side}-${id}`}
-                              onClick={() => {
-                                setScorers({
-                                  ...scorers,
-                                  [side]: [...named, { playerId: id, own: false, minute: null }],
-                                })
-                              }}
-                            >
-                              {nameOf(squad, id)}
-                              {count > 0 ? <span>{count}</span> : null}
-                            </Button>
-                          </li>
-                        )
-                      })}
-                    </ul>
-                    <details className="text-sm">
-                      <summary className="flex min-h-11 cursor-pointer items-center gap-1.5 text-text-muted">
-                        <Volleyball aria-hidden="true" className="size-4 text-danger" />
-                        <FormattedMessage
-                          id="record.ownGoals"
-                          values={{ team: teamName(pair[otherSide(side)]) }}
-                        />
-                      </summary>
-                      <ul className="flex flex-wrap gap-1.5 pt-1">
-                        {candidates(otherSide(side)).map((id) => {
-                          const count = named.filter(
-                            (goal) => goal.own && goal.playerId === id,
-                          ).length
-                          return (
-                            <li key={id}>
-                              <Button
-                                size="sm"
-                                variant={count > 0 ? 'danger' : 'secondary'}
-                                className="min-h-11"
-                                data-testid={`record-own-goal-${side}-${id}`}
-                                onClick={() => {
-                                  setScorers({
-                                    ...scorers,
-                                    [side]: [...named, { playerId: id, own: true, minute: null }],
-                                  })
-                                }}
-                              >
-                                {nameOf(squad, id)}
-                                {count > 0 ? <span>{count}</span> : null}
-                              </Button>
-                            </li>
-                          )
-                        })}
-                      </ul>
-                    </details>
-                    {named.length === 0 ? null : (
-                      <GoalMinutes
-                        team={teamName(pair[side])}
-                        named={named}
-                        nameOf={(id) => nameOf(squad, id)}
-                        onChange={(next) => {
-                          setScorers({ ...scorers, [side]: next })
-                        }}
-                      />
-                    )}
-                  </section>
-                )
-              })
-            : null}
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-3">
-          <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="select" />
-          {line}
-        </div>
+    /*
+     * Who played first, because it decides whose names are below; then the
+     * score, which is enough by itself, and who scored.
+     */
+    <div className="@container flex flex-col gap-4" data-testid="record-match">
+      <div className="grid grid-cols-1 items-end gap-x-6 gap-y-3 @xl:grid-cols-2">
+        <MatchUpPicker
+          matchUp={matchUp}
+          squad={squad}
+          bonds={bonds}
+          layout="select"
+          preview={false}
+        />
+        <div className="flex min-h-11 items-center">{line}</div>
       </div>
+      <ScoreEntry entry={entry} teams={teams} people={people} squad={squad} />
 
       <SheetFooter>
         <Button
@@ -397,95 +236,36 @@ function Form({
         >
           <FormattedMessage id="record.save" />
         </Button>
-        <Button
-          variant="ghost"
-          disabled={saving}
-          data-testid="record-save-another"
-          onClick={() => {
-            save('another')
-          }}
-        >
-          <FormattedMessage id="record.saveAnother" />
-        </Button>
-        {/* Cards, moments, substitutions: logged on the saved match, one by one, as on its screen. */}
-        <Button
-          variant="ghost"
-          disabled={saving}
-          data-testid="record-save-events"
-          onClick={() => {
-            save('events')
-          }}
-        >
-          <ListPlus aria-hidden="true" className="size-4" />
-          <FormattedMessage id="record.saveEvents" />
-        </Button>
+        {/* Side by side, so the footer stays short on a phone and the players stay in reach. */}
+        <div className="grid grid-cols-2 gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            className={alternative}
+            disabled={saving}
+            data-testid="record-save-another"
+            onClick={() => {
+              save('another')
+            }}
+          >
+            <FormattedMessage id="record.saveAnother" />
+          </Button>
+          {/* Cards, moments, substitutions: logged on the saved match, one by one, as on its screen. */}
+          <Button
+            variant="ghost"
+            size="sm"
+            className={alternative}
+            disabled={saving}
+            data-testid="record-save-events"
+            onClick={() => {
+              save('events')
+            }}
+          >
+            <ListPlus aria-hidden="true" className="size-4 shrink-0" />
+            <FormattedMessage id="record.saveEvents" />
+          </Button>
+        </div>
       </SheetFooter>
     </div>
-  )
-}
-
-/**
- * The goals named for one side, in the order they were tapped, each with the
- * minute it was scored when someone remembers it. Left empty, it is not
- * known: the score never needs it.
- */
-function GoalMinutes({
-  team,
-  named,
-  nameOf: nameFor,
-  onChange,
-}: {
-  team: string
-  named: readonly Named[]
-  nameOf: (id: PlayerId) => string
-  onChange: (next: Named[]) => void
-}) {
-  const intl = useIntl()
-  return (
-    <ol
-      aria-label={intl.formatMessage({ id: 'record.goals' }, { team })}
-      className="flex flex-col gap-1"
-      data-testid="record-goal-minutes"
-    >
-      {named.map((goal, index) => {
-        const name = nameFor(goal.playerId)
-        return (
-          // A goal has no id of its own until saved: its place in the order is what it is here.
-          <li key={index} className="flex min-h-11 items-center gap-2">
-            {goal.own ? (
-              <Volleyball aria-hidden="true" className="size-4 shrink-0 text-danger" />
-            ) : null}
-            <span className="min-w-0 flex-1 truncate text-sm">
-              {goal.own ? <FormattedMessage id="record.goal.own" values={{ name }} /> : name}
-            </span>
-            <input
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={3}
-              aria-label={intl.formatMessage({ id: 'record.goal.minute' }, { name })}
-              placeholder={intl.formatMessage({ id: 'record.goal.minute.placeholder' })}
-              value={goal.minute === null ? '' : String(goal.minute)}
-              data-testid={`record-goal-minute-${String(index)}`}
-              className={cn(control, 'h-11 w-20 shrink-0 px-3 text-center tabular-nums')}
-              onChange={(event) => {
-                const digits = event.target.value.replace(/\D/g, '')
-                const minute =
-                  digits === '' ? null : Math.min(lastMinute, Math.max(1, Number(digits)))
-                onChange(named.map((row, at) => (at === index ? { ...row, minute } : row)))
-              }}
-            />
-            <IconButton
-              label={intl.formatMessage({ id: 'record.goal.remove' }, { name })}
-              onClick={() => {
-                onChange(named.filter((_, at) => at !== index))
-              }}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </IconButton>
-          </li>
-        )
-      })}
-    </ol>
   )
 }
