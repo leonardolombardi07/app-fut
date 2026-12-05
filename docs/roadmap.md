@@ -423,6 +423,14 @@ Built in five parallel streams and merged into main. C8.7 ("O que os cartões mo
 - [x] **Board and team page** (C8.1, C8.4): a column's "Novo jogador" opens the group's add-person sheet and puts the person in that column; the team page is tab based (Escalação, Atributos, Entrosamento, Partidas, Comparar jogadores, Ajustes).
 - [x] **Group affinity** (C8.3): `/app/grupo/$groupId/afinidade` for organizers: every tie as a searchable list, a matrix from desktop width, "Escolher dois" on phones.
 
+### Review fixes (backlog C9.x, 2026-12-05)
+
+Waves 4 to 8 were reviewed and accepted on 2026-12-05; the backlog was cleared afterwards (its rows are in git history up to this commit's parent).
+
+- [x] **Fixes** (C9.1-C9.4): the pelada dates save as they are edited; a board column's search keeps what is typed; the championship header and fixture rows fit at 360; a whole-day reforço off the day's list stays through the rotation and "Escolher times".
+- [x] **Nameless teams** (C9.5): a team's name is optional for session teams, championship teams and match sides; screens resolve "Time {n}" at the edge through one domain resolver.
+- [ ] **"O que os cartões mostram"** (C8.7): the request was never completed.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
