@@ -12,6 +12,7 @@ import { useMyGroups } from '../-shared/my-groups'
 import { Screen, Section } from '../-shared/screen'
 import { Beyond } from './-index/beyond'
 import { Numbers } from './-index/numbers'
+import { Reviews } from './-index/reviews'
 import { Week } from './-index/week'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { UserSwitcher } from '../-shared/user-switcher'
@@ -35,6 +36,7 @@ function YouScreen() {
   const player = usePlayer(viewer.playerId)
   const mine = useMyGroups(viewer.playerId)
   const keeper = player !== undefined && lineOf(player.position) === 'goalkeeper'
+  const [firstGroup, ...otherGroups] = mine.map((entry) => entry.group.id)
 
   return (
     <Screen
@@ -75,6 +77,7 @@ function YouScreen() {
         <div className="flex min-w-0 flex-col gap-6">
           {keeper ? <KeeperCard playerId={viewer.playerId} /> : null}
           <Numbers viewerId={viewer.playerId} quiet={mine.length === 0} />
+          {firstGroup === undefined ? null : <Reviews groupIds={[firstGroup, ...otherGroups]} />}
           <Beyond keeper={keeper} grouped={mine.length > 0} />
         </div>
       </div>

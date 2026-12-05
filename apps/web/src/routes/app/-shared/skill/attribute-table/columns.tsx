@@ -51,6 +51,8 @@ import { Link } from '@tanstack/react-router'
 import {
   Eye,
   HeartHandshake,
+  MessageSquareHeart,
+  MoreHorizontal,
   Pencil,
   SlidersHorizontal,
   Sparkles,
@@ -138,6 +140,10 @@ export type TableMeta = {
   removeMember: ((playerId: Player['id']) => void) | undefined
   /** Who is looking: nobody removes themselves from a row. */
   viewerId: Player['id']
+  /** Opens the review sheet on the player; absent where the table does not offer it. */
+  reviewPlayer: ((playerId: Player['id']) => void) | undefined
+  /** Whether the viewer may review the player here. */
+  mayReview: ((playerId: Player['id']) => boolean) | undefined
   /** When the screen shows a player beside the table instead of going to the profile. */
   openPlayer: ((playerId: Player['id']) => void) | undefined
   /** The player shown beside the table, if any. */
@@ -340,6 +346,7 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
   const rank = meta?.ranks.get(row.id)
   const name = displayName(player)
   const edits = Boolean(meta?.editable && membership)
+  const reviews = meta?.mayReview?.(player.id) === true
   return (
     <span className="flex w-full min-w-0 items-center gap-1">
       <Rank rank={rank} podium={meta?.podium ?? false} />
@@ -421,6 +428,17 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
                 {intl.formatMessage({ id: 'board.ties' })}
               </MenuItem>
             ) : null}
+            {reviews ? (
+              <MenuItem
+                icon={<MessageSquareHeart className="size-4" />}
+                testId={`review-${player.id}`}
+                onSelect={() => {
+                  meta.reviewPlayer?.(player.id)
+                }}
+              >
+                {intl.formatMessage({ id: 'review.action.review' })}
+              </MenuItem>
+            ) : null}
           </MenuGroup>
           {meta?.removeMember && meta.viewerId !== player.id ? (
             <MenuItem
@@ -434,6 +452,43 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
               {intl.formatMessage({ id: 'member.remove' })}
             </MenuItem>
           ) : null}
+        </Menu>
+      ) : reviews ? (
+        /* Reading the scores, and reviewing: two things, so a menu. */
+        <Menu
+          align="start"
+          openOnHover
+          trigger={
+            <IconButton
+              label={intl.formatMessage({ id: 'review.menu.open' }, { player: name })}
+              tooltip={false}
+              data-testid={`row-menu-${player.id}`}
+              className="size-11 text-text-muted md:size-8"
+            >
+              <MoreHorizontal aria-hidden="true" className="size-3.5" />
+            </IconButton>
+          }
+        >
+          <MenuGroup heading={name}>
+            <MenuItem
+              icon={<Eye className="size-4" />}
+              testId={`attributes-${player.id}`}
+              onSelect={() => {
+                meta.editAttributes(player.id)
+              }}
+            >
+              {intl.formatMessage({ id: 'review.menu.details' })}
+            </MenuItem>
+            <MenuItem
+              icon={<MessageSquareHeart className="size-4" />}
+              testId={`review-${player.id}`}
+              onSelect={() => {
+                meta.reviewPlayer?.(player.id)
+              }}
+            >
+              {intl.formatMessage({ id: 'review.action.review' })}
+            </MenuItem>
+          </MenuGroup>
         </Menu>
       ) : (
         <IconButton

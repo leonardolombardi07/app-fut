@@ -69,7 +69,7 @@ export function QuickReviewCard({
         open={open}
         onOpenChange={setOpen}
         groupId={groupId}
-        playerIds={[player.id]}
+        playerId={player.id}
       />
     </Card>
   )

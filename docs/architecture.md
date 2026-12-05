@@ -202,7 +202,7 @@ This list becomes backend requirements. Add to it as the mock grows.
 - **Multi-device sync, offline and conflict detection.**
 - **Outbox, background jobs and notification delivery.** Reminders are a button that changes its label.
 - **Real-time signals.** A `BroadcastChannel` stands in for the vendor: it reaches tabs and windows of one browser, not other devices, and has no reconnect, missed-message or access-token handling. The real adapter must read everything again when it reconnects.
-- **Read scoping of reviews.** Every client receives every review with its reviewer, and `reviewAccess` is applied by the screen. The API must return a review's `reviewerId` only to its author and to whoever may `reviews.view` in its group; to everyone else in the group the projections only (`reviewSummary`, `reviewTrend` without points of fewer than three reviewers), never the rows; nothing at all to someone outside the group, and nothing about a minor to anyone but the organizers.
+- **Read scoping of reviews.** Every client receives every review with its reviewer, and `reviewAccess` is applied by the screen. The API must return a review's `reviewerId` only to its author and to whoever may `reviews.view` in its group; to everyone else in the group the projections only (`reviewSummary`, `reviewTrend` without points of fewer than three reviewers), never the rows (a review's `about` goes with its row); nothing at all to someone outside the group, and nothing about a minor to anyone but the organizers.
 - **Read scoping of ballots.** Every client receives every ranked ballot with its voter. The screens show only the aggregates; the real API returns a person their own ballot and everyone the projection (`bestOf`), never who ranked whom.
 - **Read scoping of personal data.** Every client receives every player's birth date, country, height and weight, as it receives attributes, the log of attribute edits and ties; only the screens withhold them. The API must scope birth dates to the groups someone shares, and never return a minor's.
 - **A person's history across groups.** `/app/voce/estatisticas` gathers the viewer's peladas, games and logs from every group's raw rows on the client. The real API serves a person their own history (their days and matches, and their row of the numbers) and never the rows of a group they are not in, nor anyone else's history across groups.
@@ -374,7 +374,7 @@ Session features ported to championships, adapted:
 - **The championship in numbers** (`championshipNumbers`, `championship-numbers.ts`): the pelada's "O dia em números" for the whole championship on its overview (games, goals, goals per game, scorers, players with a line, cards, the biggest win), each number opening where it is counted; and **each team's numbers** (games, goals for and against, clean sheets, games without scoring, cards) on Artilharia, replacing the fair-play count the screen did by hand. Only games with a score of their own count for goals (no W.O., award, annulled or replayed game); cards count whenever the game was played. A game without a score counts nowhere rather than as 0.
 - **Faces in the rankings**: the scorers show each player's face, team and a tap to open them beside the screen, on the overview (top five) and on Artilharia.
 
-Not ported, on purpose: player reviews, the best-of poll and presence (they belong to a day of a group, and a championship game has no session of voters, see "The best of the session"); quick actions and the caixa card (the caixa sits under "Mais" and the group's quick actions are already in its home); a description card (it needs its own command; left for later).
+Not ported, on purpose: a championship's own review card, the best-of poll and presence (they belong to a day of a group, and a championship game has no session of voters, see "The best of the session"); quick actions and the caixa card (player reviews reach a championship through its players table and links, section 26; the caixa sits under "Mais" and the group's quick actions are already in its home); a description card (it needs its own command; left for later).
 
 ## 12. Quality gate
 
@@ -442,7 +442,7 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `MatchTimes` | A match's planned and real start and end, as one value |
 | `Attributes` | An organizer's 0 to 100 view of a player in a group (atributos) |
 | `Rating` | The number used for teams: attributes, peers and results blended (nota) |
-| `Review` | One person's dated view of a player's level in a group (avaliação): a main score and optionally attributes, maybe about one pelada |
+| `Review` | One person's dated view of a player's level in a group (avaliação): a main score and optionally attributes, maybe about a pelada, a game, a championship or one of its days (`ReviewAbout`) |
 | `AttributeChange` | One line of the append-only log of attribute edits: before, after, who, when, and the save (`batchId`) it was part of |
 | Attribute snapshot | A player's attributes as saved at a date, projected from the log: one per save, or one per burst of live edits |
 | `OverallChange` | How a player's overall moved the last time the organizers changed it (projected) |
@@ -1098,11 +1098,27 @@ Decided when players could first review each other beyond a star.
 
 ### A review replaces the peer star
 
-- **`Review`** (`reviews`) is one person's view of a player in a group: who, whom, when (`at`, stamped by the server), optionally the pelada it is about (`sessionId`), a **main score** (`overall`, 0 to 100, the attributes' scale) and whatever **attributes** the reviewer also rated (`Attributes`: any groups, simple or detailed, often none). The main score is required: the quickest review is that number alone. The form makes it follow the attributes (`overallOf` at the player's position) until the reviewer moves it.
+- **`Review`** (`reviews`) is one person's view of a player in a group: who, whom, when (`at`, stamped by the server), optionally what it is about (`about`, below), a **main score** (`overall`, 0 to 100, the attributes' scale) and whatever **attributes** the reviewer also rated (`Attributes`: any groups, simple or detailed, often none). The main score is required: the quickest review is that number alone. The form makes it follow the attributes (`overallOf` at the player's position) until the reviewer moves it.
 - **It replaces `PeerRating`** (`ratePeer`: one 1 to 5 star per rater and player, replaced in place). The star had no date, no history, no attributes and no pelada, so it could carry neither a trend nor "who reviewed when". The seed's stars became reviews (3 stars is 70, a step is 12, as the rating read them) and the rating's peer part now reads reviews, so nothing that read peers changed meaning.
 - **Rows are kept.** Reviewing again adds a row; only each reviewer's **latest** review counts (`currentReviews`), so reviewing often adds no weight and the older rows give the trend its past. A review taken back keeps its row with `withdrawnAt` and counts nowhere, not even in the past of the trend.
 
 Rejected: replacing in place (no trend, no history); one row per reviewer and pelada counting each (the same person would count once per day they played).
+
+### What a review is about (2026-12-04)
+
+A review is given anywhere in the app, not only after a pelada: from the player's view, the players tables' row menus (the group's, a pelada's, a championship's) and Você. It may say what it is about, `about: ReviewAbout`, a discriminated union:
+
+- `session`: a pelada; `match`: one game, of a pelada or a championship; `competition`: a championship; `day`: a championship's games of one calendar date, on the championship's own clock (`gameDayOf`). A pelada is already a day, so `day` is only a championship's.
+- Absent: an **overall impression**.
+
+The link says where an opinion came from; it never makes one count twice. Only the reviewer's latest review counts, whatever it is about. It replaced the earlier `sessionId` field (the mock store upgrades old rows to `about: { kind: 'session' }`).
+
+The sheet offers it discreetly, one line under the player ("Sobre: ..."), prefilled from where it was opened (a pelada's page or table: that pelada; a championship's table: that championship; elsewhere: overall), and lists only what the API would accept: overall, the prefilled link, the six most recent peladas and the championships both took part in.
+
+`aboutFacts` decides, for the screens and the API alike, whether what a link names is of the group, over, and who took part, by the reading the pelada already used: a pelada's people are `presentBySession`; a game's are who were on its pitch (`participantsOf`, rosters for a championship game from before kick-off snapshots); a championship's or a day's, who played one of its finished games. A championship must be run by the group (`groupId`), and "over" for it means one of its games is finished.
+
+Rejected: one optional id field per kind (several could be set at once); `day` as any date of the group (a pelada's date would depend on whose clock, and it is already a session).
+
 
 ### What they feed
 
@@ -1117,7 +1133,7 @@ Rejected: averaging reviews into the attributes (the organizers would lose the o
 
 - Nobody reviews themselves; the reviewer and the player are both in the group.
 - **Organizers** review anyone in the group. **Members and guests** review only someone they were at a finished pelada with (`presentBySession`: answered "in" and not marked absent, or on the pitch of a finished match), so every opinion comes from the pitch.
-- A review **about a pelada** needs it finished and the player there, and a player reviewer there too.
+- A review **about something** (a pelada, a game, a championship or one of its days) needs it of the group, over, and the player there, and a player reviewer there too (`notThere`, `notFinished`, `otherGroup`). Taking part in the same pelada, game or championship is playing together, so such a review needs no other shared pelada. An overall impression from a member or guest still needs one finished pelada together: championship games alone do not count there yet.
 - **A minor is reviewed by the organizers only.**
 
 ### Who reads what
@@ -1126,11 +1142,13 @@ Rejected: averaging reviews into the attributes (the organizers would lose the o
 
 | Viewer | Reads |
 | --- | --- |
-| Organizers (`reviews.view`) | Everything: every current review with its author, date, pelada and attributes; each voice apart; every point of the trend; reviews far from the consensus marked (`isOutlier`, 20 points) |
+| Organizers (`reviews.view`) | Everything: every current review with its author, date, what it is about and attributes; each voice apart; every point of the trend; reviews far from the consensus marked (`isOutlier`, 20 points) |
 | Anyone else in the group, the player included | Once **three** people reviewed (`minReviewersShown`): the consensus, how many reviewed, the attributes' consensus and the trend. Before that, only how many. Never who, never when someone reviewed, never a point of the trend made of fewer than three |
-| The reviewer | Their own reviews of the player, all of them, withdrawn ones marked, and which one counts |
+| The reviewer | Their own reviews of the player, all of them, with what each is about, withdrawn ones marked, and which one counts |
 | Outside the group | Nothing (the network card carries no group's numbers, section 10) |
 | Anyone but the organizers, about a minor | Nothing |
+
+What a review is about is shown only where a single review already is (the organizers' list, the reviewer's own history), never beside the consensus: a link carries a date.
 
 **Anonymous to players, accountable to organizers.** Players say what they think without answering to the person; organizers, who already set attributes and act on abuse, see who said what. The form says so before anything is sent. The trend moves one review at a time, so with few reviewers a step could hint at one opinion: that is why points of fewer than three are not shown, and neither are the dates of reviews.
 
@@ -1149,4 +1167,5 @@ Rejected: averaging reviews into the attributes (the organizers would lose the o
 ### On the screen
 
 - **The player's view has an Avaliações tab** (`?aba=avaliacoes`): the consensus (for organizers, each voice too), the viewer's own reviews with the way to review and to take one back, the trend (the group's consensus and the viewer's own reviews as step lines, on the attribute history's chart), the attributes beside the organizers', and for organizers who reviewed. The overview keeps one card: the viewer's last review and the way to review again.
-- **Right after a pelada**, its page (finished, for its people) offers to review everyone the viewer may review from it, one after another in one sheet: a main score each, "Enviar e próximo" or "Pular", attributes only for whoever opens them. Those already reviewed about that pelada leave the queue, so it can be picked up later.
+- **Right after a pelada**, its page (finished, for its people) offers to review everyone the viewer may review from it ("Avalie quem jogou"): "Avaliar"/"Continuar" opens on the first one not reviewed yet, "Escolher jogador" on the list. The list is searched by name, with avatars, and marks who was already reviewed about that pelada (with the score given). The button is "Enviar"; after it the sheet **moves on by itself** to the next one not reviewed yet, and back to the list when nobody is left, which is one tap away all along ("Todos"). Moving on was chosen over returning to the list: the common case is reviewing everyone, and the list is there for jumping. Attributes only for whoever opens them.
+- **Anywhere else**: the players tables' row menu ("Avaliar", for whoever the viewer may review; members, who have no editing menu, get a menu of "Ver atributos" and "Avaliar"), the player's view (its overview card and Avaliações tab, straight on that player) and Você ("Avaliar alguém": the group, if there are several, then the same list). The pelada index's own table does not offer it: its review card does.

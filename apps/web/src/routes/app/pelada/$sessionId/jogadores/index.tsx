@@ -1,4 +1,4 @@
-import { type Membership, type Session } from '@repo/domain'
+import { type Membership, type ReviewAbout, type Session } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
@@ -11,6 +11,7 @@ import { pageHead } from '@/lib/head'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
 import { NotFound } from '../../../-shared/not-found'
+import { useTableReview } from '../../../-shared/reviews/eligibility'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { type ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
@@ -52,6 +53,12 @@ function MemberPlayers({ session }: { session: Session }) {
   /* The day's one read of the group's insights: the table and the header's level share it. */
   const { can, squad, insights } = useSessionDay(session)
   const memberships = useMemberships(session.groupId)
+  /* Reviews from here are about this pelada, unless the reviewer says otherwise. */
+  const about = useMemo<ReviewAbout>(
+    () => ({ kind: 'session', sessionId: session.id }),
+    [session.id],
+  )
+  const review = useTableReview(session.groupId, insights, about)
   const rows = useMemo(() => {
     const byPlayer = new Map(memberships.map((row) => [row.playerId, row]))
     return squad.pool.map(({ player }) => ({ player, membership: byPlayer.get(player.id) }))
@@ -70,6 +77,7 @@ function MemberPlayers({ session }: { session: Session }) {
         editable={can('ratings.edit')}
         caption={caption}
         affinity={can('ties.edit') ? { insights, first: squad.poolIds } : undefined}
+        review={review}
       />
     )
 

@@ -1,4 +1,4 @@
-import { currentReviews, displayName, type PlayerId, type Session } from '@repo/domain'
+import { displayName, sameAbout, type PlayerId, type ReviewAbout, type Session } from '@repo/domain'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -8,9 +8,10 @@ import { useReviewRefusal } from './eligibility'
 import { reviewSheet } from './lazy-review-sheet'
 
 /**
- * After a pelada, everyone the viewer may review from it, one after another:
- * the quickest moment to review, while the game is fresh. Those already
- * reviewed about this pelada are left out, so the card can be picked up later.
+ * After a pelada, everyone the viewer may review from it: the quickest moment
+ * to review, while the game is fresh. The sheet opens on the first one not
+ * reviewed yet and moves on by itself; its list finds anyone by name, with
+ * those already reviewed about this pelada marked, so it can be picked up later.
  */
 export function SessionReviewsCard({
   session,
@@ -25,21 +26,25 @@ export function SessionReviewsCard({
   const refusal = useReviewRefusal(session.groupId, insights)
   const mine = useMyReviews(session.groupId, viewer.playerId)
   const [open, setOpen] = useState(false)
-  /* Fixed while the sheet is open, so sending a review does not move the queue under it. */
-  const [queue, setQueue] = useState<readonly PlayerId[]>([])
+  /* Who the sheet opens on, fixed while it is open. */
+  const [first, setFirst] = useState<PlayerId>()
+  const about = useMemo<ReviewAbout>(
+    () => ({ kind: 'session', sessionId: session.id }),
+    [session.id],
+  )
 
   const { candidates, pending } = useMemo(() => {
     const reviewed = new Set(
-      currentReviews(mine)
-        .filter((review) => review.sessionId === session.id)
+      mine
+        .filter((review) => review.withdrawnAt === undefined && sameAbout(review.about, about))
         .map((review) => review.playerId),
     )
     const all = [...players.values()]
-      .filter((player) => refusal(player.id, session) === null)
+      .filter((player) => refusal(player.id, about) === null)
       .sort((a, b) => displayName(a).localeCompare(displayName(b)))
       .map((player) => player.id)
     return { candidates: all, pending: all.filter((id) => !reviewed.has(id)) }
-  }, [mine, players, refusal, session])
+  }, [about, mine, players, refusal])
 
   if (candidates.length === 0) return null
   const done = candidates.length - pending.length
@@ -63,28 +68,45 @@ export function SessionReviewsCard({
             values={{ done, total: candidates.length }}
           />
         </span>
-        {pending.length === 0 ? null : (
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          {/* Find someone by name, or see who is done: the list, with the reviewed marked. */}
           <Button
-            className="max-sm:w-full"
+            variant="secondary"
+            className="max-sm:flex-1"
             onClick={() => {
-              setQueue(pending)
+              setFirst(undefined)
               setOpen(true)
             }}
             {...reviewSheet.intent}
-            data-testid="session-reviews-open"
+            data-testid="session-reviews-list"
           >
-            {done === 0
-              ? intl.formatMessage({ id: 'review.session.start' })
-              : intl.formatMessage({ id: 'review.session.continue' })}
+            <FormattedMessage id="review.session.pick" />
           </Button>
-        )}
+          {pending.length === 0 ? null : (
+            <Button
+              className="max-sm:flex-1"
+              onClick={() => {
+                setFirst(pending[0])
+                setOpen(true)
+              }}
+              {...reviewSheet.intent}
+              data-testid="session-reviews-open"
+            >
+              {done === 0
+                ? intl.formatMessage({ id: 'review.session.start' })
+                : intl.formatMessage({ id: 'review.session.continue' })}
+            </Button>
+          )}
+        </div>
       </div>
       <reviewSheet.Sheet
+        key={first ?? 'list'}
         open={open}
         onOpenChange={setOpen}
         groupId={session.groupId}
-        playerIds={queue}
-        sessionId={session.id}
+        playerIds={candidates}
+        about={about}
+        {...(first === undefined ? {} : { first })}
       />
     </Card>
   )
