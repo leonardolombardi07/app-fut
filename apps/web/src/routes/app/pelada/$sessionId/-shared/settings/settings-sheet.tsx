@@ -15,10 +15,9 @@ import { type SettingsSection } from './settings-section'
 /**
  * Everything an organizer sets about one pelada, in one sheet: how it is
  * played, when, where, and calling it off or deleting it. The header opens it
- * at the part that was tapped (its date, its pin, its cog). Each part applies
- * as it is set (architecture.md section 19), except the dates, a form that
- * saves its four times together (section 18): its save sits in the footer
- * while that part is open.
+ * at the part that was tapped (its date, its pin, its cog). Every part
+ * applies as it is set (architecture.md section 19), the dates too: their
+ * four times are saved together once they hold together (section 18).
  */
 export function SettingsSheet({
   open,
@@ -74,12 +73,7 @@ export function SettingsSheet({
             <Danger session={session} />
           </TabPanel>
           <TabPanel value="times">
-            <TimesForm
-              session={session}
-              onDone={() => {
-                onOpenChange(false)
-              }}
-            />
+            <TimesForm session={session} />
           </TabPanel>
           <TabPanel value="places" className="flex flex-col gap-4">
             <p className="text-sm text-text-muted">

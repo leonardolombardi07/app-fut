@@ -3,6 +3,7 @@ import {
   paletteColours,
   teamPalette,
   proposeNextMatches,
+  reinforcementsOf,
   repeatMatch,
   sharedPlayers,
   sideStart,
@@ -166,13 +167,17 @@ export function useMatchUp({
       if (match) return match
     }
     if (choice.kind === 'teams' && picks.home && picks.away) {
-      /* Who left is out, unless the day is being written up with nobody marked present. */
+      /*
+       * Who left is out, unless the day is being written up with nobody marked
+       * present. A reforco for the day plays with their team, listed or not.
+       */
+      const lending = new Set([...reinforcementsOf(picks.home), ...reinforcementsOf(picks.away)])
       const gone =
         squad.poolIds.length === 0
           ? new Set<never>()
           : new Set(
               [...squadOf(picks.home.lineup), ...squadOf(picks.away.lineup)].filter(
-                (id) => squad.byId.get(id)?.available !== true,
+                (id) => squad.byId.get(id)?.available !== true && !lending.has(id),
               ),
             )
       const home = withoutPlayers(picks.home.lineup, gone)

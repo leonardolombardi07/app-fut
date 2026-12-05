@@ -119,7 +119,13 @@ export function PlayerSearch({
       open={shown}
       onOpenChange={setOpen}
       inputValue={query}
-      onInputValueChange={(next: string) => {
+      onInputValueChange={(next: string, details: BaseCombobox.Root.ChangeEventDetails) => {
+        /*
+         * Only what is typed. On closing, Base UI puts the selected label back
+         * in the box, which here is always none: as the list closes whenever a
+         * name matches nobody, that would erase the name being typed.
+         */
+        if (details.reason !== 'input-change') return
         onQueryChange(next)
         setOpen(true)
       }}
