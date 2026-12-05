@@ -76,8 +76,6 @@ export const nextMatch = {
   'dayLine.story.joined': '{count, plural, one {Entrou} other {Entraram}} {names}',
   'dayLine.story.left': '{count, plural, one {Saiu} other {Saíram}} {names}',
   'dayLine.story.none': 'Sem escalação registrada',
-  'dayLine.you.next': 'Você entra na próxima, pelo {team}',
-  'dayLine.you.outside': 'Você é o {turn}º de fora',
   'dayLine.tv.next': 'Próxima',
   /* Step 2: Dia do jogo during a match (the "Próxima" row and the viewer's own turn). */
   'nextRow.open': 'Ver e mudar a próxima partida',

@@ -510,11 +510,19 @@ export function proposeNextMatches(
     )
     const lineup = withoutPlayers(side.lineup, leaving)
     const kept = squadOf(lineup)
-    const coming = [...pickedFor(side.id), ...[...mine].filter((id) => here(id))].filter(
-      (id, index, all) =>
-        !kept.includes(id) && picked.get(id) !== other.id && all.indexOf(id) === index,
+    const named = pickedFor(side.id).filter((id) => !kept.includes(id))
+    const own = [...mine].filter(
+      (id) => here(id) && !kept.includes(id) && !named.includes(id) && picked.get(id) !== other.id,
     )
-    return { ...side, lineup: joining(lineup, coming) }
+    /*
+     * Someone moved here from the other side comes with the move. One of the
+     * team who sat the last match out only takes a place that is free: with a
+     * loan in it, "the same teams" is the same people, not seven against five.
+     */
+    const moved = own.filter((id) => lastOnes.has(id))
+    const room = Math.max(0, squadOf(side.lineup).length - kept.length - named.length - moved.length)
+    const back = own.filter((id) => !lastOnes.has(id)).slice(0, room)
+    return { ...side, lineup: joining(lineup, [...named, ...moved, ...back]) }
   }
   const rematch = proposal(
     { kind: 'rematch' },
