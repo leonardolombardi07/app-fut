@@ -6,7 +6,8 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { planGames } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
-import { colon, dot, versus } from '@/lib/punctuation'
+import { colon, dot, space, versus } from '@/lib/punctuation'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function RefereeSheet(props: ComponentProps<typeof RefereeSheetContent>) {
@@ -31,6 +32,7 @@ function RefereeSheetContent({
   onOpenChange: (open: boolean) => void
   championship: Championship
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const format = useFormat()
   const { competition, matches, teams } = championship
@@ -104,7 +106,11 @@ function RefereeSheetContent({
                   className="flex min-h-10 flex-wrap items-center gap-x-2"
                 >
                   <span className="font-semibold">
-                    {teams.get(match.homeTeamId)?.name} {versus} {teams.get(match.awayTeamId)?.name}
+                    {[
+                      teamNameById(teamName, teams, match.homeTeamId),
+                      versus,
+                      teamNameById(teamName, teams, match.awayTeamId),
+                    ].join(space)}
                   </span>
                   {match.scheduledAt ? (
                     <span className="text-text-muted">

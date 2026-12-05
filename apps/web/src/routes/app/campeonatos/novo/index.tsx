@@ -11,6 +11,7 @@ import {
   type Stage,
   isBracketStage,
   mainSlot,
+  givenName,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
@@ -110,13 +111,14 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       playersPerTeam: TeamSize.parse(playersPerTeam),
       matchMinutes,
       restMinutes,
-      teams: draftTeams.map((team, index) => ({
-        name:
-          team.name.trim() === ''
-            ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
-            : team.name.trim(),
-        ...(team.colours === undefined ? {} : { colours: team.colours }),
-      })),
+      teams: draftTeams.map((team) => {
+        /* A team left unnamed is sent without one: it is called by its place. */
+        const name = givenName(team.name)
+        return {
+          ...(name === undefined ? {} : { name }),
+          ...(team.colours === undefined ? {} : { colours: team.colours }),
+        }
+      }),
       players,
     })
     setSaving(false)

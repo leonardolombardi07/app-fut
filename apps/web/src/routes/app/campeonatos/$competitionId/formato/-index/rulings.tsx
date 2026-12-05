@@ -25,6 +25,7 @@ import { useDescribeRuling } from '@/lib/competition/describe-ruling'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
+import { competitionTeamNameById, useTeamName } from '@/lib/team-label'
 
 type Drafting = 'withdrawal' | 'points' | undefined
 
@@ -152,6 +153,7 @@ function RulingSheet({
   drafting: Drafting
   onClose: () => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { competition } = championship
   const gone = withdrawalsOf(championship.rulings)
@@ -221,7 +223,7 @@ function RulingSheet({
           required
           value={teamId}
           data-testid="ruling-team"
-          options={candidates.map((team) => ({ value: team.id, label: team.name }))}
+          options={candidates.map((team) => ({ value: team.id, label: teamName(team) }))}
           onValueChange={setTeamId}
         />
         {drafting === 'withdrawal' ? (
@@ -300,7 +302,7 @@ function RulingSheet({
                   <FormattedMessage
                     id="ruling.preview.move"
                     values={{
-                      team: competition.teams.find((team) => team.id === move.teamId)?.name ?? '',
+                      team: competitionTeamNameById(intl, competition, move.teamId),
                       from: move.from,
                       to: move.to,
                     }}

@@ -32,6 +32,7 @@ import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look
 import { EventSheet, startOf } from '../../../../-shared/match/event-sheet'
 import { TallySheet } from '../tally-sheet'
 import { type SessionDay } from '../use-session-day'
+import { useTeamName } from '@/lib/team-label'
 
 const looks: Record<ReviewItem['severity'], { icon: LucideIcon; text: string }> = {
   danger: { icon: CircleAlert, text: 'text-danger' },
@@ -263,6 +264,7 @@ function LinesFix({
   day: SessionDay
   onEdit: (editing: Editing) => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   return (
     <div className="flex flex-col gap-2">
@@ -278,7 +280,7 @@ function LinesFix({
         const lines = events.filter(
           (event): event is EditableEvent => wanted.has(event.id) && isEditable(event),
         )
-        const context = { squad: day.squad, match, home, away, credited }
+        const context = { squad: day.squad, match, home, away, teamName, credited }
         return (
           <div key={row.matchId} className="flex flex-col">
             <Link
@@ -314,7 +316,7 @@ function LinesFix({
                         {team === undefined ? null : (
                           <span className="text-text-muted">
                             {dot}
-                            {team.name}
+                            {teamName(team)}
                           </span>
                         )}
                       </span>

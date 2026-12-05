@@ -27,6 +27,7 @@ import { GroupMark } from '../group-mark'
 import { ResultDisc, ResultRecord } from '../result-disc'
 import { occasionLink } from './occasion'
 import { useVirtualList } from '../virtual-list'
+import { sideName } from '@/lib/team-label'
 
 /*
  * One player's games, day by day: each day they played as a card that leads
@@ -347,6 +348,7 @@ function TeamName({
   /** The home side reads towards the score. */
   end?: boolean
 }) {
+  const intl = useIntl()
   if (!team) return <span className="min-w-0 flex-1" />
   return (
     <span
@@ -356,8 +358,13 @@ function TeamName({
         mine ? 'font-semibold text-text' : 'text-text-muted',
       )}
     >
-      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="sm" />
-      <span className="min-w-0 truncate">{team.name}</span>
+      <TeamBadge
+        colours={team.colours}
+        picture={teamPicture(team)}
+        name={sideName(intl, team)}
+        size="sm"
+      />
+      <span className="min-w-0 truncate">{sideName(intl, team)}</span>
     </span>
   )
 }

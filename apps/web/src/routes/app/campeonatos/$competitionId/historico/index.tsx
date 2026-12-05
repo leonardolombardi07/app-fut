@@ -10,6 +10,7 @@ import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { LogLine, useDescribeEntry } from '../-shared/log-entry'
 import { pageHead } from '@/lib/head'
+import { useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/historico/')({
   head: () => pageHead({ title: 'meta.competition.history.title' }),
@@ -32,6 +33,7 @@ type Filter = 'all' | 'team' | 'decisions'
  * too; the public page does not.
  */
 function History({ championship }: { championship: Championship }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const log = useCompetitionLog(championship.competition.id)
   const describe = useDescribeEntry(championship)
@@ -75,7 +77,7 @@ function History({ championship }: { championship: Championship }) {
             value={teamId}
             options={championship.competition.teams.map((team) => ({
               value: team.id,
-              label: team.name,
+              label: teamName(team),
             }))}
             onValueChange={setTeamId}
           />

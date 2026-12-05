@@ -28,6 +28,7 @@ import { MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
 import { CompareIcon } from '../compare-icon'
 import { peekOnClick, usePeek } from '../player-peek'
 import { type SquadPlayer } from '../use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /*
  * What can be done with a player, for the card's menu and for their panel:
@@ -67,6 +68,7 @@ export function PlayerMenu({
 }) {
   const { groupId, sessionId, teams, move, reorder, share, absent, ties } = commands
   const peek = usePeek()
+  const teamName = useTeamName()
   const open = destinations(teams, pick)
   const own = teams.find((team) => team.id === pick.teamId)
   const cards = own ? cardsOf(own) : []
@@ -143,7 +145,7 @@ export function PlayerMenu({
                 <TeamBadge
                   colours={team.colours}
                   picture={teamPicture(team)}
-                  name={team.name}
+                  name={teamName(team)}
                   size="sm"
                   className="size-4"
                 />
@@ -152,7 +154,7 @@ export function PlayerMenu({
                 move(pick, { kind: 'team', teamId: team.id })
               }}
             >
-              {team.name}
+              {teamName(team)}
             </MenuItem>
           ))}
         </MenuGroup>
@@ -167,7 +169,7 @@ export function PlayerMenu({
                 share(pick, team.id)
               }}
             >
-              {team.name}
+              {teamName(team)}
             </MenuItem>
           ))}
         </MenuGroup>
@@ -185,7 +187,7 @@ export function PlayerMenu({
             move(pick, { kind: 'bench', teamId: own.id })
           }}
         >
-          <FormattedMessage id="board.move.bench" values={{ team: own.name }} />
+          <FormattedMessage id="board.move.bench" values={{ team: teamName(own) }} />
         </MenuItem>
       ) : null}
       {move && pick.teamId !== null ? (
@@ -229,6 +231,7 @@ export function PlayerPanelActions({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const peek = usePeek()
   const { groupId, sessionId, teams, move, ties } = commands
   const own = teams.find((team) => team.id === pick.teamId)
@@ -260,10 +263,10 @@ export function PlayerPanelActions({
               <TeamBadge
                 colours={team.colours}
                 picture={teamPicture(team)}
-                name={team.name}
+                name={teamName(team)}
                 size="sm"
               />
-              <FormattedMessage id="board.move.team" values={{ team: team.name }} />
+              <FormattedMessage id="board.move.team" values={{ team: teamName(team) }} />
             </Button>
           ))}
           {own && !own.lineup.bench.includes(pick.playerId) ? (
@@ -274,7 +277,7 @@ export function PlayerPanelActions({
                 act({ kind: 'bench', teamId: own.id })
               }}
             >
-              <FormattedMessage id="board.move.bench" values={{ team: own.name }} />
+              <FormattedMessage id="board.move.bench" values={{ team: teamName(own) }} />
             </Button>
           ) : null}
           {own ? (
@@ -297,7 +300,7 @@ export function PlayerPanelActions({
               options={others.map(({ team, other }) => ({
                 value: `${team.id}/${other.playerId}`,
                 label: nameFor(other),
-                group: team.name,
+                group: teamName(team),
               }))}
               onValueChange={(value) => {
                 const chosen = others.find(

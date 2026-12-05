@@ -7,6 +7,7 @@ import { lazySheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { type BoardPlace } from '../team-board/board-place'
 import { type SharedTeam } from './lineup-text'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * Whose lineups are shared: several of a board's teams (picked in the sheet),
@@ -34,11 +35,12 @@ export function ShareLineups({
   className?: string | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const [open, setOpen] = useState(false)
   if (source.kind === 'board' && source.teams.length === 0) return null
   const label =
     source.kind === 'team'
-      ? intl.formatMessage({ id: 'share.team.label' }, { team: source.team.name })
+      ? intl.formatMessage({ id: 'share.team.label' }, { team: teamName(source.team) })
       : intl.formatMessage({
           id: source.kind === 'match' ? 'share.match.label' : 'share.board.label',
         })

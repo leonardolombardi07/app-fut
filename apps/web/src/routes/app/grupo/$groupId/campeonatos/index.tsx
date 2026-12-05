@@ -37,6 +37,7 @@ import {
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
 import { lazySheet } from '@/components/ui/sheet'
+import { competitionTeamName } from '@/lib/team-label'
 
 /* A new championship is a drawer with the format builder: loaded as its button is neared. */
 const newChampionship = lazySheet(() =>
@@ -141,7 +142,7 @@ function Competitions({ groupId }: { groupId: GroupId }) {
               ? ''
               : (seriesNames.get(competition.series.seriesId) ?? ''),
             intl.formatMessage({ id: `format.${competition.format}` }),
-            ...competition.teams.map((team) => team.name),
+            ...competition.teams.map((team) => competitionTeamName(intl, competition, team)),
             ...people,
           ].join(' '),
         ),

@@ -4128,7 +4128,6 @@
                         },
                         "required": [
                           "id",
-                          "name",
                           "lineup",
                           "order",
                           "cardOrder",
@@ -4564,10 +4563,14 @@
                                               "type": "string",
                                               "minLength": 1
                                             }
+                                          },
+                                          "ordinal": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 999
                                           }
                                         },
                                         "required": [
-                                          "name",
                                           "lineup"
                                         ]
                                       },
@@ -4664,10 +4667,14 @@
                                               "type": "string",
                                               "minLength": 1
                                             }
+                                          },
+                                          "ordinal": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 999
                                           }
                                         },
                                         "required": [
-                                          "name",
                                           "lineup"
                                         ]
                                       }
@@ -4882,10 +4889,14 @@
                                               "type": "string",
                                               "minLength": 1
                                             }
+                                          },
+                                          "ordinal": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 999
                                           }
                                         },
                                         "required": [
-                                          "name",
                                           "lineup"
                                         ]
                                       },
@@ -4982,10 +4993,14 @@
                                               "type": "string",
                                               "minLength": 1
                                             }
+                                          },
+                                          "ordinal": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 999
                                           }
                                         },
                                         "required": [
-                                          "name",
                                           "lineup"
                                         ]
                                       }
@@ -9202,7 +9217,6 @@
                               },
                               "required": [
                                 "id",
-                                "name",
                                 "lineup",
                                 "order",
                                 "cardOrder"
@@ -28407,7 +28421,6 @@
                                   },
                                   "required": [
                                     "id",
-                                    "name",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -28597,7 +28610,6 @@
                                   },
                                   "required": [
                                     "id",
-                                    "name",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -28970,7 +28982,6 @@
                         },
                         "required": [
                           "id",
-                          "name",
                           "lineup"
                         ]
                       },
@@ -29075,7 +29086,6 @@
                         },
                         "required": [
                           "id",
-                          "name",
                           "lineup"
                         ]
                       },
@@ -29461,7 +29471,6 @@
                         },
                         "required": [
                           "id",
-                          "name",
                           "lineup"
                         ]
                       },
@@ -29566,7 +29575,6 @@
                         },
                         "required": [
                           "id",
-                          "name",
                           "lineup"
                         ]
                       },
@@ -45659,7 +45667,8 @@
                             },
                             "name": {
                               "type": "string",
-                              "minLength": 2
+                              "minLength": 1,
+                              "maxLength": 24
                             },
                             "colours": {
                               "minItems": 1,
@@ -45672,8 +45681,7 @@
                             }
                           },
                           "required": [
-                            "teamId",
-                            "name"
+                            "teamId"
                           ]
                         }
                       },
@@ -46393,7 +46401,6 @@
                                   },
                                   "required": [
                                     "id",
-                                    "name",
                                     "lineup",
                                     "order",
                                     "cardOrder"
@@ -46583,7 +46590,6 @@
                                   },
                                   "required": [
                                     "id",
-                                    "name",
                                     "lineup",
                                     "order",
                                     "cardOrder"

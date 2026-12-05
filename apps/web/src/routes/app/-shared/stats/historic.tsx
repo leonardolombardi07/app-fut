@@ -6,7 +6,7 @@ import {
   type Player,
   type PlayerId,
 } from '@repo/domain'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { FormattedMessage, useIntl, type IntlShape } from 'react-intl'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import {
@@ -17,6 +17,7 @@ import {
   type CardOrigin,
 } from './highlight-card'
 import { startOf } from './occasion'
+import { labelText, sideName } from '@/lib/team-label'
 
 /*
  * The period's games worth retelling: the comeback, the thrashing, the one
@@ -26,7 +27,10 @@ import { startOf } from './occasion'
  */
 
 /** A match's sides and score, read from the winner when there is one. */
-function told(moment: MatchMoment): {
+function told(
+  intl: IntlShape,
+  moment: MatchMoment,
+): {
   home: string
   away: string
   winner: string
@@ -36,7 +40,9 @@ function told(moment: MatchMoment): {
   lost: number
 } {
   const sides = moment.match.context.sides
-  const names = sides ? { home: sides.home.name, away: sides.away.name } : { home: '', away: '' }
+  const names = sides
+    ? { home: sideName(intl, sides.home), away: sideName(intl, sides.away) }
+    : { home: '', away: '' }
   const homeWon = moment.home >= moment.away
   return {
     ...names,
@@ -73,7 +79,7 @@ export function Historic({
   const facts: CardFact[] = []
   const comeback = records.biggestComeback
   if (comeback) {
-    const game = told(comeback)
+    const game = told(intl, comeback)
     facts.push({
       id: 'comeback',
       title: intl.formatMessage({ id: 'stats.historic.comeback' }),
@@ -92,7 +98,7 @@ export function Historic({
   }
   const thrashing = records.biggestWin
   if (thrashing) {
-    const game = told(thrashing)
+    const game = told(intl, thrashing)
     facts.push({
       id: 'thrashing',
       title: intl.formatMessage({ id: 'stats.record.biggestWin' }),
@@ -108,7 +114,7 @@ export function Historic({
   }
   const goals = records.mostGoalsMatch
   if (goals) {
-    const game = told(goals)
+    const game = told(intl, goals)
     facts.push({
       id: 'most-goals',
       title: intl.formatMessage({ id: 'stats.record.mostGoalsMatch' }),
@@ -127,7 +133,7 @@ export function Historic({
     facts.push({
       id: 'stay',
       title: intl.formatMessage({ id: 'stats.historic.stay' }),
-      subjects: [textSubject(stay.team)],
+      subjects: [textSubject(labelText(intl, stay.team))],
       value: intl.formatMessage({ id: 'stats.record.wins' }, { count: stay.wins }),
       detail: line(
         intl.formatMessage({ id: 'stats.historic.stay.detail' }),
@@ -140,7 +146,7 @@ export function Historic({
   const show = records.bestMatch
   const star = show === undefined ? undefined : players.get(show.playerId)
   if (show && star) {
-    const game = told(show)
+    const game = told(intl, show)
     facts.push({
       id: 'show',
       title: intl.formatMessage({ id: 'stats.historic.show' }),

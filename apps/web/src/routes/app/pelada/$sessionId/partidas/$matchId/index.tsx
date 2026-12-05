@@ -49,6 +49,7 @@ import { Scoreboard } from '../../../../-shared/match/scoreboard'
 import { Timeline } from '../../../../-shared/match/timeline'
 import { dropFromMatch, reinforceMatch } from '../../../../-shared/match/reinforce'
 import { pageHead } from '@/lib/head'
+import { useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({
   head: () => pageHead({ title: 'meta.session.match.title' }),
@@ -84,6 +85,7 @@ function MatchDetail({
   matchId: Match['id']
   member: boolean
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const group = useGroup(session.groupId)
   const format = useFormat()
@@ -258,7 +260,7 @@ function MatchDetail({
                   sessionId: session.id,
                   before: [team],
                   after: [next],
-                  label: { id: 'change.team.formation', values: { team: team.name } },
+                  label: { id: 'change.team.formation', values: { team: teamName(team) } },
                 })
               }}
               reinforcements={
@@ -282,7 +284,7 @@ function MatchDetail({
                       sessionId: session.id,
                       before: [team],
                       after: [withReinforcement(team, playerId)],
-                      label: { id: 'change.match.reinforcement', values: { team: team.name } },
+                      label: { id: 'change.match.reinforcement', values: { team: teamName(team) } },
                     })
                   }}
                   onRemove={(side, playerId) =>
@@ -299,7 +301,7 @@ function MatchDetail({
                   pages={teamPages}
                   className="focus-visible:outline-on-pitch"
                 >
-                  {team.name}
+                  {teamName(team)}
                 </TeamLink>
               )}
               onColours={
@@ -323,7 +325,7 @@ function MatchDetail({
                   events={events}
                   teamName={(team) => (
                     <TeamLink sessionId={session.id} teamId={team.id} pages={teamPages}>
-                      {team.name}
+                      {teamName(team)}
                     </TeamLink>
                   )}
                 />

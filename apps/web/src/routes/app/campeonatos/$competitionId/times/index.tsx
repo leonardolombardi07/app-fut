@@ -17,6 +17,7 @@ import { pageHead } from '@/lib/head'
 import { useChampionshipTeams } from './-shared/use-championship-teams'
 import { useChampionshipAdding } from './-index/adding'
 import { useOpenSignedUp } from './-index/signed-up-side'
+import { TeamNamesProvider } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/')({
   head: () => pageHead({ title: 'meta.competition.teams.title' }),
@@ -106,37 +107,39 @@ function Teams({
           <FormattedMessage id="championship.teams.hint" />
         </p>
       ) : null}
-      <BoardEditor
-        place={data.place}
-        groupId={groupId}
-        board={board}
-        squad={squad}
-        bonds={data.bonds}
-        insights={data.insights}
-        playersPerTeam={competition.playersPerTeam}
-        editable={editable}
-        commit={data.commit}
-        mayAddTeams={mayAddTeams(competition, {
-          firstStageComplete: championship.view.stages[0]?.complete ?? false,
-          now: at,
-        })}
-        generates={generates}
-        generateAbout={
-          <p className="text-sm text-text-muted">
-            <FormattedMessage
-              id="championship.teams.generate.about"
-              values={{ count, size: competition.playersPerTeam }}
-            />
-          </p>
-        }
-        adding={adding}
-        onParticipants={openSignedUp}
-        ties={{ view: data.can('ties.view'), edit: data.can('ties.edit') }}
-        checksGone={false}
-        emptyText={{ title: 'championship.teams.few', hint: 'championship.teams.few.hint' }}
-        waitingOrderLabel="board.waiting.order.signedUp"
-        fill
-      />
+      <TeamNamesProvider place={{ kind: 'competition', competition, board: board.teams }}>
+        <BoardEditor
+          place={data.place}
+          groupId={groupId}
+          board={board}
+          squad={squad}
+          bonds={data.bonds}
+          insights={data.insights}
+          playersPerTeam={competition.playersPerTeam}
+          editable={editable}
+          commit={data.commit}
+          mayAddTeams={mayAddTeams(competition, {
+            firstStageComplete: championship.view.stages[0]?.complete ?? false,
+            now: at,
+          })}
+          generates={generates}
+          generateAbout={
+            <p className="text-sm text-text-muted">
+              <FormattedMessage
+                id="championship.teams.generate.about"
+                values={{ count, size: competition.playersPerTeam }}
+              />
+            </p>
+          }
+          adding={adding}
+          onParticipants={openSignedUp}
+          ties={{ view: data.can('ties.view'), edit: data.can('ties.edit') }}
+          checksGone={false}
+          emptyText={{ title: 'championship.teams.few', hint: 'championship.teams.few.hint' }}
+          waitingOrderLabel="board.waiting.order.signedUp"
+          fill
+        />
+      </TeamNamesProvider>
     </div>
   )
 }

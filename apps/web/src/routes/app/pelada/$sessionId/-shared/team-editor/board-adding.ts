@@ -13,6 +13,7 @@ import { type Candidate, type CandidateGroup } from '../../../../-shared/player-
 import { type BoardAdding } from '../../../../-shared/team-board/adding'
 import { moved, type Edit } from '../../../../-shared/team-board/team-actions'
 import { type SessionDay } from '../use-session-day'
+import { useTeamName } from '@/lib/team-label'
 
 /** Where someone lands once they can play: a team, or the people waiting. */
 type Pending = ReadonlyMap<PlayerId, TeamId | null>
@@ -35,6 +36,7 @@ export function useBoardAdding(
   onEdit: (edit: Edit) => void,
 ): BoardAdding {
   const intl = useIntl()
+  const teamName = useTeamName()
   const { session, roster, squad, can } = day
   const memberships = useMemberships(session.groupId)
   const [pending, setPending] = useState<Pending>(() => new Map())
@@ -52,6 +54,7 @@ export function useBoardAdding(
     const target: BoardTarget =
       column === null ? { kind: 'waiting' } : { kind: 'team', teamId: column }
     const edit = moved(
+      teamName,
       [...teams],
       squad,
       { playerId, teamId: teamOf(playerId)?.id ?? null },
@@ -99,7 +102,9 @@ export function useBoardAdding(
         const rank = absent ? 2 : team === undefined ? 0 : 1
         const detail = absent
           ? intl.formatMessage({ id: 'board.add.absent' })
-          : (team?.name ?? intl.formatMessage({ id: 'board.add.waiting' }))
+          : team === undefined
+            ? intl.formatMessage({ id: 'board.add.waiting' })
+            : teamName(team)
         return [{ rank, candidate: { player: person.player, name: person.name, detail } }]
       })
       .sort((a, b) => a.rank - b.rank || byName(a.candidate, b.candidate))

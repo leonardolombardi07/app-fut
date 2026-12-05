@@ -30,6 +30,7 @@ import { NumbersCard } from './-index/numbers-card'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
 import { useChampionshipMediaScope } from './-shared/media-scope'
 import { pageHead } from '@/lib/head'
+import { useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/')({
   head: () => pageHead({ title: 'meta.competition.overview.title' }),
@@ -79,6 +80,7 @@ function attentionArea(kind: Attention['kind']) {
 
 function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const at = useNow()
   const courts = useCourts(championship.competition)
   const [openId, setOpenId] = useState<string>()
@@ -146,7 +148,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
               role="status"
             >
               <Trophy aria-hidden="true" className="size-9 text-volt" />
-              <FormattedMessage id="competition.champion" values={{ team: champion.name }} />
+              <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
             </p>
           </StageCard>
         ) : null}

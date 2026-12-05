@@ -7,6 +7,7 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { recordCard } from '@/lib/data'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { buzz } from './buzz'
+import { useTeamName } from '@/lib/team-label'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function CardSheet(props: ComponentProps<typeof CardSheetContent>) {
@@ -36,6 +37,7 @@ function CardSheetContent({
   /** Called with the carded player's name and the colour. */
   onLogged: (name: string, card: 'yellow' | 'red') => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const [card, setCard] = useState<'yellow' | 'red'>('yellow')
   const [side, setSide] = useState<'home' | 'away'>('home')
@@ -65,8 +67,8 @@ function CardSheetContent({
           value={side}
           onValueChange={setSide}
           options={[
-            { value: 'home', label: home.name },
-            { value: 'away', label: away.name },
+            { value: 'home', label: teamName(home) },
+            { value: 'away', label: teamName(away) },
           ]}
         />
         <ul className="flex flex-wrap gap-2">

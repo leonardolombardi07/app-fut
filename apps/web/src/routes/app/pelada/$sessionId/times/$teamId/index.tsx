@@ -13,6 +13,7 @@ import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { TeamMatches } from './-index/team-matches'
 import { pageHead } from '@/lib/head'
+import { TeamNamesProvider, sessionTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/times/$teamId/')({
   params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },
@@ -60,40 +61,42 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
   }
 
   return (
-    <Screen
-      group={group}
-      title={team.name}
-      kicker={intl.formatMessage(
-        { id: 'session.when' },
-        { day: format.date(session.startsAt), time: format.time(session.startsAt) },
-      )}
-      back={{ to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }}
-      actions={
-        <ShareLineups
-          source={{ kind: 'team', place: { kind: 'session', sessionId: session.id }, team }}
+    <TeamNamesProvider place={{ kind: 'session', teams }}>
+      <Screen
+        group={group}
+        title={sessionTeamName(intl, teams, team)}
+        kicker={intl.formatMessage(
+          { id: 'session.when' },
+          { day: format.date(session.startsAt), time: format.time(session.startsAt) },
+        )}
+        back={{ to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }}
+        actions={
+          <ShareLineups
+            source={{ kind: 'team', place: { kind: 'session', sessionId: session.id }, team }}
+          />
+        }
+      >
+        <TeamPage
+          place={{ kind: 'session', sessionId: session.id }}
+          groupId={session.groupId}
+          team={team}
+          teams={teams}
+          compared={compared}
+          aba={aba}
+          onTab={(next) => {
+            void navigate({
+              search: (previous) => ({ ...previous, aba: next }),
+              replace: true,
+              resetScroll: false,
+            })
+          }}
+          data={{ squad: day.squad, bonds: day.bonds, sessionId: session.id }}
+          insights={day.insights}
+          editable={editable}
+          commit={commit}
+          matches={<TeamMatches team={team} day={day} />}
         />
-      }
-    >
-      <TeamPage
-        place={{ kind: 'session', sessionId: session.id }}
-        groupId={session.groupId}
-        team={team}
-        teams={teams}
-        compared={compared}
-        aba={aba}
-        onTab={(next) => {
-          void navigate({
-            search: (previous) => ({ ...previous, aba: next }),
-            replace: true,
-            resetScroll: false,
-          })
-        }}
-        data={{ squad: day.squad, bonds: day.bonds, sessionId: session.id }}
-        insights={day.insights}
-        editable={editable}
-        commit={commit}
-        matches={<TeamMatches team={team} day={day} />}
-      />
-    </Screen>
+      </Screen>
+    </TeamNamesProvider>
   )
 }

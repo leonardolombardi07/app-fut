@@ -42,7 +42,6 @@ export const network = {
     'Pontos corridos (todos contra todos) ou mata-mata. Grupos e outros formatos chegam depois.',
   'competitions.create.submit': 'Criar e gerar a tabela',
   'competitions.create.error': 'Dê um nome ao campeonato.',
-  'competitions.create.teamName': 'Time {number}',
 
   'competition.tab': 'Ver',
   'competition.tab.bracket': 'Chave',

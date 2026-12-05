@@ -5,6 +5,7 @@ import { usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * The scorers in order, each with their face, their team's badge and a tap
@@ -20,6 +21,7 @@ export function ScorerList({
   rows: readonly ScorerRow[]
   testId: string
 }) {
+  const teamName = useTeamName()
   const players = usePlayers()
   const teamOf = new Map(
     championship.competition.teams.flatMap((team) =>
@@ -48,8 +50,8 @@ export function ScorerList({
               ) : null}
               {team ? (
                 <span className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
-                  <TeamBadge name={team.name} colours={team.colours} size="sm" />
-                  <span className="truncate">{team.name}</span>
+                  <TeamBadge name={teamName(team)} colours={team.colours} size="sm" />
+                  <span className="truncate">{teamName(team)}</span>
                 </span>
               ) : null}
             </span>

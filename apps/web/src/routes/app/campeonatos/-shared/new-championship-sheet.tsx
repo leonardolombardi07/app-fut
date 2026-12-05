@@ -17,6 +17,7 @@ import {
   type PlayerId,
   type VenueId,
   competitionPlayers,
+  givenName,
 } from '@repo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
@@ -126,7 +127,7 @@ function draftFrom(
       .sort((a, b) => a.order - b.order)
       .map((team) => ({
         key: team.id,
-        name: team.name,
+        name: team.name ?? '',
         colours: team.colours,
       })),
     players: competitionPlayers(source).filter((id) => members.has(id)),
@@ -268,18 +269,14 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       ...(draft.copied === undefined
         ? {}
         : { discipline: draft.copied.discipline, timeZone: draft.copied.timeZone }),
-      teams: draft.teams.map((team, index) => ({
-        /*
-         * A team left unnamed is created as its place, "Time 2", as the board
-         * names a new team: a stored team has a name (C8.9.3 kept it so; an
-         * optional name reached every screen and every match's snapshot).
-         */
-        name:
-          team.name.trim() === ''
-            ? intl.formatMessage({ id: 'competitions.create.teamName' }, { number: index + 1 })
-            : team.name.trim(),
-        ...(team.colours === undefined ? {} : { colours: team.colours }),
-      })),
+      teams: draft.teams.map((team) => {
+        /* A team left unnamed is sent without one: it is called by its place, "Time 2". */
+        const name = givenName(team.name)
+        return {
+          ...(name === undefined ? {} : { name }),
+          ...(team.colours === undefined ? {} : { colours: team.colours }),
+        }
+      }),
       players: draft.players,
     })
     setSaving(false)

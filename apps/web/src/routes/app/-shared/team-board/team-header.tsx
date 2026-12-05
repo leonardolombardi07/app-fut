@@ -20,6 +20,7 @@ import { ColumnFilterItems } from './column-filter'
 import { renamed, type Edit } from './team-actions'
 import { TeamColourEditor } from './team-colour'
 import { TeamMenu } from './team-menu'
+import { useTeamName } from '@/lib/team-label'
 
 const badgeClass =
   'flex h-7 min-w-7 items-center justify-center rounded-full border border-border px-1.5 text-xs font-bold'
@@ -106,6 +107,7 @@ function Badges({
   bench: BenchCount | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const level = levelOf(team.lineup, squad)
   return (
@@ -116,7 +118,7 @@ function Badges({
         <TeamBadge
           colours={team.colours}
           picture={teamPicture(team)}
-          name={team.name}
+          name={teamName(team)}
           size="sm"
           className="rounded-full"
         />
@@ -130,7 +132,7 @@ function Badges({
       <Popover
         openOnHover
         className="w-72"
-        title={intl.formatMessage({ id: 'board.average.of' }, { team: team.name })}
+        title={intl.formatMessage({ id: 'board.average.of' }, { team: teamName(team) })}
         trigger={
           <button
             type="button"
@@ -169,10 +171,11 @@ function Name({
   onEdit: ((edit: Edit) => void) | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const [editing, setEditing] = useState(false)
   const nameClass = 'block w-full truncate font-display text-2xl leading-none uppercase'
 
-  if (!onEdit) return <h3 className={nameClass}>{team.name}</h3>
+  if (!onEdit) return <h3 className={nameClass}>{teamName(team)}</h3>
   if (!editing) {
     return (
       <h3 className="min-w-0">
@@ -184,7 +187,7 @@ function Name({
             setEditing(true)
           }}
         >
-          {team.name}
+          {teamName(team)}
           <span className="sr-only">
             {space}
             <FormattedMessage id="board.team.rename" />
@@ -202,19 +205,20 @@ function Name({
       data-no-drag
       type="text"
       aria-label={intl.formatMessage({ id: 'team.name' })}
-      defaultValue={team.name}
+      defaultValue={team.name ?? ''}
+      placeholder={teamName({ id: team.id })}
       maxLength={24}
       data-testid="team-name"
       className="min-h-9 w-full rounded-lg border border-border bg-surface px-2 text-base"
       onBlur={(event) => {
         setEditing(false)
-        const edit = renamed(teams, team, event.target.value)
+        const edit = renamed(teamName, teams, team, event.target.value)
         if (edit) onEdit(edit)
       }}
       onKeyDown={(event) => {
         if (event.key === 'Enter') event.currentTarget.blur()
         if (event.key !== 'Escape') return
-        event.currentTarget.value = team.name
+        event.currentTarget.value = team.name ?? ''
         event.currentTarget.blur()
       }}
     />
@@ -254,6 +258,7 @@ export function TeamHeader({
   /** Whether the average's card counts the bench. Absent when no team has one. */
   bench: BenchCount | undefined
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { lineup } = team
   const { unknown } = levelOf(lineup, squad)
@@ -261,10 +266,10 @@ export function TeamHeader({
   const keeperless =
     squadOf(lineup).length > 0 &&
     !squadOf(lineup).some((id) => squad.byId.get(id)?.position === 'goalkeeper')
-  const openLabel = intl.formatMessage({ id: 'board.team.open' }, { team: team.name })
+  const openLabel = intl.formatMessage({ id: 'board.team.open' }, { team: teamName(team) })
   const pinLabel = intl.formatMessage(
     { id: pinned ? 'board.team.unpin' : 'board.team.pin' },
-    { team: team.name },
+    { team: teamName(team) },
   )
 
   return (
@@ -317,7 +322,10 @@ export function TeamHeader({
             <Menu
               trigger={
                 <IconButton
-                  label={intl.formatMessage({ id: 'board.column.filterOf' }, { team: team.name })}
+                  label={intl.formatMessage(
+                    { id: 'board.column.filterOf' },
+                    { team: teamName(team) },
+                  )}
                   data-testid={`team-filter-${team.id}`}
                   className={cn('size-9', columnCount(filter) > 0 && 'bg-surface')}
                 >

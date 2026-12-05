@@ -13,6 +13,7 @@ import { LiveMatch } from './live-match'
 import { MatchLines } from './match-lines'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { useSessionMediaScope } from '../../-shared/media-scope'
+import { useTeamName } from '@/lib/team-label'
 
 const usualLengths = [7, 10, 15]
 
@@ -96,6 +97,7 @@ function NextMatchSetup({ day }: { day: SessionDay }) {
  * The rules of a pelada are proposals: nothing starts by itself.
  */
 export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { session, play, squad } = day
   const live = play.matches.find((match) => match.status === 'live')
@@ -145,10 +147,10 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
           <FormattedMessage
             id="play.ended"
             values={{
-              home: lastHome.name,
+              home: teamName(lastHome),
               homeScore: lastScore.home,
               awayScore: lastScore.away,
-              away: lastAway.name,
+              away: teamName(lastAway),
             }}
           />
         </p>

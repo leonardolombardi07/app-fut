@@ -29,6 +29,7 @@ import {
   type SuggestionGroup,
 } from './suggestions'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
+import { useTeamName } from '@/lib/team-label'
 
 const looks: Record<Severity, { icon: LucideIcon; text: string; tone: BadgeTone }> = {
   danger: { icon: CircleAlert, text: 'text-danger', tone: 'danger' },
@@ -71,6 +72,7 @@ export function SuggestionsPanel({
   onEdit: ((edit: Edit) => void) | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const list = useMemo(
     () => suggestionsFor({ teams, squad, bonds, ties }),
@@ -94,7 +96,11 @@ export function SuggestionsPanel({
         return (
           <FormattedMessage
             id="teams.tips.apart"
-            values={{ a: nameOf(squad, item.a), b: nameOf(squad, item.b), team: item.team.name }}
+            values={{
+              a: nameOf(squad, item.a),
+              b: nameOf(squad, item.b),
+              team: teamName(item.team),
+            }}
           />
         )
       case 'alone':
@@ -104,7 +110,7 @@ export function SuggestionsPanel({
             values={{
               names: names(item.ids.map((id) => nameOf(squad, id))),
               count: item.ids.length,
-              team: item.team.name,
+              team: teamName(item.team),
             }}
           />
         )
@@ -133,7 +139,7 @@ export function SuggestionsPanel({
             id={
               item.severity === 'warning' ? 'teams.tips.colours.clash' : 'teams.tips.colours.near'
             }
-            values={{ a: item.a.name, b: item.b.name }}
+            values={{ a: teamName(item.a), b: teamName(item.b) }}
           />
         )
       case 'size':
@@ -141,8 +147,8 @@ export function SuggestionsPanel({
           <FormattedMessage
             id="teams.tips.size"
             values={{
-              most: item.most.name,
-              least: item.least.name,
+              most: teamName(item.most),
+              least: teamName(item.least),
               more: item.more,
               fewer: item.fewer,
             }}
@@ -152,7 +158,10 @@ export function SuggestionsPanel({
         return (
           <FormattedMessage
             id="teams.tips.keeper"
-            values={{ teams: names(item.teams.map((team) => team.name)), count: item.teams.length }}
+            values={{
+              teams: names(item.teams.map((team) => teamName(team))),
+              count: item.teams.length,
+            }}
           />
         )
       case 'unknown':
@@ -170,20 +179,20 @@ export function SuggestionsPanel({
         size="sm"
         data-testid={`tip-swap-${item.b.id}`}
         onClick={() => {
-          const edit = painted(teams, item.b, colours)
+          const edit = painted(teamName, teams, item.b, colours)
           if (edit) onEdit(edit)
         }}
       >
         {swap.kind === 'shirt' ? (
           <FormattedMessage
             id="teams.tips.colours.shirt"
-            values={{ team: item.b.name, number: swap.index + 1 }}
+            values={{ team: teamName(item.b), number: swap.index + 1 }}
           />
         ) : (
           <FormattedMessage
             id="teams.tips.colours.swap"
             values={{
-              team: item.b.name,
+              team: teamName(item.b),
               colour: intl.formatMessage({ id: `colour.${swap.entry.name}` }),
             }}
           />
@@ -288,6 +297,7 @@ export function SuggestionsPanel({
  * the most common one is marked, so an uneven team reads at a glance.
  */
 function Headcounts({ teams }: { teams: readonly BoardTeam[] }) {
+  const teamName = useTeamName()
   const counts = teams.map((team) => ({ team, count: squadOf(team.lineup).length }))
   const tally = new Map<number, number>()
   for (const { count } of counts) tally.set(count, (tally.get(count) ?? 0) + 1)
@@ -315,11 +325,14 @@ function Headcounts({ teams }: { teams: readonly BoardTeam[] }) {
             <TeamBadge
               colours={team.colours}
               picture={teamPicture(team)}
-              name={team.name}
+              name={teamName(team)}
               size="sm"
             />
             <span className="truncate">
-              <FormattedMessage id="teams.tips.headcount" values={{ team: team.name, count }} />
+              <FormattedMessage
+                id="teams.tips.headcount"
+                values={{ team: teamName(team), count }}
+              />
             </span>
             {uneven ? (
               <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0 text-warning" />

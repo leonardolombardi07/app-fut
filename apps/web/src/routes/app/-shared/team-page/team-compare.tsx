@@ -19,6 +19,7 @@ import { TeamPageLink, type BoardPlace } from '../team-board/board-place'
 import { type TeamPageData } from './team-page-data'
 import { type TeamTab } from './team-search'
 import { teamFacts } from './team-details'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * The other teams of the day, to see one beside this team. Kept in the
@@ -39,6 +40,7 @@ export function CompareWith({
   tab?: TeamTab | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const others = teams.filter((row) => row.id !== team.id)
   if (others.length === 0) return null
   return (
@@ -66,11 +68,11 @@ export function CompareWith({
             <TeamBadge
               colours={row.colours}
               picture={teamPicture(row)}
-              name={row.name}
+              name={teamName(row)}
               size="sm"
               className="size-4 rounded-full"
             />
-            {row.name}
+            {teamName(row)}
             {chosen ? (
               <>
                 <X aria-hidden="true" className="size-3.5" />
@@ -114,6 +116,7 @@ export function TeamComparison({
   day: TeamPageData
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const facts = [teamFacts(teams[0], day), teamFacts(teams[1], day)] as const
   const levels = [levelOf(teams[0].lineup, day.squad), levelOf(teams[1].lineup, day.squad)] as const
@@ -179,10 +182,10 @@ export function TeamComparison({
                 <TeamBadge
                   colours={team.colours}
                   picture={teamPicture(team)}
-                  name={team.name}
+                  name={teamName(team)}
                   size="sm"
                 />
-                <span className="truncate">{team.name}</span>
+                <span className="truncate">{teamName(team)}</span>
               </span>
             </th>
           ))}
@@ -233,6 +236,7 @@ export function TeamComparison({
  */
 export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; day: TeamPageData }) {
   const peek = usePeek()
+  const teamName = useTeamName()
   const [chosen, setChosen] = useState<readonly PlayerId[]>([])
   const titleId = useId()
   const { sessionId } = day
@@ -263,15 +267,20 @@ export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; da
           )}
         >
           {teams.map((team) => (
-            <div key={team.id} role="group" aria-label={team.name} className="flex flex-col gap-2">
+            <div
+              key={team.id}
+              role="group"
+              aria-label={teamName(team)}
+              className="flex flex-col gap-2"
+            >
               <span className="flex items-center gap-1.5 text-sm font-semibold">
                 <TeamBadge
                   colours={team.colours}
                   picture={teamPicture(team)}
-                  name={team.name}
+                  name={teamName(team)}
                   size="sm"
                 />
-                {team.name}
+                {teamName(team)}
               </span>
               <div className="flex flex-wrap gap-1.5">
                 {squadOf(team.lineup).map((playerId) => {

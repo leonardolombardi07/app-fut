@@ -20,10 +20,12 @@ import {
   sameColours,
   type TeamColours,
   type TeamSheet,
+  givenName,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { type IntlShape } from 'react-intl'
 import { type ChangeLabel } from '@/lib/data'
+import { type TeamNamer } from '@/lib/team-label'
 import { nameOf, type Squad } from '../use-squad'
 import { levelOf } from './board-state'
 
@@ -38,38 +40,46 @@ function isKeeper(squad: Squad, pick: BoardPick): boolean {
   return squad.byId.get(pick.playerId)?.position === 'goalkeeper'
 }
 
-function teamName(teams: readonly TeamSheet[], teamId: TeamId): string {
-  return teams.find((team) => team.id === teamId)?.name ?? ''
+function teamName(name: TeamNamer, teams: readonly TeamSheet[], teamId: TeamId): string {
+  const team = teams.find((row) => row.id === teamId)
+  return team === undefined ? '' : name(team)
 }
 
 function moveLabel(
+  name: TeamNamer,
   teams: readonly TeamSheet[],
   squad: Squad,
   pick: BoardPick,
   target: BoardTarget,
 ): ChangeLabel {
-  const name = nameOf(squad, pick.playerId)
-  if (target.kind === 'waiting') return { id: 'change.team.waiting', values: { name } }
+  const player = nameOf(squad, pick.playerId)
+  if (target.kind === 'waiting') return { id: 'change.team.waiting', values: { name: player } }
   if (target.kind === 'player') {
     return {
       id: 'change.team.trade',
-      values: { a: name, b: nameOf(squad, target.pick.playerId) },
+      values: { a: player, b: nameOf(squad, target.pick.playerId) },
     }
   }
   return target.teamId === pick.teamId
-    ? { id: 'change.team.position', values: { name } }
-    : { id: 'change.team.move', values: { name, team: teamName(teams, target.teamId) } }
+    ? { id: 'change.team.position', values: { name: player } }
+    : {
+        id: 'change.team.move',
+        values: { name: player, team: teamName(name, teams, target.teamId) },
+      }
 }
 
 /** A player moved to a target. `undefined` when that changes nothing. */
 export function moved<Team extends TeamSheet>(
+  name: TeamNamer,
   teams: Team[],
   squad: Squad,
   pick: BoardPick,
   target: BoardTarget,
 ): Edit<Team> | undefined {
   const next = movePlayer(teams, pick, target, { keeper: isKeeper(squad, pick) })
-  return next === teams ? undefined : { teams: next, label: moveLabel(teams, squad, pick, target) }
+  return next === teams
+    ? undefined
+    : { teams: next, label: moveLabel(name, teams, squad, pick, target) }
 }
 
 /**
@@ -80,6 +90,7 @@ export function moved<Team extends TeamSheet>(
  * spot would crowd a line past what a pitch can draw.
  */
 export function placed<Team extends TeamSheet>(
+  name: TeamNamer,
   teams: Team[],
   squad: Squad,
   pick: BoardPick,
@@ -100,6 +111,7 @@ export function placed<Team extends TeamSheet>(
   const joined = own.lineup.slots.includes(pick.playerId)
     ? teams
     : moved(
+        name,
         teams,
         squad,
         pick,
@@ -110,15 +122,15 @@ export function placed<Team extends TeamSheet>(
   if (!joined || !team || index < 0) return undefined
   const lineup = placeAt(team.lineup, index, spot)
   if (!lineup) return undefined
-  const name = nameOf(squad, pick.playerId)
   return {
     teams: joined.map((row) => (row.id === teamId ? { ...row, lineup } : row)),
-    label: { id: 'change.team.position', values: { name } },
+    label: { id: 'change.team.position', values: { name: nameOf(squad, pick.playerId) } },
   }
 }
 
 /** A card dropped among a team's cards. */
 export function inserted(
+  name: TeamNamer,
   teams: BoardTeam[],
   squad: Squad,
   pick: BoardPick,
@@ -130,12 +142,13 @@ export function inserted(
   const label: ChangeLabel =
     pick.teamId === teamId
       ? { id: 'change.team.reorder' }
-      : moveLabel(teams, squad, pick, { kind: 'team', teamId })
+      : moveLabel(name, teams, squad, pick, { kind: 'team', teamId })
   return { teams: next, label }
 }
 
 /** Also in another team, staying in their own: the floating goalkeeper. */
 export function shared(
+  name: TeamNamer,
   teams: BoardTeam[],
   squad: Squad,
   pick: BoardPick,
@@ -143,43 +156,50 @@ export function shared(
 ): Edit | undefined {
   const next = sharePlayer(teams, pick.playerId, teamId, { keeper: isKeeper(squad, pick) })
   if (next === teams) return undefined
-  const values = { name: nameOf(squad, pick.playerId), team: teamName(teams, teamId) }
+  const values = { name: nameOf(squad, pick.playerId), team: teamName(name, teams, teamId) }
   return { teams: next, label: { id: 'change.team.share', values } }
 }
 
-export function renamed(teams: BoardTeam[], team: BoardTeam, text: string): Edit | undefined {
-  const name = text.trim()
-  if (name === '' || name === team.name) return undefined
+/** A new name; a blank one clears it, and the team is called by its place again. */
+export function renamed<Team extends TeamSheet>(
+  name: TeamNamer,
+  teams: Team[],
+  team: Team,
+  text: string,
+): Edit<Team> | undefined {
+  const given = givenName(text)
+  if (given === team.name) return undefined
+  function rename(row: Team): Team {
+    const next: Team = { ...row }
+    if (given === undefined) delete next.name
+    else next.name = given
+    return next
+  }
   return {
-    teams: teams.map((row) => (row.id === team.id ? { ...row, name } : row)),
-    label: { id: 'change.team.edit', values: { team: name } },
+    teams: teams.map((row) => (row.id === team.id ? rename(row) : row)),
+    label: { id: 'change.team.edit', values: { team: given ?? name({ id: team.id }) } },
   }
 }
 
 /**
  * How a new team starts: the first palette colour no team wears, and that
  * colour's name, so the board tells teams apart before anyone picks. Past the
- * palette a colour comes round again, so the name is a number nobody has.
+ * palette a colour comes round again, and the team has no name: it is called
+ * by its place (`team-label.ts`), never by a stored "Time 9".
  */
 export function newTeamLook(
   intl: IntlShape,
   teams: readonly TeamSheet[],
-): { name: string; colours: TeamColours } {
+): { name?: string; colours: TeamColours } {
   const entry = freePaletteEntry(teams)
   const colours = paletteColours(entry)
   const worn = teams.some((team) => team.colours?.[0] === entry.colour)
-  if (!worn) return { name: intl.formatMessage({ id: `colour.${entry.name}` }), colours }
-  const names = new Set(teams.map((team) => team.name))
-  let number = teams.length + 1
-  function numbered(at: number): string {
-    return intl.formatMessage({ id: 'competitions.create.teamName' }, { number: at })
-  }
-  while (names.has(numbered(number))) number += 1
-  return { name: numbered(number), colours }
+  return worn ? { colours } : { name: intl.formatMessage({ id: `colour.${entry.name}` }), colours }
 }
 
 /** Colours picked for a team, primary first, or `undefined` for none of its own. */
 export function painted<Team extends TeamSheet>(
+  name: TeamNamer,
   teams: Team[],
   team: Team,
   colours: TeamColours | undefined,
@@ -193,12 +213,13 @@ export function painted<Team extends TeamSheet>(
   }
   return {
     teams: teams.map((row) => (row.id === team.id ? paint(row) : row)),
-    label: { id: 'change.team.colour', values: { team: team.name } },
+    label: { id: 'change.team.colour', values: { team: name(team) } },
   }
 }
 
 /** A team's own picture, or `undefined` for none: its abbreviation on its colours. */
 export function pictured<Team extends TeamSheet>(
+  name: TeamNamer,
   teams: Team[],
   team: Team,
   avatar: MediaFileId | undefined,
@@ -212,27 +233,32 @@ export function pictured<Team extends TeamSheet>(
   }
   return {
     teams: teams.map((row) => (row.id === team.id ? picture(row) : row)),
-    label: { id: 'change.team.avatar', values: { team: team.name } },
+    label: { id: 'change.team.avatar', values: { team: name(team) } },
   }
 }
 
 /** A team's size or formations, as a whole new version of it. */
-export function reformed<Team extends TeamSheet>(teams: Team[], next: Team): Edit<Team> {
+export function reformed<Team extends TeamSheet>(
+  name: TeamNamer,
+  teams: Team[],
+  next: Team,
+): Edit<Team> {
   return {
     teams: teams.map((row) => (row.id === next.id ? next : row)),
-    label: { id: 'change.team.formation', values: { team: next.name } },
+    label: { id: 'change.team.formation', values: { team: name(next) } },
   }
 }
 
 /** A team's size or formation. */
 export function reshaped<Team extends TeamSheet>(
+  name: TeamNamer,
   teams: Team[],
   team: Team,
   lineup: Lineup,
 ): Edit<Team> {
   return {
     teams: teams.map((row) => (row.id === team.id ? { ...row, lineup } : row)),
-    label: { id: 'change.team.formation', values: { team: team.name } },
+    label: { id: 'change.team.formation', values: { team: name(team) } },
   }
 }
 
@@ -305,6 +331,7 @@ function inOrder(team: BoardTeam, compare: (a: PlayerId, b: PlayerId) => number)
  */
 export function sorted(
   intl: IntlShape,
+  name: TeamNamer,
   teams: BoardTeam[],
   team: BoardTeam,
   squad: Squad,
@@ -314,7 +341,7 @@ export function sorted(
   if (next === team) return undefined
   return {
     teams: teams.map((row) => (row.id === team.id ? next : row)),
-    label: { id: 'change.team.sort', values: { team: team.name } },
+    label: { id: 'change.team.sort', values: { team: name(team) } },
   }
 }
 
@@ -349,17 +376,18 @@ export const teamSortLabels: Record<TeamSort, MessageKey> = {
  */
 export function sortedTeams(
   intl: IntlShape,
+  name: TeamNamer,
   teams: BoardTeam[],
   squad: Squad,
   sort: TeamSort,
 ): Edit | undefined {
-  const collator = new Intl.Collator(intl.locale)
+  const collator = new Intl.Collator(intl.locale, { numeric: true })
   const current = [...teams].sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
   const rank = new Map(current.map((team, index) => [team.id, index]))
   const averages = new Map(teams.map((team) => [team.id, levelOf(team.lineup, squad).average]))
   function compare(a: BoardTeam, b: BoardTeam): number {
     const kept = (rank.get(a.id) ?? 0) - (rank.get(b.id) ?? 0)
-    if (sort === 'name') return collator.compare(a.name, b.name) || kept
+    if (sort === 'name') return collator.compare(name(a), name(b)) || kept
     const x = averages.get(a.id) ?? null
     const y = averages.get(b.id) ?? null
     if (x === null || y === null) return x === y ? kept : x === null ? 1 : -1
@@ -383,12 +411,16 @@ export function sortedTeams(
  * Another team of the same shape, right after this one, in the next free
  * colour. Its places start empty: only a goalkeeper may be in two teams.
  */
-export function duplicated(intl: IntlShape, teams: BoardTeam[], team: BoardTeam, id: TeamId): Edit {
-  const { name, colours } = newTeamLook(intl, teams)
+export function duplicated(
+  intl: IntlShape,
+  name: TeamNamer,
+  teams: BoardTeam[],
+  team: BoardTeam,
+  id: TeamId,
+): Edit {
   const copy: BoardTeam = {
     id,
-    name,
-    colours,
+    ...newTeamLook(intl, teams),
     lineup: {
       formation: [...team.lineup.formation],
       slots: team.lineup.slots.map(() => null),
@@ -400,12 +432,12 @@ export function duplicated(intl: IntlShape, teams: BoardTeam[], team: BoardTeam,
   const index = teams.findIndex((row) => row.id === team.id)
   return {
     teams: moveTeam([...teams, copy], id, index + 1),
-    label: { id: 'change.team.duplicate', values: { team: team.name } },
+    label: { id: 'change.team.duplicate', values: { team: name(team) } },
   }
 }
 
 /** Everyone in a team back to waiting. `undefined` when it is empty already. */
-export function emptied(teams: BoardTeam[], team: BoardTeam): Edit | undefined {
+export function emptied(name: TeamNamer, teams: BoardTeam[], team: BoardTeam): Edit | undefined {
   if (team.lineup.slots.every((id) => id === null) && team.lineup.bench.length === 0) {
     return undefined
   }
@@ -419,6 +451,6 @@ export function emptied(teams: BoardTeam[], team: BoardTeam): Edit | undefined {
           }
         : row,
     ),
-    label: { id: 'change.team.empty', values: { team: team.name } },
+    label: { id: 'change.team.empty', values: { team: name(team) } },
   }
 }

@@ -44,6 +44,7 @@ import { LeaderFact } from './-index/leader-fact'
 import { useResenhaSide } from './-index/side-views'
 import { dot } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
+import { sideName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/resenha/')({
   head: () => pageHead({ title: 'meta.session.recap.title' }),
@@ -233,8 +234,9 @@ function Recap({ session }: { session: Session }) {
     for (const match of finished) {
       if (best === undefined || bestTeam !== undefined) break
       const events = eventsByMatch.get(match.id) ?? []
-      if (match.homeTeamId === best[0]) bestTeam = sideStart(match, events, 'home')?.name
-      else if (match.awayTeamId === best[0]) bestTeam = sideStart(match, events, 'away')?.name
+      if (match.homeTeamId === best[0]) bestTeam = sideName(intl, sideStart(match, events, 'home'))
+      else if (match.awayTeamId === best[0])
+        bestTeam = sideName(intl, sideStart(match, events, 'away'))
     }
     return {
       finished,
@@ -269,7 +271,7 @@ function Recap({ session }: { session: Session }) {
         : intl.formatMessage({ id: 'recap.headline.none' })
   const busiest = summary.busiest
   const biggest = numbers.biggestWin
-  const biggestTeam = biggest ? table.teams.get(biggest.winner)?.name : undefined
+  const biggestTeam = biggest ? sideName(intl, table.teams.get(biggest.winner)) : undefined
   const headCount = numbers.players ?? (attendees.length > 0 ? attendees.length : undefined)
   const best = polls.find((row) => row.kind === 'bestPlayer')
   const bestGoal = polls.find((row) => row.kind === 'bestGoal')

@@ -15,6 +15,7 @@ import { FormatCheck, StageBuilder, useFormatCheck } from '../../-shared/stage-b
 import { impactOf } from './-index/impact'
 import { Rulings } from './-index/rulings'
 import { pageHead } from '@/lib/head'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/formato/')({
   head: () => pageHead({ title: 'meta.competition.format.title' }),
@@ -90,6 +91,7 @@ function quickChanges(
 }
 
 function Format({ championship }: { championship: Championship }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const names = useStageNames()
   const { competition } = championship
@@ -183,7 +185,7 @@ function Format({ championship }: { championship: Championship }) {
                   <FormattedMessage
                     id="ruling.preview.move"
                     values={{
-                      team: championship.teams.get(move.teamId)?.name ?? '',
+                      team: teamNameById(teamName, championship.teams, move.teamId),
                       from: move.before,
                       to: move.after,
                     }}

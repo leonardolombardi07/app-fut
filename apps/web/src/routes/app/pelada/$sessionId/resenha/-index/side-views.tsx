@@ -23,6 +23,7 @@ import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { Scoreboard } from '../../../../-shared/match/scoreboard'
 import { Timeline } from '../../../../-shared/match/timeline'
+import { sideName } from '@/lib/team-label'
 
 /*
  * What the resenha opens beside itself: a match, or a team as it played that
@@ -163,7 +164,7 @@ function TeamSide({
   const label = intl.formatMessage({ id: 'recap.side.team.page' })
   return (
     <SideView
-      title={sheet.name}
+      title={sideName(intl, sheet)}
       kicker={intl.formatMessage({ id: 'recap.side.team.kicker' })}
       onClose={onClose}
       testId="recap-team-side"

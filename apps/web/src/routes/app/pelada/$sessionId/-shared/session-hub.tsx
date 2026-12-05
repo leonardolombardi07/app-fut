@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
-import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
+import { useGroup, useSessionTeams, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { useFormat } from '@/lib/format'
@@ -38,6 +38,7 @@ import { type SettingsSection } from './settings/settings-section'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
 import { StripArrows } from '@/components/ui/strip-arrows'
+import { TeamNamesProvider } from '@/lib/team-label'
 
 /* One sheet for every setting of the day, opened at the part the header's date, pin or cog names. */
 const settingsSheet = lazySheet(() =>
@@ -150,6 +151,8 @@ export function SessionHub({
   const viewer = useViewer()
   const venues = useVenues()
   const group = useGroup(session.groupId)
+  /* Nameless teams are called by their column: every screen of the day says so alike. */
+  const teams = useSessionTeams(session.id)
   const { can } = useStanding(session.groupId, viewer.playerId)
   const [settings, setSettings] = useState<{ open: boolean; section: SettingsSection }>({
     open: false,
@@ -399,7 +402,7 @@ export function SessionHub({
           fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
         )}
       >
-        {children}
+        <TeamNamesProvider place={{ kind: 'session', teams }}>{children}</TeamNamesProvider>
       </main>
       {fill ? null : <ScrollTop />}
       <HubBar

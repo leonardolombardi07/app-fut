@@ -14,6 +14,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
 import { setMatchColours, teamPicture } from '@/lib/data'
 import { ColoursEditor } from '../colours-editor'
+import { useTeamName } from '@/lib/team-label'
 
 /* One name per shirt, in the team's order. */
 const shirtNames = [
@@ -83,6 +84,7 @@ function SideColours({
   team: BoardTeam | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const worn = sheet.colours?.[0]
   const shirts = team?.colours ?? []
   return (
@@ -91,15 +93,15 @@ function SideColours({
         <TeamBadge
           colours={sheet.colours}
           picture={teamPicture(sheet)}
-          name={sheet.name}
+          name={teamName(sheet)}
           size="sm"
         />
-        <span className="truncate">{sheet.name}</span>
+        <span className="truncate">{teamName(sheet)}</span>
       </h3>
       {shirts.length > 0 && team ? (
         <div
           role="group"
-          aria-label={intl.formatMessage({ id: 'match.colours.shirts' }, { team: team.name })}
+          aria-label={intl.formatMessage({ id: 'match.colours.shirts' }, { team: teamName(team) })}
           className="flex flex-wrap gap-2"
         >
           {shirts.map((colour, index) => (

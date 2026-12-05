@@ -39,6 +39,7 @@ import {
   type CardSort,
   type Edit,
 } from './team-actions'
+import { useTeamName } from '@/lib/team-label'
 
 export const sortIcons: Record<CardSort, LucideIcon> = {
   ratingUp: ArrowUpNarrowWide,
@@ -86,6 +87,7 @@ export function TeamMenu({
   tone?: 'default' | 'onPitch'
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const index = teams.findIndex((row) => row.id === team.id)
   const cards = cardsOf(team)
   const [picturing, setPicturing] = useState(false)
@@ -101,7 +103,7 @@ export function TeamMenu({
       <Menu
         trigger={
           <IconButton
-            label={intl.formatMessage({ id: 'board.team.edit' }, { team: team.name })}
+            label={intl.formatMessage({ id: 'board.team.edit' }, { team: teamName(team) })}
             data-testid={`team-menu-${team.id}`}
             className={cn('size-9', tone === 'onPitch' && 'text-on-pitch hover:bg-pitch')}
           >
@@ -109,7 +111,7 @@ export function TeamMenu({
           </IconButton>
         }
       >
-        <MenuGroup heading={team.name}>
+        <MenuGroup heading={teamName(team)}>
           {place === undefined ? null : (
             <MenuLink
               icon={<LayoutPanelTop />}
@@ -156,7 +158,7 @@ export function TeamMenu({
                     />
                   }
                 >
-                  {other.name}
+                  {teamName(other)}
                 </MenuLink>
               ))}
             </MenuSubmenu>
@@ -175,7 +177,7 @@ export function TeamMenu({
                     icon={<Icon />}
                     testId={`team-sort-${sort}`}
                     onSelect={() => {
-                      const edit = sorted(intl, teams, team, squad, sort)
+                      const edit = sorted(intl, teamName, teams, team, squad, sort)
                       if (edit) onEdit(edit)
                     }}
                   >
@@ -229,7 +231,7 @@ export function TeamMenu({
             testId="team-empty"
             disabled={cards.length === 0}
             onSelect={() => {
-              const edit = emptied(teams, team)
+              const edit = emptied(teamName, teams, team)
               if (edit) onEdit(edit)
             }}
           >
@@ -243,7 +245,7 @@ export function TeamMenu({
             onSelect={() => {
               onEdit({
                 teams: teams.filter((row) => row.id !== team.id),
-                label: { id: 'change.team.remove', values: { team: team.name } },
+                label: { id: 'change.team.remove', values: { team: teamName(team) } },
               })
             }}
           >
@@ -255,7 +257,7 @@ export function TeamMenu({
         labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
         open={colouring}
         onOpenChange={setColouring}
-        title={intl.formatMessage({ id: 'board.team.colour' }, { team: team.name })}
+        title={intl.formatMessage({ id: 'board.team.colour' }, { team: teamName(team) })}
       >
         <div className="pb-4">
           <ColourChoices team={team} teams={teams} onEdit={onEdit} />
@@ -267,7 +269,7 @@ export function TeamMenu({
           open={picturing}
           onOpenChange={setPicturing}
           title={intl.formatMessage({ id: 'team.avatar' })}
-          description={team.name}
+          description={teamName(team)}
         >
           <div className="pb-4">
             <TeamAvatarField
@@ -275,7 +277,7 @@ export function TeamMenu({
               groupId={groupId}
               bare
               onChange={(avatar) => {
-                const edit = pictured(teams, team, avatar)
+                const edit = pictured(teamName, teams, team, avatar)
                 if (edit) onEdit(edit)
               }}
             />

@@ -16,6 +16,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { recordSubstitution } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { nameOf, type Squad } from '../use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * A substitution in two taps: who goes out, then who comes in. It saves on the
@@ -75,6 +76,7 @@ function Form({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const [side, setSide] = useState<Side>('home')
   const [outId, setOutId] = useState<PlayerId>()
   const [minute, setMinute] = useState('')
@@ -116,8 +118,8 @@ function Form({
           setOutId(undefined)
         }}
         options={[
-          { value: 'home', label: home.name },
-          { value: 'away', label: away.name },
+          { value: 'home', label: teamName(home) },
+          { value: 'away', label: teamName(away) },
         ]}
       />
       {live ? null : (

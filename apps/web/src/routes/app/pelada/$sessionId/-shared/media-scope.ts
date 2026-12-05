@@ -12,6 +12,7 @@ import { useIntl } from 'react-intl'
 import { useAttendances, useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
 import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
 import { type SessionPlay } from './use-session-play'
+import { sideName } from '@/lib/team-label'
 
 /**
  * Where a pelada's media sit: its matches as they were played, and its people
@@ -43,7 +44,12 @@ export function useSessionMediaScope(session: Session, play: SessionPlay): Media
           name: intl.formatMessage({ id: 'match.title' }, { number: index + 1 }),
           summary: intl.formatMessage(
             { id: 'media.match.summary' },
-            { home: home.name, away: away.name, homeGoals: score.home, awayGoals: score.away },
+            {
+              home: sideName(intl, home),
+              away: sideName(intl, away),
+              homeGoals: score.home,
+              awayGoals: score.away,
+            },
           ),
           lines: lineChoices(intl, nameOf, events),
           players: [...sides.home, ...sides.away],

@@ -20,6 +20,7 @@ import { levelOf } from '../../../../-shared/team-board/board-state'
 import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from './use-match-up'
+import { sideName, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 function optionLabel(
   intl: IntlShape,
@@ -37,7 +38,7 @@ function optionLabel(
   const home = last && sideStart(last.match, last.events, 'home')
   const away = last && sideStart(last.match, last.events, 'away')
   const team = home?.id === plan.teamId ? home : away
-  return intl.formatMessage({ id: 'next.stays' }, { team: team?.name ?? '' })
+  return intl.formatMessage({ id: 'next.stays' }, { team: sideName(intl, team) })
 }
 
 function SidePreview({
@@ -49,15 +50,21 @@ function SidePreview({
   squad: Squad
   entering: ReadonlySet<PlayerId>
 }) {
+  const teamName = useTeamName()
   const format = useFormat()
   const members = squadOf(team.lineup)
   const level = levelOf(team.lineup, squad)
   return (
     <div className="min-w-0 rounded-2xl border-2 border-border p-2">
       <p className="flex items-center gap-1.5">
-        <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="sm" />
+        <TeamBadge
+          colours={team.colours}
+          picture={teamPicture(team)}
+          name={teamName(team)}
+          size="sm"
+        />
         <span className="min-w-0 flex-1 truncate font-display text-xl leading-none uppercase">
-          {team.name}
+          {teamName(team)}
         </span>
         {level.average === null ? null : (
           <span className="font-display text-xl leading-none">{format.average(level.average)}</span>
@@ -93,12 +100,17 @@ function SidePreview({
 }
 
 /** A team in a picker: its badge, then its name, which the search finds. */
-function teamOption(team: BoardTeam): ComboboxOption<TeamId> {
+function teamOption(teamName: TeamNamer, team: BoardTeam): ComboboxOption<TeamId> {
   return {
     value: team.id,
-    label: team.name,
+    label: teamName(team),
     media: (
-      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={team.name} size="sm" />
+      <TeamBadge
+        colours={team.colours}
+        picture={teamPicture(team)}
+        name={teamName(team)}
+        size="sm"
+      />
     ),
   }
 }
@@ -119,6 +131,7 @@ export function MatchUpPicker({
   /** `chips` on court, one tap; `select` in a form. */
   layout: 'chips' | 'select'
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const [adjusting, setAdjusting] = useState(false)
   const { options, selected, pair, picks, last } = matchUp
@@ -206,7 +219,7 @@ export function MatchUpPicker({
             required
             value={picks.home?.id}
             data-testid="pick-home"
-            options={matchUp.teams.map(teamOption)}
+            options={matchUp.teams.map((team) => teamOption(teamName, team))}
             onValueChange={(home) => {
               const away = picks.away?.id
               matchUp.pickTeams(away === undefined || away === home ? { home } : { home, away })
@@ -217,7 +230,9 @@ export function MatchUpPicker({
             required
             value={picks.away?.id}
             data-testid="pick-away"
-            options={matchUp.teams.filter((team) => team.id !== picks.home?.id).map(teamOption)}
+            options={matchUp.teams
+              .filter((team) => team.id !== picks.home?.id)
+              .map((team) => teamOption(teamName, team))}
             onValueChange={(away) => {
               const home = picks.home?.id
               if (home !== undefined) matchUp.pickTeams({ home, away })

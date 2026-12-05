@@ -3,6 +3,7 @@ import { type ReactNode } from 'react'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
+import { useTeamName } from '@/lib/team-label'
 
 /** The bar over a pitch: whose it is and how they line up. */
 export function PitchHeading({
@@ -26,6 +27,7 @@ export function PitchHeading({
   /** In place of the team's name, such as a link to its page. */
   name?: ReactNode
 }) {
+  const teamName = useTeamName()
   return (
     <div
       className={cn(
@@ -37,12 +39,12 @@ export function PitchHeading({
         <TeamBadge
           colours={team.colours}
           picture={teamPicture(team)}
-          name={team.name}
+          name={teamName(team)}
           size="sm"
           className="rounded-full"
         />
       )}
-      <h3 className="min-w-0 flex-1 truncate font-semibold">{name ?? team.name}</h3>
+      <h3 className="min-w-0 flex-1 truncate font-semibold">{name ?? teamName(team)}</h3>
       {children}
       {formation ?? (
         <span className="rounded-full bg-position px-2.5 py-0.5 text-xs font-bold text-on-position">

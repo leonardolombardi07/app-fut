@@ -51,6 +51,7 @@ import { SortMenu } from './sort-menu'
 import { TeamLink } from './team-link'
 import { SuggestionsPanel } from './suggestions-panel'
 import { type BoardTeams } from './use-board-teams'
+import { useTeamName } from '@/lib/team-label'
 
 type TeamsView = 'board' | 'pitch'
 
@@ -126,6 +127,7 @@ export function BoardEditor({
   next?: { label: ReactNode; onNext: () => void }
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const { teams, unsaved, suggesting, setups, setup } = board
   const [view, setView] = useState<TeamsView>('board')
   const [lens, setLens] = useState<Lens>('rating')
@@ -173,18 +175,16 @@ export function BoardEditor({
 
   function addTeam(): void {
     if (!room) return
-    const { name, colours } = newTeamLook(intl, teams)
     const team: BoardTeam = {
       id: newTeamId(),
-      name,
-      colours,
+      ...newTeamLook(intl, teams),
       lineup: emptyLineup(playersPerTeam),
       order: Math.min(99, Math.max(-1, ...teams.map((row) => row.order)) + 1),
       cardOrder: [],
     }
     void commit({
       teams: [...teams, team],
-      label: { id: 'change.team.add', values: { team: name } },
+      label: { id: 'change.team.add', values: { team: teamName(team) } },
     })
   }
 
@@ -216,7 +216,7 @@ export function BoardEditor({
   }
 
   function duplicate(team: BoardTeam): void {
-    void commit(duplicated(intl, teams, team, newTeamId()))
+    void commit(duplicated(intl, teamName, teams, team, newTeamId()))
   }
   const onDuplicate = editable && room ? duplicate : undefined
 
@@ -298,7 +298,7 @@ export function BoardEditor({
           {editable ? (
             <SortMenu
               onSortTeams={(sort) => {
-                const edit = sortedTeams(intl, teams, squad, sort)
+                const edit = sortedTeams(intl, teamName, teams, squad, sort)
                 if (edit) void commit(edit)
               }}
               /* Card order shows only on the board: on the pitch, places decide. */
@@ -435,7 +435,7 @@ export function BoardEditor({
               ? (team) => (
                   <FormationPicker
                     team={team}
-                    onChange={(changed) => void commit(reformed(teams, changed))}
+                    onChange={(changed) => void commit(reformed(teamName, teams, changed))}
                   />
                 )
               : undefined

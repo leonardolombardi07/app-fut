@@ -1,5 +1,6 @@
 import { TeamId, type Competition, type GroupId } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
+import { useIntl } from 'react-intl'
 import { useCompetition, useGroup, useStanding, useViewer } from '@/lib/data'
 import { useChampionship } from '@/lib/competition/use-championship'
 import { NotFound } from '../../../../-shared/not-found'
@@ -11,6 +12,7 @@ import { useManages } from '../../-shared/championship-hub'
 import { useChampionshipTeams } from '../-shared/use-championship-teams'
 import { TeamGames } from './-index/team-games'
 import { pageHead } from '@/lib/head'
+import { TeamNamesProvider, competitionTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/$teamId/')({
   params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },
@@ -55,6 +57,7 @@ function Team({
   groupId: GroupId
   teamId: TeamId
 }) {
+  const intl = useIntl()
   const group = useGroup(groupId)
   const championship = useChampionship(competition)
   const manages = useManages(competition)
@@ -67,36 +70,38 @@ function Team({
   const compared = com === teamId ? undefined : teams.find((row) => row.id === com)
 
   return (
-    <Screen
-      group={group}
-      title={team.name}
-      kicker={competition.name}
-      back={{
-        to: '/app/campeonatos/$competitionId/times',
-        params: { competitionId: competition.id },
-      }}
-      actions={<ShareLineups source={{ kind: 'team', place: data.place, team }} />}
-    >
-      <TeamPage
-        place={data.place}
-        groupId={groupId}
-        team={team}
-        teams={teams}
-        compared={compared}
-        aba={aba}
-        onTab={(next) => {
-          void navigate({
-            search: (previous) => ({ ...previous, aba: next }),
-            replace: true,
-            resetScroll: false,
-          })
+    <TeamNamesProvider place={{ kind: 'competition', competition }}>
+      <Screen
+        group={group}
+        title={competitionTeamName(intl, competition, team)}
+        kicker={competition.name}
+        back={{
+          to: '/app/campeonatos/$competitionId/times',
+          params: { competitionId: competition.id },
         }}
-        data={{ squad: data.squad, bonds: data.bonds }}
-        insights={data.insights}
-        editable={data.editable}
-        commit={data.commit}
-        matches={<TeamGames team={team} championship={championship} />}
-      />
-    </Screen>
+        actions={<ShareLineups source={{ kind: 'team', place: data.place, team }} />}
+      >
+        <TeamPage
+          place={data.place}
+          groupId={groupId}
+          team={team}
+          teams={teams}
+          compared={compared}
+          aba={aba}
+          onTab={(next) => {
+            void navigate({
+              search: (previous) => ({ ...previous, aba: next }),
+              replace: true,
+              resetScroll: false,
+            })
+          }}
+          data={{ squad: data.squad, bonds: data.bonds }}
+          insights={data.insights}
+          editable={data.editable}
+          commit={data.commit}
+          matches={<TeamGames team={team} championship={championship} />}
+        />
+      </Screen>
+    </TeamNamesProvider>
   )
 }

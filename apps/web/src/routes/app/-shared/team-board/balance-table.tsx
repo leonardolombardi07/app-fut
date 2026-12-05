@@ -9,6 +9,7 @@ import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { type Squad } from '../use-squad'
 import { levelOf, strengthOf } from './board-state'
+import { useTeamName } from '@/lib/team-label'
 
 /*
  * How the teams compare, for the board's Sugestoes (C7.2.3): their averages
@@ -34,6 +35,7 @@ function leaderOf(values: readonly (number | null)[]): number | undefined {
  */
 export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; squad: Squad }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const rows = teams
     .flatMap((team) => {
@@ -61,10 +63,10 @@ export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; sq
                 <TeamBadge
                   colours={team.colours}
                   picture={teamPicture(team)}
-                  name={team.name}
+                  name={teamName(team)}
                   size="sm"
                 />
-                <span className="truncate text-sm font-semibold">{team.name}</span>
+                <span className="truncate text-sm font-semibold">{teamName(team)}</span>
               </span>
               <span className="flex items-baseline justify-end gap-2 tabular-nums">
                 <span className="text-xs text-text-muted">
@@ -98,7 +100,7 @@ export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; sq
             <span className="sr-only">
               {intl.formatMessage(
                 { id: 'teams.averages.spoken' },
-                { team: team.name, average: format.average(average) },
+                { team: teamName(team), average: format.average(average) },
               )}
             </span>
           </li>
@@ -115,6 +117,7 @@ export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; sq
  */
 export function BalanceTable({ teams, squad }: { teams: readonly TeamSheet[]; squad: Squad }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const playing = teams.filter((team) => squadOf(team.lineup).length > 0)
   const strengths = playing.map((team) => strengthOf(squadOf(team.lineup), squad))
@@ -146,11 +149,11 @@ export function BalanceTable({ teams, squad }: { teams: readonly TeamSheet[]; sq
                   <TeamBadge
                     colours={team.colours}
                     picture={teamPicture(team)}
-                    name={team.name}
+                    name={teamName(team)}
                     size="sm"
                   />
                   <span className="w-full truncate text-xs font-normal text-text-muted">
-                    {team.name}
+                    {teamName(team)}
                   </span>
                 </span>
               </th>
@@ -198,17 +201,17 @@ export function BalanceTable({ teams, squad }: { teams: readonly TeamSheet[]; sq
             <TeamBadge
               colours={team.colours}
               picture={teamPicture(team)}
-              name={team.name}
+              name={teamName(team)}
               size="sm"
             />
             <span className="min-w-0 pt-0.5">
               {groups.length === 0 ? (
-                <FormattedMessage id="teams.leads.none" values={{ team: team.name }} />
+                <FormattedMessage id="teams.leads.none" values={{ team: teamName(team) }} />
               ) : (
                 <FormattedMessage
                   id="teams.leads"
                   values={{
-                    team: team.name,
+                    team: teamName(team),
                     groups: intl.formatList(
                       groups.map((group) =>
                         intl.formatMessage({ id: `attribute.group.${group}` }).toLowerCase(),

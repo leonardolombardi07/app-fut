@@ -20,6 +20,7 @@ import { plain } from '../../../-shared/share/send'
 import { type CardSection, type ShareCard } from '../../../-shared/share/share-image'
 import { ShareSheet, type ShareChoice } from '../../../-shared/share/share-sheet'
 import { useSessionPlay, type SessionPlay } from './use-session-play'
+import { sideName } from '@/lib/team-label'
 
 /** The leaders a message can carry: the ones people talk about after a pelada. */
 const leaderStats = ['goals', 'assists', 'wins', 'saves', 'cards'] as const
@@ -134,7 +135,7 @@ function dayMessage({
             { id: 'share.text.table.row' },
             {
               position: row.rank,
-              team: plain(table.teams.get(row.teamId)?.name ?? ''),
+              team: plain(sideName(intl, table.teams.get(row.teamId))),
               points: row.points,
               won: row.won,
               drawn: row.drawn,
@@ -158,8 +159,8 @@ function dayMessage({
           return intl.formatMessage(
             { id: match.status === 'live' ? 'share.text.match.live' : 'share.text.match.row' },
             {
-              home: plain(home?.name ?? ''),
-              away: plain(away?.name ?? ''),
+              home: plain(sideName(intl, home)),
+              away: plain(sideName(intl, away)),
               score: scoreText(scoreOf(match, events)),
             },
           )
@@ -223,7 +224,7 @@ function dayCard({
       title: intl.formatMessage({ id: 'share.part.table' }),
       rows: table.rows.map((row) => ({
         position: row.rank,
-        name: table.teams.get(row.teamId)?.name ?? '',
+        name: sideName(intl, table.teams.get(row.teamId)),
         value: intl.formatMessage({ id: 'share.image.points' }, { points: row.points }),
       })),
     })
@@ -239,8 +240,8 @@ function dayCard({
           line: intl.formatMessage(
             { id: 'share.text.match.row' },
             {
-              home: sideStart(match, events, 'home')?.name ?? '',
-              away: sideStart(match, events, 'away')?.name ?? '',
+              home: sideName(intl, sideStart(match, events, 'home')),
+              away: sideName(intl, sideStart(match, events, 'away')),
               score: scoreText(scoreOf(match, events)),
             },
           ),

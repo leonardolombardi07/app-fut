@@ -7,7 +7,6 @@ import {
   sharedPlayers,
   sideStart,
   squadOf,
-  sideOf,
   withoutPlayers,
   wornAgainst,
   type Bonds,
@@ -42,6 +41,18 @@ export type Choice =
   | { kind: 'teams' }
   /** Colours only: just the score. */
   | { kind: 'bare' }
+
+/** A team as a match is asked to start with it: none of its board's own fields. */
+function sheetOf(team: TeamSheet): TeamSheet {
+  return {
+    id: team.id,
+    ...(team.name === undefined ? {} : { name: team.name }),
+    ...(team.colours === undefined ? {} : { colours: team.colours }),
+    ...(team.avatar === undefined ? {} : { avatar: team.avatar }),
+    lineup: team.lineup,
+    ...(team.reinforcements === undefined ? {} : { reinforcements: team.reinforcements }),
+  }
+}
 
 export function choiceKey(choice: Choice): string {
   if (choice.kind !== 'plan') return choice.kind
@@ -182,11 +193,10 @@ export function useMatchUp({
       /* Against a team in the same shirt, the visitors wear an alternative of theirs. */
       const awayColours = wornAgainst(picks.away.colours, picks.home.colours)
       return {
-        home: { ...sideOf(picks.home), id: picks.home.id, lineup: home },
+        home: { ...sheetOf(picks.home), lineup: home },
         away: {
-          ...sideOf(picks.away),
+          ...sheetOf(picks.away),
           ...(awayColours === undefined ? {} : { colours: awayColours }),
-          id: picks.away.id,
           lineup: both.size === 0 ? away : withoutPlayers(away, both),
         },
         keepAsTeams: false,
@@ -199,11 +209,14 @@ export function useMatchUp({
       const team = teams.find((row) => row.id === (from?.id ?? id))
       const entry = teamPalette[place]
       const colours = team ? team.colours : (from?.colours ?? paletteColours(entry))
+      /* A team with no name keeps having none; a new one is named after its shirt. */
+      const name =
+        from === undefined ? intl.formatMessage({ id: `colour.${entry.name}` }) : from.name
       return {
         id: from?.id ?? id,
         ...(colours === undefined ? {} : { colours }),
         ...(team?.avatar === undefined ? {} : { avatar: team.avatar }),
-        name: from?.name ?? intl.formatMessage({ id: `colour.${entry.name}` }),
+        ...(name === undefined ? {} : { name }),
         lineup: emptyLineup(session.playersPerTeam),
       }
     }

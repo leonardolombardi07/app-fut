@@ -4,6 +4,7 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
 import { scoreText, versus } from '@/lib/punctuation'
 import { type Championship } from '@/lib/competition/use-championship'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * The team's games in the championship, played and to play. Who played a
@@ -11,6 +12,7 @@ import { type Championship } from '@/lib/competition/use-championship'
  * names the team that holds its place now.
  */
 export function TeamGames({ team, championship }: { team: BoardTeam; championship: Championship }) {
+  const teamName = useTeamName()
   const games = championship.matches.flatMap((match) => {
     if (match.status === 'discarded' || match.context.kind !== 'competition') return []
     if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []
@@ -38,20 +40,20 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
           <TeamBadge
             colours={home.colours}
             picture={teamPicture(home)}
-            name={home.name}
+            name={teamName(home)}
             size="sm"
           />
-          <span className="sr-only">{home.name}</span>
+          <span className="sr-only">{teamName(home)}</span>
           <span className="font-display text-xl">
             {played ? scoreText(scoreOf(match, events)) : versus}
           </span>
           <TeamBadge
             colours={away.colours}
             picture={teamPicture(away)}
-            name={away.name}
+            name={teamName(away)}
             size="sm"
           />
-          <span className="sr-only">{away.name}</span>
+          <span className="sr-only">{teamName(away)}</span>
         </li>
       ))}
     </ul>

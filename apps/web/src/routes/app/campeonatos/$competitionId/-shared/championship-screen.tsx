@@ -4,6 +4,7 @@ import { useCompetition } from '@/lib/data'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { NotFound } from '../../../-shared/not-found'
 import { ChampionshipHub, useManages, type ChampionshipArea } from './championship-hub'
+import { TeamNamesProvider } from '@/lib/team-label'
 
 /**
  * One area of a championship: the frame, and the championship computed once
@@ -44,8 +45,10 @@ function Loaded({
   const championship = useChampionship(competition)
   const manages = useManages(competition)
   return (
-    <ChampionshipHub competition={competition} area={area} fill={fill}>
-      {children(championship, manages)}
-    </ChampionshipHub>
+    <TeamNamesProvider place={{ kind: 'competition', competition }}>
+      <ChampionshipHub competition={competition} area={area} fill={fill}>
+        {children(championship, manages)}
+      </ChampionshipHub>
+    </TeamNamesProvider>
   )
 }

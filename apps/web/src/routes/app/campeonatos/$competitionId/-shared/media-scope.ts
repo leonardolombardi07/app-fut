@@ -13,6 +13,7 @@ import { useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot } from '@/lib/punctuation'
 import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared/media/scope'
+import { competitionTeamName } from '@/lib/team-label'
 
 /**
  * Where a championship's media sit: its games, played or not, in the order of
@@ -64,11 +65,19 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
           summary: played
             ? intl.formatMessage(
                 { id: 'media.match.summary' },
-                { home: home.name, away: away.name, homeGoals: score.home, awayGoals: score.away },
+                {
+                  home: competitionTeamName(intl, competition, home),
+                  away: competitionTeamName(intl, competition, away),
+                  homeGoals: score.home,
+                  awayGoals: score.away,
+                },
               )
             : intl.formatMessage(
                 { id: 'media.match.versus' },
-                { home: home.name, away: away.name },
+                {
+                  home: competitionTeamName(intl, competition, home),
+                  away: competitionTeamName(intl, competition, away),
+                },
               ),
           lines: lineChoices(intl, nameOf, events),
           players: [...sides.home, ...sides.away],

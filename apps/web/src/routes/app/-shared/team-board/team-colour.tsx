@@ -8,6 +8,7 @@ import { Popover } from '@/components/ui/popover'
 import { Tooltip } from '@/components/ui/tooltip'
 import { ColoursEditor } from '../colours-editor'
 import { painted, type Edit } from './team-actions'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * A team's colours, primary first. Live: a preset applies at once, a picked
@@ -26,7 +27,8 @@ export function TeamColourEditor({
   cue?: boolean
 }) {
   const intl = useIntl()
-  const label = intl.formatMessage({ id: 'board.team.colour' }, { team: team.name })
+  const teamName = useTeamName()
+  const label = intl.formatMessage({ id: 'board.team.colour' }, { team: teamName(team) })
   return (
     <Popover
       title={label}
@@ -36,18 +38,18 @@ export function TeamColourEditor({
           <CueTrigger team={team} label={label} />
         ) : (
           <button
-          type="button"
-          aria-label={label}
-          data-testid={`team-colours-${team.id}`}
-          className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
-        >
-          <TeamBadge
-            colours={team.colours}
-            name={team.name}
-            size="sm"
-            className="size-7 rounded-full"
-          />
-        </button>
+            type="button"
+            aria-label={label}
+            data-testid={`team-colours-${team.id}`}
+            className="rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+          >
+            <TeamBadge
+              colours={team.colours}
+              name={teamName(team)}
+              size="sm"
+              className="size-7 rounded-full"
+            />
+          </button>
         )
       }
     >
@@ -62,6 +64,7 @@ function CueTrigger({
   label,
   ...props
 }: Omit<ComponentProps<'button'>, 'children'> & { team: BoardTeam; label: string }) {
+  const teamName = useTeamName()
   return (
     <Tooltip label={label}>
       <button
@@ -72,7 +75,7 @@ function CueTrigger({
       >
         <TeamBadge
           colours={team.colours}
-          name={team.name}
+          name={teamName(team)}
           size="sm"
           className="-my-px -ml-px size-7 rounded-full"
         />
@@ -93,6 +96,7 @@ export function ColourChoices({
   teams: BoardTeam[]
   onEdit: (edit: Edit) => void
 }) {
+  const teamName = useTeamName()
   const others = teams.filter((row) => row.id !== team.id)
   const base = paletteColour(freePaletteEntry(others))
   return (
@@ -102,7 +106,7 @@ export function ColourChoices({
         base={base}
         testId="team-colours"
         onChange={(colours) => {
-          const edit = painted(teams, team, colours)
+          const edit = painted(teamName, teams, team, colours)
           if (edit) onEdit(edit)
         }}
       />
@@ -112,7 +116,7 @@ export function ColourChoices({
           size="sm"
           data-testid="colour-clear"
           onClick={() => {
-            const edit = painted(teams, team, undefined)
+            const edit = painted(teamName, teams, team, undefined)
             if (edit) onEdit(edit)
           }}
         >

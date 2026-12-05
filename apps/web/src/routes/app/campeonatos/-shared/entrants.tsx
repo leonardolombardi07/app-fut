@@ -25,6 +25,7 @@ import { ListToggle } from '../../-shared/participants/list-toggle'
 import { NameFilter, filterWords, nameMatches } from '../../-shared/participants/name-filter'
 import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/player-search'
 import { PlayerRow } from '../../-shared/player-row'
+import { labelText } from '@/lib/team-label'
 
 /*
  * Who takes part in a new championship, picked one by one: its teams and its
@@ -74,10 +75,7 @@ export function TeamsField({
         <ol className="grid grid-cols-1 gap-2 @xl:grid-cols-2" data-testid="championship-teams">
           {teams.map((team, index) => {
             /* Shown, never stored: a team nobody named is called by its place. */
-            const placeholder = intl.formatMessage(
-              { id: 'competitions.create.teamName' },
-              { number: index + 1 },
-            )
+            const placeholder = labelText(intl, { kind: 'ordinal', ordinal: index + 1 })
             const label = team.name.trim() === '' ? placeholder : team.name.trim()
             return (
               <li

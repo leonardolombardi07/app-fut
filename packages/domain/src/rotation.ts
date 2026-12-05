@@ -226,7 +226,7 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
     const dress = clash ? outgoing : { ...identity, ...(own === undefined ? {} : { colours: own }) }
     const incoming: TeamSheet = {
       id: identity.id,
-      name: identity.name,
+      ...(identity.name === undefined ? {} : { name: identity.name }),
       ...(identity.avatar === undefined ? {} : { avatar: identity.avatar }),
       ...(dress.colours === undefined ? {} : { colours: dress.colours }),
       /* A reforco for the day stays one: read only while still in the lineup. */

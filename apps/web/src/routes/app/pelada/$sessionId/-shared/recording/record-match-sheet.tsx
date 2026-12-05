@@ -27,6 +27,7 @@ import { useMatchUp } from '../match-up/use-match-up'
 import { type SessionDay } from '../use-session-day'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { nameOf } from '../../../../-shared/use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * What is being written down: `score`, the result alone and as much more as
@@ -197,6 +198,7 @@ function Form({
   day: SessionDay
   onSaved: (next: AfterSave, matchId: MatchId) => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { session, play, squad, bonds } = day
   const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'afterwards' })
@@ -258,9 +260,9 @@ function Form({
             return (
               <Stepper
                 key={side}
-                label={team.name}
-                decreaseLabel={intl.formatMessage({ id: 'record.less' }, { team: team.name })}
-                increaseLabel={intl.formatMessage({ id: 'record.more' }, { team: team.name })}
+                label={teamName(team)}
+                decreaseLabel={intl.formatMessage({ id: 'record.less' }, { team: teamName(team) })}
+                increaseLabel={intl.formatMessage({ id: 'record.more' }, { team: teamName(team) })}
                 min={named.length}
                 max={50}
                 value={Math.max(score[side], named.length)}
@@ -288,7 +290,7 @@ function Form({
                 return (
                   <section key={side} className="flex flex-col gap-1.5">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-semibold">{pair[side].name}</h3>
+                      <h3 className="text-sm font-semibold">{teamName(pair[side])}</h3>
                       {named.length === 0 ? null : (
                         <Button
                           variant="ghost"
@@ -332,7 +334,7 @@ function Form({
                         <Volleyball aria-hidden="true" className="size-4 text-danger" />
                         <FormattedMessage
                           id="record.ownGoals"
-                          values={{ team: pair[otherSide(side)].name }}
+                          values={{ team: teamName(pair[otherSide(side)]) }}
                         />
                       </summary>
                       <ul className="flex flex-wrap gap-1.5 pt-1">
@@ -364,7 +366,7 @@ function Form({
                     </details>
                     {named.length === 0 ? null : (
                       <GoalMinutes
-                        team={pair[side].name}
+                        team={teamName(pair[side])}
                         named={named}
                         nameOf={(id) => nameOf(squad, id)}
                         onChange={(next) => {

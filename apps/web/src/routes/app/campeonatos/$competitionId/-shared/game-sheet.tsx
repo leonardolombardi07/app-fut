@@ -44,6 +44,7 @@ import { AbandonPanel } from './abandon-panel'
 import { GameHiring } from './game-hiring'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, scoreText, versus } from '@/lib/punctuation'
+import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /**
  * Everything about one game, for an organizer: when and where, between whom,
@@ -62,6 +63,7 @@ export function GameSheet({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const match = championship.matches.find((row) => row.id === matchId)
   return (
     <Sheet
@@ -72,7 +74,7 @@ export function GameSheet({
       }}
       size="wide"
       title={intl.formatMessage({ id: 'game.sheet' })}
-      {...(match ? { description: describe(championship, match) } : {})}
+      {...(match ? { description: describe(teamName, championship, match) } : {})}
       footer={match ? gameFooter(championship, match) : undefined}
     >
       {match ? <GameBody championship={championship} match={match} courts={courts} /> : null}
@@ -80,9 +82,9 @@ export function GameSheet({
   )
 }
 
-function describe(championship: Championship, match: Match): string {
-  const home = championship.teams.get(match.homeTeamId)?.name ?? ''
-  const away = championship.teams.get(match.awayTeamId)?.name ?? ''
+function describe(teamName: TeamNamer, championship: Championship, match: Match): string {
+  const home = teamNameById(teamName, championship.teams, match.homeTeamId)
+  const away = teamNameById(teamName, championship.teams, match.awayTeamId)
   return `${home} ${versus} ${away}`
 }
 
@@ -96,6 +98,7 @@ function GameBody({
   courts: readonly Court[]
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const { competition, teams, events, view } = championship
   const log = events.get(match.id) ?? []
   const played = championship.played(match)
@@ -104,6 +107,8 @@ function GameBody({
   const stage = stageOfMatch(competition, match)
   const home = teams.get(match.homeTeamId)
   const away = teams.get(match.awayTeamId)
+  const homeName = home === undefined ? '' : teamName(home)
+  const awayName = away === undefined ? '' : teamName(away)
   const outcome = view.outcomes.get(match.id)
   const result = outcome === 'annulled' ? undefined : outcome
   const [day, setDay] = useState(() =>
@@ -153,7 +158,7 @@ function GameBody({
     void planGames({
       competitionId: competition.id,
       plans: [{ matchId: match.id, after: { ...plan, ...after } }],
-      label: { id: label, values: { game: describe(championship, match) } },
+      label: { id: label, values: { game: describe(teamName, championship, match) } },
       announce: label === 'change.game.postponed',
     })
   }
@@ -169,7 +174,7 @@ function GameBody({
     setSaving(false)
   }
 
-  const teamOptions = competition.teams.map((team) => ({ value: team.id, label: team.name }))
+  const teamOptions = competition.teams.map((team) => ({ value: team.id, label: teamName(team) }))
 
   return (
     <div className="flex flex-col gap-5" data-testid="game-sheet">
@@ -206,7 +211,7 @@ function GameBody({
       </div>
 
       <p className="flex items-center justify-center gap-4 text-center" data-testid="game-score">
-        <span className="min-w-0 flex-1 truncate text-right font-semibold">{home?.name}</span>
+        <span className="min-w-0 flex-1 truncate text-right font-semibold">{homeName}</span>
         <span className="font-display text-6xl leading-none tabular-nums">
           {result
             ? scoreText(result)
@@ -214,7 +219,7 @@ function GameBody({
               ? scoreText(scoreOf(match, log))
               : versus}
         </span>
-        <span className="min-w-0 flex-1 truncate text-left font-semibold">{away?.name}</span>
+        <span className="min-w-0 flex-1 truncate text-left font-semibold">{awayName}</span>
       </p>
 
       {outcome === 'annulled' ? (
@@ -434,7 +439,10 @@ function GameBody({
                         void recordGoal({ matchId: match.id, teamId: team.id })
                       }}
                     >
-                      <FormattedMessage id="competition.match.goal" values={{ team: team.name }} />
+                      <FormattedMessage
+                        id="competition.match.goal"
+                        values={{ team: teamName(team) }}
+                      />
                     </Button>
                   ) : null,
                 )}
@@ -464,15 +472,9 @@ function GameBody({
             <div className="flex flex-col gap-3">
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Stepper
-                  label={home?.name ?? ''}
-                  decreaseLabel={intl.formatMessage(
-                    { id: 'game.goal.less' },
-                    { team: home?.name ?? '' },
-                  )}
-                  increaseLabel={intl.formatMessage(
-                    { id: 'game.goal.more' },
-                    { team: home?.name ?? '' },
-                  )}
+                  label={homeName}
+                  decreaseLabel={intl.formatMessage({ id: 'game.goal.less' }, { team: homeName })}
+                  increaseLabel={intl.formatMessage({ id: 'game.goal.more' }, { team: homeName })}
                   min={0}
                   max={30}
                   value={quick.home}
@@ -482,15 +484,9 @@ function GameBody({
                   }}
                 />
                 <Stepper
-                  label={away?.name ?? ''}
-                  decreaseLabel={intl.formatMessage(
-                    { id: 'game.goal.less' },
-                    { team: away?.name ?? '' },
-                  )}
-                  increaseLabel={intl.formatMessage(
-                    { id: 'game.goal.more' },
-                    { team: away?.name ?? '' },
-                  )}
+                  label={awayName}
+                  decreaseLabel={intl.formatMessage({ id: 'game.goal.less' }, { team: awayName })}
+                  increaseLabel={intl.formatMessage({ id: 'game.goal.more' }, { team: awayName })}
                   min={0}
                   max={30}
                   value={quick.away}
@@ -540,19 +536,14 @@ function GameBody({
                       void recordDecider({ matchId: match.id, teamId })
                     }}
                   >
-                    {teams.get(teamId)?.name}
+                    {teamNameById(teamName, teams, teamId)}
                   </Button>
                 ))}
               </div>
             </div>
           ) : null}
           {mayAbandon ? (
-            <AbandonPanel
-              match={match}
-              home={home?.name ?? ''}
-              away={away?.name ?? ''}
-              decided={abandoned}
-            />
+            <AbandonPanel match={match} home={homeName} away={awayName} decided={abandoned} />
           ) : null}
           {edits.has('walkover') ? (
             <Menu
@@ -575,7 +566,7 @@ function GameBody({
                   >
                     <FormattedMessage
                       id={`game.walkover.${absent}`}
-                      values={{ team: (absent === 'away' ? away : home)?.name ?? '' }}
+                      values={{ team: absent === 'away' ? awayName : homeName }}
                     />
                   </MenuItem>
                 ))}

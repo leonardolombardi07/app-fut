@@ -15,6 +15,7 @@ import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
 import { pageHead } from '@/lib/head'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/tabela/')({
   head: () => pageHead({ title: 'meta.competition.table.title' }),
@@ -100,6 +101,7 @@ function SwissNotes({
   championship: Championship
   state: Championship['view']['stages'][number]
 }) {
+  const teamName = useTeamName()
   const round = state.byes.length
   return (
     <div className="flex flex-col gap-1 text-sm" data-testid="swiss-notes">
@@ -111,7 +113,10 @@ function SwissNotes({
           <p key={index} className="text-text-muted">
             <FormattedMessage
               id="swiss.bye"
-              values={{ round: index + 1, team: championship.teams.get(teamId)?.name ?? '' }}
+              values={{
+                round: index + 1,
+                team: teamNameById(teamName, championship.teams, teamId),
+              }}
             />
           </p>
         ) : null,
@@ -138,6 +143,7 @@ function Lots({
   group: number
   rows: readonly TableRow[]
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const [open, setOpen] = useState(false)
   const [order, setOrder] = useState<TableRow[]>([])
@@ -207,7 +213,9 @@ function Lots({
                 className="flex min-h-11 items-center gap-3 rounded-xl bg-surface-muted px-3"
               >
                 <span className="font-display text-xl">{(rank ?? 1) + index}</span>
-                <span className="font-semibold">{championship.teams.get(row.teamId)?.name}</span>
+                <span className="font-semibold">
+                  {teamNameById(teamName, championship.teams, row.teamId)}
+                </span>
               </li>
             ))}
           </ol>

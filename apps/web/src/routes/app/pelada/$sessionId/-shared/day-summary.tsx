@@ -22,6 +22,7 @@ import { PlayerLink } from '../../../-shared/player-peek'
 import { reveal } from '../../../-shared/reveal'
 import { nameOf, type Squad } from '../../../-shared/use-squad'
 import { type SessionPlay } from './use-session-play'
+import { sideName } from '@/lib/team-label'
 
 const shownRows = 5
 
@@ -437,13 +438,13 @@ function dayNumbers(play: Play, intl: IntlShape): Item[] {
   }
   if (several && numbers.biggestWin) {
     const win = numbers.biggestWin
-    const winner = play.table.teams.get(win.winner)?.name
+    const winner = sideName(intl, play.table.teams.get(win.winner))
     const match = play.matches.find((row) => row.id === win.matchId)
     items.push({
       key: 'biggestWin',
       label: 'day.biggestWin',
       value: scoreText({ home: win.goalsFor, away: win.goalsAgainst }),
-      ...(winner === undefined ? {} : { hint: winner }),
+      ...(winner === '' ? {} : { hint: winner }),
       ...(match?.context.kind === 'session'
         ? { match: { sessionId: match.context.sessionId, matchId: match.id } }
         : {}),

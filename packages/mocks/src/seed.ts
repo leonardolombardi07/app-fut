@@ -1342,7 +1342,8 @@ export function createSeed(now: Date): Seed {
     preset: PresetId
     teams: {
       id: string
-      name: string
+      /** Absent: the team has no name and shows its place ("Time 4"). */
+      name?: string
       colour: PaletteName
       colours?: string[]
       players?: string[]
@@ -1373,7 +1374,7 @@ export function createSeed(now: Date): Seed {
       stages: fit.stages,
       teams: input.teams.map((team, order) => ({
         id: team.id,
-        name: team.name,
+        ...(team.name === undefined ? {} : { name: team.name }),
         colours: team.colours ?? paletteHex(team.colour),
         lineup: rosterLineup((team.players ?? []).map(pid), 7),
         order,
@@ -1413,8 +1414,11 @@ export function createSeed(now: Date): Seed {
         return input.teams.find((entry) => entry.id === id)
       }
       function side(id: string) {
+        const name = team(id)?.name
         return {
-          name: team(id)?.name ?? id,
+          ...(name === undefined
+            ? { ordinal: input.teams.findIndex((entry) => entry.id === id) + 1 }
+            : { name }),
           colours: team(id)?.colours ?? paletteHex(team(id)?.colour ?? 'white'),
           lineup: rosterLineup((team(id)?.players ?? []).map(pid), 7),
         }
@@ -1571,7 +1575,8 @@ export function createSeed(now: Date): Seed {
       { id: 'ko-flamengo-beach', name: 'Praia FC', colour: 'blue' },
       { id: 'ko-largo', name: 'Largo do Machado', colour: 'orange' },
       { id: 'ko-outeiro', name: 'Outeiro', colour: 'green' },
-      { id: 'ko-santa', name: 'Santa Teresa', colour: 'yellow' },
+      /* No name: shows its place, "Time 4", everywhere (C9.5). */
+      { id: 'ko-santa', colour: 'yellow' },
     ],
   })
 

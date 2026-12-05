@@ -40,6 +40,7 @@ import { CompareIcon } from '../compare-icon'
 import { PitchHeading } from './pitch-heading'
 import { QuickCompare } from './quick-compare'
 import { TeamShape } from './team-shape'
+import { useTeamName } from '@/lib/team-label'
 
 const dropButton =
   'min-h-11 w-full rounded-xl border-2 border-dashed border-text px-2 text-sm font-semibold'
@@ -185,6 +186,7 @@ export function LineupEditor<Team extends TeamSheet>({
   contentClass?: string | undefined
 }) {
   const intl = useIntl()
+  const called = useTeamName()
   const format = useFormat()
   const [tapped, setTapped] = useState<BoardPick>()
   /* The selected player waits for whom to be compared with. */
@@ -228,7 +230,7 @@ export function LineupEditor<Team extends TeamSheet>({
   function apply(pick: BoardPick, key: string): void {
     const target = targets.get(key)
     if (!target || !onEdit) return
-    const edit = moved(teams, squad, pick, target)
+    const edit = moved(called, teams, squad, pick, target)
     if (!edit) return
     setTapped(undefined)
     onEdit(edit)
@@ -241,7 +243,7 @@ export function LineupEditor<Team extends TeamSheet>({
    */
   function stand(pick: BoardPick, teamId: TeamId, spot: Spot): void {
     if (!onEdit) return
-    const edit = placed(teams, squad, pick, teamId, spot)
+    const edit = placed(called, teams, squad, pick, teamId, spot)
     if (!edit) {
       apply(pick, keyOf.team(teamId))
       return
@@ -403,7 +405,7 @@ export function LineupEditor<Team extends TeamSheet>({
         )}
         <span className="sr-only">
           {space}
-          <FormattedMessage id="board.place.free" values={{ team: team.name }} />
+          <FormattedMessage id="board.place.free" values={{ team: called(team) }} />
         </span>
       </>
     )
@@ -460,7 +462,7 @@ export function LineupEditor<Team extends TeamSheet>({
               apply(picked, key)
             }}
           >
-            <FormattedMessage id="board.move.bench" values={{ team: team.name }} />
+            <FormattedMessage id="board.move.bench" values={{ team: called(team) }} />
           </button>
         ) : null}
       </div>
@@ -640,7 +642,7 @@ export function LineupEditor<Team extends TeamSheet>({
               return (
                 <section
                   key={team.id}
-                  aria-label={team.name}
+                  aria-label={called(team)}
                   data-drop={editable ? keyOf.team(team.id) : undefined}
                   data-testid={`team-${team.id}`}
                   className={cn('min-w-0', focused && '@xl:col-span-2')}
@@ -703,19 +705,19 @@ export function LineupEditor<Team extends TeamSheet>({
                           apply(picked, keyOf.team(team.id))
                         }}
                       >
-                        <FormattedMessage id="board.move.team" values={{ team: team.name }} />
+                        <FormattedMessage id="board.move.team" values={{ team: called(team) }} />
                       </button>
                     ) : null}
                     {addTo(team.id, `add-player-${team.id}`)}
                     {shapes && onEdit ? (
                       <div data-testid={`shape-${team.id}`}>
                         {teamShape?.(team, (lineup) => {
-                          onEdit(reshaped(teams, team, lineup))
+                          onEdit(reshaped(called, teams, team, lineup))
                         }) ?? (
                           <TeamShape
                             lineup={team.lineup}
                             onChange={(lineup) => {
-                              onEdit(reshaped(teams, team, lineup))
+                              onEdit(reshaped(called, teams, team, lineup))
                             }}
                           />
                         )}

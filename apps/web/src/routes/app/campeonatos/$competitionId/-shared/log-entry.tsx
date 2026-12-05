@@ -12,9 +12,11 @@ import { useDescribeRuling } from '@/lib/competition/describe-ruling'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { space, versus } from '@/lib/punctuation'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 /** Words for each kind of entry, read from its data: the screen, not the server, writes them. */
 export function useDescribeEntry(championship: Championship) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const describeRuling = useDescribeRuling(championship.competition)
   const players = usePlayers()
@@ -22,10 +24,10 @@ export function useDescribeEntry(championship: Championship) {
   function game(matchId: MatchId): string {
     const match = matches.find((row) => row.id === matchId)
     if (!match) return intl.formatMessage({ id: 'log.unknownGame' })
-    return `${teams.get(match.homeTeamId)?.name ?? ''} ${versus} ${teams.get(match.awayTeamId)?.name ?? ''}`
+    return `${teamNameById(teamName, teams, match.homeTeamId)} ${versus} ${teamNameById(teamName, teams, match.awayTeamId)}`
   }
   function teamList(ids: readonly TeamId[]): string {
-    return intl.formatList(ids.map((id) => teams.get(id)?.name ?? ''))
+    return intl.formatList(ids.map((id) => teamNameById(teamName, teams, id)))
   }
   function playerList(ids: readonly PlayerId[]): string {
     return intl.formatList(

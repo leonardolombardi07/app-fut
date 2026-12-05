@@ -29,6 +29,7 @@ import { groupLetter } from '../-shared/group-letter'
 import { AddGameSheet } from './-index/add-game-sheet'
 import { GameMenu } from './-index/game-menu'
 import { pageHead } from '@/lib/head'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
   head: () => pageHead({ title: 'meta.competition.games.title' }),
@@ -53,6 +54,7 @@ function GamesScreen() {
 }
 
 function Games({ championship, manages }: { championship: Championship; manages: boolean }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const nowMs = Date.parse(useNow())
   const { competition, matches, view, teams } = championship
@@ -160,7 +162,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
           value={teamId}
           options={[
             { value: 'all', label: intl.formatMessage({ id: 'games.team.all' }) },
-            ...competition.teams.map((team) => ({ value: team.id, label: team.name })),
+            ...competition.teams.map((team) => ({ value: team.id, label: teamName(team) })),
           ]}
           onValueChange={setTeamId}
           trigger={
@@ -168,7 +170,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
               <Users aria-hidden="true" className="size-4" />
               {teamId === 'all'
                 ? intl.formatMessage({ id: 'games.team.all' })
-                : teams.get(teamId as TeamId)?.name}
+                : teamNameById(teamName, teams, teamId as TeamId)}
             </button>
           }
         />
@@ -264,8 +266,8 @@ function Games({ championship, manages }: { championship: Championship; manages:
                     <GameMenu
                       championship={championship}
                       match={match}
-                      home={teams.get(match.homeTeamId)?.name ?? ''}
-                      away={teams.get(match.awayTeamId)?.name ?? ''}
+                      home={teamNameById(teamName, teams, match.homeTeamId)}
+                      away={teamNameById(teamName, teams, match.awayTeamId)}
                       onPlan={() => {
                         setOpenId(match.id)
                       }}

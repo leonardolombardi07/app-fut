@@ -9,6 +9,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { addGame } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { fromLocal } from '@/lib/local-time'
+import { useTeamName } from '@/lib/team-label'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AddGameSheet(props: ComponentProps<typeof AddGameSheetContent>) {
@@ -34,6 +35,7 @@ function AddGameSheetContent({
   championship: Championship
   courts: readonly Court[]
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { competition } = championship
   const stages = manualStages(competition)
@@ -69,7 +71,7 @@ function AddGameSheetContent({
     if (created) onOpenChange(false)
   }
 
-  const options = competition.teams.map((team) => ({ value: team.id, label: team.name }))
+  const options = competition.teams.map((team) => ({ value: team.id, label: teamName(team) }))
 
   return (
     <Sheet

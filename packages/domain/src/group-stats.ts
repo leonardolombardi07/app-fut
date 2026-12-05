@@ -20,6 +20,7 @@ import {
 } from './match'
 import { type Attendance, type Session, type SessionTally } from './session'
 import { calendarDay } from './schedule'
+import { sideLabel, type TeamLabel } from './team-label'
 import { summarizeDay, type DayDetail } from './stats'
 
 /*
@@ -260,14 +261,14 @@ export type GroupRecords = {
    * Most wins in a row by one team in one pelada, two at least: who stayed on
    * longest. A championship has no "winner stays on", so it never counts.
    */
-  longestStay: { sessionId: SessionId; team: string; wins: number } | undefined
+  longestStay: { sessionId: SessionId; team: TeamLabel; wins: number } | undefined
   /**
    * Most matches in a row without a loss by one team in one pelada, two at
    * least: a draw keeps the run going, only a defeat ends it. Read from the
    * match's own sides, like the stay.
    */
   longestUnbeaten:
-    { sessionId: SessionId; team: string; games: number; won: number; drawn: number } | undefined
+    { sessionId: SessionId; team: TeamLabel; games: number; won: number; drawn: number } | undefined
   /**
    * The goal scored earliest into its match, by the minute it carries. Goals
    * without a minute never count: a minute is never guessed. Own goals are
@@ -587,7 +588,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
         const wins = outcome === side ? (stays.get(stayKey) ?? 0) + 1 : 0
         stays.set(stayKey, wins)
         if (wins >= 2 && wins > (records.longestStay?.wins ?? 0)) {
-          records.longestStay = { sessionId, team: match.context.sides[side].name, wins }
+          records.longestStay = { sessionId, team: sideLabel(match.context.sides[side]), wins }
         }
         const previous = unbeaten.get(stayKey) ?? { games: 0, won: 0, drawn: 0 }
         const run =
@@ -598,7 +599,11 @@ export function groupStats(input: GroupStatsInput): GroupStats {
               : { games: 0, won: 0, drawn: 0 }
         unbeaten.set(stayKey, run)
         if (run.games >= 2 && run.games > (records.longestUnbeaten?.games ?? 0)) {
-          records.longestUnbeaten = { sessionId, team: match.context.sides[side].name, ...run }
+          records.longestUnbeaten = {
+            sessionId,
+            team: sideLabel(match.context.sides[side]),
+            ...run,
+          }
         }
       }
     }

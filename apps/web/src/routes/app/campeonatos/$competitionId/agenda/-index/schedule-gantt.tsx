@@ -19,6 +19,7 @@ import { useFormat } from '@/lib/format'
 import { space, versus } from '@/lib/punctuation'
 import { DragGhost } from '../../../../-shared/drag/drag-ghost'
 import { useDrag, type Point } from '../../../../-shared/drag/use-drag'
+import { useTeamName } from '@/lib/team-label'
 
 /*
  * A day of games as lanes, one per court, on a grid of 5-minute columns from
@@ -66,6 +67,7 @@ function Bar({
   clashes: readonly Clash[]
   ghost?: boolean
 }) {
+  const teamName = useTeamName()
   return (
     <span
       className={cn(
@@ -81,18 +83,18 @@ function Bar({
         <TeamBadge
           colours={home.colours}
           picture={teamPicture(home)}
-          name={home.name}
+          name={teamName(home)}
           size="sm"
           className="size-4"
         />
       ) : null}
-      <span className="truncate">{home?.name}</span>
+      <span className="truncate">{teamName(home)}</span>
       <span className="text-text-muted">
         {space}
         {versus}
         {space}
       </span>
-      <span className="truncate">{away?.name}</span>
+      <span className="truncate">{teamName(away)}</span>
       {detail ? <span className="sr-only">{detail}</span> : null}
     </span>
   )
@@ -128,6 +130,7 @@ export function ScheduleGantt({
   onOpen: (match: Match) => void
   onPlace: (placement: Placement) => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const format = useFormat()
   const lanes: { id: string; name: string }[] = [
@@ -241,8 +244,8 @@ export function ScheduleGantt({
                     const label = intl.formatMessage(
                       { id: 'schedule.bar' },
                       {
-                        home: home?.name ?? '',
-                        away: away?.name ?? '',
+                        home: teamName(home),
+                        away: teamName(away),
                         time: format.time(match.scheduledAt ?? ''),
                         court: lane.name,
                         clashes: own.length,

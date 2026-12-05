@@ -15,6 +15,7 @@ import {
   type BoardFilter,
 } from '../team-board/board-filter'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
+import { useTeamName } from '@/lib/team-label'
 
 /** Adds a choice to a list, or takes it out. */
 function toggled<Value>(list: readonly Value[], value: Value): Value[] {
@@ -41,6 +42,7 @@ export function FilterPanel({
   total: number
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const searchId = useId()
   const count = activeCount(filter)
   const label = intl.formatMessage({ id: 'board.filter' })
@@ -158,11 +160,11 @@ export function FilterPanel({
                 <TeamBadge
                   colours={team.colours}
                   picture={teamPicture(team)}
-                  name={team.name}
+                  name={teamName(team)}
                   size="sm"
                   className="rounded-full"
                 />
-                {team.name}
+                {teamName(team)}
               </Chip>
             ))}
           </div>

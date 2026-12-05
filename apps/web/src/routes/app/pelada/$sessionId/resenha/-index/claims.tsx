@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/button'
 import { claimGoal, settleClaim } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { PlayerLink } from '../../../../-shared/player-peek'
+import { useTeamName } from '@/lib/team-label'
 
 type Props = {
   viewerId: PlayerId
@@ -46,6 +47,7 @@ export function Claims({
   eventsByMatch,
   players,
 }: Props) {
+  const teamName = useTeamName()
   const intl = useIntl()
 
   const { claimable, open } = useMemo(() => {
@@ -132,7 +134,7 @@ export function Claims({
                             {displayName(claimant)}
                           </PlayerLink>
                         ),
-                        team: claim.team.name,
+                        team: teamName(claim.team),
                         number: claim.number,
                       }}
                     />
@@ -197,7 +199,7 @@ export function Claims({
               <p>
                 <FormattedMessage
                   id="claims.goal"
-                  values={{ team: goal.team.name, number: goal.number }}
+                  values={{ team: teamName(goal.team), number: goal.number }}
                 />
               </p>
               <Button

@@ -1,8 +1,9 @@
-import { type GroupId, type ReviewAbout } from '@repo/domain'
+import { type GroupId, type ReviewAbout, type TeamId } from '@repo/domain'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
 import { useGroupCompetitions, useMatches, useSessions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { competitionTeamNameById } from '@/lib/team-label'
 
 /**
  * Names what a review is about, in a few words: "Pelada de 12/11", "Jogo de
@@ -54,8 +55,10 @@ export function useAboutLabel(groupId: GroupId): (about: ReviewAbout | undefined
             )
           }
           const competition = competitionById.get(context.competitionId)
-          function teamName(teamId: string) {
-            return competition?.teams.find((team) => team.id === teamId)?.name ?? ''
+          function teamName(teamId: TeamId) {
+            return competition === undefined
+              ? ''
+              : competitionTeamNameById(intl, competition, teamId)
           }
           return intl.formatMessage(
             { id: 'review.about.championshipMatch' },

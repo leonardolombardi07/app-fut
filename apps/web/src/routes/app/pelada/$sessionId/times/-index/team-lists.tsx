@@ -4,12 +4,14 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * The teams for someone from outside the group who plays this session: who is
  * in which team, and nothing of the group's ratings, attributes or history.
  */
 export function TeamLists({ teams, squad }: { teams: readonly TeamSheet[]; squad: Squad }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   if (teams.length === 0) return <EmptyState title={intl.formatMessage({ id: 'teams.none' })} />
   return (
@@ -20,10 +22,10 @@ export function TeamLists({ teams, squad }: { teams: readonly TeamSheet[]; squad
             <TeamBadge
               colours={team.colours}
               picture={teamPicture(team)}
-              name={team.name}
+              name={teamName(team)}
               size="sm"
             />
-            <span className="truncate">{team.name}</span>
+            <span className="truncate">{teamName(team)}</span>
           </h3>
           <ul className="mt-2 text-sm">
             {squadOf(team.lineup).map((id) => (

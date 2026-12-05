@@ -5,6 +5,7 @@ import { space } from '@/lib/punctuation'
 import { ScoreBar } from '../skill/score-bar'
 import { type SquadPlayer } from '../use-squad'
 import { relationOf } from './board-state'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * What is known about a player while deciding where they go: the main groups,
@@ -20,6 +21,7 @@ export function PlayerFacts({
   bonds: Bonds
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const friends = teams.flatMap((team) => {
     const count = squadOf(team.lineup).filter(
@@ -51,7 +53,10 @@ export function PlayerFacts({
           {space}
           {intl.formatList(
             friends.map(({ team, count }) =>
-              intl.formatMessage({ id: 'board.selected.friendsIn' }, { team: team.name, count }),
+              intl.formatMessage(
+                { id: 'board.selected.friendsIn' },
+                { team: teamName(team), count },
+              ),
             ),
             { type: 'conjunction' },
           )}
