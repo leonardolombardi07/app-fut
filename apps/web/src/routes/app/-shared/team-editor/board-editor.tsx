@@ -196,7 +196,7 @@ export function BoardEditor({
   }
 
   if (teams.length === 0 && (!editable || squad.pool.length < 4)) {
-    return (
+    const empty = (
       <EmptyState
         title={intl.formatMessage({ id: editable ? emptyText.title : 'teams.none' })}
         {...(editable
@@ -219,6 +219,15 @@ export function BoardEditor({
             }
           : {})}
       />
+    )
+    /* What goes on around the teams is said even with no teams to show. */
+    return above === undefined ? (
+      empty
+    ) : (
+      <div className="flex flex-col gap-3">
+        {above}
+        {empty}
+      </div>
     )
   }
 

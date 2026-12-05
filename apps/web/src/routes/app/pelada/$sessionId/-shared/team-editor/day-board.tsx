@@ -21,7 +21,6 @@ import { useTeamName } from '@/lib/team-label'
 import { useOpenSide } from '../../../../-shared/player-peek'
 import { SideView } from '../../../../-shared/side-view'
 import { type BoardStatus, type CardMark } from '../../../../-shared/team-board/board-status'
-import { balanceRules } from '../../../../-shared/team-editor/suggest-teams'
 import { type Squad } from '../../../../-shared/use-squad'
 import { useLiveMatchUp } from '../match-up/use-live-match-up'
 import { type MatchUp } from '../match-up/use-match-up'
@@ -276,7 +275,6 @@ export function DayBoard({
     teams: play.teams,
     played,
     playersPerTeam: session.playersPerTeam,
-    balance: balanceRules(bonds, squad.poolIds, 'mixed'),
     ...(live ? { live } : {}),
   })) {
     ofTeam.set(
