@@ -22,7 +22,7 @@ import { useDrag, type Point } from '../drag/use-drag'
 import { usePan } from '../drag/use-pan'
 import { ColumnAdd } from '../player-add/column-add'
 import { nameOf, type Squad } from '../use-squad'
-import { addingOffers, type BoardAdding } from './adding'
+import { addingOffers, newPlayerIn, type BoardAdding } from './adding'
 import { sessionOf, type BoardPlace } from './board-place'
 import { columnMatcher, noColumnFilter, type ColumnFilter } from './board-filter'
 import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
@@ -566,11 +566,7 @@ export function TeamBoard({
                   onPick={(playerId) => {
                     adding.pick(playerId, null)
                   }}
-                  onCreate={
-                    adding.create === undefined
-                      ? undefined
-                      : (name) => adding.create?.(name, null) ?? Promise.resolve(false)
-                  }
+                  onCreate={newPlayerIn(adding, null)}
                   buttonClass={footerClass}
                   testId="add-player-waiting"
                 />
@@ -654,11 +650,7 @@ export function TeamBoard({
                       onPick={(playerId) => {
                         adding.pick(playerId, team.id)
                       }}
-                      onCreate={
-                        adding.create === undefined
-                          ? undefined
-                          : (name) => adding.create?.(name, team.id) ?? Promise.resolve(false)
-                      }
+                      onCreate={newPlayerIn(adding, team.id)}
                       buttonClass={footerClass}
                       testId={`add-player-${team.id}`}
                     />

@@ -37,7 +37,7 @@ export const teams = {
   'playerAdd.search': 'Buscar jogador para adicionar',
   'playerAdd.placeholder': 'Pesquisar jogador…',
   'playerAdd.empty': 'Ninguém com esse nome.',
-  'playerAdd.empty.create': 'Ninguém com esse nome. "Novo jogador" cria com o nome digitado.',
+  'playerAdd.empty.create': 'Ninguém com esse nome. "Novo jogador" cadastra com o nome digitado.',
   'playerAdd.new': 'Novo jogador',
   'playerAdd.close': 'Parar de adicionar',
   'board.add.participants': 'Participantes',

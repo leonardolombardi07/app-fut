@@ -1,6 +1,7 @@
 import { type CompetitionId, type SessionId, type TeamId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { type ComponentProps } from 'react'
+import { type TeamTab } from '../team-page/team-search'
 
 /**
  * Whose teams a board shows: a pelada day's or a championship's. The board,
@@ -17,19 +18,25 @@ export function sessionOf(place: BoardPlace | undefined): SessionId | undefined 
 
 /**
  * A link to a team's page, wherever the team plays. With `compareWith`, the
- * page opens with that other team beside it.
+ * page opens with that other team beside it; with `tab`, on that tab, as
+ * when the page itself switches team.
  */
 export function TeamPageLink({
   place,
   teamId,
   compareWith,
+  tab,
   ...rest
 }: Omit<ComponentProps<'a'>, 'href' | 'target'> & {
   place: BoardPlace
   teamId: TeamId
   compareWith?: TeamId | undefined
+  tab?: TeamTab | undefined
 }) {
-  const search = compareWith === undefined ? {} : { com: compareWith }
+  const search = {
+    ...(compareWith === undefined ? {} : { com: compareWith }),
+    ...(tab === undefined ? {} : { aba: tab }),
+  }
   return place.kind === 'session' ? (
     <Link
       {...rest}

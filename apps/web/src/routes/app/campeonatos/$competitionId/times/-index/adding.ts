@@ -7,8 +7,9 @@ import {
   type PlayerId,
   type TeamId,
 } from '@repo/domain'
+import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { addPlayers, changeCompetitionPlayers, useMemberships } from '@/lib/data'
+import { changeCompetitionPlayers, useMemberships } from '@/lib/data'
 import { type Candidate, type CandidateGroup } from '../../../../-shared/player-add/player-search'
 import { type BoardAdding } from '../../../../-shared/team-board/adding'
 import { moved, type Edit } from '../../../../-shared/team-board/team-actions'
@@ -34,20 +35,28 @@ export function useChampionshipAdding(
   const { competition, squad, groupId } = board
   const memberships = useMemberships(groupId)
   const signedUp = new Set(competitionPlayers(competition))
+  /* Someone new, waiting to be known to the board before joining a team. */
+  const [pending, setPending] = useState<ReadonlyMap<PlayerId, TeamId>>(() => new Map())
+  /*
+   * Whose move is on its way. The championship's teams change only once the
+   * answer has come and the teams are read again, so the next move waits
+   * until this board shows them on a team (or the move was refused): made
+   * before, it would be read from teams without them and take them out.
+   */
+  const [moving, setMoving] = useState<PlayerId>()
 
   function teamOf(playerId: PlayerId): BoardTeam | undefined {
     return teams.find((team) => squadOf(team.lineup).includes(playerId))
   }
 
-  function move(playerId: PlayerId, column: TeamId | null): void {
+  function moveOf(playerId: PlayerId, column: TeamId | null): Edit | undefined {
     const target: BoardTarget =
       column === null ? { kind: 'waiting' } : { kind: 'team', teamId: column }
-    const edit = moved(
-      [...teams],
-      squad,
-      { playerId, teamId: teamOf(playerId)?.id ?? null },
-      target,
-    )
+    return moved([...teams], squad, { playerId, teamId: teamOf(playerId)?.id ?? null }, target)
+  }
+
+  function move(playerId: PlayerId, column: TeamId | null): void {
+    const edit = moveOf(playerId, column)
     if (edit) onEdit(edit)
   }
 
@@ -128,20 +137,41 @@ export function useChampionshipAdding(
     void signUp(playerId)
   }
 
-  async function create(name: string, column: TeamId | null): Promise<boolean> {
-    const [firstName = name, ...rest] = name.split(/\s+/)
-    const lastName = rest.join(' ')
-    const added = await addPlayers(
-      { groupId, players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }] },
-      /* Their sign-up or their team follows, and undoing the first of the two would leave half. */
-      { undoable: false },
-    )
-    const playerId = added?.[0]
-    if (playerId === undefined) return false
-    if (column === null) return signUp(playerId)
-    move(playerId, column)
-    return true
+  /*
+   * Someone the group's sheet just added: signed up, or into the team once the
+   * board knows them, so the move reads the teams as they are by then.
+   */
+  function place(playerId: PlayerId, column: TeamId | null): void {
+    if (column === null) void signUp(playerId)
+    else setPending((current) => new Map(current).set(playerId, column))
   }
 
-  return { groups, has, pick, create }
+  /* Whoever the board has come to know goes to the team they were added from, one at a time. */
+  useEffect(() => {
+    if (moving !== undefined) {
+      if (teamOf(moving) !== undefined) setMoving(undefined)
+      return
+    }
+    for (const [playerId, column] of pending) {
+      if (!squad.byId.has(playerId)) continue
+      const next = new Map(pending)
+      next.delete(playerId)
+      setPending(next)
+      const edit = moveOf(playerId, column)
+      if (edit === undefined) return
+      setMoving(playerId)
+      void board.commit(edit).then((saved) => {
+        if (!saved) setMoving(undefined)
+      })
+      return
+    }
+  })
+
+  return {
+    groups,
+    has,
+    pick,
+    /* Their sign-up or their team follows, and undoing the first of the two would leave half. */
+    create: { groupId, undoable: false, place },
+  }
 }

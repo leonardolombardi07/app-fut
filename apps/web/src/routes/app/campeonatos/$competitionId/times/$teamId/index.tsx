@@ -92,7 +92,7 @@ function Team({
         data={{ squad: data.squad, bonds: data.bonds }}
         insights={data.insights}
         editable={data.editable}
-        commit={(edit) => void data.commit(edit)}
+        commit={data.commit}
         matches={<TeamGames team={team} championship={championship} />}
       />
     </Screen>

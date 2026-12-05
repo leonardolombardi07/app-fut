@@ -17,6 +17,7 @@ import { CompareIcon } from '../compare-icon'
 import { levelOf } from '../team-board/board-state'
 import { TeamPageLink, type BoardPlace } from '../team-board/board-place'
 import { type TeamPageData } from './team-page-data'
+import { type TeamTab } from './team-search'
 import { teamFacts } from './team-details'
 
 /**
@@ -28,11 +29,14 @@ export function CompareWith({
   team,
   teams,
   compared,
+  tab,
 }: {
   place: BoardPlace
   team: BoardTeam
   teams: readonly BoardTeam[]
   compared: TeamId | undefined
+  /** The tab open, kept across the switch. */
+  tab?: TeamTab | undefined
 }) {
   const intl = useIntl()
   const others = teams.filter((row) => row.id !== team.id)
@@ -40,10 +44,10 @@ export function CompareWith({
   return (
     <nav
       aria-label={intl.formatMessage({ id: 'team.compare' })}
-      className="flex flex-wrap items-center gap-1.5"
+      className="flex shrink-0 items-center gap-1.5"
       data-testid="team-compare-with"
     >
-      <span className="text-sm font-semibold">
+      <span className="shrink-0 text-sm font-semibold whitespace-nowrap">
         <FormattedMessage id="team.compare" />
       </span>
       {others.map((row) => {
@@ -54,9 +58,10 @@ export function CompareWith({
             place={place}
             teamId={team.id}
             compareWith={chosen ? undefined : row.id}
+            tab={tab}
             aria-current={chosen ? 'true' : undefined}
             data-testid={`team-compare-${row.id}`}
-            className={chipClass(chosen)}
+            className={cn(chipClass(chosen), 'shrink-0')}
           >
             <TeamBadge
               colours={row.colours}
