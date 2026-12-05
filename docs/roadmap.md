@@ -431,6 +431,18 @@ Waves 4 to 8 were reviewed and accepted on 2026-12-05; the backlog was cleared a
 - [x] **Nameless teams** (C9.5): a team's name is optional for session teams, championship teams and match sides; screens resolve "Time {n}" at the edge through one domain resolver.
 - **"O que os cartões mostram"** (C8.7): dropped by the user on 2026-12-05; the request was never completed.
 
+### Wave 10 (backlog C10.x, 2026-12-05)
+
+Built in seven parallel streams and merged into main, plus the design for teams that change during the day (`docs/design/dynamic-teams.md`, approved with its five recommended answers); its build and a full end-to-end pass follow.
+
+- [x] **Hub shell** (C10.2, C10.3.1, C10.3.2, C10.4.3): the back arrow of a pelada or championship leaves the hub in one step, area switches replace history; headers are two rows with the tools beside the share icon; the pelada settings sheet is one form with Save (the earlier failure was minute-cut times refused by the mock).
+- [x] **Times board** (C10.4.1, C10.4.2, C10.4.5, C10.4.6): Sugestões in the resizable side panel; sort disabled on Campo; failed writes reported above sheets and logged, a command that never answers times out. The reported "cannot change teams" was not reproduced.
+- [x] **Quick score** (C10.6.1): the "Placar de partida" sheet rebuilt around one goal list, teams side by side, shared with championship results.
+- [x] **Group home** (C10.1, C10.5.1, C10.12, C10.13): home cards are the list cards; no empty next-pelada card; destinations sprinkled into their sections, group affinity reachable; Carta do dia on phones and no sideways page scroll.
+- [x] **Polish** (C10.4.4, C10.8): lineups shared as one image or one per team; "Avalie quem jogou" has one button, helper texts behind "?".
+- [x] **Avatars** (C10.10): a group can have a custom picture; every team badge shows the team's picture.
+- [x] **Você and Caixa** (C10.11, C10.14): create group, Descobrir and Meu perfil within reach in Você; the Caixa laid out for phones.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
