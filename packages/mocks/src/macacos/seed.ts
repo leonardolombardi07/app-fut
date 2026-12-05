@@ -777,12 +777,17 @@ export function createMacacosSeed(): MacacosSeed {
       })
     })
 
+    /* A team the old app left unnamed stays so: it is called by its place. */
     function sheetOf(team: OldTeam) {
-      const place = session.teams.indexOf(team) + 1
+      const name = text(team.name, 24)
       return {
-        name: text(team.name, 24) ?? `Time ${String(place)}`,
+        ...(name === undefined ? {} : { name }),
         colours: [team.color.toLowerCase()],
       }
+    }
+    function sideSheetOf(team: OldTeam) {
+      const sheet = sheetOf(team)
+      return 'name' in sheet ? sheet : { ...sheet, ordinal: session.teams.indexOf(team) + 1 }
     }
     session.teams.forEach((team, order) => {
       teams.push({
@@ -806,8 +811,8 @@ export function createMacacosSeed(): MacacosSeed {
           kind: 'session',
           sessionId: session.id,
           sides: {
-            home: { ...sheetOf(home), lineup: lineupOf(match.team1.lineup, size, known) },
-            away: { ...sheetOf(away), lineup: lineupOf(match.team2.lineup, size, known) },
+            home: { ...sideSheetOf(home), lineup: lineupOf(match.team1.lineup, size, known) },
+            away: { ...sideSheetOf(away), lineup: lineupOf(match.team2.lineup, size, known) },
           },
         },
         homeTeamId: match.team1.id,

@@ -52,6 +52,7 @@ import { type AttachMedia } from '../media/line-media'
 import { PlayerAvatar } from '../player-avatar'
 import { nameOf, type Squad } from '../use-squad'
 import { LookIcon, lookLabel } from './event-look'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * Someone of the pelada, with their photo when they have one. Zoomable unless
@@ -286,6 +287,7 @@ function Form({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const at = useNow()
   const formId = useId()
   const [initial] = useState(() => initialState(draft, match))
@@ -332,10 +334,10 @@ function Form({
     }
     return [
       ...onPitch.map((id) =>
-        option(id, intl.formatMessage({ id: 'event.group.onPitch' }, { team: team.name })),
+        option(id, intl.formatMessage({ id: 'event.group.onPitch' }, { team: teamName(team) })),
       ),
       ...bench.map((id) =>
-        option(id, intl.formatMessage({ id: 'event.group.bench' }, { team: team.name })),
+        option(id, intl.formatMessage({ id: 'event.group.bench' }, { team: teamName(team) })),
       ),
     ]
   }
@@ -695,11 +697,12 @@ function TeamChoice({
   onValueChange: (value: SideChoice) => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const choices: { value: SideChoice; label: string; badge: ReactNode }[] = [
     ...(['home', 'away'] as const).map((side) => ({
       value: side,
-      label: teams[side].name,
-      badge: <TeamBadge colours={teams[side].colours} name={teams[side].name} />,
+      label: teamName(teams[side]),
+      badge: <TeamBadge colours={teams[side].colours} name={teamName(teams[side])} />,
     })),
     ...(withNone
       ? [

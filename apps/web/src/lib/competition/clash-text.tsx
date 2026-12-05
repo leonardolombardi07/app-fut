@@ -1,10 +1,12 @@
-import { type Clash, type Competition } from '@repo/domain'
-import { FormattedMessage } from 'react-intl'
+import { type Clash, type Competition, type TeamId } from '@repo/domain'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { competitionTeamNameById } from '@/lib/team-label'
 
 /** One schedule warning in words: who or what clashes, and with what. */
 export function ClashText({ clash, competition }: { clash: Clash; competition: Competition }) {
-  function team(id: string): string {
-    return competition.teams.find((row) => row.id === id)?.name ?? ''
+  const intl = useIntl()
+  function team(id: TeamId): string {
+    return competitionTeamNameById(intl, competition, id)
   }
   function referee(id: string): string {
     return competition.referees.find((row) => row.id === id)?.name ?? ''

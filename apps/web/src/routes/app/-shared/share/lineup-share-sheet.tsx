@@ -19,6 +19,7 @@ import { type ShareCard } from './share-image'
 import { plain } from './send'
 import { ShareSheet, type ShareChoices } from './share-sheet'
 import { type LineupSource } from './share-lineups'
+import { useTeamName } from '@/lib/team-label'
 
 type SheetProps = {
   open: boolean
@@ -127,6 +128,7 @@ function Lineups({
   path: string
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const players = usePlayers()
   const teams = teamsOf(source)
   function nameOf(playerId: PlayerId): string {
@@ -138,7 +140,7 @@ function Lineups({
     source.kind === 'board' && teams.length > 1
       ? {
           label: intl.formatMessage({ id: 'share.teams' }),
-          options: teams.map((team) => ({ id: team.id, label: team.name })),
+          options: teams.map((team) => ({ id: team.id, label: teamName(team) })),
           initial: teams.map((team) => team.id),
         }
       : undefined
@@ -147,7 +149,7 @@ function Lineups({
     const shown = choices === undefined ? teams : teams.filter((team) => chosen.has(team.id))
     const blocks = [
       intl.formatMessage({ id: 'share.text.lineups.head' }, { title: plain(heading) }),
-      ...shown.map((team) => lineupText(intl, team, nameOf).join('\n')),
+      ...shown.map((team) => lineupText(intl, team, teamName(team), nameOf).join('\n')),
       intl.formatMessage({ id: 'share.text.link' }, { url }),
     ]
     return blocks.join('\n\n')
@@ -163,7 +165,7 @@ function Lineups({
       teams: shown.map((team) => {
         const spots = spotsOf(team.lineup)
         return {
-          name: team.name,
+          name: teamName(team),
           colour: team.colours?.[0],
           formation: formationText(team.lineup.formation),
           places: team.lineup.slots.flatMap((playerId, slot) => {

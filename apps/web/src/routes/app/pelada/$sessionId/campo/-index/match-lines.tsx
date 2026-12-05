@@ -11,6 +11,7 @@ import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look
 import { startOf } from '../../../../-shared/match/event-sheet'
 import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
 import { type SessionDay } from '../../-shared/use-session-day'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * Every line of one match, on the board: a tap on a line opens it to fix
@@ -35,6 +36,7 @@ export function MatchLines({
   titled?: boolean
   onAttach: AttachMedia | undefined
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const [draft, setDraft] = useState<LogDraft>()
   const home = sideNow(match, events, 'home')
@@ -42,7 +44,7 @@ export function MatchLines({
   if (!home || !away) return null
   const lines = timelineOf(events)
   const credited = new Map(creditedGoals(events).map((goal) => [goal.id, goal]))
-  const context = { squad: day.squad, match, home, away, credited }
+  const context = { squad: day.squad, match, home, away, teamName, credited }
   const addLabel = intl.formatMessage({ id: 'dataReview.lines.add' })
 
   return (
@@ -96,7 +98,7 @@ export function MatchLines({
                   <TeamBadge
                     colours={team.colours}
                     picture={teamPicture(team)}
-                    name={team.name}
+                    name={teamName(team)}
                     size="sm"
                   />
                 )}

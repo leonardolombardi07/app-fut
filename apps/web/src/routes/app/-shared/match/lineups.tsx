@@ -34,6 +34,7 @@ import { ShareLineups } from '../share/share-lineups'
 import { PlayerMarker } from '../player-marker'
 import { PlayerLink } from '../player-peek'
 import { type Squad } from '../use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 type Moment = 'start' | 'end'
 
@@ -110,6 +111,7 @@ export function Lineups({
   member: boolean
 }) {
   const intl = useIntl()
+  const called = useTeamName()
   const [moment, setMoment] = useState<Moment>('start')
   const [lens, setLens] = useState<Lens>('performance')
   const [draft, setDraft] = useState<TeamSheet[]>()
@@ -145,7 +147,7 @@ export function Lineups({
             const team = teams.find((row) => row.id === side.id)
             return (
               <KeptFormations
-                teamName={side.name}
+                teamName={called(side)}
                 lineup={side.lineup}
                 kept={team === undefined ? undefined : formationsOf(team)}
                 onLineup={change}
@@ -318,7 +320,7 @@ export function Lineups({
               {[home, away].map((team) => (
                 <section key={team.id} className="min-w-0 rounded-2xl bg-surface-muted p-3">
                   <h3 className="text-sm font-semibold">
-                    <FormattedMessage id="match.lineups.bench" values={{ team: team.name }} />
+                    <FormattedMessage id="match.lineups.bench" values={{ team: called(team) }} />
                   </h3>
                   <ul className={cn('mt-3 grid grid-cols-4 gap-2')}>
                     {team.lineup.bench.map((id) => (
@@ -369,7 +371,8 @@ export function Lineups({
 /** A side's badge with a brush: what it wore in this match, to change. */
 function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
   const intl = useIntl()
-  const label = intl.formatMessage({ id: 'match.colours.edit' }, { team: team.name })
+  const called = useTeamName()
+  const label = intl.formatMessage({ id: 'match.colours.edit' }, { team: called(team) })
   return (
     <Tooltip label={label}>
       <button
@@ -382,7 +385,7 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
           <TeamBadge
             colours={team.colours}
             picture={teamPicture(team)}
-            name={team.name}
+            name={called(team)}
             size="sm"
             className="-my-px -ml-px size-7 rounded-full"
           />

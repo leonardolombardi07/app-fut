@@ -110,6 +110,8 @@ import {
   showUpHistory,
   sideNow,
   sideOf,
+  sessionTeamOrdinal,
+  competitionTeamOrdinal,
   sideAtKickOff,
   askedReinforcements,
   matchTimesOf,
@@ -602,6 +604,15 @@ function newSessionMatch(
   }
   const place = input.place ?? matchPlaceAt(session.venueId, session.courtId)
   if (input.place !== undefined) checkInPlaces(ctx, sessionPlaces(session), place)
+  /* A team new to the board joins it after the others, as `teamsFollow` puts it there. */
+  const rows = ctx.db.rows('teams').filter((row) => row.sessionId === session.id)
+  const last = Math.max(-1, ...rows.map((row) => row.order))
+  const board = [
+    ...rows,
+    ...[home, away]
+      .filter((team) => !rows.some((row) => row.id === team.id))
+      .map((team, index) => ({ id: team.id, order: last + 1 + index })),
+  ]
   return {
     id: input.matchId,
     context: {
@@ -609,8 +620,8 @@ function newSessionMatch(
       sessionId: session.id,
       place,
       sides: {
-        home: sideOf(home),
-        away: sideOf(away),
+        home: sideOf(home, sessionTeamOrdinal(board, home.id)),
+        away: sideOf(away, sessionTeamOrdinal(board, away.id)),
       },
     },
     homeTeamId: home.id,
@@ -634,7 +645,7 @@ function teamsFollow(ctx: Context, session: Session, home: TeamSheet, away: Team
     const avatar = row ? row.avatar : team.avatar
     ctx.db.put('teams', {
       id: team.id,
-      name: team.name,
+      ...(team.name === undefined ? {} : { name: team.name }),
       ...(colours === undefined ? {} : { colours }),
       ...(avatar === undefined ? {} : { avatar }),
       /* A match plays the lineup in use; the formations kept beside it stay the team's. */
@@ -3421,7 +3432,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       stages: input.stages,
       teams: input.teams.map((team, order) => ({
         id: team.teamId,
-        name: team.name,
+        ...(team.name === undefined ? {} : { name: team.name }),
         ...(team.colours === undefined ? {} : { colours: team.colours }),
         lineup: emptyLineup(size),
         order: Math.min(order, 99),
@@ -4171,7 +4182,7 @@ function sidesOf(competition: Competition, match: Match) {
     const rival = competition.teams.find((row) => row.id === otherId)
     const other = new Set(rival === undefined ? [] : teamRoster(rival))
     const asked = askedReinforcements(match, which).filter((id) => !other.has(id))
-    return sideOf(sideAtKickOff(team, asked))
+    return sideOf(sideAtKickOff(team, asked), competitionTeamOrdinal(competition, team.id))
   }
   return { home: side(match.homeTeamId, 'home'), away: side(match.awayTeamId, 'away') }
 }

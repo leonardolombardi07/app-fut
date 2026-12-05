@@ -6,6 +6,7 @@ import { teamPicture } from '@/lib/data'
 import { PlayerAvatar } from '../../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../../-shared/player-peek'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * Each side's people as a list, faces first, the reforcos marked: what a
@@ -20,6 +21,7 @@ export function Rosters({
   squad: Squad
   marked: (sheet: TeamSheet) => ReadonlySet<PlayerId>
 }) {
+  const teamName = useTeamName()
   return (
     <div className="grid grid-cols-1 gap-3 @xl/game:grid-cols-2" data-testid="game-rosters">
       {sides.map((sheet) => {
@@ -31,10 +33,10 @@ export function Rosters({
               <TeamBadge
                 colours={sheet.colours}
                 picture={teamPicture(sheet)}
-                name={sheet.name}
+                name={teamName(sheet)}
                 size="sm"
               />
-              <span className="truncate">{sheet.name}</span>
+              <span className="truncate">{teamName(sheet)}</span>
             </h3>
             <ul className="mt-2 flex flex-col">
               {people.map((playerId) => {

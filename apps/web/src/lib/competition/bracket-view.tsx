@@ -14,6 +14,7 @@ import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { dot, scoreText, space } from '@/lib/punctuation'
+import { useTeamName } from '@/lib/team-label'
 
 const fromFinal: Record<number, MessageKey> = {
   0: 'bracket.round.final',
@@ -36,6 +37,7 @@ function TeamLine({
   won: boolean
   goals: number | undefined
 }) {
+  const teamName = useTeamName()
   return (
     <div className={cn('flex min-h-10 items-center gap-2', won && 'font-semibold')}>
       {team ? (
@@ -43,10 +45,10 @@ function TeamLine({
           <TeamBadge
             colours={team.colours}
             picture={teamPicture(team)}
-            name={team.name}
+            name={teamName(team)}
             size="sm"
           />
-          <span className="min-w-0 flex-1 truncate">{team.name}</span>
+          <span className="min-w-0 flex-1 truncate">{teamName(team)}</span>
         </>
       ) : (
         <span className="min-w-0 flex-1 text-text-muted">

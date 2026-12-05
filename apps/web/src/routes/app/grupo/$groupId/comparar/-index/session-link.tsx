@@ -1,12 +1,14 @@
 import { displayName, movePlayer, squadOf, type PlayerId, type Session } from '@repo/domain'
 import { ArrowRightLeft } from 'lucide-react'
 import { useMemo } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { editTeams, useSessionTeams, usePlayers, useStanding, useViewer } from '@/lib/data'
+import { sessionTeamName } from '@/lib/team-label'
 
 /** Arriving from a session's teams, the decision can be taken right here. */
 export function TradeTeams({ session, a, b }: { session: Session; a: PlayerId; b: PlayerId }) {
+  const intl = useIntl()
   const viewer = useViewer()
   const players = usePlayers()
   const { can } = useStanding(session.groupId, viewer.playerId)
@@ -47,7 +49,10 @@ export function TradeTeams({ session, a, b }: { session: Session; a: PlayerId; b
       }}
     >
       <ArrowRightLeft aria-hidden="true" className="size-4" />
-      <FormattedMessage id="compare.trade" values={{ a: from.name, b: to.name }} />
+      <FormattedMessage
+        id="compare.trade"
+        values={{ a: sessionTeamName(intl, teams, from), b: sessionTeamName(intl, teams, to) }}
+      />
     </Button>
   )
 }

@@ -8,6 +8,7 @@ import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { setMatchTimes, swapMatchSides, teamPicture } from '@/lib/data'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
+import { sideName } from '@/lib/team-label'
 
 /** A moment as its two inputs; both empty is not known. */
 type Moment = { day: string; time: string }
@@ -230,6 +231,7 @@ function TimesForm({
  */
 function Sides({ match }: { match: Match }) {
   const [swapping, setSwapping] = useState(false)
+  const intl = useIntl()
   const sides = match.context.sides
   if (sides === undefined) return null
   return (
@@ -246,14 +248,14 @@ function Sides({ match }: { match: Match }) {
             <TeamBadge
               colours={sides[side].colours}
               picture={teamPicture(sides[side])}
-              name={sides[side].name}
+              name={sideName(intl, sides[side])}
               size="sm"
             />
             <div className="min-w-0">
               <dt className="text-xs text-text-muted">
                 <FormattedMessage id={`match.sides.${side}`} />
               </dt>
-              <dd className="truncate font-semibold">{sides[side].name}</dd>
+              <dd className="truncate font-semibold">{sideName(intl, sides[side])}</dd>
             </div>
           </div>
         ))}

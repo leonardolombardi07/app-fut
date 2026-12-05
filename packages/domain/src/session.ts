@@ -270,7 +270,11 @@ export const maxReinforcements = 11
 /** A team as put on a pitch: who it is and how it lines up. */
 export const TeamSheet = z.object({
   id: TeamId,
-  name: z.string().trim().min(1).max(24),
+  /**
+   * Absent: the team has no name and is called by its place (`team-label.ts`).
+   * Never a stand-in such as "Time 2": blank is no name.
+   */
+  name: z.string().trim().min(1).max(24).optional(),
   /** Absent: no colours of its own, shown plain. */
   colours: TeamColours.optional(),
   /**

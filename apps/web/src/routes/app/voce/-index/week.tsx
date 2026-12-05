@@ -36,6 +36,7 @@ import { GroupMark } from '../../-shared/group-mark'
 import { grace } from '../../-shared/my-groups'
 import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../../-shared/session-panel'
+import { competitionTeamName } from '@/lib/team-label'
 
 /** How many coming dates the week shows: the next week or two of someone who plays a lot. */
 const shown = 8
@@ -121,7 +122,9 @@ export function Week({
       if (competition.status !== 'running') continue
       const team = competition.teams.find((each) => teamRoster(each).includes(viewerId))
       if (!team) continue
-      const names = new Map(competition.teams.map((each) => [each.id, each.name]))
+      const names = new Map(
+        competition.teams.map((each) => [each.id, competitionTeamName(intl, competition, each)]),
+      )
       for (const match of matches) {
         if (match.context.kind !== 'competition') continue
         if (match.context.competitionId !== competition.id) continue

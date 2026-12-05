@@ -16,6 +16,7 @@ import {
   type ColumnSettings,
   type StandingsColumn,
 } from './standings-columns'
+import { type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /** Where places of a table lead: a later stage, named. Shown as a rule and in words, never colour alone. */
 export type Zone = { from: number; to: number; label: string; tone: 'first' | 'second' | 'down' }
@@ -38,15 +39,21 @@ const formTone = {
 
 const formIcon = { win: Check, draw: Minus, loss: X } as const
 
+/**
+ * How a team in the table looks: a championship's team, or a pelada's match
+ * side, which remembers the place it had when it had no name.
+ */
+type Shown = Pick<TeamSheet, 'name' | 'colours' | 'avatar'> & { ordinal?: number | undefined }
+
+function nameIn(teamName: TeamNamer, teams: ReadonlyMap<TeamId, Shown>, teamId: TeamId): string {
+  const team = teams.get(teamId)
+  return team === undefined ? '' : teamName({ ...team, id: teamId })
+}
+
 /** The last games of a team, oldest first, the newest ringed. Icon and words, never colour alone. */
-function Form({
-  form,
-  teams,
-}: {
-  form: readonly FormGame[]
-  teams: ReadonlyMap<TeamId, Pick<TeamSheet, 'name'>>
-}) {
+function Form({ form, teams }: { form: readonly FormGame[]; teams: ReadonlyMap<TeamId, Shown> }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   if (form.length === 0) {
     return (
       <span className="text-xs text-text-muted">
@@ -65,7 +72,7 @@ function Form({
             outcome: game.outcome,
             goalsFor: game.goalsFor,
             goalsAgainst: game.goalsAgainst,
-            opponent: teams.get(game.opponentId)?.name ?? '',
+            opponent: nameIn(teamName, teams, game.opponentId),
           },
         )
         return (
@@ -119,7 +126,7 @@ export function StandingsTable({
 }: {
   rows: readonly TableRow[]
   /** Only how a team looks is read, so a pelada's match sides fit as well as a championship's teams. */
-  teams: ReadonlyMap<TeamId, Pick<TeamSheet, 'name' | 'colours' | 'avatar'>>
+  teams: ReadonlyMap<TeamId, Shown>
   zones?: readonly Zone[]
   caption: string
   /** Every game is in: only then is a tie a tie, and not just a moment of the season. */
@@ -129,6 +136,7 @@ export function StandingsTable({
   teamLink?: (teamId: TeamId, content: ReactNode) => ReactNode
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const box = useRef<HTMLDivElement>(null)
   const settings = useColumnSettings(box)
   /* Cards are offered only where someone saw one: a pelada's table has none to count. */
@@ -275,11 +283,11 @@ export function StandingsTable({
                           <TeamBadge
                             colours={team.colours}
                             picture={teamPicture(team)}
-                            name={team.name}
+                            name={teamName({ ...team, id: row.teamId })}
                             size="sm"
                           />
                           <span className={cn('truncate', row.withdrawn && 'line-through')}>
-                            {team.name}
+                            {teamName({ ...team, id: row.teamId })}
                           </span>
                         </>,
                       )}

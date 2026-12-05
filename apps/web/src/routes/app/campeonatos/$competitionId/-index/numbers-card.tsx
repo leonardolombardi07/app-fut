@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import { type Championship } from '@/lib/competition/use-championship'
 import { scoreText, space, unknownValue, versus } from '@/lib/punctuation'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 type Target =
   | '/app/campeonatos/$competitionId/jogos'
@@ -30,6 +31,7 @@ export function NumbersCard({
   championship: Championship
   numbers: ChampionshipNumbers
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { competition, teams, matches } = championship
   if (numbers.games === 0) return null
@@ -87,7 +89,7 @@ export function NumbersCard({
             key: 'biggestWin',
             label: 'championship.numbers.biggestWin',
             value: scoreText(biggest),
-            hint: `${teams.get(biggestMatch.homeTeamId)?.name ?? ''}${space}${versus}${space}${teams.get(biggestMatch.awayTeamId)?.name ?? ''}`,
+            hint: `${teamNameById(teamName, teams, biggestMatch.homeTeamId)}${space}${versus}${space}${teamNameById(teamName, teams, biggestMatch.awayTeamId)}`,
             to: '/app/campeonatos/$competitionId/jogos' as const,
           } satisfies Tile,
         ]),

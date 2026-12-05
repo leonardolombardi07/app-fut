@@ -15,6 +15,7 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { besideOnClick } from '../../../-shared/player-peek'
 import { TeamLink, type TeamPages } from './team-link'
+import { useTeamName } from '@/lib/team-label'
 
 type Side = NonNullable<ReturnType<typeof sideStart>>
 
@@ -140,16 +141,17 @@ function SideLine({
   onOpenTeam: ((teamId: TeamId) => void) | undefined
   featured: boolean
 }) {
+  const teamName = useTeamName()
   const team = (
     <>
       <TeamBadge
         colours={side.colours}
         picture={teamPicture(side)}
-        name={side.name}
+        name={teamName(side)}
         size={featured ? 'base' : 'sm'}
       />
       <span className={cn('min-w-0 truncate font-semibold', featured && 'text-lg')}>
-        {side.name}
+        {teamName(side)}
       </span>
     </>
   )

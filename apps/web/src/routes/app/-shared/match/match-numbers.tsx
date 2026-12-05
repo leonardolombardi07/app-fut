@@ -20,6 +20,7 @@ import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { LookIcon, type Look } from './event-look'
+import { useTeamName } from '@/lib/team-label'
 
 type Row = {
   key: string
@@ -100,6 +101,7 @@ export function MatchNumbers({
   teamName?: ((team: TeamSheet) => ReactNode) | undefined
 }) {
   const intl = useIntl()
+  const called = useTeamName()
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
   const play = effectiveEvents(events)
@@ -174,11 +176,11 @@ export function MatchNumbers({
       <thead>
         <tr>
           <th scope="col" className="truncate py-2">
-            {teamName?.(home) ?? home.name}
+            {teamName?.(home) ?? called(home)}
           </th>
           <td />
           <th scope="col" className="truncate py-2">
-            {teamName?.(away) ?? away.name}
+            {teamName?.(away) ?? called(away)}
           </th>
         </tr>
       </thead>

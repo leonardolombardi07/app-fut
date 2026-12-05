@@ -30,6 +30,7 @@ import { type IntlShape } from 'react-intl'
 import { CardMark } from '@/components/ui/card-mark'
 import { cn } from '@/lib/cn'
 import { nameOf, type Squad } from '../use-squad'
+import { type TeamNamer } from '@/lib/team-label'
 
 /*
  * How each kind of line looks and reads, wherever a match shows it: the
@@ -135,6 +136,8 @@ export function describe(
     match: Pick<Match, 'homeTeamId' | 'awayTeamId'>
     home: TeamSheet
     away: TeamSheet
+    /** Words for a side: `useTeamName()`. */
+    teamName: TeamNamer
     /** Goals as claims credited them. */
     credited: ReadonlyMap<string, GoalEvent>
   },
@@ -171,7 +174,7 @@ export function describe(
           event.playerId === undefined
             ? intl.formatMessage({ id: 'event.ownGoal' })
             : intl.formatMessage({ id: 'event.ownGoal.by' }, { name: name(event.playerId) }),
-        detail: intl.formatMessage({ id: 'event.ownGoal.for' }, { team: counts.name }),
+        detail: intl.formatMessage({ id: 'event.ownGoal.for' }, { team: context.teamName(counts) }),
       }
     }
     case 'card':

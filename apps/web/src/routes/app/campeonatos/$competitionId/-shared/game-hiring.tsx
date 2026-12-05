@@ -2,10 +2,11 @@ import { type CallRole, type Competition, type GroupId, type Match } from '@repo
 import { Link } from '@tanstack/react-router'
 import { Hand, Megaphone } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { useNow, useOpenCalls, useStanding, useViewer } from '@/lib/data'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
+import { competitionTeamNameById } from '@/lib/team-label'
 
 /**
  * Asking the network for a goalkeeper or a player for one of a game's two
@@ -30,6 +31,7 @@ function Hiring({
   competition: Competition
   match: Match
 }) {
+  const intl = useIntl()
   const viewer = useViewer()
   const at = useNow()
   const { can } = useStanding(groupId, viewer.playerId)
@@ -70,7 +72,7 @@ function Hiring({
                 id="game.hire.open"
                 values={{
                   role: call.role,
-                  team: competition.teams.find((team) => team.id === call.teamId)?.name ?? '',
+                  team: competitionTeamNameById(intl, competition, call.teamId),
                   count: call.applications.filter((row) => row.status === 'pending').length,
                 }}
               />

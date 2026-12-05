@@ -20,6 +20,7 @@ import { RefereeSheet } from './-index/referee-sheet'
 import { ScheduleGantt, type Placement } from './-index/schedule-gantt'
 import { pageHead } from '@/lib/head'
 import { StripArrows } from '@/components/ui/strip-arrows'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/agenda/')({
   head: () => pageHead({ title: 'meta.competition.schedule.title' }),
@@ -49,6 +50,7 @@ function midnight(instant: string | number): Date {
 }
 
 function Schedule({ championship, manages }: { championship: Championship; manages: boolean }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const format = useFormat()
   const at = useNow()
@@ -108,9 +110,10 @@ function Schedule({ championship, manages }: { championship: Championship; manag
       label: {
         id: 'change.game.moved',
         values: {
-          game: [teams.get(match.homeTeamId)?.name, teams.get(match.awayTeamId)?.name].join(
-            ` ${versus} `,
-          ),
+          game: [
+            teamNameById(teamName, teams, match.homeTeamId),
+            teamNameById(teamName, teams, match.awayTeamId),
+          ].join(` ${versus} `),
         },
       },
       announce: true,

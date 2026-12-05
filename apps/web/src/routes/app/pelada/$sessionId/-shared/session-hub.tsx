@@ -38,6 +38,7 @@ import { type SettingsSection } from './settings/settings-section'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
 import { StripArrows } from '@/components/ui/strip-arrows'
+import { SessionTeamNames } from './session-team-names'
 
 /* One sheet for every setting of the day, opened at the part the header's date, pin or cog names. */
 const settingsSheet = lazySheet(() =>
@@ -399,7 +400,7 @@ export function SessionHub({
           fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
         )}
       >
-        {children}
+        <SessionTeamNames sessionId={session.id}>{children}</SessionTeamNames>
       </main>
       {fill ? null : <ScrollTop />}
       <HubBar

@@ -16,6 +16,8 @@ export const common = {
   'failure.dismiss': 'Fechar aviso',
   'route.error.title': 'Algo quebrou aqui',
   'route.error.description': 'Não foi você. Tente de novo; se continuar, volte para o início.',
+  'teamLabel.ordinal': 'Time {number}',
+  'teamLabel.none': 'Time',
   'common.back': 'Voltar',
   'common.close': 'Fechar',
   /** A tab bar's last slot, holding the areas that do not fit beside the others. */

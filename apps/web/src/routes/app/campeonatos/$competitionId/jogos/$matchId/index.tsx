@@ -60,6 +60,7 @@ import { ChampionshipScreen } from '../../-shared/championship-screen'
 import { useCompetitionSquad } from '../../-shared/competition-squad'
 import { GameSheet } from '../../-shared/game-sheet'
 import { Rosters } from './-index/rosters'
+import { useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/$matchId/')({
   params: { parse: (raw) => ({ matchId: MatchId.parse(raw.matchId) }) },
@@ -176,6 +177,7 @@ function Game({
   candidates: readonly PlayerId[]
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const courts = useCourts(championship.competition)
   const [view, setView] = useState<View>('timeline')
@@ -227,7 +229,7 @@ function Game({
         after: competitionTeams(competition.id).map((row) =>
           row.id === team.id ? withReinforcement(row, playerId) : row,
         ),
-        label: { id: 'change.match.reinforcement', values: { team: team.name } },
+        label: { id: 'change.match.reinforcement', values: { team: teamName(team) } },
       })
       if (!done || !started) return done
     }
@@ -242,7 +244,7 @@ function Game({
           after: { ...plan, reinforcements: { ...asked, [side]: [...asked[side], playerId] } },
         },
       ],
-      label: { id: 'change.match.reinforcement', values: { team: sheet.name } },
+      label: { id: 'change.match.reinforcement', values: { team: teamName(sheet) } },
     })
   }
 
@@ -262,7 +264,7 @@ function Game({
             },
           },
         ],
-        label: { id: 'change.match.reinforcement', values: { team: sheet.name } },
+        label: { id: 'change.match.reinforcement', values: { team: teamName(sheet) } },
       })
     }
     /* Not asked for this game: the roster carries them, so the roster lets them go. */
@@ -272,7 +274,7 @@ function Game({
       after: competitionTeams(competition.id).map((row) =>
         row.id === sheet.id ? withoutReinforcement(row, playerId) : row,
       ),
-      label: { id: 'change.match.reinforcement', values: { team: sheet.name } },
+      label: { id: 'change.match.reinforcement', values: { team: teamName(sheet) } },
     })
   }
 
@@ -390,7 +392,7 @@ function Game({
                     after: competitionTeams(competition.id).map((row) =>
                       row.id === team.id ? next : row,
                     ),
-                    label: { id: 'change.team.formation', values: { team: team.name } },
+                    label: { id: 'change.team.formation', values: { team: teamName(team) } },
                   })
                 }}
                 editable={editable}

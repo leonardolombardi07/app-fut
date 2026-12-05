@@ -76,6 +76,8 @@ export function suggestTeams(input: {
     const id = before?.id ?? unused[index]
     if (id === undefined) return
     const look = newTeamLook(intl, [...current, ...teams])
+    /* A team kept keeps its name, or its lack of one. */
+    const name = before ? before.name : look.name
     const colours = before ? before.colours : look.colours
     const lineup = arrangeLineup(
       balanced.playerIds.flatMap((playerId) => squad.byId.get(playerId) ?? []),
@@ -87,7 +89,7 @@ export function suggestTeams(input: {
       before?.lineup.slots.length === lineup.slots.length ? formationsAtDefault(before) : undefined
     teams.push({
       id,
-      name: before?.name ?? look.name,
+      ...(name === undefined ? {} : { name }),
       ...(colours === undefined ? {} : { colours }),
       ...(before?.avatar === undefined ? {} : { avatar: before.avatar }),
       lineup,

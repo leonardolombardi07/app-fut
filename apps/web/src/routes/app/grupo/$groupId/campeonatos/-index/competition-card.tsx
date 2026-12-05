@@ -20,6 +20,7 @@ import { FormatPreview } from '@/lib/competition/format-preview'
 import { useFormat } from '@/lib/format'
 import { dot, space } from '@/lib/punctuation'
 import { type CompetitionFacts } from './use-competition-facts'
+import { competitionTeamName } from '@/lib/team-label'
 
 /**
  * A fact that leads to the screen that has it in full. Above the title's
@@ -318,7 +319,7 @@ export function CompetitionCard({
             <TeamBadge
               colours={facts.champion.colours}
               picture={teamPicture(facts.champion)}
-              name={facts.champion.name}
+              name={competitionTeamName(intl, competition, facts.champion)}
               size="sm"
             />
             <span className="min-w-0 flex-1 truncate font-semibold">
@@ -326,7 +327,7 @@ export function CompetitionCard({
                 {intl.formatMessage({ id: 'competitions.champion' })}
                 {space}
               </span>
-              {facts.champion.name}
+              {competitionTeamName(intl, competition, facts.champion)}
             </span>
           </div>
         ) : null}

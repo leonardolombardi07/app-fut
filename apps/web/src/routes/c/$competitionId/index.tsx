@@ -26,6 +26,7 @@ import { DataGate, useCompetition, usePlayers, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { pageHead } from '@/lib/head'
+import { TeamNamesProvider, useTeamName } from '@/lib/team-label'
 
 /*
  * Public championship page: tables, brackets, games and scorers, shareable
@@ -59,7 +60,9 @@ function PublicCompetition() {
   return (
     <main className="flex min-h-dvh w-full flex-col gap-5 px-4 py-8 md:px-8">
       {competition ? (
-        <Loaded competition={competition} />
+        <TeamNamesProvider place={{ kind: 'competition', competition }}>
+          <Loaded competition={competition} />
+        </TeamNamesProvider>
       ) : (
         <EmptyState title={intl.formatMessage({ id: 'competition.missing' })} />
       )}
@@ -74,6 +77,7 @@ type Tab = 'table' | 'bracket' | 'games' | 'scorers'
 
 function Loaded({ competition }: { competition: Competition }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const championship = useChampionship(competition)
   const preset = presetIds.find((id) => id === competition.preset)
   const champion = championship.view.champion
@@ -101,7 +105,7 @@ function Loaded({ competition }: { competition: Competition }) {
         <h1 className="mt-1 font-display text-6xl leading-none uppercase">{competition.name}</h1>
         {champion ? (
           <p className="mt-3 font-display text-3xl text-volt uppercase" data-testid="champion">
-            <FormattedMessage id="competition.champion" values={{ team: champion.name }} />
+            <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
           </p>
         ) : null}
       </StageCard>

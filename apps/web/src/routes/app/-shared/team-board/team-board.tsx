@@ -43,6 +43,7 @@ import {
 } from './team-actions'
 import { TeamHeader, type BenchCount } from './team-header'
 import { WaitingMenu, type WaitingOrder } from './waiting-menu'
+import { useTeamName } from '@/lib/team-label'
 
 type Item = { kind: 'card'; pick: BoardPick } | { kind: 'team'; teamId: TeamId }
 /** `index` counts the others in sight: what is dragged is not among them. */
@@ -132,6 +133,7 @@ export function TeamBoard({
   fill: boolean
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const board = useRef<HTMLDivElement>(null)
   const pan = usePan()
   const [openPick, setOpenPick] = useState<BoardPick>()
@@ -273,8 +275,9 @@ export function TeamBoard({
     if (drop.kind !== 'card') return
     const edit =
       drop.teamId === null
-        ? moved(teams, squad, item.pick, { kind: 'waiting' })
+        ? moved(teamName, teams, squad, item.pick, { kind: 'waiting' })
         : inserted(
+            teamName,
             teams,
             squad,
             item.pick,
@@ -320,15 +323,15 @@ export function TeamBoard({
     ...(onEdit
       ? {
           move(pick, target) {
-            const edit = moved(teams, squad, pick, target)
+            const edit = moved(teamName, teams, squad, pick, target)
             if (edit) onEdit(edit)
           },
           reorder(pick, teamId, index) {
-            const edit = inserted(teams, squad, pick, teamId, index)
+            const edit = inserted(teamName, teams, squad, pick, teamId, index)
             if (edit) onEdit(edit)
           },
           share(pick, teamId) {
-            const edit = sharedInto(teams, squad, pick, teamId)
+            const edit = sharedInto(teamName, teams, squad, pick, teamId)
             if (edit) onEdit(edit)
           },
         }
@@ -363,7 +366,7 @@ export function TeamBoard({
                 })
                 return people.length === 0
                   ? []
-                  : [{ key: team.id, label: team.name, people, idle: true }]
+                  : [{ key: team.id, label: teamName(team), people, idle: true }]
               })
             }
             const people = waitingShown.flatMap((id) => {
@@ -601,7 +604,7 @@ export function TeamBoard({
               {teamDrop && otherTeamIds[teamDrop.index] === team.id ? columnShadow : null}
               <section
                 data-column={team.id}
-                aria-label={team.name}
+                aria-label={teamName(team)}
                 data-testid={`team-${team.id}`}
                 className={cn(
                   columnClass,
@@ -712,7 +715,7 @@ export function TeamBoard({
               size.column,
             )}
           >
-            {ghostTeam.name}
+            {teamName(ghostTeam)}
           </div>
         </DragGhost>
       ) : null}

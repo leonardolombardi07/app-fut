@@ -19,6 +19,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
 import { space } from '@/lib/punctuation'
 import { useFormationOptions } from './team-shape'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * A team's formations from the bar over its pitch: its size, the formations
@@ -34,6 +35,7 @@ export function FormationPicker<Team extends BoardTeam>({
   onChange: (team: Team) => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const size = team.lineup.slots.length
   const options = useFormationOptions(size)
   const current = formationText(team.lineup.formation)
@@ -43,7 +45,7 @@ export function FormationPicker<Team extends BoardTeam>({
   const spare = formationsFor(size).find((formation) => !taken.has(formationText(formation)))
   const title = intl.formatMessage(
     { id: 'board.team.formationOf' },
-    { team: team.name, formation: current },
+    { team: teamName(team), formation: current },
   )
 
   function apply(next: Team | undefined): void {

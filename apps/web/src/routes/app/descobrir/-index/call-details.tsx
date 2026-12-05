@@ -23,6 +23,7 @@ import { CallAction, Requirements } from './call-parts'
 import { Facts } from './post-card'
 import { ago, callWhere } from './words'
 import { decisionFor, type Subject, type Viewer } from './world'
+import { competitionTeamName } from '@/lib/team-label'
 
 /*
  * Everything an outsider may know about a call before saying yes: the
@@ -193,7 +194,9 @@ function TeamFacts({
   const format = useFormat()
   const upcoming = useUpcoming(competition.id, now, teamId).slice(0, 3)
   const team = competition.teams.find((row) => row.id === teamId)
-  const names = new Map(competition.teams.map((row) => [row.id, row.name]))
+  const names = new Map(
+    competition.teams.map((row) => [row.id, competitionTeamName(intl, competition, row)]),
+  )
   const max = competition.registration.maxPlayers
   const count = team ? teamRoster(team).length : 0
   return (
@@ -269,7 +272,7 @@ function EntryFacts({ competition, now }: { competition: Competition; now: strin
         <ul className="flex flex-wrap gap-1.5">
           {competition.teams.map((team) => (
             <li key={team.id} className="rounded-full border border-border px-3 py-1 text-sm">
-              {team.name}
+              {competitionTeamName(intl, competition, team)}
             </li>
           ))}
         </ul>

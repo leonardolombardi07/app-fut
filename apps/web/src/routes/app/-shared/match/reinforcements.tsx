@@ -21,6 +21,7 @@ import { teamPicture } from '@/lib/data'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { nameOf, type Squad } from '../use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /** How long a reforco lends a hand: this match alone, or the rest of the day or championship. */
 export type ReinforcementScope = 'match' | 'whole'
@@ -60,6 +61,7 @@ export function Reinforcements({
   onRemove: (side: Side, playerId: PlayerId) => Promise<boolean>
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const [asking, setAsking] = useState(false)
   const bySide = { home, away }
   const marked = sides.flatMap((side) =>
@@ -106,18 +108,18 @@ export function Reinforcements({
                   <TeamBadge
                     colours={team.colours}
                     picture={teamPicture(team)}
-                    name={team.name}
+                    name={teamName(team)}
                     size="sm"
                     className="size-4"
                   />
-                  <FormattedMessage id="reinforcement.of" values={{ team: team.name }} />
+                  <FormattedMessage id="reinforcement.of" values={{ team: teamName(team) }} />
                 </span>
               </span>
               {editable ? (
                 <IconButton
                   label={intl.formatMessage(
                     { id: 'reinforcement.remove' },
-                    { name, team: team.name },
+                    { name, team: teamName(team) },
                   )}
                   className="size-9"
                   data-testid={`reinforcement-remove-${playerId}`}
@@ -220,6 +222,7 @@ function AskForm({
   onDone: () => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const formId = useId()
   const bySide = { home, away }
   const homeCount = squadOf(home.lineup).length
@@ -302,10 +305,10 @@ function AskForm({
                 <TeamBadge
                   colours={sheet.colours}
                   picture={teamPicture(sheet)}
-                  name={sheet.name}
+                  name={teamName(sheet)}
                   size="sm"
                 />
-                <span className="truncate">{sheet.name}</span>
+                <span className="truncate">{teamName(sheet)}</span>
               </button>
             )
           })}
@@ -336,12 +339,12 @@ function AskForm({
         />
       ) : (
         <p className="text-sm text-text-muted">
-          <FormattedMessage id="reinforcement.scope.only" values={{ team: team.name }} />
+          <FormattedMessage id="reinforcement.scope.only" values={{ team: teamName(team) }} />
         </p>
       )}
       {full ? (
         <p role="alert" className="text-sm text-danger">
-          <FormattedMessage id="reinforcement.full" values={{ team: team.name }} />
+          <FormattedMessage id="reinforcement.full" values={{ team: teamName(team) }} />
         </p>
       ) : null}
       {/* Nobody here to lend a hand: the network's players free to play. */}

@@ -32,6 +32,7 @@ import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look
 import { EventSheet, startOf } from '../../../../-shared/match/event-sheet'
 import { useCompetitionSquad } from '../competition-squad'
 import { useChampionshipReview } from './use-championship-review'
+import { TeamNamesProvider, teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /** The assistant's list beside the screen. Loaded on demand: the header carries only the icon. */
 const looks: Record<ReviewItem['severity'], { icon: LucideIcon; text: string }> = {
@@ -49,7 +50,12 @@ export function ReviewSide({
 }) {
   const competition = useCompetition(competitionId)
   if (competition === undefined) return null
-  return <OpenReviewSide competition={competition} onClose={onClose} />
+  /* Opened from the header, outside the screen's numbering: it brings its own. */
+  return (
+    <TeamNamesProvider place={{ kind: 'competition', competition }}>
+      <OpenReviewSide competition={competition} onClose={onClose} />
+    </TeamNamesProvider>
+  )
 }
 
 type Editing = { matchId: MatchId; event: EditableEvent }
@@ -167,11 +173,11 @@ function ItemCard({ item, children }: { item: ReviewItem; children: ReactNode })
   )
 }
 
-function gameName(championship: Championship, matchId: MatchId): string {
+function gameName(teamName: TeamNamer, championship: Championship, matchId: MatchId): string {
   const match = championship.matches.find((row) => row.id === matchId)
   if (!match) return ''
-  const home = championship.teams.get(match.homeTeamId)?.name ?? ''
-  const away = championship.teams.get(match.awayTeamId)?.name ?? ''
+  const home = teamNameById(teamName, championship.teams, match.homeTeamId)
+  const away = teamNameById(teamName, championship.teams, match.awayTeamId)
   return `${home} ${versus} ${away}`
 }
 
@@ -224,6 +230,7 @@ function LinesFix({
   squad: Squad
   onEdit: (editing: Editing) => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   return (
     <div className="flex flex-col gap-2">
@@ -239,11 +246,11 @@ function LinesFix({
         const lines = events.filter(
           (event): event is EditableEvent => wanted.has(event.id) && isEditable(event),
         )
-        const context = { squad, match, home, away, credited }
+        const context = { squad, match, home, away, teamName, credited }
         return (
           <div key={row.matchId} className="flex flex-col">
             <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-              {gameName(championship, match.id)}
+              {gameName(teamName, championship, match.id)}
             </p>
             <ul className="divide-y divide-border">
               {lines.map((event) => {

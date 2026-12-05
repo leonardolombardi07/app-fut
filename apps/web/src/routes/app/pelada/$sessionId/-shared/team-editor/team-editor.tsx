@@ -7,6 +7,7 @@ import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { type SessionDay } from '../use-session-day'
 import { useBoardAdding } from './board-adding'
 import { useParticipants } from './participants'
+import { TeamNamesProvider } from '../../../../-shared/team-names'
 
 /**
  * A pelada day's teams on the shared board (`BoardEditor`): stored with
@@ -62,26 +63,28 @@ export function TeamEditor({
   }
 
   return (
-    <BoardEditor
-      place={{ kind: 'session', sessionId: session.id }}
-      groupId={session.groupId}
-      board={board}
-      squad={squad}
-      bonds={bonds}
-      insights={insights}
-      playersPerTeam={session.playersPerTeam}
-      editable={editable}
-      commit={commit}
-      mayAddTeams
-      generates
-      adding={adding}
-      onParticipants={participants.open}
-      onAbsent={markAbsent}
-      ties={{ view: can('ties.view'), edit: can('ties.edit') }}
-      checksGone={session.status !== 'finished'}
-      emptyText={{ title: 'teams.few', hint: 'teams.few.hint' }}
-      fill={fill}
-      {...(next === undefined ? {} : { next })}
-    />
+    <TeamNamesProvider place={{ kind: 'session', teams: board.teams }}>
+      <BoardEditor
+        place={{ kind: 'session', sessionId: session.id }}
+        groupId={session.groupId}
+        board={board}
+        squad={squad}
+        bonds={bonds}
+        insights={insights}
+        playersPerTeam={session.playersPerTeam}
+        editable={editable}
+        commit={commit}
+        mayAddTeams
+        generates
+        adding={adding}
+        onParticipants={participants.open}
+        onAbsent={markAbsent}
+        ties={{ view: can('ties.view'), edit: can('ties.edit') }}
+        checksGone={session.status !== 'finished'}
+        emptyText={{ title: 'teams.few', hint: 'teams.few.hint' }}
+        fill={fill}
+        {...(next === undefined ? {} : { next })}
+      />
+    </TeamNamesProvider>
   )
 }

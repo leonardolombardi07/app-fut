@@ -40,9 +40,11 @@ export function linesOf(team: SharedTeam): LineupLines {
 export function lineupText(
   intl: IntlShape,
   team: SharedTeam,
+  /** What the team is called, in words (`useTeamName()`). */
+  called: string,
   nameOf: (playerId: PlayerId) => string,
 ): string[] {
-  const teamName = plain(team.name)
+  const teamName = plain(called)
   const lines = linesOf(team)
   function names(ids: readonly PlayerId[]): string {
     return intl.formatList(ids.map((id) => plain(nameOf(id))))

@@ -5,9 +5,11 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
 import { scoreText, versus } from '@/lib/punctuation'
 import { type SessionDay } from '../../../-shared/use-session-day'
+import { useTeamName } from '@/lib/team-label'
 
 /** What the team played today. */
 export function TeamMatches({ team, day }: { team: BoardTeam; day: SessionDay }) {
+  const teamName = useTeamName()
   const { play } = day
   const matches = play.matches.flatMap((match, index) => {
     if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []
@@ -35,20 +37,20 @@ export function TeamMatches({ team, day }: { team: BoardTeam; day: SessionDay })
             <TeamBadge
               colours={home.colours}
               picture={teamPicture(home)}
-              name={home.name}
+              name={teamName(home)}
               size="sm"
             />
-            <span className="sr-only">{home.name}</span>
+            <span className="sr-only">{teamName(home)}</span>
             <span className="font-display text-xl">
               {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
             </span>
             <TeamBadge
               colours={away.colours}
               picture={teamPicture(away)}
-              name={away.name}
+              name={teamName(away)}
               size="sm"
             />
-            <span className="sr-only">{away.name}</span>
+            <span className="sr-only">{teamName(away)}</span>
           </Link>
         </li>
       ))}

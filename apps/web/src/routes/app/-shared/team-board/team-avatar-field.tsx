@@ -5,6 +5,7 @@ import { type Crop } from '@/components/ui/image-cropper'
 import { TeamBadge, teamAbbreviation } from '@/components/ui/team-badge'
 import { teamPicture, uploadTeamPicture } from '@/lib/data'
 import { PhotoField } from '../photo/photo-field'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * A team's picture, with the same controls as a player's photo: take, choose,
@@ -27,6 +28,7 @@ export function TeamAvatarField({
   /** The team with its new picture, or none. */
   onChange: (avatar: MediaFileId | undefined) => void
 }) {
+  const teamName = useTeamName()
   const [pending, setPending] = useState(false)
   /* What the current picture was cut from, when it was framed here, so adjusting keeps the full picture. */
   const [source, setSource] = useState<{
@@ -37,12 +39,12 @@ export function TeamAvatarField({
   const src = teamPicture(team)
   return (
     <PhotoField
-      initials={teamAbbreviation(team.name)}
+      initials={teamAbbreviation(teamName(team))}
       label={bare ? false : <FormattedMessage id="team.avatar" />}
       fallback={
         <TeamBadge
           colours={team.colours}
-          name={team.name}
+          name={teamName(team)}
           size="lg"
           className="size-full rounded-full text-4xl"
         />

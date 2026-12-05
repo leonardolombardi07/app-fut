@@ -27,6 +27,7 @@ import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { buzz } from './buzz'
 import { CardSheet } from './card-sheet'
 import { ScorerPicker } from './scorer-picker'
+import { useTeamName } from '@/lib/team-label'
 
 type Pending = { eventId: MatchEventId; team: TeamSheet } & (
   { step: 'scorer' } | { step: 'assist'; scorerId: TeamSheet['lineup']['bench'][number] }
@@ -46,6 +47,7 @@ export function LiveMatch({
   events: readonly MatchEvent[]
   squad: Squad
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const clock = useMatchClock(match.startedAt, session.matchMinutes)
   const teamPages = useTeamPages(session)
@@ -108,8 +110,8 @@ export function LiveMatch({
             pages={teamPages}
             className="flex min-w-0 items-center gap-2"
           >
-            <TeamBadge colours={home.colours} picture={teamPicture(home)} name={home.name} />
-            <span className="truncate font-semibold">{home.name}</span>
+            <TeamBadge colours={home.colours} picture={teamPicture(home)} name={teamName(home)} />
+            <span className="truncate font-semibold">{teamName(home)}</span>
           </TeamLink>
           <span className="shrink-0 font-display text-7xl leading-none" data-testid="score">
             {scoreText(score)}
@@ -120,8 +122,8 @@ export function LiveMatch({
             pages={teamPages}
             className="flex min-w-0 items-center gap-2"
           >
-            <span className="truncate font-semibold">{away.name}</span>
-            <TeamBadge colours={away.colours} picture={teamPicture(away)} name={away.name} />
+            <span className="truncate font-semibold">{teamName(away)}</span>
+            <TeamBadge colours={away.colours} picture={teamPicture(away)} name={teamName(away)} />
           </TeamLink>
         </div>
         {/* Screen readers hear the score change; the big digits are for the eyes. */}
@@ -129,9 +131,9 @@ export function LiveMatch({
           <FormattedMessage
             id="play.score"
             values={{
-              home: home.name,
+              home: teamName(home),
               homeScore: score.home,
-              away: away.name,
+              away: teamName(away),
               awayScore: score.away,
             }}
           />
@@ -152,7 +154,7 @@ export function LiveMatch({
                 teamSurface,
               )}
             >
-              <FormattedMessage id="play.goal" values={{ team: team.name }} />
+              <FormattedMessage id="play.goal" values={{ team: teamName(team) }} />
             </button>
           </TeamPaint>
         ))}

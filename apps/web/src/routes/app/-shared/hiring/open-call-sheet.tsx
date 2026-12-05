@@ -18,6 +18,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { openCall, useGroupCompetitions, useSessions } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { sessionWhen } from '../session-panel'
+import { competitionTeamName } from '@/lib/team-label'
 
 /* What a call can ask of people outside the group, from lightest to strictest. */
 const policies = {
@@ -239,7 +240,10 @@ export function OpenCallSheet({
             label={intl.formatMessage({ id: 'discover.open.team' })}
             required
             value={teamId}
-            options={teamChoices.map((team) => ({ value: team.id, label: team.name }))}
+            options={teamChoices.map((team) => ({
+              value: team.id,
+              label: competition === undefined ? '' : competitionTeamName(intl, competition, team),
+            }))}
             onValueChange={setTeamId}
           />
         ) : null}

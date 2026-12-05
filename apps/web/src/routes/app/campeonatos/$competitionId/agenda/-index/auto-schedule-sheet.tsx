@@ -10,7 +10,8 @@ import { planGames } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { fromLocal, localDay } from '@/lib/local-time'
-import { dot, versus } from '@/lib/punctuation'
+import { dot, space, versus } from '@/lib/punctuation'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheetContent>) {
@@ -42,6 +43,7 @@ function AutoScheduleSheetContent({
   waiting: readonly Match[]
   day: Date
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const format = useFormat()
   const { competition, teams, matches } = championship
@@ -222,7 +224,11 @@ function AutoScheduleSheetContent({
                     {format.time(placement.scheduledAt)}
                   </span>
                   <span className="min-w-0 flex-1 truncate">
-                    {teams.get(match.homeTeamId)?.name} {versus} {teams.get(match.awayTeamId)?.name}
+                    {[
+                      teamNameById(teamName, teams, match.homeTeamId),
+                      versus,
+                      teamNameById(teamName, teams, match.awayTeamId),
+                    ].join(space)}
                   </span>
                   {placement.courtId ? (
                     <span className="text-text-muted">

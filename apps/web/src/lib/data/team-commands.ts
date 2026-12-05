@@ -36,7 +36,7 @@ export function boardTeam({
 }: BoardTeam): BoardTeam {
   return {
     id,
-    name,
+    ...(name === undefined ? {} : { name }),
     ...(colours === undefined ? {} : { colours }),
     ...(avatar === undefined ? {} : { avatar }),
     lineup,

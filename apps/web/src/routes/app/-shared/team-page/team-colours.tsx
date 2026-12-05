@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn'
 import { ColoursEditor } from '../colours-editor'
 import { TeamColourEditor } from '../team-board/team-colour'
 import { painted, type Edit } from '../team-board/team-actions'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * A team's shirts with a "+" right beside them, so an organizer sees at once
@@ -26,12 +27,13 @@ export function TeamColours({
   tone?: 'default' | 'onPitch'
 }) {
   const intl = useIntl()
-  const label = intl.formatMessage({ id: 'teamPage.colours.add' }, { team: team.name })
+  const teamName = useTeamName()
+  const label = intl.formatMessage({ id: 'teamPage.colours.add' }, { team: teamName(team) })
   return (
     <span className="inline-flex shrink-0 items-center">
       <TeamColourEditor team={team} teams={teams} onEdit={onEdit} />
       <Popover
-        title={intl.formatMessage({ id: 'board.team.colour' }, { team: team.name })}
+        title={intl.formatMessage({ id: 'board.team.colour' }, { team: teamName(team) })}
         align="start"
         trigger={
           <IconButton
@@ -59,6 +61,7 @@ function ColourChoices({
   teams: BoardTeam[]
   onEdit: (edit: Edit) => void
 }) {
+  const teamName = useTeamName()
   const others = teams.filter((row) => row.id !== team.id)
   const base = paletteColour(freePaletteEntry(others))
   return (
@@ -68,7 +71,7 @@ function ColourChoices({
         base={base}
         testId="team-colours"
         onChange={(colours) => {
-          const edit = painted(teams, team, colours)
+          const edit = painted(teamName, teams, team, colours)
           if (edit) onEdit(edit)
         }}
       />
@@ -78,7 +81,7 @@ function ColourChoices({
           size="sm"
           data-testid="colour-clear"
           onClick={() => {
-            const edit = painted(teams, team, undefined)
+            const edit = painted(teamName, teams, team, undefined)
             if (edit) onEdit(edit)
           }}
         >

@@ -8,6 +8,7 @@ import {
   type Player,
   type PlayerId,
   type Occasion,
+  type TeamLabel,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { CalendarDays, Clock, Flame, Goal, Handshake, Timer, Trophy, Users } from 'lucide-react'
@@ -30,6 +31,7 @@ import { Heatmap, type HeatCell } from './heatmap'
 import { occasionLink, dayKey, isDated, startOf, type DatedDay } from './occasion'
 import { Faces } from './faces'
 import { measureOf, measures, useMeasureFormat, type DayMeasure } from './measure'
+import { labelText, sideName } from '@/lib/team-label'
 
 export type DayRange = { from: Date; to: Date }
 
@@ -378,6 +380,7 @@ function DayByDay({ days: all, range }: { days: readonly DayStats[]; range: DayR
 }
 
 function Score({ moment }: { moment: MatchMoment }) {
+  const intl = useIntl()
   const sides = moment.match.context.sides
   return (
     <span className="flex flex-wrap items-baseline gap-x-2">
@@ -392,7 +395,7 @@ function Score({ moment }: { moment: MatchMoment }) {
         <span className="text-sm text-text-muted">
           <FormattedMessage
             id="stats.record.teams"
-            values={{ home: sides.home.name, away: sides.away.name }}
+            values={{ home: sideName(intl, sides.home), away: sideName(intl, sides.away) }}
           />
         </span>
       ) : null}
@@ -521,8 +524,8 @@ function Records({
                   <FormattedMessage
                     id="stats.historic.show.detail"
                     values={{
-                      home: sides.home.name,
-                      away: sides.away.name,
+                      home: sideName(intl, sides.home),
+                      away: sideName(intl, sides.away),
                       score: intl.formatMessage(
                         { id: 'stats.highlight.score' },
                         { won: show.home, lost: show.away },
@@ -566,7 +569,11 @@ function Records({
           <span className="text-sm text-text-muted">
             <FormattedMessage
               id="stats.record.unbeaten.detail"
-              values={{ team: unbeaten.team, won: unbeaten.won, drawn: unbeaten.drawn }}
+              values={{
+                team: labelText(intl, unbeaten.team),
+                won: unbeaten.won,
+                drawn: unbeaten.drawn,
+              }}
             />
           </span>
         </Record>,
@@ -574,7 +581,17 @@ function Records({
     }
     /* Who stayed on longest, unless it is the unbeaten run told again. */
     const stay = records.longestStay
-    if (stay && !(unbeaten?.team === stay.team && unbeaten.games === stay.wins)) {
+    function told(label: TeamLabel): string {
+      return labelText(intl, label)
+    }
+    if (
+      stay &&
+      !(
+        unbeaten !== undefined &&
+        told(unbeaten.team) === told(stay.team) &&
+        unbeaten.games === stay.wins
+      )
+    ) {
       day.push(
         <Record
           key="stay"
@@ -586,13 +603,14 @@ function Records({
           <span className="font-display text-3xl leading-none tabular-nums">
             <FormattedMessage id="stats.record.wins" values={{ count: stay.wins }} />
           </span>
-          <span className="text-sm text-text-muted">{stay.team}</span>
+          <span className="text-sm text-text-muted">{labelText(intl, stay.team)}</span>
         </Record>,
       )
     }
     const fastest = records.fastestGoal
     if (fastest) {
-      const team = fastest.match.context.sides?.[fastest.side].name ?? ''
+      const side = fastest.match.context.sides?.[fastest.side]
+      const team = side === undefined ? '' : sideName(intl, side)
       day.push(
         <Record
           key="fastest"
@@ -638,7 +656,8 @@ function Records({
     const comeback = records.biggestComeback
     if (comeback) {
       const sides = comeback.match.context.sides
-      const loser = comeback.winner === 'home' ? sides?.away.name : sides?.home.name
+      const lost = comeback.winner === 'home' ? sides?.away : sides?.home
+      const loser = lost === undefined ? undefined : sideName(intl, lost)
       day.push(
         <Record
           key="comeback"

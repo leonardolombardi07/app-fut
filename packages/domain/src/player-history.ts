@@ -1,4 +1,5 @@
 import { type Competition } from './competition'
+import { competitionTeamOrdinal } from './team-label'
 import {
   occasionsOf,
   type GroupStatsInput,
@@ -16,6 +17,7 @@ import {
   outcomeOf,
   participantsOf,
   scoreOf,
+  sideOf,
   sideStart,
   sides,
   tallyPlayers,
@@ -41,7 +43,7 @@ import { type Session } from './session'
  */
 
 /** A side of a match as it was worn: what a list needs to name it. */
-export type MatchTeam = Pick<MatchSide, 'name' | 'colours' | 'avatar'>
+export type MatchTeam = Pick<MatchSide, 'name' | 'ordinal' | 'colours' | 'avatar'>
 
 /**
  * One match of a player's history, from one side. Someone a lineup puts on
@@ -123,7 +125,9 @@ function teamOf(
   const worn = match.context.sides?.[side]
   if (worn) return worn
   const teamId = side === 'home' ? match.homeTeamId : match.awayTeamId
-  return competition?.teams.find((team) => team.id === teamId)
+  const team = competition?.teams.find((row) => row.id === teamId)
+  if (competition === undefined || team === undefined) return undefined
+  return sideOf(team, competitionTeamOrdinal(competition, team.id))
 }
 
 /**

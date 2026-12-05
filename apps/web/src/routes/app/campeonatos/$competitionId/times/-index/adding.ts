@@ -14,6 +14,7 @@ import { type Candidate, type CandidateGroup } from '../../../../-shared/player-
 import { type BoardAdding } from '../../../../-shared/team-board/adding'
 import { moved, type Edit } from '../../../../-shared/team-board/team-actions'
 import { type ChampionshipTeams } from '../-shared/use-championship-teams'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * What a championship's board columns can add: who is signed up (waiting or
@@ -32,6 +33,7 @@ export function useChampionshipAdding(
   onEdit: (edit: Edit) => void,
 ): BoardAdding {
   const intl = useIntl()
+  const teamName = useTeamName()
   const { competition, squad, groupId } = board
   const memberships = useMemberships(groupId)
   const signedUp = new Set(competitionPlayers(competition))
@@ -52,7 +54,13 @@ export function useChampionshipAdding(
   function moveOf(playerId: PlayerId, column: TeamId | null): Edit | undefined {
     const target: BoardTarget =
       column === null ? { kind: 'waiting' } : { kind: 'team', teamId: column }
-    return moved([...teams], squad, { playerId, teamId: teamOf(playerId)?.id ?? null }, target)
+    return moved(
+      teamName,
+      [...teams],
+      squad,
+      { playerId, teamId: teamOf(playerId)?.id ?? null },
+      target,
+    )
   }
 
   function move(playerId: PlayerId, column: TeamId | null): void {
@@ -85,7 +93,8 @@ export function useChampionshipAdding(
       .flatMap((person) => {
         if (here.has(person.id)) return []
         const team = teamOf(person.id)
-        const detail = team?.name ?? intl.formatMessage({ id: 'board.add.waiting' })
+        const detail =
+          team === undefined ? intl.formatMessage({ id: 'board.add.waiting' }) : teamName(team)
         return [
           {
             rank: team === undefined ? 0 : 1,

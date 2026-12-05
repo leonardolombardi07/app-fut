@@ -9,6 +9,7 @@ import { nameOf, type Squad } from '../use-squad'
 import { PlayerLink } from '../player-peek'
 import { LookIcon, lookLabel } from './event-look'
 import { marksBySide, type PlayerMarks } from './marks'
+import { useTeamName } from '@/lib/team-label'
 
 type Align = 'end' | 'start'
 
@@ -95,6 +96,7 @@ function Side({
   wrap: TeamWrap
   align: Align
 }) {
+  const teamName = useTeamName()
   const shown = keyMarks(marks)
   return (
     <div
@@ -109,10 +111,10 @@ function Side({
           <TeamBadge
             colours={team.colours}
             picture={teamPicture(team)}
-            name={team.name}
+            name={teamName(team)}
             size="lg"
           />
-          <span className="max-w-full truncate font-semibold @lg:text-lg">{team.name}</span>
+          <span className="max-w-full truncate font-semibold @lg:text-lg">{teamName(team)}</span>
         </>,
         cn(
           'flex max-w-full min-w-0 flex-col items-center gap-1 p-1 @lg:gap-3',

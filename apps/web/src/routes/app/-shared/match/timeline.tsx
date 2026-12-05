@@ -34,6 +34,7 @@ import { useMediaViewer } from '../media/viewer-search'
 import { PlayerLink } from '../player-peek'
 import { type AttachMedia } from '../media/line-media'
 import { type Squad } from '../use-squad'
+import { useTeamName } from '@/lib/team-label'
 
 /** The match line by line. Any detail can be added, fixed or taken out later. */
 export function Timeline({
@@ -67,7 +68,8 @@ export function Timeline({
   const lines = timelineOf(events)
   /* Shows who a confirmed claim credited. */
   const credited = new Map<string, GoalEvent>(creditedGoals(events).map((goal) => [goal.id, goal]))
-  const context = { squad, match, home, away, credited }
+  const teamName = useTeamName()
+  const context = { squad, match, home, away, teamName, credited }
 
   return (
     <div className="flex flex-col gap-3">
@@ -152,10 +154,10 @@ export function Timeline({
                       <TeamBadge
                         colours={team.colours}
                         picture={teamPicture(team)}
-                        name={team.name}
+                        name={teamName(team)}
                         size="sm"
                       />
-                      <span className="sr-only">{team.name}</span>
+                      <span className="sr-only">{teamName(team)}</span>
                     </>
                   )}
                 </span>

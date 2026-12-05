@@ -44,6 +44,7 @@ import { Section } from '../../../-shared/screen'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { pageHead } from '@/lib/head'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/regras/')({
   head: () => pageHead({ title: 'meta.competition.rules.title' }),
@@ -213,6 +214,7 @@ type SectionProps = {
 }
 
 function Registration({ championship, settings, save }: SectionProps) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const format = useFormat()
   const at = useNow()
@@ -326,7 +328,9 @@ function Registration({ championship, settings, save }: SectionProps) {
             <FormattedMessage
               id="rules.registration.short"
               values={{
-                teams: intl.formatList(short.map((id) => championship.teams.get(id)?.name ?? '')),
+                teams: intl.formatList(
+                  short.map((id) => teamNameById(teamName, championship.teams, id)),
+                ),
               }}
             />
           </p>
@@ -390,6 +394,7 @@ function LateEntryForm({
   championship: Championship
   onDone: () => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const formId = useId()
   const players = usePlayers()
@@ -441,7 +446,7 @@ function LateEntryForm({
         required
         value={teamId}
         data-testid="late-team"
-        options={competition.teams.map((row) => ({ value: row.id, label: row.name }))}
+        options={competition.teams.map((row) => ({ value: row.id, label: teamName(row) }))}
         onValueChange={setTeamId}
       />
       <TextArea
@@ -550,8 +555,9 @@ function Availability({ championship, settings, save }: SectionProps) {
   const [hoursTeam, setHoursTeam] = useState(championship.competition.teams[0]?.id)
   const [earliest, setEarliest] = useState('19:00')
   const [latest, setLatest] = useState('22:00')
-  function teamName(id: TeamId): string {
-    return championship.teams.get(id)?.name ?? ''
+  const teamName = useTeamName()
+  function teamOf(id: TeamId): string {
+    return teamNameById(teamName, championship.teams, id)
   }
   function when(at: string): string {
     return `${format.shortDay(at)}${space}${localTime(new Date(at))}`
@@ -561,7 +567,7 @@ function Availability({ championship, settings, save }: SectionProps) {
   }
   const teamOptions = championship.competition.teams.map((team) => ({
     value: team.id,
-    label: team.name,
+    label: teamName(team),
   }))
 
   return (
@@ -696,7 +702,7 @@ function Availability({ championship, settings, save }: SectionProps) {
           {availability.absences.map((row) => {
             const text = intl.formatMessage(
               { id: 'rules.absence.row' },
-              { team: teamName(row.teamId), from: when(row.from), to: when(row.to) },
+              { team: teamOf(row.teamId), from: when(row.from), to: when(row.to) },
             )
             return (
               <li key={row.id} className="flex min-h-11 items-center gap-2">
@@ -775,7 +781,7 @@ function Availability({ championship, settings, save }: SectionProps) {
           {availability.hours.map((row) => {
             const text = intl.formatMessage(
               { id: 'rules.hours.row' },
-              { team: teamName(row.teamId), earliest: row.earliest, latest: row.latest },
+              { team: teamOf(row.teamId), earliest: row.earliest, latest: row.latest },
             )
             return (
               <li key={row.teamId} className="flex min-h-11 items-center gap-2">
@@ -862,6 +868,7 @@ function Availability({ championship, settings, save }: SectionProps) {
 }
 
 function Referees({ championship, settings, save }: SectionProps) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const [name, setName] = useState('')
   const [teamId, setTeamId] = useState('')
@@ -888,9 +895,9 @@ function Referees({ championship, settings, save }: SectionProps) {
                     values={{
                       name: referee.name,
                       team:
-                        referee.teamId === null
+                        referee.teamId === null || !championship.teams.has(referee.teamId)
                           ? 'none'
-                          : (championship.teams.get(referee.teamId)?.name ?? 'none'),
+                          : teamNameById(teamName, championship.teams, referee.teamId),
                     }}
                   />
                 </span>
@@ -949,7 +956,7 @@ function Referees({ championship, settings, save }: SectionProps) {
               { value: '', label: intl.formatMessage({ id: 'rules.referee.noTeam' }) },
               ...championship.competition.teams.map((team) => ({
                 value: team.id,
-                label: team.name,
+                label: teamName(team),
               })),
             ]}
             onValueChange={setTeamId}

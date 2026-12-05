@@ -17,13 +17,23 @@ import { MatchPlace } from './place'
 import { TeamSheet, maxReinforcements } from './session'
 
 /** A team as it lined up for one match. Its id is the match's home or away team id. */
-export const MatchSide = TeamSheet.omit({ id: true })
+export const MatchSide = TeamSheet.omit({ id: true }).extend({
+  /**
+   * The team's place among its teams when it played (`team-label.ts`), kept
+   * only when it had no name, so the past keeps its label. Absent with a name.
+   */
+  ordinal: z.number().int().min(1).max(999).optional(),
+})
 export type MatchSide = z.infer<typeof MatchSide>
 
-/** A team as a match remembers it: everything but its id, which the match holds. */
-export function sideOf(team: TeamSheet): MatchSide {
+/**
+ * A team as a match remembers it: everything but its id, which the match
+ * holds. `ordinal` is its place now (`competitionTeamOrdinal`,
+ * `sessionTeamOrdinal`), kept when it has no name.
+ */
+export function sideOf(team: TeamSheet, ordinal: number): MatchSide {
   return {
-    name: team.name,
+    ...(team.name === undefined ? { ordinal } : { name: team.name }),
     ...(team.colours === undefined ? {} : { colours: team.colours }),
     ...(team.avatar === undefined ? {} : { avatar: team.avatar }),
     lineup: team.lineup,
@@ -528,11 +538,14 @@ export function minuteAt(startedAt: Instant, at: Instant): MatchMinute {
  * match alone or carried from the team. `undefined` for a championship game
  * that has not started (its sides are copied at kick-off).
  */
+/** A match's side with its team's id: a team sheet that remembers the place it had when unnamed. */
+export type SideSheet = TeamSheet & Pick<MatchSide, 'ordinal'>
+
 export function sideStart(
   match: Match,
   events: readonly MatchEvent[],
   side: Side,
-): TeamSheet | undefined {
+): SideSheet | undefined {
   const snapshot = match.context.sides?.[side]
   if (!snapshot) return undefined
   const id = side === 'home' ? match.homeTeamId : match.awayTeamId
@@ -542,7 +555,7 @@ export function sideStart(
     ),
   ).at(-1)
   if (fix?.type !== 'lineup') return { ...snapshot, id }
-  const sheet: TeamSheet = { ...snapshot, id, lineup: fix.lineup }
+  const sheet: SideSheet = { ...snapshot, id, lineup: fix.lineup }
   if (fix.reinforcements !== undefined) sheet.reinforcements = fix.reinforcements
   return sheet
 }
@@ -586,7 +599,7 @@ export function sideNow(
   match: Match,
   events: readonly MatchEvent[],
   side: Side,
-): TeamSheet | undefined {
+): SideSheet | undefined {
   const start = sideStart(match, events, side)
   if (!start) return undefined
   let { lineup } = start

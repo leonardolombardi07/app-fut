@@ -60,7 +60,8 @@ export async function createChampionship(input: {
   /** Absent: the server's default. Given when copied from another championship. */
   discipline?: Discipline
   timeZone?: string
-  teams: { name: string; colours?: TeamColours }[]
+  /** A team with no name goes without one: it is called by its place. */
+  teams: { name?: string; colours?: TeamColours }[]
   /** Picked one by one: never the whole group by default. */
   players?: PlayerId[]
 }): Promise<CompetitionId | undefined> {

@@ -8,6 +8,7 @@ import { pictured, renamed, type Edit } from '../team-board/team-actions'
 import { TeamAvatarField } from '../team-board/team-avatar-field'
 import { type TeamPageData } from './team-page-data'
 import { TeamColours } from './team-colours'
+import { useTeamName } from '@/lib/team-label'
 
 /** Picture, name and colours. Each applies as it is set. Size and formations sit by the pitch. */
 export function TeamSettings({
@@ -22,26 +23,28 @@ export function TeamSettings({
   onEdit: (edit: Edit) => void
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   return (
     <div className="flex flex-col gap-4" data-testid="team-settings">
       <TeamAvatarField
         team={team}
         groupId={groupId}
         onChange={(avatar) => {
-          const edit = pictured(teams, team, avatar)
+          const edit = pictured(teamName, teams, team, avatar)
           if (edit) onEdit(edit)
         }}
       />
       <TextField
         /* A name changed elsewhere, or by undo, replaces what this field started with. */
-        key={team.name}
+        key={team.name ?? ''}
         label={intl.formatMessage({ id: 'team.name' })}
-        required
-        defaultValue={team.name}
+        /* Blank is no name: the team is called by its place, which the field shows. */
+        defaultValue={team.name ?? ''}
+        placeholder={teamName({ id: team.id })}
         maxLength={24}
         data-testid="team-name"
         onBlur={(event) => {
-          const edit = renamed(teams, team, event.target.value)
+          const edit = renamed(teamName, teams, team, event.target.value)
           if (edit) onEdit(edit)
         }}
         onKeyDown={(event) => {

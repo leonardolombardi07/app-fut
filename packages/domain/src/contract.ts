@@ -1410,9 +1410,18 @@ export const commands = {
         .min(1)
         .max(6)
         .refine((stages) => stagesProblem(stages) === undefined, 'Stages that cannot run'),
-      /** In seed order, best first: in a knockout the best seeds get the byes. */
+      /**
+       * In seed order, best first: in a knockout the best seeds get the byes.
+       * A team with no name is sent without one: it is called by its place.
+       */
       teams: z
-        .array(z.object({ teamId: TeamId, name, colours: TeamColours.optional() }))
+        .array(
+          z.object({
+            teamId: TeamId,
+            name: TeamSheet.shape.name,
+            colours: TeamColours.optional(),
+          }),
+        )
         .min(2)
         .max(maxCompetitionTeams),
       /**

@@ -29,6 +29,7 @@ import {
 import { NotFound } from '../../-shared/not-found'
 import { Screen, Section } from '../../-shared/screen'
 import { pageHead } from '@/lib/head'
+import { competitionTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/ligas/$seriesId/')({
   head: () => pageHead({ title: 'meta.league.title' }),
@@ -155,7 +156,10 @@ function SeriesView({ series }: { series: Series }) {
                       {champion ? (
                         <span className="flex items-center gap-1 text-sm">
                           <Trophy aria-hidden="true" className="size-4" />
-                          <FormattedMessage id="series.champion" values={{ team: champion.name }} />
+                          <FormattedMessage
+                            id="series.champion"
+                            values={{ team: competitionTeamName(intl, competition, champion) }}
+                          />
                         </span>
                       ) : null}
                     </span>
@@ -191,7 +195,9 @@ function NextSeason({
   const navigate = useNavigate()
   const teamName = new Map(
     latest.divisions.flatMap(({ competition }) =>
-      competition.teams.map((team) => [team.id, team.name] as const),
+      competition.teams.map(
+        (team) => [team.id, competitionTeamName(intl, competition, team)] as const,
+      ),
     ),
   )
   const [names, setNames] = useState(() =>

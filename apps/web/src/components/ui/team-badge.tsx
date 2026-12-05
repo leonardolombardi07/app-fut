@@ -25,7 +25,14 @@ export function teamAbbreviation(name: string): string {
     .map((word) => letters(word))
     .filter((word) => word.length > 0)
   const [first = [], second] = words
-  const picked = second === undefined ? first.slice(0, 2) : [first[0], second[0]]
+  function pickFrom(next: string[] | undefined) {
+    if (next === undefined) return first.slice(0, 2)
+    /* "Time 12" is T12, never T1: a number is kept whole. */
+    return next.every((char) => /\p{N}/u.test(char))
+      ? [first[0], ...next.slice(0, 2)]
+      : [first[0], next[0]]
+  }
+  const picked = pickFrom(second)
   return picked.join('').toLocaleUpperCase('pt-BR')
 }
 

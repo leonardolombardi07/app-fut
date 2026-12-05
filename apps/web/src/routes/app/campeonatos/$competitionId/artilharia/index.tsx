@@ -9,6 +9,7 @@ import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { ScorerList } from '../-shared/scorer-list'
 import { pageHead } from '@/lib/head'
+import { useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/artilharia/')({
   head: () => pageHead({ title: 'meta.competition.scorers.title' }),
@@ -37,6 +38,7 @@ const cellClass = 'px-2 py-2 text-right tabular-nums'
  * count). Only games with a score of their own count for goals.
  */
 function Scorers({ championship }: { championship: Championship }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const { competition, matches, events, view, teams } = championship
   const numbers = useMemo(
@@ -130,9 +132,9 @@ function Scorers({ championship }: { championship: Championship }) {
                       <th scope="row" className="px-3 py-2 text-left font-semibold">
                         <span className="flex min-w-0 items-center gap-2">
                           {team ? (
-                            <TeamBadge name={team.name} colours={team.colours} size="sm" />
+                            <TeamBadge name={teamName(team)} colours={team.colours} size="sm" />
                           ) : null}
-                          <span className="truncate">{team?.name}</span>
+                          <span className="truncate">{teamName(team)}</span>
                         </span>
                       </th>
                       <td className={cellClass}>{row.played}</td>

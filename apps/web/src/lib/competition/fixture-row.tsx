@@ -15,8 +15,10 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, space, versus } from '@/lib/punctuation'
+import { useTeamName } from '@/lib/team-label'
 
 function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'start' | 'end' }) {
+  const teamName = useTeamName()
   return (
     <span
       className={cn(
@@ -29,10 +31,10 @@ function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'star
           <TeamBadge
             colours={team.colours}
             picture={teamPicture(team)}
-            name={team.name}
+            name={teamName(team)}
             size="sm"
           />
-          <span className="truncate font-semibold">{team.name}</span>
+          <span className="truncate font-semibold">{teamName(team)}</span>
         </>
       ) : (
         <span className="truncate text-text-muted">

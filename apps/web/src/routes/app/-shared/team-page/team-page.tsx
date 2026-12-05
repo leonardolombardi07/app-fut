@@ -19,6 +19,7 @@ import { TeamColours } from './team-colours'
 import { TeamChemistry, TeamSettings, TeamStrengths } from './team-details'
 import { type TeamPageData } from './team-page-data'
 import { type TeamTab } from './team-search'
+import { useTeamName } from '@/lib/team-label'
 
 /**
  * One team's page, a pelada day's or a championship's, one tab at a time:
@@ -61,6 +62,7 @@ export function TeamPage({
   matches?: ReactNode
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const navigate = useNavigate()
   const titleId = useId()
 
@@ -140,7 +142,7 @@ export function TeamPage({
   async function remove(): Promise<void> {
     const saved = commit({
       teams: teams.filter((row) => row.id !== team.id),
-      label: { id: 'change.team.remove', values: { team: team.name } },
+      label: { id: 'change.team.remove', values: { team: teamName(team) } },
     })
     if (place.kind === 'session') {
       void navigate({ to: '/app/pelada/$sessionId/times', params: { sessionId: place.sessionId } })
@@ -192,11 +194,11 @@ export function TeamPage({
               <TeamBadge
                 colours={row.colours}
                 picture={teamPicture(row)}
-                name={row.name}
+                name={teamName(row)}
                 size="sm"
                 className="size-4 rounded-full"
               />
-              {row.name}
+              {teamName(row)}
             </TeamPageLink>
           ))}
         </nav>
@@ -233,7 +235,7 @@ export function TeamPage({
                 <TeamFormations
                   team={team}
                   onChange={(next) => {
-                    store(reformed(teams, next))
+                    store(reformed(teamName, teams, next))
                   }}
                 />
               </section>
@@ -300,7 +302,7 @@ export function TeamPage({
                     disabled={cardsOf(team).length === 0}
                     data-testid="team-page-empty"
                     onClick={() => {
-                      const edit = emptied(teams, team)
+                      const edit = emptied(teamName, teams, team)
                       if (edit) store(edit)
                     }}
                   >

@@ -31,6 +31,7 @@ import { useOpenSide } from '../player-peek'
 import { SideView } from '../side-view'
 import { type Back, type BackFrom } from './back-to-player'
 import { occasionLink } from './occasion'
+import { useTeamName } from '@/lib/team-label'
 
 /*
  * A day of the statistics beside the screen: what it was, its numbers and its
@@ -192,6 +193,7 @@ function MatchLine({
   events: Parameters<typeof scoreOf>[1]
   marked: boolean
 }) {
+  const teamName = useTeamName()
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
@@ -208,11 +210,11 @@ function MatchLine({
               <TeamBadge
                 colours={side.colours}
                 picture={teamPicture(side)}
-                name={side.name}
+                name={teamName(side)}
                 size="sm"
               />
               <span className={cn('min-w-0 flex-1 truncate', won && 'font-semibold')}>
-                {side.name}
+                {teamName(side)}
               </span>
               <span className={cn('font-display text-xl tabular-nums', won && 'text-text')}>
                 {goals}

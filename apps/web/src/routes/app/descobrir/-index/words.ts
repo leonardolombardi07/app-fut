@@ -4,6 +4,7 @@ import { type Format } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { sessionWhen } from '../../-shared/session-panel'
 import { type Subject } from './world'
+import { competitionTeamName } from '@/lib/team-label'
 
 /** What the call asks for, as its headline. */
 export function callTitle(intl: IntlShape, call: OpenCall, subject: Subject): string {
@@ -13,7 +14,12 @@ export function callTitle(intl: IntlShape, call: OpenCall, subject: Subject): st
     case 'competitionTeam':
       return intl.formatMessage(
         { id: `discover.call.team.${call.role}` },
-        { team: subject.kind === 'competitionTeam' ? subject.team.name : '' },
+        {
+          team:
+            subject.kind === 'competitionTeam'
+              ? competitionTeamName(intl, subject.competition, subject.team)
+              : '',
+        },
       )
     case 'competitionEntry':
       return intl.formatMessage({ id: 'discover.call.entry' })

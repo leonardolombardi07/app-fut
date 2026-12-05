@@ -11,6 +11,8 @@ import { useMatchClock } from '../-shared/match-clock'
 import { TeamLink, useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { pageHead } from '@/lib/head'
+import { useTeamName } from '@/lib/team-label'
+import { SessionTeamNames } from '../-shared/session-team-names'
 
 /*
  * Scoreboard mode: the live match, as large as the screen allows, for a tablet
@@ -26,10 +28,15 @@ function ScoreboardScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <Scoreboard session={session} />
+  return (
+    <SessionTeamNames sessionId={session.id}>
+      <Scoreboard session={session} />
+    </SessionTeamNames>
+  )
 }
 
 function Scoreboard({ session }: { session: Session }) {
+  const teamName = useTeamName()
   const { id: sessionId, groupId } = session
   const intl = useIntl()
   const group = useGroup(groupId)
@@ -86,11 +93,11 @@ function Scoreboard({ session }: { session: Session }) {
               <TeamBadge
                 colours={home.colours}
                 picture={teamPicture(home)}
-                name={home.name}
+                name={teamName(home)}
                 size="lg"
               />
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
-                {home.name}
+                {teamName(home)}
               </span>
             </TeamLink>
             <TeamLink
@@ -100,12 +107,12 @@ function Scoreboard({ session }: { session: Session }) {
               className="flex max-w-full min-w-0 items-center gap-3"
             >
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
-                {away.name}
+                {teamName(away)}
               </span>
               <TeamBadge
                 colours={away.colours}
                 picture={teamPicture(away)}
-                name={away.name}
+                name={teamName(away)}
                 size="lg"
               />
             </TeamLink>

@@ -26,6 +26,7 @@ import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { pageHead } from '@/lib/head'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/disciplina/')({
   head: () => pageHead({ title: 'meta.competition.discipline.title' }),
@@ -49,6 +50,7 @@ type Adjusting = { teamId: TeamId | undefined; playerId: PlayerId | undefined }
  * player appears in a lineup. Base register only: this is about conduct.
  */
 function Discipline({ championship, manages }: { championship: Championship; manages: boolean }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const players = usePlayers()
   const { competition, suspensions, matches, events, teams } = championship
@@ -64,7 +66,7 @@ function Discipline({ championship, manages }: { championship: Championship; man
   function gameName(matchId: string): string {
     const match = matches.find((row) => row.id === matchId)
     if (!match) return ''
-    return `${teams.get(match.homeTeamId)?.name ?? ''} ${versus} ${teams.get(match.awayTeamId)?.name ?? ''}`
+    return `${teamNameById(teamName, teams, match.homeTeamId)} ${versus} ${teamNameById(teamName, teams, match.awayTeamId)}`
   }
   /** The next game a suspension keeps the player out of. */
   function nextGame(row: Suspension): string | undefined {
@@ -103,7 +105,7 @@ function Discipline({ championship, manages }: { championship: Championship; man
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{name(row.playerId)}</span>
           <span className="text-sm text-text-muted">
-            {teams.get(row.teamId)?.name}
+            {teamNameById(teamName, teams, row.teamId)}
             {dot}
             <FormattedMessage id="discipline.reason" values={{ reason: row.reason }} />
             {row.matchId ? (
@@ -251,7 +253,7 @@ function Discipline({ championship, manages }: { championship: Championship; man
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{name(row.playerId)}</span>
                     <span className="truncate text-sm text-text-muted">
-                      {teams.get(row.teamId)?.name}
+                      {teamNameById(teamName, teams, row.teamId)}
                     </span>
                   </span>
                   <FormattedMessage
@@ -314,6 +316,7 @@ function AdjustForm({
   start: Adjusting
   onDone: () => void
 }) {
+  const teamName = useTeamName()
   const intl = useIntl()
   const formId = useId()
   const players = usePlayers()
@@ -351,7 +354,7 @@ function AdjustForm({
         required
         value={teamId}
         data-testid="adjust-team"
-        options={competition.teams.map((row) => ({ value: row.id, label: row.name }))}
+        options={competition.teams.map((row) => ({ value: row.id, label: teamName(row) }))}
         onValueChange={(id) => {
           const next = competition.teams.find((row) => row.id === id)
           setTeamId(next?.id)

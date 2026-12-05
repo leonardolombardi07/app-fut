@@ -1,7 +1,14 @@
-import { displayName, type Competition, type PlayerId, type RulingBody } from '@repo/domain'
+import {
+  displayName,
+  type Competition,
+  type PlayerId,
+  type RulingBody,
+  type TeamId,
+} from '@repo/domain'
 import { useCallback } from 'react'
 import { useIntl } from 'react-intl'
 import { usePlayers } from '@/lib/data'
+import { competitionTeamNameById } from '@/lib/team-label'
 
 /** A ruling in words, the same in the rulings list and in the history. */
 export function useDescribeRuling(competition: Competition): (body: RulingBody) => string {
@@ -9,8 +16,8 @@ export function useDescribeRuling(competition: Competition): (body: RulingBody) 
   const players = usePlayers()
   return useCallback(
     (body: RulingBody) => {
-      function team(id: string): string {
-        return competition.teams.find((row) => row.id === id)?.name ?? ''
+      function team(id: TeamId): string {
+        return competitionTeamNameById(intl, competition, id)
       }
       function player(id: PlayerId): string {
         const row = players.get(id)
