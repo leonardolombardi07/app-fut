@@ -12,6 +12,7 @@ import { space } from '@/lib/punctuation'
 import { CompareIcon } from '../compare-icon'
 import { type SquadPlayer } from '../use-squad'
 import { type Relation } from './board-state'
+import { type CardMark } from './board-status'
 import { cardSize, useCardDisplay } from './card-display'
 import { RelationMark } from './relation-mark'
 import { PlayerAvatar } from '../player-avatar'
@@ -24,16 +25,27 @@ export type CardFacts = {
   /** In more than one team. */
   shared: boolean
   relation: Relation
+  /** What the board's owner says about them now. Absent on a board with nothing going on. */
+  mark?: CardMark | undefined
 }
 
 /**
  * What a card shows, also used as the ghost that follows the pointer. Which
  * parts show is this person's choice (`useCardDisplay`).
  */
-export function CardFace({ person, role, benched, shared, relation }: CardFacts) {
+export function CardFace({ person, role, benched, shared, relation, mark }: CardFacts) {
   const format = useFormat()
   const display = useCardDisplay()
   const { details } = cardSize(display)
+  const games = display.games ? mark?.games : undefined
+  /* Where they are and how much they played are said even with the notes off: they are the day, not the card. */
+  const status =
+    mark?.lent === undefined && games === undefined ? null : (
+      <span className="flex min-w-0 shrink-0 gap-1.5 text-xs text-text-muted" data-testid="card-mark">
+        {mark?.lent === undefined ? null : <span className="font-semibold">{mark.lent}</span>}
+        {games === undefined ? null : <span className="tabular-nums">{games}</span>}
+      </span>
+    )
   return (
     <span
       className={cn(
@@ -42,11 +54,20 @@ export function CardFace({ person, role, benched, shared, relation }: CardFacts)
       )}
     >
       <span className={cn('flex min-w-0 items-center gap-2 pr-17', display.photo ? 'h-8' : 'h-6')}>
+        {mark?.turn === undefined ? null : (
+          <span
+            className="w-4 shrink-0 text-right text-xs font-semibold text-text-muted tabular-nums"
+            data-testid="card-turn"
+          >
+            {mark.turn}
+          </span>
+        )}
         {display.photo ? (
           <PlayerAvatar player={person.player} size="sm" shape="square" zoomable={false} />
         ) : null}
         <span className="truncate text-sm font-semibold">{person.name}</span>
         {/* With one row, the mark of who is in hand sits by the name. */}
+        {details ? null : status}
         {details ? null : <RelationMark relation={relation} />}
       </span>
       {details ? (
@@ -85,6 +106,7 @@ export function CardFace({ person, role, benched, shared, relation }: CardFacts)
               {shared ? <FormattedMessage id="board.shared" /> : null}
             </span>
           ) : null}
+          {status}
           <span className="ml-auto">
             <RelationMark relation={relation} />
           </span>
@@ -155,6 +177,8 @@ export function PlayerCard({
         'group drag-source relative',
         draggable && 'cursor-grab',
         !person.available && 'border-dashed',
+        /* Lent out: still of this team, but not here to be counted on now. */
+        facts.mark?.lent !== undefined && 'opacity-60',
       )}
     >
       <button

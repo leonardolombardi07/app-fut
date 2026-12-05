@@ -26,6 +26,7 @@ import { addingOffers, newPlayerIn, type BoardAdding } from './adding'
 import { sessionOf, type BoardPlace } from './board-place'
 import { columnMatcher, noColumnFilter, type ColumnFilter } from './board-filter'
 import { relationOf, useRelationTo, useSharedPlayers } from './board-state'
+import { type BoardStatus } from './board-status'
 import { useBoardZoom, zoomClass } from './board-zoom'
 import { cardSize, useCardDisplay } from './card-display'
 import { ColumnFilterCue } from './column-filter'
@@ -98,7 +99,10 @@ export function TeamBoard({
   waitingOrderLabel,
   adding: givenAdding,
   fill,
+  status,
 }: {
+  /** What goes on around the teams, as read-only marks. Absent: only the teams. */
+  status?: BoardStatus | undefined
   groupId: GroupId
   /** Whose teams these are: where a team's page lives, and whether there is a day's attendance. */
   place?: BoardPlace | undefined
@@ -186,6 +190,13 @@ export function TeamBoard({
     if (!matches && !own) return ids
     return ids.filter((id) => (!matches || matches(id)) && (!own || own(id)))
   }
+  /* The people waiting's own order: the one the board's owner gives, else the pool's. */
+  const lineOrder = status?.waiting?.order
+  const ownSequence = useMemo(() => {
+    if (lineOrder === undefined) return squad.poolIds
+    const inLine = new Set(lineOrder)
+    return [...lineOrder, ...squad.poolIds.filter((id) => !inLine.has(id))]
+  }, [lineOrder, squad.poolIds])
   /**
    * The people waiting in the order this person looks at them. By
    * confirmation, they are in the pool's order, which `waitingOf` keeps.
@@ -193,14 +204,16 @@ export function TeamBoard({
   function ordered(ids: readonly PlayerId[]): readonly PlayerId[] {
     if (waitingOrder === 'confirmed') {
       const these = new Set(ids)
-      return squad.poolIds.filter((id) => these.has(id))
+      return ownSequence.filter((id) => these.has(id))
     }
     return sortedIds(intl, squad, waitingOrder, ids)
   }
-  const waitingShown = useMemo(
-    () => (waitingOrder === 'confirmed' ? waiting : sortedIds(intl, squad, waitingOrder, waiting)),
-    [waitingOrder, waiting, intl, squad],
-  )
+  const waitingShown = useMemo(() => {
+    if (waitingOrder !== 'confirmed') return sortedIds(intl, squad, waitingOrder, waiting)
+    if (lineOrder === undefined) return waiting
+    const these = new Set(waiting)
+    return ownSequence.filter((id) => these.has(id))
+  }, [waitingOrder, waiting, intl, squad, lineOrder, ownSequence])
   const sharedIds = useSharedPlayers(teams)
 
   function locate(item: Item, point: Point): Drop | undefined {
@@ -403,7 +416,17 @@ export function TeamBoard({
     if (!person) return undefined
     const lineup = teams.find((team) => team.id === pick.teamId)?.lineup
     const slot = lineup?.slots.indexOf(pick.playerId) ?? -1
+    const mark = status?.ofPlayer.get(pick.playerId)
     return {
+      /* A turn in the line is for who waits in it, in the order it is shown in. */
+      ...(mark === undefined
+        ? {}
+        : {
+            mark:
+              pick.teamId === null && waitingOrder === 'confirmed'
+                ? mark
+                : { ...mark, turn: undefined },
+          }),
       person,
       role: lineup && slot >= 0 ? rolesOf(lineup.formation)[slot] : undefined,
       benched: lineup?.bench.includes(pick.playerId) === true,
@@ -543,7 +566,13 @@ export function TeamBoard({
                   <p className="mt-1 text-xs text-text-muted">
                     <FormattedMessage id="board.waiting.none" />
                   </p>
-                ) : waitingOrder === 'confirmed' ? null : (
+                ) : waitingOrder === 'confirmed' ? (
+                  status?.waiting === undefined ? null : (
+                    <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
+                      <FormattedMessage id={status.waiting.label} />
+                    </p>
+                  )
+                ) : (
                   <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
                     <FormattedMessage id={cardSortLabels[waitingOrder]} />
                   </p>
@@ -553,7 +582,7 @@ export function TeamBoard({
                 <WaitingMenu
                   order={waitingOrder}
                   onOrderChange={setWaitingOrder}
-                  ownLabel={waitingOrderLabel}
+                  ownLabel={status?.waiting?.label ?? waitingOrderLabel}
                   filter={filterOf(waitingColumn)}
                   onFilterChange={(filter) => {
                     setFilterOf(waitingColumn, filter)
@@ -634,6 +663,7 @@ export function TeamBoard({
                     onEdit={onEdit}
                     onDuplicate={onDuplicate}
                     bench={bench}
+                    status={status?.ofTeam.get(team.id)}
                     filter={filterOf(team.id)}
                     onFilter={(filter) => {
                       setFilterOf(team.id, filter)

@@ -18,6 +18,8 @@ const schema = z.object({
   position: z.enum(cardPositions).catch('formation'),
   /** On the bench, not here, in two teams. */
   notes: z.boolean().catch(true),
+  /** How much they played, on a board that says it (`BoardStatus.games`). */
+  games: z.boolean().catch(false),
 })
 
 export type CardDisplay = z.infer<typeof schema>
@@ -27,6 +29,7 @@ export const defaultCardDisplay: CardDisplay = {
   photo: true,
   position: 'formation',
   notes: true,
+  games: false,
 }
 
 const storageKey = 'board:cards'
@@ -72,9 +75,14 @@ export function setCardDisplay(next: CardDisplay): void {
   for (const listener of listeners) listener()
 }
 
-/** How many choices differ from the defaults: what the header's button counts. */
-export function changedCount(display: CardDisplay): number {
-  return choices.filter((key) => display[key] !== defaultCardDisplay[key]).length
+/**
+ * How many choices differ from the defaults: what the header's button counts.
+ * A choice this board does not offer is not counted.
+ */
+export function changedCount(display: CardDisplay, offersGames: boolean): number {
+  return choices.filter(
+    (key) => (key !== 'games' || offersGames) && display[key] !== defaultCardDisplay[key],
+  ).length
 }
 
 const choices = [
@@ -82,6 +90,7 @@ const choices = [
   'photo',
   'position',
   'notes',
+  'games',
 ] as const satisfies readonly (keyof CardDisplay)[]
 
 /**

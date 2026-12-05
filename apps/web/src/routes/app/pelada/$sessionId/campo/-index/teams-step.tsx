@@ -17,6 +17,7 @@ export function TeamsStep({ day, onDone }: { day: SessionDay; onDone: () => void
         day={day}
         editable
         next={{ label: <FormattedMessage id="teams.play" />, onNext: onDone }}
+        onPlay={onDone}
       />
       {day.play.teams.length === 0 ? (
         <Button variant="ghost" data-testid="teams-skip" onClick={onDone}>

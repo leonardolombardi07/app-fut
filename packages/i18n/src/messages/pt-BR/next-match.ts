@@ -89,4 +89,16 @@ export const nextMatch = {
   'nextRow.you.ifWins': 'Se o {team} ganhar, você fica',
   'nextRow.you.outside': 'Você é o {turn}º de fora',
   'nextRow.you.resting': 'Você descansa a próxima',
+  /* Times: the day strip above the board, its panel, and the board's marks (step 3). */
+  'dayStrip.start': 'Começar jogo',
+  'dayStrip.toMatch': 'Ir pro jogo',
+  'dayStrip.playing': '{home} x {away} em jogo',
+  'dayStrip.column.playing': 'jogando',
+  'dayStrip.column.next': 'próximo',
+  'dayStrip.column.outsideFor': '{count, plural, =0 {jogou agora} other {fora há #}}',
+  'dayStrip.column.notYet': 'ainda não jogou',
+  'dayStrip.card.lent': 'no {team}',
+  'dayStrip.card.games': '{count, plural, one {# jogo} other {# jogos}}',
+  'dayStrip.cards.games': 'Jogos hoje',
+  'dayStrip.waiting.order': 'Ordem da fila',
 } as const

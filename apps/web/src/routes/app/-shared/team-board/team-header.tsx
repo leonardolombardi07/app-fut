@@ -1,6 +1,6 @@
 import { formationText, squadOf, type BoardTeam, type GroupId, type PlayerId } from '@repo/domain'
 import { LayoutPanelTop, ListFilter, Pin, PinOff } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu } from '@/components/ui/menu'
@@ -239,7 +239,10 @@ export function TeamHeader({
   filter,
   onFilter,
   bench,
+  status,
 }: {
+  /** What the team is doing now, said first under its name. Absent: nothing is going on. */
+  status?: ReactNode
   team: BoardTeam
   /** In board order. */
   teams: BoardTeam[]
@@ -343,6 +346,14 @@ export function TeamHeader({
         </span>
       </div>
       <p className="truncate px-2 pb-2 text-xs text-text-muted">
+        {status === undefined || status === null ? null : (
+          <>
+            <span className="font-semibold text-text" data-testid={`team-status-${team.id}`}>
+              {status}
+            </span>
+            {dot}
+          </>
+        )}
         {formationText(lineup.formation)}
         {free === 0 ? null : (
           <>

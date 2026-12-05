@@ -27,6 +27,7 @@ import { activeCount, noFilter, playerMatcher, type BoardFilter } from '../team-
 import { type BoardAdding } from '../team-board/adding'
 import { ShareLineups } from '../share/share-lineups'
 import { sessionOf, type BoardPlace } from '../team-board/board-place'
+import { type BoardStatus } from '../team-board/board-status'
 import {
   duplicated,
   newTeamLook,
@@ -89,7 +90,13 @@ export function BoardEditor({
   waitingOrderLabel,
   fill = false,
   next,
+  above,
+  status,
 }: {
+  /** A row of the owner's above the toolbar: what is going on around the teams. */
+  above?: ReactNode
+  /** Read-only marks on columns and cards for what is going on. Absent: only the teams. */
+  status?: BoardStatus | undefined
   place: BoardPlace
   groupId: GroupId
   /** The teams shown, from `useBoardTeams`. */
@@ -189,7 +196,7 @@ export function BoardEditor({
   }
 
   if (teams.length === 0 && (!editable || squad.pool.length < 4)) {
-    return (
+    const empty = (
       <EmptyState
         title={intl.formatMessage({ id: editable ? emptyText.title : 'teams.none' })}
         {...(editable
@@ -213,6 +220,15 @@ export function BoardEditor({
           : {})}
       />
     )
+    /* What goes on around the teams is said even with no teams to show. */
+    return above === undefined ? (
+      empty
+    ) : (
+      <div className="flex flex-col gap-3">
+        {above}
+        {empty}
+      </div>
+    )
   }
 
   function duplicate(team: BoardTeam): void {
@@ -222,6 +238,7 @@ export function BoardEditor({
 
   return (
     <div className={cn('flex flex-col gap-3', fill && 'md:flex-1')} data-testid="team-editor">
+      {above}
       {suggesting && setup ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm text-text-muted" data-testid="teams-suggestion">
@@ -310,7 +327,7 @@ export function BoardEditor({
             />
           ) : null}
           {/* What a card shows: cards are only on the board, the pitch has its lens. */}
-          {view === 'board' ? <CardDisplayPanel /> : null}
+          {view === 'board' ? <CardDisplayPanel games={status?.games} /> : null}
           <FilterPanel
             filter={filter}
             onChange={setFilter}
@@ -402,6 +419,7 @@ export function BoardEditor({
           onWaitingOrder={setWaitingOrder}
           waitingOrderLabel={waitingOrderLabel}
           adding={editable ? adding : undefined}
+          status={status}
         />
       ) : (
         <LineupEditor
