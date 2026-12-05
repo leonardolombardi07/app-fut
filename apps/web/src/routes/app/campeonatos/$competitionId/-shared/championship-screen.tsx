@@ -4,7 +4,7 @@ import { useCompetition } from '@/lib/data'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { NotFound } from '../../../-shared/not-found'
 import { ChampionshipHub, useManages, type ChampionshipArea } from './championship-hub'
-import { TeamNamesProvider } from '@/lib/team-label'
+import { TeamNamesProvider } from '../../../-shared/team-names'
 
 /**
  * One area of a championship: the frame, and the championship computed once

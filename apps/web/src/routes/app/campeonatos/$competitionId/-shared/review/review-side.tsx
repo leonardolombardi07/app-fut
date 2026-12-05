@@ -32,7 +32,7 @@ import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look
 import { EventSheet, startOf } from '../../../../-shared/match/event-sheet'
 import { useCompetitionSquad } from '../competition-squad'
 import { useChampionshipReview } from './use-championship-review'
-import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
+import { TeamNamesProvider, teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /** The assistant's list beside the screen. Loaded on demand: the header carries only the icon. */
 const looks: Record<ReviewItem['severity'], { icon: LucideIcon; text: string }> = {
@@ -50,7 +50,12 @@ export function ReviewSide({
 }) {
   const competition = useCompetition(competitionId)
   if (competition === undefined) return null
-  return <OpenReviewSide competition={competition} onClose={onClose} />
+  /* Opened from the header, outside the screen's numbering: it brings its own. */
+  return (
+    <TeamNamesProvider place={{ kind: 'competition', competition }}>
+      <OpenReviewSide competition={competition} onClose={onClose} />
+    </TeamNamesProvider>
+  )
 }
 
 type Editing = { matchId: MatchId; event: EditableEvent }

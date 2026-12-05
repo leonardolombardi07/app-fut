@@ -12,7 +12,8 @@ import { useManages } from '../../-shared/championship-hub'
 import { useChampionshipTeams } from '../-shared/use-championship-teams'
 import { TeamGames } from './-index/team-games'
 import { pageHead } from '@/lib/head'
-import { TeamNamesProvider, competitionTeamName } from '@/lib/team-label'
+import { competitionTeamName } from '@/lib/team-label'
+import { TeamNamesProvider } from '../../../../-shared/team-names'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/$teamId/')({
   params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },

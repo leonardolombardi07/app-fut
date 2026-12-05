@@ -13,7 +13,8 @@ import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { TeamMatches } from './-index/team-matches'
 import { pageHead } from '@/lib/head'
-import { TeamNamesProvider, sessionTeamName } from '@/lib/team-label'
+import { sessionTeamName } from '@/lib/team-label'
+import { TeamNamesProvider } from '../../../../-shared/team-names'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/times/$teamId/')({
   params: { parse: (raw) => ({ teamId: TeamId.parse(raw.teamId) }) },

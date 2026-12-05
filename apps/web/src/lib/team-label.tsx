@@ -5,7 +5,14 @@ import {
   type TeamId,
   type TeamLabel,
 } from '@repo/domain'
-import { createContext, useContext, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
 import { useIntl, type IntlShape } from 'react-intl'
 
 /*
@@ -97,6 +104,54 @@ function nameOnly(team: Named): TeamLabel {
 const TeamLabels = createContext<Resolve>(nameOnly)
 
 /**
+ * The numbering of a provider, kept current, for what it opens elsewhere in
+ * the tree (the side panel sits above every screen): see `TeamNamesFrom`.
+ */
+export type TeamNamesSource = {
+  get: () => Resolve
+  subscribe: (listener: () => void) => () => void
+}
+
+function namesStore(): TeamNamesSource & { set: (resolve: Resolve) => void } {
+  let current: Resolve = nameOnly
+  const listeners = new Set<() => void>()
+  return {
+    get() {
+      return current
+    },
+    set(resolve) {
+      current = resolve
+      for (const listener of listeners) listener()
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return function unsubscribe() {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+const TeamNamesSources = createContext<TeamNamesSource | undefined>(undefined)
+
+/** The numbering of the nearest `TeamNamesProvider`, to carry it out of the tree. */
+export function useTeamNamesSource(): TeamNamesSource | undefined {
+  return useContext(TeamNamesSources)
+}
+
+/** Numbers the teams below as `source` does now, and follows its changes. */
+export function TeamNamesFrom({
+  source,
+  children,
+}: {
+  source: TeamNamesSource
+  children: ReactNode
+}) {
+  const resolve = useSyncExternalStore(source.subscribe, source.get, source.get)
+  return <TeamLabels.Provider value={resolve}>{children}</TeamLabels.Provider>
+}
+
+/**
  * Says how the teams below are numbered, for components shared by a session
  * and a championship (the board, a team's page), which cannot tell which
  * they are in. Wrap them where the place is known.
@@ -130,7 +185,18 @@ export function TeamNamesProvider({
     if (place.kind === 'session') return sessionTeamLabel(place.teams, team)
     return competitionTeamLabel(numbered ?? place.competition, team)
   }
-  return <TeamLabels.Provider value={resolve}>{children}</TeamLabels.Provider>
+  const [store] = useState(namesStore)
+  useEffect(
+    function share() {
+      store.set(resolve)
+    },
+    [store, resolve],
+  )
+  return (
+    <TeamNamesSources value={store}>
+      <TeamLabels.Provider value={resolve}>{children}</TeamLabels.Provider>
+    </TeamNamesSources>
+  )
 }
 
 /** What a team of the place around is called now, in words (see `TeamNamesProvider`). */

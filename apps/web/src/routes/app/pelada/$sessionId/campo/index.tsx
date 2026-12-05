@@ -16,6 +16,7 @@ import { PresenceStep } from './-index/presence-step'
 import { TeamsStep } from './-index/teams-step'
 import { WrapStep } from './-index/wrap-step'
 import { pageHead } from '@/lib/head'
+import { SessionTeamNames } from '../-shared/session-team-names'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/campo/')({
   head: () => pageHead({ title: 'meta.session.board.title' }),
@@ -40,7 +41,11 @@ function BoardScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <Board session={session} />
+  return (
+    <SessionTeamNames sessionId={session.id}>
+      <Board session={session} />
+    </SessionTeamNames>
+  )
 }
 
 function Board({ session }: { session: Session }) {

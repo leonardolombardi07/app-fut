@@ -7,7 +7,7 @@ import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { type SessionDay } from '../use-session-day'
 import { useBoardAdding } from './board-adding'
 import { useParticipants } from './participants'
-import { TeamNamesProvider } from '@/lib/team-label'
+import { TeamNamesProvider } from '../../../../-shared/team-names'
 
 /**
  * A pelada day's teams on the shared board (`BoardEditor`): stored with

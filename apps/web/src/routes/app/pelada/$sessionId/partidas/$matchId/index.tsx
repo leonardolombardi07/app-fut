@@ -50,6 +50,7 @@ import { Timeline } from '../../../../-shared/match/timeline'
 import { dropFromMatch, reinforceMatch } from '../../../../-shared/match/reinforce'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
+import { SessionTeamNames } from '../../-shared/session-team-names'
 
 export const Route = createFileRoute('/app/pelada/$sessionId/partidas/$matchId/')({
   head: () => pageHead({ title: 'meta.session.match.title' }),
@@ -64,7 +65,11 @@ function MatchScreen() {
   const { sessionId, matchId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <GuardedMatch session={session} matchId={matchId} />
+  return (
+    <SessionTeamNames sessionId={session.id}>
+      <GuardedMatch session={session} matchId={matchId} />
+    </SessionTeamNames>
+  )
 }
 
 function GuardedMatch({ session, matchId }: { session: Session; matchId: Match['id'] }) {

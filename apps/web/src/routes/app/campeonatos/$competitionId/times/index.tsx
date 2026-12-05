@@ -17,7 +17,7 @@ import { pageHead } from '@/lib/head'
 import { useChampionshipTeams } from './-shared/use-championship-teams'
 import { useChampionshipAdding } from './-index/adding'
 import { useOpenSignedUp } from './-index/signed-up-side'
-import { TeamNamesProvider } from '@/lib/team-label'
+import { TeamNamesProvider } from '../../../-shared/team-names'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/times/')({
   head: () => pageHead({ title: 'meta.competition.teams.title' }),

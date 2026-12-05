@@ -1,6 +1,7 @@
 import { type Session, type SessionId } from '@repo/domain'
 import { useIntl } from 'react-intl'
-import { useSession } from '@/lib/data'
+import { useSession, useSessionTeams } from '@/lib/data'
+import { TeamNamesProvider } from '@/lib/team-label'
 import { type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { SideView } from '../../../../-shared/side-view'
@@ -20,8 +21,14 @@ export function ReviewSide({
   onClose: () => void
 }) {
   const session = useSession(sessionId)
+  const teams = useSessionTeams(sessionId)
   if (session === undefined) return null
-  return <OpenReviewSide session={session} openSide={openSide} onClose={onClose} />
+  /* Opened from the header, outside the day's numbering: it brings its own. */
+  return (
+    <TeamNamesProvider place={{ kind: 'session', teams }}>
+      <OpenReviewSide session={session} openSide={openSide} onClose={onClose} />
+    </TeamNamesProvider>
+  )
 }
 
 function OpenReviewSide({

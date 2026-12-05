@@ -12,6 +12,7 @@ import { TeamLink, useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
+import { SessionTeamNames } from '../-shared/session-team-names'
 
 /*
  * Scoreboard mode: the live match, as large as the screen allows, for a tablet
@@ -27,7 +28,11 @@ function ScoreboardScreen() {
   const { sessionId } = Route.useParams()
   const session = useSession(sessionId)
   if (!session) return <NotFound />
-  return <Scoreboard session={session} />
+  return (
+    <SessionTeamNames sessionId={session.id}>
+      <Scoreboard session={session} />
+    </SessionTeamNames>
+  )
 }
 
 function Scoreboard({ session }: { session: Session }) {
