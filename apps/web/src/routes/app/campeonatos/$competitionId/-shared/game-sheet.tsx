@@ -35,6 +35,7 @@ import {
   recordWalkover,
   restoreGame,
   startMatch,
+  teamPicture,
   undoLastEvent,
 } from '@/lib/data'
 import { ClashText } from '@/lib/competition/clash-text'
@@ -42,6 +43,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { usePlayers } from '@/lib/data'
 import { AbandonPanel } from './abandon-panel'
 import { GameHiring } from './game-hiring'
+import { ScoreSides } from '../../../-shared/match/score-sides'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
@@ -470,32 +472,35 @@ function GameBody({
           ) : null}
           {match.status === 'scheduled' && !played ? (
             <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <Stepper
-                  label={homeName}
-                  decreaseLabel={intl.formatMessage({ id: 'game.goal.less' }, { team: homeName })}
-                  increaseLabel={intl.formatMessage({ id: 'game.goal.more' }, { team: homeName })}
-                  min={0}
-                  max={30}
-                  value={quick.home}
-                  testId="quick-home"
-                  onValueChange={(value) => {
-                    setQuick({ ...quick, home: value })
-                  }}
-                />
-                <Stepper
-                  label={awayName}
-                  decreaseLabel={intl.formatMessage({ id: 'game.goal.less' }, { team: awayName })}
-                  increaseLabel={intl.formatMessage({ id: 'game.goal.more' }, { team: awayName })}
-                  min={0}
-                  max={30}
-                  value={quick.away}
-                  testId="quick-away"
-                  onValueChange={(value) => {
-                    setQuick({ ...quick, away: value })
-                  }}
-                />
-              </div>
+              {/* The same two counters as a pelada's match entered afterwards. */}
+              <ScoreSides
+                label={intl.formatMessage({ id: 'game.result' })}
+                home={{
+                  name: homeName,
+                  colours: home?.colours,
+                  picture: home === undefined ? undefined : teamPicture(home),
+                  value: quick.home,
+                  min: 0,
+                  max: 30,
+                  decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: homeName }),
+                  increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: homeName }),
+                  testId: 'quick-home',
+                }}
+                away={{
+                  name: awayName,
+                  colours: away?.colours,
+                  picture: away === undefined ? undefined : teamPicture(away),
+                  value: quick.away,
+                  min: 0,
+                  max: 30,
+                  decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: awayName }),
+                  increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: awayName }),
+                  testId: 'quick-away',
+                }}
+                onChange={(side, value) => {
+                  setQuick({ ...quick, [side]: value })
+                }}
+              />
               <div className="flex flex-wrap gap-2">
                 <Button
                   pending={saving}
