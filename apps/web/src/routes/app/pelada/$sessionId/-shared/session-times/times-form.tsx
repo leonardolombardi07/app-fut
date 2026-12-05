@@ -3,7 +3,7 @@ import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { Sheet, SheetFooter } from '@/components/ui/sheet'
+import { SheetFooter } from '@/components/ui/sheet'
 import { setSessionTimes } from '@/lib/data'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 
@@ -39,36 +39,7 @@ function read(moment: Moment, startDay: string): Instant | null | undefined {
  * hold together (an end after its start), so they are checked and saved as
  * one, and undone as one.
  */
-export function TimesSheet({
-  open,
-  onOpenChange,
-  session,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  session: Session
-}) {
-  const intl = useIntl()
-  return (
-    <Sheet
-      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-      open={open}
-      onOpenChange={onOpenChange}
-      title={intl.formatMessage({ id: 'session.times.title' })}
-    >
-      {open ? (
-        <TimesForm
-          session={session}
-          onDone={() => {
-            onOpenChange(false)
-          }}
-        />
-      ) : null}
-    </Sheet>
-  )
-}
-
-function TimesForm({ session, onDone }: { session: Session; onDone: () => void }) {
+export function TimesForm({ session, onDone }: { session: Session; onDone: () => void }) {
   const intl = useIntl()
   const formId = useId()
   const stored = sessionTimesOf(session)

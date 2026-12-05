@@ -95,6 +95,13 @@ export const pelada = {
   'place.courtSize': '{venue}, {court} ({size} por time)',
 
   'rules.title': 'Configurações da pelada',
+  'rules.section.general': 'Geral',
+  'rules.section.times': 'Datas',
+  'rules.section.places': 'Locais e campos',
+  'rules.danger': 'Cancelar ou excluir',
+  'rules.cancel.hint': 'Quem confirmou é avisado na hora. A pelada fica na lista, como cancelada.',
+  'rules.delete.hint':
+    'Tira a pelada e o que foi registrado nela. Não dá se ela já tem dinheiro no caixa.',
   'rules.description': 'Valem para esta pelada. Dá para mudar até durante o jogo.',
   'rules.size': 'Jogadores por time',
   'rules.size.hint': 'É o padrão do dia. Cada time pode jogar com mais ou menos.',
@@ -225,6 +232,12 @@ export const pelada = {
   'record.scorers.undo': 'Tirar o último',
   'record.save': 'Salvar partida',
   'record.saveAnother': 'Salvar e lançar outra',
+  'record.saveEvents': 'Salvar e lançar cartões e outros lances',
+  'record.goals': 'Gols de {team}, na ordem',
+  'record.goal.own': '{name} (contra)',
+  'record.goal.minute': 'Minuto do gol de {name} (opcional)',
+  'record.goal.minute.placeholder': 'min',
+  'record.goal.remove': 'Tirar o gol de {name}',
   'record.match.description':
     'Escolha quem jogou. Depois, na partida, registre os gols, os minutos e o resto.',
   'record.match.save': 'Continuar na partida',

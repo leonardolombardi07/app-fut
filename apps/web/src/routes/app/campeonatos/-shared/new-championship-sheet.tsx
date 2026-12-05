@@ -15,6 +15,7 @@ import {
   type StageNames,
   type Stage,
   type PlayerId,
+  type VenueId,
   competitionPlayers,
 } from '@repo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
@@ -37,6 +38,7 @@ import { type DraftTeam, PlayersField, TeamsField } from './entrants'
 import { FormatCard } from './format-card'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { FormatCheck, useFormatCheck } from './stage-builder'
+import { MoreVenues } from '../../-shared/places/more-venues'
 
 /** The organizer's two most asked-for changes to any format, applied to its knockouts. */
 export function adjusted(
@@ -75,6 +77,8 @@ type Draft = {
   matchMinutes: number
   restMinutes: number
   venueId: string | undefined
+  /** Venues also played at, with all their courts: only beside a main one. */
+  others: VenueId[]
   /** What only a copy carries: kept as the source had it. */
   copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
 }
@@ -137,6 +141,7 @@ function draftFrom(
     matchMinutes: source.matchMinutes,
     restMinutes: source.restMinutes,
     venueId: source.venueId,
+    others: (source.places ?? []).map((use) => use.venueId).filter((id) => id !== source.venueId),
     copied: {
       source,
       discipline: source.discipline,
@@ -202,9 +207,11 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     matchMinutes: 40,
     restMinutes: 0,
     venueId: mainSlot(group).venueId,
+    others: [],
     copied: undefined,
   }
   const [draft, setDraft] = useState<Draft>(blank)
+  const mainVenue = venues.find((venue) => venue.id === draft.venueId)
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [choosingFormat, setChoosingFormat] = useState(false)
@@ -250,6 +257,9 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       format: draft.format,
       groupId: group.id,
       ...(draft.venueId === undefined ? {} : { venueId: draft.venueId }),
+      ...(draft.venueId === undefined || draft.others.length === 0
+        ? {}
+        : { places: draft.others.map((venueId) => ({ venueId, courtIds: [] })) }),
       ...(choice.kind === 'preset' ? { preset: choice.preset } : {}),
       stages,
       playersPerTeam: TeamSize.parse(draft.playersPerTeam),
@@ -445,9 +455,24 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
               ...venues.map((venue) => ({ value: venue.id, label: venue.name })),
             ]}
             onValueChange={(next) => {
-              change({ venueId: next === noVenue ? undefined : next })
+              const venueId = next === noVenue ? undefined : next
+              /* No main venue, no others; the main one is not among them. */
+              change({
+                venueId,
+                others: venueId === undefined ? [] : draft.others.filter((id) => id !== venueId),
+              })
             }}
           />
+          {mainVenue === undefined ? null : (
+            <MoreVenues
+              venues={venues}
+              main={mainVenue.id}
+              value={draft.others}
+              onChange={(others) => {
+                change({ others })
+              }}
+            />
+          )}
         </div>
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">

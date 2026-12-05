@@ -28,6 +28,7 @@ import {
   type TeamChange,
   type TeamColours,
   type TeamSize,
+  type VenueUse,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -49,6 +50,8 @@ export async function createChampionship(input: {
   format: GameFormat
   groupId?: string
   venueId?: string
+  /** More venues than the main one: only with `venueId`. */
+  places?: VenueUse[]
   preset?: string
   stages: Stage[]
   playersPerTeam: TeamSize

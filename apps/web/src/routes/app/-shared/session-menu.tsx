@@ -6,8 +6,8 @@ import { deleteSession, useAttendances, useLedger, useViewer } from '@/lib/data'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
 
 /**
- * A pelada's "more" menu, for whoever manages it: deleting it. On the pelada's
- * own header and on its card in the list. Sharing rides on the title.
+ * A pelada's "more" menu, for whoever manages it: deleting it. On its card in
+ * the list; the pelada's own screen has it in its settings.
  */
 export function SessionMenu({
   session,
@@ -48,7 +48,8 @@ export function SessionMenu({
   )
 }
 
-function DeleteSession({
+/** The question before deleting a pelada, from its card's menu or its settings. */
+export function DeleteSession({
   session,
   open,
   onOpenChange,

@@ -7,6 +7,7 @@ import {
   type Session,
   type UsualSlot,
   type Venue,
+  type VenueId,
 } from '@repo/domain'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -22,6 +23,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { PlaceSelect, courtOf, type Place } from './place-select'
+import { MoreVenues } from './places/more-venues'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
 
@@ -86,6 +88,8 @@ type Draft = {
   day: string
   time: string
   place: Place
+  /** Venues also played at, with all their courts. */
+  others: VenueId[]
   size: number | undefined
   matchMinutes: MatchLength
   capacity: Places
@@ -105,6 +109,7 @@ function pastSources(sessions: readonly Session[]): Session[] {
       localTime(start),
       session.venueId,
       session.courtId ?? '',
+      (session.places ?? []).map((use) => use.venueId).join(','),
       session.playersPerTeam,
       session.matchMinutes ?? '',
       session.capacity,
@@ -143,6 +148,9 @@ function draftFrom(
         venueId: session.venueId,
         ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
       },
+      others: (session.places ?? [])
+        .map((use) => use.venueId)
+        .filter((id) => id !== session.venueId),
       size: session.playersPerTeam,
       matchMinutes: session.matchMinutes,
       capacity:
@@ -167,6 +175,7 @@ function draftFrom(
     day: localDay(start),
     time: localTime(start),
     place: { venueId: slot.venueId, ...(courtId === undefined ? {} : { courtId }) },
+    others: [],
     size: undefined,
     matchMinutes: usualMinutes(context.sessions),
     capacity: { kind: 'follow' },
@@ -271,6 +280,9 @@ function ScheduleDrawer({
       groupId: group.id,
       ...(named.success ? { name: named.data } : {}),
       ...draft.place,
+      ...(draft.others.length === 0
+        ? {}
+        : { places: draft.others.map((venueId) => ({ venueId, courtIds: [] })) }),
       playersPerTeam: size,
       matchMinutes: draft.matchMinutes,
       startsAt,
@@ -298,6 +310,7 @@ function ScheduleDrawer({
       }
     }
     const { session } = source
+    const others = (session.places ?? []).filter((use) => use.venueId !== session.venueId).length
     return {
       title:
         session.name === undefined
@@ -308,7 +321,12 @@ function ScheduleDrawer({
           : intl.formatMessage({ id: 'create.session.from.pastNamed' }, { name: session.name }),
       place: [
         `${format.weekday(session.startsAt)}${space}${format.time(session.startsAt)}`,
-        venueOf(session.venueId),
+        others === 0
+          ? venueOf(session.venueId)
+          : intl.formatMessage(
+              { id: 'places.firstAndMore' },
+              { venue: venueOf(session.venueId), count: others },
+            ),
       ].join(dot),
     }
   }
@@ -413,15 +431,30 @@ function ScheduleDrawer({
             <FormattedMessage id="schedule.error" />
           </p>
         ) : null}
-        <PlaceSelect
-          required
-          venues={venues}
-          value={draft.place}
-          onValueChange={(place) => {
-            /* Another court, another usual size. */
-            change({ place, size: undefined })
-          }}
-        />
+        {/* The main place, then any other the day also plays at. */}
+        <div className="flex flex-col gap-2">
+          <PlaceSelect
+            required
+            venues={venues}
+            value={draft.place}
+            onValueChange={(place) => {
+              /* Another court, another usual size; the main venue is not one of the others. */
+              change({
+                place,
+                size: undefined,
+                others: draft.others.filter((id) => id !== place.venueId),
+              })
+            }}
+          />
+          <MoreVenues
+            venues={venues}
+            main={draft.place.venueId}
+            value={draft.others}
+            onChange={(others) => {
+              change({ others })
+            }}
+          />
+        </div>
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
           <div className="flex items-center gap-1">

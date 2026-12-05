@@ -14,7 +14,18 @@ const editor = lazySheet(() => import('./places-sheet').then((module) => module.
  * piece, so a header places it with one line beside its other icons. With
  * more than one venue in use, it says how many.
  */
-export function PlacesButton({ target }: { target: PlacesTarget }) {
+export function PlacesButton({
+  target,
+  open: openElsewhere,
+}: {
+  target: PlacesTarget
+  /**
+   * Where the places are edited inside a larger sheet (a pelada's settings):
+   * opens that, and fetches its code ahead of the press, instead of a sheet of
+   * their own.
+   */
+  open?: { onOpen: () => void; onIntent: () => void }
+}) {
   const intl = useIntl()
   const venues = useVenues()
   const [open, setOpen] = useState(false)
@@ -28,6 +39,14 @@ export function PlacesButton({ target }: { target: PlacesTarget }) {
     listed.length > 1
       ? intl.formatMessage({ id: 'places.open.count' }, { venues: listed.length, courts })
       : intl.formatMessage({ id: 'places.open' })
+  const intent =
+    openElsewhere === undefined
+      ? editor.intent
+      : {
+          onPointerEnter: openElsewhere.onIntent,
+          onFocus: openElsewhere.onIntent,
+          onTouchStart: openElsewhere.onIntent,
+        }
 
   return (
     <>
@@ -35,9 +54,10 @@ export function PlacesButton({ target }: { target: PlacesTarget }) {
         label={label}
         data-testid="places-open"
         className="relative sm:size-9 [&>svg]:size-4.5"
-        {...editor.intent}
+        {...intent}
         onClick={() => {
-          setOpen(true)
+          if (openElsewhere === undefined) setOpen(true)
+          else openElsewhere.onOpen()
         }}
       >
         <MapPin aria-hidden="true" />
@@ -50,7 +70,9 @@ export function PlacesButton({ target }: { target: PlacesTarget }) {
           </span>
         ) : null}
       </IconButton>
-      <editor.Sheet open={open} onOpenChange={setOpen} target={target} />
+      {openElsewhere === undefined ? (
+        <editor.Sheet open={open} onOpenChange={setOpen} target={target} />
+      ) : null}
     </>
   )
 }

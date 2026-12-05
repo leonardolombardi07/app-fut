@@ -702,6 +702,11 @@ export const commands = {
       name: SessionName.optional(),
       venueId: VenueId,
       courtId: CourtId.optional(),
+      /**
+       * More places than the default, as `setSessionPlaces` takes them (architecture.md section
+       * 18, "Places"). Absent: only the default.
+       */
+      places: VenueUses.optional(),
       playersPerTeam: TeamSize,
       matchMinutes: MatchLength,
       startsAt: Instant,
@@ -1382,6 +1387,8 @@ export const commands = {
       format: GameFormat,
       groupId: GroupId.optional(),
       venueId: VenueId.optional(),
+      /** More venues than the main one, as `setCompetitionPlaces` takes them. Needs `venueId`. */
+      places: VenueUses.optional(),
       /** Defaults to the format's usual size. */
       playersPerTeam: TeamSize.optional(),
       /** Defaults to 40. */

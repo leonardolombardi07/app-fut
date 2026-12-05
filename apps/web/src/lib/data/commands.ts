@@ -55,6 +55,7 @@ import {
   type TeamSheet,
   type Tie,
   type WeakFoot,
+  type VenueUse,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -584,6 +585,8 @@ export async function createSession(input: {
   name?: string
   venueId: string
   courtId?: string
+  /** More places than the default (architecture.md section 18, "Places"). */
+  places?: VenueUse[]
   startsAt: string
   playersPerTeam: number
   matchMinutes: MatchLength
@@ -846,7 +849,10 @@ export function startSessionMatch(input: MatchUp): Promise<MatchId | undefined> 
 
 /** A match entered after it happened. Confirmed first: there is no rush. */
 export function recordMatch(
-  input: MatchUp & { goals: { teamId: string; scorerId?: string; ownGoal?: true }[] },
+  input: MatchUp & {
+    /** `minute` only when someone said it: never read from when the goal was typed in. */
+    goals: { teamId: string; scorerId?: string; ownGoal?: true; minute?: number }[]
+  },
 ): Promise<MatchId | undefined> {
   const goals = input.goals.map((goal) => ({ ...goal, eventId: newId() }))
   return matchMade(input, 'change.matchRecorded', (matchId) =>

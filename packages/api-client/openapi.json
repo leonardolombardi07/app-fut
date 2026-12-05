@@ -24486,6 +24486,31 @@
                         "type": "string",
                         "minLength": 1
                       },
+                      "places": {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "venueId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "courtIds": {
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "venueId",
+                            "courtIds"
+                          ]
+                        }
+                      },
                       "playersPerTeam": {
                         "type": "integer",
                         "minimum": 2,
@@ -44067,6 +44092,31 @@
                       "venueId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "places": {
+                        "maxItems": 8,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "venueId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "courtIds": {
+                              "maxItems": 30,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            }
+                          },
+                          "required": [
+                            "venueId",
+                            "courtIds"
+                          ]
+                        }
                       },
                       "playersPerTeam": {
                         "type": "integer",
