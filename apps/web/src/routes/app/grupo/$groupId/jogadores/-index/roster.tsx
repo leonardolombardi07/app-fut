@@ -9,10 +9,13 @@ import {
   type PlayerId,
   type Rating,
 } from '@repo/domain'
-import { UserPlus } from 'lucide-react'
+import { HeartHandshake, UserPlus } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Tooltip } from '@/components/ui/tooltip'
 import { useSplitView } from '@/components/ui/side-panel'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
@@ -23,6 +26,7 @@ import {
   useViewer,
   type GroupInsights,
 } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
 import { CountBadge } from '../../../../-shared/data-table/count-badge'
@@ -101,8 +105,10 @@ export function Roster({
     [memberships, players],
   )
 
+  const affinity = can('ties.view') ? <AffinityLink groupId={groupId} /> : null
   const actions = can('roster.edit') ? (
     <>
+      {affinity}
       <HeaderAction
         icon={<UserPlus />}
         label={intl.formatMessage({ id: 'roster.add.title' })}
@@ -125,7 +131,9 @@ export function Roster({
         }}
       />
     </>
-  ) : undefined
+  ) : (
+    (affinity ?? undefined)
+  )
 
   /* A player opened from anywhere on the page takes the column beside the table. */
   return (
@@ -204,6 +212,31 @@ export function Roster({
         )}
       </div>
     </PeekProvider>
+  )
+}
+
+/**
+ * The whole group's affinity, for organizers: a link in the header, its words
+ * beside the icon from tablets up and in a tooltip on a phone.
+ */
+function AffinityLink({ groupId }: { groupId: GroupId }) {
+  const intl = useIntl()
+  const label = intl.formatMessage({ id: 'affinity.open' })
+  return (
+    <Tooltip label={intl.formatMessage({ id: 'affinity.open.hint' })}>
+      <Link
+        to="/app/grupo/$groupId/afinidade"
+        params={{ groupId }}
+        data-testid="roster-affinity"
+        className={cn(
+          buttonClass({ variant: 'secondary', size: 'sm' }),
+          'max-md:size-11 max-md:px-0',
+        )}
+      >
+        <HeartHandshake aria-hidden="true" className="size-4" />
+        <span className="max-md:sr-only">{label}</span>
+      </Link>
+    </Tooltip>
   )
 }
 

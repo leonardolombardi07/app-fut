@@ -52,6 +52,7 @@ import { Route as AppCampoVenueIdAgendaIndexRouteImport } from './routes/app/cam
 import { Route as AppCampoVenueIdCamposIndexRouteImport } from './routes/app/campo/$venueId/campos/index'
 import { Route as AppCampoVenueIdEquipeIndexRouteImport } from './routes/app/campo/$venueId/equipe/index'
 import { Route as AppCampoVenueIdMidiaIndexRouteImport } from './routes/app/campo/$venueId/midia/index'
+import { Route as AppGrupoGroupIdAfinidadeIndexRouteImport } from './routes/app/grupo/$groupId/afinidade/index'
 import { Route as AppGrupoGroupIdCaixaIndexRouteImport } from './routes/app/grupo/$groupId/caixa/index'
 import { Route as AppGrupoGroupIdCampeonatosIndexRouteImport } from './routes/app/grupo/$groupId/campeonatos/index'
 import { Route as AppGrupoGroupIdCompararIndexRouteImport } from './routes/app/grupo/$groupId/comparar/index'
@@ -313,6 +314,12 @@ const AppCampoVenueIdMidiaIndexRoute =
     path: '/midia/',
     getParentRoute: () => AppCampoVenueIdRouteRoute,
   } as any)
+const AppGrupoGroupIdAfinidadeIndexRoute =
+  AppGrupoGroupIdAfinidadeIndexRouteImport.update({
+    id: '/afinidade/',
+    path: '/afinidade/',
+    getParentRoute: () => AppGrupoGroupIdRouteRoute,
+  } as any)
 const AppGrupoGroupIdCaixaIndexRoute =
   AppGrupoGroupIdCaixaIndexRouteImport.update({
     id: '/caixa/',
@@ -502,6 +509,7 @@ export interface FileRoutesByFullPath {
   '/app/campo/$venueId/campos/': typeof AppCampoVenueIdCamposIndexRoute
   '/app/campo/$venueId/equipe/': typeof AppCampoVenueIdEquipeIndexRoute
   '/app/campo/$venueId/midia/': typeof AppCampoVenueIdMidiaIndexRoute
+  '/app/grupo/$groupId/afinidade/': typeof AppGrupoGroupIdAfinidadeIndexRoute
   '/app/grupo/$groupId/caixa/': typeof AppGrupoGroupIdCaixaIndexRoute
   '/app/grupo/$groupId/campeonatos/': typeof AppGrupoGroupIdCampeonatosIndexRoute
   '/app/grupo/$groupId/comparar/': typeof AppGrupoGroupIdCompararIndexRoute
@@ -566,6 +574,7 @@ export interface FileRoutesByTo {
   '/app/campo/$venueId/campos': typeof AppCampoVenueIdCamposIndexRoute
   '/app/campo/$venueId/equipe': typeof AppCampoVenueIdEquipeIndexRoute
   '/app/campo/$venueId/midia': typeof AppCampoVenueIdMidiaIndexRoute
+  '/app/grupo/$groupId/afinidade': typeof AppGrupoGroupIdAfinidadeIndexRoute
   '/app/grupo/$groupId/caixa': typeof AppGrupoGroupIdCaixaIndexRoute
   '/app/grupo/$groupId/campeonatos': typeof AppGrupoGroupIdCampeonatosIndexRoute
   '/app/grupo/$groupId/comparar': typeof AppGrupoGroupIdCompararIndexRoute
@@ -636,6 +645,7 @@ export interface FileRoutesById {
   '/app/campo/$venueId/campos/': typeof AppCampoVenueIdCamposIndexRoute
   '/app/campo/$venueId/equipe/': typeof AppCampoVenueIdEquipeIndexRoute
   '/app/campo/$venueId/midia/': typeof AppCampoVenueIdMidiaIndexRoute
+  '/app/grupo/$groupId/afinidade/': typeof AppGrupoGroupIdAfinidadeIndexRoute
   '/app/grupo/$groupId/caixa/': typeof AppGrupoGroupIdCaixaIndexRoute
   '/app/grupo/$groupId/campeonatos/': typeof AppGrupoGroupIdCampeonatosIndexRoute
   '/app/grupo/$groupId/comparar/': typeof AppGrupoGroupIdCompararIndexRoute
@@ -707,6 +717,7 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId/campos/'
     | '/app/campo/$venueId/equipe/'
     | '/app/campo/$venueId/midia/'
+    | '/app/grupo/$groupId/afinidade/'
     | '/app/grupo/$groupId/caixa/'
     | '/app/grupo/$groupId/campeonatos/'
     | '/app/grupo/$groupId/comparar/'
@@ -771,6 +782,7 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId/campos'
     | '/app/campo/$venueId/equipe'
     | '/app/campo/$venueId/midia'
+    | '/app/grupo/$groupId/afinidade'
     | '/app/grupo/$groupId/caixa'
     | '/app/grupo/$groupId/campeonatos'
     | '/app/grupo/$groupId/comparar'
@@ -840,6 +852,7 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId/campos/'
     | '/app/campo/$venueId/equipe/'
     | '/app/campo/$venueId/midia/'
+    | '/app/grupo/$groupId/afinidade/'
     | '/app/grupo/$groupId/caixa/'
     | '/app/grupo/$groupId/campeonatos/'
     | '/app/grupo/$groupId/comparar/'
@@ -1179,6 +1192,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCampoVenueIdMidiaIndexRouteImport
       parentRoute: typeof AppCampoVenueIdRouteRoute
     }
+    '/app/grupo/$groupId/afinidade/': {
+      id: '/app/grupo/$groupId/afinidade/'
+      path: '/afinidade'
+      fullPath: '/app/grupo/$groupId/afinidade/'
+      preLoaderRoute: typeof AppGrupoGroupIdAfinidadeIndexRouteImport
+      parentRoute: typeof AppGrupoGroupIdRouteRoute
+    }
     '/app/grupo/$groupId/caixa/': {
       id: '/app/grupo/$groupId/caixa/'
       path: '/caixa'
@@ -1434,6 +1454,7 @@ const AppCampoVenueIdRouteRouteWithChildren =
 
 interface AppGrupoGroupIdRouteRouteChildren {
   AppGrupoGroupIdIndexRoute: typeof AppGrupoGroupIdIndexRoute
+  AppGrupoGroupIdAfinidadeIndexRoute: typeof AppGrupoGroupIdAfinidadeIndexRoute
   AppGrupoGroupIdCaixaIndexRoute: typeof AppGrupoGroupIdCaixaIndexRoute
   AppGrupoGroupIdCampeonatosIndexRoute: typeof AppGrupoGroupIdCampeonatosIndexRoute
   AppGrupoGroupIdCompararIndexRoute: typeof AppGrupoGroupIdCompararIndexRoute
@@ -1448,6 +1469,7 @@ interface AppGrupoGroupIdRouteRouteChildren {
 
 const AppGrupoGroupIdRouteRouteChildren: AppGrupoGroupIdRouteRouteChildren = {
   AppGrupoGroupIdIndexRoute: AppGrupoGroupIdIndexRoute,
+  AppGrupoGroupIdAfinidadeIndexRoute: AppGrupoGroupIdAfinidadeIndexRoute,
   AppGrupoGroupIdCaixaIndexRoute: AppGrupoGroupIdCaixaIndexRoute,
   AppGrupoGroupIdCampeonatosIndexRoute: AppGrupoGroupIdCampeonatosIndexRoute,
   AppGrupoGroupIdCompararIndexRoute: AppGrupoGroupIdCompararIndexRoute,

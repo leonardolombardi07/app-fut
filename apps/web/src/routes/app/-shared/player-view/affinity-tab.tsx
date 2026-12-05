@@ -1,5 +1,7 @@
 import { SessionId, type GroupId, type PlayerId } from '@repo/domain'
-import { useRouterState } from '@tanstack/react-router'
+import { Link, useRouterState } from '@tanstack/react-router'
+import { ChevronRight } from 'lucide-react'
+import { FormattedMessage } from 'react-intl'
 import { useMemo } from 'react'
 import { useAttendances, useBonds, useSession, type GroupInsights } from '@/lib/data'
 import { TieEditor } from '../affinity/tie-editor'
@@ -33,16 +35,30 @@ export function AffinityTab({
   editable: boolean
 }) {
   const sessionId = useSessionOnScreen()
-  return sessionId === undefined ? (
-    <Editor groupId={groupId} playerId={playerId} insights={insights} editable={editable} />
-  ) : (
-    <InSession
-      sessionId={sessionId}
-      groupId={groupId}
-      playerId={playerId}
-      insights={insights}
-      editable={editable}
-    />
+  return (
+    <div className="flex flex-col gap-3">
+      {/* The whole group's ties, every pair at once: above this player's own, so it is seen before their list. */}
+      <Link
+        to="/app/grupo/$groupId/afinidade"
+        params={{ groupId }}
+        data-testid="ties-whole-group"
+        className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold underline-offset-4 hover:underline md:min-h-8"
+      >
+        <FormattedMessage id="affinity.all" />
+        <ChevronRight aria-hidden="true" className="size-4" />
+      </Link>
+      {sessionId === undefined ? (
+        <Editor groupId={groupId} playerId={playerId} insights={insights} editable={editable} />
+      ) : (
+        <InSession
+          sessionId={sessionId}
+          groupId={groupId}
+          playerId={playerId}
+          insights={insights}
+          editable={editable}
+        />
+      )}
+    </div>
   )
 }
 
