@@ -38,10 +38,10 @@ import {
   type Filters,
   type Phase,
 } from './-index/filters'
-import { SessionCard } from './-index/session-card'
+import { SessionCard } from '../-shared/session-card'
 import { SessionMenu } from '../../../-shared/session-menu'
 import { Toolbar } from './-index/toolbar'
-import { useSessionFacts, type SessionFacts } from './-index/use-session-facts'
+import { useSessionFacts, type SessionFacts } from '../-shared/use-session-facts'
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
 import { lazySheet } from '@/components/ui/sheet'

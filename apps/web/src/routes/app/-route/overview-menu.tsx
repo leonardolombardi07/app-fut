@@ -8,7 +8,7 @@ import { actionClass, actionIconClass } from './card-actions'
 
 /**
  * The Resumo card: the group home's sections, each a link that lands on it,
- * then the two places the home's "Tudo do grupo" leads to most: the ranking
+ * then two places the home leads to from its sections' headers: the ranking
  * and the head-to-head. Reads no data, so it ships with the shell instead of
  * loading on open.
  */

@@ -20,6 +20,7 @@ import { Faces } from '../../../-shared/stats/faces'
 import { type Period } from '../../../-shared/stats/period'
 import { allSources } from '../../../-shared/stats/scope'
 import { useStats } from '../../../-shared/stats/use-stats'
+import { HeaderLinks, headerLinkClass } from './header-links'
 import { pulseOf, type Pulse } from './pulse'
 
 /*
@@ -392,21 +393,32 @@ export function PulseSection({
       title={intl.formatMessage({ id: 'home.pulse.title' })}
       help={intl.formatMessage({ id: 'home.pulse.help' })}
       action={
-        <Link
-          to="/app/grupo/$groupId/jogadores"
-          params={{ groupId }}
-          search={{ aba: 'destaques', periodo: 'tudo' }}
-          className="text-sm font-semibold underline underline-offset-4"
-          data-testid="pulse-open"
-        >
-          <FormattedMessage id="home.pulse.open" />
-        </Link>
+        <HeaderLinks>
+          {/* The duos, the classic and the viewer's rivals, two at a time. */}
+          <Link
+            to="/app/grupo/$groupId/comparar"
+            params={{ groupId }}
+            className={headerLinkClass}
+            data-testid="home-compare"
+          >
+            <FormattedMessage id="home.links.compare" />
+          </Link>
+          <Link
+            to="/app/grupo/$groupId/jogadores"
+            params={{ groupId }}
+            search={{ aba: 'destaques', periodo: 'tudo' }}
+            className={headerLinkClass}
+            data-testid="pulse-open"
+          >
+            <FormattedMessage id="home.pulse.open" />
+          </Link>
+        </HeaderLinks>
       }
     >
       <div className="@container/pulse">
         {/* A strip to swipe on a phone; a grid wherever two cards fit side by side. */}
         <ul
-          className="scroll-strip -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 @xl/pulse:mx-0 @xl/pulse:grid @xl/pulse:grid-cols-2 @xl/pulse:gap-4 @xl/pulse:overflow-visible @xl/pulse:px-0 @xl/pulse:pb-0 @4xl/pulse:grid-cols-3"
+          className="scroll-strip relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 @xl/pulse:mx-0 @xl/pulse:grid @xl/pulse:grid-cols-2 @xl/pulse:gap-4 @xl/pulse:overflow-visible @xl/pulse:px-0 @xl/pulse:pb-0 @4xl/pulse:grid-cols-3"
           data-testid="pulse"
         >
           {cards}

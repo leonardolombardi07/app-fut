@@ -25,7 +25,7 @@ import {
 import { normalize } from '@/lib/search'
 import { NotFound } from '../../../-shared/not-found'
 import { HeaderAction, Screen, Section } from '../../../-shared/screen'
-import { CompetitionCard } from './-index/competition-card'
+import { CompetitionCard } from '../-shared/competition-card'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { CompetitionsSearch, filtersOf, isFiltered, searchOf, type Filters } from './-index/filters'
 import { Toolbar } from './-index/toolbar'
@@ -33,7 +33,7 @@ import {
   useCompetitionFacts,
   type CompetitionFacts,
   type Phase,
-} from './-index/use-competition-facts'
+} from '../-shared/use-competition-facts'
 import { pageHead } from '@/lib/head'
 import { useVirtualList } from '../../../-shared/virtual-list'
 import { lazySheet } from '@/components/ui/sheet'

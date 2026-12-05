@@ -1,14 +1,13 @@
 import { type GroupId, type Instant, type PlayerId, type Rating } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Layers } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { buttonClass } from '@/components/ui/button'
 import { Meter } from '@/components/ui/meter'
 import { useNow } from '@/lib/data'
 import { Section } from '../../../-shared/screen'
 import { AbilityCard } from '../-shared/abilities/ability-card'
 import { type AbilityCard as Card } from '../-shared/abilities/deck'
 import { useDiscovered } from '../-shared/abilities/discovered'
+import { headerLinkClass } from './header-links'
 
 /** The person's own calendar day: the card changes at their midnight, not at UTC's. */
 function localDay(at: Instant): string {
@@ -56,10 +55,27 @@ export function AbilitiesTeaser({
   const total = held.length
   const found = held.filter((one) => discovered.has(one.key)).length
   return (
-    <Section title={intl.formatMessage({ id: 'home.abilities.title' })}>
-      {/* Its own container: the column it lands in is a third of the home on desktop, all of it on a tablet. */}
+    <Section
+      title={intl.formatMessage({ id: 'home.abilities.title' })}
+      action={
+        <Link
+          to="/app/grupo/$groupId/habilidades"
+          params={{ groupId }}
+          data-testid="home-abilities-open"
+          className={headerLinkClass}
+        >
+          <FormattedMessage id="home.abilities.open" />
+        </Link>
+      }
+    >
+      {/*
+       * Its own container: the column it lands in is a third of the home on
+       * desktop, all of it on a tablet. Narrow, the card leads and the
+       * collection is one line under it; with room, the card has the
+       * explanation beside it.
+       */}
       <div className="@container" data-testid="home-abilities">
-        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2 @md:items-center">
+        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @md:items-center @md:gap-4">
           <ul className="grid grid-cols-1">
             <AbilityCard
               key={card.key}
@@ -73,8 +89,8 @@ export function AbilitiesTeaser({
               testId="home-ability"
             />
           </ul>
-          <div className="flex flex-col gap-4">
-            <p className="text-sm text-text-muted">
+          <div className="flex flex-col gap-3">
+            <p className="hidden text-sm text-text-muted @md:block">
               <FormattedMessage id="home.abilities.hint" />
             </p>
             <Meter
@@ -83,15 +99,6 @@ export function AbilitiesTeaser({
               max={total}
               valueText={intl.formatMessage({ id: 'abilities.progress' }, { found, total })}
             />
-            <Link
-              to="/app/grupo/$groupId/habilidades"
-              params={{ groupId }}
-              data-testid="home-abilities-open"
-              className={buttonClass({ variant: 'secondary', fullWidth: true })}
-            >
-              <Layers aria-hidden="true" className="size-5 shrink-0" />
-              <FormattedMessage id="home.abilities.open" />
-            </Link>
           </div>
         </div>
       </div>
