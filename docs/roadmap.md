@@ -394,7 +394,7 @@ Built in ten parallel streams and merged into main (participants last, on top of
 
 ### Wave 7 (backlog C7.x, 2026-12-04)
 
-Built in seven parallel streams and merged into main. The championship teams board and matches (C7.9.2, C7.9.3) follow, on top of the board and match work.
+Built in seven parallel streams and merged into main. The championship teams board and matches (C7.9.2, C7.9.3) came with wave 8.
 
 - [x] **Pelada statistics** (C7.1.1-C7.1.3): no link to the group's statistics; Recordes are the day's own; rankings filter by matches played that day, at least and at most.
 - [x] **Times board** (C7.2.1-C7.2.8): cards shrink with what they show (Quadro); discreet zoom steps from tablet width up; Sugestões compares teams in their colours, average first; "Adicionar jogador" on Esperando too; the participants panel adds and removes players, without the repeated count; thin scrollbars in menus and popovers; Campo opens the participants and adds players. Organizers may now answer for a player on a live or finished day, to correct the list (never a cancelled one).
@@ -403,6 +403,15 @@ Built in seven parallel streams and merged into main. The championship teams boa
 - [x] **Caixa** (C7.8.1-C7.8.5): transfers edited from their menu; "Dividir o campo" and more shortcuts; a controls bar on top ("Simplificar as dívidas"); a status badge on the pelada's Caixa tab; less text in the pelada's caixa.
 - [x] **Championship** (C7.9.1, C7.9.4, C7.9.5): five tabs with their views in a second row and the rest under Mais; the data assistant, championship numbers and scorers with faces; players and teams picked one by one when creating it.
 - [x] **Abilities on the group home** (C7.10.1, C7.10.2): a taste of the deck on the home and a card to it in "Tudo do grupo".
+
+### Wave 8, first batch (backlog C7.9.2, C7.9.3, C8.x, 2026-12-04)
+
+Built in four parallel streams and merged into main. The second batch (pelada settings and page, reviews, sharing, team page in tabs, group affinity) follows.
+
+- [x] **Championship teams** (C7.9.2): the pelada Times tool is a shared `BoardEditor` (Quadro and Campo, zoom, card display, filters, sort, Sugestões, add-player feet) with a wrapper per place; championships get a team page.
+- [x] **Match play** (C7.9.3, C8.6.6): championship games get the pelada match page; reforços are a mark on the side, read through `sideStart`, for a whole day or one match; home and away can be swapped; matches carry scheduled and actual start and end (`setMatchTimes`, `swapMatchSides`).
+- [x] **Navigation** (C8.5, C8.6.2, C8.6.3, C8.8): a native-sized bottom bar; inside a pelada or a championship on a phone the hub's areas are the bottom bar, with icons; Resenha is a pelada tab once the day is finished; Jogadores and Estatísticas are one destination with one row of views, in the group, a pelada and a championship.
+- [x] **New championship sheet** (C8.9.1-C8.9.3): a wide sheet with even insets; players picked like the participants list; teams start with no colour and no name (stored as "Time N"), the colour picked from the badge.
 
 Known gaps to close in depth, by slice:
 

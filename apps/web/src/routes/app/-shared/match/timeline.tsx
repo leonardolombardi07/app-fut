@@ -74,7 +74,7 @@ export function Timeline({
       {editable ? (
         /* Under the thumb on a phone, held at the bottom; at the top of the sidebar from desktop. */
         <div
-          className="sticky bottom-20 z-10 order-last grid grid-cols-4 gap-2 bg-surface py-2 md:bottom-4 lg:top-0 lg:bottom-auto lg:order-first"
+          className="bottom-over-nav sticky z-10 order-last grid grid-cols-4 gap-2 bg-surface py-2 lg:top-0 lg:bottom-auto lg:order-first"
           role="group"
           aria-label={intl.formatMessage({ id: 'event.pick.title' })}
         >
