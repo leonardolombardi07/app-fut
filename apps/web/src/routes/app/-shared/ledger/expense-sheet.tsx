@@ -276,17 +276,19 @@ function ExpenseSheetContent({
         }}
       >
         <div className="flex min-w-0 flex-col gap-4">
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-1.5 text-sm font-semibold">
               <FormattedMessage id="ledger.expense.category" />
               <RequiredMark />
             </legend>
-            <div className="flex flex-wrap gap-2">
+            {/* Three by two on a phone, aligned, instead of a ragged wrap; a row where there is room. */}
+            <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap">
               {categories.map((category) => {
                 const Icon = categoryIcon[category]
                 return (
                   <Chip
                     key={category}
+                    className="w-full px-2 sm:w-auto sm:px-4"
                     active={draft.category === category}
                     data-testid={`expense-category-${category}`}
                     onClick={() => {
@@ -414,12 +416,13 @@ function ExpenseSheetContent({
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex min-w-0 flex-col gap-2">
             <legend className="mb-1.5 text-sm font-semibold">
               <FormattedMessage id="ledger.expense.splitAmong" />
               <RequiredMark />
             </legend>
-            <div className="flex flex-wrap gap-2">
+            {/* Quick picks: one strip that scrolls sideways on a phone. */}
+            <div className="scroll-strip flex gap-2 overflow-x-auto sm:flex-wrap">
               {access.manage ? (
                 <Chip
                   active={draft.selected.length === 1 && draft.selected[0] === 'pot'}
@@ -504,7 +507,8 @@ function ExpenseSheetContent({
             ) : null}
           </p>
           <ul
-            className="max-h-96 divide-y divide-border overflow-y-auto rounded-2xl border border-border px-3"
+            /* A list of its own only beside the form: on a phone the sheet scrolls, never a box inside it. */
+            className="divide-y divide-border rounded-2xl border border-border px-3 md:max-h-96 md:overflow-y-auto"
             aria-label={intl.formatMessage({ id: 'ledger.expense.splitAmong' })}
             data-testid="split-list"
           >

@@ -96,18 +96,19 @@ function Effect({ item, viewer }: { item: FeedItem; viewer: Party }) {
   const format = useFormat()
   const effect = itemEffect(item, viewer)
   if (effect === 0) {
+    /* Nothing of the viewer's: on a narrow row the subtitle needs that room more. */
     return (
-      <span className="text-xs text-text-muted">
+      <span className="shrink-0 text-xs whitespace-nowrap text-text-muted @max-md/feed:hidden">
         <FormattedMessage id="ledger.row.notYou" />
       </span>
     )
   }
   return effect > 0 ? (
-    <span className="text-xs font-semibold text-warning">
+    <span className="shrink-0 text-xs font-semibold whitespace-nowrap text-warning">
       <FormattedMessage id="ledger.row.yourShare" values={{ amount: format.money(effect) }} />
     </span>
   ) : (
-    <span className="text-xs font-semibold text-positive">
+    <span className="shrink-0 text-xs font-semibold whitespace-nowrap text-positive">
       <FormattedMessage id="ledger.row.youLent" values={{ amount: format.money(-effect) }} />
     </span>
   )
@@ -148,10 +149,10 @@ function Row({
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-16 w-full min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-2 text-left hover:bg-surface-muted"
+        className="flex min-h-16 w-full min-w-0 flex-1 items-center gap-2 rounded-xl px-1 py-2 text-left hover:bg-surface-muted @md/feed:gap-3"
         data-testid={`ledger-item-${item.key}`}
       >
-        <span className="flex w-9 shrink-0 flex-col items-center text-text-muted">
+        <span className="flex w-8 shrink-0 flex-col items-center text-text-muted @md/feed:w-9">
           <span className="text-xs uppercase">
             {intl.formatDate(day, { month: 'short', timeZone: 'UTC' })}
           </span>
@@ -161,7 +162,7 @@ function Row({
         </span>
         <span
           className={cn(
-            'flex size-10 shrink-0 items-center justify-center rounded-xl',
+            'flex size-9 shrink-0 items-center justify-center rounded-xl @md/feed:size-10',
             item.kind === 'payment' || item.kind === 'payments'
               ? 'bg-surface-muted text-positive'
               : 'bg-surface-muted text-text',
@@ -169,38 +170,50 @@ function Row({
         >
           <Icon aria-hidden="true" className="size-5" />
         </span>
+        {/*
+         * Two lines, each with its own right-hand side: the title shares its
+         * line with the amount only, so a narrow row ellipsizes the name and
+         * never the money, and what it means for the viewer sits under it.
+         */}
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex items-center gap-1.5 font-semibold">
-            <span className="truncate">{title}</span>
-            {noted ? (
-              <MessageSquare
-                aria-label={intl.formatMessage({ id: 'ledger.row.note' })}
-                className="size-3.5 shrink-0 text-text-muted"
-              />
-            ) : null}
-            {files > 0 ? (
-              <Paperclip
-                aria-label={intl.formatMessage({ id: 'ledger.row.files' }, { count: files })}
-                className="size-3.5 shrink-0 text-text-muted"
-              />
-            ) : null}
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="flex min-w-0 flex-1 items-center gap-1.5 font-semibold">
+              <span className="truncate">{title}</span>
+              {noted ? (
+                <MessageSquare
+                  aria-label={intl.formatMessage({ id: 'ledger.row.note' })}
+                  className="size-3.5 shrink-0 text-text-muted"
+                />
+              ) : null}
+              {files > 0 ? (
+                <Paperclip
+                  aria-label={intl.formatMessage({ id: 'ledger.row.files' }, { count: files })}
+                  className="size-3.5 shrink-0 text-text-muted"
+                />
+              ) : null}
+            </span>
+            <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">
+              {format.money(total)}
+            </span>
           </span>
-          <span className="truncate text-sm text-text-muted">
-            <Subtitle item={item} nameOf={nameOf} paid={paid} />
-            {context === undefined ? null : (
-              <>
-                {dot}
-                {context}
-              </>
-            )}
+          <span className="flex min-w-0 items-baseline gap-2">
+            <span className="min-w-0 flex-1 truncate text-sm text-text-muted">
+              <Subtitle item={item} nameOf={nameOf} paid={paid} />
+              {context === undefined ? null : (
+                <>
+                  {dot}
+                  {context}
+                </>
+              )}
+            </span>
+            <Effect item={item} viewer={viewer} />
           </span>
-        </span>
-        <span className="flex shrink-0 flex-col items-end">
-          <span className="font-semibold tabular-nums">{format.money(total)}</span>
-          <Effect item={item} viewer={viewer} />
         </span>
       </button>
-      {menu}
+      {/* A narrow row gives the room to the title: the entry it opens has the same edit and reverse. */}
+      {menu === undefined || menu === null ? null : (
+        <span className="flex shrink-0 @max-md/feed:hidden">{menu}</span>
+      )}
     </li>
   )
 }
@@ -264,7 +277,8 @@ export function Feed({
   }
 
   return (
-    <ul ref={ref} className="flex flex-col" data-testid="ledger-feed">
+    /* Lays out by its own width: the same list sits in a phone, a column between panes and a summary. */
+    <ul ref={ref} className="@container/feed flex flex-col" data-testid="ledger-feed">
       {lines.slice(start, end).map((line, offset) =>
         line.kind === 'item' ? (
           row(line.item)
