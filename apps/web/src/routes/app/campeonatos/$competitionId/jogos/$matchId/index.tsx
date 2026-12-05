@@ -80,7 +80,7 @@ type View = (typeof views)[number]
 function GameScreen() {
   const { competitionId, matchId } = Route.useParams()
   return (
-    <ChampionshipScreen competitionId={competitionId} area="games">
+    <ChampionshipScreen competitionId={competitionId} area="games" deep>
       {(championship, manages) => {
         const match = championship.matches.find((row) => row.id === matchId)
         if (!match) return <NotFound />

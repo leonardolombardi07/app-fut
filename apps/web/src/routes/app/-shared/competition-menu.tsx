@@ -1,6 +1,6 @@
 import { standingEntriesFor, type Competition, type GroupId } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { deleteCompetition, useLedger } from '@/lib/data'
 import { ConfirmDelete, DeleteItem, MoreMenu } from './confirm-delete'
@@ -14,6 +14,7 @@ export function CompetitionMenu({
   groupId,
   label,
   leave = false,
+  children,
 }: {
   competition: Competition
   /** Only a group's championship has organizers who may delete it. */
@@ -22,6 +23,8 @@ export function CompetitionMenu({
   label?: string
   /** On the championship's own screens: go back to the list once it is gone. A card just leaves the list. */
   leave?: boolean
+  /** Other items, before deleting: what a narrow hub header folds in here. */
+  children?: ReactNode
 }) {
   const intl = useIntl()
   /* The question reads the group's money: only once someone asks it. */
@@ -32,6 +35,7 @@ export function CompetitionMenu({
         testId={`competition-more-${competition.id}`}
         {...(label === undefined ? {} : { label })}
       >
+        {children}
         <DeleteItem
           label={intl.formatMessage({ id: 'delete.competition.action' })}
           testId={`competition-delete-${competition.id}`}

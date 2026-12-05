@@ -30,6 +30,7 @@ import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { type Squad } from '../../../-shared/use-squad'
+import { MoreTools } from './more-tools'
 import { ParticipantsButton } from './presence/participants-button'
 import { SessionReview } from './review/session-review'
 import { SessionLevel } from './session-level'
@@ -44,6 +45,11 @@ import { SessionTeamNames } from './session-team-names'
 const settingsSheet = lazySheet(() =>
   import('./settings/settings-sheet').then((module) => module.SettingsSheet),
 )
+
+/** The area open now is brought into view in the row of chips, never cut off. */
+function revealInStrip(element: HTMLElement | null): void {
+  element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
 
 /** The header's icons: a finger's 44px on a phone, one smaller size from there up. */
 const tool = 'sm:size-9 [&>svg]:size-4.5'
@@ -195,14 +201,17 @@ export function SessionHub({
         <header>
           <div className="flex w-full flex-col gap-1 pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
             {/*
-              Who and when on the left, then what an organizer does with the
-              day, then the history. Where the box is narrow (a phone, or a
-              panel open beside it), the tools take a row of their own under
-              the title, so the title keeps its room.
+              Two rows at most, at every width (C10.3): the title with the
+              day's tools right beside it, then when and where. How it is
+              played (team size, match length) lives in the settings.
             */}
-            <div className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-2 px-4 @2xl/hub:flex-nowrap @2xl/hub:px-8">
-              <div className="flex min-w-0 basis-full items-center gap-2 py-2 @2xl/hub:basis-auto @2xl/hub:py-0">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 py-1 @2xl/hub:px-8">
+              {/* A page reached from an area (hiring a goalkeeper) goes back to it; an area leaves the pelada. */}
+              {tab === null ? (
+                <BackLink to="/app/pelada/$sessionId" params={{ sessionId: session.id }} />
+              ) : (
                 <BackLink
+                  leave={`/app/pelada/${session.id}`}
                   {...(access === 'member'
                     ? {
                         to: '/app/grupo/$groupId/peladas' as const,
@@ -210,177 +219,195 @@ export function SessionHub({
                       }
                     : { to: '/app' as const })}
                 />
-                {/* A phone keeps the room for the title: the colour already says whose it is. */}
-                {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-                <div className="min-w-0 flex-1">
-                  {/* Sharing rides on the title, so it is found where the pelada is named. */}
-                  <div className="flex min-w-0 items-center gap-0.5">
-                    <h1
-                      className={cn(
-                        'min-w-0 font-display text-2xl leading-tight uppercase',
-                        /* The date as a trigger truncates inside, so its hit area is not clipped. */
-                        !(manages && session.name === undefined) && 'truncate',
-                      )}
-                      data-testid="hub-title"
-                    >
-                      {session.name ??
-                        (manages ? (
-                          <TimesTrigger
-                            onOpen={() => {
-                              openSettings('times')
-                            }}
-                            onIntent={settingsSheet.preload}
-                          >
-                            {when}
-                          </TimesTrigger>
-                        ) : (
-                          when
-                        ))}
-                    </h1>
-                    <ShareSession session={session} />
-                  </div>
-                  {/* Wraps where a named day's date, its status and its places do not fit one line. */}
-                  <div
-                    className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-text-muted"
-                    data-testid="hub-facts"
+              )}
+              {/* A phone keeps the room for the title: the colour already says whose it is. */}
+              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-0.5">
+                  <h1
+                    className={cn(
+                      'min-w-0 font-display text-xl leading-tight uppercase @lg/hub:text-2xl',
+                      /*
+                        A name may take two lines where the tools leave it
+                        little room, rather than be cut to a word; the date as
+                        a trigger truncates inside, so its hit area is not
+                        clipped.
+                      */
+                      session.name === undefined
+                        ? !manages && 'truncate'
+                        : 'line-clamp-2 break-words @lg/hub:line-clamp-1',
+                    )}
+                    data-testid="hub-title"
                   >
-                    {/* Once the day started, where it stands leads: the overview no longer repeats it. */}
-                    {session.status === 'scheduled' ? null : (
-                      <Badge
-                        tone={
-                          session.status === 'live'
-                            ? 'positive'
-                            : session.status === 'cancelled'
-                              ? 'warning'
-                              : 'neutral'
-                        }
-                        className="mr-2 shrink-0"
+                    {/* An unnamed day is named by its date; its hours go under it, so a phone shows it whole. */}
+                    {session.name ??
+                      (manages ? (
+                        <TimesTrigger
+                          onOpen={() => {
+                            openSettings('times')
+                          }}
+                          onIntent={settingsSheet.preload}
+                        >
+                          {format.date(session.startsAt)}
+                        </TimesTrigger>
+                      ) : (
+                        format.date(session.startsAt)
+                      ))}
+                  </h1>
+                  {/*
+                    The day's tools, all at one small size, beside the title
+                    that names it: sharing, its settings (where deleting it is
+                    too), the data assistant, who comes, where, how strong.
+                  */}
+                  <div className="flex shrink-0 items-center gap-0.5" data-testid="hub-tools">
+                    <ShareSession session={session} />
+                    {/* A called-off day keeps its cog: deleting it is in there. */}
+                    {can('session.manage') ? (
+                      <IconButton
+                        label={intl.formatMessage({ id: 'rules.title' })}
+                        data-testid="session-rules"
+                        className={tool}
+                        {...settingsSheet.intent}
+                        onClick={() => {
+                          openSettings('general')
+                        }}
                       >
-                        <span data-testid="hub-status">
-                          <FormattedMessage id={`session.status.${session.status}`} />
-                        </span>
-                      </Badge>
-                    )}
-                    {/* A named day still says when it is; its date is then the way to change it. */}
-                    {session.name === undefined ? null : (
-                      <>
-                        {manages ? (
-                          <TimesTrigger
-                            onOpen={() => {
-                              openSettings('times')
-                            }}
-                            onIntent={settingsSheet.preload}
-                            className="shrink-0"
-                          >
-                            {when}
-                            {until}
-                          </TimesTrigger>
-                        ) : (
-                          <span className="shrink-0">
-                            {when}
-                            {until}
-                          </span>
-                        )}
-                        <span className="whitespace-pre">{dot}</span>
-                      </>
-                    )}
-                    <p className="min-w-0 truncate">
-                      {session.name === undefined && session.endsAt !== undefined ? (
-                        <>
-                          <FormattedMessage
-                            id="hub.until"
-                            values={{ time: format.time(session.endsAt) }}
-                          />
-                          {dot}
-                        </>
+                        <Settings aria-hidden="true" />
+                      </IconButton>
+                    ) : null}
+                    {/* Where the row is narrow, an organizer's other tools fold into one menu. */}
+                    <div
+                      className={cn('flex items-center gap-0.5', manages && '@max-lg/hub:hidden')}
+                    >
+                      {can('session.manage') ? (
+                        <SessionReview session={session} className={tool} />
                       ) : null}
-                      <FormattedMessage id="hub.size" values={{ size: session.playersPerTeam }} />
-                      {dot}
-                      {session.matchMinutes === null ? (
-                        <FormattedMessage id="hub.untimed" />
+                      <ParticipantsButton session={session} />
+                      {manages ? (
+                        <PlacesButton
+                          target={{ kind: 'session', session }}
+                          open={{
+                            onOpen: () => {
+                              openSettings('places')
+                            },
+                            onIntent: settingsSheet.preload,
+                          }}
+                        />
+                      ) : null}
+                    </div>
+                    {manages ? (
+                      <MoreTools
+                        session={session}
+                        className="@lg/hub:hidden"
+                        onPlaces={() => {
+                          openSettings('places')
+                        }}
+                      />
+                    ) : null}
+                    {squad !== undefined && access === 'member' ? (
+                      <SessionLevel squad={squad} />
+                    ) : null}
+                  </div>
+                  <div className="ml-auto hidden shrink-0 items-center @2xl/hub:flex">
+                    <HistoryControls />
+                    {actions}
+                  </div>
+                </div>
+                {/* One line: where it does not fit, the places give way (their full list is a tap away). */}
+                <div
+                  className="flex min-h-5 min-w-0 items-center text-xs text-text-muted"
+                  data-testid="hub-facts"
+                >
+                  {/* Once the day started, where it stands leads: the overview no longer repeats it. */}
+                  {session.status === 'scheduled' ? null : (
+                    <Badge
+                      tone={
+                        session.status === 'live'
+                          ? 'positive'
+                          : session.status === 'cancelled'
+                            ? 'warning'
+                            : 'neutral'
+                      }
+                      className="mr-2 shrink-0"
+                    >
+                      <span data-testid="hub-status">
+                        <FormattedMessage id={`session.status.${session.status}`} />
+                      </span>
+                    </Badge>
+                  )}
+                  {/* A named day still says when it is; its date is then the way to change it. */}
+                  {session.name === undefined ? (
+                    <span className="shrink-0">
+                      {session.endsAt === undefined ? (
+                        <FormattedMessage
+                          id="hub.at"
+                          values={{ time: format.time(session.startsAt) }}
+                        />
                       ) : (
                         <FormattedMessage
-                          id="hub.minutes"
-                          values={{ minutes: session.matchMinutes }}
+                          id="hub.span"
+                          values={{
+                            start: format.time(session.startsAt),
+                            end: format.time(session.endsAt),
+                          }}
                         />
                       )}
-                    </p>
-                    {/* Apart from the line, so "+1" is never cut off with it. */}
-                    {venues.some((row) => row.id === session.venueId) ? (
-                      <>
-                        <span className="whitespace-pre">{dot}</span>
-                        <PlacesSummary
-                          places={sessionPlaces(session)}
-                          venues={venues}
-                          main="default"
-                        />
-                      </>
-                    ) : null}
+                    </span>
+                  ) : manages ? (
+                    <TimesTrigger
+                      onOpen={() => {
+                        openSettings('times')
+                      }}
+                      onIntent={settingsSheet.preload}
+                      className="shrink-0"
+                    >
+                      {when}
+                      {until}
+                    </TimesTrigger>
+                  ) : (
+                    <span className="shrink-0">
+                      {when}
+                      {until}
+                    </span>
+                  )}
+                  {/* Apart from the date, so "+1" is never cut off with it. */}
+                  {venues.some((row) => row.id === session.venueId) ? (
+                    <>
+                      <span className="whitespace-pre">{dot}</span>
+                      <PlacesSummary
+                        places={sessionPlaces(session)}
+                        venues={venues}
+                        main="default"
+                      />
+                    </>
+                  ) : null}
+                  {/* Undo and redo take the end of this row where the title's has no room. */}
+                  <div className="ml-auto flex shrink-0 items-center @2xl/hub:hidden">
+                    <HistoryControls />
+                    {actions}
                   </div>
                 </div>
               </div>
-              {/*
-                The day itself, all at one small size: its settings (where
-                deleting it is too), the data assistant, who comes, where,
-                how strong.
-              */}
-              <div
-                className="-ml-2 flex shrink-0 items-center gap-0.5 @2xl/hub:ml-0"
-                data-testid="hub-tools"
-              >
-                {/* A called-off day keeps its cog: deleting it is in there. */}
-                {can('session.manage') ? (
-                  <IconButton
-                    label={intl.formatMessage({ id: 'rules.title' })}
-                    data-testid="session-rules"
-                    className={tool}
-                    {...settingsSheet.intent}
-                    onClick={() => {
-                      openSettings('general')
-                    }}
-                  >
-                    <Settings aria-hidden="true" />
-                  </IconButton>
-                ) : null}
-                {can('session.manage') ? (
-                  <SessionReview session={session} className={tool} />
-                ) : null}
-                <ParticipantsButton session={session} />
-                {manages ? (
-                  <PlacesButton
-                    target={{ kind: 'session', session }}
-                    open={{
-                      onOpen: () => {
-                        openSettings('places')
-                      },
-                      onIntent: settingsSheet.preload,
-                    }}
-                  />
-                ) : null}
-                {squad !== undefined && access === 'member' ? (
-                  <span className="ml-1 flex">
-                    <SessionLevel squad={squad} />
-                  </span>
-                ) : null}
-              </div>
-              <div className="ml-auto flex shrink-0 items-center">
-                <HistoryControls />
-                {actions}
-              </div>
             </div>
-            {/* On a phone the areas are the bottom bar instead (`HubBar`). */}
+            {/*
+              On a phone the areas are the bottom bar instead (`HubBar`). One
+              row that scrolls, with arrows, so the header never grows a row.
+            */}
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
-              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex md:flex-wrap @2xl/hub:px-8 @6xl/hub:flex-nowrap @6xl/hub:px-0"
+              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex @2xl/hub:px-8 @6xl/hub:px-0"
             >
               {shownTabs.map((item) => (
                 <Link
                   key={item.tab}
                   to={item.to}
                   params={{ sessionId: session.id }}
+                  /* A move between areas is not a step back: the header's arrow and the browser's leave the hub. */
+                  replace
                   /* The router would call Geral current under every area: the hub says which is. */
                   activeOptions={{ exact: true }}
                   aria-current={item.tab === tab ? 'page' : undefined}
+                  ref={item.tab === tab ? revealInStrip : undefined}
                   data-testid={`tab-${item.tab}`}
                   className={chipClass(item.tab === tab)}
                 >

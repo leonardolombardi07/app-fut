@@ -1,23 +1,122 @@
-import { type Session } from '@repo/domain'
+import { samePlace, sessionTimesOf, type Session } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
-import { cancelSession } from '@/lib/data'
-import { PlacesEditor } from '../../../../-shared/places/places-sheet'
+import {
+  cancelSession,
+  renameSession,
+  setSessionPlaces,
+  setSessionRules,
+  setSessionTimes,
+} from '@/lib/data'
+import {
+  PlacesEditor,
+  storedPlaces,
+  type PlacesDraft,
+} from '../../../../-shared/places/places-sheet'
 import { DeleteSession } from '../../../../-shared/session-menu'
-import { SessionRules } from '../session-rules'
-import { TimesForm } from '../session-times/times-form'
+import { SessionRules, nameOf, rulesOf, type RulesDraft } from '../session-rules'
+import {
+  TimesForm,
+  readTimes,
+  sameTimes,
+  timesDraftOf,
+  timesProblemOf,
+  type TimesDraft,
+} from '../session-times/times-form'
 import { type SettingsSection } from './settings-section'
+
+/** What was changed in the form and not yet saved; a part left alone is absent. */
+type Drafts = { rules?: RulesDraft; times?: TimesDraft; places?: PlacesDraft }
+
+function sameRules(a: RulesDraft, b: RulesDraft): boolean {
+  return (
+    nameOf(a) === nameOf(b) &&
+    a.playersPerTeam === b.playersPerTeam &&
+    a.matchMinutes === b.matchMinutes &&
+    a.capacity === b.capacity
+  )
+}
+
+function samePlaces(a: PlacesDraft, b: PlacesDraft): boolean {
+  return samePlace(a.main, b.main) && JSON.stringify(a.list) === JSON.stringify(b.list)
+}
+
+/** The parts that differ from what is stored now. */
+function changesOf(drafts: Drafts, session: Session): Drafts {
+  const { rules, times, places } = drafts
+  const readBack = times === undefined ? undefined : readTimes(times, session)
+  return {
+    ...(rules === undefined || sameRules(rules, rulesOf(session)) ? {} : { rules }),
+    ...(times === undefined ||
+    (readBack !== undefined && sameTimes(readBack, sessionTimesOf(session)))
+      ? {}
+      : { times }),
+    ...(places === undefined || samePlaces(places, storedPlaces({ kind: 'session', session }))
+      ? {}
+      : { places }),
+  }
+}
+
+/**
+ * Sends what changed, each part as its own command (each its own step of
+ * undo), and says which parts were saved.
+ */
+async function save(session: Session, changes: Drafts): Promise<Record<keyof Drafts, boolean>> {
+  const { rules, times, places } = changes
+  const before = rulesOf(session)
+  const rulesSaved =
+    rules === undefined
+      ? true
+      : Promise.all([
+          nameOf(rules) === nameOf(before)
+            ? true
+            : renameSession({ sessionId: session.id, name: nameOf(rules) }),
+          rules.playersPerTeam === before.playersPerTeam &&
+          rules.matchMinutes === before.matchMinutes &&
+          rules.capacity === before.capacity
+            ? true
+            : setSessionRules({
+                sessionId: session.id,
+                ...(rules.playersPerTeam === before.playersPerTeam
+                  ? {}
+                  : { playersPerTeam: rules.playersPerTeam }),
+                ...(rules.matchMinutes === before.matchMinutes
+                  ? {}
+                  : { matchMinutes: rules.matchMinutes }),
+                ...(rules.capacity === before.capacity ? {} : { capacity: rules.capacity }),
+              }),
+        ]).then((all) => all.every(Boolean))
+  const timesRead = times === undefined ? undefined : readTimes(times, session)
+  const timesSaved =
+    times === undefined
+      ? true
+      : timesRead === undefined
+        ? false
+        : setSessionTimes({ sessionId: session.id, times: timesRead })
+  const placesSaved =
+    places === undefined
+      ? true
+      : places.main === undefined
+        ? false
+        : setSessionPlaces({
+            sessionId: session.id,
+            places: { main: places.main, uses: places.list },
+          })
+  const [rulesOk, timesOk, placesOk] = await Promise.all([rulesSaved, timesSaved, placesSaved])
+  return { rules: rulesOk, times: timesOk, places: placesOk }
+}
 
 /**
  * Everything an organizer sets about one pelada, in one sheet: how it is
  * played, when, where, and calling it off or deleting it. The header opens it
- * at the part that was tapped (its date, its pin, its cog). Every part
- * applies as it is set (architecture.md section 19), the dates too: their
- * four times are saved together once they hold together (section 18).
+ * at the part that was tapped (its date, its pin, its cog). The three parts
+ * are one form, saved with the button in the footer (C10.4.3, asked for by
+ * the product owner over live edits); closing with changes not saved asks
+ * first. Calling the day off and deleting it act at once, each asking first.
  */
 export function SettingsSheet({
   open,
@@ -33,15 +132,78 @@ export function SettingsSheet({
   onSectionChange: (section: SettingsSection) => void
 }) {
   const intl = useIntl()
+  const [drafts, setDrafts] = useState<Drafts>({})
+  const [saving, setSaving] = useState(false)
+  const [asking, setAsking] = useState(false)
   /* A called-off day has nothing left to set: only deleting it. */
   const cancelled = session.status === 'cancelled'
+  const changes = changesOf(drafts, session)
+  const dirty = Object.keys(changes).length > 0
+  const timesProblem =
+    changes.times === undefined ? undefined : timesProblemOf(changes.times, session)
+
+  function close(): void {
+    setDrafts({})
+    setAsking(false)
+    onOpenChange(false)
+  }
+
+  function onSave(): void {
+    setSaving(true)
+    void save(session, changes).then((saved) => {
+      setSaving(false)
+      /* What did not go through stays in the form, with the way to try again. */
+      const left: Drafts = {
+        ...(saved.rules || changes.rules === undefined ? {} : { rules: changes.rules }),
+        ...(saved.times || changes.times === undefined ? {} : { times: changes.times }),
+        ...(saved.places || changes.places === undefined ? {} : { places: changes.places }),
+      }
+      if (Object.keys(left).length === 0) close()
+      else setDrafts(left)
+    })
+  }
+
   return (
     <Sheet
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={(next) => {
+        if (next || !dirty) {
+          if (!next) setDrafts({})
+          onOpenChange(next)
+        } else {
+          setAsking(true)
+        }
+      }}
       title={intl.formatMessage({ id: 'rules.title' })}
       testId="session-settings"
+      {...(cancelled
+        ? {}
+        : {
+            footer: (
+              <div className="flex flex-col gap-2">
+                {timesProblem === undefined ? (
+                  dirty ? (
+                    <p className="text-sm text-text-muted" data-testid="settings-unsaved">
+                      <FormattedMessage id="rules.unsaved" />
+                    </p>
+                  ) : null
+                ) : (
+                  <p className="text-sm text-danger" data-testid="settings-invalid">
+                    <FormattedMessage id="rules.invalid.times" />
+                  </p>
+                )}
+                <Button
+                  fullWidth
+                  disabled={!dirty || saving || timesProblem !== undefined}
+                  data-testid="settings-save"
+                  onClick={onSave}
+                >
+                  <FormattedMessage id={saving ? 'rules.saving' : 'rules.save'} />
+                </Button>
+              </div>
+            ),
+          })}
     >
       {!open ? null : cancelled ? (
         <Danger session={session} />
@@ -69,20 +231,72 @@ export function SettingsSheet({
           ]}
         >
           <TabPanel value="general" className="flex flex-col gap-6">
-            <SessionRules session={session} />
+            <SessionRules
+              session={session}
+              value={drafts.rules ?? rulesOf(session)}
+              onChange={(rules) => {
+                setDrafts({ ...drafts, rules })
+              }}
+            />
             <Danger session={session} />
           </TabPanel>
           <TabPanel value="times">
-            <TimesForm session={session} />
+            <TimesForm
+              session={session}
+              value={drafts.times ?? timesDraftOf(session)}
+              onChange={(times) => {
+                setDrafts({ ...drafts, times })
+              }}
+            />
           </TabPanel>
           <TabPanel value="places" className="flex flex-col gap-4">
             <p className="text-sm text-text-muted">
               <FormattedMessage id="places.description.session" />
             </p>
-            <PlacesEditor target={{ kind: 'session', session }} />
+            <PlacesEditor
+              target={{ kind: 'session', session }}
+              form={{
+                value: drafts.places ?? storedPlaces({ kind: 'session', session }),
+                onChange: (places) => {
+                  setDrafts({ ...drafts, places })
+                },
+              }}
+            />
           </TabPanel>
         </Tabs>
       )}
+      {/*
+        Closing with changes not saved asks first: the form is the one place
+        they live. Inside the sheet, so Escape answers the question and not
+        the sheet under it.
+      */}
+      <Sheet
+        labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+        open={asking}
+        onOpenChange={(next) => {
+          if (!next) setAsking(false)
+        }}
+        title={intl.formatMessage({ id: 'rules.discard.title' })}
+        description={intl.formatMessage({ id: 'rules.discard.description' })}
+        testId="settings-discard"
+        footer={
+          /* Stacked on a phone, the way back last, nearest the thumb; side by side from there. */
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="danger" data-testid="settings-discard-confirm" onClick={close}>
+              <FormattedMessage id="rules.discard.confirm" />
+            </Button>
+            <Button
+              variant="secondary"
+              data-testid="settings-discard-stay"
+              onClick={() => {
+                setAsking(false)
+              }}
+            >
+              <FormattedMessage id="rules.discard.stay" />
+            </Button>
+          </div>
+        }
+      />
     </Sheet>
   )
 }

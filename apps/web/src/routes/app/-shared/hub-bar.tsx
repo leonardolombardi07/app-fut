@@ -70,6 +70,8 @@ export function HubBar({ label, items }: { label: string; items: readonly HubBar
         <Link
           key={item.id}
           {...item.link}
+          /* A move between areas is not a step back: the header's arrow and the browser's leave the hub. */
+          replace
           /* The router would call Geral current under every area: the hub says which is. */
           activeOptions={{ exact: true }}
           aria-current={item.current ? 'page' : undefined}
@@ -112,6 +114,7 @@ export function HubBar({ label, items }: { label: string; items: readonly HubBar
             <li key={item.id}>
               <Link
                 {...item.link}
+                replace
                 activeOptions={{ exact: true }}
                 aria-current={item.current ? 'page' : undefined}
                 data-testid={`bar-more-${item.id}`}
