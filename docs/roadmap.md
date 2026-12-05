@@ -413,6 +413,16 @@ Built in four parallel streams and merged into main. The second batch (pelada se
 - [x] **Navigation** (C8.5, C8.6.2, C8.6.3, C8.8): a native-sized bottom bar; inside a pelada or a championship on a phone the hub's areas are the bottom bar, with icons; Resenha is a pelada tab once the day is finished; Jogadores and Estatísticas are one destination with one row of views, in the group, a pelada and a championship.
 - [x] **New championship sheet** (C8.9.1-C8.9.3): a wide sheet with even insets; players picked like the participants list; teams start with no colour and no name (stored as "Time N"), the colour picked from the badge.
 
+### Wave 8, second batch (backlog C8.x, 2026-12-05)
+
+Built in five parallel streams and merged into main. C8.7 ("O que os cartões mostram") waits for its requirement.
+
+- [x] **Pelada page and settings** (C8.6.1, C8.6.4, C8.6.5, C8.9.4): one settings sheet (Geral, Datas, Locais e campos) opened at its part from the header's date, pin and cog, with "Excluir" in a danger section and no "..." menu; the first card no longer repeats the header; "Placar de partida" takes optional minutes and leads to the event picker; several locations when creating a pelada or a championship, shown as the first and "+N" in the headers.
+- [x] **Reviews** (C8.6.7, C8.2): the review sheet finds a player by name and sends with one "Enviar"; a review can be given from the players tables, the player view and Você, about a session, a match, a championship, a day or as an overall impression (`ReviewAbout`).
+- [x] **Sharing** (C8.10.1, C8.10.2): a share sheet with toggleable parts and a live preview, sent to WhatsApp, the native share sheet or copied, as text or as a PNG card; a pelada's day, and lineups of a team, a match or several teams.
+- [x] **Board and team page** (C8.1, C8.4): a column's "Novo jogador" opens the group's add-person sheet and puts the person in that column; the team page is tab based (Escalação, Atributos, Entrosamento, Partidas, Comparar jogadores, Ajustes).
+- [x] **Group affinity** (C8.3): `/app/grupo/$groupId/afinidade` for organizers: every tie as a searchable list, a matrix from desktop width, "Escolher dois" on phones.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
