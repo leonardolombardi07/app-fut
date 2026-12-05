@@ -1984,11 +1984,15 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ) {
       refuse('conflict', 'Someone changed these times')
     }
-    const planMoved = after.startsAt !== now.startsAt || after.endsAt !== now.endsAt
+    /* By instant: the same time written another way (seconds, an offset) is not a move. */
+    function moved(a: string | null, b: string | null): boolean {
+      return a === null || b === null ? a !== b : Date.parse(a) !== Date.parse(b)
+    }
+    const planMoved = moved(after.startsAt, now.startsAt) || moved(after.endsAt, now.endsAt)
     if (planMoved && session.status !== 'scheduled') {
       refuse('conflict', 'When the day is meant to be changes only before it')
     }
-    const playMoved = after.startedAt !== now.startedAt || after.endedAt !== now.endedAt
+    const playMoved = moved(after.startedAt, now.startedAt) || moved(after.endedAt, now.endedAt)
     if (playMoved && session.status === 'scheduled') {
       refuse('conflict', 'A day that has not started has no real start or end')
     }

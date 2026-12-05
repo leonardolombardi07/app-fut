@@ -1,70 +1,70 @@
 import { SessionName, type MatchLength, type Session } from '@repo/domain'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { TextField } from '@/components/ui/field'
-import { renameSession, setSessionRules } from '@/lib/data'
-import { useSettled } from '../../../-shared/use-settled'
 
 const fallbackMinutes = 10
 
-/** Saved on leaving the field, as a label is: a name half typed is not a change. */
-function NameField({ session }: { session: Session }) {
-  const intl = useIntl()
-  const stored = session.name ?? ''
-  return (
-    <TextField
-      key={stored}
-      label={intl.formatMessage({ id: 'schedule.name' })}
-      help={intl.formatMessage({ id: 'schedule.nameHint' })}
-      defaultValue={stored}
-      maxLength={60}
-      data-testid="rules-name"
-      onBlur={(event) => {
-        const named = SessionName.safeParse(event.target.value)
-        const next = named.success ? named.data : null
-        if (next === (session.name ?? null)) return
-        void renameSession({ sessionId: session.id, name: next })
-      }}
-    />
-  )
+/** How this day is played, as the settings' form holds it until it is saved. */
+export type RulesDraft = {
+  /** As typed; empty is no name. */
+  name: string
+  playersPerTeam: number
+  matchMinutes: MatchLength
+  /** `null` is no limit on places. */
+  capacity: number | null
 }
 
-type RulesValue = { playersPerTeam: number; matchMinutes: MatchLength }
+export function rulesOf(session: Session): RulesDraft {
+  return {
+    name: session.name ?? '',
+    playersPerTeam: session.playersPerTeam,
+    matchMinutes: session.matchMinutes,
+    capacity: session.capacity ?? null,
+  }
+}
+
+/** The name as it is saved: `null` when left empty or not a name. */
+export function nameOf(draft: RulesDraft): string | null {
+  const named = SessionName.safeParse(draft.name)
+  return named.success ? named.data : null
+}
 
 /**
  * How this day is played: its name, team size, match length and places, the
- * general section of the pelada's settings. Applies as it is set.
+ * general section of the pelada's settings. A part of the settings' form:
+ * nothing is sent until it is saved (C10.4.3).
  */
-export function SessionRules({ session }: { session: Session }) {
+export function SessionRules({
+  session,
+  value,
+  onChange,
+}: {
+  session: Session
+  value: RulesDraft
+  onChange: (next: RulesDraft) => void
+}) {
   const intl = useIntl()
-  /* Confirmed first, so what is being set shows here until the API has it. */
-  const [draft, setDraft] = useState<RulesValue>()
-  const value: RulesValue = draft ?? {
-    playersPerTeam: session.playersPerTeam,
-    matchMinutes: session.matchMinutes,
-  }
-  const settle = useSettled((next: RulesValue) => {
-    void setSessionRules({ sessionId: session.id, ...next }).then(() => {
-      /* Unless it moved on while this was on its way. */
-      setDraft((current) => (current === next ? undefined : current))
-    })
-  })
-  const lastTimed = useRef(session.matchMinutes ?? fallbackMinutes)
-  useEffect(() => {
-    if (value.matchMinutes !== null) lastTimed.current = value.matchMinutes
-  }, [value.matchMinutes])
-
-  function change(next: RulesValue): void {
-    setDraft(next)
-    settle(next)
-  }
+  /* Turning the clock back on brings back the length it had. */
+  const [lastTimed, setLastTimed] = useState(
+    value.matchMinutes ?? session.matchMinutes ?? fallbackMinutes,
+  )
 
   return (
     <div className="flex flex-col gap-3 pb-2" data-testid="rules">
-      <NameField session={session} />
+      <TextField
+        label={intl.formatMessage({ id: 'schedule.name' })}
+        help={intl.formatMessage({ id: 'schedule.nameHint' })}
+        value={value.name}
+        maxLength={60}
+        data-testid="rules-name"
+        onChange={(event) => {
+          onChange({ ...value, name: event.target.value })
+        }}
+      />
       <Stepper
         label={intl.formatMessage({ id: 'rules.size.default' })}
         help={intl.formatMessage({ id: 'rules.size.help' })}
@@ -76,7 +76,7 @@ export function SessionRules({ session }: { session: Session }) {
         value={value.playersPerTeam}
         testId="rules-size"
         onValueChange={(playersPerTeam) => {
-          change({ ...value, playersPerTeam })
+          onChange({ ...value, playersPerTeam })
         }}
       />
       <Switch
@@ -84,7 +84,8 @@ export function SessionRules({ session }: { session: Session }) {
         help={intl.formatMessage({ id: 'rules.timed.help' })}
         checked={value.matchMinutes !== null}
         onCheckedChange={(timed) => {
-          change({ ...value, matchMinutes: timed ? lastTimed.current : null })
+          if (!timed && value.matchMinutes !== null) setLastTimed(value.matchMinutes)
+          onChange({ ...value, matchMinutes: timed ? lastTimed : null })
         }}
       />
       {value.matchMinutes === null ? null : (
@@ -97,53 +98,48 @@ export function SessionRules({ session }: { session: Session }) {
           value={value.matchMinutes}
           testId="rules-minutes"
           onValueChange={(matchMinutes) => {
-            change({ ...value, matchMinutes })
+            onChange({ ...value, matchMinutes })
           }}
         />
       )}
       {/* Places stay a rule through the day and after it: a list set too short is corrected. */}
-      {session.status === 'cancelled' ? null : <Places session={session} />}
+      <Places session={session} value={value} onChange={onChange} />
     </div>
   )
 }
 
 /** With the court's two full teams and two reserves when a limit is first turned on. */
-function startingPlaces(session: Session): number {
-  return session.playersPerTeam * 2 + 2
+function startingPlaces(value: RulesDraft): number {
+  return value.playersPerTeam * 2 + 2
 }
 
-/** How many places: a limit, or none. Applies as it is set, like the rules above. */
-function Places({ session }: { session: Session }) {
+/** How many places: a limit, or none. */
+function Places({
+  session,
+  value,
+  onChange,
+}: {
+  session: Session
+  value: RulesDraft
+  onChange: (next: RulesDraft) => void
+}) {
   const intl = useIntl()
-  /* `null` is no limit; `undefined` is no change in flight. */
-  const [draft, setDraft] = useState<number | null>()
-  const value = draft === undefined ? (session.capacity ?? null) : draft
-  const settle = useSettled((next: number | null) => {
-    void setSessionRules({ sessionId: session.id, capacity: next }).then(() => {
-      setDraft((current) => (current === next ? undefined : current))
-    })
-  })
-  const lastLimit = useRef(session.capacity ?? startingPlaces(session))
-  useEffect(() => {
-    if (value !== null) lastLimit.current = value
-  }, [value])
-
-  function change(next: number | null): void {
-    setDraft(next)
-    settle(next)
-  }
+  const [lastLimit, setLastLimit] = useState(
+    value.capacity ?? session.capacity ?? startingPlaces(value),
+  )
 
   return (
     <section className="flex flex-col gap-1 border-t border-border pt-3">
       <Switch
         label={intl.formatMessage({ id: 'create.session.capacity.limited' })}
         help={intl.formatMessage({ id: 'rules.capacity.limited.help' })}
-        checked={value !== null}
+        checked={value.capacity !== null}
         onCheckedChange={(limited) => {
-          change(limited ? lastLimit.current : null)
+          if (!limited && value.capacity !== null) setLastLimit(value.capacity)
+          onChange({ ...value, capacity: limited ? lastLimit : null })
         }}
       />
-      {value === null ? null : (
+      {value.capacity === null ? null : (
         <Stepper
           label={intl.formatMessage({ id: 'schedule.capacity' })}
           help={intl.formatMessage({ id: 'rules.capacity.help' })}
@@ -152,9 +148,11 @@ function Places({ session }: { session: Session }) {
           increaseLabel={intl.formatMessage({ id: 'create.session.capacity.more' })}
           min={2}
           max={99}
-          value={value}
+          value={value.capacity}
           testId="rules-capacity"
-          onValueChange={change}
+          onValueChange={(capacity) => {
+            onChange({ ...value, capacity })
+          }}
         />
       )}
     </section>

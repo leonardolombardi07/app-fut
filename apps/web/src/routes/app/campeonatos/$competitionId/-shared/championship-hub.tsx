@@ -17,6 +17,7 @@ import {
   Globe,
   History,
   Images,
+  MapPin,
   LayoutDashboard,
   ListOrdered,
   Network,
@@ -25,12 +26,13 @@ import {
   Table2,
   Workflow,
 } from 'lucide-react'
-import { type ComponentType, type ReactNode } from 'react'
+import { useState, type ComponentType, type ReactNode } from 'react'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
-import { Menu, MenuLink } from '@/components/ui/menu'
+import { Menu, MenuItem, MenuLink } from '@/components/ui/menu'
+import { lazySheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -44,6 +46,11 @@ import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { ChampionshipReview } from './review/championship-review'
+
+/* The championship's venues and courts, opened from the pin or, on a narrow header, its menu. */
+const placesSheet = lazySheet(() =>
+  import('../../../-shared/places/places-sheet').then((module) => module.PlacesSheet),
+)
 
 export type ChampionshipArea =
   | 'overview'
@@ -254,10 +261,13 @@ export function ChampionshipHub({
   competition,
   area,
   fill = false,
+  deep = false,
   children,
 }: {
   competition: Competition
   area: ChampionshipArea
+  /** A page under the area (a game): back returns to the area instead of leaving the championship. */
+  deep?: boolean
   /** The area takes exactly the screen's height on wide screens, as a board does. */
   fill?: boolean
   children: ReactNode
@@ -348,6 +358,7 @@ export function ChampionshipHub({
     }),
   ]
   const preset = presetIds.find((id) => id === competition.preset)
+  const [placesOpen, setPlacesOpen] = useState(false)
 
   return (
     <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
@@ -362,13 +373,17 @@ export function ChampionshipHub({
         <header>
           <div className="flex w-full flex-col gap-1 pb-2">
             {/*
-              Where the box is narrow (a phone, or a panel open beside it),
-              the tools take a row of their own under the title, as in a
-              pelada's header, so the title and its facts keep their room.
+              Two rows at most, as in a pelada's header (C10.3): the name with
+              the tools right beside it, then what kind of championship it is,
+              where it stands and where it is played. How it is played lives
+              in its rules.
             */}
-            <div className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-2 px-4 @2xl/hub:flex-nowrap @2xl/hub:px-8">
-              <div className="flex min-w-0 basis-full items-center gap-2 py-2 @2xl/hub:flex-1 @2xl/hub:basis-auto @2xl/hub:py-0">
+            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 py-1 @2xl/hub:px-8">
+              {deep ? (
+                <BackLink to={areaLinks[area].to} params={params} />
+              ) : (
                 <BackLink
+                  leave={`/app/campeonatos/${competition.id}`}
                   {...(competition.groupId === undefined
                     ? { to: '/app' as const }
                     : {
@@ -376,75 +391,95 @@ export function ChampionshipHub({
                         params: { groupId: competition.groupId },
                       })}
                 />
-                {/* A phone keeps the room for the title: the colour already says whose it is. */}
-                {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-                <div className="min-w-0 flex-1">
-                  <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
-                    <span className="truncate">{competition.name}</span>
-                    {/* A narrow header keeps the room for the name, which says more than the status. */}
-                    <Badge
-                      tone={competition.status === 'finished' ? 'neutral' : 'positive'}
-                      className="@max-lg/hub:hidden"
-                    >
-                      <FormattedMessage id={`competitions.status.${competition.status}`} />
-                    </Badge>
+              )}
+              {/* A phone keeps the room for the title: the colour already says whose it is. */}
+              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+              <div className="min-w-0 flex-1">
+                <div className="flex min-w-0 items-center gap-0.5">
+                  {/* The name may take two lines where the tools leave it little room, rather than be cut. */}
+                  <h1 className="line-clamp-2 min-w-0 font-display text-xl leading-tight break-words uppercase @lg/hub:line-clamp-1 @lg/hub:text-2xl">
+                    {competition.name}
                   </h1>
-                  <div
-                    className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-text-muted"
-                    data-testid="hub-facts"
-                  >
-                    <p className="min-w-0 truncate">
-                      {preset ? (
-                        <>
-                          <FormattedMessage id={`preset.${preset}.name`} />
-                          {dot}
-                        </>
-                      ) : null}
-                      <FormattedMessage
-                        id="hub.size"
-                        values={{ size: competition.playersPerTeam }}
-                      />
-                      {dot}
-                      <FormattedMessage
-                        id="hub.minutes"
-                        values={{ minutes: competition.matchMinutes }}
-                      />
-                    </p>
-                    {/* Apart from the line, so "+1" is never cut off with it. */}
-                    {venue ? (
-                      <>
-                        <span className="whitespace-pre">{dot}</span>
-                        <PlacesSummary
-                          places={competitionPlaces(competition)}
-                          venues={venues}
-                          main="main"
+                  <div className="flex shrink-0 items-center gap-0.5" data-testid="hub-tools">
+                    {manages ? <ChampionshipReview competition={competition} /> : null}
+                    {/* Where the row is narrow, the places are in the menu beside it. */}
+                    {manages ? (
+                      <span className="flex @max-lg/hub:hidden">
+                        <PlacesButton
+                          target={{ kind: 'competition', competition }}
+                          open={{
+                            onOpen: () => {
+                              setPlacesOpen(true)
+                            },
+                            onIntent: placesSheet.preload,
+                          }}
                         />
-                      </>
+                      </span>
+                    ) : null}
+                    <Tooltip label={publicLabel}>
+                      <Link
+                        to="/c/$competitionId"
+                        params={{ competitionId: competition.id }}
+                        aria-label={publicLabel}
+                        data-testid="competition-public"
+                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+                      >
+                        <Globe aria-hidden="true" />
+                      </Link>
+                    </Tooltip>
+                    {manages && competition.groupId !== undefined ? (
+                      <CompetitionMenu
+                        competition={competition}
+                        groupId={competition.groupId}
+                        leave
+                      >
+                        <MenuItem
+                          testId="competition-places"
+                          icon={<MapPin className="size-4" />}
+                          onSelect={() => {
+                            setPlacesOpen(true)
+                          }}
+                        >
+                          <FormattedMessage id="places.open" />
+                        </MenuItem>
+                      </CompetitionMenu>
                     ) : null}
                   </div>
+                  <div className="ml-auto hidden shrink-0 items-center @2xl/hub:flex">
+                    <HistoryControls />
+                  </div>
                 </div>
-              </div>
-              <div
-                className="-ml-2 flex shrink-0 items-center gap-0.5 @2xl/hub:ml-0"
-                data-testid="hub-tools"
-              >
-                {manages ? <ChampionshipReview competition={competition} /> : null}
-                <HistoryControls />
-                {manages ? <PlacesButton target={{ kind: 'competition', competition }} /> : null}
-                <Tooltip label={publicLabel}>
-                  <Link
-                    to="/c/$competitionId"
-                    params={{ competitionId: competition.id }}
-                    aria-label={publicLabel}
-                    data-testid="competition-public"
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+                <div
+                  className="flex min-h-5 min-w-0 items-center text-xs text-text-muted"
+                  data-testid="hub-facts"
+                >
+                  <Badge
+                    tone={competition.status === 'finished' ? 'neutral' : 'positive'}
+                    className="mr-2 shrink-0"
                   >
-                    <Globe aria-hidden="true" />
-                  </Link>
-                </Tooltip>
-                {manages && competition.groupId !== undefined ? (
-                  <CompetitionMenu competition={competition} groupId={competition.groupId} leave />
-                ) : null}
+                    <FormattedMessage id={`competitions.status.${competition.status}`} />
+                  </Badge>
+                  {preset ? (
+                    <span className="min-w-0 truncate">
+                      <FormattedMessage id={`preset.${preset}.name`} />
+                    </span>
+                  ) : null}
+                  {/* Apart from the line, so "+1" is never cut off with it. */}
+                  {venue ? (
+                    <>
+                      {preset ? <span className="whitespace-pre">{dot}</span> : null}
+                      <PlacesSummary
+                        places={competitionPlaces(competition)}
+                        venues={venues}
+                        main="main"
+                      />
+                    </>
+                  ) : null}
+                  {/* Undo and redo take the end of this row where the title's has no room. */}
+                  <div className="ml-auto flex shrink-0 items-center @2xl/hub:hidden">
+                    <HistoryControls />
+                  </div>
+                </div>
               </div>
             </div>
             <nav
@@ -459,6 +494,8 @@ export function ChampionshipHub({
                     key={item.tab}
                     to={item.first.to}
                     params={{ competitionId: competition.id }}
+                    /* A move between areas is not a step back: the header's arrow and the browser's leave the hub. */
+                    replace
                     /* The router would call the overview current on every area under it. */
                     activeOptions={{ exact: true }}
                     aria-current={active ? (item.first.area === area ? 'page' : 'true') : undefined}
@@ -496,6 +533,7 @@ export function ChampionshipHub({
                         <Link
                           to={link.to}
                           params={{ competitionId: competition.id }}
+                          replace
                           activeOptions={{ exact: true }}
                           aria-current={link.area === area ? 'page' : undefined}
                         />
@@ -517,6 +555,7 @@ export function ChampionshipHub({
                     key={link.area}
                     to={link.to}
                     params={{ competitionId: competition.id }}
+                    replace
                     activeOptions={{ exact: true }}
                     aria-current={link.area === area ? 'page' : undefined}
                     data-testid={`area-${link.area}`}
@@ -545,6 +584,13 @@ export function ChampionshipHub({
       </main>
       {fill ? null : <ScrollTop />}
       <HubBar label={intl.formatMessage({ id: 'championship.areas' })} items={barItems} />
+      {manages ? (
+        <placesSheet.Sheet
+          open={placesOpen}
+          onOpenChange={setPlacesOpen}
+          target={{ kind: 'competition', competition }}
+        />
+      ) : null}
     </div>
   )
 }

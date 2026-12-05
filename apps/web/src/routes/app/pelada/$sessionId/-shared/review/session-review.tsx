@@ -52,7 +52,8 @@ function Trigger({
   )
 }
 
-function openReview(openSide: OpenSide, sessionId: SessionId): void {
+/** Opens the assistant's list beside the screen; also the header's overflow menu's way in. */
+export function openReview(openSide: OpenSide, sessionId: SessionId): void {
   openSide(`review-${sessionId}`, (close) => (
     <Suspense fallback={null}>
       <ReviewSide sessionId={sessionId} openSide={openSide} onClose={close} />

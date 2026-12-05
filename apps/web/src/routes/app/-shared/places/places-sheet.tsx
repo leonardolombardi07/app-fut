@@ -27,7 +27,7 @@ export type PlacesTarget =
   { kind: 'session'; session: Session } | { kind: 'competition'; competition: Competition }
 
 /**
- * The venues and courts a pelada or championship uses, edited live: each
+ * The venues and courts a championship uses, edited live: each
  * change is sent as it is made (architecture.md section 19), and undone from
  * the header's history.
  */
@@ -61,9 +61,11 @@ export function PlacesSheet({
 }
 
 /** The list and the default as one value, so a change in flight shows until the API has it. */
-type Draft = { list: VenueUse[]; main: MatchPlace | undefined }
+export type PlacesDraft = { list: VenueUse[]; main: MatchPlace | undefined }
 
-function stored(target: PlacesTarget): Draft {
+type Draft = PlacesDraft
+
+export function storedPlaces(target: PlacesTarget): Draft {
   if (target.kind === 'session') {
     const { session } = target
     const places = sessionPlaces(session)
@@ -73,17 +75,31 @@ function stored(target: PlacesTarget): Draft {
   return { list: placeList(places), main: places.main }
 }
 
-/** The places themselves, for this sheet and for the pelada's settings. Edited live. */
-export function PlacesEditor({ target }: { target: PlacesTarget }) {
+/**
+ * The places themselves. A championship's sheet edits them live; the
+ * pelada's settings hold them in their form until saved (C10.4.3), through
+ * `form`.
+ */
+export function PlacesEditor({
+  target,
+  form,
+}: {
+  target: PlacesTarget
+  form?: { value: Draft; onChange: (next: Draft) => void }
+}) {
   const intl = useIntl()
   const venues = useVenues()
   const [draft, setDraft] = useState<Draft>()
-  const value = draft ?? stored(target)
+  const value = form?.value ?? draft ?? storedPlaces(target)
   const { list, main } = value
   /* The default moves only before the day: a match already played keeps its place. */
   const mainLocked = target.kind === 'session' && target.session.status !== 'scheduled'
 
   function change(next: Draft): void {
+    if (form !== undefined) {
+      form.onChange(next)
+      return
+    }
     setDraft(next)
     const sent =
       target.kind === 'session'

@@ -16,6 +16,7 @@ import { BottomNav } from './-route/bottom-nav'
 import { HistoryNoticeBar } from './-route/history-notice'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryKeys } from './-route/use-history-keys'
+import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
 
 /* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
@@ -37,6 +38,8 @@ export const Route = createFileRoute('/app')({
 
 function AppLayout() {
   useAppTheme()
+  /* Outside the data's boundary, so no step is missed while the shell loads. */
+  useHistoryTrail()
   const { pathname } = useLocation()
   return (
     /*

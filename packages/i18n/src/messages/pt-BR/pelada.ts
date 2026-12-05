@@ -42,6 +42,8 @@ export const pelada = {
 
   'hub.title': '{date}, {time}',
   'hub.until': 'até {time}',
+  'hub.at': 'Às {time}',
+  'hub.span': '{start} às {end}',
   'hub.areas': 'Áreas da pelada',
   'hub.overview': 'Geral',
   'hub.matches': 'Partidas',
@@ -50,7 +52,7 @@ export const pelada = {
   'hub.recap': 'Resenha',
   'hub.size': '{size} por time',
   'hub.minutes': '{minutes} min',
-  'hub.untimed': 'Sem tempo fixo',
+  'hub.tools.more': 'Mais da pelada',
 
   'session.howWasIt.finish': 'Encerrar pelada',
 
@@ -99,6 +101,14 @@ export const pelada = {
   'rules.section.times': 'Datas',
   'rules.section.places': 'Locais e campos',
   'rules.danger': 'Cancelar ou excluir',
+  'rules.save': 'Salvar',
+  'rules.saving': 'Salvando…',
+  'rules.unsaved': 'Mudanças ainda não salvas.',
+  'rules.invalid.times': 'Confira as datas antes de salvar.',
+  'rules.discard.title': 'Descartar as mudanças?',
+  'rules.discard.description': 'O que você mudou nas configurações da pelada ainda não foi salvo.',
+  'rules.discard.confirm': 'Descartar',
+  'rules.discard.stay': 'Continuar editando',
   'rules.cancel.hint': 'Quem confirmou é avisado na hora. A pelada fica na lista, como cancelada.',
   'rules.delete.hint':
     'Tira a pelada e o que foi registrado nela. Não dá se ela já tem dinheiro no caixa.',
