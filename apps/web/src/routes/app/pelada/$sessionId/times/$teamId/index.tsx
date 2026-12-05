@@ -8,6 +8,7 @@ import { Screen } from '../../../../-shared/screen'
 import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { TeamPage } from '../../../../-shared/team-page/team-page'
 import { TeamSearch } from '../../../../-shared/team-page/team-search'
+import { ShareLineups } from '../../../../-shared/share/share-lineups'
 import { useSessionAccess } from '../../-shared/use-session-access'
 import { useSessionDay } from '../../-shared/use-session-day'
 import { TeamMatches } from './-index/team-matches'
@@ -67,6 +68,11 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
         { day: format.date(session.startsAt), time: format.time(session.startsAt) },
       )}
       back={{ to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }}
+      actions={
+        <ShareLineups
+          source={{ kind: 'team', place: { kind: 'session', sessionId: session.id }, team }}
+        />
+      }
     >
       <TeamPage
         place={{ kind: 'session', sessionId: session.id }}

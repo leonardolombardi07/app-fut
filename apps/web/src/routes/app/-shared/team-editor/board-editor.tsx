@@ -25,6 +25,7 @@ import { FormationPicker } from '../lineup-editor/formation-picker'
 import { LineupEditor } from '../lineup-editor/lineup-editor'
 import { activeCount, noFilter, playerMatcher, type BoardFilter } from '../team-board/board-filter'
 import { type BoardAdding } from '../team-board/adding'
+import { ShareLineups } from '../share/share-lineups'
 import { sessionOf, type BoardPlace } from '../team-board/board-place'
 import {
   duplicated,
@@ -281,6 +282,10 @@ export function BoardEditor({
           </span>
         ) : null}
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+          <ShareLineups
+            source={{ kind: 'board', place, teams: unsaved ? [] : teams }}
+            className="md:size-9"
+          />
           <ZoomControls />
           <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
           <SuggestionsPanel

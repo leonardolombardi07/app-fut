@@ -6,6 +6,7 @@ import { NotFound } from '../../../../-shared/not-found'
 import { Screen } from '../../../../-shared/screen'
 import { TeamPage } from '../../../../-shared/team-page/team-page'
 import { TeamSearch } from '../../../../-shared/team-page/team-search'
+import { ShareLineups } from '../../../../-shared/share/share-lineups'
 import { useManages } from '../../-shared/championship-hub'
 import { useChampionshipTeams } from '../-shared/use-championship-teams'
 import { TeamGames } from './-index/team-games'
@@ -74,6 +75,7 @@ function Team({
         to: '/app/campeonatos/$competitionId/times',
         params: { competitionId: competition.id },
       }}
+      actions={<ShareLineups source={{ kind: 'team', place: data.place, team }} />}
     >
       <TeamPage
         place={data.place}
