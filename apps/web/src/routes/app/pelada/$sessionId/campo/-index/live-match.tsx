@@ -10,7 +10,7 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { ArrowLeftRight, RectangleVertical, Undo2 } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
@@ -40,12 +40,15 @@ export function LiveMatch({
   number,
   events,
   squad,
+  after,
 }: {
   session: Session
   match: Match
   number: number
   events: readonly MatchEvent[]
   squad: Squad
+  /** Right under "Encerrar jogo", in the thumb zone: the next match's row. */
+  after?: ReactNode
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
@@ -78,7 +81,7 @@ export function LiveMatch({
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-col gap-4 md:max-w-3xl">
+    <div className="mx-auto flex w-full max-w-md flex-col gap-4 @2xl/play:max-w-none">
       <StageCard className="flex flex-col gap-3" data-testid="scoreboard">
         <div className="flex items-center justify-between font-teletext text-xl tracking-widest uppercase">
           <span className="text-volt">
@@ -253,6 +256,7 @@ export function LiveMatch({
       >
         <FormattedMessage id="play.end" />
       </Button>
+      {after}
 
       <CardSheet
         open={carding}

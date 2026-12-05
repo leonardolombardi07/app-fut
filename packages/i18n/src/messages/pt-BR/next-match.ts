@@ -79,4 +79,14 @@ export const nextMatch = {
   'dayLine.you.next': 'Você entra na próxima, pelo {team}',
   'dayLine.you.outside': 'Você é o {turn}º de fora',
   'dayLine.tv.next': 'Próxima',
+  /* Step 2: Dia do jogo during a match (the "Próxima" row and the viewer's own turn). */
+  'nextRow.open': 'Ver e mudar a próxima partida',
+  'nextRow.see': 'Ver a próxima partida',
+  'nextRow.back': 'Voltar pro jogo',
+  'nextRow.you.enters': 'Você entra na próxima, pelo {team}',
+  'nextRow.you.stays': 'Você segue na próxima, pelo {team}',
+  'nextRow.you.lent': 'Você entra na próxima, de reforço no {team}',
+  'nextRow.you.ifWins': 'Se o {team} ganhar, você fica',
+  'nextRow.you.outside': 'Você é o {turn}º de fora',
+  'nextRow.you.resting': 'Você descansa a próxima',
 } as const
