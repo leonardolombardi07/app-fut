@@ -814,7 +814,7 @@ Decided 2026-11-22. Everything is assumed to be live: several organizers may man
 
 ### Writing and reading together
 
-- **One ordered write queue per client.** Commands reach the API in the order they were made.
+- **One ordered write queue per client.** Commands reach the API in the order they were made. A command left unanswered for 20 seconds fails as a lost connection (reported like any failure, and logged to the console with what the API said), so one request that never answers cannot hold back every write after it.
 - **A read barrier per resource.** While optimistic writes of a resource are in flight, reads of it wait; a read overtaken by a write is made again. A signal therefore cannot erase what was just tapped.
 - **Signals carry resource names only** (section 9). The backend publishes after commit. The client gathers signals that arrive together and refetches those resources. It subscribes before its first read, so nothing that changes while loading is missed: the first read is started by the `/app` route's loader (`warm`), beside the screen's code and not after it renders, and `warm` and `DataGate` both subscribe first (`startRealtime`, once for the page's life). A tab does not hear its own signals.
 - **Teams change by `changeTeams`**: a list of before and after per team, applied all or none, refused if any "before" is no longer true. Two organizers editing different teams both succeed; editing the same team, the second is told.

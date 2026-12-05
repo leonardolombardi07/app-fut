@@ -2241,7 +2241,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     /*
      * What stops two organizers from both accepting a suggestion at the same
      * time: each would add the same teams under new ids. A team added beside
-     * one of the same name and colour is taken for that one twice.
+     * one of the same name and colour is taken for that one twice. Only a
+     * named team can be the same team twice: nameless ones are told apart by
+     * their place, and past the palette they share colours on purpose.
      */
     const added = input.changes.flatMap((change) =>
       change.before === null && change.after !== null ? [change.after] : [],
@@ -2250,6 +2252,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       [...after.values()].some(
         (other) =>
           other.id !== team.id &&
+          team.name !== undefined &&
           other.name === team.name &&
           other.colours?.[0] === team.colours?.[0],
       ),
