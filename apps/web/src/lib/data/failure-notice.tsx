@@ -28,7 +28,7 @@ export function FailureNotice() {
     <div
       role="alert"
       data-testid="failure-notice"
-      className="fixed inset-x-3 top-3 z-50 mx-auto flex max-w-md items-center gap-3 rounded-xl border-2 border-danger bg-surface py-2 pr-2 pl-4 text-text shadow-lg"
+      className="fixed inset-x-3 top-3 z-60 mx-auto flex max-w-md items-center gap-3 rounded-xl border-2 border-danger bg-surface py-2 pr-2 pl-4 text-text shadow-lg"
     >
       <CircleAlert aria-hidden="true" className="size-5 shrink-0 text-danger" />
       <p className="min-w-0 flex-1 text-sm font-semibold">

@@ -41,18 +41,41 @@ function SortButton(props: Omit<ComponentProps<'button'>, 'children' | 'aria-lab
 }
 
 /**
- * Orders the board from its header, in one place for both views: the teams
- * themselves (best first, by the average each one shows), and the cards of
- * every team at once. Each choice is one step of undo.
+ * The same button where there is nothing to order (the pitch): it stays in
+ * its place so the bar does not jump between views, and says why on hover
+ * and focus. Not natively disabled, which would silence both.
+ */
+function SortUnavailable() {
+  const intl = useIntl()
+  return (
+    <IconButton
+      label={intl.formatMessage({ id: 'board.sortMenu.pitch' })}
+      aria-disabled="true"
+      data-testid="teams-sort"
+      className="cursor-default opacity-50 hover:bg-transparent active:scale-100 md:size-10"
+    >
+      <ArrowDownUp aria-hidden="true" className="size-5" />
+    </IconButton>
+  )
+}
+
+/**
+ * Orders the board from its header: the teams themselves (best first, by the
+ * average each one shows), and the cards of every team at once. Each choice
+ * is one step of undo. It orders what the board (Quadro) lists; on the pitch
+ * (Campo) places decide, so there it is shown switched off.
  */
 export function SortMenu({
+  available,
   onSortTeams,
   onSortCards,
 }: {
+  /** Off on the pitch, where nothing is listed in an order. */
+  available: boolean
   onSortTeams: (sort: TeamSort) => void
-  /** Absent on the pitch: there places decide, and a bench's order is who comes on next. */
-  onSortCards?: ((sort: CardSort) => void) | undefined
+  onSortCards: (sort: CardSort) => void
 }) {
+  if (!available) return <SortUnavailable />
   return (
     <Menu trigger={<SortButton />}>
       <MenuGroup heading={<FormattedMessage id="board.sortMenu.teams" />}>
@@ -72,25 +95,23 @@ export function SortMenu({
           )
         })}
       </MenuGroup>
-      {onSortCards === undefined ? null : (
-        <MenuGroup heading={<FormattedMessage id="board.sortMenu.players" />}>
-          {cardSorts.map((sort) => {
-            const Icon = sortIcons[sort]
-            return (
-              <MenuItem
-                key={sort}
-                icon={<Icon />}
-                testId={`teams-sort-${sort}`}
-                onSelect={() => {
-                  onSortCards(sort)
-                }}
-              >
-                <FormattedMessage id={cardSortLabels[sort]} />
-              </MenuItem>
-            )
-          })}
-        </MenuGroup>
-      )}
+      <MenuGroup heading={<FormattedMessage id="board.sortMenu.players" />}>
+        {cardSorts.map((sort) => {
+          const Icon = sortIcons[sort]
+          return (
+            <MenuItem
+              key={sort}
+              icon={<Icon />}
+              testId={`teams-sort-${sort}`}
+              onSelect={() => {
+                onSortCards(sort)
+              }}
+            >
+              <FormattedMessage id={cardSortLabels[sort]} />
+            </MenuItem>
+          )
+        })}
+      </MenuGroup>
     </Menu>
   )
 }

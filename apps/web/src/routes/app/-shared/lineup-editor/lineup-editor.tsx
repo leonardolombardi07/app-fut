@@ -237,18 +237,21 @@ export function LineupEditor<Team extends TeamSheet>({
   }
 
   /**
-   * Put someone at a spot on a team's half; the selection stays, so arrows can
-   * carry on. Someone who cannot stand there (the team is full, so they would
-   * join its bench; or the line is crowded) is dropped on the team instead.
+   * Put someone at a spot on a team's half. Placed by tap or by arrows, the
+   * selection stays, so arrows can carry on. Dropped there by a drag, nobody
+   * is left selected: a selection hides "Adicionar jogador" and turns the next
+   * tap into a move, which nobody who only dragged asked for (C10.4.6).
+   * Someone who cannot stand there (the team is full, so they would join its
+   * bench; or the line is crowded) is dropped on the team instead.
    */
-  function stand(pick: BoardPick, teamId: TeamId, spot: Spot): void {
+  function stand(pick: BoardPick, teamId: TeamId, spot: Spot, by: 'tap' | 'drag' = 'tap'): void {
     if (!onEdit) return
     const edit = placed(called, teams, squad, pick, teamId, spot)
     if (!edit) {
       apply(pick, keyOf.team(teamId))
       return
     }
-    setTapped({ playerId: pick.playerId, teamId })
+    setTapped(by === 'drag' ? undefined : { playerId: pick.playerId, teamId })
     onEdit(edit)
   }
 
@@ -272,7 +275,7 @@ export function LineupEditor<Team extends TeamSheet>({
   const drag = useDrag<BoardPick, Drop>({
     locate,
     onDrop(pick, { key, spot }) {
-      if (spot) stand(pick, spot.teamId, spot.spot)
+      if (spot) stand(pick, spot.teamId, spot.spot, 'drag')
       else apply(pick, key)
     },
   })
@@ -542,9 +545,13 @@ export function LineupEditor<Team extends TeamSheet>({
             {participants}
           </div>
         ) : (
-          /* Folded, it is still where a player is dropped to take them off a team. */
-          <div className="flex items-center gap-1">
-            <h3 className="min-w-0 flex-1 text-sm font-semibold">
+          /*
+           * Folded, it is still where a player is dropped to take them off a
+           * team. In the narrow column beside the pitches the button goes
+           * under the count instead of squeezing it.
+           */
+          <div className="flex flex-wrap items-center gap-1">
+            <h3 className="min-w-28 flex-1 text-sm font-semibold">
               <button
                 type="button"
                 aria-expanded={waitingOpen}

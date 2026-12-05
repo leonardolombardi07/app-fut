@@ -297,20 +297,16 @@ export function BoardEditor({
           />
           {editable ? (
             <SortMenu
+              available={view === 'board'}
               onSortTeams={(sort) => {
                 const edit = sortedTeams(intl, teamName, teams, squad, sort)
                 if (edit) void commit(edit)
               }}
-              /* Card order shows only on the board: on the pitch, places decide. */
-              onSortCards={
-                view === 'board'
-                  ? (sort) => {
-                      setWaitingOrder(sort)
-                      const edit = sortedAll(intl, teams, squad, sort)
-                      if (edit) void commit(edit)
-                    }
-                  : undefined
-              }
+              onSortCards={(sort) => {
+                setWaitingOrder(sort)
+                const edit = sortedAll(intl, teams, squad, sort)
+                if (edit) void commit(edit)
+              }}
             />
           ) : null}
           {/* What a card shows: cards are only on the board, the pitch has its lens. */}

@@ -18,6 +18,36 @@ import { beginWrite, inOrder } from './write-queue'
  * Both go through one queue, so the API sees them in the order they were made.
  */
 
+/** How long a command may go unanswered before it counts as failed. */
+const answerWithin = 20_000
+
+/**
+ * Rejects if `request` has not settled in time. Commands go one at a time, so
+ * a request that never answers would hold back every write after it without
+ * a word: it fails as a lost connection instead, and the queue moves on.
+ */
+function answered(request: Promise<void>, onLate: () => void): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    let late = false
+    const timer = setTimeout(() => {
+      late = true
+      reject(new ApiRequestError('network', 'The API did not answer in time'))
+    }, answerWithin)
+    request.then(
+      () => {
+        clearTimeout(timer)
+        /* It landed after all, when this client had already given up on it. */
+        if (late) onLate()
+        resolve()
+      },
+      (error: unknown) => {
+        clearTimeout(timer)
+        reject(error instanceof Error ? error : new Error(String(error)))
+      },
+    )
+  })
+}
+
 async function deliver<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
@@ -28,8 +58,11 @@ async function deliver<Name extends CommandName>(
   try {
     await inOrder(async () => {
       try {
-        await ensureBackend()
-        await api.command(name, input, options)
+        await answered(
+          ensureBackend().then(() => api.command(name, input, options)),
+          /* Reported as failed, but the API has it: show what is stored. */
+          () => void refresh(commands[name].touches).catch(() => undefined),
+        )
       } finally {
         /* Before any read back, which would wait for this very write. */
         endWrite?.()
@@ -39,6 +72,8 @@ async function deliver<Name extends CommandName>(
     return true
   } catch (error) {
     reportFailure(error)
+    /* The notice speaks to the person; this keeps what the API said, for whoever looks into it. */
+    console.error(`Command "${name}" failed`, error)
     /*
      * Replace whatever is on screen with what the API really has. A conflict or
      * a missing row means this client's picture is stale, so everything reloads.

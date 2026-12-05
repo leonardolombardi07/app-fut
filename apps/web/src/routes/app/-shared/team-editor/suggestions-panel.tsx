@@ -8,15 +8,18 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { EmptyState } from '@/components/ui/empty-state'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
+import { useOpenSide } from '../player-peek'
+import { SideView } from '../side-view'
 import { BalanceTable, TeamAverages } from '../team-board/balance-table'
 import { painted, type Edit } from '../team-board/team-actions'
 import { nameOf, type Squad } from '../use-squad'
@@ -51,29 +54,66 @@ const groups: readonly { group: SuggestionGroup; heading: MessageKey; none: Mess
   { group: 'teams', heading: 'teams.tips.teams', none: 'teams.tips.teams.none' },
 ]
 
-/**
- * What could be better about the teams, folded into one button as a Trello
- * board folds its power-ups: balance, who should or should not play together,
- * shirts too alike to tell apart. The button counts what needs a look and
- * takes the colour of the worst, so the state reads at a glance.
- */
-export function SuggestionsPanel({
-  teams,
-  squad,
-  bonds,
-  ties,
-  onEdit,
-}: {
+type Tips = {
   teams: BoardTeam[]
   squad: Squad
   bonds: Bonds
   /** Ties and who knows whom are for organizers only. */
   ties: boolean
   onEdit: ((edit: Edit) => void) | undefined
-}) {
+}
+
+/*
+ * The panel is drawn by the shell, above the board, and keeps what it was
+ * opened with: the board's teams (a suggestion not stored yet among them)
+ * reach it through this store, so it always shows the board as it is now and
+ * an edit made from it starts from the teams on screen, never a stale copy.
+ */
+type TipsStore = {
+  get: () => Tips
+  set: (tips: Tips) => void
+  subscribe: (listener: () => void) => () => void
+}
+
+function tipsStore(first: Tips): TipsStore {
+  let current = first
+  const listeners = new Set<() => void>()
+  return {
+    get() {
+      return current
+    },
+    set(tips) {
+      current = tips
+      for (const listener of listeners) listener()
+    },
+    subscribe(listener) {
+      listeners.add(listener)
+      return function unsubscribe() {
+        listeners.delete(listener)
+      }
+    },
+  }
+}
+
+/**
+ * What could be better about the teams, behind one button: balance, who
+ * should or should not play together, shirts too alike to tell apart. The
+ * button counts what needs a look and takes the colour of the worst, so the
+ * state reads at a glance. It opens beside the board, in a column that can
+ * be widened or opened to the whole screen (a sheet on a phone): the tables
+ * need the room, and the board stays in reach while they change.
+ */
+export function SuggestionsPanel({ teams, squad, bonds, ties, onEdit }: Tips) {
   const intl = useIntl()
-  const teamName = useTeamName()
-  const format = useFormat()
+  const openSide = useOpenSide()
+  const tips = useMemo(
+    () => ({ teams, squad, bonds, ties, onEdit }),
+    [teams, squad, bonds, ties, onEdit],
+  )
+  const [store] = useState(() => tipsStore(tips))
+  useEffect(() => {
+    store.set(tips)
+  }, [store, tips])
   const list = useMemo(
     () => suggestionsFor({ teams, squad, bonds, ties }),
     [teams, squad, bonds, ties],
@@ -82,6 +122,73 @@ export function SuggestionsPanel({
   const count = list.filter(needsLook).length
   const worst = list[0]?.severity ?? 'ok'
   const label = intl.formatMessage({ id: 'teams.tips' })
+  const button = (
+    <ToolbarButton
+      label={label}
+      testId="teams-tips-open"
+      icon={<Lightbulb aria-hidden="true" className="size-5" />}
+      count={count}
+      countText={intl.formatMessage({ id: 'teams.tips.count' }, { count })}
+      tone={worst === 'danger' ? 'danger' : 'warning'}
+      mark={
+        worst === 'ok' ? (
+          <CircleCheck
+            aria-hidden="true"
+            className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-surface text-positive"
+          />
+        ) : undefined
+      }
+      {...(openSide === undefined
+        ? {}
+        : {
+            onClick() {
+              openSide('board-tips', (close) => <TipsSide store={store} onClose={close} />)
+            },
+          })}
+    />
+  )
+  /* Outside the signed-in shell there is no column to open: a panel at the button. */
+  if (openSide === undefined) {
+    return (
+      <ToolbarPanel title={label} testId="teams-tips" trigger={button}>
+        <TipsBody {...tips} />
+      </ToolbarPanel>
+    )
+  }
+  return button
+}
+
+function TipsSide({ store, onClose }: { store: TipsStore; onClose: () => void }) {
+  const intl = useIntl()
+  const tips = useSyncExternalStore(store.subscribe, store.get, store.get)
+  return (
+    <SideView
+      title={intl.formatMessage({ id: 'teams.tips' })}
+      onClose={onClose}
+      testId="teams-tips"
+      column
+    >
+      {tips.teams.length === 0 ? (
+        <EmptyState title={intl.formatMessage({ id: 'teams.none' })} />
+      ) : (
+        <TipsBody {...tips} />
+      )}
+    </SideView>
+  )
+}
+
+/**
+ * Laid out by the width it gets: one column in a narrow panel or a sheet,
+ * the balance beside the lists once the panel is widened or fills the screen.
+ */
+function TipsBody({ teams, squad, bonds, ties, onEdit }: Tips) {
+  const intl = useIntl()
+  const teamName = useTeamName()
+  const format = useFormat()
+  const list = useMemo(
+    () => suggestionsFor({ teams, squad, bonds, ties }),
+    [teams, squad, bonds, ties],
+  )
   const balance = list.find((item) => item.kind === 'balance')
 
   function names(ids: readonly string[]): string {
@@ -202,30 +309,9 @@ export function SuggestionsPanel({
   }
 
   return (
-    <ToolbarPanel
-      title={label}
-      testId="teams-tips"
-      trigger={
-        <ToolbarButton
-          label={label}
-          testId="teams-tips-open"
-          icon={<Lightbulb aria-hidden="true" className="size-5" />}
-          count={count}
-          countText={intl.formatMessage({ id: 'teams.tips.count' }, { count })}
-          tone={worst === 'danger' ? 'danger' : 'warning'}
-          mark={
-            worst === 'ok' ? (
-              <CircleCheck
-                aria-hidden="true"
-                className="absolute -top-0.5 -right-0.5 size-4 rounded-full bg-surface text-positive"
-              />
-            ) : undefined
-          }
-        />
-      }
-    >
+    <div className="grid grid-cols-1 items-start gap-x-8 gap-y-4 @3xl:grid-cols-2">
       {balance ? (
-        <section className="flex flex-col gap-2" data-testid="tips-balance">
+        <section className="flex min-w-0 flex-col gap-2" data-testid="tips-balance">
           <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
             <span role="status">
               <FormattedMessage
@@ -247,48 +333,53 @@ export function SuggestionsPanel({
           <BalanceTable teams={teams} squad={squad} />
         </section>
       ) : null}
-      {groups
-        .filter(({ group }) => ties || group !== 'affinity')
-        .map(({ group, heading, none }) => {
-          const items = list.filter((item) => groupOf[item.kind] === group)
-          return (
-            <section key={group} className="flex flex-col gap-2 border-t border-border pt-3">
-              <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-                <FormattedMessage id={heading} />
-              </h3>
-              {group === 'teams' ? <Headcounts teams={teams} /> : null}
-              {items.length === 0 ? (
-                <p className="flex items-center gap-2 text-sm text-text-muted">
-                  <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
-                  <FormattedMessage id={none} />
-                </p>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {items.map((item, index) => {
-                    const look = looks[item.severity]
-                    return (
-                      <li
-                        key={`${item.kind}-${String(index)}`}
-                        className="flex flex-col items-start gap-2 text-sm"
-                        data-testid={`tip-${item.kind}`}
-                      >
-                        <p className="flex items-start gap-2">
-                          <look.icon
-                            aria-hidden="true"
-                            className={cn('mt-0.5 size-4 shrink-0', look.text)}
-                          />
-                          <span>{text(item)}</span>
-                        </p>
-                        {action(item)}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </section>
-          )
-        })}
-    </ToolbarPanel>
+      <div className="flex min-w-0 flex-col gap-4">
+        {groups
+          .filter(({ group }) => ties || group !== 'affinity')
+          .map(({ group, heading, none }) => {
+            const items = list.filter((item) => groupOf[item.kind] === group)
+            return (
+              <section
+                key={group}
+                className="flex flex-col gap-2 border-t border-border pt-3 @3xl:first:border-t-0 @3xl:first:pt-0"
+              >
+                <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+                  <FormattedMessage id={heading} />
+                </h3>
+                {group === 'teams' ? <Headcounts teams={teams} /> : null}
+                {items.length === 0 ? (
+                  <p className="flex items-center gap-2 text-sm text-text-muted">
+                    <CircleCheck aria-hidden="true" className="size-4 shrink-0 text-positive" />
+                    <FormattedMessage id={none} />
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {items.map((item, index) => {
+                      const look = looks[item.severity]
+                      return (
+                        <li
+                          key={`${item.kind}-${String(index)}`}
+                          className="flex flex-col items-start gap-2 text-sm"
+                          data-testid={`tip-${item.kind}`}
+                        >
+                          <p className="flex items-start gap-2">
+                            <look.icon
+                              aria-hidden="true"
+                              className={cn('mt-0.5 size-4 shrink-0', look.text)}
+                            />
+                            <span>{text(item)}</span>
+                          </p>
+                          {action(item)}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+      </div>
+    </div>
   )
 }
 
