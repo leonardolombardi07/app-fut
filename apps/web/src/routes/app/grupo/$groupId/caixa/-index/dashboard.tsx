@@ -75,14 +75,15 @@ export function Dashboard({
   const largest = Math.max(1, ...byCategory.map((row) => row.amount))
 
   return (
-    <div className="flex flex-col gap-6" data-testid="ledger-dashboard">
+    /* Laid out by its own width: on a desktop it is the column between two panes. */
+    <div className="@container/dashboard flex flex-col gap-6" data-testid="ledger-dashboard">
       {mine}
       {seesPot ? (
         <SummaryTiles summary={summary} spentThisMonth={spentThisMonth} monthName={monthName} />
       ) : null}
       {monthly ? <MonthlyCharge monthly={monthly} /> : null}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 @2xl/dashboard:grid-cols-2">
         {byCategory.length === 0 ? null : (
           <Section
             title={intl.formatMessage({ id: 'ledger.home.byCategory' }, { month: monthName })}
@@ -134,8 +135,10 @@ export function Dashboard({
                           </span>
                         )}
                       </span>
-                      <span className="font-semibold tabular-nums">{format.money(row.spent)}</span>
-                      <ArrowRight aria-hidden="true" className="size-4 text-text-muted" />
+                      <span className="shrink-0 font-semibold whitespace-nowrap tabular-nums">
+                        {format.money(row.spent)}
+                      </span>
+                      <ArrowRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
                     </button>
                   </li>
                 ))}

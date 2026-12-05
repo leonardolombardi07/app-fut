@@ -1,14 +1,6 @@
 import { type MessageKey } from '@repo/i18n'
 import { Link, type LinkProps } from '@tanstack/react-router'
-import {
-  ChevronRight,
-  Compass,
-  Hand,
-  LayoutGrid,
-  PlusCircle,
-  UserRound,
-  type LucideIcon,
-} from 'lucide-react'
+import { ChevronRight, Hand, LayoutGrid, UserRound, type LucideIcon } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Section } from '../../-shared/screen'
 
@@ -21,27 +13,13 @@ type Entry = {
 }
 
 /**
- * What is the person's and no group's: finding somewhere to play, their
- * profile, a goalkeeper's work, starting a group. On a
- * phone this is the only way to most of them, so each says what is there.
+ * The rest that is the person's and no group's: a goalkeeper's work and
+ * their profile, each saying what is there. Finding somewhere to play and
+ * starting another group sit higher up, with the week and the groups.
  */
-export function Beyond({
-  keeper,
-  grouped,
-}: {
-  keeper: boolean
-  /** Whether the person is in a group already. */
-  grouped: boolean
-}) {
+export function Beyond({ keeper }: { keeper: boolean }) {
   const intl = useIntl()
   const entries: Entry[] = [
-    {
-      icon: Compass,
-      title: 'you.discover',
-      hint: 'you.discover.hint',
-      testId: 'you-discover',
-      link: { to: '/app/descobrir' },
-    },
     ...(keeper
       ? [
           {
@@ -60,18 +38,6 @@ export function Beyond({
       testId: 'you-profile',
       link: { to: '/app/perfil' },
     },
-    /* "Another" group only for someone who has one: with none, the screen leads with starting the first. */
-    ...(grouped
-      ? [
-          {
-            icon: PlusCircle,
-            title: 'you.newGroup',
-            hint: 'you.newGroup.hint',
-            testId: 'you-new-group',
-            link: { to: '/app/grupo/novo' },
-          } satisfies Entry,
-        ]
-      : []),
     {
       icon: LayoutGrid,
       title: 'you.dev',

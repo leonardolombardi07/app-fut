@@ -17,7 +17,7 @@ import {
   type Session,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { ArrowUpRight, ChevronDown, Plus } from 'lucide-react'
+import { ArrowUpRight, ChevronDown, ListPlus, Plus } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -38,7 +38,7 @@ import {
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { Section } from '../screen'
-import { Balances, Tile } from './balances'
+import { Balances, Tile, TileGrid } from './balances'
 import { ViewControls, ViewToggle } from './controls'
 import { useDescribe } from './describe'
 import { EntryMenu } from './entry-menu'
@@ -384,144 +384,167 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
   }
 
   const shortcuts = canRecord && access.manage ? shortcutsOf[subject.kind] : []
-  const actions =
-    canRecord || seesBalances ? (
-      <div className="flex min-w-0 flex-1 basis-72 flex-wrap gap-2">
-        {canRecord ? (
-          <Button
-            size="sm"
-            className="flex-1 sm:flex-none"
-            data-testid="scoped-add-expense"
-            onClick={() => {
-              startExpense({})
-            }}
-          >
-            <Plus aria-hidden="true" className="size-4" />
-            <FormattedMessage id="ledger.addExpense" />
-          </Button>
-        ) : null}
-        {canRecord && (seesBalances || access.recordOwn) ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            className="flex-1 sm:flex-none"
-            data-testid="scoped-settle-up"
-            onClick={() => {
-              const suggestion = plan.find((each) => access.manage || each.from === viewer)
-              const other = people.find((id) => id !== viewer)
-              setPaying(
-                suggestion ??
-                  (access.manage
-                    ? { from: other ?? 'pot', to: 'pot', amount: 0 }
-                    : { from: viewer, to: other ?? 'pot', amount: 0 }),
-              )
-            }}
-          >
-            <FormattedMessage id="ledger.settleUp" />
-          </Button>
-        ) : null}
-        {shortcuts.length > 0 ? (
-          <ComboboxMenu
-            label={intl.formatMessage({ id: 'ledger.shortcuts' })}
-            testId="scoped-shortcut"
-            align="end"
-            value={undefined}
-            options={shortcuts.map((each) => ({
-              value: each,
-              label: intl.formatMessage({ id: shortcutLabel[each] }),
-            }))}
-            onValueChange={shortcut}
-            trigger={
-              <Button variant="ghost" size="sm" data-testid="scoped-shortcuts">
+  /*
+   * One row at every width: the two main actions share it and the shortcuts
+   * shrink to their icon where the caixa is narrow, so nothing is left alone
+   * on a line of its own.
+   */
+  const actions = canRecord ? (
+    <div className="flex min-w-0 flex-1 items-center gap-2 @xl:flex-none">
+      <Button
+        size="sm"
+        className="min-w-0 flex-1 px-3 whitespace-nowrap max-md:min-h-11 @sm:px-4 @lg:flex-none"
+        data-testid="scoped-add-expense"
+        onClick={() => {
+          startExpense({})
+        }}
+      >
+        <Plus aria-hidden="true" className="size-4 @max-sm:hidden" />
+        <FormattedMessage id="ledger.addExpense" />
+      </Button>
+      {seesBalances || access.recordOwn ? (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-w-0 flex-1 px-3 whitespace-nowrap max-md:min-h-11 @sm:px-4 @lg:flex-none"
+          data-testid="scoped-settle-up"
+          onClick={() => {
+            const suggestion = plan.find((each) => access.manage || each.from === viewer)
+            const other = people.find((id) => id !== viewer)
+            setPaying(
+              suggestion ??
+                (access.manage
+                  ? { from: other ?? 'pot', to: 'pot', amount: 0 }
+                  : { from: viewer, to: other ?? 'pot', amount: 0 }),
+            )
+          }}
+        >
+          <FormattedMessage id="ledger.settleUp" />
+        </Button>
+      ) : null}
+      {shortcuts.length > 0 ? (
+        <ComboboxMenu
+          label={intl.formatMessage({ id: 'ledger.shortcuts' })}
+          testId="scoped-shortcut"
+          align="end"
+          value={undefined}
+          options={shortcuts.map((each) => ({
+            value: each,
+            label: intl.formatMessage({ id: shortcutLabel[each] }),
+          }))}
+          onValueChange={shortcut}
+          trigger={
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 px-3 max-md:min-h-11 max-md:min-w-11"
+              data-testid="scoped-shortcuts"
+            >
+              <ListPlus aria-hidden="true" className="size-4 @md:hidden" />
+              <span className="@max-md:sr-only">
                 <FormattedMessage id="ledger.shortcuts" />
-                <ChevronDown aria-hidden="true" className="size-4" />
-              </Button>
-            }
-          />
-        ) : null}
-      </div>
-    ) : null
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 @max-md:hidden" />
+            </Button>
+          }
+        />
+      ) : null}
+    </div>
+  ) : null
 
   const personBalance = personId === undefined ? undefined : (viewBalances.get(personId) ?? 0)
   const tiles =
     personId === undefined ? (
-      <div
-        className={
-          seesBalances ? 'grid grid-cols-2 gap-2 @xl:grid-cols-4' : 'grid grid-cols-2 gap-2'
-        }
-        data-testid="scoped-ledger-tiles"
-      >
-        <Tile
-          label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
-          value={format.money(spent)}
-        />
-        {sharers === 0 ? null : (
+      <TileGrid
+        testId="scoped-ledger-tiles"
+        tiles={[
           <Tile
-            label={intl.formatMessage({ id: 'embedded.ledger.perHead' })}
-            value={format.money(Math.round(shared / sharers))}
-            hint={intl.formatMessage({ id: 'embedded.ledger.perHead.detail' }, { count: sharers })}
-          />
-        )}
-        {seesBalances ? (
-          <>
-            <Tile
-              label={intl.formatMessage({ id: 'embedded.ledger.charged' })}
-              value={format.money(charged)}
-              {...(charges.length === 0
-                ? {}
-                : {
-                    hint: intl.formatMessage(
-                      { id: 'embedded.ledger.fees.detail' },
-                      { paid: feesPaid, total: charges.length },
-                    ),
-                  })}
-            />
-            <Tile
-              label={intl.formatMessage({ id: 'embedded.ledger.pending' })}
-              value={format.money(pending)}
-              tone={pending > 0 ? 'warning' : 'positive'}
-            />
-          </>
-        ) : null}
-      </div>
+            key="spent"
+            label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
+            value={format.money(spent)}
+          />,
+          ...(sharers === 0
+            ? []
+            : [
+                <Tile
+                  key="perHead"
+                  label={intl.formatMessage({ id: 'embedded.ledger.perHead' })}
+                  value={format.money(Math.round(shared / sharers))}
+                  hint={intl.formatMessage(
+                    { id: 'embedded.ledger.perHead.detail' },
+                    { count: sharers },
+                  )}
+                />,
+              ]),
+          ...(seesBalances
+            ? [
+                <Tile
+                  key="charged"
+                  label={intl.formatMessage({ id: 'embedded.ledger.charged' })}
+                  value={format.money(charged)}
+                  {...(charges.length === 0
+                    ? {}
+                    : {
+                        hint: intl.formatMessage(
+                          { id: 'embedded.ledger.fees.detail' },
+                          { paid: feesPaid, total: charges.length },
+                        ),
+                      })}
+                />,
+                <Tile
+                  key="pending"
+                  label={intl.formatMessage({ id: 'embedded.ledger.pending' })}
+                  value={format.money(pending)}
+                  tone={pending > 0 ? 'warning' : 'positive'}
+                />,
+              ]
+            : []),
+        ]}
+      />
     ) : (
-      <div className="grid grid-cols-2 gap-2 @xl:grid-cols-3" data-testid="scoped-ledger-tiles">
-        <Tile
-          label={intl.formatMessage({ id: 'embedded.ledger.position' })}
-          value={
-            personBalance === undefined || personBalance === 0
-              ? intl.formatMessage({ id: 'embedded.ledger.position.even' })
-              : personBalance > 0
-                ? intl.formatMessage(
-                    { id: 'embedded.ledger.position.owes' },
-                    { amount: format.money(personBalance) },
-                  )
-                : intl.formatMessage(
-                    { id: 'embedded.ledger.position.owed' },
-                    { amount: format.money(Math.abs(personBalance)) },
-                  )
-          }
-          tone={
-            personBalance === undefined || personBalance === 0
-              ? 'positive'
-              : personBalance > 0
-                ? 'warning'
-                : 'neutral'
-          }
-        />
-        <Tile
-          label={intl.formatMessage({ id: 'embedded.ledger.fees' })}
-          value={intl.formatMessage(
-            { id: 'embedded.ledger.fees.detail' },
-            { paid: feesPaid, total: charges.length },
-          )}
-          tone={feesPaid < charges.length ? 'warning' : 'neutral'}
-        />
-        <Tile
-          label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
-          value={format.money(spent)}
-        />
-      </div>
+      <TileGrid
+        testId="scoped-ledger-tiles"
+        tiles={[
+          <Tile
+            key="position"
+            label={intl.formatMessage({ id: 'embedded.ledger.position' })}
+            value={
+              personBalance === undefined || personBalance === 0
+                ? intl.formatMessage({ id: 'embedded.ledger.position.even' })
+                : personBalance > 0
+                  ? intl.formatMessage(
+                      { id: 'embedded.ledger.position.owes' },
+                      { amount: format.money(personBalance) },
+                    )
+                  : intl.formatMessage(
+                      { id: 'embedded.ledger.position.owed' },
+                      { amount: format.money(Math.abs(personBalance)) },
+                    )
+            }
+            tone={
+              personBalance === undefined || personBalance === 0
+                ? 'positive'
+                : personBalance > 0
+                  ? 'warning'
+                  : 'neutral'
+            }
+          />,
+          <Tile
+            key="fees"
+            label={intl.formatMessage({ id: 'embedded.ledger.fees' })}
+            value={intl.formatMessage(
+              { id: 'embedded.ledger.fees.detail' },
+              { paid: feesPaid, total: charges.length },
+            )}
+            tone={feesPaid < charges.length ? 'warning' : 'neutral'}
+          />,
+          <Tile
+            key="spent"
+            label={intl.formatMessage({ id: 'embedded.ledger.spent' })}
+            value={format.money(spent)}
+          />,
+        ]}
+      />
     )
 
   const emptyHint =
@@ -579,9 +602,30 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
     </Section>
   )
 
+  /*
+   * How the balances read, beside their title, where it acts. Shown while it
+   * changes something: based on the pairs before simplifying, so turning it
+   * on never hides what turns it off.
+   */
+  const controls =
+    seesBalances && personId === undefined && pairs.length > 1 ? (
+      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
+        <ViewToggle
+          label={intl.formatMessage({ id: 'ledger.simplify' })}
+          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
+          checked={simplify}
+          onCheckedChange={setSimplify}
+          testId="ledger-simplify"
+        />
+      </ViewControls>
+    ) : null
+
   /* Who owes whom here; a member who does not see everyone's money gets their own instead. */
   const side = seesBalances ? (
-    <Section title={intl.formatMessage({ id: 'ledger.view.balances' })}>
+    <Section
+      title={intl.formatMessage({ id: 'ledger.view.balances' })}
+      {...(controls === null ? {} : { action: controls })}
+    >
       <Balances
         balances={viewBalances}
         plan={plan}
@@ -630,33 +674,10 @@ export function ScopedLedger({ groupId, subject }: { groupId: GroupId; subject: 
       </div>
     )
 
-  /*
-   * How the balances read. Shown while it changes something: based on the
-   * pairs before simplifying, so turning it on never hides what turns it off.
-   */
-  const controls =
-    seesBalances && personId === undefined && pairs.length > 1 ? (
-      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
-        <ViewToggle
-          label={intl.formatMessage({ id: 'ledger.simplify' })}
-          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
-          checked={simplify}
-          onCheckedChange={setSimplify}
-          testId="ledger-simplify"
-        />
-      </ViewControls>
-    ) : null
-
   return (
     <div className="@container flex flex-col gap-6" data-testid="scoped-ledger">
       {intro}
-      {/* The caixa's bar: what to record on one side, how to see it on the other. */}
-      {actions === null && controls === null ? null : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          {actions}
-          {controls}
-        </div>
-      )}
+      {actions}
       {tiles}
       {/* Side by side where the caixa itself is wide (a panel beside it narrows it); else it switches between the list and the balances. */}
       {side === null ? (

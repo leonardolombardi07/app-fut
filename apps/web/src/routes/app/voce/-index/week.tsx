@@ -10,7 +10,7 @@ import {
   type SessionId,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Trophy } from 'lucide-react'
+import { ChevronRight, Compass, Trophy } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
@@ -31,6 +31,7 @@ import {
   useVenues,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { cn } from '@/lib/cn'
 import { dot } from '@/lib/punctuation'
 import { GroupMark } from '../../-shared/group-mark'
 import { grace } from '../../-shared/my-groups'
@@ -69,7 +70,9 @@ const rowClass =
  * group they are in (and any other they said yes to) with where they stand,
  * and their teams' championship games. A pelada not yet answered is answered
  * right here, so another group's list rarely needs opening that group.
- * Peladas they said no to are left out.
+ * Peladas they said no to are left out. Finding somewhere else to play,
+ * Descobrir, sits with it: inline in its heading from tablets up, and as the
+ * last row of the week on a phone, where the thumb is.
  */
 export function Week({
   viewerId,
@@ -154,13 +157,44 @@ export function Week({
   const openGroup = groups.find((group) => group.id === openSession?.groupId)
 
   if (quiet && items.length === 0) return null
+  const discover = (
+    <Link
+      to="/app/descobrir"
+      data-testid="you-discover-phone"
+      className={cn(rowClass, 'md:hidden')}
+    >
+      <Compass aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="truncate text-sm font-semibold">
+          <FormattedMessage id="you.discover" />
+        </span>
+        <span className="truncate text-xs text-text-muted">
+          <FormattedMessage id="you.discover.hint" />
+        </span>
+      </span>
+      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+    </Link>
+  )
   return (
-    <Section title={intl.formatMessage({ id: 'you.week.title' })}>
+    <Section
+      title={intl.formatMessage({ id: 'you.week.title' })}
+      action={
+        <Link
+          to="/app/descobrir"
+          data-testid="you-discover"
+          className={cn(buttonClass({ variant: 'ghost', size: 'sm' }), 'max-md:hidden')}
+        >
+          <Compass aria-hidden="true" className="size-4" />
+          <FormattedMessage id="you.discover" />
+        </Link>
+      }
+    >
       {items.length === 0 ? (
-        <Card data-testid="week-empty">
-          <p className="text-sm text-text-muted">
+        <Card className="p-0" data-testid="week-empty">
+          <p className="px-4 py-4 text-sm text-text-muted">
             <FormattedMessage id="you.week.empty" />
           </p>
+          <div className="border-t border-border md:hidden">{discover}</div>
         </Card>
       ) : (
         <Card className="p-0" data-testid="week">
@@ -246,6 +280,7 @@ export function Week({
                 </li>
               )
             })}
+            <li className="flex md:hidden">{discover}</li>
           </ul>
         </Card>
       )}

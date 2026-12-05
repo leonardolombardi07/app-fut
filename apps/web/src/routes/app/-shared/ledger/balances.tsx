@@ -8,7 +8,7 @@ import {
   type PlayerId,
   type Transfer,
 } from '@repo/domain'
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -41,10 +41,45 @@ export function Tile({
   tone?: Tone
 }) {
   return (
-    <div className="rounded-2xl border border-border p-3">
+    <div className="h-full rounded-2xl border border-border p-3">
       <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">{label}</p>
       <p className={cn('mt-1 text-xl font-semibold tabular-nums', toneClass[tone])}>{value}</p>
       {hint === undefined ? null : <p className="mt-1 text-xs text-text-muted">{hint}</p>}
+    </div>
+  )
+}
+
+const wideColumns = {
+  1: '@xl/tiles:grid-cols-1',
+  2: '@xl/tiles:grid-cols-2',
+  3: '@xl/tiles:grid-cols-3',
+  4: '@xl/tiles:grid-cols-4',
+} as const
+
+/**
+ * A caixa's numbers side by side. Two to a row where the caixa is narrow, with
+ * an odd last one across the row rather than alone in half of it; where there
+ * is room, all of them in one row. Laid out by its own width, since the caixa
+ * also sits in a column beside panes and side panels.
+ */
+export function TileGrid({ tiles, testId }: { tiles: readonly ReactElement[]; testId: string }) {
+  const columns = tiles.length >= 4 ? 4 : tiles.length === 3 ? 3 : tiles.length === 2 ? 2 : 1
+  return (
+    <div className="@container/tiles">
+      <div className={cn('grid grid-cols-2 gap-2', wideColumns[columns])} data-testid={testId}>
+        {tiles.map((tile, index) => (
+          <div
+            key={tile.key ?? index}
+            className={cn(
+              'min-w-0',
+              index === tiles.length - 1 && tiles.length % 2 === 1 && 'col-span-2',
+              '@xl/tiles:col-span-1',
+            )}
+          >
+            {tile}
+          </div>
+        ))}
+      </div>
     </div>
   )
 }
@@ -62,36 +97,34 @@ export function SummaryTiles({
   const intl = useIntl()
   const format = useFormat()
   return (
-    <div className="grid grid-cols-2 gap-2" data-testid="ledger-summary">
-      <Tile
-        label={intl.formatMessage({ id: 'ledger.cash' })}
-        value={format.money(summary.cash)}
-        hint={intl.formatMessage({ id: 'ledger.cash.hint' })}
-        tone={summary.cash > 0 ? 'positive' : summary.cash < 0 ? 'danger' : 'neutral'}
-      />
-      <Tile
-        label={intl.formatMessage({ id: 'ledger.outstanding' })}
-        value={format.money(summary.outstanding)}
-        tone={summary.outstanding > 0 ? 'warning' : 'positive'}
-      />
-      <div className="col-span-2">
+    <TileGrid
+      testId="ledger-summary"
+      tiles={[
         <Tile
+          key="cash"
+          label={intl.formatMessage({ id: 'ledger.cash' })}
+          value={format.money(summary.cash)}
+          hint={intl.formatMessage({ id: 'ledger.cash.hint' })}
+          tone={summary.cash > 0 ? 'positive' : summary.cash < 0 ? 'danger' : 'neutral'}
+        />,
+        <Tile
+          key="outstanding"
+          label={intl.formatMessage({ id: 'ledger.outstanding' })}
+          value={format.money(summary.outstanding)}
+          tone={summary.outstanding > 0 ? 'warning' : 'positive'}
+        />,
+        <Tile
+          key="spent"
           label={intl.formatMessage({ id: 'ledger.spentIn' }, { month: monthName })}
           value={format.money(spentThisMonth)}
-        />
-      </div>
-    </div>
+        />,
+      ]}
+    />
   )
 }
 
 /** Shortcuts for what an organizer records every week or month. */
-export type Preset =
-  | 'courtMonth'
-  | 'courtDay'
-  | 'goalkeeper'
-  | 'referee'
-  | 'food'
-  | 'equipment'
+export type Preset = 'courtMonth' | 'courtDay' | 'goalkeeper' | 'referee' | 'food' | 'equipment'
 
 export type MonthlyAction =
   | { state: 'due'; monthName: string; onCharge: () => Promise<boolean> }

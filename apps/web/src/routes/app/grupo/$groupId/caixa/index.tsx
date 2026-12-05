@@ -22,7 +22,7 @@ import {
   type SessionId,
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
-import { ChevronDown, Layers, Plus } from 'lucide-react'
+import { ChevronDown, Layers, ListPlus, Plus } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -74,12 +74,7 @@ import {
   type Scope,
 } from '../../../-shared/ledger/filters'
 import { Mine } from '../../../-shared/ledger/mine'
-import {
-  feedOf,
-  moneyText,
-  type EditableEntry,
-  type FeedItem,
-} from '../../../-shared/ledger/model'
+import { feedOf, moneyText, type EditableEntry, type FeedItem } from '../../../-shared/ledger/model'
 import { Pane, PaneOpener, usePaneOpen } from './-index/pane'
 import { Pending } from '../../../-shared/ledger/pending'
 import { usePartyNames } from '../../../-shared/ledger/parties'
@@ -352,10 +347,7 @@ function LedgerScreen() {
   const [simplify, setSimplify] = useState(false)
   /* Who owes whom pair by pair; simplifying only pays off where there are several. */
   const pairs = useMemo(() => pairwiseDebts(inView), [inView])
-  const plan = useMemo(
-    () => (simplify ? settlePlan(current) : pairs),
-    [simplify, current, pairs],
-  )
+  const plan = useMemo(() => (simplify ? settlePlan(current) : pairs), [simplify, current, pairs])
   /* The viewer's own position is always the whole caixa: it is what they owe. */
   const mine = useMemo(() => positions(ledger).get(viewer), [ledger, viewer])
   const myPlan = useMemo(() => pairwiseDebts(ledger), [ledger])
@@ -587,24 +579,29 @@ function LedgerScreen() {
     />
   )
 
+  /*
+   * One row at every width: the two main actions share it and the shortcuts
+   * shrink to their icon where the screen is narrow, so nothing is left alone
+   * on a line of its own.
+   */
   const actions = canRecord ? (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex min-w-0 flex-1 items-center gap-2 @2xl/caixa:flex-none">
       <Button
         size="sm"
-        className="flex-1 sm:flex-none"
+        className="min-w-0 flex-1 px-3 whitespace-nowrap max-md:min-h-11 @sm/caixa:px-4 @lg/caixa:flex-none"
         data-testid="add-expense"
         onClick={() => {
           startExpense({})
         }}
       >
-        <Plus aria-hidden="true" className="size-4" />
+        <Plus aria-hidden="true" className="size-4 @max-sm/caixa:hidden" />
         <FormattedMessage id="ledger.addExpense" />
       </Button>
       {seesBalances || access.recordOwn ? (
         <Button
           variant="secondary"
           size="sm"
-          className="flex-1 sm:flex-none"
+          className="min-w-0 flex-1 px-3 whitespace-nowrap max-md:min-h-11 @sm/caixa:px-4 @lg/caixa:flex-none"
           data-testid="settle-up"
           onClick={() => {
             const suggestion = plan.find((each) => access.manage || each.from === viewer)
@@ -633,9 +630,17 @@ function LedgerScreen() {
           }))}
           onValueChange={preset}
           trigger={
-            <Button variant="ghost" size="sm" data-testid="shortcuts">
-              <FormattedMessage id="ledger.shortcuts" />
-              <ChevronDown aria-hidden="true" className="size-4" />
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 px-3 max-md:min-h-11 max-md:min-w-11"
+              data-testid="shortcuts"
+            >
+              <ListPlus aria-hidden="true" className="size-4 @md/caixa:hidden" />
+              <span className="@max-md/caixa:sr-only">
+                <FormattedMessage id="ledger.shortcuts" />
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 @max-md/caixa:hidden" />
             </Button>
           }
         />
@@ -725,12 +730,33 @@ function LedgerScreen() {
     </>
   )
 
-  /* Phones: the title, what the view holds, then the actions, all scrolling with the page. */
+  /*
+   * Phones: the view's name is the way to the other views, then what it
+   * holds, then the actions, all scrolling with the page. Side by side once
+   * the screen has the room, with the name never squeezed by the actions.
+   */
   const header = (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate text-2xl font-semibold" data-testid="ledger-scope-title">
-          {scopeTitle}
+    <div className="flex flex-col gap-3 @2xl/caixa:flex-row @2xl/caixa:items-start @2xl/caixa:justify-between">
+      <div className="min-w-0 @2xl/caixa:flex-1">
+        <h2 className="flex min-w-0">
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setChoosingView(true)
+            }}
+            data-testid="open-views"
+            className="-mx-2 flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-lg px-2 text-left text-2xl font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+          >
+            <Layers aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
+            <span className="truncate" data-testid="ledger-scope-title">
+              {scopeTitle}
+            </span>
+            <ChevronDown aria-hidden="true" className="size-5 shrink-0" />
+            <span className="sr-only">
+              <FormattedMessage id="ledger.views" />
+            </span>
+          </button>
         </h2>
         {scopeDetails}
       </div>
@@ -752,7 +778,11 @@ function LedgerScreen() {
       >
         <span className="truncate">{scopeTitle}</span>
       </h2>
-      {actions === null ? null : <div className="flex min-h-11 items-center">{actions}</div>}
+      {actions === null ? null : (
+        <div className="flex min-h-11 min-w-0 flex-1 basis-72 items-center @2xl/caixa:flex-none @2xl/caixa:basis-auto">
+          {actions}
+        </div>
+      )}
       {rightOpener}
     </div>
   )
@@ -811,21 +841,34 @@ function LedgerScreen() {
             setOpenKey(item.key)
           }}
           menu={(item, title) => (
-            <EntryMenu
-              item={item}
-              title={title}
-              access={access}
-              viewer={viewer}
-              onEdit={edit}
-            />
+            <EntryMenu item={item} title={title} access={access} viewer={viewer} onEdit={edit} />
           )}
         />
       )}
     </div>
   )
 
+  /*
+   * How the balances read, at the top of the balances it acts on. Shown while it changes
+   * something: based on the pairs before simplifying, so turning it on never
+   * hides the control that turns it off.
+   */
+  const controls =
+    seesBalances && pairs.length > 1 ? (
+      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
+        <ViewToggle
+          label={intl.formatMessage({ id: 'ledger.simplify' })}
+          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
+          checked={simplify}
+          onCheckedChange={setSimplify}
+          testId="ledger-simplify"
+        />
+      </ViewControls>
+    ) : null
+
   const balancesPanel = seesBalances ? (
     <div className="flex min-w-0 flex-col gap-6">
+      {controls}
       {home ? null : (
         <p className="text-sm text-text-muted">
           <FormattedMessage id="ledger.scope.balancesHint" />
@@ -842,24 +885,6 @@ function LedgerScreen() {
       />
     </div>
   ) : null
-
-  /*
-   * How the balances read, at the top of the caixa. Shown while it changes
-   * something: based on the pairs before simplifying, so turning it on never
-   * hides the control that turns it off.
-   */
-  const controls =
-    seesBalances && pairs.length > 1 ? (
-      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
-        <ViewToggle
-          label={intl.formatMessage({ id: 'ledger.simplify' })}
-          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
-          checked={simplify}
-          onCheckedChange={setSimplify}
-          testId="ledger-simplify"
-        />
-      </ViewControls>
-    ) : null
 
   const views = (
     <ViewsPanel
@@ -913,10 +938,10 @@ function LedgerScreen() {
               {views}
             </Pane>
           ) : null}
-          <div className="flex min-w-0 flex-1 flex-col">
+          {/* The column between the panes lays out by its own width, which the panes narrow. */}
+          <div className="@container/caixa flex min-w-0 flex-1 flex-col">
             {bar}
-            <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-8 py-6">
-              {controls}
+            <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-4 py-6 @lg/caixa:px-8">
               {home && !currentPool ? null : <div>{scopeDetails}</div>}
               {main}
               {noCustody}
@@ -945,22 +970,7 @@ function LedgerScreen() {
         </>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => {
-                setChoosingView(true)
-              }}
-              data-testid="open-views"
-            >
-              <Layers aria-hidden="true" className="size-4" />
-              {scopeTitle}
-              <ChevronDown aria-hidden="true" className="size-4" />
-            </Button>
-          </div>
-          {header}
-          {controls}
+          <div className="@container/caixa">{header}</div>
           {balancesPanel ? (
             <Segmented
               label={intl.formatMessage({ id: 'ledger.views' })}

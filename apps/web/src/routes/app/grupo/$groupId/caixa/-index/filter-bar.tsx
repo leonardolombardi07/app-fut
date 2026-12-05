@@ -93,18 +93,19 @@ function Trigger({
       type="button"
       data-testid={testId}
       className={cn(
-        'inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold md:min-h-9',
+        'inline-flex min-h-11 max-w-60 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold whitespace-nowrap md:min-h-9',
         active
           ? 'border-action bg-action text-on-action'
           : 'border-border text-text hover:bg-surface-muted',
       )}
       {...props}
     >
-      <span aria-hidden="true" className="flex size-4 items-center justify-center">
+      <span aria-hidden="true" className="flex size-4 shrink-0 items-center justify-center">
         {icon}
       </span>
-      {label}
-      <ChevronDown aria-hidden="true" className="size-4" />
+      {/* A long name or a custom range ellipsizes inside its chip, never letter by letter. */}
+      <span className="min-w-0 truncate">{label}</span>
+      <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
     </button>
   )
 }
@@ -156,115 +157,123 @@ export function FilterBar({
 
   return (
     <div className="flex flex-col gap-3" data-testid="ledger-filter-bar">
-      <div className="flex flex-wrap items-center gap-2">
-        <ComboboxMenu
-          label={intl.formatMessage({ id: 'ledger.filter.period' })}
-          testId="filter-period"
-          value={custom ? 'custom' : period}
-          options={periods.map((each) => ({
-            value: each,
-            label: intl.formatMessage({ id: periodLabel[each] }),
-          }))}
-          onValueChange={(next) => {
-            setCustom(next === 'custom')
-            if (next !== 'custom') {
-              const range = rangeOf(next, today)
-              set({ from: range.from, to: range.to })
-            }
-          }}
-          trigger={
-            <Trigger
-              icon={<CalendarRange className="size-4" />}
-              label={periodText}
-              active={period !== 'always'}
-              testId="filter-period"
-            />
-          }
-        />
-
-        {people.length === 0 ? null : (
+      {/*
+       * On a phone the chips scroll sideways in a strip of their own, edge to
+       * edge; where the caixa is wide (a pane beside it narrows it) they sit in one
+       * wrapping row.
+       */}
+      <div className="@container/filters">
+        <div className="scroll-strip -mx-4 flex items-center gap-2 overflow-x-auto px-4 @2xl/filters:mx-0 @2xl/filters:flex-wrap @2xl/filters:overflow-visible @2xl/filters:px-0">
           <ComboboxMenu
-            label={intl.formatMessage({ id: 'ledger.filter.person' })}
-            testId="filter-person"
-            value={filters.person ?? ''}
-            options={[
-              { value: '', label: intl.formatMessage({ id: 'ledger.filter.anyone' }) },
-              ...people.map((id) => ({
-                value: id,
-                label: nameOf(id, { you: false }),
-                media: <PartyAvatar party={id} players={players} />,
-              })),
-            ]}
+            label={intl.formatMessage({ id: 'ledger.filter.period' })}
+            testId="filter-period"
+            value={custom ? 'custom' : period}
+            options={periods.map((each) => ({
+              value: each,
+              label: intl.formatMessage({ id: periodLabel[each] }),
+            }))}
             onValueChange={(next) => {
-              set({ person: people.find((id) => id === next) })
+              setCustom(next === 'custom')
+              if (next !== 'custom') {
+                const range = rangeOf(next, today)
+                set({ from: range.from, to: range.to })
+              }
             }}
             trigger={
               <Trigger
-                icon={<User className="size-4" />}
-                label={
-                  filters.person === undefined
-                    ? intl.formatMessage({ id: 'ledger.filter.person' })
-                    : nameOf(filters.person, { you: false })
-                }
-                active={filters.person !== undefined}
-                testId="filter-person"
+                icon={<CalendarRange className="size-4" />}
+                label={periodText}
+                active={period !== 'always'}
+                testId="filter-period"
               />
             }
           />
-        )}
 
-        <ComboboxMenu
-          label={intl.formatMessage({ id: 'ledger.filter.category' })}
-          testId="filter-category"
-          value={filters.category ?? ''}
-          options={[
-            { value: '', label: intl.formatMessage({ id: 'ledger.filter.anyCategory' }) },
-            ...ExpenseCategory.options.map((category) => {
-              const Icon = categoryIcon[category]
-              return {
-                value: category,
-                label: intl.formatMessage({ id: categoryLabel[category] }),
-                icon: <Icon className="size-4" />,
+          {people.length === 0 ? null : (
+            <ComboboxMenu
+              label={intl.formatMessage({ id: 'ledger.filter.person' })}
+              testId="filter-person"
+              value={filters.person ?? ''}
+              options={[
+                { value: '', label: intl.formatMessage({ id: 'ledger.filter.anyone' }) },
+                ...people.map((id) => ({
+                  value: id,
+                  label: nameOf(id, { you: false }),
+                  media: <PartyAvatar party={id} players={players} />,
+                })),
+              ]}
+              onValueChange={(next) => {
+                set({ person: people.find((id) => id === next) })
+              }}
+              trigger={
+                <Trigger
+                  icon={<User className="size-4" />}
+                  label={
+                    filters.person === undefined
+                      ? intl.formatMessage({ id: 'ledger.filter.person' })
+                      : nameOf(filters.person, { you: false })
+                  }
+                  active={filters.person !== undefined}
+                  testId="filter-person"
+                />
               }
-            }),
-          ]}
-          onValueChange={(next) => {
-            set({ category: ExpenseCategory.options.find((each) => each === next) })
-          }}
-          trigger={
-            <Trigger
-              icon={<Shapes className="size-4" />}
-              label={
-                filters.category === undefined
-                  ? intl.formatMessage({ id: 'ledger.filter.category' })
-                  : intl.formatMessage({ id: categoryLabel[filters.category] })
-              }
-              active={filters.category !== undefined}
-              testId="filter-category"
             />
-          }
-        />
+          )}
 
-        {refined ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setCustom(false)
-              onChange({
-                ...filters,
-                from: undefined,
-                to: undefined,
-                person: undefined,
-                category: undefined,
-              })
+          <ComboboxMenu
+            label={intl.formatMessage({ id: 'ledger.filter.category' })}
+            testId="filter-category"
+            value={filters.category ?? ''}
+            options={[
+              { value: '', label: intl.formatMessage({ id: 'ledger.filter.anyCategory' }) },
+              ...ExpenseCategory.options.map((category) => {
+                const Icon = categoryIcon[category]
+                return {
+                  value: category,
+                  label: intl.formatMessage({ id: categoryLabel[category] }),
+                  icon: <Icon className="size-4" />,
+                }
+              }),
+            ]}
+            onValueChange={(next) => {
+              set({ category: ExpenseCategory.options.find((each) => each === next) })
             }}
-            data-testid="filter-clear"
-          >
-            <X aria-hidden="true" className="size-4" />
-            <FormattedMessage id="ledger.filter.clear" />
-          </Button>
-        ) : null}
+            trigger={
+              <Trigger
+                icon={<Shapes className="size-4" />}
+                label={
+                  filters.category === undefined
+                    ? intl.formatMessage({ id: 'ledger.filter.category' })
+                    : intl.formatMessage({ id: categoryLabel[filters.category] })
+                }
+                active={filters.category !== undefined}
+                testId="filter-category"
+              />
+            }
+          />
+
+          {refined ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 max-md:min-h-11"
+              onClick={() => {
+                setCustom(false)
+                onChange({
+                  ...filters,
+                  from: undefined,
+                  to: undefined,
+                  person: undefined,
+                  category: undefined,
+                })
+              }}
+              data-testid="filter-clear"
+            >
+              <X aria-hidden="true" className="size-4" />
+              <FormattedMessage id="ledger.filter.clear" />
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {custom || period === 'custom' ? (
