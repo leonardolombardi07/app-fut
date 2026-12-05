@@ -1,13 +1,15 @@
-import { scoreOf, sideStart, type Session } from '@repo/domain'
+import { scoreOf, sideStart, type PreviewSide, type Session } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroup, useSession, teamPicture } from '@/lib/data'
-import { scoreText } from '@/lib/punctuation'
+import { scoreText, versus } from '@/lib/punctuation'
 import { NotFound } from '../../../-shared/not-found'
 import { useMatchClock } from '../-shared/match-clock'
+import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
+import { useSessionDay } from '../-shared/use-session-day'
 import { TeamLink, useTeamPages } from '../-shared/team-link'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { pageHead } from '@/lib/head'
@@ -32,6 +34,53 @@ function ScoreboardScreen() {
     <SessionTeamNames sessionId={session.id}>
       <Scoreboard session={session} />
     </SessionTeamNames>
+  )
+}
+
+/** One side of the next match on the broadcast: its shirt and name, or who it waits for. */
+function NextSide({ side }: { side: PreviewSide }) {
+  const teamName = useTeamName()
+  if (side.kind === 'winner') {
+    return (
+      <span className="text-on-stage-muted">
+        <FormattedMessage id="nextMatch.winner" />
+      </span>
+    )
+  }
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <TeamBadge
+        colours={side.sheet.colours}
+        picture={teamPicture(side.sheet)}
+        name={teamName(side.sheet)}
+        size="sm"
+      />
+      <span className="truncate">{teamName(side.sheet)}</span>
+    </span>
+  )
+}
+
+/**
+ * "Próxima: Verde x quem ganhar", one line under the score, so the people
+ * waiting at the side of the court know without asking (dynamic-teams.md
+ * 4.5). The same next match Times and Dia do jogo show and change.
+ */
+function NextLine({ session }: { session: Session }) {
+  const day = useSessionDay(session)
+  const matchUp = useLiveMatchUp(day)
+  const { home, away } = matchUp.shown
+  return (
+    <p
+      className="flex max-w-full min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 font-stencil text-2xl uppercase md:text-3xl"
+      data-testid="tv-next"
+    >
+      <span className="font-teletext tracking-widest text-volt">
+        <FormattedMessage id="dayLine.tv.next" />
+      </span>
+      <NextSide side={home} />
+      <span className="text-on-stage-muted">{versus}</span>
+      <NextSide side={away} />
+    </p>
   )
 }
 
@@ -117,6 +166,7 @@ function Scoreboard({ session }: { session: Session }) {
               />
             </TeamLink>
           </div>
+          {session.status === 'live' ? <NextLine session={session} /> : null}
         </div>
       ) : (
         <p className="flex flex-1 items-center justify-center font-stencil text-5xl uppercase">

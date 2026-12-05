@@ -7,12 +7,14 @@ import {
   protagonistOf,
   scoreOf,
   scoringEvents,
+  sideStart,
   tallyPlayers,
   timedMinutes,
   type Match,
   type MatchEvent,
   type MatchSide,
 } from './match'
+import { squadOf } from './lineup'
 import { type Player } from './player'
 import { type Attendance, type SessionTally } from './session'
 import { reliabilityOf, type TrustProfile } from './trust'
@@ -586,6 +588,43 @@ export type DayTable = {
   teams: ReadonlyMap<TeamId, MatchSide>
   /** Finished matches the table counts. */
   games: number
+  /**
+   * Every team kept at least half its people from one of its matches to the
+   * next, so a shirt still means a team. False after a redraw or when people
+   * rotate one by one: the players' table then leads (dynamic-teams.md 3.4).
+   */
+  stable: boolean
+}
+
+/**
+ * Whether a team of the day kept at least half of the people it had in its
+ * match before, in each of its matches. People are who started and who came
+ * on, reforcos included, as `teamStory` counts them. A side with nobody known
+ * (a score-only match) says nothing either way, so a day with no lineups is
+ * stable.
+ */
+function keptTheirPeople(
+  matches: readonly Match[],
+  eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>,
+): boolean {
+  const before = new Map<TeamId, ReadonlySet<PlayerId>>()
+  for (const match of matches) {
+    const events = eventsByMatch.get(match.id) ?? []
+    const played = participantsOf(match, events)
+    for (const side of ['home', 'away'] as const) {
+      const sheet = sideStart(match, events, side)
+      if (!sheet) continue
+      const people = new Set([...squadOf(sheet.lineup), ...played[side]])
+      if (people.size === 0) continue
+      const earlier = before.get(sheet.id)
+      before.set(sheet.id, people)
+      if (earlier === undefined) continue
+      let kept = 0
+      for (const playerId of earlier) if (people.has(playerId)) kept += 1
+      if (kept * 2 < earlier.size) return false
+    }
+  }
+  return true
 }
 
 /*
@@ -599,8 +638,10 @@ export function dayTable(
 ): DayTable {
   const teams = new Map<TeamId, MatchSide>()
   const games: { match: Match; result: { home: number; away: number } }[] = []
+  const counted: Match[] = []
   for (const match of matches) {
     if (match.status !== 'finished' || match.context.kind !== 'session') continue
+    counted.push(match)
     /* Insertion order is first appearance, which orders teams nothing separates. */
     teams.set(match.homeTeamId, match.context.sides.home)
     teams.set(match.awayTeamId, match.context.sides.away)
@@ -613,6 +654,7 @@ export function dayTable(
     }),
     teams,
     games: games.length,
+    stable: keptTheirPeople(counted, eventsByMatch),
   }
 }
 

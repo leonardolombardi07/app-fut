@@ -32,7 +32,13 @@ import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-shared/presence/add-guest-sheet'
 import { SessionSkeleton } from './-index/session-skeleton'
-import { AboutCard, AreaLink, LatestMatchesCard, LedgerCard } from './-index/day-cards'
+import {
+  AboutCard,
+  AreaLink,
+  DayStripCard,
+  LatestMatchesCard,
+  LedgerCard,
+} from './-index/day-cards'
 import { useOpenParticipants } from './-shared/presence/participants-side'
 import { PresenceButton, unansweredCount } from './-shared/presence/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
@@ -182,7 +188,13 @@ function SessionDetail({ session }: { session: Session }) {
     <LatestMatchesCard key="matches" sessionId={sessionId} play={play} pages={teamPages} />
   ) : null
   const table = seesDay ? (
-    <DayTableCard key="table" table={play.table} sessionId={sessionId} pages={teamPages} />
+    <DayTableCard
+      key="table"
+      table={play.table}
+      leaders={play.leaders}
+      sessionId={sessionId}
+      pages={teamPages}
+    />
   ) : null
   const numbers =
     seesDay && play.day.detail !== 'none' ? (
@@ -224,6 +236,10 @@ function SessionDetail({ session }: { session: Session }) {
 
   return (
     <SessionHub session={session} tab="overview" squad={squad}>
+      {/* While the day is played: what is on, what is next and who is outside, for everyone. */}
+      {seesDay && session.status === 'live' && play.matches.length > 0 ? (
+        <DayStripCard day={day} />
+      ) : null}
       {/*
         Columns that each fill from the top, so a short card never leaves a
         hole beside a tall one. They run down, then across: the order above is

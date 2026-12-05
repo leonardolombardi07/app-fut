@@ -62,4 +62,21 @@ export const nextMatch = {
   'nextMatch.fill.team.outside.hint': 'Um time novo com quem está sem time',
   'nextMatch.fill.team.none': 'Nenhum outro time com gente livre.',
   'nextMatch.last': 'Última',
+
+  /* Step 4, the reads: the day's table, a team's day, the overview and the scoreboard. */
+  'dayLine.table.by': 'Classificação do dia por',
+  'dayLine.table.players': 'Jogadores',
+  'dayLine.table.teams': 'Por time',
+  'dayLine.table.player': 'Jogador',
+  'dayLine.table.hint':
+    'Os times mudaram de gente ao longo do dia, então quem lidera são os jogadores. {games, plural, one {# partida} other {# partidas}}. Vitória vale 3, empate vale 1; o aproveitamento é a parte dos pontos possíveis que foi feita.',
+  'dayLine.story.title': 'Ao longo do dia',
+  'dayLine.story.hint':
+    'Quem vestiu a camisa em cada partida. Reforço é quem jogou pelo time sem ser dele, e conta para o time na classificação.',
+  'dayLine.story.joined': '{count, plural, one {Entrou} other {Entraram}} {names}',
+  'dayLine.story.left': '{count, plural, one {Saiu} other {Saíram}} {names}',
+  'dayLine.story.none': 'Sem escalação registrada',
+  'dayLine.you.next': 'Você entra na próxima, pelo {team}',
+  'dayLine.you.outside': 'Você é o {turn}º de fora',
+  'dayLine.tv.next': 'Próxima',
 } as const
