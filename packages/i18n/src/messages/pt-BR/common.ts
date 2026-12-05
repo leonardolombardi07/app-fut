@@ -18,6 +18,8 @@ export const common = {
   'route.error.description': 'Não foi você. Tente de novo; se continuar, volte para o início.',
   'common.back': 'Voltar',
   'common.close': 'Fechar',
+  /** A tab bar's last slot, holding the areas that do not fit beside the others. */
+  'common.more': 'Mais',
   /* Minutes as "45 min" or "1h05": `padded` is the minutes past the hour in two digits. */
   'common.duration': '{hours, plural, =0 {{minutes} min} other {#h{padded}}}',
   'common.cancel': 'Cancelar',
@@ -88,6 +90,8 @@ export const common = {
   'nav.competitions': 'Campeonatos',
   'nav.ledger': 'Caixa',
   'nav.roster': 'Jogadores',
+  /** The attribute table of the people, the first view of Jogadores (here for the rail's card). */
+  'roster.view': 'Elenco',
   'nav.stats': 'Estatísticas',
   'nav.discover': 'Descobrir',
 

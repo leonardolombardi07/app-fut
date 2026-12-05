@@ -1,8 +1,17 @@
 import { type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { Settings } from 'lucide-react'
-import { Suspense, useState, type ReactNode } from 'react'
+import {
+  CircleDollarSign,
+  Images,
+  LayoutDashboard,
+  ListOrdered,
+  PartyPopper,
+  Settings,
+  Shield,
+} from 'lucide-react'
+import { Suspense, useState, type ComponentType, type ReactNode } from 'react'
+import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
@@ -14,6 +23,7 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { HubBar, chipIconClass, hubIconClass } from '../../../-shared/hub-bar'
 import { courtOf } from '../../../-shared/place-select'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
@@ -31,26 +41,74 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 /** The header's icons: a finger's 44px on a phone, one smaller size from there up. */
 const tool = 'sm:size-9 [&>svg]:size-4.5'
 
-export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'stats' | 'media' | 'ledger'
+export type HubTab = 'overview' | 'matches' | 'teams' | 'players' | 'recap' | 'media' | 'ledger'
 
+/*
+ * In the order of the phone's bar, whose first four are the day itself: the
+ * resenha, the media and the caixa come after, under "Mais" there.
+ */
 const tabs = [
-  { tab: 'overview', label: 'hub.overview', to: '/app/pelada/$sessionId' },
-  { tab: 'matches', label: 'hub.matches', to: '/app/pelada/$sessionId/partidas' },
-  { tab: 'teams', label: 'hub.teams', to: '/app/pelada/$sessionId/times' },
-  { tab: 'players', label: 'hub.players', to: '/app/pelada/$sessionId/jogadores' },
-  { tab: 'stats', label: 'embedded.stats', to: '/app/pelada/$sessionId/estatisticas' },
-  { tab: 'media', label: 'media.area', to: '/app/pelada/$sessionId/midia' },
-  { tab: 'ledger', label: 'embedded.ledger', to: '/app/pelada/$sessionId/caixa' },
-] as const satisfies readonly { tab: HubTab; label: MessageKey; to: string }[]
+  {
+    tab: 'overview',
+    label: 'hub.overview',
+    to: '/app/pelada/$sessionId',
+    Icon: LayoutDashboard,
+  },
+  {
+    tab: 'matches',
+    label: 'hub.matches',
+    to: '/app/pelada/$sessionId/partidas',
+    Icon: ListOrdered,
+  },
+  { tab: 'teams', label: 'hub.teams', to: '/app/pelada/$sessionId/times', Icon: Shield },
+  {
+    tab: 'players',
+    label: 'hub.players',
+    to: '/app/pelada/$sessionId/jogadores',
+    Icon: SlideTackle,
+  },
+  { tab: 'recap', label: 'hub.recap', to: '/app/pelada/$sessionId/resenha', Icon: PartyPopper },
+  { tab: 'media', label: 'media.area', to: '/app/pelada/$sessionId/midia', Icon: Images },
+  {
+    tab: 'ledger',
+    label: 'embedded.ledger',
+    to: '/app/pelada/$sessionId/caixa',
+    Icon: CircleDollarSign,
+  },
+] as const satisfies readonly {
+  tab: HubTab
+  label: MessageKey
+  to: string
+  Icon: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>
+}[]
 
 /*
  * The day's numbers are about what everyone on the pitch did, so whoever
- * played sees them; the caixa is the group's money, for its people only.
+ * played sees them under Jogadores (without the group's attribute table);
+ * the caixa is the group's money, for its people only. The resenha is the
+ * finished day's, for anyone who opens it.
  */
 const areasSeen: Record<SessionAccess, readonly HubTab[]> = {
-  member: ['overview', 'matches', 'teams', 'players', 'stats', 'media', 'ledger'],
-  participant: ['overview', 'matches', 'teams', 'stats', 'media'],
-  visitor: ['overview'],
+  member: ['overview', 'matches', 'teams', 'players', 'recap', 'media', 'ledger'],
+  participant: ['overview', 'matches', 'teams', 'players', 'recap', 'media'],
+  visitor: ['overview', 'recap'],
+}
+
+/** Whether a tab has anything to show on this day, whoever looks. */
+function opens(tab: HubTab, session: Session, access: SessionAccess): boolean {
+  switch (tab) {
+    case 'recap':
+      return session.status === 'finished'
+    /* A called-off day has no numbers: someone from outside would find nothing here. */
+    case 'players':
+      return access === 'member' || session.status !== 'cancelled'
+    case 'overview':
+    case 'matches':
+    case 'teams':
+    case 'media':
+    case 'ledger':
+      return true
+  }
 }
 
 /**
@@ -90,7 +148,15 @@ export function SessionHub({
   const [editing, setEditing] = useState(false)
   const access = useSessionAccess(session)
   const manages = can('session.manage') && session.status !== 'cancelled'
-  const shownTabs = tabs.filter((item) => areasSeen[access].includes(item.tab))
+  const shownTabs = tabs.filter(
+    (item) => areasSeen[access].includes(item.tab) && opens(item.tab, session, access),
+  )
+  const ledgerBadge = (
+    /* Its own boundary: waiting for the caixa never holds up the header. */
+    <Suspense fallback={null}>
+      <SessionLedgerBadge session={session} />
+    </Suspense>
+  )
 
   const venue = venues.find((row) => row.id === session.venueId)
   const court = courtOf(venues, session)
@@ -247,27 +313,25 @@ export function SessionHub({
                 {actions}
               </div>
             </div>
+            {/* On a phone the areas are the bottom bar instead (`HubBar`). */}
             <nav
               aria-label={intl.formatMessage({ id: 'hub.areas' })}
-              /* A phone scrolls the areas sideways in one row instead of stacking them into a tall header. */
-              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap @2xl/hub:px-8 @6xl/hub:flex-nowrap @6xl/hub:px-0"
+              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex md:flex-wrap @2xl/hub:px-8 @6xl/hub:flex-nowrap @6xl/hub:px-0"
             >
               {shownTabs.map((item) => (
                 <Link
                   key={item.tab}
                   to={item.to}
                   params={{ sessionId: session.id }}
+                  /* The router would call Geral current under every area: the hub says which is. */
+                  activeOptions={{ exact: true }}
                   aria-current={item.tab === tab ? 'page' : undefined}
                   data-testid={`tab-${item.tab}`}
-                  className={cn(chipClass(item.tab === tab), 'max-md:px-3')}
+                  className={chipClass(item.tab === tab)}
                 >
+                  <item.Icon aria-hidden="true" className={chipIconClass} />
                   <FormattedMessage id={item.label} />
-                  {item.tab === 'ledger' ? (
-                    /* Its own boundary: waiting for the caixa never holds up the header. */
-                    <Suspense fallback={null}>
-                      <SessionLedgerBadge session={session} />
-                    </Suspense>
-                  ) : null}
+                  {item.tab === 'ledger' ? ledgerBadge : null}
                 </Link>
               ))}
               <StripArrows />
@@ -284,6 +348,17 @@ export function SessionHub({
         {children}
       </main>
       {fill ? null : <ScrollTop />}
+      <HubBar
+        label={intl.formatMessage({ id: 'hub.areas' })}
+        items={shownTabs.map((item) => ({
+          id: item.tab,
+          label: intl.formatMessage({ id: item.label }),
+          icon: <item.Icon aria-hidden="true" className={hubIconClass} />,
+          link: { to: item.to, params: { sessionId: session.id } },
+          current: item.tab === tab,
+          ...(item.tab === 'ledger' ? { badge: ledgerBadge } : {}),
+        }))}
+      />
       <SessionRulesSheet open={editing} onOpenChange={setEditing} session={session} />
     </div>
   )

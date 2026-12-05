@@ -107,7 +107,6 @@ export const session = {
   'session.addGuest.submit': 'Adicionar e confirmar',
   'session.addGuest.error': 'Digite um nome com pelo menos 2 letras.',
   'session.venue': '{venue} · {neighborhood}',
-  'session.recap.open': 'Ver a resenha',
 
   'invite.kicker': 'Convite',
   'invite.title': 'Bora jogar?',

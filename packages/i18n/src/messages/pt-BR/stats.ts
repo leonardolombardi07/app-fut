@@ -2,6 +2,7 @@
 export const stats = {
   'stats.title': 'Estatísticas',
   'stats.tabs': 'Visões das estatísticas',
+  'roster.tabs': 'Visões dos jogadores',
   'stats.tab.overview': 'Visão geral',
   'stats.tab.rankings': 'Rankings',
   'stats.overall.link': 'Ranking geral',

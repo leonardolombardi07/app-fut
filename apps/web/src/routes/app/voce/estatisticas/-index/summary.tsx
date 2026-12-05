@@ -404,7 +404,7 @@ function ShareCard({ share, open }: { share: GroupShare; open: boolean }) {
   }
   return (
     <Link
-      to="/app/grupo/$groupId/estatisticas"
+      to="/app/grupo/$groupId/jogadores"
       params={{ groupId: group.id }}
       search={{ aba: 'voce' }}
       data-testid="career-share"

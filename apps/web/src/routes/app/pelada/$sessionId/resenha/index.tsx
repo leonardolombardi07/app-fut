@@ -35,7 +35,7 @@ import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { NotFound } from '../../../-shared/not-found'
-import { Screen } from '../../../-shared/screen'
+import { SessionHub } from '../-shared/session-hub'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useSessionPlay } from '../-shared/use-session-play'
 import { BestOfCard } from './-index/best-of-card'
@@ -254,13 +254,9 @@ function Recap({ session }: { session: Session }) {
 
   if (session.status !== 'finished') {
     return (
-      <Screen
-        group={group}
-        title={intl.formatMessage({ id: 'recap.title' })}
-        back={{ to: '/app/pelada/$sessionId', params: { sessionId } }}
-      >
+      <SessionHub session={session} tab="recap">
         <EmptyState title={intl.formatMessage({ id: 'recap.notFinished' })} />
-      </Screen>
+      </SessionHub>
     )
   }
 
@@ -280,11 +276,8 @@ function Recap({ session }: { session: Session }) {
   const mayVote = standing === 'admin' || summary.candidates.includes(viewer.playerId)
 
   return (
-    <Screen
-      group={group}
-      title={intl.formatMessage({ id: 'recap.title' })}
-      back={{ to: '/app/pelada/$sessionId', params: { sessionId } }}
-    >
+    /* A tab of the pelada like its others: the hub names the day, the card's headline the rest. */
+    <SessionHub session={session} tab="recap">
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 lg:gap-10">
         <div className="px-1 pt-2 pb-3">
           <StageCard className="-rotate-1" data-testid="recap">
@@ -446,6 +439,6 @@ function Recap({ session }: { session: Session }) {
           />
         </div>
       </div>
-    </Screen>
+    </SessionHub>
   )
 }

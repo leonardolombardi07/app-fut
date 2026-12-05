@@ -75,7 +75,7 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
         <li className={rowClass}>
           <Users aria-hidden="true" className={iconClass} />
           <Link
-            to="/app/grupo/$groupId/elenco"
+            to="/app/grupo/$groupId/jogadores"
             params={{ groupId }}
             data-testid="nav-about-members"
             className={linkClass}

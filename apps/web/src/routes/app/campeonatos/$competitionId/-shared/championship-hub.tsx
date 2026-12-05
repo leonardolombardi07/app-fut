@@ -11,8 +11,22 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, Globe } from 'lucide-react'
-import { type ReactNode } from 'react'
+import {
+  ChevronDown,
+  CircleDollarSign,
+  Globe,
+  History,
+  Images,
+  LayoutDashboard,
+  ListOrdered,
+  Network,
+  ScrollText,
+  Shield,
+  Table2,
+  Workflow,
+} from 'lucide-react'
+import { type ComponentType, type ReactNode } from 'react'
+import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
@@ -24,6 +38,7 @@ import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
+import { HubBar, chipIconClass, hubIconClass, type HubBarItem } from '../../../-shared/hub-bar'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
@@ -81,7 +96,7 @@ const areaLinks = {
   },
   players: {
     area: 'players',
-    label: 'championship.area.players',
+    label: 'championship.area.roster',
     to: '/app/campeonatos/$competitionId/jogadores',
   },
   scorers: {
@@ -96,7 +111,7 @@ const areaLinks = {
   },
   stats: {
     area: 'stats',
-    label: 'championship.area.stats.general',
+    label: 'embedded.stats',
     to: '/app/campeonatos/$competitionId/estatisticas',
   },
   media: { area: 'media', label: 'media.area', to: '/app/campeonatos/$competitionId/midia' },
@@ -127,16 +142,39 @@ const areaLinks = {
  * format) is behind "Mais". Every area keeps its own URL.
  */
 const tabs = [
-  { tab: 'overview', label: 'championship.area.overview', areas: ['overview'] },
-  { tab: 'games', label: 'championship.area.games', areas: ['games', 'schedule'] },
-  { tab: 'standings', label: 'championship.area.standings', areas: ['table', 'bracket'] },
-  { tab: 'teams', label: 'championship.area.teams', areas: ['teams', 'players'] },
-  { tab: 'stats', label: 'embedded.stats', areas: ['stats', 'scorers', 'discipline'] },
+  {
+    tab: 'overview',
+    label: 'championship.area.overview',
+    areas: ['overview'],
+    Icon: LayoutDashboard,
+  },
+  {
+    tab: 'games',
+    label: 'championship.area.games',
+    areas: ['games', 'schedule'],
+    Icon: ListOrdered,
+  },
+  {
+    tab: 'standings',
+    label: 'championship.area.standings',
+    areas: ['table', 'bracket'],
+    Icon: Table2,
+  },
+  { tab: 'teams', label: 'championship.area.teams', areas: ['teams'], Icon: Shield },
+  /* The people and their numbers are one place, as in the group and a pelada (section 11). */
+  {
+    tab: 'players',
+    label: 'championship.area.players',
+    areas: ['players', 'stats', 'scorers', 'discipline'],
+    Icon: SlideTackle,
+  },
 ] as const satisfies readonly {
   tab: string
   label: MessageKey
   areas: readonly ChampionshipArea[]
+  Icon: AreaIcon
 }[]
+type AreaIcon = ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>
 const more = [
   'media',
   'ledger',
@@ -144,8 +182,39 @@ const more = [
   'rules',
   'format',
 ] as const satisfies readonly ChampionshipArea[]
+/** The icons of the areas under "Mais", for the phone's bar, whose sheet lists them. */
+const moreIcons: Record<(typeof more)[number], AreaIcon> = {
+  media: Images,
+  ledger: CircleDollarSign,
+  history: History,
+  rules: ScrollText,
+  format: Workflow,
+}
 
-/** A phone's tabs scroll sideways: the one open now is brought into view, never cut off. */
+/*
+ * The phone's bar holds four tabs and "Mais": the numbers stay on the bar and
+ * the teams go under "Mais", as people open the numbers far more often. From
+ * a tablet up every tab is in the header, in `tabs` order.
+ */
+const barOrder = [
+  'overview',
+  'games',
+  'standings',
+  'players',
+  'teams',
+] as const satisfies readonly (typeof tabs)[number]['tab'][]
+
+/** Standings with one view are named by it: a league's "Tabela", a cup's "Chave". */
+function labelOf(item: {
+  tab: (typeof tabs)[number]['tab']
+  label: MessageKey
+  first: AreaLink
+  links: readonly AreaLink[]
+}): MessageKey {
+  return item.tab === 'standings' && item.links.length === 1 ? item.first.label : item.label
+}
+
+/** A narrow header's tabs scroll sideways: the one open now is brought into view, never cut off. */
 function revealInStrip(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
@@ -239,10 +308,44 @@ export function ChampionshipHub({
     const first = links[0]
     return first === undefined ? [] : [{ ...item, first, links }]
   })
-  const moreLinks: AreaLink[] = more.filter(visible).map((each) => areaLinks[each])
+  const moreAreas = more.filter(visible)
+  const moreLinks: AreaLink[] = moreAreas.map((each) => areaLinks[each])
   const currentTab = shownTabs.find((item) => item.links.some((link) => link.area === area))
   const currentMore = moreLinks.find((link) => link.area === area)
   const publicLabel = intl.formatMessage({ id: 'competition.public.open' })
+  const params = { competitionId: competition.id }
+  /** A tab's icon; standings that are only a bracket show one. */
+  function iconOf(item: (typeof shownTabs)[number], className: string): ReactNode {
+    const Icon = item.tab === 'standings' && item.first.area === 'bracket' ? Network : item.Icon
+    return <Icon aria-hidden="true" className={className} />
+  }
+  const barItems: HubBarItem[] = [
+    ...barOrder.flatMap((tab) => {
+      const item = shownTabs.find((each) => each.tab === tab)
+      return item === undefined
+        ? []
+        : [
+            {
+              id: item.tab,
+              label: intl.formatMessage({ id: labelOf(item) }),
+              icon: iconOf(item, hubIconClass),
+              link: { to: item.first.to, params },
+              current: item === currentTab,
+            },
+          ]
+    }),
+    ...moreAreas.map((each) => {
+      const link = areaLinks[each]
+      const Icon = moreIcons[each]
+      return {
+        id: link.area,
+        label: intl.formatMessage({ id: link.label }),
+        icon: <Icon aria-hidden="true" className={hubIconClass} />,
+        link: { to: link.to, params },
+        current: link.area === area,
+      }
+    }),
+  ]
   const preset = presetIds.find((id) => id === competition.preset)
 
   return (
@@ -320,11 +423,8 @@ export function ChampionshipHub({
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}
-              /*
-               * A phone scrolls the tabs sideways in one row instead of stacking them into a tall header.
-               * Five tabs and "Mais" fit beside each other from a tablet up.
-               */
-              className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap @2xl/hub:px-8"
+              /* On a phone the tabs are the bottom bar (`HubBar`); five tabs and "Mais" fit from a tablet up. */
+              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex md:flex-wrap @2xl/hub:px-8"
             >
               {shownTabs.map((item) => {
                 const active = item === currentTab
@@ -338,16 +438,10 @@ export function ChampionshipHub({
                     aria-current={active ? (item.first.area === area ? 'page' : 'true') : undefined}
                     ref={active ? revealInStrip : undefined}
                     data-testid={`tab-${item.tab}`}
-                    className={cn(chipClass(active), 'max-md:px-3')}
+                    className={chipClass(active)}
                   >
-                    {/* Standings with one view are named by it: a league's "Tabela", a cup's "Chave". */}
-                    <FormattedMessage
-                      id={
-                        item.tab === 'standings' && item.links.length === 1
-                          ? item.first.label
-                          : item.label
-                      }
-                    />
+                    {iconOf(item, chipIconClass)}
+                    <FormattedMessage id={labelOf(item)} />
                   </Link>
                 )
               })}
@@ -360,7 +454,7 @@ export function ChampionshipHub({
                       ref={currentMore ? revealInStrip : undefined}
                       data-testid="tab-more"
                       aria-current={currentMore ? 'true' : undefined}
-                      className={cn(chipClass(currentMore !== undefined), 'max-md:px-3')}
+                      className={chipClass(currentMore !== undefined)}
                     >
                       {/* Inside "Mais", the area open now names the tab, so it is never lost. */}
                       <FormattedMessage id={currentMore?.label ?? 'championship.area.more'} />
@@ -424,6 +518,7 @@ export function ChampionshipHub({
         {children}
       </main>
       {fill ? null : <ScrollTop />}
+      <HubBar label={intl.formatMessage({ id: 'championship.areas' })} items={barItems} />
     </div>
   )
 }

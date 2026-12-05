@@ -54,7 +54,7 @@ export function RatingMoves({ groupId, insights }: { groupId: GroupId; insights:
       title={intl.formatMessage({ id: 'home.moves.title' })}
       action={
         <Link
-          to="/app/grupo/$groupId/elenco"
+          to="/app/grupo/$groupId/jogadores"
           params={{ groupId }}
           className="text-sm font-semibold underline underline-offset-4"
         >

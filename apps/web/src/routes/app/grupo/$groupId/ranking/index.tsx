@@ -186,7 +186,11 @@ function RankingScreen() {
       group={group}
       title={intl.formatMessage({ id: 'ranking.title' })}
       /* Back to where it was opened from; a shared link lands back on the statistics it hangs off. */
-      back={{ to: '/app/grupo/$groupId/estatisticas', params: { groupId } }}
+      back={{
+        to: '/app/grupo/$groupId/jogadores',
+        params: { groupId },
+        search: { aba: 'rankings' },
+      }}
     >
       <Tabs
         label={intl.formatMessage({ id: 'ranking.sort' })}

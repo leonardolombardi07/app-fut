@@ -11,7 +11,7 @@ export function StatsSkeleton({ group, title }: { group: GroupLook | undefined; 
       <div className="flex flex-col gap-4">
         {/* The tabs are underlined words, not chips. */}
         <div className="flex min-h-11 items-center gap-6 overflow-hidden border-b border-border">
-          {Array.from({ length: 6 }, (_, index) => (
+          {Array.from({ length: 7 }, (_, index) => (
             <Bar key={index} className="h-4 w-20 shrink-0" />
           ))}
         </div>

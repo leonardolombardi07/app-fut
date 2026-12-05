@@ -59,7 +59,7 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
         <Screen
           group={group}
           title={intl.formatMessage({ id: 'profile.title' })}
-          back={{ to: '/app/grupo/$groupId/elenco', params: { groupId } }}
+          back={{ to: '/app/grupo/$groupId/jogadores', params: { groupId } }}
           actions={
             viewerStanding.standing === 'outsider' ? undefined : (
               <>
@@ -68,7 +68,7 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
                   groupId={groupId}
                   player={player}
                   onRemoved={() => {
-                    void navigate({ to: '/app/grupo/$groupId/elenco', params: { groupId } })
+                    void navigate({ to: '/app/grupo/$groupId/jogadores', params: { groupId } })
                   }}
                 />
               </>

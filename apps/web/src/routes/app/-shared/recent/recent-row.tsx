@@ -195,7 +195,8 @@ function sessionFacts(
     facts.goals === undefined ? null : (
       <Link
         key="goals"
-        to="/app/pelada/$sessionId/estatisticas"
+        to="/app/pelada/$sessionId/jogadores"
+        search={{ aba: 'geral' }}
         params={params}
         data-testid={`${testId}-goals`}
         className={factClass(density)}

@@ -341,7 +341,7 @@ function Discover({
         </SideView>
       ) : null}
       {split || sheetShown || gathered.length === 0 ? null : (
-        <div className="fixed inset-x-4 bottom-20 z-30 md:bottom-6">
+        <div className="bottom-over-nav fixed inset-x-4 z-30">
           <Button
             fullWidth
             data-testid="compare-open"

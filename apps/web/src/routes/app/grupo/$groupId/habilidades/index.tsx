@@ -122,7 +122,7 @@ function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId
     <Screen
       group={group}
       title={intl.formatMessage({ id: 'abilities.title' })}
-      back={{ to: '/app/grupo/$groupId/elenco', params: { groupId } }}
+      back={{ to: '/app/grupo/$groupId/jogadores', params: { groupId } }}
     >
       {total === 0 ? (
         <EmptyState

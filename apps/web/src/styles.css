@@ -343,18 +343,18 @@
 
 /*
  * Room for the fixed bottom navigation, then a gap so the last card does not
- * touch it. The bar is its 1px border, pt-1, a min-h-14 item and pb-safe;
- * keep these in step with bottom-nav.tsx.
+ * touch it. The bar's height is `--nav-bar` (see the base layer); a hub's own
+ * bar on a phone (`HubBar`) is the same height, so this holds under either.
  */
 @utility pb-nav {
-  padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)) + 1.5rem);
+  padding-bottom: calc(var(--nav-bar) + 1.5rem);
   /*
    * A screen that ends in a table pane (`data-flush-end`) runs it down to the
    * bar on a phone: a gap there is only lost rows.
    */
   @media (width < 48rem) {
     &:has([data-flush-end]) {
-      padding-bottom: calc(1px + 3.75rem + max(1rem, env(safe-area-inset-bottom)));
+      padding-bottom: var(--nav-bar);
     }
   }
   /* From md up the pane stops a small gap short of the window's edge, not a whole margin. */
@@ -366,20 +366,28 @@
 }
 
 /*
+ * Something floating at the foot of a phone's screen (a toast, a sticky
+ * action): just above the bottom navigation, whatever the device's inset.
+ * From md up the navigation is a rail, so it sits near the window's edge.
+ */
+@utility bottom-over-nav {
+  bottom: calc(var(--nav-bar) + 0.75rem);
+  @media (width >= 48rem) {
+    bottom: 1rem;
+  }
+}
+
+/*
  * The room a screen's main column has without scrolling the page: the
  * viewport less the screen header (4rem and its 1px border), the column's
  * top padding and, on a phone, the bottom navigation (pb-nav); from md up
  * its bottom padding.
  */
 @utility max-h-pane {
-  max-height: calc(
-    100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom)) - 1.5rem
-  );
+  max-height: calc(100svh - 4rem - 1px - 1rem - var(--nav-bar) - 1.5rem);
   @media (width < 48rem) {
     &[data-flush-end] {
-      max-height: calc(
-        100svh - 4rem - 1px - 1rem - 1px - 3.75rem - max(1rem, env(safe-area-inset-bottom))
-      );
+      max-height: calc(100svh - 4rem - 1px - 1rem - var(--nav-bar));
     }
   }
   @media (width >= 48rem) {
@@ -419,12 +427,42 @@
   padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
+/*
+ * The bottom navigation's own foot: the device's inset alone, as a native
+ * tab bar has (the home indicator sits under the icons, not under a margin
+ * and then the inset). Without an inset, a hair so the labels clear the edge.
+ */
+@utility pb-bar {
+  padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
+}
+
+/*
+ * Inside a pelada or a championship on a phone, the hub's own areas are the
+ * bottom bar (`HubBar`, `data-hub-bar`) and the app's bar steps aside. Keyed
+ * to the hub bar being on screen, not to the address, so a page under a hub
+ * that draws none (a match, a team, a 404) keeps the app's bar.
+ */
+@media (width < 48rem) {
+  body:has([data-hub-bar]) [data-app-bar] {
+    display: none;
+  }
+}
+
 /* Below a notch or the status bar, for what covers the whole screen. */
 @utility pt-safe {
   padding-top: env(safe-area-inset-top);
 }
 
 @layer base {
+  /*
+   * The phone's bottom navigation: its 1px border, a 3rem row of tabs (a
+   * finger's 44px and a little) and its foot (`pb-bar`). Everything that
+   * makes room for it reads this, so the bar's size lives here only.
+   */
+  :root {
+    --nav-bar: calc(1px + 3rem + max(0.25rem, env(safe-area-inset-bottom)));
+  }
+
   /*
    * The page keeps the scrollbar's room whether or not it scrolls: going from
    * a long view to one that fits the window (a pelada's Geral to its

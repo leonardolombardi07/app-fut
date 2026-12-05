@@ -49,7 +49,7 @@ import { useBoards, useMetricBoard } from './use-boards'
  * and the full table. What makes no sense for one subject is left out: there
  * is no period to pick, and one pelada has no calendar.
  */
-export function ScopedStats({
+export function ScopedStats<Lead extends string = never>({
   stats,
   players,
   memberships,
@@ -61,6 +61,7 @@ export function ScopedStats({
   origin,
   empty,
   oneDay = false,
+  lead,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -71,8 +72,8 @@ export function ScopedStats({
   teamSize: number | undefined
   /** The days the subject spans; one pelada has none worth a calendar. */
   range: DayRange | undefined
-  tab: ScopedStatsTab
-  onTabChange: (tab: ScopedStatsTab) => void
+  tab: ScopedStatsTab | Lead
+  onTabChange: (tab: ScopedStatsTab | Lead) => void
   /** Where a shared card says it is from: the subject's name stands in for the period. */
   origin: CardOrigin
   /** What to say before anything was played. */
@@ -82,6 +83,12 @@ export function ScopedStats({
    * day's matches instead of peladas, and the records are the day's own.
    */
   oneDay?: boolean
+  /**
+   * A view of the same people before the numbers, on the same tabs: a
+   * pelada's attribute table (its Jogadores are the people and their numbers
+   * in one place). Before anything is played it is all there is to show.
+   */
+  lead?: { item: TabItem<Lead>; panel: ReactNode } | undefined
 }) {
   const intl = useIntl()
   const navigate = useNavigate()
@@ -165,7 +172,7 @@ export function ScopedStats({
           )}`,
         }
 
-  const items: readonly TabItem<ScopedStatsTab>[] = [
+  const statsItems: readonly TabItem<ScopedStatsTab>[] = [
     {
       value: 'geral',
       label: intl.formatMessage({ id: 'stats.tab.overview' }),
@@ -191,6 +198,8 @@ export function ScopedStats({
       testId: 'scoped-stats-tab-table',
     },
   ]
+  const items: readonly TabItem<ScopedStatsTab | Lead>[] =
+    lead === undefined ? statsItems : [lead.item, ...statsItems]
 
   /* One subject has no period or sources to pick: only who has played enough, on the tabs that rank. */
   function gamesControl() {
@@ -224,7 +233,7 @@ export function ScopedStats({
   )
 
   if (stats.totals.matches === 0 && stats.totals.goals === 0 && stats.players.size === 0) {
-    return <div data-testid="scoped-stats-empty">{empty}</div>
+    return lead === undefined ? <div data-testid="scoped-stats-empty">{empty}</div> : lead.panel
   }
 
   return (
@@ -241,6 +250,11 @@ export function ScopedStats({
             }}
             items={items}
           >
+            {lead === undefined ? null : (
+              <TabPanel value={lead.item.value} className="flex flex-col gap-4">
+                {lead.panel}
+              </TabPanel>
+            )}
             <TabPanel value="geral">
               {openSide === undefined ? (
                 overview

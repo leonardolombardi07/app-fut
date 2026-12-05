@@ -25,7 +25,7 @@ type Area = {
   hint: MessageKey
   /** The navigation's own icon for the place; the app's bicycle kick for comparing. */
   icon: ComponentType<{ className?: string; 'aria-hidden'?: 'true' }>
-  link: Pick<LinkProps, 'to' | 'params'>
+  link: Pick<LinkProps, 'to' | 'params' | 'search'>
 }
 
 /**
@@ -67,7 +67,7 @@ export function Explore({
       title: 'nav.stats',
       hint: 'home.explore.stats',
       icon: ChartColumn,
-      link: { to: '/app/grupo/$groupId/estatisticas', params },
+      link: { to: '/app/grupo/$groupId/jogadores', params, search: { aba: 'geral' } },
     },
     ...(seesLedger
       ? [
@@ -85,7 +85,7 @@ export function Explore({
       title: 'nav.roster',
       hint: 'home.explore.roster',
       icon: SlideTackle,
-      link: { to: '/app/grupo/$groupId/elenco', params },
+      link: { to: '/app/grupo/$groupId/jogadores', params },
     },
     {
       id: 'abilities',

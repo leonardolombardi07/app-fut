@@ -234,7 +234,8 @@ export function SessionCard({
                 {played && (facts.day.goals > 0 || facts.day.matches > 0) ? (
                   <Fact icon={<Goal />}>
                     <Link
-                      to="/app/pelada/$sessionId/estatisticas"
+                      to="/app/pelada/$sessionId/jogadores"
+                      search={{ aba: 'geral' }}
                       params={{ sessionId: session.id }}
                       data-testid={`session-${session.id}-goals`}
                       className={factLinkClass}

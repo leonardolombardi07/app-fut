@@ -61,16 +61,18 @@ export const screenGroups: ScreenGroup[] = [
         path: realGroup,
         persona: 'macacos',
       },
-      ...['peladas', 'elenco', 'estatisticas', 'ranking'].map((area) => ({
+      ...['peladas', 'jogadores', 'jogadores?aba=geral', 'ranking'].map((area) => ({
         title: `Real group: ${area}`,
         path: `${realGroup}/${area}`,
         persona: 'macacos' as const,
       })),
-      ...['peladas', 'elenco', 'caixa', 'campeonatos', 'estatisticas', 'ranking'].map((area) => ({
-        title: `Empty group: ${area}`,
-        path: `${emptyGroup}/${area}`,
-        persona: 'organizer' as const,
-      })),
+      ...['peladas', 'jogadores', 'caixa', 'campeonatos', 'jogadores?aba=geral', 'ranking'].map(
+        (area) => ({
+          title: `Empty group: ${area}`,
+          path: `${emptyGroup}/${area}`,
+          persona: 'organizer' as const,
+        }),
+      ),
       {
         title: 'Você: week, groups, the rest (organizer)',
         path: '/app/voce',
@@ -90,14 +92,18 @@ export const screenGroups: ScreenGroup[] = [
       },
       {
         title: 'Real group: statistics, Você, game by game',
-        path: `${realGroup}/estatisticas?aba=voce&ver=jogos`,
+        path: `${realGroup}/jogadores?aba=voce&ver=jogos`,
         persona: 'macacos',
       },
       { title: 'Entry: opens the last group, or Você', path: '/app', persona: 'organizer' },
       { title: 'Sessions of the group', path: `${group}/peladas`, persona: 'organizer' },
       { title: 'Session detail', path: nextSession, persona: 'organizer' },
       { title: 'Session detail (player)', path: nextSession, persona: 'player' },
-      { title: 'Roster', path: `${group}/elenco`, persona: 'organizer' },
+      {
+        title: 'Jogadores: the roster (attribute table)',
+        path: `${group}/jogadores`,
+        persona: 'organizer',
+      },
       { title: 'Group page (overview)', path: `${group}/sobre`, persona: 'player' },
       {
         title: 'Group page: days and venues',
@@ -106,7 +112,16 @@ export const screenGroups: ScreenGroup[] = [
       },
       { title: 'Group page: settings', path: `${group}/sobre?aba=ajustes`, persona: 'organizer' },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
-      { title: 'Statistics', path: `${group}/estatisticas`, persona: 'organizer' },
+      {
+        title: 'Jogadores: statistics overview',
+        path: `${group}/jogadores?aba=geral`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Old statistics address (redirects to Jogadores)',
+        path: `${group}/estatisticas?aba=rankings`,
+        persona: 'organizer',
+      },
       { title: 'Venue page', path: '/app/campo/venue-aterro', persona: 'player' },
       { title: 'Venue page (editable)', path: '/app/campo/venue-aterro', persona: 'organizer' },
       {
@@ -273,9 +288,14 @@ export const screenGroups: ScreenGroup[] = [
         persona: 'player',
       },
       {
-        title: 'Statistics of one pelada',
-        path: `/app/pelada/${seedIds.lastSession}/estatisticas`,
+        title: 'Statistics of one pelada (Jogadores, player)',
+        path: `/app/pelada/${seedIds.lastSession}/jogadores?aba=geral`,
         persona: 'player',
+      },
+      {
+        title: 'Jogadores of one pelada: roster and numbers (organizer)',
+        path: `/app/pelada/${seedIds.lastSession}/jogadores`,
+        persona: 'organizer',
       },
       {
         title: 'Media of one pelada (photos, videos and notes)',
@@ -323,10 +343,10 @@ export const screenGroups: ScreenGroup[] = [
           ['Games', 'jogos'],
           ['Schedule (Gantt)', 'agenda'],
           ['Teams board', 'times'],
-          ['Players and their attributes', 'jogadores'],
+          ['Jogadores: roster and attributes', 'jogadores'],
           ['Scorers', 'artilharia'],
           ['Discipline and suspensions', 'disciplina'],
-          ['Statistics of the championship', 'estatisticas'],
+          ['Jogadores: statistics of the championship', 'estatisticas'],
           ['Caixa of the championship', 'caixa'],
           ['Media of the championship', 'midia'],
           ['History', 'historico'],

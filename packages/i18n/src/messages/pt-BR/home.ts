@@ -87,9 +87,6 @@ export const home = {
   'debt.badge': 'Você deve {amount}',
   'debt.nav.prefix': 'Você deve',
   'debt.nav.label': 'Você deve {amount}',
-  'nav.top.place': '{place}º lugar',
-  'nav.top.empty': 'Ninguém com nota definida ainda.',
-  'nav.top.ranking': 'Ver ranking completo',
 
   'home.keeper.title': 'Goleiro de aluguel',
   'home.keeper.none': 'Nenhuma vaga de goleiro aberta para você agora.',

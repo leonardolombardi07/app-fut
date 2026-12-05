@@ -2,7 +2,6 @@ import { fullName, initials, shortNameOf, type GroupId, type PlayerId } from '@r
 import { type MessageKey } from '@repo/i18n'
 import { Link, useLocation, useRouter, type LinkProps } from '@tanstack/react-router'
 import {
-  ChartColumn,
   ChevronsUpDown,
   CircleDollarSign,
   Compass,
@@ -40,9 +39,6 @@ const SessionsMenu = lazy(() =>
 )
 const CompetitionsMenu = lazy(() =>
   import('./recent-menu').then((module) => ({ default: module.CompetitionsMenu })),
-)
-const TopPlayersMenu = lazy(() =>
-  import('./top-players-menu').then((module) => ({ default: module.TopPlayersMenu })),
 )
 const LedgerMenu = lazy(() =>
   import('./ledger-menu').then((module) => ({ default: module.LedgerMenu })),
@@ -239,24 +235,14 @@ export function BottomNav({
         ),
       },
       {
+        /* The people and their numbers, one place (architecture.md, "Jogadores"). */
         id: 'nav-roster',
         label: text('nav.roster'),
         glyph: <SlideTackle aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/elenco', params },
+        link: { to: '/app/grupo/$groupId/jogadores', params },
         place: 'both',
         preview: {
-          path: `${home}/elenco`,
-          content: () => <TopPlayersMenu groupId={shown.id} />,
-        },
-      },
-      {
-        id: 'nav-stats',
-        label: text('nav.stats'),
-        glyph: <ChartColumn aria-hidden="true" className={iconClass} />,
-        link: { to: '/app/grupo/$groupId/estatisticas', params },
-        place: 'rail',
-        preview: {
-          path: `${home}/estatisticas`,
+          path: `${home}/jogadores`,
           content: () => <StatsMenu groupId={shown.id} />,
         },
       },
@@ -285,7 +271,7 @@ export function BottomNav({
         inactiveProps={{ className: inside ? 'text-text md:bg-surface-muted' : 'text-text-muted' }}
         data-testid={item.id}
         className={cn(
-          'min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs font-semibold',
+          'min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs leading-tight font-semibold',
           'md:min-h-11 md:flex-none md:px-0 md:hover:bg-surface-muted',
           rail.open && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
           placeClass[item.place],
@@ -423,8 +409,11 @@ export function BottomNav({
     <nav
       aria-label={intl.formatMessage({ id: 'nav.label' })}
       data-rail={rail.open ? 'open' : 'closed'}
+      /* A hub's own bar takes its place on a phone (styles.css, `data-hub-bar`). */
+      data-app-bar=""
       className={cn(
-        'pb-safe fixed inset-x-0 bottom-0 z-30 flex w-full border-t border-border bg-surface px-2 pt-1',
+        /* Sized like a native tab bar: one 3rem row and the device's inset, no margin on top of it. */
+        'pb-bar fixed inset-x-0 bottom-0 z-30 flex w-full border-t border-border bg-surface px-2',
         'md:sticky md:inset-auto md:top-0 md:h-dvh md:shrink-0 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:pt-4 md:pb-4',
         rail.open ? 'md:w-56 md:px-3' : 'md:w-18 md:px-2',
       )}

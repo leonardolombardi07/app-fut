@@ -47,6 +47,7 @@ export const pelada = {
   'hub.matches': 'Partidas',
   'hub.teams': 'Times',
   'hub.players': 'Jogadores',
+  'hub.recap': 'Resenha',
   'hub.size': '{size} por time',
   'hub.minutes': '{minutes} min',
   'hub.untimed': 'Sem tempo fixo',
