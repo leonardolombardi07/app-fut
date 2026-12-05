@@ -89,6 +89,7 @@ import {
   AttributeChangeId,
   PhotoId,
   MediaId,
+  MediaFileId,
   MediaNoteId,
   BookingId,
   BookingSeriesId,
@@ -464,8 +465,8 @@ export const commands = {
     touches: ['ties'],
   }),
   /**
-   * How the group shows itself: its name, its short name, its icon and the
-   * colour of its header. Only the fields sent change, so two quick edits never
+   * How the group shows itself: its name, its short name, its icon, its
+   * picture and the colour of its header. Only the fields sent change, so two quick edits never
    * undo each other.
    */
   setGroupIdentity: command({
@@ -478,6 +479,11 @@ export const commands = {
       icon: GroupIcon.nullable().optional(),
       /** `null`: no colour of its own. */
       colour: GroupColour.nullable().optional(),
+      /**
+       * An image the group keeps (`mediaFiles`, owner the group), cropped to
+       * the photo square. `null`: back to its icon or initial.
+       */
+      avatar: MediaFileId.nullable().optional(),
     }),
     touches: ['groups'],
   }),

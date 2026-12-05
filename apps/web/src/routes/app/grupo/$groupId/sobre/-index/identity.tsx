@@ -4,11 +4,12 @@ import { Card } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
 import { setGroupIdentity } from '@/lib/data'
 import { HeaderColourPicker, IconPicker } from '../../../-shared/look-pickers'
+import { AvatarField } from './avatar-field'
 
 type Identity = Omit<Parameters<typeof setGroupIdentity>[0], 'groupId'>
 
 /**
- * How the group shows itself: name, short name, icon and the colour of its header. Live,
+ * How the group shows itself: name, short name, picture, icon and the colour of its header. Live,
  * like the other settings, and the screen's own header is the preview.
  */
 export function Identity({ group, editable }: { group: Group; editable: boolean }) {
@@ -61,6 +62,8 @@ export function Identity({ group, editable }: { group: Group; editable: boolean 
           if (named.data !== group.shortName) change({ shortName: named.data })
         }}
       />
+      {/* Only who may change it sees the picker; anyone else sees the picture in the header. */}
+      {editable ? <AvatarField group={group} /> : null}
       <IconPicker
         name={group.name}
         value={group.icon ?? null}

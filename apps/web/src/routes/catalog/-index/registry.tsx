@@ -1183,6 +1183,15 @@ export const catalog: CatalogEntry[] = [
         ),
       },
       {
+        name: 'a broken picture falls back to the abbreviation, with no name or colour too',
+        render: () => (
+          <div className="flex items-center gap-2">
+            <TeamBadge colours={[wine]} name="Vinho" picture="/missing-picture.webp" size="lg" />
+            <TeamBadge name="Time 2" picture="/missing-picture.webp" size="lg" />
+          </div>
+        ),
+      },
+      {
         name: 'the shirt worn, whatever the alternatives, at every size',
         render: () => (
           <div className="flex flex-col gap-2">

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { cn } from '@/lib/cn'
 import { TeamPaint } from './team-paint'
 
@@ -12,6 +13,9 @@ const sizes = {
   base: 'size-8 text-sm',
   lg: 'size-12 text-xl',
 } as const
+
+/** Each size's side in CSS pixels, for the picture's `width` and `height`. */
+const pixels = { sm: 24, base: 32, lg: 48 } as const satisfies Record<keyof typeof sizes, number>
 
 /**
  * What stands for a team without a picture: the first letters of its first
@@ -52,7 +56,7 @@ function letters(word: string): string[] {
 export const teamSurface = surface
 
 /**
- * A team's picture, or the shirt it wears with its abbreviation inside, so
+ * A team's picture over the shirt it wears with its abbreviation inside, so
  * team identity never relies on colour alone. Only the first colour shows:
  * the others are alternative shirts, never worn with it. Decorative: the team
  * name is always next to it.
@@ -73,26 +77,48 @@ export function TeamBadge({
   size?: keyof typeof sizes
   className?: string
 }) {
+  /* Which address has loaded, and which failed, so a new picture is tried again. */
+  const [loaded, setLoaded] = useState<string>()
+  const [broken, setBroken] = useState<string>()
+  const shown = picture !== undefined && picture !== broken ? picture : undefined
   return (
     <TeamPaint colours={colours}>
       <span
         aria-hidden="true"
         className={cn(
-          'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border font-black tracking-tighter uppercase',
+          'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border font-black tracking-tighter uppercase',
           surface,
           sizes[size],
           className,
         )}
       >
-        {picture === undefined ? (
-          teamAbbreviation(name)
-        ) : (
+        {/* Under the picture until it arrives, so the badge is never blank and nothing moves. */}
+        {shown !== undefined && loaded === shown ? null : teamAbbreviation(name)}
+        {shown === undefined ? null : (
           <img
-            src={picture}
+            src={shown}
             alt=""
+            width={pixels[size]}
+            height={pixels[size]}
             loading="lazy"
             decoding="async"
-            className="size-full object-cover"
+            draggable={false}
+            className={cn(
+              'absolute inset-0 size-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
+              loaded === shown ? 'opacity-100' : 'opacity-0',
+            )}
+            /* A picture that loaded or failed before the page came alive fires no event: look on mount. */
+            ref={(element) => {
+              if (element?.complete !== true) return
+              if (element.naturalWidth === 0) setBroken(shown)
+              else if (loaded !== shown) setLoaded(shown)
+            }}
+            onLoad={() => {
+              setLoaded(shown)
+            }}
+            onError={() => {
+              setBroken(shown)
+            }}
           />
         )}
       </span>
