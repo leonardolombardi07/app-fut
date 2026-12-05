@@ -141,7 +141,7 @@ export function FixtureRow({
     </>
   )
   const className = cn(
-    'flex w-full flex-col gap-1.5 rounded-2xl border border-border p-3 text-left',
+    'flex w-full min-w-0 flex-col gap-1.5 rounded-2xl border border-border p-3 text-left',
     match.status === 'discarded' && 'opacity-60',
   )
   if (onOpen === undefined && page !== undefined) {

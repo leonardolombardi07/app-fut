@@ -360,7 +360,6 @@ export const pelada = {
   'session.times.end': 'Fim',
   'session.times.day': 'Dia',
   'session.times.time': 'Horário',
-  'session.times.save': 'Atualizar datas',
   'session.times.error.endBeforeStart': 'O fim precisa ser depois do início.',
   'session.times.error.tooLong': 'Uma pelada não passa de 24 horas. Confira as datas.',
   'session.times.error.endWithoutStart': 'Diga quando começou antes de dizer quando acabou.',

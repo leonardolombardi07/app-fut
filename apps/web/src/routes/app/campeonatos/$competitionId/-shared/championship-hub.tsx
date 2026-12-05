@@ -361,76 +361,91 @@ export function ChampionshipHub({
       >
         <header>
           <div className="flex w-full flex-col gap-1 pb-2">
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
-              <BackLink
-                {...(competition.groupId === undefined
-                  ? { to: '/app' as const }
-                  : {
-                      to: '/app/grupo/$groupId/campeonatos' as const,
-                      params: { groupId: competition.groupId },
-                    })}
-              />
-              {/* A phone keeps the room for the title: the colour already says whose it is. */}
-              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-              <div className="min-w-0 flex-1">
-                <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
-                  <span className="truncate">{competition.name}</span>
-                  {/* A narrow header keeps the room for the name, which says more than the status. */}
-                  <Badge
-                    tone={competition.status === 'finished' ? 'neutral' : 'positive'}
-                    className="@max-lg/hub:hidden"
+            {/*
+              Where the box is narrow (a phone, or a panel open beside it),
+              the tools take a row of their own under the title, as in a
+              pelada's header, so the title and its facts keep their room.
+            */}
+            <div className="flex min-h-16 min-w-0 flex-1 flex-wrap items-center gap-x-2 px-4 @2xl/hub:flex-nowrap @2xl/hub:px-8">
+              <div className="flex min-w-0 basis-full items-center gap-2 py-2 @2xl/hub:flex-1 @2xl/hub:basis-auto @2xl/hub:py-0">
+                <BackLink
+                  {...(competition.groupId === undefined
+                    ? { to: '/app' as const }
+                    : {
+                        to: '/app/grupo/$groupId/campeonatos' as const,
+                        params: { groupId: competition.groupId },
+                      })}
+                />
+                {/* A phone keeps the room for the title: the colour already says whose it is. */}
+                {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+                <div className="min-w-0 flex-1">
+                  <h1 className="flex items-center gap-2 font-display text-2xl leading-tight uppercase">
+                    <span className="truncate">{competition.name}</span>
+                    {/* A narrow header keeps the room for the name, which says more than the status. */}
+                    <Badge
+                      tone={competition.status === 'finished' ? 'neutral' : 'positive'}
+                      className="@max-lg/hub:hidden"
+                    >
+                      <FormattedMessage id={`competitions.status.${competition.status}`} />
+                    </Badge>
+                  </h1>
+                  <div
+                    className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-text-muted"
+                    data-testid="hub-facts"
                   >
-                    <FormattedMessage id={`competitions.status.${competition.status}`} />
-                  </Badge>
-                </h1>
-                <div
-                  className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-text-muted"
-                  data-testid="hub-facts"
-                >
-                  <p className="min-w-0 truncate">
-                    {preset ? (
+                    <p className="min-w-0 truncate">
+                      {preset ? (
+                        <>
+                          <FormattedMessage id={`preset.${preset}.name`} />
+                          {dot}
+                        </>
+                      ) : null}
+                      <FormattedMessage
+                        id="hub.size"
+                        values={{ size: competition.playersPerTeam }}
+                      />
+                      {dot}
+                      <FormattedMessage
+                        id="hub.minutes"
+                        values={{ minutes: competition.matchMinutes }}
+                      />
+                    </p>
+                    {/* Apart from the line, so "+1" is never cut off with it. */}
+                    {venue ? (
                       <>
-                        <FormattedMessage id={`preset.${preset}.name`} />
-                        {dot}
+                        <span className="whitespace-pre">{dot}</span>
+                        <PlacesSummary
+                          places={competitionPlaces(competition)}
+                          venues={venues}
+                          main="main"
+                        />
                       </>
                     ) : null}
-                    <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
-                    {dot}
-                    <FormattedMessage
-                      id="hub.minutes"
-                      values={{ minutes: competition.matchMinutes }}
-                    />
-                  </p>
-                  {/* Apart from the line, so "+1" is never cut off with it. */}
-                  {venue ? (
-                    <>
-                      <span className="whitespace-pre">{dot}</span>
-                      <PlacesSummary
-                        places={competitionPlaces(competition)}
-                        venues={venues}
-                        main="main"
-                      />
-                    </>
-                  ) : null}
+                  </div>
                 </div>
               </div>
-              {manages ? <ChampionshipReview competition={competition} /> : null}
-              <HistoryControls />
-              {manages ? <PlacesButton target={{ kind: 'competition', competition }} /> : null}
-              <Tooltip label={publicLabel}>
-                <Link
-                  to="/c/$competitionId"
-                  params={{ competitionId: competition.id }}
-                  aria-label={publicLabel}
-                  data-testid="competition-public"
-                  className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
-                >
-                  <Globe aria-hidden="true" />
-                </Link>
-              </Tooltip>
-              {manages && competition.groupId !== undefined ? (
-                <CompetitionMenu competition={competition} groupId={competition.groupId} leave />
-              ) : null}
+              <div
+                className="-ml-2 flex shrink-0 items-center gap-0.5 @2xl/hub:ml-0"
+                data-testid="hub-tools"
+              >
+                {manages ? <ChampionshipReview competition={competition} /> : null}
+                <HistoryControls />
+                {manages ? <PlacesButton target={{ kind: 'competition', competition }} /> : null}
+                <Tooltip label={publicLabel}>
+                  <Link
+                    to="/c/$competitionId"
+                    params={{ competitionId: competition.id }}
+                    aria-label={publicLabel}
+                    data-testid="competition-public"
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
+                  >
+                    <Globe aria-hidden="true" />
+                  </Link>
+                </Tooltip>
+                {manages && competition.groupId !== undefined ? (
+                  <CompetitionMenu competition={competition} groupId={competition.groupId} leave />
+                ) : null}
+              </div>
             </div>
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}

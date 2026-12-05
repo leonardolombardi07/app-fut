@@ -18,6 +18,7 @@ import {
   type Match,
   type MatchEvent,
 } from './match'
+import { reinforcementsOf, withReinforcement } from './reinforcement'
 import { type TeamSheet, wornAgainst } from './session'
 
 /*
@@ -97,7 +98,15 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
   if (lastOnes.size === 0) return []
 
   const byId = new Map(input.players.map((player) => [player.id, player]))
-  const gone = new Set([...lastOnes].filter((id) => !byId.has(id)))
+  /*
+   * A reforco for the day plays with their team all day, on the day's list or
+   * not (someone of the group who never answered): never taken out as gone.
+   */
+  const lending = new Set(input.teams.flatMap((team) => reinforcementsOf(team)))
+  function here(id: PlayerId): boolean {
+    return byId.has(id) || lending.has(id)
+  }
+  const gone = new Set([...lastOnes].filter((id) => !here(id)))
   const activity = activityOf(played)
   const satOutTheEnd = new Set([...lastHome.lineup.bench, ...lastAway.lineup.bench])
 
@@ -149,7 +158,11 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
       const same = squadOf(from)
       if (same.length === members.length && same.every((id) => members.includes(id))) return from
     }
-    return arrangeLineup(known(members), size, from?.formation)
+    const arranged = arrangeLineup(known(members), size, from?.formation)
+    /* A reforco off the day's list is unknown to the balancer: they take a place left. */
+    return members
+      .filter((id) => !byId.has(id))
+      .reduce((lineup, id) => withReinforcement({ lineup }, id).lineup, arranged)
   }
 
   function proposal(
@@ -177,7 +190,7 @@ export function proposeNextMatches(input: RotationInput): NextMatch[] {
     .filter((team) => team.id !== lastHome.id && team.id !== lastAway.id)
     .map((team) => ({
       team,
-      members: squadOf(team.lineup).filter((id) => byId.has(id) && !lastOnes.has(id)),
+      members: squadOf(team.lineup).filter((id) => here(id) && !lastOnes.has(id)),
       lastPlayed: played.reduce(
         (latest, { match }, index) =>
           match.homeTeamId === team.id || match.awayTeamId === team.id ? index : latest,
