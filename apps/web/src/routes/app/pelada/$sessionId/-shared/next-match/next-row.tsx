@@ -87,6 +87,12 @@ export function CallOut({ line, viewerId, shown, now, resting }: CallOutProps) {
         />
       )
     }
+    /* On the pitch and already in the next match: a rematch, or sides by hand. */
+    for (const side of [shown.home, shown.away]) {
+      if (side.kind === 'team' && squadOf(side.sheet.lineup).includes(viewerId)) {
+        return <FormattedMessage id="nextRow.you.stays" values={{ team: teamName(side.sheet) }} />
+      }
+    }
     /* On the pitch: whoever wins stays, so the result decides. */
     const wearing = now?.[standing.side]
     const winnerStays = shown.home.kind === 'winner' || shown.away.kind === 'winner'
@@ -244,17 +250,18 @@ export function NextRow({
                 })}
           />
         </div>
+        {/* Inside the sheet, so it opens over it instead of closing it. */}
+        {readOnly ? null : (
+          <FillPlace
+            target={asked}
+            onClose={() => {
+              setAsked(undefined)
+            }}
+            matchUp={matchUp}
+            squad={squad}
+          />
+        )}
       </Sheet>
-      {readOnly ? null : (
-        <FillPlace
-          target={asked}
-          onClose={() => {
-            setAsked(undefined)
-          }}
-          matchUp={matchUp}
-          squad={squad}
-        />
-      )}
     </div>
   )
 }

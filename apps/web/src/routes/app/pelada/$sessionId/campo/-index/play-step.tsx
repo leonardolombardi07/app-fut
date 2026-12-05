@@ -27,6 +27,7 @@ import { LiveMatch } from './live-match'
 import { MatchLines } from './match-lines'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { useSessionMediaScope } from '../../-shared/media-scope'
+import { cn } from '@/lib/cn'
 import { useTeamName } from '@/lib/team-label'
 import { useTeamPages } from '../../-shared/team-link'
 
@@ -68,7 +69,16 @@ function LengthPicker({ day }: { day: SessionDay }) {
  * design) the start sits under the sides it starts, and the line is a column
  * of its own. Two cells of the step's grid: the next match and the line.
  */
-function NextMatchSetup({ day, wrap }: { day: SessionDay; wrap: ReactNode }) {
+function NextMatchSetup({
+  day,
+  wrap,
+  first,
+}: {
+  day: SessionDay
+  wrap: ReactNode
+  /** No match played yet: no last match beside it, so the next one takes its room. */
+  first: boolean
+}) {
   const { session, squad, bonds } = day
   const viewer = useViewer()
   const matchUp = useLiveMatchUp(day)
@@ -80,7 +90,12 @@ function NextMatchSetup({ day, wrap }: { day: SessionDay; wrap: ReactNode }) {
 
   return (
     <>
-      <div className="flex min-w-0 flex-col gap-4 @max-4xl/play:order-1 @4xl/play:col-span-5">
+      <div
+        className={cn(
+          'flex min-w-0 flex-col gap-4 @max-4xl/play:order-1',
+          first ? '@4xl/play:col-span-7' : '@4xl/play:col-span-5',
+        )}
+      >
         <h2 className="font-display text-4xl leading-none uppercase">
           <FormattedMessage id="play.pick" />
         </h2>
@@ -123,7 +138,12 @@ function NextMatchSetup({ day, wrap }: { day: SessionDay; wrap: ReactNode }) {
         />
         <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} />
       </div>
-      <div className="flex min-w-0 flex-col gap-6 @max-4xl/play:contents @4xl/play:col-span-3">
+      <div
+        className={cn(
+          'flex min-w-0 flex-col gap-6 @max-4xl/play:contents',
+          first ? '@4xl/play:col-span-5' : '@4xl/play:col-span-3',
+        )}
+      >
         {/* One row on a phone at the pitch; a column of its own where there is room. */}
         <div className="min-w-0 @max-4xl/play:order-2 @4xl/play:hidden">
           <OutsideLine
@@ -331,7 +351,13 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
   return (
     <div className="@container/play">
       <div className="mx-auto grid w-full max-w-xl grid-cols-1 gap-6 @4xl/play:max-w-none @4xl/play:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-6 @max-4xl/play:contents @4xl/play:col-span-4">
+        {/* Before the first match there is no last one: the next match takes the room. */}
+        <div
+          className={cn(
+            'flex min-w-0 flex-col gap-6 @max-4xl/play:contents @4xl/play:col-span-4',
+            !last && '@4xl/play:hidden',
+          )}
+        >
           {lastHome && lastAway && lastScore ? (
             <p
               role="status"
@@ -373,7 +399,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
             <div className="@max-4xl/play:order-4 @4xl/play:col-span-3">{wrap}</div>
           </>
         ) : (
-          <NextMatchSetup key={last?.id ?? 'first'} day={day} wrap={wrap} />
+          <NextMatchSetup key={last?.id ?? 'first'} day={day} wrap={wrap} first={!last} />
         )}
       </div>
       {lineMedia.sheet}
