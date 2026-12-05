@@ -264,6 +264,26 @@
 }
 
 /*
+ * The scrolling body of a sheet or a drawer: as `scroll-thin`, but its bar's
+ * room is kept on both edges. With the room on the right only, a desktop
+ * scrollbar left a wider margin on the right than on the left (C8.9.1). The
+ * header and footer around it keep the same room (`gutter-even`), so all
+ * three line up. Overlay bars (phones, macOS by default) take no room.
+ */
+@utility scroll-even {
+  scrollbar-width: thin;
+  scrollbar-color: var(--token-border) transparent;
+  scrollbar-gutter: stable both-edges;
+}
+
+/* The room of a `scroll-even` bar on both edges, for what is above or below it. */
+@utility gutter-even {
+  overflow: hidden;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable both-edges;
+}
+
+/*
  * The bar of a menu, a popover or a list that pops up: thin and as quiet as
  * its border, and only when there is more to see. No room is kept for it, so
  * a short menu is as narrow as its items.

@@ -18,7 +18,7 @@ import { colourByName } from '@/lib/colour-names'
 import { useSettled } from './use-settled'
 
 /* Shirts people ask for beyond the palette new teams start from. */
-const extraColours: readonly { name: string; label: MessageKey }[] = [
+export const extraColours: readonly { name: string; label: MessageKey }[] = [
   { name: 'vinho', label: 'colour.wine' },
   { name: 'celeste', label: 'colour.sky' },
   { name: 'azul marinho', label: 'colour.navy' },
