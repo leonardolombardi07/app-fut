@@ -1,0 +1,67 @@
+/*
+ * Sharing a pelada day or lineups outside the app: the sheet, and the
+ * WhatsApp message it writes. `*bold*` and `_italic_` are WhatsApp's own
+ * marks; emoji are kept to the headings.
+ */
+export const share = {
+  'share.team.label': 'Compartilhar escalação do {team}',
+  'share.match.label': 'Compartilhar escalações da partida',
+  'share.board.label': 'Compartilhar escalações',
+
+  'share.day.title': 'Compartilhar pelada',
+  'share.lineups.title': 'Compartilhar escalações',
+  'share.lineup.title': 'Compartilhar escalação',
+  'share.parts': 'O que vai na mensagem',
+  'share.teams': 'Times',
+  'share.part.table': 'Classificação do dia',
+  'share.part.matches': 'Últimas partidas',
+  'share.part.goals': 'Artilheiros',
+  'share.part.assists': 'Assistências',
+  'share.part.wins': 'Vitórias',
+  'share.part.saves': 'Defesas',
+  'share.part.cards': 'Cartões',
+  'share.part.empty': 'Escolha ao menos uma parte.',
+  'share.preview': 'Prévia',
+  'share.format': 'Formato',
+  'share.format.text': 'Texto',
+  'share.format.image': 'Imagem',
+  'share.image.alt': 'Prévia da imagem a compartilhar',
+  'share.image.drawing': 'Desenhando a imagem...',
+  'share.send': 'Enviar',
+  'share.whatsapp': 'Enviar no WhatsApp',
+  'share.copy': 'Copiar',
+  'share.copied': 'Mensagem copiada',
+  'share.download': 'Baixar imagem',
+  'share.failed': 'Não deu para compartilhar. Tente copiar.',
+
+  'share.text.day.head': '⚽ *{group}*\n_{when}_',
+  'share.text.day.total':
+    '{goals, plural, one {# gol} other {# gols}} em {matches, plural, one {# partida} other {# partidas}}',
+  'share.text.day.goals': '{goals, plural, one {# gol} other {# gols}} no dia',
+  'share.text.table.head': '🏆 *Classificação do dia*',
+  'share.text.table.row':
+    '{position}. {team}: {points, plural, one {# ponto} other {# pontos}} ({won}V {drawn}E {lost}D)',
+  'share.text.matches.head': '*Últimas partidas*',
+  'share.text.match.row': '{home} {score} {away}',
+  'share.text.match.live': '{home} {score} {away} _(ao vivo)_',
+  'share.text.goals.head': '*Artilheiros*',
+  'share.text.assists.head': '*Assistências*',
+  'share.text.wins.head': '*Vitórias*',
+  'share.text.saves.head': '*Defesas*',
+  'share.text.cards.head': '*Cartões*',
+  'share.text.rank.row': '{position}. {name}: {value}',
+  'share.text.cards.value': '{yellow}🟨 {red}🟥',
+  'share.text.link': '👉 {url}',
+  'share.text.lineups.head': '⚽ *{title}*',
+  'share.text.lineup.head': '*{team}* ({formation})',
+  'share.text.lineup.empty': '*{team}*: _sem escalação_',
+  'share.text.line.goalkeeper': '🧤 _Gol_: {names}',
+  'share.text.line.defender': '_Defesa_: {names}',
+  'share.text.line.midfielder': '_Meio_: {names}',
+  'share.text.line.forward': '_Ataque_: {names}',
+  'share.text.bench': '_Banco_: {names}',
+
+  'share.image.bench': 'Banco: {names}',
+  'share.image.points': '{points} pts',
+  'share.image.lineups': 'Escalações',
+} as const

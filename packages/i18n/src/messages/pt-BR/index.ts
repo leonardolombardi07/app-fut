@@ -28,6 +28,7 @@ import { dataReview } from './data-review'
 import { playerView } from './player-view'
 import { quick } from './quick'
 import { session } from './session'
+import { share } from './share'
 import { snapshots } from './snapshots'
 import { squad } from './squad'
 import { stats } from './stats'
@@ -49,6 +50,7 @@ export const ptBR = {
   ...dataTable,
   ...embedded,
   ...session,
+  ...share,
   ...snapshots,
   ...group,
   ...home,

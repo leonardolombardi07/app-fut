@@ -30,6 +30,7 @@ import { PitchHeading } from '../lineup-editor/pitch-heading'
 import { factLenses, outsiderLenses, useLens, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
 import { Pitch } from '../pitch'
+import { ShareLineups } from '../share/share-lineups'
 import { PlayerMarker } from '../player-marker'
 import { PlayerLink } from '../player-peek'
 import { type Squad } from '../use-squad'
@@ -260,6 +261,7 @@ export function Lineups({
             )}
           </IconButton>
         ) : null}
+        {recorded ? <ShareLineups source={{ kind: 'match', match, home, away }} /> : null}
         {substituted ? (
           <div className="w-full sm:w-80">
             <Segmented
