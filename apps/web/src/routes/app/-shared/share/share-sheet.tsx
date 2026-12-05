@@ -7,12 +7,12 @@ import { Sheet } from '@/components/ui/sheet'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { type ShareCard } from './share-image'
-import { useCardFile } from './use-card-file'
+import { useCardFiles, type CardToDraw } from './use-card-file'
 import {
   copyText,
-  download,
-  shareFile,
-  sharesFile,
+  downloadAll,
+  shareFiles,
+  sharesFiles,
   openWhatsAppWhenReady,
   shareText,
   sharesText,
@@ -48,6 +48,7 @@ export function ShareSheet<Id extends string>({
   makeUrl,
   card,
   fileName = 'share.png',
+  split,
   testId,
 }: {
   open: boolean
@@ -65,6 +66,13 @@ export function ShareSheet<Id extends string>({
   /** The same content as a picture to share, drawn only while the picture is chosen. */
   card?: ((chosen: ReadonlySet<Id>, url: string) => ShareCard | undefined) | undefined
   fileName?: string
+  /**
+   * The picture cut into one per part (a team each), offered beside the
+   * single picture while more than one part is in it. `label` names the cut.
+   */
+  split?:
+    | { label: string; cards: (chosen: ReadonlySet<Id>, url: string) => readonly CardToDraw[] }
+    | undefined
   testId: string
 }) {
   const intl = useIntl()
@@ -76,7 +84,21 @@ export function ShareSheet<Id extends string>({
   const native = sharesText()
   const [format, setFormat] = useState<'text' | 'image'>('text')
   const picture = card !== undefined && format === 'image'
-  const drawn = useCardFile(picture && !nothing ? card(chosen, url) : undefined, fileName)
+  const [cut, setCut] = useState<'one' | 'each'>('one')
+  const pieces = picture && !nothing && split !== undefined ? split.cards(chosen, url) : []
+  /* One part in it (a single team left on) is one picture, whatever was picked before. */
+  const offersCut = pieces.length > 1
+  const single = picture && !nothing ? card(chosen, url) : undefined
+  const drawn = useCardFiles(
+    !picture || nothing
+      ? undefined
+      : offersCut && cut === 'each'
+        ? pieces
+        : single === undefined
+          ? undefined
+          : [{ card: single, name: fileName }],
+  )
+  const files = drawn?.map((entry) => entry.file)
 
   /** The message with its final link, made now if it has to be. */
   async function final(): Promise<string> {
@@ -100,12 +122,13 @@ export function ShareSheet<Id extends string>({
     }, 2500)
   }
 
-  async function sendPicture(file: File) {
-    if (!sharesFile(file)) {
-      download(file)
+  /* Several pictures go in one share where the platform takes them, else are saved one by one. */
+  async function sendPictures(pictures: readonly File[]) {
+    if (!sharesFiles(pictures)) {
+      downloadAll(pictures)
       return
     }
-    const result = await shareFile(file, message)
+    const result = await shareFiles(pictures, message)
     setOutcome(result === 'failed' ? 'failed' : undefined)
   }
 
@@ -121,14 +144,14 @@ export function ShareSheet<Id extends string>({
           <Button
             fullWidth
             className="col-span-2"
-            disabled={drawn === undefined}
-            pending={drawn === undefined && !nothing}
+            disabled={files === undefined}
+            pending={files === undefined && !nothing}
             data-testid="share-image"
             onClick={() => {
-              if (drawn) void sendPicture(drawn.file)
+              if (files) void sendPictures(files)
             }}
           >
-            {drawn !== undefined && sharesFile(drawn.file) ? (
+            {files !== undefined && sharesFiles(files) ? (
               <>
                 <Share2 aria-hidden="true" className="size-5" />
                 <FormattedMessage id="share.send" />
@@ -136,7 +159,11 @@ export function ShareSheet<Id extends string>({
             ) : (
               <>
                 <Download aria-hidden="true" className="size-5" />
-                <FormattedMessage id="share.download" />
+                {files !== undefined && files.length > 1 ? (
+                  <FormattedMessage id="share.download.many" values={{ count: files.length }} />
+                ) : (
+                  <FormattedMessage id="share.download" />
+                )}
               </>
             )}
           </Button>
@@ -258,19 +285,52 @@ export function ShareSheet<Id extends string>({
                 ]}
               />
             )}
+            {offersCut && split !== undefined ? (
+              <Segmented
+                label={intl.formatMessage({ id: 'share.images' })}
+                value={cut}
+                onValueChange={setCut}
+                options={[
+                  { value: 'one', label: intl.formatMessage({ id: 'share.images.one' }) },
+                  { value: 'each', label: split.label },
+                ]}
+              />
+            ) : null}
             {!picture ? (
               <Preview text={message} />
             ) : drawn === undefined ? (
               <p className="rounded-2xl bg-surface-muted p-4 text-sm text-text-muted" role="status">
                 {nothing ? null : <FormattedMessage id="share.image.drawing" />}
               </p>
-            ) : (
+            ) : drawn.length === 1 && drawn[0] !== undefined ? (
               <img
-                src={drawn.url}
+                src={drawn[0].url}
                 alt={intl.formatMessage({ id: 'share.image.alt' })}
                 className="w-full rounded-2xl border border-border"
                 data-testid="share-image-preview"
               />
+            ) : (
+              /* Every picture that goes, side by side where the column has the room. */
+              <div className="@container/preview">
+                <ul
+                  className="grid grid-cols-1 items-start gap-2 @sm/preview:grid-cols-2"
+                  data-testid="share-image-previews"
+                >
+                  {drawn.map((entry) => (
+                    <li key={entry.file.name}>
+                      <img
+                        src={entry.url}
+                        alt={intl.formatMessage(
+                          { id: 'share.image.altOf' },
+                          { label: entry.label ?? entry.file.name },
+                        )}
+                        className="w-full rounded-2xl border border-border"
+                        data-testid="share-image-preview"
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </section>
         </div>

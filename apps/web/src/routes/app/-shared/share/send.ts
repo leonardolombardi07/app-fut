@@ -23,12 +23,12 @@ export function sharesText(): boolean {
   return typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 }
 
-/** Whether the share sheet takes this file, e.g. a picture for WhatsApp. */
-export function sharesFile(file: File): boolean {
+/** Whether the share sheet takes these files together, e.g. pictures for WhatsApp. */
+export function sharesFiles(files: readonly File[]): boolean {
   return (
     sharesText() &&
     typeof navigator.canShare === 'function' &&
-    navigator.canShare({ files: [file] })
+    navigator.canShare({ files: [...files] })
   )
 }
 
@@ -48,9 +48,9 @@ export async function shareText(text: string): Promise<SendOutcome> {
   }
 }
 
-export async function shareFile(file: File, text: string): Promise<SendOutcome> {
+export async function shareFiles(files: readonly File[], text: string): Promise<SendOutcome> {
   try {
-    await navigator.share({ files: [file], text })
+    await navigator.share({ files: [...files], text })
     return 'sent'
   } catch (error) {
     return outcomeOf(error)
@@ -67,7 +67,7 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Saves a file where the browser has no share sheet for it. */
-export function download(file: File): void {
+function download(file: File): void {
   const url = URL.createObjectURL(file)
   const link = document.createElement('a')
   link.href = url
@@ -77,6 +77,23 @@ export function download(file: File): void {
   window.setTimeout(() => {
     URL.revokeObjectURL(url)
   }, 1000)
+}
+
+/** Between two downloads: browsers drop or question several started at once. */
+const downloadGap = 400
+
+/**
+ * Saves files where the browser has no share sheet for them, one after the
+ * other. The first starts at once, while the click still counts.
+ */
+export function downloadAll(files: readonly File[]): void {
+  files.forEach((file, index) => {
+    if (index === 0) download(file)
+    else
+      window.setTimeout(() => {
+        download(file)
+      }, index * downloadGap)
+  })
 }
 
 /**

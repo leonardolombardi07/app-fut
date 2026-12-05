@@ -108,8 +108,6 @@ export const review = {
   'review.session.progress':
     '{done, plural, =0 {Você não avaliou ninguém} one {Você avaliou #} other {Você avaliou #}} de {total}',
   'review.session.start': 'Avaliar',
-  'review.session.continue': 'Continuar',
-  'review.session.pick': 'Escolher jogador',
   'review.session.allDone': 'Você avaliou todo mundo desta pelada.',
 
   'review.you.title': 'Avaliações',

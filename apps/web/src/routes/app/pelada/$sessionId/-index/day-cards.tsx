@@ -18,6 +18,7 @@ import { Suspense, useId, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { MarkdownText } from '@/components/ui/markdown'
 import { setSessionDescription, useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
@@ -131,7 +132,13 @@ export function AboutCard({ session, editable }: { session: Session; editable: b
   const title = intl.formatMessage({ id: 'session.about.title' })
   const header = (
     <div className="flex min-h-11 items-center justify-between gap-2">
-      <CardTitle id="session.about.title" />
+      <div className="flex items-center gap-1">
+        <CardTitle id="session.about.title" />
+        {/* What the card is for is an explanation for those who write it, not something to read every time. */}
+        {editable ? (
+          <FieldHelp label={title} help={intl.formatMessage({ id: 'session.about.empty' })} />
+        ) : null}
+      </div>
       {editable && !editing && description !== undefined ? (
         <IconButton
           label={intl.formatMessage({ id: 'session.about.edit' })}
@@ -191,9 +198,6 @@ export function AboutCard({ session, editable }: { session: Session; editable: b
     return (
       <Card className="flex flex-col gap-3" data-testid="session-about">
         {header}
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="session.about.empty" />
-        </p>
         <Button
           variant="secondary"
           size="sm"

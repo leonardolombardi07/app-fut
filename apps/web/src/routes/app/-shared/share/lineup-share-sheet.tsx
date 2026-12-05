@@ -15,7 +15,8 @@ import { dot } from '@/lib/punctuation'
 import { sessionWhen } from '../session-panel'
 import { type BoardPlace } from '../team-board/board-place'
 import { lineupText, type SharedTeam } from './lineup-text'
-import { type ShareCard } from './share-image'
+import { type CardTeam, type ShareCard } from './share-image'
+import { type CardToDraw } from './use-card-file'
 import { plain } from './send'
 import { ShareSheet, type ShareChoices } from './share-sheet'
 import { type LineupSource } from './share-lineups'
@@ -101,6 +102,16 @@ function ChampionshipLineups({
   )
 }
 
+/** A name as it goes into a file name: plain letters and digits, joined by dashes. */
+function slug(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
 function teamsOf(source: LineupSource): readonly SharedTeam[] {
   switch (source.kind) {
     case 'board':
@@ -146,7 +157,7 @@ function Lineups({
       : undefined
 
   function text(chosen: ReadonlySet<TeamId>, url: string): string {
-    const shown = choices === undefined ? teams : teams.filter((team) => chosen.has(team.id))
+    const shown = shownOf(chosen)
     const blocks = [
       intl.formatMessage({ id: 'share.text.lineups.head' }, { title: plain(heading) }),
       ...shown.map((team) => lineupText(intl, team, teamName(team), nameOf).join('\n')),
@@ -155,44 +166,63 @@ function Lineups({
     return blocks.join('\n\n')
   }
 
+  function shownOf(chosen: ReadonlySet<TeamId>): readonly SharedTeam[] {
+    return choices === undefined ? teams : teams.filter((team) => chosen.has(team.id))
+  }
+
   /* The pitch as the app draws it: each starter where they stand. */
-  function card(chosen: ReadonlySet<TeamId>, url: string): ShareCard {
-    const shown = choices === undefined ? teams : teams.filter((team) => chosen.has(team.id))
+  function cardTeam(team: SharedTeam): CardTeam {
+    const spots = spotsOf(team.lineup)
+    return {
+      name: teamName(team),
+      colour: team.colours?.[0],
+      formation: formationText(team.lineup.formation),
+      places: team.lineup.slots.flatMap((playerId, slot) => {
+        const spot = spots[slot]
+        return playerId === null || spot === undefined
+          ? []
+          : [{ x: spot.x, y: spot.y, name: nameOf(playerId) }]
+      }),
+      bench:
+        team.lineup.bench.length === 0
+          ? undefined
+          : intl.formatMessage(
+              { id: 'share.image.bench' },
+              { names: intl.formatList(team.lineup.bench.map(nameOf)) },
+            ),
+    }
+  }
+
+  function card(shown: readonly SharedTeam[], url: string): ShareCard {
     return {
       kind: 'lineups',
       title: name,
       subtitle: when ?? intl.formatMessage({ id: 'share.image.lineups' }),
-      teams: shown.map((team) => {
-        const spots = spotsOf(team.lineup)
-        return {
-          name: teamName(team),
-          colour: team.colours?.[0],
-          formation: formationText(team.lineup.formation),
-          places: team.lineup.slots.flatMap((playerId, slot) => {
-            const spot = spots[slot]
-            return playerId === null || spot === undefined
-              ? []
-              : [{ x: spot.x, y: spot.y, name: nameOf(playerId) }]
-          }),
-          bench:
-            team.lineup.bench.length === 0
-              ? undefined
-              : intl.formatMessage(
-                  { id: 'share.image.bench' },
-                  { names: intl.formatList(team.lineup.bench.map(nameOf)) },
-                ),
-        }
-      }),
+      teams: shown.map(cardTeam),
       footer: url,
     }
+  }
+
+  /* One picture per team: the same card a team's own page shares, under a name of its own. */
+  function cards(chosen: ReadonlySet<TeamId>, url: string): readonly CardToDraw[] {
+    const shown = shownOf(chosen)
+    const taken = new Set<string>()
+    return shown.map((team, index) => {
+      const label = teamName(team)
+      const base = slug(label) || String(index + 1)
+      const file = taken.has(base) ? `${base}-${String(index + 1)}` : base
+      taken.add(file)
+      return { card: card([team], url), name: `escalacao-${file}.png`, label }
+    })
   }
 
   return (
     <ShareSheet
       open={open}
       onOpenChange={onOpenChange}
-      card={card}
+      card={(chosen, url) => card(shownOf(chosen), url)}
       fileName="escalacoes.png"
+      split={{ label: intl.formatMessage({ id: 'share.images.perTeam' }), cards }}
       title={intl.formatMessage({
         id: teams.length === 1 ? 'share.lineup.title' : 'share.lineups.title',
       })}
