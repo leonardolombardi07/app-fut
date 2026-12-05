@@ -429,7 +429,7 @@ Waves 4 to 8 were reviewed and accepted on 2026-12-05; the backlog was cleared a
 
 - [x] **Fixes** (C9.1-C9.4): the pelada dates save as they are edited; a board column's search keeps what is typed; the championship header and fixture rows fit at 360; a whole-day reforço off the day's list stays through the rotation and "Escolher times".
 - [x] **Nameless teams** (C9.5): a team's name is optional for session teams, championship teams and match sides; screens resolve "Time {n}" at the edge through one domain resolver.
-- [ ] **"O que os cartões mostram"** (C8.7): the request was never completed.
+- **"O que os cartões mostram"** (C8.7): dropped by the user on 2026-12-05; the request was never completed.
 
 Known gaps to close in depth, by slice:
 
