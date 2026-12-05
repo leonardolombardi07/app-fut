@@ -3,14 +3,13 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { TextField } from '@/components/ui/field'
 import { Meter } from '@/components/ui/meter'
 import { useFormat } from '@/lib/format'
-import { TeamFormations } from '../lineup-editor/team-formations'
 import { relationOf, strengthOf } from '../team-board/board-state'
-import { pictured, reformed, renamed, type Edit } from '../team-board/team-actions'
+import { pictured, renamed, type Edit } from '../team-board/team-actions'
 import { TeamAvatarField } from '../team-board/team-avatar-field'
 import { type TeamPageData } from './team-page-data'
 import { TeamColours } from './team-colours'
 
-/** Picture, name, colours, size and formation. Each applies as it is set. */
+/** Picture, name and colours. Each applies as it is set. Size and formations sit by the pitch. */
 export function TeamSettings({
   team,
   teams,
@@ -24,10 +23,7 @@ export function TeamSettings({
 }) {
   const intl = useIntl()
   return (
-    <div
-      className="grid grid-cols-1 items-start gap-4 @2xl:grid-cols-2 @4xl:grid-cols-1"
-      data-testid="team-settings"
-    >
+    <div className="flex flex-col gap-4" data-testid="team-settings">
       <TeamAvatarField
         team={team}
         groupId={groupId}
@@ -58,12 +54,6 @@ export function TeamSettings({
         </span>
         <TeamColours team={team} teams={teams} onEdit={onEdit} />
       </div>
-      <TeamFormations
-        team={team}
-        onChange={(next) => {
-          onEdit(reformed(teams, next))
-        }}
-      />
     </div>
   )
 }

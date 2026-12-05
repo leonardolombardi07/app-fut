@@ -49,8 +49,8 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
   const compared = com === teamId ? undefined : teams.find((row) => row.id === com)
 
   const editable = day.can('board.operate') && session.status !== 'cancelled'
-  function commit(edit: Edit): void {
-    void editTeams({
+  function commit(edit: Edit): Promise<boolean> {
+    return editTeams({
       sessionId: session.id,
       before: teams,
       after: edit.teams,

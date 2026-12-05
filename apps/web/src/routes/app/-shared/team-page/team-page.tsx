@@ -1,14 +1,18 @@
-import { type BoardPick, type BoardTeam, type GroupId, type TeamId } from '@repo/domain'
-import { type ReactNode } from 'react'
+import { cardsOf, type BoardPick, type BoardTeam, type GroupId, type TeamId } from '@repo/domain'
+import { useNavigate } from '@tanstack/react-router'
+import { Trash2, UserMinus } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { teamPicture, type GroupInsights } from '@/lib/data'
 import { LineupEditor } from '../lineup-editor/lineup-editor'
+import { TeamFormations } from '../lineup-editor/team-formations'
 import { TeamPageLink, type BoardPlace } from '../team-board/board-place'
-import { type Edit } from '../team-board/team-actions'
+import { emptied, reformed, type Edit } from '../team-board/team-actions'
 import { ComparePlayers, CompareWith, TeamComparison } from './team-compare'
 import { PositionNote, PositionTips } from './position-tips'
 import { TeamColours } from './team-colours'
@@ -17,10 +21,11 @@ import { type TeamPageData } from './team-page-data'
 import { type TeamTab } from './team-search'
 
 /**
- * One team's page, a pelada day's or a championship's: its settings, its
- * lineup on the pitch (beside another team's, to compare), and what it is
- * made of, one tab at a time. The route frames it in its `Screen` and owns
- * the address; what only one place has (a day's matches) comes as a slot.
+ * One team's page, a pelada day's or a championship's, one tab at a time:
+ * its lineup on the pitch first (beside another team's, to compare), then
+ * what it is made of, what it played and, for who edits it, its settings.
+ * The route frames it in its `Screen` and owns the address; what only one
+ * place has (a day's matches) comes as a slot.
  */
 export function TeamPage({
   place,
@@ -50,37 +55,67 @@ export function TeamPage({
   data: TeamPageData
   insights: GroupInsights
   editable: boolean
-  commit: (edit: Edit) => void
+  /** Stores the teams; resolves `false` when refused. */
+  commit: (edit: Edit) => Promise<boolean>
   /** What the team played, where there is a list of it. Absent: no such tab. */
   matches?: ReactNode
 }) {
   const intl = useIntl()
+  const navigate = useNavigate()
+  const titleId = useId()
 
   /* Compared, the two teams' numbers side by side stand for each one's own. */
-  const tabs: readonly TabItem<TeamTab>[] = compared
-    ? [
-        { value: 'lado-a-lado', label: intl.formatMessage({ id: 'teamPage.tab.numbers' }) },
-        { value: 'jogadores', label: intl.formatMessage({ id: 'teamPage.tab.compare' }) },
-      ]
-    : [
-        { value: 'atributos', label: intl.formatMessage({ id: 'teamPage.tab.strengths' }) },
-        { value: 'entrosamento', label: intl.formatMessage({ id: 'teamPage.tab.chemistry' }) },
-        ...(matches === undefined
-          ? []
-          : [
-              {
-                value: 'partidas' as const,
-                label: intl.formatMessage({ id: 'teamPage.tab.matches' }),
-              },
-            ]),
-        { value: 'jogadores', label: intl.formatMessage({ id: 'teamPage.tab.compare' }) },
-      ]
-  const first = tabs[0]?.value ?? 'atributos'
+  const tabs: readonly TabItem<TeamTab>[] = [
+    { value: 'escalacao', label: intl.formatMessage({ id: 'teamPage.tab.lineup' }) },
+    ...(compared
+      ? [
+          {
+            value: 'lado-a-lado' as const,
+            label: intl.formatMessage({ id: 'teamPage.tab.numbers' }),
+          },
+        ]
+      : [
+          {
+            value: 'atributos' as const,
+            label: intl.formatMessage({ id: 'teamPage.tab.strengths' }),
+          },
+          {
+            value: 'entrosamento' as const,
+            label: intl.formatMessage({ id: 'teamPage.tab.chemistry' }),
+          },
+          ...(matches === undefined
+            ? []
+            : [
+                {
+                  value: 'partidas' as const,
+                  label: intl.formatMessage({ id: 'teamPage.tab.matches' }),
+                },
+              ]),
+        ]),
+    { value: 'jogadores', label: intl.formatMessage({ id: 'teamPage.tab.compare' }) },
+    ...(editable
+      ? [
+          {
+            value: 'ajustes' as const,
+            label: intl.formatMessage({ id: 'teamPage.tab.settings' }),
+            testId: 'team-tab-settings',
+          },
+        ]
+      : []),
+  ]
+  const first = 'escalacao'
   const tab = tabs.some((item) => item.value === aba) && aba !== undefined ? aba : first
+  /* Carried by the team switch, so another team opens on the same tab. */
+  const kept = tab === first ? undefined : tab
+
+  /* For the controls that only report a refusal: they need not wait for it. */
+  function store(edit: Edit): void {
+    void commit(edit)
+  }
 
   /* The pitch's own controls, for whichever team is shown. */
   function badge(row: BoardTeam) {
-    return <TeamColours team={row} teams={teams} onEdit={commit} tone="onPitch" />
+    return <TeamColours team={row} teams={teams} onEdit={store} tone="onPitch" />
   }
   function tips(row: BoardTeam) {
     return <PositionTips team={row} squad={data.squad} editable={editable} />
@@ -96,73 +131,76 @@ export function TeamPage({
       )
     : undefined
 
+  /*
+   * Deleted, the page has nothing left to show: back to the board, where undo
+   * brings it back. A day's board drops the team at once, so it goes now; a
+   * championship's waits for the answer, which refuses a team that has games
+   * (it withdraws instead), and then the page stays.
+   */
+  async function remove(): Promise<void> {
+    const saved = commit({
+      teams: teams.filter((row) => row.id !== team.id),
+      label: { id: 'change.team.remove', values: { team: team.name } },
+    })
+    if (place.kind === 'session') {
+      void navigate({ to: '/app/pelada/$sessionId/times', params: { sessionId: place.sessionId } })
+      return
+    }
+    if (!(await saved)) return
+    void navigate({
+      to: '/app/campeonatos/$competitionId/times',
+      params: { competitionId: place.competitionId },
+    })
+  }
+
+  const lineup = (
+    <LineupEditor
+      key={compared ? `${team.id}:${compared.id}` : team.id}
+      teams={teams}
+      {...(compared ? { hiddenTeams } : { focusId: team.id })}
+      squad={data.squad}
+      bonds={data.bonds}
+      insights={insights}
+      sessionId={data.sessionId}
+      onEdit={editable ? store : undefined}
+      quickCompare
+      selectionNote={note}
+      teamMenu={tips}
+      teamBadge={editable ? badge : undefined}
+    />
+  )
+
   return (
-    <>
-      {/* Laid out by the room it gets, which a panel opened beside it takes away. */}
-      <div className="@container">
-        {/* The left column holds the team's settings: without them, the switches sit on top. */}
-        <div
-          className={cn('flex flex-col gap-4', editable && '@4xl:grid @4xl:grid-cols-3 @4xl:gap-6')}
-          data-testid="team-page"
+    /* Laid out by the room it gets, which a panel opened beside it takes away. */
+    <div className="@container/team flex min-w-0 flex-col gap-3" data-testid="team-page">
+      {/* One row that scrolls sideways on a phone, so the tabs stay near the top. */}
+      <div className="scroll-strip -mx-1 flex min-w-0 items-center gap-1.5 overflow-x-auto px-1 @4xl/team:flex-wrap @4xl/team:gap-x-4 @4xl/team:overflow-visible">
+        <nav
+          aria-label={intl.formatMessage({ id: 'team.switch' })}
+          className="flex shrink-0 items-center gap-1.5"
         >
-          <aside className={cn('contents', editable && '@4xl:flex @4xl:flex-col @4xl:gap-4')}>
-            <nav
-              aria-label={intl.formatMessage({ id: 'team.switch' })}
-              className="flex flex-wrap gap-1.5"
+          {teams.map((row) => (
+            <TeamPageLink
+              key={row.id}
+              place={place}
+              teamId={row.id}
+              tab={kept}
+              aria-current={row.id === team.id ? 'page' : undefined}
+              data-testid={`team-switch-${row.id}`}
+              className={cn(chipClass(row.id === team.id), 'shrink-0')}
             >
-              {teams.map((row) => (
-                <TeamPageLink
-                  key={row.id}
-                  place={place}
-                  teamId={row.id}
-                  aria-current={row.id === team.id ? 'page' : undefined}
-                  data-testid={`team-switch-${row.id}`}
-                  className={chipClass(row.id === team.id)}
-                >
-                  <TeamBadge
-                    colours={row.colours}
-                    picture={teamPicture(row)}
-                    name={row.name}
-                    size="sm"
-                    className="size-4 rounded-full"
-                  />
-                  {row.name}
-                </TeamPageLink>
-              ))}
-            </nav>
-            <CompareWith place={place} team={team} teams={teams} compared={compared?.id} />
-            {editable ? (
-              <div className="order-last @4xl:order-none">
-                <TeamSettings
-                  key={team.id}
-                  team={team}
-                  teams={teams}
-                  groupId={groupId}
-                  onEdit={commit}
-                />
-              </div>
-            ) : null}
-          </aside>
-          <div className={cn('min-w-0', editable && '@4xl:col-span-2')}>
-            <h2 className="sr-only">
-              <FormattedMessage id="team.lineup" />
-            </h2>
-            <LineupEditor
-              key={compared ? `${team.id}:${compared.id}` : team.id}
-              teams={teams}
-              {...(compared ? { hiddenTeams } : { focusId: team.id })}
-              squad={data.squad}
-              bonds={data.bonds}
-              insights={insights}
-              sessionId={data.sessionId}
-              onEdit={editable ? commit : undefined}
-              quickCompare
-              selectionNote={note}
-              teamMenu={tips}
-              teamBadge={editable ? badge : undefined}
-            />
-          </div>
-        </div>
+              <TeamBadge
+                colours={row.colours}
+                picture={teamPicture(row)}
+                name={row.name}
+                size="sm"
+                className="size-4 rounded-full"
+              />
+              {row.name}
+            </TeamPageLink>
+          ))}
+        </nav>
+        <CompareWith place={place} team={team} teams={teams} compared={compared?.id} tab={kept} />
       </div>
       <Tabs
         label={intl.formatMessage({ id: 'teamPage.tabs' })}
@@ -172,11 +210,38 @@ export function TeamPage({
          * At least a screen tall, so a shorter tab cannot pull the page up from
          * under the tab bar: switching keeps the reader where they were.
          */
-        className="@container min-h-dvh"
+        className="min-h-dvh"
         onValueChange={(next) => {
           onTab(next === first ? undefined : next)
         }}
       >
+        <TabPanel value="escalacao">
+          <h2 className="sr-only">
+            <FormattedMessage id="team.lineup" />
+          </h2>
+          {/* Wide, the formations stand beside the pitch and its bench; narrower, under them. */}
+          {editable && !compared ? (
+            <div className="grid grid-cols-1 items-start gap-6 @6xl/team:grid-cols-4">
+              <div className="min-w-0 @6xl/team:col-span-3">{lineup}</div>
+              <section
+                aria-labelledby={`${titleId}-formations`}
+                className="flex min-w-0 flex-col gap-3 rounded-2xl border border-border p-4"
+              >
+                <h3 id={`${titleId}-formations`} className="font-semibold">
+                  <FormattedMessage id="teamPage.formations.title" />
+                </h3>
+                <TeamFormations
+                  team={team}
+                  onChange={(next) => {
+                    store(reformed(teams, next))
+                  }}
+                />
+              </section>
+            </div>
+          ) : (
+            lineup
+          )}
+        </TabPanel>
         {compared ? (
           <TabPanel value="lado-a-lado">
             <TeamComparison teams={[team, compared]} day={data} />
@@ -199,7 +264,71 @@ export function TeamPage({
             day={data}
           />
         </TabPanel>
+        {editable ? (
+          <TabPanel value="ajustes">
+            <div className="grid grid-cols-1 items-start gap-6 @3xl/team:grid-cols-2 @3xl/team:gap-10">
+              <section
+                aria-labelledby={`${titleId}-settings`}
+                className="flex min-w-0 flex-col gap-4"
+              >
+                <h2 id={`${titleId}-settings`} className="font-semibold">
+                  <FormattedMessage id="teamPage.settings.title" />
+                </h2>
+                <TeamSettings
+                  key={team.id}
+                  team={team}
+                  teams={teams}
+                  groupId={groupId}
+                  onEdit={store}
+                />
+              </section>
+              <section
+                aria-labelledby={`${titleId}-danger`}
+                className="flex min-w-0 flex-col gap-4 rounded-2xl border border-danger p-4"
+                data-testid="team-danger"
+              >
+                <h2 id={`${titleId}-danger`} className="font-semibold text-danger">
+                  <FormattedMessage id="teamPage.danger.title" />
+                </h2>
+                <div className="flex flex-col gap-2">
+                  <p className="text-sm text-text-muted">
+                    <FormattedMessage id="teamPage.danger.empty.hint" />
+                  </p>
+                  <Button
+                    variant="secondary"
+                    className="self-start"
+                    disabled={cardsOf(team).length === 0}
+                    data-testid="team-page-empty"
+                    onClick={() => {
+                      const edit = emptied(teams, team)
+                      if (edit) store(edit)
+                    }}
+                  >
+                    <UserMinus aria-hidden="true" className="size-4" />
+                    <FormattedMessage id="board.team.empty" />
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-2 border-t border-border pt-4">
+                  <p className="text-sm text-text-muted">
+                    <FormattedMessage id="teamPage.danger.remove.hint" />
+                  </p>
+                  <Button
+                    variant="danger"
+                    className="self-start"
+                    data-testid="team-page-remove"
+                    onClick={() => {
+                      void remove()
+                    }}
+                  >
+                    <Trash2 aria-hidden="true" className="size-4" />
+                    <FormattedMessage id="team.remove" />
+                  </Button>
+                </div>
+              </section>
+            </div>
+          </TabPanel>
+        ) : null}
       </Tabs>
-    </>
+    </div>
   )
 }

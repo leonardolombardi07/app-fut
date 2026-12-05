@@ -8,7 +8,7 @@ import {
 } from '@repo/domain'
 import { useEffect, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { addPlayers, answerSession, markPresence, useMemberships } from '@/lib/data'
+import { answerSession, markPresence, useMemberships } from '@/lib/data'
 import { type Candidate, type CandidateGroup } from '../../../../-shared/player-add/player-search'
 import { type BoardAdding } from '../../../../-shared/team-board/adding'
 import { moved, type Edit } from '../../../../-shared/team-board/team-actions'
@@ -175,28 +175,22 @@ export function useBoardAdding(
     move(playerId, column)
   }
 
-  async function create(name: string, column: TeamId | null): Promise<boolean> {
-    const [firstName = name, ...rest] = name.split(/\s+/)
-    const lastName = rest.join(' ')
-    const added = await addPlayers(
-      {
-        groupId: session.groupId,
-        players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }],
-      },
-      /* Their answer follows, and undoing the first of the two would leave half. */
-      { undoable: false },
-    )
-    const playerId = added?.[0]
-    if (playerId === undefined) return false
-    const answered = await answerSession({ sessionId: session.id, playerId, answer: 'in' })
-    if (answered) later(playerId, column)
-    return answered
+  /* Someone the group's sheet just added: in for the day, then where they were added from. */
+  function place(playerId: PlayerId, column: TeamId | null): void {
+    void answerSession({ sessionId: session.id, playerId, answer: 'in' }).then((answered) => {
+      if (answered) later(playerId, column)
+    })
   }
 
   return {
     groups,
     has,
     pick,
-    ...(takesAnswers && !full ? { create } : {}),
+    ...(takesAnswers && !full
+      ? {
+          /* Their answer follows, and undoing the first of the two would leave half. */
+          create: { groupId: session.groupId, undoable: false, place },
+        }
+      : {}),
   }
 }

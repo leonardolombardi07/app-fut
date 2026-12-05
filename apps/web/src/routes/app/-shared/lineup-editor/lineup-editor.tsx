@@ -33,7 +33,7 @@ import { levelOf, useRelationTo } from '../team-board/board-state'
 import { PlayerFacts } from '../team-board/player-facts'
 import { RelationMark } from '../team-board/relation-mark'
 import { moved, placed, reshaped, type Edit } from '../team-board/team-actions'
-import { addingOffers, type BoardAdding } from '../team-board/adding'
+import { addingOffers, newPlayerIn, type BoardAdding } from '../team-board/adding'
 import { useSettled } from '../use-settled'
 import { type Squad } from '../use-squad'
 import { CompareIcon } from '../compare-icon'
@@ -497,11 +497,7 @@ export function LineupEditor<Team extends TeamSheet>({
         onPick={(playerId) => {
           adding.pick(playerId, column)
         }}
-        onCreate={
-          adding.create === undefined
-            ? undefined
-            : (name) => adding.create?.(name, column) ?? Promise.resolve(false)
-        }
+        onCreate={newPlayerIn(adding, column)}
         buttonClass={addClass}
         testId={testId}
       />

@@ -47,6 +47,15 @@ type Props = {
   onOpenChange: (open: boolean) => void
   /** After the drawer closed on a person added, e.g. to open their details. */
   onAdded?: (playerId: PlayerId) => void
+  /**
+   * Each person added, the drawer open or not: "add and continue" too. For
+   * where they go next, such as a board's column.
+   */
+  onEach?: (playerId: PlayerId) => void
+  /** A name already typed elsewhere: the first word is the first name, the rest the last. */
+  initialName?: string
+  /** `false` where a step follows that is not undone with the adding (an answer, a sign-up). */
+  undoable?: boolean
 }
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
@@ -125,7 +134,21 @@ function applied(known: Known, change: DetailsChange): Known {
   }
 }
 
-function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
+/** A typed name as first and last name: "Ana Maria Souza" is Ana, Maria Souza. */
+function splitName(name: string | undefined): { first: string; last: string } {
+  const [first = '', ...rest] = (name ?? '').trim().split(/\s+/)
+  return { first, last: rest.join(' ') }
+}
+
+function AddPersonDrawer({
+  groupId,
+  open,
+  onOpenChange,
+  onAdded,
+  onEach,
+  initialName,
+  undoable,
+}: Props) {
   const intl = useIntl()
   const format = useFormat()
   const formId = useId()
@@ -136,8 +159,8 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
   const memberships = useMemberships(groupId)
   const players = usePlayers()
 
-  const [firstName, setFirstName] = useState('')
-  const [lastName, setLastName] = useState('')
+  const [firstName, setFirstName] = useState(() => splitName(initialName).first)
+  const [lastName, setLastName] = useState(() => splitName(initialName).last)
   const [nickname, setNickname] = useState('')
   const [position, setPosition] = useState<Position>(defaultPosition(false))
   const [known, setKnown] = useState<Known>({})
@@ -210,13 +233,17 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded }: Props) {
       ...(rates ? { attributes, playstyles } : {}),
     }
     setSaving(then)
-    const playerId = await addPlayer({
-      groupId,
-      person,
-      ...(photo === undefined ? {} : { photo: photo.blob }),
-    })
+    const playerId = await addPlayer(
+      {
+        groupId,
+        person,
+        ...(photo === undefined ? {} : { photo: photo.blob }),
+      },
+      { ...(undoable === undefined ? {} : { undoable }) },
+    )
     setSaving(undefined)
     if (playerId === undefined) return
+    onEach?.(playerId)
     if (then === 'close') {
       onOpenChange(false)
       onAdded?.(playerId)

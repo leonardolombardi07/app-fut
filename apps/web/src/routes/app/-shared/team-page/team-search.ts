@@ -1,8 +1,21 @@
 import { TeamId } from '@repo/domain'
 import { z } from 'zod'
 
-/* What the team is made of, one view at a time. In the address, so a view can be shared. */
-export const TeamTab = z.enum(['atributos', 'entrosamento', 'partidas', 'lado-a-lado', 'jogadores'])
+/**
+ * The team page's tabs. In the address, so a view can be shared. The
+ * lineup comes first and is the default (no `aba`); a value a page does not
+ * offer (the settings for who may only look, the matches where there are
+ * none) falls back to it.
+ */
+export const TeamTab = z.enum([
+  'escalacao',
+  'atributos',
+  'entrosamento',
+  'partidas',
+  'lado-a-lado',
+  'jogadores',
+  'ajustes',
+])
 export type TeamTab = z.infer<typeof TeamTab>
 
 /**

@@ -1,4 +1,5 @@
-import { type PlayerId, type TeamId } from '@repo/domain'
+import { type GroupId, type PlayerId, type TeamId } from '@repo/domain'
+import { type NewPlayer } from '../player-add/column-add'
 import { type CandidateGroup } from '../player-add/player-search'
 
 /**
@@ -13,12 +14,36 @@ export type BoardAdding = {
   /** Whether there is anyone to offer at all: cheap, asked on every render. */
   has: (column: TeamId | null) => boolean
   pick: (playerId: PlayerId, column: TeamId | null) => void
-  /** Someone new, named as typed, into the column. Absent where nobody new can join. */
-  create?: ((name: string, column: TeamId | null) => Promise<boolean>) | undefined
+  /**
+   * Someone new: the group's own "Adicionar jogador" sheet, as on Jogadores,
+   * then into the column. Absent where nobody new can join.
+   */
+  create?: BoardCreate | undefined
+}
+
+export type BoardCreate = {
+  groupId: GroupId
+  /** Whether the group's adding is undone on its own: not when a step follows that is not. */
+  undoable: boolean
+  /** Someone the sheet just added to the group, into the column. */
+  place: (playerId: PlayerId, column: TeamId | null) => void
 }
 
 /** Whether a column's foot shows: someone to offer, or someone new to bring. */
 export function addingOffers(adding: BoardAdding | undefined, column: TeamId | null): boolean {
   if (adding === undefined) return false
   return adding.create !== undefined || adding.has(column)
+}
+
+/** A column's "Novo jogador", for `ColumnAdd`. */
+export function newPlayerIn(adding: BoardAdding, column: TeamId | null): NewPlayer | undefined {
+  const { create } = adding
+  if (create === undefined) return undefined
+  return {
+    groupId: create.groupId,
+    undoable: create.undoable,
+    onAdded(playerId) {
+      create.place(playerId, column)
+    },
+  }
 }

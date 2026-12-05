@@ -157,13 +157,18 @@ export type NewPerson = Omit<
  * they are known for, in one write and one step of undo. Empty attributes and
  * playstyles are not sent: unknown is not rated. The photo is uploaded first, for the id the person is about to get;
  * if that fails nothing is added, so the organizer can try again as it was.
+ * `undoable: false` where a step follows that is not undone with it (an
+ * answer, a sign-up), as `addPlayers`.
  */
-export async function addPlayer(input: {
-  groupId: string
-  person: NewPerson
-  /** The cropped square from the photo editor. */
-  photo?: Blob
-}): Promise<PlayerId | undefined> {
+export async function addPlayer(
+  input: {
+    groupId: string
+    person: NewPerson
+    /** The cropped square from the photo editor. */
+    photo?: Blob
+  },
+  options: { undoable?: boolean } = {},
+): Promise<PlayerId | undefined> {
   const playerId = PlayerId.parse(newId())
   const membershipId = MembershipId.parse(newId())
   const { attributes, playstyles, ...person } = input.person
@@ -183,11 +188,13 @@ export async function addPlayer(input: {
     ],
   })
   if (!added) return undefined
-  remember({
-    label: { id: 'change.playersAdded', values: { count: 1 } },
-    undo: () => removeMembers([membershipId]),
-    redo: () => restoreMembers([membershipId]),
-  })
+  if (options.undoable !== false) {
+    remember({
+      label: { id: 'change.playersAdded', values: { count: 1 } },
+      undo: () => removeMembers([membershipId]),
+      redo: () => restoreMembers([membershipId]),
+    })
+  }
   return playerId
 }
 
