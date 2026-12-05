@@ -74,8 +74,14 @@ export function TieList({
     )
   }
 
-  const found = frozen.pairs.filter((pair) => matches(query, pair.a, pair.b))
-  if (frozen.pairs.length === 0) {
+  /* What appeared since (an undo, another organizer) joins at the end; nothing already shown moves. */
+  const kept = new Set(frozen.pairs.map((pair) => pair.key))
+  const shown = [
+    ...frozen.pairs,
+    ...pairs.filter((pair) => !kept.has(pair.key) && pairInLevel(level, pair.kind)),
+  ]
+  const found = shown.filter((pair) => matches(query, pair.a, pair.b))
+  if (shown.length === 0) {
     return (
       <EmptyState
         title={intl.formatMessage({ id: 'affinity.empty' })}
@@ -214,9 +220,16 @@ function Unset({
       people: people.filter((person) => !tallies.withTie.has(person.player.id)),
     })
   }
-  const found = frozen.people.filter((person) => matches(query, person))
+  const kept = new Set(frozen.people.map((person) => person.player.id))
+  const shown = [
+    ...frozen.people,
+    ...people.filter(
+      (person) => !kept.has(person.player.id) && !tallies.withTie.has(person.player.id),
+    ),
+  ]
+  const found = shown.filter((person) => matches(query, person))
   const { ref, start, end } = useVirtualList({ count: found.length, estimate: rowHeight })
-  if (frozen.people.length === 0) {
+  if (shown.length === 0) {
     return <EmptyState title={intl.formatMessage({ id: 'affinity.empty.unset' })} />
   }
   if (found.length === 0) {

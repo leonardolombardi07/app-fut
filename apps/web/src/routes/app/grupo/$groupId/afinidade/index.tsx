@@ -116,8 +116,15 @@ function Affinity({ groupId, editable }: { groupId: GroupId; editable: boolean }
   }
   const rows = useMemo(
     () =>
-      people.filter((person: Person) => frozen.ids.has(person.player.id) && matches(query, person)),
-    [people, frozen, query],
+      /* Kept while open; who newly belongs (a new member, an undo) joins at the end, so no row moves. */
+      [
+        ...people.filter((person: Person) => frozen.ids.has(person.player.id)),
+        ...people.filter(
+          (person: Person) =>
+            !frozen.ids.has(person.player.id) && inLevel(nivel, person.player.id, tallies),
+        ),
+      ].filter((person) => matches(query, person)),
+    [people, frozen, query, nivel, tallies],
   )
 
   const view: View = split && ver !== 'lista' ? 'matriz' : 'lista'

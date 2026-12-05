@@ -28,7 +28,6 @@ export const affinity = {
   'affinity.empty.few': 'A afinidade aparece quando o grupo tiver pelo menos dois jogadores.',
   'affinity.empty.filter': 'Nada aqui com esta busca.',
   'affinity.empty.unset': 'Todo mundo já tem alguma afinidade definida.',
-  'affinity.legend': 'Legenda',
   'affinity.legend.knows': 'Um trouxe o outro, nada definido',
   'affinity.matrix': 'Afinidade de todos com todos',
   'affinity.matrix.player': 'Jogador',
