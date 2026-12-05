@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { setSessionRules, startSessionMatch, useVenues } from '@/lib/data'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
-import { MatchUpPicker } from '../../-shared/match-up/match-up-picker'
+import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
+import { NextMatchPanel } from '../../-shared/next-match/next-match-panel'
+import { OutsideLine } from '../../-shared/next-match/outside-line'
 import { useMatchUp } from '../../-shared/match-up/use-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { buzz } from './buzz'
@@ -46,48 +48,86 @@ function LengthPicker({ day }: { day: SessionDay }) {
   )
 }
 
+/**
+ * Between matches the screen is the next match itself: the start button
+ * first, so the obvious match is two taps from the whistle, then the rules,
+ * both sides and who is outside.
+ */
 function NextMatchSetup({ day }: { day: SessionDay }) {
   const { session, play, squad, bonds } = day
   const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'live' })
   const [starting, setStarting] = useState(false)
+  const [asked, setAsked] = useState<FillTarget>()
   const venues = useVenues()
   /* The default until said otherwise, which the server stamps: the common case costs nothing. */
   const [place, setPlace] = useState<MatchPlace>()
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="font-display text-4xl leading-none uppercase">
-        <FormattedMessage id="play.pick" />
-      </h2>
-      {/* Above the lineups, so starting the obvious match never needs a scroll. */}
-      <LengthPicker day={day} />
-      <MatchPlaceLine
-        venues={venues}
-        places={sessionPlaces(session)}
-        value={place ?? matchPlaceAt(session.venueId, session.courtId)}
-        onChange={setPlace}
-        testId="play-place"
-      />
-      <Button
-        size="court"
-        fullWidth
-        pending={starting}
-        data-testid="play-start"
-        onClick={() => {
-          buzz([30, 50, 30])
-          setStarting(true)
-          void startSessionMatch({
-            sessionId: session.id,
-            ...matchUp.pair,
-            ...(place === undefined ? {} : { place }),
-          }).then((started) => {
-            if (started === undefined) setStarting(false)
-          })
+    <div className="grid grid-cols-1 gap-4 @4xl/play:grid-cols-5 @4xl/play:gap-6">
+      <div className="flex min-w-0 flex-col gap-4 @4xl/play:col-span-3">
+        <h2 className="font-display text-4xl leading-none uppercase">
+          <FormattedMessage id="play.pick" />
+        </h2>
+        <Button
+          size="court"
+          fullWidth
+          pending={starting}
+          data-testid="play-start"
+          onClick={() => {
+            buzz([30, 50, 30])
+            setStarting(true)
+            void startSessionMatch({
+              sessionId: session.id,
+              ...matchUp.pair,
+              ...(place === undefined ? {} : { place }),
+            }).then((started) => {
+              if (started === undefined) setStarting(false)
+            })
+          }}
+        >
+          <FormattedMessage id="play.start" />
+        </Button>
+        {/* Above the lineups, so starting the obvious match never needs a scroll. */}
+        <LengthPicker day={day} />
+        <MatchPlaceLine
+          venues={venues}
+          places={sessionPlaces(session)}
+          value={place ?? matchPlaceAt(session.venueId, session.courtId)}
+          onChange={setPlace}
+          testId="play-place"
+        />
+        <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} />
+      </div>
+      {/* One row on a phone at the pitch; a column of its own where there is room. */}
+      <div className="min-w-0 @4xl/play:hidden">
+        <OutsideLine
+          line={matchUp.line}
+          squad={squad}
+          resting={matchUp.resting}
+          folded
+          onPick={(playerId) => {
+            setAsked({ kind: 'outside', playerId })
+          }}
+        />
+      </div>
+      <div className="hidden min-w-0 @4xl/play:col-span-2 @4xl/play:block">
+        <OutsideLine
+          line={matchUp.line}
+          squad={squad}
+          resting={matchUp.resting}
+          onPick={(playerId) => {
+            setAsked({ kind: 'outside', playerId })
+          }}
+        />
+      </div>
+      <FillPlace
+        target={asked}
+        onClose={() => {
+          setAsked(undefined)
         }}
-      >
-        <FormattedMessage id="play.start" />
-      </Button>
-      <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="chips" />
+        matchUp={matchUp}
+        squad={squad}
+      />
     </div>
   )
 }
@@ -137,7 +177,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
   const lastScore = last && scoreOf(last, lastEvents)
 
   return (
-    <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
+    <div className="@container/play mx-auto flex w-full max-w-xl flex-col gap-6 xl:max-w-5xl">
       {lastHome && lastAway && lastScore ? (
         <p
           role="status"

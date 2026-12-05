@@ -155,7 +155,7 @@ function MatchForm({ day, onSaved }: { day: SessionDay; onSaved: () => void }) {
 
   return (
     <div className="flex flex-col gap-4" data-testid="record-full-match">
-      <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} layout="select" />
+      <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} />
       {line}
       <SheetFooter>
         <Button fullWidth pending={saving} data-testid="record-match-continue" onClick={save}>
@@ -218,7 +218,6 @@ function Form({
           matchUp={matchUp}
           squad={squad}
           bonds={bonds}
-          layout="select"
           preview={false}
         />
         <div className="flex min-h-11 items-center">{line}</div>
