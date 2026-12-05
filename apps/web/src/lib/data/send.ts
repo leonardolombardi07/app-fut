@@ -26,14 +26,18 @@ const answerWithin = 20_000
  * a request that never answers would hold back every write after it without
  * a word: it fails as a lost connection instead, and the queue moves on.
  */
-function answered(request: Promise<void>): Promise<void> {
+function answered(request: Promise<void>, onLate: () => void): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    let late = false
     const timer = setTimeout(() => {
+      late = true
       reject(new ApiRequestError('network', 'The API did not answer in time'))
     }, answerWithin)
     request.then(
       () => {
         clearTimeout(timer)
+        /* It landed after all, when this client had already given up on it. */
+        if (late) onLate()
         resolve()
       },
       (error: unknown) => {
@@ -54,7 +58,11 @@ async function deliver<Name extends CommandName>(
   try {
     await inOrder(async () => {
       try {
-        await answered(ensureBackend().then(() => api.command(name, input, options)))
+        await answered(
+          ensureBackend().then(() => api.command(name, input, options)),
+          /* Reported as failed, but the API has it: show what is stored. */
+          () => void refresh(commands[name].touches).catch(() => undefined),
+        )
       } finally {
         /* Before any read back, which would wait for this very write. */
         endWrite?.()
