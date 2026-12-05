@@ -1876,11 +1876,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   createSession(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
-    const { sessionId, courtId, ...session } = input
+    const { sessionId, courtId, places: asked, ...session } = input
     checkPlace(ctx, input.venueId, courtId)
+    /* Checked as `setSessionPlaces` checks them, and stored the same way. */
+    const main = matchPlaceAt(input.venueId, courtId)
+    const places = { main, uses: asked ?? [] }
+    checkUses(ctx, places.uses)
+    checkInPlaces(ctx, places, main)
+    const uses = storedUses(places)
     ctx.db.put('sessions', {
       ...session,
       ...(courtId === undefined ? {} : { courtId }),
+      ...(uses.length === 0 ? {} : { places: uses }),
       id: sessionId,
       status: 'scheduled',
     })
@@ -3365,11 +3372,21 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('conflict', 'This competition id is taken')
     }
     const size = input.playersPerTeam ?? formatTeamSize[input.format]
+    if (input.places !== undefined && input.places.length > 0 && input.venueId === undefined) {
+      refuse('invalid', 'More venues need a main one')
+    }
+    if (input.venueId !== undefined) found(ctx.db.get('venues', input.venueId), 'Venue')
+    checkUses(ctx, input.places ?? [])
+    const uses = storedUses({
+      main: input.venueId === undefined ? undefined : { venueId: input.venueId },
+      uses: input.places ?? [],
+    })
     ctx.db.put('competitions', {
       id: input.competitionId,
       name: input.name,
       ...(input.groupId === undefined ? {} : { groupId: input.groupId }),
       ...(input.venueId === undefined ? {} : { venueId: input.venueId }),
+      ...(uses.length === 0 ? {} : { places: uses }),
       ...(input.preset === undefined ? {} : { preset: input.preset }),
       format: input.format,
       status: 'running',

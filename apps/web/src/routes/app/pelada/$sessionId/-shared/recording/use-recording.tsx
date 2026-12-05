@@ -78,6 +78,7 @@ export function useRecording(day: SessionDay): Recording {
           }}
           day={day}
           kind={recording.kind}
+          onEvents={eventIn}
         />
         <MatchPickerSheet
           open={picking}

@@ -55,7 +55,7 @@ export function PlacesSheet({
       })}
       testId="places-sheet"
     >
-      {open ? <Editor target={target} /> : null}
+      {open ? <PlacesEditor target={target} /> : null}
     </Sheet>
   )
 }
@@ -73,7 +73,8 @@ function stored(target: PlacesTarget): Draft {
   return { list: placeList(places), main: places.main }
 }
 
-function Editor({ target }: { target: PlacesTarget }) {
+/** The places themselves, for this sheet and for the pelada's settings. Edited live. */
+export function PlacesEditor({ target }: { target: PlacesTarget }) {
   const intl = useIntl()
   const venues = useVenues()
   const [draft, setDraft] = useState<Draft>()

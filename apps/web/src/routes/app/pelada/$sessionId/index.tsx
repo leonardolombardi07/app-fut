@@ -1,5 +1,5 @@
 import { ledgerAccess, type Session } from '@repo/domain'
-import { Link, createFileRoute } from '@tanstack/react-router'
+import { createFileRoute } from '@tanstack/react-router'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
@@ -13,15 +13,13 @@ import {
   usePlayers,
   useMediaOf,
   useSession,
-  useVenues,
 } from '@/lib/data'
-import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
 import { SessionReviewsCard } from '../../-shared/reviews/session-reviews-card'
 import { Section } from '../../-shared/screen'
-import { AnswerPanel, SessionSummary, sessionWhen } from '../../-shared/session-panel'
+import { AnswerPanel } from '../../-shared/session-panel'
 import { AttributeTable } from '../../-shared/skill/attribute-table/attribute-table'
 import { DaySummaryCard } from './-shared/day-summary'
 import { DayTableCard } from './-shared/day-table'
@@ -71,13 +69,11 @@ function SessionLoading({ session }: { session: Session }) {
 function SessionDetail({ session }: { session: Session }) {
   const { id: sessionId, groupId } = session
   const intl = useIntl()
-  const format = useFormat()
   const group = useGroup(groupId)
   const day = useSessionDay(session)
   const { viewer, can, standing, roster, insights, play, squad } = day
   const access = useSessionAccess(session)
   const players = usePlayers()
-  const venues = useVenues()
   const memberships = useMemberships(groupId)
   const invites = useInvites(groupId)
   const teamPages = useTeamPages(session)
@@ -93,8 +89,6 @@ function SessionDetail({ session }: { session: Session }) {
 
   if (!group) return <NotFound />
 
-  const when = sessionWhen(intl, format, session)
-  const venue = venues.find((row) => row.id === session.venueId)
   const sessionInvite = invites.find((invite) => invite.sessionId === session.id)
 
   const member = access === 'member'
@@ -105,33 +99,26 @@ function SessionDetail({ session }: { session: Session }) {
   /* Only an organizer can confirm for someone, and only while answers are open. */
   const unanswered = manages && ahead ? unansweredCount(roster, memberships) : undefined
   const money = member && ledgerAccess(standing, group.ledger).manage
+  /* The header says how many confirmed; the card says what that leaves. */
   const progress =
     session.capacity === undefined
-      ? intl.formatMessage(
-          { id: 'participants.count.open' },
-          { confirmed: roster.confirmed.length },
-        )
+      ? intl.formatMessage({ id: 'session.presence.open' })
       : intl.formatMessage(
-          { id: 'participants.count' },
-          { confirmed: roster.confirmed.length, capacity: session.capacity },
+          { id: 'session.coming.left' },
+          { count: Math.max(0, session.capacity - roster.confirmed.length) },
         )
   /* Beside the screen, so the overview stays usable while the list is filled. */
   function openPresence() {
     openParticipants?.()
   }
 
-  /* Before the day: the answer leads, in full. */
-  const hero = (
-    <Card key="hero" className="flex flex-col gap-4" data-testid="session-hero">
-      <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">{group.name}</p>
-      <SessionSummary session={session} roster={roster} venue={venue} />
-      <PresenceButton
-        roster={roster}
-        players={players}
-        label={intl.formatMessage({ id: 'session.presence.open' })}
-        unanswered={unanswered}
-        onOpen={openPresence}
-      />
+  /*
+   * Before the day: the viewer's own answer and who is in, which the header
+   * does not say. When, where and how many are the header's; once the day
+   * started, its status is too, so nothing is left for a card of its own.
+   */
+  const coming = ahead ? (
+    <Card key="coming" className="flex flex-col gap-3" data-testid="session-hero">
       <AnswerPanel
         session={session}
         group={group}
@@ -139,47 +126,42 @@ function SessionDetail({ session }: { session: Session }) {
         viewerId={viewer.playerId}
         insights={insights}
       />
-    </Card>
-  )
-
-  /* Once it started the header already says when and where: one line is enough. */
-  const strip = (
-    <Card className="flex flex-wrap items-center gap-x-4 gap-y-3" data-testid="session-hero">
-      <AnswerPanel
-        session={session}
-        group={group}
-        roster={roster}
-        viewerId={viewer.playerId}
-        insights={insights}
-      />
-      <p className="min-w-0 flex-1 basis-56 text-sm text-text-muted">
-        {when}
-        {venue === undefined ? null : (
-          <>
-            {dot}
-            <Link
-              to="/app/campo/$venueId"
-              params={{ venueId: venue.id }}
-              data-testid="venue-link"
-              className="underline underline-offset-4"
-            >
-              <FormattedMessage
-                id="session.venue"
-                values={{ venue: venue.name, neighborhood: venue.neighborhood }}
-              />
-            </Link>
-          </>
-        )}
-      </p>
       <PresenceButton
         roster={roster}
         players={players}
         label={progress}
-        className="max-sm:w-full"
+        unanswered={unanswered}
         onOpen={openPresence}
       />
+      {roster.waitlist.length === 0 && roster.out.length === 0 ? null : (
+        <p className="text-sm text-text-muted">
+          {roster.waitlist.length === 0 ? null : (
+            <FormattedMessage
+              id="session.waitlist.count"
+              values={{ count: roster.waitlist.length }}
+            />
+          )}
+          {roster.waitlist.length === 0 || roster.out.length === 0 ? null : dot}
+          {roster.out.length === 0 ? null : (
+            <FormattedMessage id="session.out.count" values={{ count: roster.out.length }} />
+          )}
+        </p>
+      )}
     </Card>
-  )
+  ) : null
+
+  /*
+   * Someone from outside, once the day started: none of the day's cards are
+   * theirs, so the page says why (the resenha, when there is one, is a tab).
+   */
+  const outside =
+    session.status !== 'scheduled' && !seesDay ? (
+      <Card key="outside" data-testid="session-outside">
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id={`session.outside.${session.status}`} />
+        </p>
+      </Card>
+    ) : null
 
   const actions = hasQuickActions(day, money) ? (
     <QuickActions
@@ -235,15 +217,13 @@ function SessionDetail({ session }: { session: Session }) {
    */
   const cards: ReactNode[] =
     session.status === 'scheduled'
-      ? [actions, ledger, hero, about, keeper, matches, table, numbers]
+      ? [actions, ledger, coming, about, keeper, matches, table, numbers]
       : session.status === 'live'
-        ? [actions, ledger, matches, table, numbers, about, keeper]
-        : [actions, ledger, reviews, matches, about, table, numbers, keeper]
+        ? [outside, actions, ledger, matches, table, numbers, about, keeper]
+        : [outside, actions, ledger, reviews, matches, about, table, numbers, keeper]
 
   return (
     <SessionHub session={session} tab="overview" squad={squad}>
-      {ahead ? null : strip}
-
       {/*
         Columns that each fill from the top, so a short card never leaves a
         hole beside a tall one. They run down, then across: the order above is

@@ -1,4 +1,4 @@
-import { type Session } from '@repo/domain'
+import { sessionPlaces, type Session } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import {
@@ -13,8 +13,10 @@ import {
 import { Suspense, useState, type ComponentType, type ReactNode } from 'react'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { IconButton } from '@/components/ui/icon-button'
+import { lazySheet } from '@/components/ui/sheet'
 import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
@@ -24,19 +26,23 @@ import { BackLink } from '../../../-shared/back-link'
 import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { HubBar, chipIconClass, hubIconClass } from '../../../-shared/hub-bar'
-import { courtOf } from '../../../-shared/place-select'
 import { PlacesButton } from '../../../-shared/places/places-button'
+import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
-import { SessionMenu } from '../../../-shared/session-menu'
 import { type Squad } from '../../../-shared/use-squad'
 import { ParticipantsButton } from './presence/participants-button'
 import { SessionReview } from './review/session-review'
 import { SessionLevel } from './session-level'
 import { TimesTrigger } from './session-times/times-trigger'
-import { SessionRulesSheet } from './session-rules'
+import { type SettingsSection } from './settings/settings-section'
 import { ShareSession } from './session-share'
 import { useSessionAccess, type SessionAccess } from './use-session-access'
 import { StripArrows } from '@/components/ui/strip-arrows'
+
+/* One sheet for every setting of the day, opened at the part the header's date, pin or cog names. */
+const settingsSheet = lazySheet(() =>
+  import('./settings/settings-sheet').then((module) => module.SettingsSheet),
+)
 
 /** The header's icons: a finger's 44px on a phone, one smaller size from there up. */
 const tool = 'sm:size-9 [&>svg]:size-4.5'
@@ -145,7 +151,10 @@ export function SessionHub({
   const venues = useVenues()
   const group = useGroup(session.groupId)
   const { can } = useStanding(session.groupId, viewer.playerId)
-  const [editing, setEditing] = useState(false)
+  const [settings, setSettings] = useState<{ open: boolean; section: SettingsSection }>({
+    open: false,
+    section: 'general',
+  })
   const access = useSessionAccess(session)
   const manages = can('session.manage') && session.status !== 'cancelled'
   const shownTabs = tabs.filter(
@@ -158,8 +167,9 @@ export function SessionHub({
     </Suspense>
   )
 
-  const venue = venues.find((row) => row.id === session.venueId)
-  const court = courtOf(venues, session)
+  function openSettings(section: SettingsSection): void {
+    setSettings({ open: true, section })
+  }
   const when = (
     <FormattedMessage
       id="hub.title"
@@ -213,19 +223,54 @@ export function SessionHub({
                       data-testid="hub-title"
                     >
                       {session.name ??
-                        (manages ? <TimesTrigger session={session}>{when}</TimesTrigger> : when)}
+                        (manages ? (
+                          <TimesTrigger
+                            onOpen={() => {
+                              openSettings('times')
+                            }}
+                            onIntent={settingsSheet.preload}
+                          >
+                            {when}
+                          </TimesTrigger>
+                        ) : (
+                          when
+                        ))}
                     </h1>
                     <ShareSession session={session} />
                   </div>
+                  {/* Wraps where a named day's date, its status and its places do not fit one line. */}
                   <div
-                    className="flex min-w-0 items-center text-xs text-text-muted"
+                    className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-text-muted"
                     data-testid="hub-facts"
                   >
+                    {/* Once the day started, where it stands leads: the overview no longer repeats it. */}
+                    {session.status === 'scheduled' ? null : (
+                      <Badge
+                        tone={
+                          session.status === 'live'
+                            ? 'positive'
+                            : session.status === 'cancelled'
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                        className="mr-2 shrink-0"
+                      >
+                        <span data-testid="hub-status">
+                          <FormattedMessage id={`session.status.${session.status}`} />
+                        </span>
+                      </Badge>
+                    )}
                     {/* A named day still says when it is; its date is then the way to change it. */}
                     {session.name === undefined ? null : (
                       <>
                         {manages ? (
-                          <TimesTrigger session={session} className="shrink-0">
+                          <TimesTrigger
+                            onOpen={() => {
+                              openSettings('times')
+                            }}
+                            onIntent={settingsSheet.preload}
+                            className="shrink-0"
+                          >
                             {when}
                             {until}
                           </TimesTrigger>
@@ -258,37 +303,39 @@ export function SessionHub({
                           values={{ minutes: session.matchMinutes }}
                         />
                       )}
-                      {venue ? (
-                        <>
-                          {dot}
-                          {venue.name}
-                        </>
-                      ) : null}
-                      {court ? (
-                        <>
-                          {dot}
-                          {court.name}
-                        </>
-                      ) : null}
                     </p>
+                    {/* Apart from the line, so "+1" is never cut off with it. */}
+                    {venues.some((row) => row.id === session.venueId) ? (
+                      <>
+                        <span className="whitespace-pre">{dot}</span>
+                        <PlacesSummary
+                          places={sessionPlaces(session)}
+                          venues={venues}
+                          main="default"
+                        />
+                      </>
+                    ) : null}
                   </div>
                 </div>
               </div>
               {/*
-                The day itself, all at one small size: its settings, the data
-                assistant and more, who comes, where, how strong.
+                The day itself, all at one small size: its settings (where
+                deleting it is too), the data assistant, who comes, where,
+                how strong.
               */}
               <div
                 className="-ml-2 flex shrink-0 items-center gap-0.5 @2xl/hub:ml-0"
                 data-testid="hub-tools"
               >
-                {manages ? (
+                {/* A called-off day keeps its cog: deleting it is in there. */}
+                {can('session.manage') ? (
                   <IconButton
                     label={intl.formatMessage({ id: 'rules.title' })}
                     data-testid="session-rules"
                     className={tool}
+                    {...settingsSheet.intent}
                     onClick={() => {
-                      setEditing(true)
+                      openSettings('general')
                     }}
                   >
                     <Settings aria-hidden="true" />
@@ -297,11 +344,18 @@ export function SessionHub({
                 {can('session.manage') ? (
                   <SessionReview session={session} className={tool} />
                 ) : null}
-                {can('session.manage') ? (
-                  <SessionMenu session={session} leave className={tool} />
-                ) : null}
                 <ParticipantsButton session={session} />
-                {manages ? <PlacesButton target={{ kind: 'session', session }} /> : null}
+                {manages ? (
+                  <PlacesButton
+                    target={{ kind: 'session', session }}
+                    open={{
+                      onOpen: () => {
+                        openSettings('places')
+                      },
+                      onIntent: settingsSheet.preload,
+                    }}
+                  />
+                ) : null}
                 {squad !== undefined && access === 'member' ? (
                   <span className="ml-1 flex">
                     <SessionLevel squad={squad} />
@@ -359,7 +413,17 @@ export function SessionHub({
           ...(item.tab === 'ledger' ? { badge: ledgerBadge } : {}),
         }))}
       />
-      <SessionRulesSheet open={editing} onOpenChange={setEditing} session={session} />
+      <settingsSheet.Sheet
+        open={settings.open}
+        onOpenChange={(open) => {
+          setSettings({ ...settings, open })
+        }}
+        session={session}
+        section={settings.section}
+        onSectionChange={(section) => {
+          setSettings({ ...settings, section })
+        }}
+      />
     </div>
   )
 }

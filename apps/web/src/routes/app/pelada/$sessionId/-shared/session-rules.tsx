@@ -1,7 +1,6 @@
 import { SessionName, type MatchLength, type Session } from '@repo/domain'
 import { useEffect, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
-import { Sheet } from '@/components/ui/sheet'
 import { Slider } from '@/components/ui/slider'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -10,29 +9,6 @@ import { renameSession, setSessionRules } from '@/lib/data'
 import { useSettled } from '../../../-shared/use-settled'
 
 const fallbackMinutes = 10
-
-/** How this day is played: its name, team size, match length and places. Applies as it is set. */
-export function SessionRulesSheet({
-  open,
-  onOpenChange,
-  session,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  session: Session
-}) {
-  const intl = useIntl()
-  return (
-    <Sheet
-      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-      open={open}
-      onOpenChange={onOpenChange}
-      title={intl.formatMessage({ id: 'rules.title' })}
-    >
-      {open ? <Rules session={session} /> : null}
-    </Sheet>
-  )
-}
 
 /** Saved on leaving the field, as a label is: a name half typed is not a change. */
 function NameField({ session }: { session: Session }) {
@@ -58,7 +34,11 @@ function NameField({ session }: { session: Session }) {
 
 type RulesValue = { playersPerTeam: number; matchMinutes: MatchLength }
 
-function Rules({ session }: { session: Session }) {
+/**
+ * How this day is played: its name, team size, match length and places, the
+ * general section of the pelada's settings. Applies as it is set.
+ */
+export function SessionRules({ session }: { session: Session }) {
   const intl = useIntl()
   /* Confirmed first, so what is being set shows here until the API has it. */
   const [draft, setDraft] = useState<RulesValue>()

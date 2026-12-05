@@ -40,6 +40,7 @@ import { BackLink } from '../../../-shared/back-link'
 import { HistoryControls } from '../../../-shared/history-controls'
 import { HubBar, chipIconClass, hubIconClass, type HubBarItem } from '../../../-shared/hub-bar'
 import { PlacesButton } from '../../../-shared/places/places-button'
+import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { ChampionshipReview } from './review/championship-review'
@@ -382,26 +383,36 @@ export function ChampionshipHub({
                     <FormattedMessage id={`competitions.status.${competition.status}`} />
                   </Badge>
                 </h1>
-                <p className="truncate text-xs text-text-muted" data-testid="hub-facts">
-                  {preset ? (
-                    <>
-                      <FormattedMessage id={`preset.${preset}.name`} />
-                      {dot}
-                    </>
-                  ) : null}
-                  <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
-                  {dot}
-                  <FormattedMessage
-                    id="hub.minutes"
-                    values={{ minutes: competition.matchMinutes }}
-                  />
+                <div
+                  className="flex min-w-0 flex-wrap items-center gap-y-0.5 text-xs text-text-muted"
+                  data-testid="hub-facts"
+                >
+                  <p className="min-w-0 truncate">
+                    {preset ? (
+                      <>
+                        <FormattedMessage id={`preset.${preset}.name`} />
+                        {dot}
+                      </>
+                    ) : null}
+                    <FormattedMessage id="hub.size" values={{ size: competition.playersPerTeam }} />
+                    {dot}
+                    <FormattedMessage
+                      id="hub.minutes"
+                      values={{ minutes: competition.matchMinutes }}
+                    />
+                  </p>
+                  {/* Apart from the line, so "+1" is never cut off with it. */}
                   {venue ? (
                     <>
-                      {dot}
-                      {venue.name}
+                      <span className="whitespace-pre">{dot}</span>
+                      <PlacesSummary
+                        places={competitionPlaces(competition)}
+                        venues={venues}
+                        main="main"
+                      />
                     </>
                   ) : null}
-                </p>
+                </div>
               </div>
               {manages ? <ChampionshipReview competition={competition} /> : null}
               <HistoryControls />

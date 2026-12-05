@@ -4,6 +4,7 @@ import {
   sessionPlaces,
   squadOf,
   sides,
+  type MatchId,
   type MatchPlace,
   type PlayerId,
   type Side,
@@ -11,13 +12,16 @@ import {
   type Places,
 } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
-import { Volleyball } from 'lucide-react'
+import { ListPlus, Volleyball, X } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { control } from '@/components/ui/field'
+import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { recordMatch, useVenues } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { MatchUpPicker } from '../match-up/match-up-picker'
 import { useMatchUp } from '../match-up/use-match-up'
 import { type SessionDay } from '../use-session-day'
@@ -42,11 +46,14 @@ export function RecordMatchSheet({
   onOpenChange,
   day,
   kind,
+  onEvents,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   day: SessionDay
   kind: RecordKind
+  /** Goes on to log any other line of the match just saved (cards, moments, substitutions). */
+  onEvents: (matchId: MatchId, number: number) => void
 }) {
   const intl = useIntl()
   /* A fresh form for each match, also when several are entered in a row. */
@@ -68,9 +75,13 @@ export function RecordMatchSheet({
           <Form
             key={round}
             day={day}
-            onSaved={(another) => {
-              if (another) setRound(round + 1)
-              else onOpenChange(false)
+            onSaved={(next, matchId) => {
+              if (next === 'another') {
+                setRound(round + 1)
+                return
+              }
+              onOpenChange(false)
+              if (next === 'events') onEvents(matchId, day.play.matches.length + 1)
             }}
           />
         ) : (
@@ -160,8 +171,18 @@ function MatchForm({ day, onSaved }: { day: SessionDay; onSaved: () => void }) {
   )
 }
 
-/** One named goal: who scored it, or with `own` who put it in their own net from the other side. */
-type Named = { playerId: PlayerId; own: boolean }
+/**
+ * One named goal: who scored it, or with `own` who put it in their own net
+ * from the other side, and the minute when someone says it. Never filled in
+ * by itself: a match recorded afterwards had no clock.
+ */
+type Named = { playerId: PlayerId; own: boolean; minute: number | null }
+
+/** What follows a save: closing, a fresh form for the next match, or the match's other lines. */
+type AfterSave = 'close' | 'another' | 'events'
+
+/** The highest minute a goal can be given, as `MatchMinute` allows. */
+const lastMinute = 240
 
 const noScorers: Record<Side, Named[]> = { home: [], away: [] }
 
@@ -169,7 +190,13 @@ function otherSide(side: Side): Side {
   return side === 'home' ? 'away' : 'home'
 }
 
-function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) => void }) {
+function Form({
+  day,
+  onSaved,
+}: {
+  day: SessionDay
+  onSaved: (next: AfterSave, matchId: MatchId) => void
+}) {
   const intl = useIntl()
   const { session, play, squad, bonds } = day
   const matchUp = useMatchUp({ session, play, squad, bonds, mode: 'afterwards' })
@@ -195,7 +222,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
     )
   }
 
-  function save(another: boolean): void {
+  function save(next: AfterSave): void {
     setSaving(true)
     const goals = sides.flatMap((side) => {
       const named = namedFor(side)
@@ -205,6 +232,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
           teamId: pair[side].id,
           ...(goal === undefined ? {} : { scorerId: goal.playerId }),
           ...(goal?.own === true ? { ownGoal: true as const } : {}),
+          ...(goal === undefined || goal.minute === null ? {} : { minute: goal.minute }),
         }
       })
     })
@@ -213,9 +241,9 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
       ...pair,
       goals,
       ...(place === undefined ? {} : { place }),
-    }).then((saved) => {
+    }).then((matchId) => {
       setSaving(false)
-      if (saved !== undefined) onSaved(another)
+      if (matchId !== undefined) onSaved(next, matchId)
     })
   }
 
@@ -288,7 +316,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
                               onClick={() => {
                                 setScorers({
                                   ...scorers,
-                                  [side]: [...named, { playerId: id, own: false }],
+                                  [side]: [...named, { playerId: id, own: false, minute: null }],
                                 })
                               }}
                             >
@@ -322,7 +350,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
                                 onClick={() => {
                                   setScorers({
                                     ...scorers,
-                                    [side]: [...named, { playerId: id, own: true }],
+                                    [side]: [...named, { playerId: id, own: true, minute: null }],
                                   })
                                 }}
                               >
@@ -334,6 +362,16 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
                         })}
                       </ul>
                     </details>
+                    {named.length === 0 ? null : (
+                      <GoalMinutes
+                        team={pair[side].name}
+                        named={named}
+                        nameOf={(id) => nameOf(squad, id)}
+                        onChange={(next) => {
+                          setScorers({ ...scorers, [side]: next })
+                        }}
+                      />
+                    )}
                   </section>
                 )
               })
@@ -352,7 +390,7 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
           pending={saving}
           data-testid="record-save"
           onClick={() => {
-            save(false)
+            save('close')
           }}
         >
           <FormattedMessage id="record.save" />
@@ -362,12 +400,90 @@ function Form({ day, onSaved }: { day: SessionDay; onSaved: (another: boolean) =
           disabled={saving}
           data-testid="record-save-another"
           onClick={() => {
-            save(true)
+            save('another')
           }}
         >
           <FormattedMessage id="record.saveAnother" />
         </Button>
+        {/* Cards, moments, substitutions: logged on the saved match, one by one, as on its screen. */}
+        <Button
+          variant="ghost"
+          disabled={saving}
+          data-testid="record-save-events"
+          onClick={() => {
+            save('events')
+          }}
+        >
+          <ListPlus aria-hidden="true" className="size-4" />
+          <FormattedMessage id="record.saveEvents" />
+        </Button>
       </SheetFooter>
     </div>
+  )
+}
+
+/**
+ * The goals named for one side, in the order they were tapped, each with the
+ * minute it was scored when someone remembers it. Left empty, it is not
+ * known: the score never needs it.
+ */
+function GoalMinutes({
+  team,
+  named,
+  nameOf: nameFor,
+  onChange,
+}: {
+  team: string
+  named: readonly Named[]
+  nameOf: (id: PlayerId) => string
+  onChange: (next: Named[]) => void
+}) {
+  const intl = useIntl()
+  return (
+    <ol
+      aria-label={intl.formatMessage({ id: 'record.goals' }, { team })}
+      className="flex flex-col gap-1"
+      data-testid="record-goal-minutes"
+    >
+      {named.map((goal, index) => {
+        const name = nameFor(goal.playerId)
+        return (
+          // A goal has no id of its own until saved: its place in the order is what it is here.
+          <li key={index} className="flex min-h-11 items-center gap-2">
+            {goal.own ? (
+              <Volleyball aria-hidden="true" className="size-4 shrink-0 text-danger" />
+            ) : null}
+            <span className="min-w-0 flex-1 truncate text-sm">
+              {goal.own ? <FormattedMessage id="record.goal.own" values={{ name }} /> : name}
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              pattern="[0-9]*"
+              maxLength={3}
+              aria-label={intl.formatMessage({ id: 'record.goal.minute' }, { name })}
+              placeholder={intl.formatMessage({ id: 'record.goal.minute.placeholder' })}
+              value={goal.minute === null ? '' : String(goal.minute)}
+              data-testid={`record-goal-minute-${String(index)}`}
+              className={cn(control, 'h-11 w-20 shrink-0 px-3 text-center tabular-nums')}
+              onChange={(event) => {
+                const digits = event.target.value.replace(/\D/g, '')
+                const minute =
+                  digits === '' ? null : Math.min(lastMinute, Math.max(1, Number(digits)))
+                onChange(named.map((row, at) => (at === index ? { ...row, minute } : row)))
+              }}
+            />
+            <IconButton
+              label={intl.formatMessage({ id: 'record.goal.remove' }, { name })}
+              onClick={() => {
+                onChange(named.filter((_, at) => at !== index))
+              }}
+            >
+              <X aria-hidden="true" className="size-4" />
+            </IconButton>
+          </li>
+        )
+      })}
+    </ol>
   )
 }

@@ -23,7 +23,7 @@ import { type Recording } from '../-shared/recording/use-recording'
 import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { type SessionDay } from '../-shared/use-session-day'
 import { QuickExpense } from './quick-expense'
-import { SessionEditor } from './session-admin'
+import { CourtBooking } from './court-booking'
 
 const tileClass = cn(
   'flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-left text-sm font-semibold break-words',
@@ -290,7 +290,8 @@ export function QuickActions({
           ) : null}
         </div>
       ) : null}
-      {manages && session.status === 'scheduled' ? <SessionEditor session={session} /> : null}
+      {/* Changing the day and calling it off are in its settings, from the header. */}
+      {manages && session.status === 'scheduled' ? <CourtBooking session={session} /> : null}
       {manages && open && inviteId !== undefined ? (
         <Link
           to="/i/$inviteId"
