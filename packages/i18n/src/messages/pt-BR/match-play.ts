@@ -59,8 +59,6 @@ export const matchPlay = {
   'game.page.start.help':
     'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e quem deu o passe, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
   'game.page.scoreOnly': 'Só o placar',
-  'game.page.scoreOnly.description':
-    'O resultado entra na classificação agora. Quem marcou, os minutos e quem jogou podem ser completados depois, nesta página.',
   'game.page.scoreOnly.save': 'Salvar placar',
   'game.page.end.title': 'Encerrar o jogo?',
   'game.page.end.description':
@@ -77,6 +75,8 @@ export const matchPlay = {
   'game.page.missing.lineups':
     '{count, plural, one {Um time sem escalação} other {Os dois times sem escalação}}',
   'game.page.missing.lineups.action': 'Escalar',
+  'game.page.missing.whoPlayed': 'Quem jogou? Hoje contam os elencos inteiros',
+  'game.page.missing.whoPlayed.action': 'Conferir',
   'game.page.missing.more': 'Cartões, defesas e outros lances',
   'game.page.missing.more.action': 'Adicionar lance',
 }

@@ -3,6 +3,7 @@ import {
   scoringEvents,
   sideStart,
   squadOf,
+  timedMinutes,
   type Match,
   type MatchEvent,
 } from '@repo/domain'
@@ -21,7 +22,9 @@ import { type Squad } from '../../../../../-shared/use-squad'
  * What a game played or entered as a bare score still lacks, each one tap
  * from being filled: the goals with no scorer and no minute open the first
  * of them in the line's form (the next one comes up once it is saved), a side
- * with nobody opens the lineup editor, and any other line is one "+" away.
+ * with nobody opens the lineup editor, as does a game nobody ran the clock on
+ * whose sides are still the whole rosters (who played is a guess there), and
+ * any other line is one "+" away.
  * Every level of logging is valid, so nothing here is a fault: it is the
  * nudge to log what is known (C12.43).
  */
@@ -49,7 +52,19 @@ export function StillMissing({
     const side = sideStart(match, events, which)
     return side !== undefined && squadOf(side.lineup).length === 0
   }).length
-  if (unnamed.length + untimed.length + unlined === 0) return null
+  /*
+   * A bare score: no clock ran and nobody said who played, so each side is
+   * its whole roster, credited as having played. Once a lineup is fixed or a
+   * substitution logged, who played was said.
+   */
+  const guessed =
+    unlined === 0 &&
+    timedMinutes(match) === undefined &&
+    !events.some(
+      (event) =>
+        event.status === 'official' && (event.type === 'lineup' || event.type === 'substitution'),
+    )
+  if (unnamed.length + untimed.length + unlined === 0 && !guessed) return null
   const title = intl.formatMessage({ id: 'game.page.missing.title' })
 
   return (
@@ -100,6 +115,15 @@ export function StillMissing({
             onAct={onLineups}
           />
         )}
+        {guessed ? (
+          <Row
+            icon={<ClipboardList aria-hidden="true" className="size-5" />}
+            text={intl.formatMessage({ id: 'game.page.missing.whoPlayed' })}
+            action={intl.formatMessage({ id: 'game.page.missing.whoPlayed.action' })}
+            testId="missing-who-played"
+            onAct={onLineups}
+          />
+        ) : null}
         <Row
           icon={<Plus aria-hidden="true" className="size-5" />}
           text={intl.formatMessage({ id: 'game.page.missing.more' })}

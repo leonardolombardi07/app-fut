@@ -45,14 +45,18 @@ export function KickOff({
         </h2>
         <FieldHelp label={title} help={intl.formatMessage({ id: 'game.page.start.help' })} />
       </div>
-      {/* Side by side where there is room, the start the wider; one above the other on a phone. */}
-      <div className="grid grid-cols-1 gap-3 @2xl/game:grid-cols-3">
+      {/*
+       * The start is the way in; the bare score is quieter on purpose, under
+       * it on a phone and after it where there is room, so it never reads as
+       * an equal choice.
+       */}
+      <div className="flex flex-col gap-2 @2xl/game:flex-row @2xl/game:items-center @2xl/game:gap-4">
         <Button
           size="court"
           fullWidth
           pending={starting}
           data-testid="game-start"
-          className="@2xl/game:col-span-2"
+          className="@2xl/game:flex-1"
           onClick={() => {
             buzz([30, 50, 30])
             setStarting(true)
@@ -65,15 +69,14 @@ export function KickOff({
           <FormattedMessage id="game.page.start" />
         </Button>
         <Button
-          variant="secondary"
-          size="court"
-          fullWidth
+          variant="ghost"
           data-testid="game-score-only"
+          className="self-center"
           onClick={() => {
             setScoring(true)
           }}
         >
-          <Hash aria-hidden="true" className="size-5" />
+          <Hash aria-hidden="true" className="size-4" />
           <FormattedMessage id="game.page.scoreOnly" />
         </Button>
       </div>
@@ -123,7 +126,6 @@ function ScoreOnlySheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'game.page.scoreOnly' })}
-      description={intl.formatMessage({ id: 'game.page.scoreOnly.description' })}
       testId="score-only-sheet"
       footer={
         <Button

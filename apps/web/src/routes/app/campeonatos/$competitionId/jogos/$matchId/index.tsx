@@ -375,7 +375,10 @@ function Game({
   function openLineups(): void {
     setView('lineups')
     setLineupAsks((count) => count + 1)
-    lineupsSection?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    /* After the render that shows it: on a phone the section is hidden until its tab is picked. */
+    requestAnimationFrame(() => {
+      lineupsSection?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    })
   }
 
   const reinforcements = (
