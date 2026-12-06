@@ -27,14 +27,22 @@ export function courtOfDay(venues: readonly Venue[], day: DayDraft): Court | und
   )
 }
 
-/** A day at a place, starting from the day before it: the same time, and the same weekday to change. */
-export function dayAt(venue: Venue, after: DayDraft | undefined): DayDraft {
-  const [court, ...others] = venue.courts
+/**
+ * A day at a place, starting from the day before it: the same time, and the
+ * same weekday to change. The venue itself may not have been read yet, when it
+ * was put in the app a moment ago: the day then names no court.
+ */
+export function dayAt(
+  venueId: VenueId,
+  venue: Venue | undefined,
+  after: DayDraft | undefined,
+): DayDraft {
+  const [court, ...others] = venue?.courts ?? []
   return {
     id: newSlotId(),
     weekday: after?.weekday ?? 4,
     startTime: after?.startTime ?? '21:00',
-    venueId: venue.id,
+    venueId,
     /* A venue with one court leaves nothing to choose. */
     ...(court !== undefined && others.length === 0 ? { courtId: court.id } : {}),
   }

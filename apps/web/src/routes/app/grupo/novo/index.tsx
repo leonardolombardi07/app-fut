@@ -92,12 +92,19 @@ function NewGroupScreen() {
     places.every((place) => days.some((day) => day.venueId === place.id)) &&
     days.every((day) => ClockTime.safeParse(day.startTime).success)
 
+  /*
+   * By id and from the latest state: a venue put in the app a moment ago calls
+   * this from the render before it, where the list of venues does not have it yet.
+   */
   function addPlace(venueId: VenueId): void {
     const venue = venues.find((row) => row.id === venueId)
-    if (venue === undefined || placeIds.includes(venueId)) return
-    setPlaceIds([...placeIds, venueId])
+    setPlaceIds((current) => (current.includes(venueId) ? current : [...current, venueId]))
     /* A place is in the group only through a day there, so it comes with one. */
-    setDays([...days, dayAt(venue, days.at(-1))])
+    setDays((current) =>
+      current.some((day) => day.venueId === venueId)
+        ? current
+        : [...current, dayAt(venueId, venue, current.at(-1))],
+    )
   }
 
   function addDay(venueId: VenueId | undefined): void {
@@ -110,7 +117,7 @@ function NewGroupScreen() {
       places.find((place) => place.id === last?.venueId) ??
       places[0]
     if (venue === undefined) return
-    setDays([...days, dayAt(venue, last)])
+    setDays([...days, dayAt(venue.id, venue, last)])
   }
 
   async function submit(): Promise<void> {
