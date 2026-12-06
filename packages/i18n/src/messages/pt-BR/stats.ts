@@ -49,16 +49,17 @@ export const stats = {
   'stats.poster.failed': 'Não deu para gerar',
 
   'stats.me.title': 'Resumo',
-  'stats.me.empty': 'Você não aparece neste período',
+  'stats.me.empty': 'Você não tem números aqui',
   'stats.me.empty.hint':
-    'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada no período.',
-  'stats.me.empty.of': '{name} não aparece neste período',
+    'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada.',
+  'stats.me.empty.of': '{name} não tem números aqui',
   'stats.me.empty.of.hint':
-    'Os números aparecem quando há um jogo, um gol ou uma presença anotada no período.',
+    'Os números aparecem quando há um jogo, um gol ou uma presença anotada.',
   'stats.me.pick': 'Escolher jogador',
   'stats.me.pick.of': 'Números de {name}',
-  'stats.me.place': '{place}º do grupo',
-  'stats.me.fewGames': 'Entra no ranking com {count, plural, one {# pelada} other {# peladas}}',
+  'stats.me.place': '{place}º no ranking',
+  'stats.me.fewGames':
+    'Entra no ranking com {count, plural, one {# dia de jogo} other {# dias de jogo}}',
   'stats.me.noGames': 'Sem jogos registrados',
   'stats.me.days': 'de {total, plural, one {# dia de jogo} other {# dias de jogo}}',
   'stats.me.run.label': 'Maior sequência',
@@ -90,7 +91,7 @@ export const stats = {
   'stats.me.target.of.detail': 'Gols dele com passe de {name}',
   'stats.me.bestDay': 'Seu melhor dia',
   'stats.me.bestDay.of': 'Melhor dia de {name}',
-  'stats.me.bestDay.detail': 'Mais gols numa pelada do período',
+  'stats.me.bestDay.detail': 'Mais gols num dia de jogo',
   'stats.me.charm': 'Você como amuleto',
   'stats.me.charm.of': '{name} como amuleto',
   'stats.me.marks': 'Próximas marcas',
