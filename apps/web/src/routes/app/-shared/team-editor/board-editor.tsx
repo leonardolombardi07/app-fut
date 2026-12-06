@@ -10,7 +10,7 @@ import {
   type TeamSize,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Check, Goal, Shuffle, SquareKanban, UserPlus, X } from 'lucide-react'
+import { Check, Ellipsis, Goal, Shuffle, SquareKanban, UserPlus, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -140,6 +140,8 @@ export function BoardEditor({
   const [lens, setLens] = useState<Lens>('rating')
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
+  /* A phone's toolbar shows its less used tools in place of the rest. */
+  const [toolsOpen, setToolsOpen] = useState(false)
   const [tiesOf, setTiesOf] = useState<PlayerId>()
   /* What this person looks at: never saved, never part of an edit. */
   const [filter, setFilter] = useState<BoardFilter>(noFilter)
@@ -255,122 +257,159 @@ export function BoardEditor({
 
       {/*
         One bar, as a Trello board's header: how to look on the left; what
-        could be better, what to show and what to do on the right.
+        could be better, what to show and what to do on the right. On a phone
+        it is one row, from edge to edge inside a hub, right under the hub's header
+        (`data-lead`, C12.24): the view, making the teams and "..." stay, and
+        "..." swaps the row for the less used tools (sharing, suggestions,
+        order, what a card shows, the filter). They stay mounted while out of
+        sight, so a sheet opened from one stays open; swapping keeps each
+        menu beside its own button.
       */}
       <div
-        className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5"
+        className="flex items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5 md:flex-wrap @max-2xl/hub:-mx-4 @max-2xl/hub:rounded-none @max-2xl/hub:border-b @max-2xl/hub:border-border @max-2xl/hub:px-2 @max-2xl/hub:py-1"
         data-testid="teams-toolbar"
+        data-lead=""
       >
-        <ViewMenu
-          value={view}
-          onValueChange={setView}
-          options={views}
-          about="teams.view"
-          testId="teams-view"
-        />
-        {view === 'pitch' ? (
-          <LensMenu
-            variant="menu"
-            value={lens}
-            onValueChange={setLens}
-            options={teamLenses}
-            attributes
+        <div
+          className={cn(
+            'scroll-strip flex min-w-0 items-center gap-1.5 overflow-x-auto md:overflow-visible',
+            toolsOpen && 'max-md:hidden',
+          )}
+        >
+          <ViewMenu
+            value={view}
+            onValueChange={setView}
+            options={views}
+            about="teams.view"
+            testId="teams-view"
           />
-        ) : null}
-        {filtering ? (
-          <span
-            className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface pl-3 text-sm font-semibold max-sm:hidden"
-            data-testid="teams-filtered"
+          {view === 'pitch' ? (
+            <LensMenu
+              variant="menu"
+              value={lens}
+              onValueChange={setLens}
+              options={teamLenses}
+              attributes
+            />
+          ) : null}
+          {filtering ? (
+            <span
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full bg-surface pl-3 text-sm font-semibold max-sm:hidden"
+              data-testid="teams-filtered"
+            >
+              <FormattedMessage
+                id="board.filter.shown"
+                values={{ shown: sight.shown, total: sight.total }}
+              />
+              <IconButton
+                label={intl.formatMessage({ id: 'board.filter.clear' })}
+                className="size-9"
+                onClick={() => {
+                  setFilter(noFilter)
+                }}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </IconButton>
+            </span>
+          ) : null}
+        </div>
+        <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-md:gap-0 md:min-w-0 md:shrink md:flex-wrap">
+          <div className={cn('contents', !toolsOpen && 'max-md:hidden')} data-testid="teams-tools">
+            <ShareLineups
+              source={{ kind: 'board', place, teams: unsaved ? [] : teams }}
+              className="md:size-9"
+            />
+            <ZoomControls />
+            <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
+            <SuggestionsPanel
+              teams={teams}
+              squad={squad}
+              bonds={bonds}
+              ties={ties.view}
+              onEdit={editable ? (edit) => void commit(edit) : undefined}
+            />
+            {editable ? (
+              <SortMenu
+                available={view === 'board'}
+                onSortTeams={(sort) => {
+                  const edit = sortedTeams(intl, teamName, teams, squad, sort)
+                  if (edit) void commit(edit)
+                }}
+                onSortCards={(sort) => {
+                  setWaitingOrder(sort)
+                  const edit = sortedAll(intl, teams, squad, sort)
+                  if (edit) void commit(edit)
+                }}
+              />
+            ) : null}
+            {/* What a card shows: cards are only on the board, the pitch has its lens. */}
+            {view === 'board' ? <CardDisplayPanel games={status?.games} /> : null}
+            <FilterPanel
+              filter={filter}
+              onChange={setFilter}
+              teams={teams}
+              shown={sight.shown}
+              total={sight.total}
+            />
+          </div>
+          <div className={cn('contents', toolsOpen && 'max-md:hidden')}>
+            {editable && generates ? (
+              <>
+                <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
+                <Tooltip label={intl.formatMessage({ id: 'teams.generate' })}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={setups.length === 0}
+                    data-testid="teams-generate"
+                    className="max-md:mr-1"
+                    onClick={() => {
+                      setGenerating(true)
+                    }}
+                  >
+                    <Shuffle aria-hidden="true" className="size-4" />
+                    <span className="max-lg:sr-only">
+                      <FormattedMessage id="teams.generate" />
+                    </span>
+                  </Button>
+                </Tooltip>
+              </>
+            ) : null}
+            {editable && unsaved && !next ? (
+              <Button
+                size="sm"
+                pending={saving}
+                data-testid="teams-save"
+                onClick={() => {
+                  setSaving(true)
+                  void commit({ teams }).then(() => {
+                    setSaving(false)
+                  })
+                }}
+              >
+                <Check aria-hidden="true" className="size-4" />
+                <FormattedMessage id="teams.use" />
+              </Button>
+            ) : null}
+          </div>
+          {/* A phone's way to the tools above; a filter that is on shows on it, so it is not forgotten. */}
+          <IconButton
+            label={intl.formatMessage({ id: 'teams.toolbar.more' })}
+            aria-expanded={toolsOpen}
+            data-testid="teams-toolbar-more"
+            className="relative md:hidden"
+            onClick={() => {
+              setToolsOpen(!toolsOpen)
+            }}
           >
-            <FormattedMessage
-              id="board.filter.shown"
-              values={{ shown: sight.shown, total: sight.total }}
-            />
-            <IconButton
-              label={intl.formatMessage({ id: 'board.filter.clear' })}
-              className="size-9"
-              onClick={() => {
-                setFilter(noFilter)
-              }}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </IconButton>
-          </span>
-        ) : null}
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
-          <ShareLineups
-            source={{ kind: 'board', place, teams: unsaved ? [] : teams }}
-            className="md:size-9"
-          />
-          <ZoomControls />
-          <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
-          <SuggestionsPanel
-            teams={teams}
-            squad={squad}
-            bonds={bonds}
-            ties={ties.view}
-            onEdit={editable ? (edit) => void commit(edit) : undefined}
-          />
-          {editable ? (
-            <SortMenu
-              available={view === 'board'}
-              onSortTeams={(sort) => {
-                const edit = sortedTeams(intl, teamName, teams, squad, sort)
-                if (edit) void commit(edit)
-              }}
-              onSortCards={(sort) => {
-                setWaitingOrder(sort)
-                const edit = sortedAll(intl, teams, squad, sort)
-                if (edit) void commit(edit)
-              }}
-            />
-          ) : null}
-          {/* What a card shows: cards are only on the board, the pitch has its lens. */}
-          {view === 'board' ? <CardDisplayPanel games={status?.games} /> : null}
-          <FilterPanel
-            filter={filter}
-            onChange={setFilter}
-            teams={teams}
-            shown={sight.shown}
-            total={sight.total}
-          />
-          {editable && generates ? (
-            <>
-              <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
-              <Tooltip label={intl.formatMessage({ id: 'teams.generate' })}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={setups.length === 0}
-                  data-testid="teams-generate"
-                  onClick={() => {
-                    setGenerating(true)
-                  }}
-                >
-                  <Shuffle aria-hidden="true" className="size-4" />
-                  <span className="max-lg:sr-only">
-                    <FormattedMessage id="teams.generate" />
-                  </span>
-                </Button>
-              </Tooltip>
-            </>
-          ) : null}
-          {editable && unsaved && !next ? (
-            <Button
-              size="sm"
-              pending={saving}
-              data-testid="teams-save"
-              onClick={() => {
-                setSaving(true)
-                void commit({ teams }).then(() => {
-                  setSaving(false)
-                })
-              }}
-            >
-              <Check aria-hidden="true" className="size-4" />
-              <FormattedMessage id="teams.use" />
-            </Button>
-          ) : null}
+            {toolsOpen ? <X aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
+            {filtering && !toolsOpen ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-surface-muted bg-action"
+              />
+            ) : null}
+          </IconButton>
         </div>
       </div>
 

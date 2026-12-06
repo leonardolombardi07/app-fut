@@ -1,6 +1,7 @@
 /* Championships: formats, the hub and its areas, games, the schedule and rulings. */
 export const championship = {
   'championship.areas': 'Áreas do campeonato',
+  'championship.group.back': 'Voltar ao grupo',
   'championship.area.overview': 'Visão geral',
   'championship.area.table': 'Tabela',
   'championship.area.bracket': 'Chave',

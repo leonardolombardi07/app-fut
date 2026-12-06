@@ -58,6 +58,11 @@ type ScreenProps = {
    * covers the header rather than replacing it, so nothing below it moves.
    */
   condensed?: ReactNode
+  /**
+   * Off for a page one step under an area that is worked on, such as a match:
+   * a phone then shows no bottom bar under it (styles.css, `data-no-bar`).
+   */
+  bottomBar?: boolean
   className?: string
 }
 
@@ -78,12 +83,16 @@ export function Screen({
   width = 'wide',
   columns = false,
   condensed,
+  bottomBar = true,
   className,
 }: ScreenProps) {
   const above = kicker ?? group?.name
   return (
     /* It lays out for the width it gets, not the window's: a side panel can leave a wide window with a narrow column. */
-    <div className={cn('@container/screen', columns && 'lg:flex lg:h-dvh lg:flex-col')}>
+    <div
+      className={cn('@container/screen', columns && 'lg:flex lg:h-dvh lg:flex-col')}
+      {...(bottomBar ? {} : { 'data-no-bar': '' })}
+    >
       {/* Headers scroll away with the page; only a condensed summary is worth keeping in view. */}
       <div className={cn('z-20', condensed !== undefined && 'sticky top-0')}>
         <GroupPaint colour={group?.colour} className="border-b border-border bg-surface">

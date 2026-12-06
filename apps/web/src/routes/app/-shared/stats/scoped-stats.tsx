@@ -241,7 +241,8 @@ export function ScopedStats<Lead extends string = never>({
 
   return (
     <PeekProvider peek={openPlayer}>
-      <div className="lg:flex lg:items-start lg:gap-6" data-testid="scoped-stats">
+      {/* It opens with its tabs: a hub puts them right under its header on a phone. */}
+      <div className="lg:flex lg:items-start lg:gap-6" data-testid="scoped-stats" data-lead="">
         <div className="min-w-0 flex-1">
           <Tabs
             label={intl.formatMessage({ id: 'stats.tabs' })}

@@ -446,11 +446,50 @@
  * Inside a pelada or a championship on a phone, the hub's own areas are the
  * bottom bar (`HubBar`, `data-hub-bar`) and the app's bar steps aside. Keyed
  * to the hub bar being on screen, not to the address, so a page under a hub
- * that draws none (a match, a team, a 404) keeps the app's bar.
+ * that draws none (a team, a 404) keeps the app's bar.
+ *
+ * A match (a pelada's or a championship game) is a page to read and work on,
+ * one step under its area, with its back arrow as the way out: on a phone it
+ * has no bottom bar at all (C12.26, `data-no-bar`). Everything that keeps
+ * room for the bar (`pb-nav`, `bottom-over-nav`, `max-h-pane`) reads
+ * `--nav-bar`, so the bar's room goes with it, down to the device's inset.
  */
 @media (width < 48rem) {
-  body:has([data-hub-bar]) [data-app-bar] {
+  body:has([data-hub-bar]) [data-app-bar],
+  body:has([data-no-bar]) [data-app-bar] {
     display: none;
+  }
+  :root:has([data-no-bar]) {
+    --nav-bar: env(safe-area-inset-bottom, 0px);
+  }
+  /*
+   * A hub's area that opens with a bar of its own (a pelada's Jogadores and
+   * its tabs, Times and its toolbar: `data-lead`) puts it right under the
+   * header: a gap above it reads as a second header (C12.24). The bar is the
+   * area's first thing, or the first thing of its first block, after the
+   * area's hidden heading if it has one.
+   */
+  [data-hub-main]:has(> [data-lead]:first-child),
+  [data-hub-main]:has(> .sr-only:first-child + [data-lead]),
+  [data-hub-main]:has(> :first-child > [data-lead]:first-child),
+  [data-hub-main]:has(> .sr-only:first-child + * > [data-lead]:first-child) {
+    padding-top: 0;
+  }
+}
+
+/*
+ * A hub's title block (a pelada's, a championship's). On a narrow hub it is
+ * one row: the title over its facts, then the area's actions and the tools
+ * at the end, each spanning both lines. From `@lg/hub` the tools sit right
+ * beside the title, the actions at the far end, the facts under them all.
+ * Children place themselves with `col-start-*` and `row-*`.
+ */
+@utility hub-title {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  @container hub (width >= 32rem) {
+    grid-template-columns: minmax(0, max-content) auto 1fr;
   }
 }
 

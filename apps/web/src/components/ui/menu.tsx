@@ -143,6 +143,11 @@ export function MenuSubmenu({
   )
 }
 
+/** A line between items that do different kinds of things, such as leaving where the menu is. */
+export function MenuSeparator() {
+  return <BaseMenu.Separator className="my-1 h-px bg-border" />
+}
+
 /** Related items under a heading. */
 export function MenuGroup({ heading, children }: { heading: ReactNode; children: ReactNode }) {
   return (

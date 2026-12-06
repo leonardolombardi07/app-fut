@@ -15,11 +15,7 @@ import { type Squad } from '../../../-shared/use-squad'
  */
 export function SessionLevel({ squad }: { squad: Squad }) {
   const intl = useIntl()
-  const format = useFormat()
-  const ids = squad.poolIds
-  const level = levelOfPeople(ids, squad)
-  const groups = strengthOf(ids, squad)
-  const shown = level.average === null ? unknownValue : format.average(level.average)
+  const { level, shown } = useLevel(squad)
   return (
     <Popover
       openOnHover
@@ -49,35 +45,61 @@ export function SessionLevel({ squad }: { squad: Squad }) {
         </button>
       }
     >
-      <div className="flex flex-col gap-3" data-testid="session-level-card">
-        <p className="flex items-baseline justify-between gap-2 text-sm">
-          <span className="text-text-muted">
-            <FormattedMessage id="session.level.count" values={{ count: ids.length }} />
-            {level.unknown === 0 ? null : (
-              <>
-                {dot}
-                <FormattedMessage id="session.level.unknown" values={{ count: level.unknown }} />
-              </>
-            )}
-          </span>
-          <span className="font-display text-2xl leading-none tabular-nums">{shown}</span>
-        </p>
-        <dl className="grid grid-cols-3 gap-x-4 gap-y-1">
-          {groups.map(({ group, value }) => (
-            <div key={group} className="flex items-baseline justify-between gap-2">
-              <dt className="text-xs font-semibold text-text-muted uppercase">
-                <abbr
-                  title={intl.formatMessage({ id: `attribute.group.${group}` })}
-                  className="no-underline"
-                >
-                  <FormattedMessage id={`attribute.short.${group}`} />
-                </abbr>
-              </dt>
-              <dd className="font-semibold tabular-nums">{format.score(value)}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <LevelCard squad={squad} />
     </Popover>
+  )
+}
+
+/** The average level, and how it is shown: a dash while nobody has a rating. */
+export function useLevel(squad: Squad): {
+  level: ReturnType<typeof levelOfPeople>
+  shown: string
+} {
+  const format = useFormat()
+  const level = levelOfPeople(squad.poolIds, squad)
+  return { level, shown: level.average === null ? unknownValue : format.average(level.average) }
+}
+
+/**
+ * The level in full: how many it counts and the strength per group of
+ * attributes. Beside the chip on a wide header, in a sheet from the "..."
+ * menu where the header is narrow.
+ */
+export function LevelCard({ squad }: { squad: Squad }) {
+  const intl = useIntl()
+  const format = useFormat()
+  const ids = squad.poolIds
+  const { level, shown } = useLevel(squad)
+  const groups = strengthOf(ids, squad)
+  return (
+    <div className="flex flex-col gap-3" data-testid="session-level-card">
+      <p className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-text-muted">
+          <FormattedMessage id="session.level.count" values={{ count: ids.length }} />
+          {level.unknown === 0 ? null : (
+            <>
+              {dot}
+              <FormattedMessage id="session.level.unknown" values={{ count: level.unknown }} />
+            </>
+          )}
+        </span>
+        <span className="font-display text-2xl leading-none tabular-nums">{shown}</span>
+      </p>
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-1">
+        {groups.map(({ group, value }) => (
+          <div key={group} className="flex items-baseline justify-between gap-2">
+            <dt className="text-xs font-semibold text-text-muted uppercase">
+              <abbr
+                title={intl.formatMessage({ id: `attribute.group.${group}` })}
+                className="no-underline"
+              >
+                <FormattedMessage id={`attribute.short.${group}`} />
+              </abbr>
+            </dt>
+            <dd className="font-semibold tabular-nums">{format.score(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   )
 }

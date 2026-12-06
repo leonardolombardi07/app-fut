@@ -55,6 +55,7 @@ export const squad = {
   'teams.leads': '{team} é melhor em {groups}',
   'teams.leads.none': '{team} não lidera em nenhum atributo',
   'teams.generate': 'Montar times automaticamente',
+  'teams.toolbar.more': 'Mais ferramentas',
   'teams.generate.description': 'É um ponto de partida. Cada toque dá outra opção.',
   'teams.generate.submit': 'Montar',
   'teams.friendship': 'Equilíbrio ou amizade',
