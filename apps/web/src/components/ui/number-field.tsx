@@ -100,6 +100,7 @@ export function NumberField({
           id={id}
           type="text"
           inputMode="numeric"
+          pattern="[0-9]*"
           autoComplete="off"
           maxLength={String(max).length}
           placeholder={String(start)}
@@ -110,6 +111,13 @@ export function NumberField({
           aria-describedby={described ? `${id}-message` : undefined}
           data-testid={testId}
           className="min-w-0 flex-1 bg-transparent text-center text-base tabular-nums outline-none placeholder:text-text-muted"
+          onFocus={(event) => {
+            /* Selected whole, so a new number replaces the old one. */
+            event.currentTarget.select()
+          }}
+          onMouseUp={(event) => {
+            event.preventDefault()
+          }}
           onChange={(event) => {
             setDraft(event.target.value.replace(/\D/g, ''))
           }}

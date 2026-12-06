@@ -2,6 +2,7 @@ import { sides, type Side } from '@repo/domain'
 import { Minus, Plus } from 'lucide-react'
 import { useId } from 'react'
 import { IconButton } from '@/components/ui/icon-button'
+import { NumberInput } from '@/components/ui/number-input'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 
@@ -106,12 +107,17 @@ export function ScoreSides({
                 >
                   <Minus aria-hidden="true" />
                 </IconButton>
-                <output
-                  className="min-w-12 text-center font-display text-5xl leading-none tabular-nums"
-                  data-testid={team.testId}
-                >
-                  {team.value}
-                </output>
+                <NumberInput
+                  label={team.name}
+                  value={team.value}
+                  min={team.min}
+                  max={team.max}
+                  onValueChange={(next) => {
+                    onChange(side, next)
+                  }}
+                  className="w-20 font-display text-5xl leading-none"
+                  {...(team.testId === undefined ? {} : { testId: team.testId })}
+                />
                 <IconButton
                   label={team.increaseLabel}
                   disabled={team.value >= team.max}

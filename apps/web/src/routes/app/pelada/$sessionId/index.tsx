@@ -179,6 +179,7 @@ function SessionDetail({ session }: { session: Session }) {
       onAddGuest={() => {
         setGuestOpen(true)
       }}
+      onOpenList={openPresence}
     />
   ) : null
   const keeper = (
@@ -209,7 +210,7 @@ function SessionDetail({ session }: { session: Session }) {
         }
       />
     ) : null
-  const ledger = member ? <LedgerCard key="ledger" session={session} /> : null
+  const ledger = member ? <LedgerCard key="ledger" session={session} money={money} /> : null
   /* Right after the day is when people remember how everyone played. */
   const reviews =
     member && session.status === 'finished' ? (

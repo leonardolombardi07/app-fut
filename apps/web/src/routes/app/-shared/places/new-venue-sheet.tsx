@@ -79,6 +79,11 @@ function NewVenueSheetContent({
         className="flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
+          /*
+           * Opened from inside another form (a place picker in the new-pelada
+           * drawer), a submit bubbles up the React tree to that form too.
+           */
+          event.stopPropagation()
           if (!valid) {
             setShowError(true)
             return

@@ -9,6 +9,7 @@ import {
   type Venue,
   type VenueId,
 } from '@repo/domain'
+import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -22,7 +23,8 @@ import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { PlaceSelect, courtOf, type Place } from './place-select'
+import { courtOf, type Place } from './place-select'
+import { PlacePicker } from './places/place-picker'
 import { MoreVenues } from './places/more-venues'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
@@ -222,6 +224,7 @@ function ScheduleDrawer({
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const navigate = useNavigate()
   const at = useNow()
   const formId = useId()
   const venues = useVenues()
@@ -290,7 +293,10 @@ function ScheduleDrawer({
       courtCost: cost,
     })
     setSaving(false)
-    if (created) onOpenChange(false)
+    if (created === undefined) return
+    onOpenChange(false)
+    /* What comes next (who plays, the teams, the court) is done on the pelada's own page. */
+    void navigate({ to: '/app/pelada/$sessionId', params: { sessionId: created } })
   }
 
   function sourceLabel(source: Source): { title: string; place: string } {
@@ -404,27 +410,34 @@ function ScheduleDrawer({
           </div>
         ) : null}
 
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label={intl.formatMessage({ id: 'create.session.day' })}
-            required
-            type="date"
-            value={draft.day}
-            onChange={(event) => {
-              change({ day: event.target.value })
-            }}
-            data-testid="schedule-day"
-          />
-          <TextField
-            label={intl.formatMessage({ id: 'create.session.time' })}
-            required
-            type="time"
-            value={draft.time}
-            onChange={(event) => {
-              change({ time: event.target.value })
-            }}
-            data-testid="schedule-time"
-          />
+        {/*
+          A phone's native date and time boxes do not fit side by side: each
+          takes the whole row there, and they pair up once the drawer is wide.
+        */}
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+            <TextField
+              label={intl.formatMessage({ id: 'create.session.day' })}
+              required
+              type="date"
+              value={draft.day}
+              {...(startsAt === undefined ? {} : { hint: format.day(startsAt) })}
+              onChange={(event) => {
+                change({ day: event.target.value })
+              }}
+              data-testid="schedule-day"
+            />
+            <TextField
+              label={intl.formatMessage({ id: 'create.session.time' })}
+              required
+              type="time"
+              value={draft.time}
+              onChange={(event) => {
+                change({ time: event.target.value })
+              }}
+              data-testid="schedule-time"
+            />
+          </div>
         </div>
         {showErrors && !whenValid ? (
           <p role="alert" className="-mt-3 text-sm text-danger">
@@ -433,9 +446,9 @@ function ScheduleDrawer({
         ) : null}
         {/* The main place, then any other the day also plays at. */}
         <div className="flex flex-col gap-2">
-          <PlaceSelect
+          <PlacePicker
             required
-            venues={venues}
+            groupId={group.id}
             value={draft.place}
             onValueChange={(place) => {
               /* Another court, another usual size; the main venue is not one of the others. */

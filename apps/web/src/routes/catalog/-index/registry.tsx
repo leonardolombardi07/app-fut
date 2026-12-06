@@ -39,6 +39,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
 import { SidePanel } from '@/components/ui/side-panel'
 import { Slider } from '@/components/ui/slider'
+import { NumberInput } from '@/components/ui/number-input'
 import { Stepper } from '@/components/ui/stepper'
 import { StripArrows } from '@/components/ui/strip-arrows'
 import { Switch } from '@/components/ui/switch'
@@ -457,26 +458,48 @@ function StepperDemo({
   initial,
   disabled,
   help,
+  max = 9,
+  step,
+  label = 'Gols do Azul',
 }: {
   initial: number
   disabled?: boolean
   help?: string
+  max?: number
+  step?: number
+  label?: string
 }) {
   const [value, setValue] = useState(initial)
   return (
-    <div className="w-64">
+    <div className="w-72">
       <Stepper
-        label="Gols do Azul"
+        label={label}
         {...(help === undefined ? {} : { help })}
-        decreaseLabel="Um gol a menos"
-        increaseLabel="Um gol a mais"
+        decreaseLabel="Um a menos"
+        increaseLabel="Um a mais"
         value={value}
         onValueChange={setValue}
         min={0}
-        max={9}
+        max={max}
+        {...(step === undefined ? {} : { step })}
         {...(disabled === undefined ? {} : { disabled })}
       />
     </div>
+  )
+}
+
+function NumberInputDemo({ initial, disabled }: { initial: number; disabled?: boolean }) {
+  const [value, setValue] = useState(initial)
+  return (
+    <NumberInput
+      label="Gols"
+      value={value}
+      onValueChange={setValue}
+      min={0}
+      max={99}
+      className="w-20 font-display text-5xl leading-none"
+      {...(disabled === undefined ? {} : { disabled })}
+    />
   )
 }
 
@@ -1512,6 +1535,23 @@ export const catalog: CatalogEntry[] = [
         render: () => <StepperDemo initial={3} help="Conta só os gols da partida em andamento." />,
       },
       { name: 'required, with help', render: () => <FieldControlsDemo control="stepper" /> },
+      {
+        name: 'two digits (click the number, type, then leave it)',
+        render: () => <StepperDemo initial={16} max={99} label="Vagas" />,
+      },
+      {
+        name: 'steps of five, three digits',
+        render: () => <StepperDemo initial={90} max={120} step={5} label="Minutos" />,
+      },
+    ],
+  },
+  {
+    id: 'number-input',
+    title: 'NumberInput',
+    states: [
+      { name: 'typed or stepped with the arrows', render: () => <NumberInputDemo initial={3} /> },
+      { name: 'two digits', render: () => <NumberInputDemo initial={12} /> },
+      { name: 'disabled', render: () => <NumberInputDemo initial={3} disabled /> },
     ],
   },
   {

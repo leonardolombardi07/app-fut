@@ -21,6 +21,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { StageCard } from '@/components/ui/card'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
+import { NumberInput } from '@/components/ui/number-input'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -246,16 +247,17 @@ export function BestTeam({
                 >
                   <Minus aria-hidden="true" className="size-4" />
                 </IconButton>
-                <output
-                  className="min-w-6 text-center font-stencil text-xl leading-none tabular-nums"
-                  data-testid="best-team-size"
-                >
-                  <span className="sr-only">
-                    {intl.formatMessage({ id: 'team.size' })}
-                    {space}
-                  </span>
-                  {shape.size}
-                </output>
+                <NumberInput
+                  label={intl.formatMessage({ id: 'team.size' })}
+                  value={shape.size}
+                  min={2}
+                  max={11}
+                  onValueChange={(next) => {
+                    onShapeChange({ size: next, formation: defaultFormation(next) })
+                  }}
+                  className="font-stencil text-xl leading-none hover:border-stage-line focus:border-volt"
+                  testId="best-team-size"
+                />
                 <IconButton
                   tone="onStage"
                   label={intl.formatMessage({ id: 'team.size.more' })}

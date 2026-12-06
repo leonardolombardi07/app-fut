@@ -1,6 +1,8 @@
 import { Minus, Plus } from 'lucide-react'
+import { useId } from 'react'
 import { FieldHelp, RequiredMark } from './field'
 import { IconButton } from './icon-button'
+import { NumberInput } from './number-input'
 
 type StepperProps = {
   /** Names what is being counted. Shown next to the control. */
@@ -23,7 +25,11 @@ type StepperProps = {
   testId?: string
 }
 
-/** A small whole number changed one tap at a time: goals, team size, minutes. */
+/**
+ * A small whole number changed one tap at a time, or typed: goals, team size,
+ * minutes. The number itself is a box that selects itself on focus, so a new
+ * number can be typed over it with the phone's numeric keypad.
+ */
 export function Stepper({
   label,
   help,
@@ -38,10 +44,11 @@ export function Stepper({
   disabled = false,
   testId,
 }: StepperProps) {
+  const labelId = useId()
   return (
     <div className="flex min-h-12 items-center justify-between gap-3">
       <span className="flex min-w-0 items-center gap-1">
-        <span className="min-w-0 font-semibold break-words">
+        <span id={labelId} className="min-w-0 font-semibold break-words">
           {label}
           {required ? <RequiredMark /> : null}
         </span>
@@ -59,12 +66,17 @@ export function Stepper({
         >
           <Minus aria-hidden="true" />
         </IconButton>
-        <output
-          className="min-w-10 text-center font-display text-3xl leading-none"
-          data-testid={testId}
-        >
-          {value}
-        </output>
+        <NumberInput
+          value={value}
+          onValueChange={onValueChange}
+          min={min}
+          max={max}
+          step={step}
+          disabled={disabled}
+          labelledBy={labelId}
+          className="font-display text-3xl leading-none"
+          {...(testId === undefined ? {} : { testId })}
+        />
         <IconButton
           label={increaseLabel}
           disabled={disabled || value >= max}
