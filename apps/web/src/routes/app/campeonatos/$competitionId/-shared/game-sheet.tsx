@@ -27,6 +27,8 @@ import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { discardMatch, planGames, recordWalkover, restoreGame } from '@/lib/data'
 import { ClashText } from '@/lib/competition/clash-text'
+import { tieSettledBy } from '@/lib/competition/tie-of'
+import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { type Championship } from '@/lib/competition/use-championship'
 import { usePlayers } from '@/lib/data'
 import { AbandonPanel } from './abandon-panel'
@@ -195,6 +197,14 @@ function GameBody({
         </span>
         <span className="min-w-0 flex-1 truncate text-left font-semibold">{awayName}</span>
       </p>
+      {result && result.absent === undefined ? (
+        <ResultNote
+          result={gameResultOf(match, log, tieSettledBy(view, match.id))}
+          names={{ home: homeName, away: awayName }}
+          tie={tieSettledBy(view, match.id)}
+          className="-mt-2 text-center"
+        />
+      ) : null}
 
       {outcome === 'annulled' ? (
         <p role="status" className="rounded-xl bg-surface-muted p-3 text-sm">

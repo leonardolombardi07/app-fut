@@ -148,7 +148,7 @@ export function StandingsTable({
     (column) =>
       ((column !== 'yellows' && column !== 'reds') ||
         rows.some((row) => row.yellows + row.reds > 0)) &&
-      (column !== 'shootoutWon' || shootouts || rows.some((row) => row.shootoutWon > 0)),
+      (column !== 'shootoutWon' || shootouts),
   )
   const shown = numberColumns.filter((column) => offered.includes(column))
   function columnClass(column: StandingsColumn): string {

@@ -183,7 +183,6 @@ export const championship = {
   'bracket.round.number': 'Rodada {round}',
   'bracket.leg.first': 'Ida {score}',
   'bracket.leg.second': 'Volta {score}',
-  'bracket.decided.shootout': 'Pên. {score}',
   'bracket.decided.lots': 'Sorteio',
   'bracket.decided.betterPlaced': 'Melhor campanha',
 

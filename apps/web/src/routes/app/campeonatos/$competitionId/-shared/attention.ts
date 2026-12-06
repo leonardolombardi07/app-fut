@@ -73,7 +73,11 @@ export function attentionOf(championship: Championship, nowMs: number): Attentio
     ),
   )
   const tableDraws = matches.filter((match) => {
-    if (match.context.kind !== 'competition' || !shootoutStages.has(match.context.stageId)) {
+    if (
+      match.status !== 'finished' ||
+      match.context.kind !== 'competition' ||
+      !shootoutStages.has(match.context.stageId)
+    ) {
       return false
     }
     const outcome = view.outcomes.get(match.id)
