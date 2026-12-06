@@ -10,6 +10,7 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
+import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
@@ -184,6 +185,7 @@ export function BracketView({
   events,
   entrants,
   onOpenGame,
+  gameLink,
 }: {
   stage: BracketStage
   part?: BracketPart
@@ -195,6 +197,11 @@ export function BracketView({
   entrants: number
   /** For an organizer: open the next game of a tie. */
   onOpenGame?: (match: Match) => void
+  /**
+   * Where there is no sheet to open: wraps a tie in a link to its next game's
+   * page, so the whole tie is one tap target.
+   */
+  gameLink?: ((match: Match, className: string, content: ReactNode) => ReactNode) | undefined
 }) {
   let size = 2
   while (size < entrants) size *= 2
@@ -251,7 +258,13 @@ export function BracketView({
                       const key = `${part === 'knockout' ? '' : `${part}-`}${String(tie.round)}-${String(tie.index)}`
                       return (
                         <li key={key} data-testid={`tie-${key}`}>
-                          {onOpenGame && next ? (
+                          {onOpenGame === undefined && gameLink && next ? (
+                            gameLink(
+                              next,
+                              'block w-full rounded-2xl border border-border p-3 hover:bg-surface-muted',
+                              body,
+                            )
+                          ) : onOpenGame && next ? (
                             <button
                               type="button"
                               onClick={() => {

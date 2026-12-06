@@ -7,7 +7,7 @@ import {
   slotsOf,
   type Match,
 } from '@repo/domain'
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { CalendarClock, GanttChart, List, UserCheck, Wand2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -58,6 +58,7 @@ function midnight(instant: string | number): Date {
 
 function Schedule({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
+  const navigate = useNavigate()
   const format = useFormat()
   const at = useNow()
   const { competition, matches, teams, view } = championship
@@ -202,7 +203,13 @@ function Schedule({ championship, manages }: { championship: Championship; manag
             editable={editable}
             tray={manages ? tray : []}
             onOpen={(match) => {
+              /* Who has no game sheet goes to the game's page, as from the list. */
               if (manages) setOpenId(match.id)
+              else
+                void navigate({
+                  to: '/app/campeonatos/$competitionId/jogos/$matchId',
+                  params: { competitionId: competition.id, matchId: match.id },
+                })
             }}
             onPlace={place}
           />
@@ -226,6 +233,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
                   tie={settled.get(match.id)}
                   courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
                   clashes={clashes.get(match.id)?.length ?? 0}
+                  page={{ competitionId: competition.id }}
                   {...(manages
                     ? {
                         onOpen: () => {

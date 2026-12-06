@@ -93,7 +93,12 @@ function History({ championship }: { championship: Championship }) {
           data-testid="history"
         >
           {shown.map((entry) => (
-            <LogLine key={entry.id} entry={entry} describe={describe} />
+            <LogLine
+              key={entry.id}
+              entry={entry}
+              describe={describe}
+              competitionId={championship.competition.id}
+            />
           ))}
         </ol>
       )}

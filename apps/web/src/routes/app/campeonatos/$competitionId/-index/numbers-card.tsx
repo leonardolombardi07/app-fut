@@ -1,4 +1,9 @@
-import { type ChampionshipNumbers, type CompetitionId, type CompetitionTeam } from '@repo/domain'
+import {
+  type ChampionshipNumbers,
+  type CompetitionId,
+  type CompetitionTeam,
+  type MatchId,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
@@ -23,6 +28,8 @@ type Tile = {
   /** The teams the hint names, whose badges lead it. */
   teams?: readonly (CompetitionTeam | undefined)[]
   to?: Target
+  /** The one game the number is about: it opens that game's page. */
+  game?: MatchId
 }
 
 const tileClass =
@@ -100,7 +107,7 @@ export function NumbersCard({
             value: scoreText(biggest),
             hint: `${teamNameById(teamName, teams, biggestMatch.homeTeamId)}${space}${versus}${space}${teamNameById(teamName, teams, biggestMatch.awayTeamId)}`,
             teams: [teams.get(biggestMatch.homeTeamId), teams.get(biggestMatch.awayTeamId)],
-            to: '/app/campeonatos/$competitionId/jogos' as const,
+            game: biggestMatch.id,
           } satisfies Tile,
         ]),
   ]
@@ -138,6 +145,18 @@ function TileBody({ tile, competitionId }: { tile: Tile; competitionId: Competit
       )}
     </>
   )
+  if (tile.game !== undefined) {
+    return (
+      <Link
+        to="/app/campeonatos/$competitionId/jogos/$matchId"
+        params={{ competitionId, matchId: tile.game }}
+        data-testid={`numbers-${tile.key}`}
+        className={cn(tileClass, 'hover:bg-surface-muted')}
+      >
+        {content}
+      </Link>
+    )
+  }
   if (tile.to === undefined) {
     return (
       <div className={tileClass} data-testid={`numbers-${tile.key}`}>

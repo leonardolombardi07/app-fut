@@ -15,6 +15,7 @@ import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
 import { TeamMark } from '../-shared/team-mark'
+import { TeamLink } from '../-shared/team-link'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -85,6 +86,15 @@ function Tables({ championship, manages }: { championship: Championship; manages
                         caption={caption}
                         testId={`standings-${String(group)}`}
                         shootouts={isTableStage(state.stage) && state.stage.shootout !== undefined}
+                        teamLink={(teamId, content) => (
+                          <TeamLink
+                            competition={competition}
+                            teamId={teamId}
+                            className="flex min-h-11 min-w-0 items-center gap-2"
+                          >
+                            {content}
+                          </TeamLink>
+                        )}
                       />
                       {manages && state.complete ? (
                         <Lots championship={championship} state={state} group={group} rows={rows} />
@@ -118,15 +128,21 @@ function SwissNotes({
       </p>
       {state.byes.map((teamId, index) =>
         teamId ? (
-          <p key={index} className="flex items-center gap-2 text-text-muted">
-            <TeamMark team={championship.teams.get(teamId)} />
-            <FormattedMessage
-              id="swiss.bye"
-              values={{
-                round: index + 1,
-                team: teamNameById(teamName, championship.teams, teamId),
-              }}
-            />
+          <p key={index} className="text-text-muted">
+            <TeamLink
+              competition={championship.competition}
+              teamId={teamId}
+              className="inline-flex min-h-11 items-center gap-2"
+            >
+              <TeamMark team={championship.teams.get(teamId)} />
+              <FormattedMessage
+                id="swiss.bye"
+                values={{
+                  round: index + 1,
+                  team: teamNameById(teamName, championship.teams, teamId),
+                }}
+              />
+            </TeamLink>
           </p>
         ) : null,
       )}

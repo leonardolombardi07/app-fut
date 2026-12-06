@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { Link, createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -50,7 +50,21 @@ function Brackets({ championship, manages }: { championship: Championship; manag
                         setOpenId(match.id)
                       },
                     }
-                  : {})}
+                  : {
+                      gameLink: (match, className, content) => (
+                        <Link
+                          to="/app/campeonatos/$competitionId/jogos/$matchId"
+                          params={{
+                            competitionId: championship.competition.id,
+                            matchId: match.id,
+                          }}
+                          data-testid={`tie-game-${match.id}`}
+                          className={className}
+                        >
+                          {content}
+                        </Link>
+                      ),
+                    })}
               />
             )}
           </Section>
