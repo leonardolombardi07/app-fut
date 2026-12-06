@@ -1,6 +1,7 @@
 import { type MessageKey } from '@repo/i18n'
 import { ChevronDown, type LucideIcon } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { cn } from '@/lib/cn'
 import { chipClass } from '@/components/ui/chip'
 import { ComboboxMenu } from '@/components/ui/combobox'
 import { colon } from '@/lib/punctuation'
@@ -17,6 +18,7 @@ export function ViewMenu<View extends string>({
   options,
   about,
   testId,
+  collapse = false,
 }: {
   value: View
   onValueChange: (view: View) => void
@@ -24,6 +26,11 @@ export function ViewMenu<View extends string>({
   /** What the choice is about, e.g. "Ver times como". */
   about: MessageKey
   testId: string
+  /**
+   * Only the view's icon on a phone, as the toolbar's other controls there:
+   * the name stays for screen readers, and the list says it in full.
+   */
+  collapse?: boolean
 }) {
   const intl = useIntl()
   const current = options.find((option) => option.value === value) ?? options[0]
@@ -40,14 +47,23 @@ export function ViewMenu<View extends string>({
       }))}
       onValueChange={onValueChange}
       trigger={
-        <button type="button" className={chipClass(true)} data-testid={testId}>
+        <button
+          type="button"
+          className={cn(
+            chipClass(true),
+            collapse && 'max-md:min-w-11 max-md:justify-center max-md:px-0',
+          )}
+          data-testid={testId}
+        >
           <current.icon aria-hidden="true" className="size-4" />
           <span className="sr-only">
             {intl.formatMessage({ id: about })}
             {colon}
           </span>
-          <FormattedMessage id={current.label} />
-          <ChevronDown aria-hidden="true" className="size-4" />
+          <span className={cn(collapse && 'max-md:sr-only')}>
+            <FormattedMessage id={current.label} />
+          </span>
+          <ChevronDown aria-hidden="true" className={cn('size-4', collapse && 'max-md:hidden')} />
         </button>
       }
     />
