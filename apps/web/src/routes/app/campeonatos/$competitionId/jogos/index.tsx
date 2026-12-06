@@ -31,6 +31,7 @@ import { AddGameSheet } from './-index/add-game-sheet'
 import { GameMenu } from './-index/game-menu'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
+import { TeamMark } from '../-shared/team-mark'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/')({
   head: () => pageHead({ title: 'meta.competition.games.title' }),
@@ -162,12 +163,20 @@ function Games({ championship, manages }: { championship: Championship; manages:
           value={teamId}
           options={[
             { value: 'all', label: intl.formatMessage({ id: 'games.team.all' }) },
-            ...competition.teams.map((team) => ({ value: team.id, label: teamName(team) })),
+            ...competition.teams.map((team) => ({
+              value: team.id,
+              label: teamName(team),
+              media: <TeamMark team={team} />,
+            })),
           ]}
           onValueChange={setTeamId}
           trigger={
             <button type="button" className={chipClass(teamId !== 'all')} data-testid="games-team">
-              <Users aria-hidden="true" className="size-4" />
+              {teamId === 'all' ? (
+                <Users aria-hidden="true" className="size-4" />
+              ) : (
+                <TeamMark team={teams.get(teamId as TeamId)} />
+              )}
               {teamId === 'all'
                 ? intl.formatMessage({ id: 'games.team.all' })
                 : teamNameById(teamName, teams, teamId as TeamId)}

@@ -42,6 +42,7 @@ import { NotFound } from '../../../-shared/not-found'
 import { Section } from '../../../-shared/screen'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { TeamMark } from '../-shared/team-mark'
 import { Dates } from './-index/dates'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
@@ -448,7 +449,11 @@ function LateEntryForm({
         required
         value={teamId}
         data-testid="late-team"
-        options={competition.teams.map((row) => ({ value: row.id, label: teamName(row) }))}
+        options={competition.teams.map((row) => ({
+          value: row.id,
+          label: teamName(row),
+          media: <TeamMark team={row} />,
+        }))}
         onValueChange={setTeamId}
       />
       <TextArea
@@ -573,6 +578,7 @@ function Availability({ championship, settings, save }: SectionProps) {
   const teamOptions = championship.competition.teams.map((team) => ({
     value: team.id,
     label: teamName(team),
+    media: <TeamMark team={team} />,
   }))
 
   return (
@@ -711,6 +717,7 @@ function Availability({ championship, settings, save }: SectionProps) {
             )
             return (
               <li key={row.id} className="flex min-h-11 items-center gap-2">
+                <TeamMark team={championship.teams.get(row.teamId)} />
                 <span className="flex-1">{text}</span>
                 <IconButton
                   label={remove(text)}
@@ -790,6 +797,7 @@ function Availability({ championship, settings, save }: SectionProps) {
             )
             return (
               <li key={row.teamId} className="flex min-h-11 items-center gap-2">
+                <TeamMark team={championship.teams.get(row.teamId)} />
                 <span className="flex-1">{text}</span>
                 <IconButton
                   label={remove(text)}
@@ -962,6 +970,7 @@ function Referees({ championship, settings, save }: SectionProps) {
               ...championship.competition.teams.map((team) => ({
                 value: team.id,
                 label: teamName(team),
+                media: <TeamMark team={team} />,
               })),
             ]}
             onValueChange={setTeamId}

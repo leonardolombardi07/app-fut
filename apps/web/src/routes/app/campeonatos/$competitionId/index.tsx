@@ -35,6 +35,7 @@ import { GameSheet } from './-shared/game-sheet'
 import { useCourts } from './-shared/championship-hub'
 import { ScorerList } from './-shared/scorer-list'
 import { NumbersCard } from './-index/numbers-card'
+import { TeamMark } from './-shared/team-mark'
 import { SetupSteps, settingUp } from './-index/setup-steps'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
 import { useChampionshipMediaScope } from './-shared/media-scope'
@@ -159,7 +160,8 @@ function Overview({ championship, manages }: { championship: Championship; manag
               data-testid="champion"
               role="status"
             >
-              <Trophy aria-hidden="true" className="size-9 text-volt" />
+              <Trophy aria-hidden="true" className="size-9 shrink-0 text-volt" />
+              <TeamMark team={champion} size="lg" />
               <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
             </p>
           </StageCard>

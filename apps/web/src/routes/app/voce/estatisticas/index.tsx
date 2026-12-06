@@ -27,6 +27,7 @@ import {
 } from '../../-shared/stats/period'
 import { PeriodSheet } from '../../-shared/stats/period-sheet'
 import { useCareer } from '../-shared/use-career'
+import { GroupMark } from '../../-shared/group-mark'
 import { Summary } from './-index/summary'
 
 const Tab = z.enum(['resumo', 'jogos'])
@@ -209,6 +210,7 @@ function CareerScreen() {
                     go({ grupo: group.id })
                   }}
                 >
+                  <GroupMark group={group} size="sm" className="-ml-2 size-6 rounded-md text-xs" />
                   {group.name}
                 </button>
               ))}

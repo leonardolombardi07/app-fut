@@ -6,7 +6,8 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { planGames } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
-import { colon, dot, space, versus } from '@/lib/punctuation'
+import { colon, dot, versus } from '@/lib/punctuation'
+import { TeamMark } from '../../-shared/team-mark'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
@@ -104,12 +105,12 @@ function RefereeSheetContent({
                   key={placement.matchId}
                   className="flex min-h-10 flex-wrap items-center gap-x-2"
                 >
-                  <span className="font-semibold">
-                    {[
-                      teamNameById(teamName, teams, match.homeTeamId),
-                      versus,
-                      teamNameById(teamName, teams, match.awayTeamId),
-                    ].join(space)}
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <TeamMark team={teams.get(match.homeTeamId)} />
+                    {teamNameById(teamName, teams, match.homeTeamId)}
+                    <span className="font-normal text-text-muted">{versus}</span>
+                    <TeamMark team={teams.get(match.awayTeamId)} />
+                    {teamNameById(teamName, teams, match.awayTeamId)}
                   </span>
                   {match.scheduledAt ? (
                     <span className="text-text-muted">

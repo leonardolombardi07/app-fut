@@ -3,6 +3,8 @@ import { Plus, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Chip } from '@/components/ui/chip'
+import { TeamBadge } from '@/components/ui/team-badge'
+import { teamPicture } from '@/lib/data'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { useTeamName } from '@/lib/team-label'
@@ -114,6 +116,13 @@ export function PitchActions({
                       setColumn(team.id)
                     }}
                   >
+                    <TeamBadge
+                      colours={team.colours}
+                      picture={teamPicture(team)}
+                      name={teamName(team)}
+                      size="sm"
+                      className="-ml-1"
+                    />
                     {teamName(team)}
                   </Chip>
                 ))}

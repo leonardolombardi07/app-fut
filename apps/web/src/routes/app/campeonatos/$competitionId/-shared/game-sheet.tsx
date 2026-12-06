@@ -36,6 +36,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { usePlayers } from '@/lib/data'
 import { AbandonPanel } from './abandon-panel'
 import { Decider } from './decider'
+import { TeamMark } from './team-mark'
 import { GameHiring } from './game-hiring'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, scoreText, versus } from '@/lib/punctuation'
@@ -170,7 +171,11 @@ function GameBody({
   const allowed = allowedGameDays(competition)
   const dayProblem = day === '' ? undefined : gameDayProblem(competition, day)
 
-  const teamOptions = competition.teams.map((team) => ({ value: team.id, label: teamName(team) }))
+  const teamOptions = competition.teams.map((team) => ({
+    value: team.id,
+    label: teamName(team),
+    media: <TeamMark team={team} />,
+  }))
 
   return (
     <div className="flex flex-col gap-5" data-testid="game-sheet">
@@ -207,7 +212,10 @@ function GameBody({
       </div>
 
       <p className="flex items-center justify-center gap-4 text-center" data-testid="game-score">
-        <span className="min-w-0 flex-1 truncate text-right font-semibold">{homeName}</span>
+        <span className="flex min-w-0 flex-1 items-center justify-end gap-2 font-semibold">
+          <span className="truncate">{homeName}</span>
+          <TeamMark team={home} />
+        </span>
         <span className="font-display text-6xl leading-none tabular-nums">
           {result
             ? scoreText(result)
@@ -215,7 +223,10 @@ function GameBody({
               ? scoreText(scoreOf(match, log))
               : versus}
         </span>
-        <span className="min-w-0 flex-1 truncate text-left font-semibold">{awayName}</span>
+        <span className="flex min-w-0 flex-1 items-center gap-2 font-semibold">
+          <TeamMark team={away} />
+          <span className="truncate">{awayName}</span>
+        </span>
       </p>
       {result && result.absent === undefined ? (
         <ResultNote

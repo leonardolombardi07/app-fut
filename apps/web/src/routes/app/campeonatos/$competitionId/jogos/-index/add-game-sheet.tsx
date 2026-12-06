@@ -10,6 +10,7 @@ import { addGame } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { fromLocal } from '@/lib/local-time'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '../../-shared/team-mark'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AddGameSheet(props: ComponentProps<typeof AddGameSheetContent>) {
@@ -71,7 +72,11 @@ function AddGameSheetContent({
     if (created) onOpenChange(false)
   }
 
-  const options = competition.teams.map((team) => ({ value: team.id, label: teamName(team) }))
+  const options = competition.teams.map((team) => ({
+    value: team.id,
+    label: teamName(team),
+    media: <TeamMark team={team} />,
+  }))
 
   return (
     <Sheet

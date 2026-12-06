@@ -14,6 +14,7 @@ import { useZonesFor } from '@/lib/competition/zones'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
+import { TeamMark } from '../-shared/team-mark'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -117,7 +118,8 @@ function SwissNotes({
       </p>
       {state.byes.map((teamId, index) =>
         teamId ? (
-          <p key={index} className="text-text-muted">
+          <p key={index} className="flex items-center gap-2 text-text-muted">
+            <TeamMark team={championship.teams.get(teamId)} />
             <FormattedMessage
               id="swiss.bye"
               values={{
@@ -217,6 +219,7 @@ function Lots({
                 className="flex min-h-11 items-center gap-3 rounded-xl bg-surface-muted px-3"
               >
                 <span className="font-display text-xl">{(rank ?? 1) + index}</span>
+                <TeamMark team={championship.teams.get(row.teamId)} />
                 <span className="font-semibold">
                   {teamNameById(teamName, championship.teams, row.teamId)}
                 </span>

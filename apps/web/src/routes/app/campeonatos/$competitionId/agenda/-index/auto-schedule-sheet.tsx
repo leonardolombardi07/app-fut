@@ -36,6 +36,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { asWeekday } from '@/lib/weekday'
+import { TeamMark } from '../../-shared/team-mark'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheetContent>) {
@@ -557,7 +558,11 @@ function AutoScheduleSheetContent({
                             {format.time(placement.scheduledAt)}
                           </span>
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate">{gameName(match)}</span>
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <TeamMark team={teams.get(match.homeTeamId)} />
+                              <TeamMark team={teams.get(match.awayTeamId)} />
+                              <span className="truncate">{gameName(match)}</span>
+                            </span>
                             <span className="truncate text-xs text-text-muted">
                               {[
                                 match.context.kind === 'competition'
@@ -618,7 +623,11 @@ function AutoScheduleSheetContent({
                         key={match.id}
                         className="flex min-h-12 items-center gap-2 py-1 pr-1 pl-3 text-sm"
                       >
-                        <span className="min-w-0 flex-1 truncate">{gameName(match)}</span>
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <TeamMark team={teams.get(match.homeTeamId)} />
+                          <TeamMark team={teams.get(match.awayTeamId)} />
+                          <span className="truncate">{gameName(match)}</span>
+                        </span>
                         <IconButton
                           label={intl.formatMessage(
                             { id: 'schedule.auto.restore' },

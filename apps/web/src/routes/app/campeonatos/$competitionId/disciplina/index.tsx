@@ -25,6 +25,7 @@ import { dot, versus } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { TeamMark } from '../-shared/team-mark'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -104,7 +105,8 @@ function Discipline({ championship, manages }: { championship: Championship; man
       <li key={index} className="flex flex-wrap items-center gap-3 px-3 py-3">
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="font-semibold">{name(row.playerId)}</span>
-          <span className="text-sm text-text-muted">
+          <span className="flex flex-wrap items-center gap-x-1 text-sm text-text-muted">
+            <TeamMark team={teams.get(row.teamId)} />
             {teamNameById(teamName, teams, row.teamId)}
             {dot}
             <FormattedMessage id="discipline.reason" values={{ reason: row.reason }} />
@@ -252,8 +254,11 @@ function Discipline({ championship, manages }: { championship: Championship; man
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{name(row.playerId)}</span>
-                    <span className="truncate text-sm text-text-muted">
-                      {teamNameById(teamName, teams, row.teamId)}
+                    <span className="flex min-w-0 items-center gap-1 text-sm text-text-muted">
+                      <TeamMark team={teams.get(row.teamId)} />
+                      <span className="truncate">
+                        {teamNameById(teamName, teams, row.teamId)}
+                      </span>
                     </span>
                   </span>
                   <FormattedMessage
@@ -354,7 +359,7 @@ function AdjustForm({
         required
         value={teamId}
         data-testid="adjust-team"
-        options={competition.teams.map((row) => ({ value: row.id, label: teamName(row) }))}
+        options={competition.teams.map((row) => ({ value: row.id, label: teamName(row), media: <TeamMark team={row} /> }))}
         onValueChange={(id) => {
           const next = competition.teams.find((row) => row.id === id)
           setTeamId(next?.id)
