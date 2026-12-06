@@ -8,7 +8,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { newSlotId, setGroupSlot, useVenues } from '@/lib/data'
 import { weekdays } from '@/lib/weekday'
 import { PlaceSelect, type Place } from '../../../../-shared/place-select'
-import { NewVenueSheet } from './new-venue-sheet'
+import { NewVenueSheet } from '../../../-shared/new-venue-sheet'
 
 type Draft = Omit<UsualSlot, 'id'>
 
