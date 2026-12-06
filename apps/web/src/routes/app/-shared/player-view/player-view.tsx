@@ -20,7 +20,9 @@ import {
 } from 'lucide-react'
 import { type MessageKey } from '@repo/i18n'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { useRef } from 'react'
 import { type ProfileTab } from './profile-tab'
+import { useTabsInView } from './tabs-in-view'
 import { Badge } from '@/components/ui/badge'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { useGroup, useGroupInsights, useStanding, useViewer, type GroupInsights } from '@/lib/data'
@@ -291,6 +293,8 @@ export function PlayerView({
   ]
   /* A tab the viewer may not see (a link, a tab kept from another player) shows the overview. */
   const shownTab = items.some((item) => item.value === tab) ? tab : 'geral'
+  const tabsTop = useRef<HTMLDivElement>(null)
+  useTabsInView(tabsTop, shownTab)
 
   return (
     <div className="@container flex flex-col gap-6" data-testid="player-view">
@@ -312,62 +316,70 @@ export function PlayerView({
         />
       </header>
 
-      <Tabs
-        label={intl.formatMessage({ id: 'profile.tabs' })}
-        value={shownTab}
-        onValueChange={onTabChange}
-        items={items}
-      >
-        <TabPanel value="geral">
-          <OverviewTab player={player} groupId={groupId} insights={insights} />
-        </TabPanel>
-        <TabPanel value="habilidades">
-          <PlaystylesTab
-            membership={membership}
-            player={player}
-            canEdit={viewerStanding.can('ratings.edit')}
-          />
-        </TabPanel>
-        <TabPanel value="atributos">
-          <AttributesTab
-            membership={membership}
-            player={player}
-            canEdit={viewerStanding.can('ratings.edit')}
-            onAttributeInfo={onAttributeInfo}
-            onHistory={onAttributeHistory}
-            diff={insights.attributeDiffs.get(player.id)}
-          />
-        </TabPanel>
-        <TabPanel value="estatisticas">
-          <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
-        </TabPanel>
-        <TabPanel value="avaliacoes">
-          <ReviewsTab player={player} groupId={groupId} insights={insights} />
-        </TabPanel>
-        {seesMoney ? (
-          <TabPanel value="caixa">
-            <ScopedLedger groupId={groupId} subject={{ kind: 'player', playerId: player.id }} />
+      {/*
+       * At least a screen tall on a phone, tabs included, so the tabs can
+       * always come to the top: a shorter tab does not pull the page back up
+       * to the header (`useTabsInView`). The route itself keeps the scroll:
+       * its tab changes navigate with `resetScroll: false`.
+       */}
+      <div ref={tabsTop} className="flex min-w-0 flex-col max-md:min-h-dvh">
+        <Tabs
+          label={intl.formatMessage({ id: 'profile.tabs' })}
+          value={shownTab}
+          onValueChange={onTabChange}
+          items={items}
+        >
+          <TabPanel value="geral">
+            <OverviewTab player={player} groupId={groupId} insights={insights} />
           </TabPanel>
-        ) : null}
-        <TabPanel value="parecidos">
-          <SimilarTab
-            player={player}
-            membership={membership}
-            groupId={groupId}
-            insights={insights}
-          />
-        </TabPanel>
-        {seesTies ? (
-          <TabPanel value="afinidade">
-            <AffinityTab
-              groupId={groupId}
-              playerId={player.id}
-              insights={insights}
-              editable={viewerStanding.can('ties.edit')}
+          <TabPanel value="habilidades">
+            <PlaystylesTab
+              membership={membership}
+              player={player}
+              canEdit={viewerStanding.can('ratings.edit')}
             />
           </TabPanel>
-        ) : null}
-      </Tabs>
+          <TabPanel value="atributos">
+            <AttributesTab
+              membership={membership}
+              player={player}
+              canEdit={viewerStanding.can('ratings.edit')}
+              onAttributeInfo={onAttributeInfo}
+              onHistory={onAttributeHistory}
+              diff={insights.attributeDiffs.get(player.id)}
+            />
+          </TabPanel>
+          <TabPanel value="estatisticas">
+            <StatsTab playerId={player.id} groupId={groupId} insights={insights} whole={whole} />
+          </TabPanel>
+          <TabPanel value="avaliacoes">
+            <ReviewsTab player={player} groupId={groupId} insights={insights} />
+          </TabPanel>
+          {seesMoney ? (
+            <TabPanel value="caixa">
+              <ScopedLedger groupId={groupId} subject={{ kind: 'player', playerId: player.id }} />
+            </TabPanel>
+          ) : null}
+          <TabPanel value="parecidos">
+            <SimilarTab
+              player={player}
+              membership={membership}
+              groupId={groupId}
+              insights={insights}
+            />
+          </TabPanel>
+          {seesTies ? (
+            <TabPanel value="afinidade">
+              <AffinityTab
+                groupId={groupId}
+                playerId={player.id}
+                insights={insights}
+                editable={viewerStanding.can('ties.edit')}
+              />
+            </TabPanel>
+          ) : null}
+        </Tabs>
+      </div>
     </div>
   )
 }
