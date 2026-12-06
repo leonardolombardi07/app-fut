@@ -12,6 +12,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
+import { FieldHelp } from './field'
 import { onDemand } from '@/lib/on-demand'
 import { IconButton } from './icon-button'
 import { ToastAnchor } from './toast'
@@ -22,8 +23,13 @@ type SheetProps = {
   title: string
   /** Small caps above the title, e.g. what kind of thing this is. */
   kicker?: string
-  /** One line under the title, when the title alone is not enough. */
+  /**
+   * One line under the title, when the title alone is not enough to act: a
+   * question's body, who or what it is about. An explanation goes in `help`.
+   */
   description?: string
+  /** What the sheet is for or how it works, behind a "?" beside the title. */
+  help?: string
   /** Controls at the right of the title, before the close button. */
   actions?: ReactNode
   /**
@@ -140,6 +146,7 @@ export function Sheet({
   title,
   kicker,
   description,
+  help,
   actions,
   openOver = false,
   size = 'base',
@@ -190,7 +197,14 @@ export function Sheet({
                   {kicker}
                 </p>
               )}
-              <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
+              {help === undefined ? (
+                <Dialog.Title className="text-xl font-semibold">{title}</Dialog.Title>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <Dialog.Title className="min-w-0 text-xl font-semibold">{title}</Dialog.Title>
+                  <FieldHelp label={title} help={help} />
+                </div>
+              )}
               {description === undefined ? null : (
                 <Dialog.Description className="mt-1 text-sm text-text-muted">
                   {description}

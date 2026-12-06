@@ -28,6 +28,7 @@ import { OrganizerContact } from '../-shared/hiring/offer-facts'
 import { MyApplication, OfferAnswer } from '../-shared/hiring/offer-answer'
 import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
+import { GroupMark } from '../-shared/group-mark'
 import { sessionWhen } from '../-shared/session-panel'
 import { pageHead } from '@/lib/head'
 
@@ -252,16 +253,21 @@ function OfferRow({
           <p className="font-semibold first-letter:uppercase">
             {sessionWhen(intl, format, row.session)}
           </p>
-          <p className="truncate text-sm text-text-muted">
-            {group?.name}
-            {venue === undefined ? null : (
-              <>
-                {dot}
-                {venue.name}
-              </>
-            )}
-            {dot}
-            <FormattedMessage id="hub.size" values={{ size: row.session.playersPerTeam }} />
+          <p className="flex min-w-0 items-center gap-1.5 text-sm text-text-muted">
+            {group ? (
+              <GroupMark group={group} size="sm" className="size-5 rounded-md text-xs" />
+            ) : null}
+            <span className="truncate">
+              {group?.name}
+              {venue === undefined ? null : (
+                <>
+                  {dot}
+                  {venue.name}
+                </>
+              )}
+              {dot}
+              <FormattedMessage id="hub.size" values={{ size: row.session.playersPerTeam }} />
+            </span>
           </p>
         </div>
         <p className="shrink-0 text-lg font-semibold">

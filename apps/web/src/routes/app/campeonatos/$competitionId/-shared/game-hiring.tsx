@@ -4,6 +4,7 @@ import { Hand, Megaphone } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
+import { FieldHelp } from '@/components/ui/field'
 import { useNow, useOpenCalls, useStanding, useViewer } from '@/lib/data'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { competitionTeamNameById } from '@/lib/team-label'
@@ -53,12 +54,15 @@ function Hiring({
   if (!can('call.manage')) return null
   return (
     <section className="flex flex-col gap-3" data-testid="game-hiring">
-      <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-        <FormattedMessage id="game.hire.title" />
-      </h3>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="game.hire.hint" />
-      </p>
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="game.hire.title" />
+        </h3>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'game.hire.title' })}
+          help={intl.formatMessage({ id: 'game.hire.hint' })}
+        />
+      </div>
       {open.length === 0 ? null : (
         <ul className="flex flex-col gap-1 text-sm" data-testid="game-hiring-open">
           {open.map((call) => (

@@ -119,8 +119,8 @@ export function BoardEditor({
   mayAddTeams: boolean
   /** Whether the teams can be made automatically here at all. */
   generates: boolean
-  /** In place of the choice of how the day plays, when there is only one way. */
-  generateAbout?: ReactNode
+  /** How the teams are made where there is only one way, behind the generate sheet's "?". */
+  generateAbout?: string
   /** Who a column's foot adds. */
   adding: BoardAdding | undefined
   /** Opens the list of who plays, beside the screen. */

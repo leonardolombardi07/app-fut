@@ -23,8 +23,11 @@ import { issueRuling, usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot, versus } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
+import { PlayerLink } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { TeamMark } from '../-shared/team-mark'
+import { TeamLink, teamLinkClass } from '../-shared/team-link'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -76,6 +79,39 @@ function Discipline({ championship, manages }: { championship: Championship; man
     )
     return ahead ? gameName(ahead.id) : undefined
   }
+  /** A game named in a line, leading to its page. */
+  function gameLink(matchId: string) {
+    const match = matches.find((row) => row.id === matchId)
+    if (!match) return null
+    return (
+      <Link
+        to="/app/campeonatos/$competitionId/jogos/$matchId"
+        params={{ competitionId: competition.id, matchId: match.id }}
+        className={teamLinkClass}
+      >
+        {gameName(match.id)}
+      </Link>
+    )
+  }
+  /** A player's face and name, opening them beside the screen. */
+  function playerLine(playerId: PlayerId, stretched: boolean) {
+    const player = players.get(playerId)
+    return (
+      <span className="flex min-w-0 items-center gap-2">
+        {player ? <PlayerAvatar player={player} size="sm" zoomable={!stretched} /> : null}
+        <PlayerLink
+          playerId={playerId}
+          className={
+            stretched
+              ? 'truncate font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-action'
+              : `truncate font-semibold ${teamLinkClass}`
+          }
+        >
+          {name(playerId)}
+        </PlayerLink>
+      </span>
+    )
+  }
 
   const cards = new Map<
     string,
@@ -103,15 +139,22 @@ function Discipline({ championship, manages }: { championship: Championship; man
     return (
       <li key={index} className="flex flex-wrap items-center gap-3 px-3 py-3">
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="font-semibold">{name(row.playerId)}</span>
-          <span className="text-sm text-text-muted">
-            {teamNameById(teamName, teams, row.teamId)}
+          {playerLine(row.playerId, false)}
+          <span className="flex flex-wrap items-center gap-x-1 text-sm text-text-muted">
+            <TeamLink
+              competition={competition}
+              teamId={row.teamId}
+              className="inline-flex min-h-8 items-center gap-1"
+            >
+              <TeamMark team={teams.get(row.teamId)} />
+              {teamNameById(teamName, teams, row.teamId)}
+            </TeamLink>
             {dot}
             <FormattedMessage id="discipline.reason" values={{ reason: row.reason }} />
             {row.matchId ? (
               <>
                 {dot}
-                {gameName(row.matchId)}
+                {gameLink(row.matchId)}
               </>
             ) : null}
           </span>
@@ -190,10 +233,17 @@ function Discipline({ championship, manages }: { championship: Championship; man
             >
               {warnings.map((row) => (
                 <li key={`${row.matchId}/${row.playerId}`}>
-                  <FormattedMessage
-                    id="discipline.warning"
-                    values={{ player: name(row.playerId), game: gameName(row.matchId) }}
-                  />
+                  {/* The whole line opens the game where it happened. */}
+                  <Link
+                    to="/app/campeonatos/$competitionId/jogos/$matchId"
+                    params={{ competitionId: competition.id, matchId: row.matchId }}
+                    className={`flex min-h-11 items-center ${teamLinkClass}`}
+                  >
+                    <FormattedMessage
+                      id="discipline.warning"
+                      values={{ player: name(row.playerId), game: gameName(row.matchId) }}
+                    />
+                  </Link>
                 </li>
               ))}
             </ul>
@@ -248,13 +298,18 @@ function Discipline({ championship, manages }: { championship: Championship; man
               .map((row) => (
                 <li
                   key={`${row.teamId}/${row.playerId}`}
-                  className="flex min-h-12 items-center gap-3 px-3 py-2"
+                  className="relative flex min-h-12 items-center gap-3 px-3 py-2 hover:bg-surface-muted"
                 >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate font-semibold">{name(row.playerId)}</span>
-                    <span className="truncate text-sm text-text-muted">
-                      {teamNameById(teamName, teams, row.teamId)}
-                    </span>
+                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                    {playerLine(row.playerId, true)}
+                    <TeamLink
+                      competition={competition}
+                      teamId={row.teamId}
+                      className="relative flex min-w-0 items-center gap-1 self-start text-sm text-text-muted"
+                    >
+                      <TeamMark team={teams.get(row.teamId)} />
+                      <span className="truncate">{teamNameById(teamName, teams, row.teamId)}</span>
+                    </TeamLink>
                   </span>
                   <FormattedMessage
                     id="scorers.cards"
@@ -298,7 +353,7 @@ function AdjustSheet({
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: 'discipline.adjust.title' })}
-      description={intl.formatMessage({ id: 'discipline.adjust.description' })}
+      help={intl.formatMessage({ id: 'discipline.adjust.description' })}
     >
       {adjusting ? (
         <AdjustForm championship={championship} start={adjusting} onDone={onClose} />
@@ -354,7 +409,11 @@ function AdjustForm({
         required
         value={teamId}
         data-testid="adjust-team"
-        options={competition.teams.map((row) => ({ value: row.id, label: teamName(row) }))}
+        options={competition.teams.map((row) => ({
+          value: row.id,
+          label: teamName(row),
+          media: <TeamMark team={row} />,
+        }))}
         onValueChange={(id) => {
           const next = competition.teams.find((row) => row.id === id)
           setTeamId(next?.id)

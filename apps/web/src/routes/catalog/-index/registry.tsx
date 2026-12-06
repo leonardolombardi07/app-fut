@@ -728,10 +728,13 @@ function DrawerDemo({
   size = 'base',
   initiallyOpen = false,
   footer = true,
+  help = false,
 }: {
   size?: 'base' | 'wide'
   initiallyOpen?: boolean
   footer?: boolean
+  /** An explanation behind a "?" beside the title. */
+  help?: boolean
 }) {
   const [open, setOpen] = useState(initiallyOpen)
   return (
@@ -750,6 +753,7 @@ function DrawerDemo({
         onOpenChange={setOpen}
         title="Adicionar jogador"
         description="Entra como convidado e assume o perfil depois."
+        {...(help ? { help: 'Quem entra como convidado joga quando Ã© chamado.' } : {})}
         labels={{ close: 'Fechar' }}
         {...(footer
           ? {
@@ -782,7 +786,8 @@ function SheetDemo({
   phone?: 'sheet' | 'full'
   /** `slot`: the actions come from inside the body, through `SheetFooter`. */
   /** `header`: a kicker above the title and a control beside the close button. */
-  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header'
+  /** `help`: an explanation behind a "?" beside the title. */
+  variant?: 'footer' | 'none' | 'only' | 'long' | 'slot' | 'header' | 'help'
 }) {
   const [open, setOpen] = useState(false)
   function close() {
@@ -832,6 +837,9 @@ function SheetDemo({
           description="Pedro Henrique"
           labels={{ close: 'Fechar' }}
           {...(variant === 'footer' || variant === 'long' ? { footer: action } : {})}
+          {...(variant === 'help'
+            ? { help: 'Fica no caixa da pelada e entra no saldo de quem pagou.' }
+            : {})}
           {...(variant === 'header'
             ? {
                 kicker: 'Caixa',
@@ -1104,6 +1112,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'closed, with trigger', render: () => <DrawerDemo /> },
       { name: 'closed, wide', render: () => <DrawerDemo size="wide" /> },
       { name: 'closed, no footer', render: () => <DrawerDemo footer={false} /> },
+      { name: 'help behind a "?" beside the title', render: () => <DrawerDemo help /> },
     ],
   },
   {
@@ -1513,6 +1522,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'answers only, no body', render: () => <SheetDemo variant="only" /> },
       { name: 'no footer', render: () => <SheetDemo variant="none" /> },
       { name: 'kicker and header actions', render: () => <SheetDemo variant="header" /> },
+      { name: 'help behind a "?" beside the title', render: () => <SheetDemo variant="help" /> },
       {
         name: 'full screen on a phone (filters)',
         render: () => <SheetDemo phone="full" variant="long" />,

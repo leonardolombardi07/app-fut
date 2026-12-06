@@ -14,6 +14,8 @@ import { useZonesFor } from '@/lib/competition/zones'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
+import { TeamMark } from '../-shared/team-mark'
+import { TeamLink } from '../-shared/team-link'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -39,7 +41,13 @@ function Tables({ championship, manages }: { championship: Championship; manages
   return (
     <div className="flex flex-col gap-8">
       {states.map((state) => (
-        <Section key={state.stage.id} title={state.stage.name}>
+        <Section
+          key={state.stage.id}
+          title={state.stage.name}
+          {...(state.stage.kind === 'swiss'
+            ? { help: intl.formatMessage({ id: 'swiss.next' }) }
+            : {})}
+        >
           {state.entrants === undefined ? (
             <EmptyState
               title={intl.formatMessage({ id: 'stage.pending' })}
@@ -78,6 +86,15 @@ function Tables({ championship, manages }: { championship: Championship; manages
                         caption={caption}
                         testId={`standings-${String(group)}`}
                         shootouts={isTableStage(state.stage) && state.stage.shootout !== undefined}
+                        teamLink={(teamId, content) => (
+                          <TeamLink
+                            competition={competition}
+                            teamId={teamId}
+                            className="flex min-h-11 min-w-0 items-center gap-2"
+                          >
+                            {content}
+                          </TeamLink>
+                        )}
                       />
                       {manages && state.complete ? (
                         <Lots championship={championship} state={state} group={group} rows={rows} />
@@ -94,7 +111,7 @@ function Tables({ championship, manages }: { championship: Championship; manages
   )
 }
 
-/** Where a Swiss stage stands: the round being played, who rested, and how pairing works. */
+/** Where a Swiss stage stands: the round being played and who rested. How pairing works is behind the stage's "?". */
 function SwissNotes({
   championship,
   state,
@@ -112,19 +129,23 @@ function SwissNotes({
       {state.byes.map((teamId, index) =>
         teamId ? (
           <p key={index} className="text-text-muted">
-            <FormattedMessage
-              id="swiss.bye"
-              values={{
-                round: index + 1,
-                team: teamNameById(teamName, championship.teams, teamId),
-              }}
-            />
+            <TeamLink
+              competition={championship.competition}
+              teamId={teamId}
+              className="inline-flex min-h-11 items-center gap-2"
+            >
+              <TeamMark team={championship.teams.get(teamId)} />
+              <FormattedMessage
+                id="swiss.bye"
+                values={{
+                  round: index + 1,
+                  team: teamNameById(teamName, championship.teams, teamId),
+                }}
+              />
+            </TeamLink>
           </p>
         ) : null,
       )}
-      <p className="text-text-muted">
-        <FormattedMessage id="swiss.next" />
-      </p>
     </div>
   )
 }
@@ -179,7 +200,7 @@ function Lots({
         open={open}
         onOpenChange={setOpen}
         title={intl.formatMessage({ id: 'lots.title' })}
-        description={intl.formatMessage({ id: 'lots.description' })}
+        help={intl.formatMessage({ id: 'lots.description' })}
         footer={
           <Button
             pending={saving}
@@ -214,6 +235,7 @@ function Lots({
                 className="flex min-h-11 items-center gap-3 rounded-xl bg-surface-muted px-3"
               >
                 <span className="font-display text-xl">{(rank ?? 1) + index}</span>
+                <TeamMark team={championship.teams.get(row.teamId)} />
                 <span className="font-semibold">
                   {teamNameById(teamName, championship.teams, row.teamId)}
                 </span>

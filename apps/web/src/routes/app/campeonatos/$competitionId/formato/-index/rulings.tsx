@@ -26,6 +26,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { competitionTeamNameById, useTeamName } from '@/lib/team-label'
+import { TeamMark } from '../../-shared/team-mark'
 
 type Drafting = 'withdrawal' | 'points' | undefined
 
@@ -223,7 +224,11 @@ function RulingSheet({
           required
           value={teamId}
           data-testid="ruling-team"
-          options={candidates.map((team) => ({ value: team.id, label: teamName(team) }))}
+          options={candidates.map((team) => ({
+            value: team.id,
+            label: teamName(team),
+            media: <TeamMark team={team} />,
+          }))}
           onValueChange={setTeamId}
         />
         {drafting === 'withdrawal' ? (

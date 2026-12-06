@@ -17,13 +17,14 @@ import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
+import { TeamBadge } from '@/components/ui/team-badge'
 import { StageBracket } from '@/lib/competition/stage-bracket'
 import { FixtureRow } from '@/lib/competition/fixture-row'
 import { settledTies } from '@/lib/competition/tie-of'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
-import { DataGate, useCompetition, usePlayers, useVenues } from '@/lib/data'
+import { DataGate, teamPicture, useCompetition, usePlayers, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { absoluteUrl, shareOrCopy } from '@/lib/share'
 import { pageHead } from '@/lib/head'
@@ -105,7 +106,16 @@ function Loaded({ competition }: { competition: Competition }) {
         </p>
         <h1 className="mt-1 font-display text-6xl leading-none uppercase">{competition.name}</h1>
         {champion ? (
-          <p className="mt-3 font-display text-3xl text-volt uppercase" data-testid="champion">
+          <p
+            className="mt-3 flex items-center gap-3 font-display text-3xl text-volt uppercase"
+            data-testid="champion"
+          >
+            <TeamBadge
+              colours={champion.colours}
+              picture={teamPicture(champion)}
+              name={teamName(champion)}
+              size="lg"
+            />
             <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
           </p>
         ) : null}

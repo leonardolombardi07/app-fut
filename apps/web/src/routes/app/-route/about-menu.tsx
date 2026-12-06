@@ -8,6 +8,7 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
 import { seesSettings } from '../-shared/group-tabs'
+import { GroupMark } from '../-shared/group-mark'
 import { useRecent } from '../-shared/recent/recent'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
@@ -41,7 +42,10 @@ export function AboutMenu({ groupId }: { groupId: GroupId }) {
       : undefined
   return (
     <div className="flex flex-col">
-      <p className="px-2 pb-1 font-semibold">{group.name}</p>
+      <p className="flex items-center gap-2 px-2 pb-1 font-semibold">
+        <GroupMark group={group} size="sm" className="size-6 rounded-md text-xs" />
+        {group.name}
+      </p>
       <ul className="flex flex-col">
         {group.slots.map((slot) => {
           const venue = venues.find((each) => each.id === slot.venueId)

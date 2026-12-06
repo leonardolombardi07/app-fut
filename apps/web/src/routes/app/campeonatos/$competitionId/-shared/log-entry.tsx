@@ -1,4 +1,5 @@
 import {
+  type CompetitionId,
   displayName,
   type LogEntry,
   type MatchId,
@@ -6,13 +7,17 @@ import {
   type StageId,
   type TeamId,
 } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { usePlayers } from '@/lib/data'
 import { useDescribeRuling } from '@/lib/competition/describe-ruling'
 import { type Championship } from '@/lib/competition/use-championship'
+import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
+import { PlayerLink } from '../../../-shared/player-peek'
+import { teamLinkClass } from './team-link'
 
 /** Words for each kind of entry, read from its data: the screen, not the server, writes them. */
 export function useDescribeEntry(championship: Championship) {
@@ -195,22 +200,44 @@ export function useDescribeEntry(championship: Championship) {
   }
 }
 
-/** One entry: what was done, by whom and when. */
+/**
+ * One entry: what was done, by whom and when. An entry about one game is a
+ * link to that game over the whole line; who did it, raised above, opens them.
+ */
 export function LogLine({
   entry,
   describe,
+  competitionId,
 }: {
   entry: LogEntry
   describe: ReturnType<typeof useDescribeEntry>
+  competitionId: CompetitionId
 }) {
   const players = usePlayers()
   const format = useFormat()
   const intl = useIntl()
   const author = players.get(entry.by)
   const { title, details } = describe(entry)
+  const matchId = 'matchId' in entry.body ? entry.body.matchId : undefined
   return (
-    <li className="flex flex-col gap-0.5 px-3 py-3" data-testid={`log-${entry.body.kind}`}>
-      <span className="font-semibold">{title}</span>
+    <li
+      className={cn(
+        'relative flex flex-col gap-0.5 px-3 py-3',
+        matchId !== undefined && 'hover:bg-surface-muted',
+      )}
+      data-testid={`log-${entry.body.kind}`}
+    >
+      {matchId === undefined ? (
+        <span className="font-semibold">{title}</span>
+      ) : (
+        <Link
+          to="/app/campeonatos/$competitionId/jogos/$matchId"
+          params={{ competitionId, matchId }}
+          className="font-semibold after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-action"
+        >
+          {title}
+        </Link>
+      )}
       {details.map((line) => (
         <span key={line} className="text-sm">
           {line}
@@ -220,7 +247,13 @@ export function LogLine({
         <FormattedMessage
           id="history.by"
           values={{
-            who: author ? displayName(author) : '',
+            who: author ? (
+              <PlayerLink playerId={author.id} className={cn('relative', teamLinkClass)}>
+                {displayName(author)}
+              </PlayerLink>
+            ) : (
+              ''
+            ),
             when: `${format.shortDay(entry.at)}${space}${intl.formatTime(entry.at)}`,
           }}
         />

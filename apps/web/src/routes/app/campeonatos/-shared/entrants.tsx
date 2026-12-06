@@ -305,17 +305,14 @@ export function PlayersField({
   players: picked,
   taken,
   hintId = 'championship.new.playersHint',
-  hintBehindHelp = false,
   onChange,
 }: {
   groupId: GroupId
   players: readonly PlayerId[]
   /** Already in some other way, such as on a team: never offered. */
   taken?: ReadonlySet<PlayerId> | undefined
-  /** What picking means here. */
+  /** What picking means here, behind the "?" beside the heading. */
   hintId?: 'championship.new.playersHint' | 'championship.signUp.hint'
-  /** The hint behind a "?" beside the heading, as in a sheet or side panel of its own. */
-  hintBehindHelp?: boolean
   onChange: (players: PlayerId[]) => void
 }) {
   const intl = useIntl()
@@ -431,12 +428,10 @@ export function PlayersField({
           <span id={labelId} className="text-sm font-semibold">
             <FormattedMessage id="championship.new.playersTitle" />
           </span>
-          {hintBehindHelp ? (
-            <FieldHelp
-              label={intl.formatMessage({ id: 'championship.new.playersTitle' })}
-              help={intl.formatMessage({ id: hintId })}
-            />
-          ) : null}
+          <FieldHelp
+            label={intl.formatMessage({ id: 'championship.new.playersTitle' })}
+            help={intl.formatMessage({ id: hintId })}
+          />
         </span>
         <IconButton
           label={intl.formatMessage({
@@ -455,11 +450,6 @@ export function PlayersField({
           <Search aria-hidden="true" className="size-5" />
         </IconButton>
       </div>
-      {hintBehindHelp ? null : (
-        <p className="-mt-2 text-sm text-text-muted">
-          <FormattedMessage id={hintId} />
-        </p>
-      )}
       {searching ? (
         <NameFilter
           value={filter}

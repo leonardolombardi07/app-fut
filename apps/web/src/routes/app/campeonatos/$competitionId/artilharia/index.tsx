@@ -9,6 +9,7 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { ScorerList } from '../-shared/scorer-list'
+import { TeamLink } from '../-shared/team-link'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
 
@@ -130,8 +131,12 @@ function Scorers({ championship }: { championship: Championship }) {
                   const team = teams.get(row.teamId)
                   return (
                     <tr key={row.teamId}>
-                      <th scope="row" className="px-3 py-2 text-left font-semibold">
-                        <span className="flex min-w-0 items-center gap-2">
+                      <th scope="row" className="px-3 py-0.5 text-left font-semibold">
+                        <TeamLink
+                          competition={competition}
+                          teamId={row.teamId}
+                          className="flex min-h-11 min-w-0 items-center gap-2"
+                        >
                           {team ? (
                             <TeamBadge
                               name={teamName(team)}
@@ -141,7 +146,7 @@ function Scorers({ championship }: { championship: Championship }) {
                             />
                           ) : null}
                           <span className="truncate">{teamName(team)}</span>
-                        </span>
+                        </TeamLink>
                       </th>
                       <td className={cellClass}>{row.played}</td>
                       <td className={cellClass}>{row.goalsFor}</td>

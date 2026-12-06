@@ -36,6 +36,7 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { asWeekday } from '@/lib/weekday'
+import { TeamMark } from '../../-shared/team-mark'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheetContent>) {
@@ -312,6 +313,134 @@ function AutoScheduleSheetContent({
       >
         <div className="@container">
           <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-5">
+            {/*
+              The proposal, by day: each game can be moved or left out. It comes
+              first, so what "Agendar" applies (the dates, times and courts) is
+              read (and met by a keyboard) before the button in the footer, never
+              below the fold of the inputs; the inputs that make it follow.
+            */}
+            <section
+              aria-live="polite"
+              className="flex min-w-0 flex-col gap-3 @3xl:col-span-3"
+              data-testid="auto-proposal"
+            >
+              <h3 className="font-semibold">
+                <FormattedMessage
+                  id="schedule.auto.preview"
+                  values={{ placed: proposal.placements.length, total: games.length }}
+                />
+              </h3>
+              {[...days].map(([day, placements]) => (
+                <div key={day} className="flex flex-col gap-1">
+                  <h4 className="text-sm font-semibold text-text-muted first-letter:uppercase">
+                    {format.day(`${day}T12:00:00`)}
+                  </h4>
+                  <ol
+                    className="flex flex-col divide-y divide-border rounded-2xl border border-border"
+                    data-testid="auto-preview"
+                  >
+                    {placements.map((placement) => {
+                      const match = byId.get(placement.matchId)
+                      if (match === undefined) return null
+                      const clash = proposal.clashes.get(match.id)?.[0]
+                      const moved = overrides.get(match.id)?.kind === 'moved'
+                      return (
+                        <li
+                          key={placement.matchId}
+                          className="flex min-h-12 items-center gap-2 py-1 pr-1 pl-3 text-sm"
+                        >
+                          <span className="w-12 shrink-0 font-semibold tabular-nums">
+                            {format.time(placement.scheduledAt)}
+                          </span>
+                          <span className="flex min-w-0 flex-1 flex-col">
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <TeamMark team={teams.get(match.homeTeamId)} />
+                              <TeamMark team={teams.get(match.awayTeamId)} />
+                              <span className="truncate">{gameName(match)}</span>
+                            </span>
+                            <span className="truncate text-xs text-text-muted">
+                              {[
+                                match.context.kind === 'competition'
+                                  ? intl.formatMessage(
+                                      { id: 'competition.round' },
+                                      { round: match.context.round },
+                                    )
+                                  : undefined,
+                                courtName(placement.courtId),
+                                moved
+                                  ? intl.formatMessage({ id: 'schedule.auto.moved' })
+                                  : undefined,
+                              ]
+                                .filter(Boolean)
+                                .join(dot)}
+                            </span>
+                            {clash === undefined ? null : (
+                              <span className="flex items-center gap-1 text-xs text-warning">
+                                <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+                                <ClashText clash={clash} competition={competition} />
+                              </span>
+                            )}
+                          </span>
+                          <IconButton
+                            label={intl.formatMessage(
+                              { id: 'schedule.auto.adjust' },
+                              { game: gameName(match) },
+                            )}
+                            data-testid="auto-adjust"
+                            onClick={() => {
+                              setEditing(match.id)
+                            }}
+                          >
+                            <Pencil aria-hidden="true" />
+                          </IconButton>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                </div>
+              ))}
+              {proposal.left.length > 0 ? (
+                <p className="text-sm text-text-muted" data-testid="auto-left">
+                  <FormattedMessage
+                    id="schedule.auto.left"
+                    values={{ count: proposal.left.length }}
+                  />
+                </p>
+              ) : null}
+              {dropped.length > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <h4 className="text-sm font-semibold text-text-muted">
+                    <FormattedMessage id="schedule.auto.dropped" />
+                  </h4>
+                  <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border">
+                    {dropped.map((match) => (
+                      <li
+                        key={match.id}
+                        className="flex min-h-12 items-center gap-2 py-1 pr-1 pl-3 text-sm"
+                      >
+                        <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                          <TeamMark team={teams.get(match.homeTeamId)} />
+                          <TeamMark team={teams.get(match.awayTeamId)} />
+                          <span className="truncate">{gameName(match)}</span>
+                        </span>
+                        <IconButton
+                          label={intl.formatMessage(
+                            { id: 'schedule.auto.restore' },
+                            { game: gameName(match) },
+                          )}
+                          onClick={() => {
+                            override(match.id, undefined)
+                          }}
+                        >
+                          <RotateCcw aria-hidden="true" />
+                        </IconButton>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </section>
+
             {/* What the proposal is made from. */}
             <section
               className="flex min-w-0 flex-col gap-4 @3xl:col-span-2"
@@ -522,117 +651,6 @@ function AutoScheduleSheetContent({
                       </Chip>
                     ))}
                   </div>
-                </div>
-              ) : null}
-            </section>
-
-            {/* The proposal, by day: each game can be moved or left out. */}
-            <section aria-live="polite" className="flex min-w-0 flex-col gap-3 @3xl:col-span-3">
-              <h3 className="font-semibold">
-                <FormattedMessage
-                  id="schedule.auto.preview"
-                  values={{ placed: proposal.placements.length, total: games.length }}
-                />
-              </h3>
-              {[...days].map(([day, placements]) => (
-                <div key={day} className="flex flex-col gap-1">
-                  <h4 className="text-sm font-semibold text-text-muted first-letter:uppercase">
-                    {format.day(`${day}T12:00:00`)}
-                  </h4>
-                  <ol
-                    className="flex flex-col divide-y divide-border rounded-2xl border border-border"
-                    data-testid="auto-preview"
-                  >
-                    {placements.map((placement) => {
-                      const match = byId.get(placement.matchId)
-                      if (match === undefined) return null
-                      const clash = proposal.clashes.get(match.id)?.[0]
-                      const moved = overrides.get(match.id)?.kind === 'moved'
-                      return (
-                        <li
-                          key={placement.matchId}
-                          className="flex min-h-12 items-center gap-2 py-1 pr-1 pl-3 text-sm"
-                        >
-                          <span className="w-12 shrink-0 font-semibold tabular-nums">
-                            {format.time(placement.scheduledAt)}
-                          </span>
-                          <span className="flex min-w-0 flex-1 flex-col">
-                            <span className="truncate">{gameName(match)}</span>
-                            <span className="truncate text-xs text-text-muted">
-                              {[
-                                match.context.kind === 'competition'
-                                  ? intl.formatMessage(
-                                      { id: 'competition.round' },
-                                      { round: match.context.round },
-                                    )
-                                  : undefined,
-                                courtName(placement.courtId),
-                                moved
-                                  ? intl.formatMessage({ id: 'schedule.auto.moved' })
-                                  : undefined,
-                              ]
-                                .filter(Boolean)
-                                .join(dot)}
-                            </span>
-                            {clash === undefined ? null : (
-                              <span className="flex items-center gap-1 text-xs text-warning">
-                                <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-                                <ClashText clash={clash} competition={competition} />
-                              </span>
-                            )}
-                          </span>
-                          <IconButton
-                            label={intl.formatMessage(
-                              { id: 'schedule.auto.adjust' },
-                              { game: gameName(match) },
-                            )}
-                            data-testid="auto-adjust"
-                            onClick={() => {
-                              setEditing(match.id)
-                            }}
-                          >
-                            <Pencil aria-hidden="true" />
-                          </IconButton>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                </div>
-              ))}
-              {proposal.left.length > 0 ? (
-                <p className="text-sm text-text-muted" data-testid="auto-left">
-                  <FormattedMessage
-                    id="schedule.auto.left"
-                    values={{ count: proposal.left.length }}
-                  />
-                </p>
-              ) : null}
-              {dropped.length > 0 ? (
-                <div className="flex flex-col gap-1">
-                  <h4 className="text-sm font-semibold text-text-muted">
-                    <FormattedMessage id="schedule.auto.dropped" />
-                  </h4>
-                  <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border">
-                    {dropped.map((match) => (
-                      <li
-                        key={match.id}
-                        className="flex min-h-12 items-center gap-2 py-1 pr-1 pl-3 text-sm"
-                      >
-                        <span className="min-w-0 flex-1 truncate">{gameName(match)}</span>
-                        <IconButton
-                          label={intl.formatMessage(
-                            { id: 'schedule.auto.restore' },
-                            { game: gameName(match) },
-                          )}
-                          onClick={() => {
-                            override(match.id, undefined)
-                          }}
-                        >
-                          <RotateCcw aria-hidden="true" />
-                        </IconButton>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
               ) : null}
             </section>

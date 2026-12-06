@@ -172,7 +172,10 @@ export function FormatCheck({
   )
 }
 
-/** The list of stages, each editable, with stages added, moved and removed. */
+/**
+ * The list of stages, each editable, with stages added, moved and removed. How
+ * it works (`builder.hint`) is behind the "?" of the section that holds it.
+ */
 export function StageBuilder({
   stages,
   teams,
@@ -197,9 +200,6 @@ export function StageBuilder({
   }
   return (
     <div className="flex flex-col gap-3" data-testid="stage-builder">
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="builder.hint" />
-      </p>
       <ol className="flex flex-col gap-3" data-testid="stages">
         {stages.map((stage, index) => (
           <li

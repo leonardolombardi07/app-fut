@@ -13,6 +13,7 @@ import { AlertTriangle } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { teamPicture } from '@/lib/data'
+import { FieldHelp } from '@/components/ui/field'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -303,9 +304,15 @@ export function ScheduleGantt({
         className="flex flex-col gap-2 rounded-2xl bg-surface-muted p-3"
         data-testid="tray"
       >
-        <h2 id="tray-title" className="text-sm font-semibold">
-          <FormattedMessage id="schedule.tray" values={{ count: tray.length }} />
-        </h2>
+        <div className="flex items-center gap-1">
+          <h2 id="tray-title" className="text-sm font-semibold">
+            <FormattedMessage id="schedule.tray" values={{ count: tray.length }} />
+          </h2>
+          <FieldHelp
+            label={intl.formatMessage({ id: 'schedule.tray' }, { count: tray.length })}
+            help={intl.formatMessage({ id: 'schedule.tray.hint' })}
+          />
+        </div>
         {tray.length === 0 ? (
           <p className="text-sm text-text-muted">
             <FormattedMessage id="schedule.tray.none" />
@@ -338,9 +345,6 @@ export function ScheduleGantt({
             ))}
           </ul>
         )}
-        <p className="text-xs text-text-muted">
-          <FormattedMessage id="schedule.tray.hint" />
-        </p>
       </section>
 
       {held ? (

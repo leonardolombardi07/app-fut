@@ -141,7 +141,7 @@ function ParticipantsSheet({
           event.stopPropagation()
         }}
       >
-        <PlayersField groupId={groupId} players={players} hintBehindHelp onChange={onChange} />
+        <PlayersField groupId={groupId} players={players} onChange={onChange} />
       </div>
     </Sheet>
   )

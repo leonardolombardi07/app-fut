@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
@@ -11,6 +11,7 @@ import { ChampionshipScreen } from '../-shared/championship-screen'
 import { LogLine, useDescribeEntry } from '../-shared/log-entry'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '../-shared/team-mark'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/historico/')({
   head: () => pageHead({ title: 'meta.competition.history.title' }),
@@ -54,10 +55,10 @@ function History({ championship }: { championship: Championship }) {
     }
   })
   return (
-    <Section title={intl.formatMessage({ id: 'history.title' })}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="history.visible" />
-      </p>
+    <Section
+      title={intl.formatMessage({ id: 'history.title' })}
+      help={intl.formatMessage({ id: 'history.visible' })}
+    >
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-64">
           <Segmented
@@ -78,6 +79,7 @@ function History({ championship }: { championship: Championship }) {
             options={championship.competition.teams.map((team) => ({
               value: team.id,
               label: teamName(team),
+              media: <TeamMark team={team} />,
             }))}
             onValueChange={setTeamId}
           />
@@ -91,7 +93,12 @@ function History({ championship }: { championship: Championship }) {
           data-testid="history"
         >
           {shown.map((entry) => (
-            <LogLine key={entry.id} entry={entry} describe={describe} />
+            <LogLine
+              key={entry.id}
+              entry={entry}
+              describe={describe}
+              competitionId={championship.competition.id}
+            />
           ))}
         </ol>
       )}

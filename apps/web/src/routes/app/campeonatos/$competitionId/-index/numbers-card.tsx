@@ -1,4 +1,9 @@
-import { type ChampionshipNumbers, type CompetitionId } from '@repo/domain'
+import {
+  type ChampionshipNumbers,
+  type CompetitionId,
+  type CompetitionTeam,
+  type MatchId,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
@@ -8,13 +13,24 @@ import { cn } from '@/lib/cn'
 import { type Championship } from '@/lib/competition/use-championship'
 import { scoreText, space, unknownValue, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
+import { TeamMark } from '../-shared/team-mark'
 
 type Target =
   | '/app/campeonatos/$competitionId/jogos'
   | '/app/campeonatos/$competitionId/artilharia'
   | '/app/campeonatos/$competitionId/disciplina'
 
-type Tile = { key: string; label: MessageKey; value: string; hint?: string; to?: Target }
+type Tile = {
+  key: string
+  label: MessageKey
+  value: string
+  hint?: string
+  /** The teams the hint names, whose badges lead it. */
+  teams?: readonly (CompetitionTeam | undefined)[]
+  to?: Target
+  /** The one game the number is about: it opens that game's page. */
+  game?: MatchId
+}
 
 const tileClass =
   'flex min-h-16 flex-col justify-start gap-0.5 rounded-xl px-2 py-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
@@ -90,7 +106,8 @@ export function NumbersCard({
             label: 'championship.numbers.biggestWin',
             value: scoreText(biggest),
             hint: `${teamNameById(teamName, teams, biggestMatch.homeTeamId)}${space}${versus}${space}${teamNameById(teamName, teams, biggestMatch.awayTeamId)}`,
-            to: '/app/campeonatos/$competitionId/jogos' as const,
+            teams: [teams.get(biggestMatch.homeTeamId), teams.get(biggestMatch.awayTeamId)],
+            game: biggestMatch.id,
           } satisfies Tile,
         ]),
   ]
@@ -119,10 +136,27 @@ function TileBody({ tile, competitionId }: { tile: Tile; competitionId: Competit
         <FormattedMessage id={tile.label} />
       </span>
       {tile.hint === undefined ? null : (
-        <span className="truncate text-xs text-text-muted">{tile.hint}</span>
+        <span className="flex min-w-0 items-center gap-1 text-xs text-text-muted">
+          {tile.teams?.map((team, index) => (
+            <TeamMark key={index} team={team} />
+          ))}
+          <span className="truncate">{tile.hint}</span>
+        </span>
       )}
     </>
   )
+  if (tile.game !== undefined) {
+    return (
+      <Link
+        to="/app/campeonatos/$competitionId/jogos/$matchId"
+        params={{ competitionId, matchId: tile.game }}
+        data-testid={`numbers-${tile.key}`}
+        className={cn(tileClass, 'hover:bg-surface-muted')}
+      >
+        {content}
+      </Link>
+    )
+  }
   if (tile.to === undefined) {
     return (
       <div className={tileClass} data-testid={`numbers-${tile.key}`}>

@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { X } from 'lucide-react'
 import { useState, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
+import { FieldHelp } from './field'
 import { IconButton } from './icon-button'
 import { useOpenChangeComplete } from './sheet'
 import { ToastAnchor } from './toast'
@@ -38,8 +39,10 @@ type DrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  /** One line under the title, when the title alone is not enough. */
+  /** One line under the title, when the title alone is not enough to act. An explanation goes in `help`. */
   description?: string
+  /** What the drawer is for or how it works, behind a "?" beside the title. */
+  help?: string
   size?: keyof typeof widths
   labels: { close: string }
   children: ReactNode
@@ -55,6 +58,7 @@ export function Drawer({
   onOpenChange,
   title,
   description,
+  help,
   size = 'base',
   labels,
   children,
@@ -84,7 +88,16 @@ export function Drawer({
         >
           <div className="gutter-even flex min-h-16 shrink-0 items-center gap-2 border-b border-border pr-2 pl-5">
             <div className="min-w-0 flex-1 py-2">
-              <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
+              {help === undefined ? (
+                <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
+              ) : (
+                <div className="flex items-center gap-1">
+                  <Dialog.Title className="min-w-0 truncate text-lg font-semibold">
+                    {title}
+                  </Dialog.Title>
+                  <FieldHelp label={title} help={help} />
+                </div>
+              )}
               {description === undefined ? null : (
                 <Dialog.Description className="text-sm text-text-muted">
                   {description}

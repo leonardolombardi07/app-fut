@@ -35,6 +35,8 @@ import { GameSheet } from './-shared/game-sheet'
 import { useCourts } from './-shared/championship-hub'
 import { ScorerList } from './-shared/scorer-list'
 import { NumbersCard } from './-index/numbers-card'
+import { TeamMark } from './-shared/team-mark'
+import { TeamLink } from './-shared/team-link'
 import { SetupSteps, settingUp } from './-index/setup-steps'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
 import { useChampionshipMediaScope } from './-shared/media-scope'
@@ -154,13 +156,16 @@ function Overview({ championship, manages }: { championship: Championship; manag
       <div className="flex min-w-0 flex-col gap-6 @5xl/hub:col-span-2">
         {champion ? (
           <StageCard>
-            <p
-              className="flex items-center gap-3 font-display text-4xl uppercase"
-              data-testid="champion"
-              role="status"
-            >
-              <Trophy aria-hidden="true" className="size-9 text-volt" />
-              <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
+            <p className="font-display text-4xl uppercase" data-testid="champion" role="status">
+              <TeamLink
+                competition={competition}
+                teamId={champion.id}
+                className="flex items-center gap-3"
+              >
+                <Trophy aria-hidden="true" className="size-9 shrink-0 text-volt" />
+                <TeamMark team={champion} size="lg" />
+                <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
+              </TeamLink>
             </p>
           </StageCard>
         ) : null}
@@ -247,6 +252,15 @@ function Overview({ championship, manages }: { championship: Championship; manag
               caption={table.stage.name}
               testId="overview-standings"
               shootouts={isTableStage(table.stage) && table.stage.shootout !== undefined}
+              teamLink={(teamId, content) => (
+                <TeamLink
+                  competition={competition}
+                  teamId={teamId}
+                  className="flex min-h-11 min-w-0 items-center gap-2"
+                >
+                  {content}
+                </TeamLink>
+              )}
             />
           </Section>
         ) : null}
@@ -331,7 +345,12 @@ function Notices({ championship }: { championship: Championship }) {
           aria-label={intl.formatMessage({ id: 'notices.count' }, { count: unread.length })}
         >
           {unread.slice(0, 6).map((entry) => (
-            <LogLine key={entry.id} entry={entry} describe={describe} />
+            <LogLine
+              key={entry.id}
+              entry={entry}
+              describe={describe}
+              competitionId={competition.id}
+            />
           ))}
         </ol>
       )}
