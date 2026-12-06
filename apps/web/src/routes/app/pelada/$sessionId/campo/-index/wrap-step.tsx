@@ -1,15 +1,12 @@
-import { splitEvenly, timelineOf, type Group } from '@repo/domain'
-import { ChevronDown } from 'lucide-react'
+import { effectiveEntries, splitEvenly, type Group } from '@repo/domain'
+import { Pencil } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { chargeDropIns, finishSession, splitCourt, useMemberships } from '@/lib/data'
+import { chargeDropIns, finishSession, splitCourt, useLedger, useMemberships } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { dot } from '@/lib/punctuation'
-import { cn } from '@/lib/cn'
 import { DayTableCard } from '../../-shared/day-table'
-import { MatchRow } from '../../-shared/match-row'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { ReviewList } from '../../-shared/review/review-list'
 import { useSessionReview } from '../../-shared/review/use-session-review'
@@ -19,7 +16,8 @@ import { type SessionDay } from '../../-shared/use-session-day'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { ReviewSummary } from '../../../../-shared/review/review-summary'
 import { buzz } from './buzz'
-import { MatchLines } from './match-lines'
+import { CourtCostSheet } from './court-cost-sheet'
+import { DayMatches } from './day-matches'
 
 /**
  * Step 4. Review and fix the day's data, who still owes, and the handoff to
@@ -43,12 +41,23 @@ export function WrapStep({
   const intl = useIntl()
   const review = useSessionReview(session, play, roster, true)
   const lineMedia = useLineMedia(useSessionMediaScope(session, play))
-  const [opened, setOpened] = useState<string>()
   const format = useFormat()
   const memberships = useMemberships(group.id)
   const teamPages = useTeamPages(session)
   const [charged, setCharged] = useState(false)
   const [split, setSplit] = useState(false)
+  const [pricing, setPricing] = useState(false)
+  const ledger = useLedger(group.id)
+  /* Once the court expense stands in the caixa it is the record: the value is no longer edited here. */
+  const recorded = useMemo(
+    () =>
+      effectiveEntries(ledger).some(
+        (entry) =>
+          entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === sessionId,
+      ),
+    [ledger, sessionId],
+  )
+  const mayPrice = day.can('session.manage') && session.status !== 'cancelled' && !recorded
   const present = roster.confirmed.filter((attendance) => attendance.present !== false).length
 
   const finished = play.matches.filter((match) => match.status === 'finished')
@@ -80,7 +89,10 @@ export function WrapStep({
         >
           <FormattedMessage id="dataReview.day.title" />
         </h3>
-        <ReviewSummary review={review} lead={intl.formatMessage({ id: 'dataReview.lead.session' })} />
+        <ReviewSummary
+          review={review}
+          lead={intl.formatMessage({ id: 'dataReview.lead.session' })}
+        />
         <ReviewList day={day} review={review} onPresence={onPresence} />
       </section>
 
@@ -93,50 +105,9 @@ export function WrapStep({
             <FormattedMessage id="wrap.noMatches" />
           </p>
         ) : (
-          <ol className="flex flex-col gap-3" data-testid="wrap-matches">
-            {finished.map((match, index) => {
-              const events = play.eventsByMatch.get(match.id) ?? []
-              const open = opened === match.id
-              const title = intl.formatMessage({ id: 'match.title' }, { number: index + 1 })
-              return (
-                <li key={match.id} className="flex flex-col gap-2">
-                  <MatchRow match={match} number={index + 1} events={events} />
-                  <button
-                    type="button"
-                    aria-expanded={open}
-                    data-testid="wrap-lines"
-                    onClick={() => {
-                      setOpened(open ? undefined : match.id)
-                    }}
-                    className="flex min-h-12 items-center justify-between gap-2 rounded-xl border-2 border-text px-3 font-semibold"
-                  >
-                    <span>
-                      {title}
-                      {dot}
-                      <FormattedMessage
-                        id="dataReview.day.lines"
-                        values={{ count: effectiveCount(events) }}
-                      />
-                    </span>
-                    <ChevronDown
-                      aria-hidden="true"
-                      className={cn('size-5 transition-transform', open && 'rotate-180')}
-                    />
-                  </button>
-                  {open ? (
-                    <MatchLines
-                      match={match}
-                      events={events}
-                      day={day}
-                      title={title}
-                      titled={false}
-                      onAttach={lineMedia.onAttach}
-                    />
-                  ) : null}
-                </li>
-              )
-            })}
-          </ol>
+          <div data-testid="wrap-matches">
+            <DayMatches day={day} onAttach={lineMedia.onAttach} />
+          </div>
         )}
         {lineMedia.sheet}
       </section>
@@ -160,26 +131,49 @@ export function WrapStep({
       />
 
       {/* Money: base register, even on the board. */}
-      <Card className="flex flex-col gap-2">
+      <Card className="@container flex flex-col gap-2">
         <p className="font-semibold">
           <FormattedMessage id="wrap.split.title" />
         </p>
-        {session.courtCost <= 0 || present === 0 ? (
+        {recorded ? (
+          <p className="text-sm text-text-muted" data-testid="wrap-split-recorded">
+            <FormattedMessage
+              id="wrap.split.recorded"
+              values={{ cost: format.money(session.courtCost) }}
+            />
+          </p>
+        ) : session.courtCost <= 0 ? (
           <p className="text-sm text-text-muted">
             <FormattedMessage id="wrap.split.none" />
           </p>
+        ) : present === 0 ? (
+          <p className="text-sm text-text-muted">{format.money(session.courtCost)}</p>
         ) : (
-          <>
-            <p className="text-sm text-text-muted">
-              <FormattedMessage
-                id="wrap.split.description"
-                values={{
-                  cost: format.money(session.courtCost),
-                  count: present,
-                  share: format.money(splitEvenly(session.courtCost, present)[0] ?? 0),
-                }}
-              />
-            </p>
+          <p className="text-sm text-text-muted">
+            <FormattedMessage
+              id="wrap.split.description"
+              values={{
+                cost: format.money(session.courtCost),
+                count: present,
+                share: format.money(splitEvenly(session.courtCost, present)[0] ?? 0),
+              }}
+            />
+          </p>
+        )}
+        <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+          {mayPrice ? (
+            <Button
+              variant="ghost"
+              data-testid="wrap-split-edit"
+              onClick={() => {
+                setPricing(true)
+              }}
+            >
+              <Pencil aria-hidden="true" className="size-4" />
+              <FormattedMessage id={session.courtCost > 0 ? 'wrap.split.edit' : 'wrap.split.set'} />
+            </Button>
+          ) : null}
+          {!recorded && session.courtCost > 0 && present > 0 ? (
             <Button
               variant="secondary"
               disabled={split}
@@ -196,8 +190,16 @@ export function WrapStep({
                 <FormattedMessage id="wrap.split.action" />
               )}
             </Button>
-          </>
-        )}
+          ) : null}
+        </div>
+        {mayPrice ? (
+          <CourtCostSheet
+            open={pricing}
+            onOpenChange={setPricing}
+            session={session}
+            present={present}
+          />
+        ) : null}
       </Card>
 
       <Card className="flex flex-col gap-2">
@@ -255,8 +257,4 @@ export function WrapStep({
       </p>
     </div>
   )
-}
-
-function effectiveCount(events: Parameters<typeof timelineOf>[0]): number {
-  return timelineOf(events).length
 }

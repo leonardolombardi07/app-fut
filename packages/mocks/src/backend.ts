@@ -4035,6 +4035,18 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (invite.expiresAt <= ctx.now) return
     ctx.db.put('invites', { ...invite, expiresAt: ctx.now })
   },
+
+  setSessionCourtCost(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    allow(ctx, session.groupId, 'session.manage')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
+    const split = effectiveEntries(groupLedger(ctx, session.groupId)).some(
+      (entry) =>
+        entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
+    )
+    if (split) refuse('conflict', 'The court was already split for this session')
+    ctx.db.put('sessions', { ...session, courtCost: input.courtCost })
+  },
 }
 
 /* --------------------------------- Deleting --------------------------------- */
