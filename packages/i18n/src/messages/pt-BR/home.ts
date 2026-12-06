@@ -40,6 +40,7 @@ export const home = {
   'home.mine.open': 'Ver tudo',
 
   'home.pulse.title': 'O grupo agora',
+  'home.pulse.empty': 'As histórias do grupo aparecem aqui depois da primeira pelada registrada.',
   'home.pulse.help':
     'Contado de toda a história do grupo, peladas e campeonatos. Duplas e rivalidades precisam de times lançados nas partidas.',
   'home.pulse.open': 'Ver destaques',
@@ -95,6 +96,8 @@ export const home = {
   'home.keeper.open': 'Abrir agenda de goleiro',
   'home.sessions.title': 'Peladas',
   'home.competitions.title': 'Campeonatos',
+  'home.sessions.empty': 'Nenhuma pelada ainda. A próxima marcada aparece aqui.',
+  'home.competitions.empty': 'Nenhum campeonato ainda. Os do grupo aparecem aqui.',
   'home.links.about': 'Sobre o grupo',
   'home.links.allSessions': 'Ver todas',
   'home.links.allCompetitions': 'Ver todos',
@@ -105,7 +108,9 @@ export const home = {
   'home.abilities.hint':
     'Uma habilidade do grupo por dia. Vire a carta para ver quem tem, e complete a coleção no baralho.',
   'home.abilities.open': 'Abrir o baralho',
+  'home.abilities.empty': 'Ninguém do grupo tem uma habilidade marcada ainda.',
   'home.moves.title': 'Quem subiu e quem caiu',
+  'home.moves.empty': 'Ninguém subiu nem caiu no último mês.',
   'home.moves.when': 'Em {date}',
   'home.moves.list': 'Mudanças recentes no geral dos jogadores',
   'home.stats.title': 'Estatísticas',

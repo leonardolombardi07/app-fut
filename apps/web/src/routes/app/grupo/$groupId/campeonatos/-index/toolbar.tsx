@@ -126,72 +126,69 @@ export function Toolbar({
         <FormattedMessage id="sessions.mine" />
       </Chip>
 
-      {formats.length > 1 ? (
-        <ComboboxMenu
-          label={intl.formatMessage({ id: 'competitions.format' })}
-          testId="competitions-format"
-          value={filters.format ?? anyValue}
-          options={[
-            { value: anyValue, label: intl.formatMessage({ id: 'competitions.format.any' }) },
-            ...formats.map((option) => ({
-              value: option,
-              label: intl.formatMessage({ id: `format.${option}` }),
-            })),
-          ]}
-          onValueChange={(value) => {
-            onChange({ format: formats.find((option) => option === value) })
-          }}
-          trigger={
-            <button
-              type="button"
-              className={cn(chipClass(filters.format !== undefined), 'shrink-0')}
-              data-testid="competitions-format"
-            >
-              <Shirt aria-hidden="true" className="size-4" />
-              <span className="sr-only">
-                {intl.formatMessage({ id: 'competitions.format' })}
-                {colon}
-              </span>
-              {filters.format ? (
-                <FormattedMessage id={`format.${filters.format}`} />
-              ) : (
-                <FormattedMessage id="competitions.format.any" />
-              )}
-              <ChevronDown aria-hidden="true" className="size-4" />
-            </button>
-          }
-        />
-      ) : null}
+      {/* Always there, with one choice or none: the toolbar is the same in every group. */}
+      <ComboboxMenu
+        label={intl.formatMessage({ id: 'competitions.format' })}
+        testId="competitions-format"
+        value={filters.format ?? anyValue}
+        options={[
+          { value: anyValue, label: intl.formatMessage({ id: 'competitions.format.any' }) },
+          ...formats.map((option) => ({
+            value: option,
+            label: intl.formatMessage({ id: `format.${option}` }),
+          })),
+        ]}
+        onValueChange={(value) => {
+          onChange({ format: formats.find((option) => option === value) })
+        }}
+        trigger={
+          <button
+            type="button"
+            className={cn(chipClass(filters.format !== undefined), 'shrink-0')}
+            data-testid="competitions-format"
+          >
+            <Shirt aria-hidden="true" className="size-4" />
+            <span className="sr-only">
+              {intl.formatMessage({ id: 'competitions.format' })}
+              {colon}
+            </span>
+            {filters.format ? (
+              <FormattedMessage id={`format.${filters.format}`} />
+            ) : (
+              <FormattedMessage id="competitions.format.any" />
+            )}
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </button>
+        }
+      />
 
-      {venues.length > 1 ? (
-        <ComboboxMenu
-          label={intl.formatMessage({ id: 'sessions.venue' })}
-          testId="competitions-venue"
-          value={filters.venue ?? anyValue}
-          options={[
-            { value: anyValue, label: intl.formatMessage({ id: 'sessions.venue.any' }) },
-            ...venues.map((option) => ({ value: option.id, label: option.name })),
-          ]}
-          onValueChange={(value) => {
-            onChange({ venue: venues.find((option) => option.id === value)?.id })
-          }}
-          trigger={
-            <button
-              type="button"
-              className={cn(chipClass(venue !== undefined), 'shrink-0')}
-              data-testid="competitions-venue"
-            >
-              <MapPin aria-hidden="true" className="size-4" />
-              <span className="sr-only">
-                {intl.formatMessage({ id: 'sessions.venue' })}
-                {colon}
-              </span>
-              {venue ? venue.name : <FormattedMessage id="sessions.venue.any" />}
-              <ChevronDown aria-hidden="true" className="size-4" />
-            </button>
-          }
-        />
-      ) : null}
+      <ComboboxMenu
+        label={intl.formatMessage({ id: 'sessions.venue' })}
+        testId="competitions-venue"
+        value={filters.venue ?? anyValue}
+        options={[
+          { value: anyValue, label: intl.formatMessage({ id: 'sessions.venue.any' }) },
+          ...venues.map((option) => ({ value: option.id, label: option.name })),
+        ]}
+        onValueChange={(value) => {
+          onChange({ venue: venues.find((option) => option.id === value)?.id })
+        }}
+        trigger={
+          <button
+            type="button"
+            className={cn(chipClass(venue !== undefined), 'shrink-0')}
+            data-testid="competitions-venue"
+          >
+            <MapPin aria-hidden="true" className="size-4" />
+            <span className="sr-only">
+              {intl.formatMessage({ id: 'sessions.venue' })}
+              {colon}
+            </span>
+            {venue ? venue.name : <FormattedMessage id="sessions.venue.any" />}
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </button>
+        }
+      />
     </>
   )
   const activeCount =

@@ -19,7 +19,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { createGroup, setGroupIdentity, uploadGroupPicture, useVenues } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { Screen, Section } from '../../-shared/screen'
-import { HeaderColourPicker, IconPicker } from '../-shared/look-pickers'
+import { GroupColourPicker, IconPicker } from '../-shared/look-pickers'
 import { NewVenueSheet } from '../../-shared/places/new-venue-sheet'
 import { DaysField } from './-index/days-field'
 import { courtOfDay, dayAt, type DayDraft } from './-index/draft'
@@ -224,7 +224,7 @@ function NewGroupScreen() {
                     />
                   }
                 />
-                <HeaderColourPicker value={colour} onChange={setColour} disabled={sending} />
+                <GroupColourPicker value={colour} onChange={setColour} disabled={sending} />
               </div>
             </Section>
           </div>

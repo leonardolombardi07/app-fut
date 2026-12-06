@@ -10,7 +10,7 @@ import { useMembershipsOf, usePlayer, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { ScrollTop } from './scroll-top'
 import { BackLink } from './back-link'
-import { GroupMark, GroupPaint, type GroupLook } from './group-mark'
+import { GroupMark, type GroupLook } from './group-mark'
 import { GroupSwitcherSheet } from './group-switcher'
 import { QuickActionsMenu } from './quick-actions/quick-actions'
 
@@ -22,11 +22,11 @@ type ScreenProps = {
   /** Shown above the title in small caps. Without it, the group's name is. */
   kicker?: string | undefined
   /**
-   * The group the screen belongs to: its mark leads the header, its name is the
-   * kicker unless one is given, and its colour, if it has one, fills the header.
-   * Left out, the screen is the person's or the app's and its header stays
-   * plain. With its `id`, and no way back, the header is also where someone in
-   * several groups switches.
+   * The group the screen belongs to: its mark leads the header and its name is
+   * the kicker unless one is given. The header itself is the same in every
+   * group: a group's colour is on its mark, never on the chrome. Left out, the
+   * screen is the person's or the app's. With its `id`, and no way back, the
+   * header is also where its people switch group.
    */
   group?: (GroupLook & { id?: GroupId }) | null | undefined
   /** What leads the header of a screen with no group, such as the person's avatar. */
@@ -73,8 +73,8 @@ type ScreenProps = {
 
 /**
  * The frame every signed-in screen shares: a header and a scrolling column.
- * A group's screens wear that group; everything else has a plain header, so
- * the header alone says whether this is one group's or the person's own.
+ * A group's screens lead with that group's mark and name, the same way in
+ * every group; everything else leads with the person's or nothing.
  */
 export function Screen({
   title,
@@ -101,7 +101,7 @@ export function Screen({
     >
       {/* Headers scroll away with the page; only a condensed summary is worth keeping in view. */}
       <div className={cn('z-20', condensed !== undefined && 'sticky top-0')}>
-        <GroupPaint colour={group?.colour} className="border-b border-border bg-surface">
+        <div className="border-b border-border bg-surface">
           <header
             data-testid="screen-header"
             /* Full width at every size: the title holds the left edge and the controls the right. */
@@ -127,7 +127,7 @@ export function Screen({
                   group && '@2xl/screen:gap-3',
                 )}
               >
-                {group ? <GroupMark group={group} onHeader /> : mark}
+                {group ? <GroupMark group={group} /> : mark}
                 <div className="min-w-0 flex-1">
                   {above === undefined ? null : group?.id !== undefined && back === undefined ? (
                     <Switch groupId={group.id} above={above} />
@@ -148,7 +148,7 @@ export function Screen({
             ) : null}
             {actions}
           </header>
-        </GroupPaint>
+        </div>
         {condensed === undefined ? null : (
           <div
             data-testid="screen-condensed"
@@ -179,17 +179,18 @@ export function Screen({
 const kickerClass = 'truncate text-xs font-semibold tracking-wide text-text-muted uppercase'
 
 /**
- * The kicker of a group's top-level screen. For someone in several groups it
- * is the switcher, and its target covers the whole identity (mark, name and
- * title) while the title stays a heading outside the button.
+ * The kicker of a group's top-level screen. For anyone in the group it is the
+ * switcher, in one group or in many (the sheet also leads to a new group and
+ * to finding one), and its target covers the whole identity (mark, name and
+ * title) while the title stays a heading outside the button. Someone looking
+ * in from outside has nothing of theirs here to switch from.
  */
 function Switch({ groupId, above }: { groupId: GroupId; above: string }) {
   const viewer = useViewer()
   const player = usePlayer(viewer.playerId)
   const memberships = useMembershipsOf(viewer.playerId)
   const [open, setOpen] = useState(false)
-  const switches =
-    memberships.length > 1 && memberships.some((membership) => membership.groupId === groupId)
+  const switches = memberships.some((membership) => membership.groupId === groupId)
   if (!switches) {
     return (
       <p data-testid="screen-kicker" className={kickerClass}>

@@ -92,8 +92,8 @@ export function IconPicker({
   )
 }
 
-/** The colour that fills the group's header, or none. */
-export function HeaderColourPicker({
+/** The colour of the group's mark, or none. Never the chrome's: every group has the same header. */
+export function GroupColourPicker({
   value,
   onChange,
   disabled = false,

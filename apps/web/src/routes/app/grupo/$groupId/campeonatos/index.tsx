@@ -211,20 +211,37 @@ function Competitions({ groupId }: { groupId: GroupId }) {
         ) : null
       }
     >
+      {/* The same toolbar in every group, over whatever it holds: an empty one offers the first championship. */}
+      <Toolbar
+        filters={filters}
+        onChange={change}
+        venues={playedAt}
+        formats={formats}
+        count={rows.length}
+      />
       {competitions.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'competitions.empty.title' })}
           description={intl.formatMessage({ id: 'competitions.empty.description' })}
+          {...(can('competition.manage')
+            ? {
+                action: (
+                  <Button
+                    data-testid="competitions-empty-new"
+                    onPointerEnter={newChampionship.preload}
+                    onFocus={newChampionship.preload}
+                    onClick={() => {
+                      setCreating(true)
+                    }}
+                  >
+                    <FormattedMessage id="competitions.new" />
+                  </Button>
+                ),
+              }
+            : {})}
         />
       ) : (
         <>
-          <Toolbar
-            filters={filters}
-            onChange={change}
-            venues={playedAt}
-            formats={formats}
-            count={rows.length}
-          />
           {rows.length === 0 ? (
             <EmptyState
               title={intl.formatMessage({ id: 'competitions.noResults' })}

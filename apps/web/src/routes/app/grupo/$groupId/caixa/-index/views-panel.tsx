@@ -246,81 +246,85 @@ export function ViewsPanel({
         )}
       </Group>
 
-      {sessions.length === 0 ? null : (
-        <Group
-          section="sessions"
-          title={intl.formatMessage({ id: 'ledger.filter.sessions' })}
-          count={sessions.length}
-        >
-          {shown.map((session) => (
-            <ViewButton
-              key={session.id}
-              active={same(scope, { kind: 'session', id: session.id })}
-              onClick={() => {
-                onScope({ kind: 'session', id: session.id })
-              }}
-              icon={SoccerBall}
-              label={session.label}
-              detail={spent(session.spent)}
-              pending={session.pending}
-              testId={`scope-session-${session.id}`}
-            />
-          ))}
-          {sessions.length > shown.length ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              onClick={() => {
-                setAllSessions(true)
-              }}
-            >
-              <FormattedMessage
-                id="ledger.filter.moreSessions"
-                values={{ count: sessions.length }}
-              />
-            </Button>
-          ) : null}
-        </Group>
-      )}
+      {/* Both groups are there in every group: one with nothing in it says so, like the pools. */}
+      <Group
+        section="sessions"
+        title={intl.formatMessage({ id: 'ledger.filter.sessions' })}
+        count={sessions.length}
+      >
+        {sessions.length === 0 ? (
+          <p className="px-3 py-1 text-xs text-text-muted">
+            <FormattedMessage id="ledger.filter.sessions.empty" />
+          </p>
+        ) : null}
+        {shown.map((session) => (
+          <ViewButton
+            key={session.id}
+            active={same(scope, { kind: 'session', id: session.id })}
+            onClick={() => {
+              onScope({ kind: 'session', id: session.id })
+            }}
+            icon={SoccerBall}
+            label={session.label}
+            detail={spent(session.spent)}
+            pending={session.pending}
+            testId={`scope-session-${session.id}`}
+          />
+        ))}
+        {sessions.length > shown.length ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            onClick={() => {
+              setAllSessions(true)
+            }}
+          >
+            <FormattedMessage id="ledger.filter.moreSessions" values={{ count: sessions.length }} />
+          </Button>
+        ) : null}
+      </Group>
 
-      {competitions.length === 0 ? null : (
-        <Group
-          section="competitions"
-          title={intl.formatMessage({ id: 'ledger.filter.competitions' })}
-          count={competitions.length}
-        >
-          {shownCompetitions.map((competition) => (
-            <ViewButton
-              key={competition.id}
-              active={same(scope, { kind: 'competition', id: competition.id })}
-              onClick={() => {
-                onScope({ kind: 'competition', id: competition.id })
-              }}
-              icon={Trophy}
-              label={competition.label}
-              detail={spent(competition.spent)}
-              pending={competition.pending}
-              testId={`scope-competition-${competition.id}`}
+      <Group
+        section="competitions"
+        title={intl.formatMessage({ id: 'ledger.filter.competitions' })}
+        count={competitions.length}
+      >
+        {competitions.length === 0 ? (
+          <p className="px-3 py-1 text-xs text-text-muted">
+            <FormattedMessage id="ledger.filter.competitions.empty" />
+          </p>
+        ) : null}
+        {shownCompetitions.map((competition) => (
+          <ViewButton
+            key={competition.id}
+            active={same(scope, { kind: 'competition', id: competition.id })}
+            onClick={() => {
+              onScope({ kind: 'competition', id: competition.id })
+            }}
+            icon={Trophy}
+            label={competition.label}
+            detail={spent(competition.spent)}
+            pending={competition.pending}
+            testId={`scope-competition-${competition.id}`}
+          />
+        ))}
+        {competitions.length > shownCompetitions.length ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="justify-start"
+            onClick={() => {
+              setAllCompetitions(true)
+            }}
+          >
+            <FormattedMessage
+              id="ledger.filter.moreCompetitions"
+              values={{ count: competitions.length }}
             />
-          ))}
-          {competitions.length > shownCompetitions.length ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="justify-start"
-              onClick={() => {
-                setAllCompetitions(true)
-              }}
-            >
-              <FormattedMessage
-                id="ledger.filter.moreCompetitions"
-                values={{ count: competitions.length }}
-              />
-            </Button>
-          ) : null}
-        </Group>
-      )}
+          </Button>
+        ) : null}
+      </Group>
     </nav>
   )
 }

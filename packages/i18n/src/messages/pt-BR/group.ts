@@ -94,7 +94,9 @@ export const group = {
   'ledger.filter.open': 'Filtrar',
   'ledger.filter.all': 'Tudo',
   'ledger.filter.sessions': 'Peladas',
+  'ledger.filter.sessions.empty': 'Nenhuma pelada ainda.',
   'ledger.filter.competitions': 'Campeonatos',
+  'ledger.filter.competitions.empty': 'Nenhum campeonato ainda.',
   'ledger.filter.moreSessions': 'Ver todas as {count} peladas',
   'ledger.filter.moreCompetitions': 'Ver todos os {count} campeonatos',
   'ledger.filter.period': 'Período',
@@ -127,7 +129,9 @@ export const group = {
   'ledger.filter.anyCategory': 'Qualquer categoria',
   'ledger.home.byCategory': 'Para onde foi o dinheiro em {month}',
   'ledger.home.categoryValue': '{category}: {amount}',
+  'ledger.home.byCategory.empty': 'Nenhuma despesa em {month}.',
   'ledger.home.byScope': 'Peladas e campeonatos',
+  'ledger.home.byScope.empty': 'Nenhuma pelada ou campeonato com gasto ainda.',
   'ledger.home.recent': 'Últimos lançamentos',
   'ledger.home.seeAll': 'Ver tudo',
   'ledger.view.balances': 'Saldos',
@@ -313,8 +317,8 @@ export const group = {
   'settings.identity.avatar.image': 'Imagem',
   'settings.identity.icon': 'Ícone',
   'settings.identity.icon.initial': 'Inicial do nome',
-  'settings.identity.colour': 'Cor do topo',
-  'settings.identity.colour.hint': 'Pinta o topo das telas do grupo para todo mundo.',
+  'settings.identity.colour': 'Cor do grupo',
+  'settings.identity.colour.hint': 'Pinta o símbolo do grupo, onde ele aparecer, para todo mundo.',
   'settings.identity.colour.none': 'Sem cor',
   'settings.identity.colour.custom': 'Outra cor',
   'group.icon.shield': 'Escudo',
@@ -376,7 +380,7 @@ export const group = {
   'newGroup.error': 'Dê um nome ao grupo.',
   'newGroup.look': 'Avatar e cor',
   'newGroup.look.help':
-    'O avatar é uma imagem ou um ícone, e a cor pinta o topo das telas do grupo. Dá para mudar depois, em Sobre o grupo.',
+    'O avatar é uma imagem ou um ícone, e a cor pinta o símbolo do grupo. Dá para mudar depois, em Sobre o grupo.',
   'newGroup.places': 'Locais',
   'newGroup.places.help':
     'Onde o grupo costuma jogar. Comece por aqui: cada dia de jogo acontece em um destes locais. Dá para adicionar e tirar locais depois, em Sobre o grupo.',
@@ -466,6 +470,7 @@ export const group = {
   'group.slot.makeMain': 'Tornar principal',
   'group.slot.remove': 'Remover dia',
   'group.venues.title': 'Locais',
+  'group.venues.empty': 'Nenhum local ainda. Os dos dias de costume aparecem aqui.',
   'group.venues.hint':
     'São os locais dos dias de jogo: para o grupo jogar em outro, adicione um dia lá. A página de cada local é a mesma para todos os grupos que jogam lá, e quem organiza um desses grupos mantém os dados em dia.',
 } as const

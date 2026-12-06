@@ -180,14 +180,31 @@ function Sessions({ groupId }: { groupId: GroupId }) {
         ) : null
       }
     >
+      {/* The same toolbar in every group, over whatever it holds: an empty one offers the first pelada. */}
+      <Toolbar filters={filters} onChange={change} venues={playedAt} count={rows.length} />
       {sessions.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'sessions.empty' })}
           description={intl.formatMessage({ id: 'home.noSession.description' })}
+          {...(can('session.manage')
+            ? {
+                action: (
+                  <Button
+                    data-testid="sessions-empty-schedule"
+                    onPointerEnter={schedule.preload}
+                    onFocus={schedule.preload}
+                    onClick={() => {
+                      setScheduling(true)
+                    }}
+                  >
+                    <FormattedMessage id="home.schedule" />
+                  </Button>
+                ),
+              }
+            : {})}
         />
       ) : (
         <>
-          <Toolbar filters={filters} onChange={change} venues={playedAt} count={rows.length} />
           {rows.length === 0 ? (
             <EmptyState
               title={intl.formatMessage({ id: 'sessions.noResults' })}

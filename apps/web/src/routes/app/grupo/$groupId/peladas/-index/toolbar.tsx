@@ -122,35 +122,34 @@ export function Toolbar({
         <FormattedMessage id="sessions.mine" />
       </Chip>
 
-      {venues.length > 1 ? (
-        <ComboboxMenu
-          label={intl.formatMessage({ id: 'sessions.venue' })}
-          testId="sessions-venue"
-          value={filters.venue ?? anyVenue}
-          options={[
-            { value: anyVenue, label: intl.formatMessage({ id: 'sessions.venue.any' }) },
-            ...venues.map((option) => ({ value: option.id, label: option.name })),
-          ]}
-          onValueChange={(value) => {
-            onChange({ venue: venues.find((option) => option.id === value)?.id })
-          }}
-          trigger={
-            <button
-              type="button"
-              className={cn(chipClass(venue !== undefined), 'shrink-0')}
-              data-testid="sessions-venue"
-            >
-              <MapPin aria-hidden="true" className="size-4" />
-              <span className="sr-only">
-                {intl.formatMessage({ id: 'sessions.venue' })}
-                {colon}
-              </span>
-              {venue ? venue.name : <FormattedMessage id="sessions.venue.any" />}
-              <ChevronDown aria-hidden="true" className="size-4" />
-            </button>
-          }
-        />
-      ) : null}
+      {/* Always there, with one place or none: the toolbar is the same in every group. */}
+      <ComboboxMenu
+        label={intl.formatMessage({ id: 'sessions.venue' })}
+        testId="sessions-venue"
+        value={filters.venue ?? anyVenue}
+        options={[
+          { value: anyVenue, label: intl.formatMessage({ id: 'sessions.venue.any' }) },
+          ...venues.map((option) => ({ value: option.id, label: option.name })),
+        ]}
+        onValueChange={(value) => {
+          onChange({ venue: venues.find((option) => option.id === value)?.id })
+        }}
+        trigger={
+          <button
+            type="button"
+            className={cn(chipClass(venue !== undefined), 'shrink-0')}
+            data-testid="sessions-venue"
+          >
+            <MapPin aria-hidden="true" className="size-4" />
+            <span className="sr-only">
+              {intl.formatMessage({ id: 'sessions.venue' })}
+              {colon}
+            </span>
+            {venue ? venue.name : <FormattedMessage id="sessions.venue.any" />}
+            <ChevronDown aria-hidden="true" className="size-4" />
+          </button>
+        }
+      />
     </>
   )
   const activeCount =

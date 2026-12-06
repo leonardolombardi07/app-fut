@@ -46,6 +46,7 @@ import { QuickActionsStrip, useQuickActions } from '../../../-shared/quick-actio
 import { Competitions, Sessions } from './recent'
 import { HeaderLinks, headerLinkClass } from './header-links'
 import { DebtBanner } from './debt-banner'
+import { EmptyBlock } from './empty-block'
 import { KeeperCard } from '../../../-shared/keeper-card'
 import { MyNumbers } from './my-numbers'
 import { RatingMoves } from './rating-moves'
@@ -107,6 +108,9 @@ const noMatches: readonly Match[] = []
 
 /** Holds the peladas' place while the group's days arrive. */
 const recentSkeleton = <Block className="h-72" />
+
+/** Holds the championships' place meanwhile: at least the height of the empty section. */
+const competitionsSkeleton = <Block className="h-24" />
 
 const shortcutClass =
   'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
@@ -186,11 +190,14 @@ function NextSession({
  * tiles, the only way in on a phone, which has no rail), and what is going on
  * (my numbers, the championships, the stories, the last recap, the ranking,
  * then the card of the day and the organizers' affinities). Each important
- * place has a section or a tile here. With nothing scheduled the home does
- * not say so in a card: the organizer's quick actions above it already offer
- * to schedule. The week across groups is on the person's own screen
- * (`/app/voce`), not here. Phones read it as one column in that order; wide
- * screens put the person's own corner beside the main column.
+ * place has a section or a tile here. Every group has the same blocks in the
+ * same order: one with nothing in it yet says so, and offers its first action
+ * to whoever may take it, instead of leaving the home (a new group's is as
+ * whole as an old one's). Only what is about the person and not the group
+ * comes and goes: a debt to settle, a goalkeeper's card, an organizer's
+ * tools. The week across groups is on the person's own screen (`/app/voce`),
+ * not here. Phones read it as one column in that order; wide screens put the
+ * person's own corner beside the main column.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const group = useGroup(groupId)
@@ -276,7 +283,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       (row) => row.playerId === viewerId && row.answer === 'in' && row.present !== false,
     )
 
-  /* Only the cards someone holds are a game: without them the home says nothing about abilities. */
+  /* Only the cards someone holds are a game: with none, the block says so. */
   const held = useMemo(() => deckOf(memberships, players).held, [memberships, players])
 
   const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
@@ -335,8 +342,19 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div id={homeSections.recent} className="order-1 scroll-mt-24 @3xl/screen:order-none">
               {source.status === 'loading' ? (
                 recentSkeleton
-              ) : lead === undefined && sessions.length === 0 ? null : (
-                <Sessions groupId={groupId} sessions={sessions} insights={insights}>
+              ) : (
+                <Sessions
+                  groupId={groupId}
+                  sessions={sessions}
+                  insights={insights}
+                  onSchedule={
+                    manages
+                      ? () => {
+                          quick.open('session')
+                        }
+                      : undefined
+                  }
+                >
                   {lead === undefined ? null : (
                     <NextSession
                       item={lead}
@@ -355,28 +373,47 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-5 @3xl/screen:order-none">
               <StatsSection groupId={groupId} />
             </div>
-            {competitions.length === 0 ? null : (
-              <div className="order-6 @3xl/screen:order-none">
-                <Competitions groupId={groupId} competitions={competitions} />
-              </div>
-            )}
-            {/* Only a group with a finished day has stories to tell. */}
-            {insights.history.finished.size === 0 ? null : (
-              <div className="order-7 @3xl/screen:order-none">
-                {idle ? (
-                  <Suspense fallback={pulseSkeleton}>
-                    <PulseSection
-                      groupId={groupId}
-                      viewerId={viewerId}
-                      insights={insights}
-                      players={players}
-                    />
-                  </Suspense>
-                ) : (
-                  pulseSkeleton
-                )}
-              </div>
-            )}
+            <div className="order-6 @3xl/screen:order-none">
+              {source.status === 'loading' ? (
+                competitionsSkeleton
+              ) : (
+                <Competitions
+                  groupId={groupId}
+                  competitions={competitions}
+                  onCreate={
+                    can('competition.manage')
+                      ? () => {
+                          quick.open('championship')
+                        }
+                      : undefined
+                  }
+                />
+              )}
+            </div>
+            {/* A group with no finished day has no stories yet: the section says so, without their code. */}
+            <div className="order-7 @3xl/screen:order-none">
+              {insights.history.finished.size === 0 ? (
+                <Section
+                  title={intl.formatMessage({ id: 'home.pulse.title' })}
+                  help={intl.formatMessage({ id: 'home.pulse.help' })}
+                >
+                  <EmptyBlock testId="pulse-empty">
+                    <FormattedMessage id="home.pulse.empty" />
+                  </EmptyBlock>
+                </Section>
+              ) : idle ? (
+                <Suspense fallback={pulseSkeleton}>
+                  <PulseSection
+                    groupId={groupId}
+                    viewerId={viewerId}
+                    insights={insights}
+                    players={players}
+                  />
+                </Suspense>
+              ) : (
+                pulseSkeleton
+              )}
+            </div>
             <div className="order-4 @3xl/screen:order-none">
               <PlacesSection groupId={groupId} ledger={access.sees !== 'none'} />
             </div>
@@ -390,28 +427,38 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-3 @3xl/screen:order-none">
               <MyNumbers groupId={groupId} viewerId={viewerId} insights={insights} />
             </div>
-            {last ? (
-              <div className="order-8 @3xl/screen:order-none">
+            <div className="order-8 @3xl/screen:order-none">
+              {last ? (
                 <RecapCard session={last} players={players} />
-              </div>
-            ) : null}
-            {top.length === 0 ? null : (
-              <div className="order-9 @3xl/screen:order-none">
-                <Section
-                  title={intl.formatMessage({ id: 'home.ranking.title' })}
-                  action={
-                    <HeaderLinks>
-                      <Link
-                        to="/app/grupo/$groupId/ranking"
-                        params={{ groupId }}
-                        className={headerLinkClass}
-                        data-testid="home-ranking"
-                      >
-                        <FormattedMessage id="common.seeAll" />
-                      </Link>
-                    </HeaderLinks>
-                  }
-                >
+              ) : (
+                <Section title={intl.formatMessage({ id: 'home.recap.title' })}>
+                  <EmptyBlock testId="recap-empty">
+                    <FormattedMessage id="home.recap.empty" />
+                  </EmptyBlock>
+                </Section>
+              )}
+            </div>
+            <div className="order-9 @3xl/screen:order-none">
+              <Section
+                title={intl.formatMessage({ id: 'home.ranking.title' })}
+                action={
+                  <HeaderLinks>
+                    <Link
+                      to="/app/grupo/$groupId/ranking"
+                      params={{ groupId }}
+                      className={headerLinkClass}
+                      data-testid="home-ranking"
+                    >
+                      <FormattedMessage id="common.seeAll" />
+                    </Link>
+                  </HeaderLinks>
+                }
+              >
+                {top.length === 0 ? (
+                  <EmptyBlock testId="home-ranking-empty">
+                    <FormattedMessage id="home.ranking.empty" />
+                  </EmptyBlock>
+                ) : (
                   <ol className="divide-y divide-border">
                     {top.map(({ player, rating }, index) => (
                       <PlayerRow
@@ -424,29 +471,27 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                       />
                     ))}
                   </ol>
-                </Section>
-              </div>
-            )}
+                )}
+              </Section>
+            </div>
             {/* After the ranking, a game: the card of the day. */}
-            {held.length === 0 ? null : (
-              <div className="order-10 @3xl/screen:order-none">
-                <Suspense fallback={abilitiesSkeleton}>
-                  <AbilitiesTeaser
-                    groupId={groupId}
-                    viewerId={viewerId}
-                    held={held}
-                    ratings={insights.ratings}
-                  />
-                </Suspense>
-              </div>
-            )}
+            <div className="order-10 @3xl/screen:order-none">
+              <Suspense fallback={abilitiesSkeleton}>
+                <AbilitiesTeaser
+                  groupId={groupId}
+                  viewerId={viewerId}
+                  held={held}
+                  ratings={insights.ratings}
+                />
+              </Suspense>
+            </div>
             {/* What balanced teams are tuned by: the organizers' own section. */}
             {can('ties.view') ? (
               <div className="order-11 @3xl/screen:order-none">
                 <AffinitySection groupId={groupId} players={players} members={members} />
               </div>
             ) : null}
-            <div className="order-12 empty:hidden @3xl/screen:order-none">
+            <div className="order-12 @3xl/screen:order-none">
               <RatingMoves groupId={groupId} insights={insights} />
             </div>
           </div>

@@ -849,22 +849,21 @@ function LedgerScreen() {
   )
 
   /*
-   * How the balances read, at the top of the balances it acts on. Shown while it changes
-   * something: based on the pairs before simplifying, so turning it on never
-   * hides the control that turns it off.
+   * How the balances read, at the top of the balances it acts on. There for
+   * whoever sees the balances, in every group, also while there is nothing
+   * yet to simplify: the pane keeps its shape.
    */
-  const controls =
-    seesBalances && pairs.length > 1 ? (
-      <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
-        <ViewToggle
-          label={intl.formatMessage({ id: 'ledger.simplify' })}
-          help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
-          checked={simplify}
-          onCheckedChange={setSimplify}
-          testId="ledger-simplify"
-        />
-      </ViewControls>
-    ) : null
+  const controls = seesBalances ? (
+    <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
+      <ViewToggle
+        label={intl.formatMessage({ id: 'ledger.simplify' })}
+        help={intl.formatMessage({ id: 'ledger.simplify.hint' })}
+        checked={simplify}
+        onCheckedChange={setSimplify}
+        testId="ledger-simplify"
+      />
+    </ViewControls>
+  ) : null
 
   const balancesPanel = seesBalances ? (
     <div className="flex min-w-0 flex-col gap-6">

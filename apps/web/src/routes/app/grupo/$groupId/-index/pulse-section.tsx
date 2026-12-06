@@ -20,6 +20,7 @@ import { Faces } from '../../../-shared/stats/faces'
 import { type Period } from '../../../-shared/stats/period'
 import { allSources } from '../../../-shared/stats/scope'
 import { useStats } from '../../../-shared/stats/use-stats'
+import { EmptyBlock } from './empty-block'
 import { HeaderLinks, headerLinkClass } from './header-links'
 import { pulseOf, type Pulse } from './pulse'
 
@@ -384,9 +385,8 @@ export function PulseSection({
     )
   }
   const mine = <Mine mine={pulse.mine} players={players} />
-  if (cards.length === 0 && Object.values(pulse.mine).every((row) => row === undefined)) {
-    return null
-  }
+  /* A group with nothing played yet keeps the section, which says so. */
+  const empty = cards.length === 0 && Object.values(pulse.mine).every((row) => row === undefined)
 
   return (
     <Section
@@ -415,16 +415,22 @@ export function PulseSection({
         </HeaderLinks>
       }
     >
-      <div className="@container/pulse">
-        {/* A strip to swipe on a phone; a grid wherever two cards fit side by side. */}
-        <ul
-          className="scroll-strip relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 @xl/pulse:mx-0 @xl/pulse:grid @xl/pulse:grid-cols-2 @xl/pulse:gap-4 @xl/pulse:overflow-visible @xl/pulse:px-0 @xl/pulse:pb-0 @4xl/pulse:grid-cols-3"
-          data-testid="pulse"
-        >
-          {cards}
-          {mine}
-        </ul>
-      </div>
+      {empty ? (
+        <EmptyBlock testId="pulse-empty">
+          <FormattedMessage id="home.pulse.empty" />
+        </EmptyBlock>
+      ) : (
+        <div className="@container/pulse">
+          {/* A strip to swipe on a phone; a grid wherever two cards fit side by side. */}
+          <ul
+            className="scroll-strip relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 @xl/pulse:mx-0 @xl/pulse:grid @xl/pulse:grid-cols-2 @xl/pulse:gap-4 @xl/pulse:overflow-visible @xl/pulse:px-0 @xl/pulse:pb-0 @4xl/pulse:grid-cols-3"
+            data-testid="pulse"
+          >
+            {cards}
+            {mine}
+          </ul>
+        </div>
+      )}
     </Section>
   )
 }

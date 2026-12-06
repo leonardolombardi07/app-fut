@@ -84,10 +84,15 @@ export function Dashboard({
       {monthly ? <MonthlyCharge monthly={monthly} /> : null}
 
       <div className="grid grid-cols-1 gap-6 @2xl/dashboard:grid-cols-2">
-        {byCategory.length === 0 ? null : (
-          <Section
-            title={intl.formatMessage({ id: 'ledger.home.byCategory' }, { month: monthName })}
-          >
+        {/* Both sections are there in every group: with nothing spent yet they say so. */}
+        <Section title={intl.formatMessage({ id: 'ledger.home.byCategory' }, { month: monthName })}>
+          {byCategory.length === 0 ? (
+            <Card data-testid="ledger-by-category-empty">
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="ledger.home.byCategory.empty" values={{ month: monthName }} />
+              </p>
+            </Card>
+          ) : (
             <Card className="flex flex-col gap-4" data-testid="ledger-by-category">
               {byCategory.map((row) => {
                 const label = intl.formatMessage({ id: categoryLabel[row.category] })
@@ -105,11 +110,17 @@ export function Dashboard({
                 )
               })}
             </Card>
-          </Section>
-        )}
+          )}
+        </Section>
 
-        {scopes.length === 0 ? null : (
-          <Section title={intl.formatMessage({ id: 'ledger.home.byScope' })}>
+        <Section title={intl.formatMessage({ id: 'ledger.home.byScope' })}>
+          {scopes.length === 0 ? (
+            <Card data-testid="ledger-by-scope-empty">
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="ledger.home.byScope.empty" />
+              </p>
+            </Card>
+          ) : (
             <Card className="flex flex-col p-1">
               <ul className="divide-y divide-border">
                 {scopes.map((row) => (
@@ -144,8 +155,8 @@ export function Dashboard({
                 ))}
               </ul>
             </Card>
-          </Section>
-        )}
+          )}
+        </Section>
       </div>
 
       <Section
