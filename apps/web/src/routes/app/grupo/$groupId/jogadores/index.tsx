@@ -10,8 +10,7 @@ import {
   type TeamSize,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Link, createFileRoute } from '@tanstack/react-router'
-import { ChevronRight, ListOrdered } from 'lucide-react'
+import { createFileRoute } from '@tanstack/react-router'
 import {
   Fragment,
   Suspense,
@@ -22,7 +21,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
@@ -60,10 +59,11 @@ import { Highlights } from '../../../-shared/stats/highlights'
 import { Leaderboards } from '../../../-shared/stats/leaderboards'
 import { type MetricId } from '../../../-shared/stats/metric-ids'
 import { Overview } from '../../../-shared/stats/overview'
+import { OverallLink } from '../../../-shared/stats/overall-link'
+import { periodOptions } from '../../../-shared/stats/period-options'
 import {
   defaultPeriod,
   periodOf,
-  quickRange,
   rangeOf,
   samePeriod,
   searchOf,
@@ -371,25 +371,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     )
   }
 
-  /* The current year first even before its first day is played: it is the default. */
-  const thisYear = new Date(at).getFullYear()
-  const periods: readonly { period: Period; label: string }[] = [
-    { period: { kind: 'year', year: thisYear }, label: String(thisYear) },
-    /* The month just played and the one before: what people ask about after a game day. */
-    {
-      period: quickRange('thisMonth', new Date(at)),
-      label: intl.formatMessage({ id: 'stats.period.thisMonth' }),
-    },
-    {
-      period: quickRange('lastMonth', new Date(at)),
-      label: intl.formatMessage({ id: 'stats.period.lastMonth' }),
-    },
-    { period: { kind: 'lastYear' }, label: intl.formatMessage({ id: 'stats.period.lastYear' }) },
-    ...years
-      .filter((year) => year < thisYear)
-      .map((year) => ({ period: { kind: 'year', year } as const, label: String(year) })),
-    { period: { kind: 'all' }, label: intl.formatMessage({ id: 'stats.period.all' }) },
-  ]
+  const periods = periodOptions(intl, new Date(at), years)
   const rangeLabel =
     period.kind === 'range'
       ? intl.formatMessage(
@@ -698,7 +680,9 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
                         <Historic stats={stats} players={players} origin={originOf('destaques')} />
                       </TabPanel>
                       <TabPanel value="rankings" className="@container flex flex-col gap-4">
-                        {standing === 'outsider' ? null : <OverallLink groupId={groupId} />}
+                        {standing === 'outsider' ? null : (
+                          <OverallLink groupId={groupId} hintId="stats.overall.hint" />
+                        )}
                         <Leaderboards
                           stats={listed}
                           players={players}
@@ -777,32 +761,6 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
         ) : null}
       </div>
     </PeekProvider>
-  )
-}
-
-/**
- * The group's general ranking, by everyone's overall: a page of its own, not
- * one more ranking of the period, so it says what makes it different.
- */
-function OverallLink({ groupId }: { groupId: GroupId }) {
-  return (
-    <Link
-      to="/app/grupo/$groupId/ranking"
-      params={{ groupId }}
-      data-testid="stats-overall-ranking"
-      className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action @3xl:self-start"
-    >
-      <ListOrdered aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">
-          <FormattedMessage id="stats.overall.link" />
-        </span>
-        <span className="block text-sm text-text-muted">
-          <FormattedMessage id="stats.overall.hint" />
-        </span>
-      </span>
-      <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
-    </Link>
   )
 }
 

@@ -53,6 +53,8 @@ import { RecapCard } from './recap-card'
 import { Todos, useTodos } from './todo'
 import { Block } from '../../../-shared/screen-skeleton'
 import { deckOf } from '../-shared/abilities/deck'
+import { AffinitySection } from './affinity-section'
+import { PlacesSection, StatsSection } from './destinations'
 
 /* The group's stories need its pairs and rivalries, the costly part of the statistics: their own chunk. */
 function loadPulse() {
@@ -177,18 +179,18 @@ function NextSession({
 }
 
 /**
- * The home of one group, for whoever is looking at it. It answers two things
+ * The home of one group, for whoever is looking at it. It answers three things
  * in order: what needs me now (the next pelada and my answer, then a list of
  * what is waiting on me, which is an organizer's desk and a player's short
- * reminder), and what is going on (my numbers, the championships, the last
- * recap, the ranking). The group's other places are met where they belong, as
- * small links in the header of the section they go on from (the ranking from
- * the ranking, the deck from the card of the day), not in a list of their
- * own. With nothing scheduled the home does not say so in a card: the
- * organizer's quick actions above it already offer to schedule. The week
- * across groups is on the person's own screen (`/app/voce`), not here. Phones
- * read it as one column in that order; wide screens put the person's own
- * corner beside the main column.
+ * reminder), where to go (the group's places and its statistics' views as
+ * tiles, the only way in on a phone, which has no rail), and what is going on
+ * (my numbers, the championships, the stories, the last recap, the ranking,
+ * then the card of the day and the organizers' affinities). Each important
+ * place has a section or a tile here. With nothing scheduled the home does
+ * not say so in a card: the organizer's quick actions above it already offer
+ * to schedule. The week across groups is on the person's own screen
+ * (`/app/voce`), not here. Phones read it as one column in that order; wide
+ * screens put the person's own corner beside the main column.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const group = useGroup(groupId)
@@ -278,6 +280,10 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const held = useMemo(() => deckOf(memberships, players).held, [memberships, players])
 
   const top = useMemo(() => topRated(insights.ratings, players), [insights.ratings, players])
+  const members = useMemo(
+    () => new Set(memberships.map((membership) => membership.playerId)),
+    [memberships],
+  )
 
   const viewer = players.get(viewerId)
   /* Positive: the person owes the group. */
@@ -311,7 +317,13 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         {/* The header's quick actions, every one in sight: what an organizer starts most. */}
         <QuickActionsStrip quick={quick} className="-mx-4 px-4 md:mx-0 md:flex-wrap md:px-0" />
 
-        {/* On a phone one column in priority order; where the screen has room (a side panel takes some), the person's corner sits beside. */}
+        {/*
+         * On a phone one column in priority order: what needs the person, their
+         * numbers, the group's places (the rail's ways in, which a phone does
+         * not have), then the news, the ranking before the deck, the
+         * affinities. Where the screen has room (a side panel takes some), the
+         * person's corner sits beside the main column.
+         */}
         <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
           <div className="contents @3xl/screen:col-span-2 @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
             {owed !== undefined && owed > 0 ? (
@@ -340,14 +352,17 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-2 @3xl/screen:order-none">
               <Todos todos={todos} groupId={groupId} seesLedger={access.sees !== 'none'} />
             </div>
+            <div className="order-5 @3xl/screen:order-none">
+              <StatsSection groupId={groupId} />
+            </div>
             {competitions.length === 0 ? null : (
-              <div className="order-4 @3xl/screen:order-none">
+              <div className="order-6 @3xl/screen:order-none">
                 <Competitions groupId={groupId} competitions={competitions} />
               </div>
             )}
             {/* Only a group with a finished day has stories to tell. */}
             {insights.history.finished.size === 0 ? null : (
-              <div className="order-4 @3xl/screen:order-none">
+              <div className="order-7 @3xl/screen:order-none">
                 {idle ? (
                   <Suspense fallback={pulseSkeleton}>
                     <PulseSection
@@ -362,6 +377,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 )}
               </div>
             )}
+            <div className="order-4 @3xl/screen:order-none">
+              <PlacesSection groupId={groupId} ledger={access.sees !== 'none'} />
+            </div>
           </div>
           <div className="contents @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
             {isKeeper ? (
@@ -373,40 +391,16 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
               <MyNumbers groupId={groupId} viewerId={viewerId} insights={insights} />
             </div>
             {last ? (
-              <div className="order-6 @3xl/screen:order-none">
+              <div className="order-8 @3xl/screen:order-none">
                 <RecapCard session={last} players={players} />
               </div>
             ) : null}
-            {/* After the news, a game: the same rank as the recap on a phone, below it by order in the page. */}
-            {held.length === 0 ? null : (
-              <div className="order-6 @3xl/screen:order-none">
-                <Suspense fallback={abilitiesSkeleton}>
-                  <AbilitiesTeaser
-                    groupId={groupId}
-                    viewerId={viewerId}
-                    held={held}
-                    ratings={insights.ratings}
-                  />
-                </Suspense>
-              </div>
-            )}
             {top.length === 0 ? null : (
-              <div className="order-7 @3xl/screen:order-none">
+              <div className="order-9 @3xl/screen:order-none">
                 <Section
                   title={intl.formatMessage({ id: 'home.ranking.title' })}
                   action={
                     <HeaderLinks>
-                      {/* What the levels are for: balanced teams, which the affinity tunes. Organizers only. */}
-                      {can('ties.view') ? (
-                        <Link
-                          to="/app/grupo/$groupId/afinidade"
-                          params={{ groupId }}
-                          className={headerLinkClass}
-                          data-testid="home-affinity"
-                        >
-                          <FormattedMessage id="home.links.affinity" />
-                        </Link>
-                      ) : null}
                       <Link
                         to="/app/grupo/$groupId/ranking"
                         params={{ groupId }}
@@ -433,7 +427,26 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 </Section>
               </div>
             )}
-            <div className="order-8 empty:hidden @3xl/screen:order-none">
+            {/* After the ranking, a game: the card of the day. */}
+            {held.length === 0 ? null : (
+              <div className="order-10 @3xl/screen:order-none">
+                <Suspense fallback={abilitiesSkeleton}>
+                  <AbilitiesTeaser
+                    groupId={groupId}
+                    viewerId={viewerId}
+                    held={held}
+                    ratings={insights.ratings}
+                  />
+                </Suspense>
+              </div>
+            )}
+            {/* What balanced teams are tuned by: the organizers' own section. */}
+            {can('ties.view') ? (
+              <div className="order-11 @3xl/screen:order-none">
+                <AffinitySection groupId={groupId} players={players} members={members} />
+              </div>
+            ) : null}
+            <div className="order-12 empty:hidden @3xl/screen:order-none">
               <RatingMoves groupId={groupId} insights={insights} />
             </div>
           </div>

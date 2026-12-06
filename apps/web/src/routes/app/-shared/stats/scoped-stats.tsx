@@ -62,6 +62,7 @@ export function ScopedStats<Lead extends string = never>({
   empty,
   oneDay = false,
   lead,
+  rankingsLead,
 }: {
   stats: GroupStats
   players: ReadonlyMap<PlayerId, Player>
@@ -89,6 +90,8 @@ export function ScopedStats<Lead extends string = never>({
    * in one place). Before anything is played it is all there is to show.
    */
   lead?: { item: TabItem<Lead>; panel: ReactNode } | undefined
+  /** Above the rankings, a way on to a ranking of the whole group (the pelada's Ranking geral). */
+  rankingsLead?: ReactNode
 }) {
   const intl = useIntl()
   const navigate = useNavigate()
@@ -300,6 +303,7 @@ export function ScopedStats<Lead extends string = never>({
               <Historic stats={stats} players={players} origin={origin} />
             </TabPanel>
             <TabPanel value="rankings" className="@container flex flex-col gap-4">
+              {rankingsLead}
               {gamesControl()}
               {nobodyInDay ? (
                 dayEmpty
