@@ -480,3 +480,14 @@ Risks worth knowing before the build:
 4. **What does a draw do by default?** Recommended: **ask at the time**, with "Sortear" beside the two teams: draws are where groups differ most and argue most, and it also covers penalties. Alternative: default to "sai quem estava há mais tempo", the most common house rule: one tap fewer, but the app decides something on its first use that half the groups do differently.
 5. **How much of the personal call-out goes with "Você fica"?** Recommended: **remove only "Se o {team} ganhar, você fica"** and keep the ones that tell a player something to do or wait for ("Você entra na próxima, pelo Verde", "Você é o 2º de fora", "Você descansa a próxima", "Você segue na próxima, pelo Azul"). Alternative: remove the call-out for anyone who is on the pitch (also "Você segue na próxima"), keeping it only for who is outside or coming in.
 6. **Does "Reforço" also leave the record of the past, and the feature of asking for one?** Recommended: **no: it leaves the day's flow only** (the panel, the call-out, the board). The match page and a team's "Ao longo do dia" keep the "Reforço" mark for someone who played for a shirt that was not theirs, and "Pedir reforço" (on a match, and in championships) keeps its name: that is a different act, someone called in to help, and people use the word for it. Alternative: rename it there as well for a kick-off exchange (the match page would show the player's own team badge and no word), leaving "Reforço" only for people called through "Pedir reforço".
+
+## 8. The user's answers (2026-12-06)
+
+1. **Who leaves by default**: by hand, as recommended.
+2. **Where the rules live**: on the group, and a day can differ, as recommended. It matters that every pelada has settings of its own.
+3. **At the win limit**: the winner leaves, the team that just lost stays and plays the next in line, as recommended.
+4. **A draw**: the default is that the team that was on longer leaves. "Both leave" is an option too, so the draw rule is configurable. Not "ask at the time" as the default.
+5. **The personal call-out**: remove every sentence of it, not only "Você fica".
+6. **"Reforço"**: leaves the day's flow only, as recommended. The record of the past and "Pedir reforço" keep the name.
+
+Later (backlog C12.46): a match may be decided by extra time, a penalty shoot-out or a golden goal. When that lands, "decide on penalties" can become one more draw rule; leave room for it in the draw setting, build nothing for it now.

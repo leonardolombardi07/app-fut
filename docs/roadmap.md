@@ -455,6 +455,18 @@ Built from `docs/design/dynamic-teams.md` in four sessions (foundation, then thr
 - [x] **Record** (step 5): architecture.md section 18, "On the screens".
 - [ ] Not checked: 768 and 1920 wide, the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once. Never tried at a real pelada.
 
+### Wave 12, phase A (backlog C12.1 to C12.23, 2026-12-06)
+
+Six parallel sessions, merged into main. The sessions could not open a browser; the coordinator clicked through the group home, create group, add player, new pelada and Dia do jogo at 360 and 1280 wide.
+
+- [x] **Undo removed** (C12.1 to C12.3): the undo history, its wrappers, header buttons and docs are gone; one toast placed by where the person works; no toast when a match ends.
+- [x] **Create group** (C12.4 to C12.6): picture set while creating; places first, then the usual days; defaults named as defaults.
+- [x] **Player form** (C12.7 to C12.13): role, optional position, the user's country first, "Nome de exibição" first, copy a section or start from a player, how Geral follows the attributes; explanations behind "?".
+- [x] **Group home** (C12.14 to C12.16): ranking before the deck, Afinidades and Estatísticas sections; Ranking Geral with the ranking filters and on a finished pelada.
+- [x] **New pelada** (C12.17 to C12.22): day and time on phones, a place picker with a map, creating opens the pelada, an empty overview that says the next step, number inputs accept typing.
+- [x] **Design** (C12.23): `docs/design/next-match-rules.md`, with the user's answers in its section 8.
+- [ ] Not checked in a browser: the place picker's map, the reservation return, the country order, toasts at each viewport, 768 and 1920 wide.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
