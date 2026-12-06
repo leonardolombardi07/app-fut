@@ -26,7 +26,7 @@ import { type Squad } from '../../use-squad'
 import { buzz } from '../buzz'
 import { ScoreSides } from '../score-sides'
 import { AskSheet } from './ask-sheet'
-import { ShootoutBoard, ShootoutWon } from './shootout-board'
+import { ShootoutBoard, ShootoutWon, stageMain } from './shootout-board'
 import { ShootoutSetup } from './shootout-setup'
 import { useShootout } from './use-shootout'
 
@@ -167,6 +167,7 @@ function Declared({
       <Button
         size="court"
         fullWidth
+        className={stageMain}
         data-testid="shootout-finish"
         onClick={() => {
           buzz([60, 40, 60])

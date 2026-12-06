@@ -83,7 +83,7 @@ export const matchPlay = {
   'game.page.noLineups': 'Este jogo foi registrado sem escalações.',
   'game.page.start': 'Começar jogo',
   'game.page.start.help':
-    'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e quem deu o passe, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
+    'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e a assistência, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
   'game.page.scoreOnly': 'Só o placar',
   'game.page.scoreOnly.save': 'Salvar placar',
   'game.page.end.title': 'Encerrar o jogo?',

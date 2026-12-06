@@ -2015,6 +2015,14 @@ export const commands = {
     touches: ['matchEvents'],
   }),
   /**
+   * The running clock stops (`running` false) or goes on (`running` true).
+   * Only while the match is live. Not play: the score and the lines ignore it.
+   */
+  recordClock: command({
+    input: z.object({ ...eventStamp, running: z.boolean() }),
+    touches: ['matchEvents'],
+  }),
+  /**
    * A shoot-out. With neither `score` nor `kicks` it starts, live. With `score`
    * it is written down afterwards; with `kicks`, all of them at once, in order
    * (each kick's `order` is its index plus 1, its `seq` the stamp's plus index

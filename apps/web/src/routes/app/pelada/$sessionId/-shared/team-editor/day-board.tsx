@@ -4,14 +4,14 @@ import {
   teamLine,
   type Match,
   type MatchEvent,
-  type MatchLength,
   type PlayerId,
   type PreviewSide,
   type TeamId,
 } from '@repo/domain'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { useTeamName } from '@/lib/team-label'
+import { StripClock } from '../../../../-shared/match/strip-clock'
 import { type BoardStatus, type CardMark } from '../../../../-shared/team-board/board-status'
 import { useLiveMatchUp } from '../match-up/use-live-match-up'
 import { DayStrip, type StripSide } from '../next-match/day-strip'
@@ -28,35 +28,6 @@ import { type SessionDay } from '../use-session-day'
 
 /** What the board's owner adds to the board on a day being played. */
 export type DaySlots = { above: ReactNode; status: BoardStatus }
-
-function clockText(seconds: number): string {
-  const mm = String(Math.floor(seconds / 60)).padStart(2, '0')
-  const ss = String(seconds % 60).padStart(2, '0')
-  return `${mm}:${ss}`
-}
-
-/**
- * The match's clock as the scoreboard reads it: time left when the match has
- * a length, time played when it is free. Silent: the horn is the pitch's.
- */
-function StripClock({ startedAt, length }: { startedAt: string; length: MatchLength }) {
-  const [nowMs, setNowMs] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setNowMs(Date.now())
-    }, 1000)
-    return function stop() {
-      window.clearInterval(timer)
-    }
-  }, [])
-  const elapsed = Math.max(0, Math.floor((nowMs - new Date(startedAt).getTime()) / 1000))
-  const left = length === null ? elapsed : Math.max(0, length * 60 - elapsed)
-  return (
-    <span className="shrink-0 text-text-muted tabular-nums" data-testid="day-strip-clock">
-      {clockText(left)}
-    </span>
-  )
-}
 
 function stripSide(side: PreviewSide): StripSide {
   if (side.kind === 'winner') return { kind: 'winner' }
@@ -202,7 +173,11 @@ export function DayBoard({
             now={now}
             clock={
               live?.match.startedAt === undefined ? undefined : (
-                <StripClock startedAt={live.match.startedAt} length={session.matchMinutes} />
+                <StripClock
+                  match={live.match}
+                  events={live.events}
+                  length={session.matchMinutes}
+                />
               )
             }
             next={next}

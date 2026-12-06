@@ -9,7 +9,7 @@ import {
   type Side,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { X } from 'lucide-react'
+import { Pause, X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -171,6 +171,7 @@ function Scoreboard({ session }: { session: Session }) {
   const clock = useMatchClock(
     period?.at ?? live?.startedAt,
     period === undefined ? session.matchMinutes : null,
+    events,
   )
   const standing = live ? deciderOf(live, events) : undefined
   const shootout = standing?.kind === 'shootout' ? standing : undefined
@@ -193,7 +194,7 @@ function Scoreboard({ session }: { session: Session }) {
               }
             />
           ) : live ? (
-            <FormattedMessage id="play.live" />
+            <FormattedMessage id={clock.paused ? 'play.paused' : 'play.live'} />
           ) : (
             <FormattedMessage id="scoreboard.waiting" />
           )}
@@ -218,9 +219,27 @@ function Scoreboard({ session }: { session: Session }) {
               <FormattedMessage id="decider.phase.shootout" values={{ style: shootout.style }} />
             </p>
           ) : live ? (
-            <p role="timer" className="font-teletext text-8xl leading-none text-volt">
-              {clock.label}
-            </p>
+            <div className="flex flex-col items-center gap-3">
+              <p
+                role="timer"
+                data-paused={clock.paused}
+                className={cn(
+                  'font-teletext text-8xl leading-none text-volt',
+                  clock.paused && 'text-on-stage-muted',
+                )}
+              >
+                {clock.label}
+              </p>
+              {clock.paused ? (
+                <p
+                  className="inline-flex items-center gap-3 rounded-full border-2 border-dashed border-on-stage-muted px-6 py-2 font-teletext text-4xl tracking-widest uppercase"
+                  data-testid="tv-paused"
+                >
+                  <Pause aria-hidden="true" className="size-8" />
+                  <FormattedMessage id="play.paused" />
+                </p>
+              ) : null}
+            </div>
           ) : null}
           <p className="font-display text-9xl leading-none" data-testid="tv-score">
             {scoreText(result?.score ?? { home: 0, away: 0 })}

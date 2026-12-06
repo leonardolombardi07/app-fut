@@ -16,6 +16,7 @@ import {
   standingLines,
   type CardColour,
   type CardEvent,
+  type ClockEvent,
   type GoalEvent,
   type KickEvent,
   type KickOutcome,
@@ -90,7 +91,7 @@ function minuteFor(
   if (given !== undefined) return { minute: given }
   const match = collections().matches.get(matchId)
   if (match?.status !== 'live' || match.startedAt === undefined) return {}
-  return { minute: minuteAt(match.startedAt, now()) }
+  return { minute: minuteAt(match.startedAt, now(), eventsOf(matchId)) }
 }
 
 /**
@@ -519,6 +520,20 @@ export async function startExtraTime(input: {
     () => collections().matchEvents.utils.writeInsert(event),
   ).shown
   return event.id
+}
+
+/**
+ * Optimistic. The running clock stops (`running` false) or goes on. The way
+ * back is the same button again; no toast, the clock shows it.
+ */
+export function setClockRunning(input: { matchId: string; running: boolean }): Promise<boolean> {
+  const base = stamp(MatchId.parse(input.matchId))
+  const event: ClockEvent = { ...base, type: 'clock', running: input.running }
+  return sendOptimistic(
+    'recordClock',
+    { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, running: input.running },
+    () => collections().matchEvents.utils.writeInsert(event),
+  ).saved
 }
 
 /** Optimistic. A shoot-out starts, live. Resolves to its line's id. */
