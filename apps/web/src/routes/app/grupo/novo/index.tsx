@@ -23,6 +23,7 @@ import { HeaderColourPicker, IconPicker } from '../-shared/look-pickers'
 import { NewVenueSheet } from '../../-shared/places/new-venue-sheet'
 import { DaysField } from './-index/days-field'
 import { courtOfDay, dayAt, type DayDraft } from './-index/draft'
+import { AvatarChoice, type AvatarKind } from '../-shared/avatar-choice'
 import { PictureField, type PictureDraft } from './-index/picture-field'
 import { PlacesField } from './-index/places-field'
 
@@ -57,6 +58,7 @@ function NewGroupScreen() {
   const [name, setName] = useState('')
   const [picture, setPicture] = useState<PictureDraft>()
   const [icon, setIcon] = useState<GroupIcon | null>(null)
+  const [avatarKind, setAvatarKind] = useState<AvatarKind>('icon')
   const [colour, setColour] = useState<GroupColour | null>(null)
   const [placeIds, setPlaceIds] = useState<readonly VenueId[]>([])
   const [days, setDays] = useState<readonly DayDraft[]>([])
@@ -183,14 +185,6 @@ function NewGroupScreen() {
                     ? { error: intl.formatMessage({ id: 'newGroup.error' }) }
                     : {})}
                 />
-                <PictureField
-                  name={shownName}
-                  icon={icon}
-                  colour={colour}
-                  value={picture}
-                  onChange={setPicture}
-                  disabled={sending}
-                />
               </div>
             </Section>
           </div>
@@ -200,7 +194,36 @@ function NewGroupScreen() {
               help={intl.formatMessage({ id: 'newGroup.look.help' })}
             >
               <div className="flex flex-col gap-4">
-                <IconPicker name={shownName} value={icon} onChange={setIcon} disabled={sending} />
+                <AvatarChoice
+                  kind={avatarKind}
+                  onKindChange={setAvatarKind}
+                  image={
+                    <PictureField
+                      name={shownName}
+                      icon={icon}
+                      colour={colour}
+                      value={picture}
+                      onChange={(next) => {
+                        setPicture(next)
+                        /* A picture replaces the icon: the group is one or the other. */
+                        if (next !== undefined) setIcon(null)
+                      }}
+                      disabled={sending}
+                    />
+                  }
+                  icon={
+                    <IconPicker
+                      name={shownName}
+                      legend="hidden"
+                      value={picture === undefined ? icon : undefined}
+                      onChange={(next) => {
+                        setIcon(next)
+                        setPicture(undefined)
+                      }}
+                      disabled={sending}
+                    />
+                  }
+                />
                 <HeaderColourPicker value={colour} onChange={setColour} disabled={sending} />
               </div>
             </Section>
