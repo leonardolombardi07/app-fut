@@ -28,7 +28,8 @@ import { gameDeciders } from './game-deciders'
 function draftOf(match: Match, events: readonly MatchEvent[]): DeciderDraft {
   const period = extraTimeOf(events)
   const decider = deciderOf(match, events)
-  const extraTime = period === undefined ? 'none' : period.goldenGoal === true ? 'goldenGoal' : 'full'
+  const extraTime =
+    period === undefined ? 'none' : period.goldenGoal === true ? 'goldenGoal' : 'full'
   const base: DeciderDraft = { ...emptyDecider, extraTime }
   if (decider === undefined) return base
   if (decider.kind === 'call') {
@@ -36,7 +37,9 @@ function draftOf(match: Match, events: readonly MatchEvent[]): DeciderDraft {
   }
   const withStyle = { ...base, style: decider.style }
   if (decider.state === undefined) {
-    return decider.score === null ? withStyle : { ...withStyle, settle: { kind: 'score', ...decider.score } }
+    return decider.score === null
+      ? withStyle
+      : { ...withStyle, settle: { kind: 'score', ...decider.score } }
   }
   return {
     ...withStyle,

@@ -42,7 +42,10 @@ export function KickSheet({
   onClose: () => void
 }) {
   const intl = useIntl()
-  function options(ids: readonly PlayerId[], named: PlayerId | undefined): ComboboxOption<string>[] {
+  function options(
+    ids: readonly PlayerId[],
+    named: PlayerId | undefined,
+  ): ComboboxOption<string>[] {
     const listed = named === undefined || ids.includes(named) ? ids : [...ids, named]
     return [
       { value: nobody, label: intl.formatMessage({ id: 'shootout.kick.nobody' }) },
@@ -106,7 +109,10 @@ export function KickSheet({
             onValueChange={(value) => {
               onChange({
                 outcome: kick.outcome,
-                takerId: personOf(value, [...takers, ...(kick.takerId === undefined ? [] : [kick.takerId])]),
+                takerId: personOf(value, [
+                  ...takers,
+                  ...(kick.takerId === undefined ? [] : [kick.takerId]),
+                ]),
                 keeperId: kick.keeperId,
               })
             }}
@@ -120,7 +126,10 @@ export function KickSheet({
               onChange({
                 outcome: kick.outcome,
                 takerId: kick.takerId,
-                keeperId: personOf(value, [...keepers, ...(kick.keeperId === undefined ? [] : [kick.keeperId])]),
+                keeperId: personOf(value, [
+                  ...keepers,
+                  ...(kick.keeperId === undefined ? [] : [kick.keeperId]),
+                ]),
               })
             }}
           />

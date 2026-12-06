@@ -50,6 +50,7 @@ import {
   type GroupInsights,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
+import { tieSettledBy } from '@/lib/competition/tie-of'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, versus } from '@/lib/punctuation'
@@ -468,8 +469,7 @@ function Game({
                   rule: deciders.rule,
                   level: deciders.levelWith(scoreOf(match, events)),
                   defaults: deciders.defaults,
-                  betterPlaced:
-                    deciders.rule.then === 'betterPlaced' ? teamName(home) : undefined,
+                  betterPlaced: deciders.rule.then === 'betterPlaced' ? teamName(home) : undefined,
                 }}
               />
             </div>
@@ -483,6 +483,7 @@ function Game({
                 squad={squad}
                 wrap={wrap}
                 score={score}
+                tie={tieSettledBy(table, match.id)}
                 status={
                   started || (when === undefined && court === undefined)
                     ? undefined

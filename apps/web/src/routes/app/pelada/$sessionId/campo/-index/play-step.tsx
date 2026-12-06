@@ -363,13 +363,7 @@ function LiveDay({
 }
 
 /** What the last result was beyond its score, as a line of its own under it. */
-function LastNote({
-  result,
-  names,
-}: {
-  result: MatchResult
-  names: Record<Side, string>
-}) {
+function LastNote({ result, names }: { result: MatchResult; names: Record<Side, string> }) {
   const { decider } = result
   if (decider?.kind === 'shootout' && decider.score !== null && decider.winner !== undefined) {
     return (

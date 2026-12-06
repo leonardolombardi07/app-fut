@@ -251,7 +251,9 @@ function ShootoutMenu({
         question={intl.formatMessage({
           id: asking === 'back' ? 'shootout.cancel.ask' : 'shootout.restart.ask',
         })}
-        confirm={intl.formatMessage({ id: asking === 'back' ? 'decider.back' : 'shootout.restart' })}
+        confirm={intl.formatMessage({
+          id: asking === 'back' ? 'decider.back' : 'shootout.restart',
+        })}
         testId="shootout-ask"
         onConfirm={() => {
           if (asking === 'back') back()

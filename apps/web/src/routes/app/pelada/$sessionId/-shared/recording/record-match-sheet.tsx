@@ -235,12 +235,7 @@ function Form({
      */
     <div className="@container flex flex-col gap-4" data-testid="record-match">
       <div className="grid grid-cols-1 items-end gap-x-6 gap-y-3 @xl:grid-cols-2">
-        <MatchUpPicker
-          matchUp={matchUp}
-          squad={squad}
-          bonds={bonds}
-          preview={false}
-        />
+        <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} preview={false} />
         <div className="flex min-h-11 items-center">{line}</div>
       </div>
       <ScoreEntry entry={entry} teams={teams} people={people} squad={squad} />

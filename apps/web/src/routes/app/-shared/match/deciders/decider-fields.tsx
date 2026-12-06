@@ -290,7 +290,9 @@ export function DeciderFields({
                 onChange={(side, value) => {
                   const next = { ...shootoutScore, [side]: value }
                   settle(
-                    next.home === 0 && next.away === 0 ? { kind: 'none' } : { kind: 'score', ...next },
+                    next.home === 0 && next.away === 0
+                      ? { kind: 'none' }
+                      : { kind: 'score', ...next },
                   )
                 }}
               />

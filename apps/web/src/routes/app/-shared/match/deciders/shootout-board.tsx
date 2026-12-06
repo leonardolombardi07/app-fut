@@ -280,11 +280,7 @@ export function ShootoutBoard({
           <div className="order-3 col-span-2 flex min-w-0 flex-col gap-3 @2xl:order-2 @2xl:col-span-1">
             {decided && state.winner !== undefined ? (
               <>
-                <ShootoutWon
-                  winner={names[state.winner]}
-                  score={state.scored}
-                  kickStyle={style}
-                />
+                <ShootoutWon winner={names[state.winner]} score={state.scored} kickStyle={style} />
                 {finish ? (
                   <Button
                     size="court"
@@ -559,9 +555,7 @@ function KickColumn({
               {person === undefined ? null : (
                 <PlayerAvatar player={person.player} size="sm" zoomable={false} />
               )}
-              <span className="min-w-0 flex-1 truncate text-left">
-                {takerName ?? unknownValue}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-left">{takerName ?? unknownValue}</span>
               <KickMark outcome={kick.outcome} />
             </>
           )

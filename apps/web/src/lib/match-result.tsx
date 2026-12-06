@@ -49,7 +49,9 @@ export function useResultNote(): (
   return function note(result, names, tie) {
     const parts: string[] = []
     if (tie?.rule.legs === 2 && tie.aggregate !== undefined && tie.winner !== undefined) {
-      parts.push(intl.formatMessage({ id: 'result.note.aggregate' }, { score: scoreText(tie.aggregate) }))
+      parts.push(
+        intl.formatMessage({ id: 'result.note.aggregate' }, { score: scoreText(tie.aggregate) }),
+      )
     }
     const level = result.score.home === result.score.away
     if (result.extraTime !== undefined) {

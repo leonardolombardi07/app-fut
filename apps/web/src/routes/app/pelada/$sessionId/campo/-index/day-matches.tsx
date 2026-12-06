@@ -1,6 +1,6 @@
 import {
   placeOfMatch,
-  scoreOf,
+  matchResultOf,
   sessionPlaces,
   sideStart,
   timelineOf,
@@ -14,7 +14,7 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { setMatchPlace, teamPicture, useVenues } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { dot } from '@/lib/punctuation'
+import { dot, withKicks } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
@@ -61,7 +61,10 @@ export function DayMatches({
         const home = sideStart(match, events, 'home')
         const away = sideStart(match, events, 'away')
         if (!home || !away) return null
-        const score = scoreOf(match, events)
+        const result = matchResultOf(match, events)
+        const { score, decider } = result
+        const kicks =
+          decider?.kind === 'shootout' ? (decider.score ?? decider.state?.scored) : undefined
         const open = opened === match.id
         const title = intl.formatMessage({ id: 'match.title' }, { number })
         const openLabel = intl.formatMessage({ id: 'play.day.open' }, { number })
@@ -88,9 +91,9 @@ export function DayMatches({
                     />
                   </span>
                   {[
-                    { side: home, goals: score.home },
-                    { side: away, goals: score.away },
-                  ].map(({ side, goals }) => (
+                    { side: home, goals: score.home, kicked: kicks?.home },
+                    { side: away, goals: score.away, kicked: kicks?.away },
+                  ].map(({ side, goals, kicked }) => (
                     <span key={side.id} className="flex min-w-0 items-center gap-2 font-semibold">
                       <TeamBadge
                         colours={side.colours}
@@ -99,8 +102,8 @@ export function DayMatches({
                         size="sm"
                       />
                       <span className="min-w-0 flex-1 truncate">{teamName(side)}</span>
-                      <span className="w-8 shrink-0 text-right font-display text-2xl leading-none">
-                        {goals}
+                      <span className="min-w-8 shrink-0 text-right font-display text-2xl leading-none">
+                        {kicked === undefined ? goals : withKicks(goals, kicked)}
                       </span>
                     </span>
                   ))}

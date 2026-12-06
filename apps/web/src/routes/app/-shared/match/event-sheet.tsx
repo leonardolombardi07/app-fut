@@ -218,11 +218,7 @@ type FormState = {
 }
 
 /** The form's starting values, from the line being edited or from the button that opened it. */
-function initialState(
-  draft: EventDraft,
-  match: Match,
-  events: readonly MatchEvent[],
-): FormState {
+function initialState(draft: EventDraft, match: Match, events: readonly MatchEvent[]): FormState {
   const { editing, start } = draft
   function sideOf(teamId: string | undefined): SideChoice {
     if (teamId === undefined) return 'none'

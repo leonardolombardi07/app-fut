@@ -1,5 +1,6 @@
 import {
   creditedGoals,
+  inExtraTime,
   type LineMedia,
   type MatchEventId,
   sideStart,
@@ -18,7 +19,7 @@ import {
   Trash2,
   Volleyball,
 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -66,6 +67,10 @@ export function Timeline({
   if (!home || !away) return null
 
   const lines = timelineOf(events)
+  /* Extra-time goals come last (`timelineOf`): a divider says where they start. */
+  const firstExtra = lines.findIndex(
+    (event) => (event.type === 'goal' || event.type === 'ownGoal') && inExtraTime(event, events),
+  )
   /* Shows who a confirmed claim credited. */
   const credited = new Map<string, GoalEvent>(creditedGoals(events).map((goal) => [goal.id, goal]))
   const teamName = useTeamName()
@@ -123,106 +128,112 @@ export function Timeline({
         <EmptyState title={intl.formatMessage({ id: 'match.timeline.empty' })} />
       ) : (
         <ol className="divide-y divide-border" data-testid="timeline">
-          {lines.map((event) => {
+          {lines.map((event, index) => {
             const team =
               event.teamId === undefined ? undefined : event.teamId === home.id ? home : away
             const { title, detail } = describe(intl, context, event, personLink)
             return (
-              <li
-                key={event.id}
-                className="flex items-start gap-2 py-3"
-                data-testid={`line-${event.type}`}
-              >
-                <span className="flex min-h-8 w-9 shrink-0 items-center justify-end text-sm font-semibold tabular-nums">
-                  {event.minute === undefined ? (
-                    <>
-                      <span aria-hidden="true">{unknownValue}</span>
-                      <span className="sr-only">
-                        <FormattedMessage id="event.minute.unknown" />
-                      </span>
-                    </>
-                  ) : (
-                    minuteText(event.minute)
-                  )}
-                </span>
-                <span className="flex min-h-8 items-center">
-                  <LookIcon look={lookOf(event)} />
-                </span>
-                <span className="flex min-h-8 w-6 shrink-0 items-center">
-                  {team === undefined ? null : (
-                    <>
-                      <TeamBadge
-                        colours={team.colours}
-                        picture={teamPicture(team)}
-                        name={teamName(team)}
+              <Fragment key={event.id}>
+                {index === firstExtra ? (
+                  <li
+                    className="py-2 text-xs font-semibold tracking-wide text-text-muted uppercase"
+                    data-testid="timeline-extra-time"
+                  >
+                    <FormattedMessage id="result.timeline.extraTime" />
+                  </li>
+                ) : null}
+                <li className="flex items-start gap-2 py-3" data-testid={`line-${event.type}`}>
+                  <span className="flex min-h-8 w-9 shrink-0 items-center justify-end text-sm font-semibold tabular-nums">
+                    {event.minute === undefined ? (
+                      <>
+                        <span aria-hidden="true">{unknownValue}</span>
+                        <span className="sr-only">
+                          <FormattedMessage id="event.minute.unknown" />
+                        </span>
+                      </>
+                    ) : (
+                      minuteText(event.minute)
+                    )}
+                  </span>
+                  <span className="flex min-h-8 items-center">
+                    <LookIcon look={lookOf(event)} />
+                  </span>
+                  <span className="flex min-h-8 w-6 shrink-0 items-center">
+                    {team === undefined ? null : (
+                      <>
+                        <TeamBadge
+                          colours={team.colours}
+                          picture={teamPicture(team)}
+                          name={teamName(team)}
+                          size="sm"
+                        />
+                        <span className="sr-only">{teamName(team)}</span>
+                      </>
+                    )}
+                  </span>
+                  <div className="flex min-h-8 min-w-0 flex-1 flex-col justify-center">
+                    <p
+                      className={
+                        event.type === 'ownGoal'
+                          ? 'font-semibold break-words text-danger'
+                          : 'font-semibold break-words'
+                      }
+                    >
+                      {title}
+                    </p>
+                    {detail === undefined ? null : (
+                      <p className="text-sm break-words text-text-muted">{detail}</p>
+                    )}
+                    {event.type !== 'substitution' && event.description !== undefined ? (
+                      <MarkdownText
+                        source={event.description}
                         size="sm"
+                        tone="muted"
+                        className="mt-1"
+                        data-testid="event-description-text"
                       />
-                      <span className="sr-only">{teamName(team)}</span>
-                    </>
-                  )}
-                </span>
-                <div className="flex min-h-8 min-w-0 flex-1 flex-col justify-center">
-                  <p
-                    className={
-                      event.type === 'ownGoal'
-                        ? 'font-semibold break-words text-danger'
-                        : 'font-semibold break-words'
-                    }
-                  >
-                    {title}
-                  </p>
-                  {detail === undefined ? null : (
-                    <p className="text-sm break-words text-text-muted">{detail}</p>
-                  )}
-                  {event.type !== 'substitution' && event.description !== undefined ? (
-                    <MarkdownText
-                      source={event.description}
-                      size="sm"
-                      tone="muted"
-                      className="mt-1"
-                      data-testid="event-description-text"
+                    ) : null}
+                    <LineMediaButton
+                      media={mediaByLine.get(event.id)}
+                      onOpen={(line) => {
+                        viewer.show(
+                          line.media.id,
+                          line.atMs === undefined ? undefined : line.atMs / 1000,
+                        )
+                      }}
                     />
+                  </div>
+                  {editable && isEditable(event) ? (
+                    <IconButton
+                      label={intl.formatMessage({ id: 'event.edit' })}
+                      data-testid="event-edit"
+                      className="pointer-fine:size-8"
+                      onClick={() => {
+                        const current =
+                          event.type === 'goal' ? (credited.get(event.id) ?? event) : event
+                        setDraft({
+                          step: 'form',
+                          draft: { start: startOf(current), editing: current },
+                        })
+                      }}
+                    >
+                      <Pencil aria-hidden="true" className="size-4" />
+                    </IconButton>
                   ) : null}
-                  <LineMediaButton
-                    media={mediaByLine.get(event.id)}
-                    onOpen={(line) => {
-                      viewer.show(
-                        line.media.id,
-                        line.atMs === undefined ? undefined : line.atMs / 1000,
-                      )
-                    }}
-                  />
-                </div>
-                {editable && isEditable(event) ? (
-                  <IconButton
-                    label={intl.formatMessage({ id: 'event.edit' })}
-                    data-testid="event-edit"
-                    className="pointer-fine:size-8"
-                    onClick={() => {
-                      const current =
-                        event.type === 'goal' ? (credited.get(event.id) ?? event) : event
-                      setDraft({
-                        step: 'form',
-                        draft: { start: startOf(current), editing: current },
-                      })
-                    }}
-                  >
-                    <Pencil aria-hidden="true" className="size-4" />
-                  </IconButton>
-                ) : null}
-                {editable ? (
-                  <IconButton
-                    label={intl.formatMessage({ id: 'event.remove' })}
-                    data-testid="event-remove"
-                    className="pointer-fine:size-8"
-                    onClick={() => {
-                      removeEvent(event)
-                    }}
-                  >
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </IconButton>
-                ) : null}
-              </li>
+                  {editable ? (
+                    <IconButton
+                      label={intl.formatMessage({ id: 'event.remove' })}
+                      data-testid="event-remove"
+                      className="pointer-fine:size-8"
+                      onClick={() => {
+                        removeEvent(event)
+                      }}
+                    >
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </IconButton>
+                  ) : null}
+                </li>
+              </Fragment>
             )
           })}
         </ol>

@@ -96,7 +96,12 @@ export function ShootoutSetup({
                   onStart({ bestOf, style, first: side })
                 }}
               >
-                <TeamBadge colours={team.colours} picture={teamPicture(team)} name={name} size="sm" />
+                <TeamBadge
+                  colours={team.colours}
+                  picture={teamPicture(team)}
+                  name={name}
+                  size="sm"
+                />
                 <span className="min-w-0 truncate">{name}</span>
               </button>
             </TeamPaint>
@@ -104,7 +109,12 @@ export function ShootoutSetup({
         })}
       </div>
       {onBack ? (
-        <Button variant="ghost" className="self-start" data-testid="shootout-setup-back" onClick={onBack}>
+        <Button
+          variant="ghost"
+          className="self-start"
+          data-testid="shootout-setup-back"
+          onClick={onBack}
+        >
           <FormattedMessage id="shootout.setup.back" />
         </Button>
       ) : null}

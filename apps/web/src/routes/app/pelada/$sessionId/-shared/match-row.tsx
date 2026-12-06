@@ -1,6 +1,5 @@
 import {
-  outcomeOf,
-  scoreOf,
+  matchResultOf,
   sideStart,
   type Match,
   type MatchEvent,
@@ -13,6 +12,8 @@ import { FormattedMessage } from 'react-intl'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
+import { ResultNote } from '@/lib/match-result'
+import { withKicks } from '@/lib/punctuation'
 import { besideOnClick } from '../../../-shared/player-peek'
 import { TeamLink, type TeamPages } from './team-link'
 import { useTeamName } from '@/lib/team-label'
@@ -50,11 +51,16 @@ export function MatchRow({
   /** The day's only match: larger, as the one game everyone talks about. */
   featured?: boolean
 }) {
+  const teamName = useTeamName()
   const home = sideStart(match, events, 'home')
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
-  const score = scoreOf(match, events)
-  const outcome = match.status === 'finished' ? outcomeOf(score) : undefined
+  const result = matchResultOf(match, events)
+  const { score, decider } = result
+  /* The game's winner: a shoot-out's is marked won, while the numbers still count a draw. */
+  const winner = match.status === 'finished' ? result.winner : undefined
+  const settled = match.status === 'finished' && result.winner !== undefined
+  const kicks = decider?.kind === 'shootout' ? (decider.score ?? decider.state?.scored) : undefined
   const sessionId = match.context.kind === 'session' ? match.context.sessionId : undefined
   return (
     <span
@@ -90,13 +96,21 @@ export function MatchRow({
             key={side.id}
             side={side}
             goals={index === 0 ? score.home : score.away}
-            result={resultOf(outcome, index === 0 ? 'home' : 'away')}
+            kicks={kicks === undefined ? undefined : index === 0 ? kicks.home : kicks.away}
+            result={resultOf(winner, settled, index === 0 ? 'home' : 'away')}
             sessionId={sessionId}
             pages={pages}
             onOpenTeam={onOpenTeam}
             featured={featured}
           />
         ))}
+        {result.extraTime !== undefined || decider?.kind === 'call' ? (
+          <ResultNote
+            result={result}
+            names={{ home: teamName(home), away: teamName(away) }}
+            className="block"
+          />
+        ) : null}
       </span>
       <span
         className={cn(
@@ -117,16 +131,18 @@ export function MatchRow({
 type Result = 'won' | 'lost' | 'open'
 
 function resultOf(
-  outcome: ReturnType<typeof outcomeOf> | undefined,
+  winner: 'home' | 'away' | undefined,
+  settled: boolean,
   side: 'home' | 'away',
 ): Result {
-  if (outcome === undefined || outcome === 'draw') return 'open'
-  return outcome === side ? 'won' : 'lost'
+  if (!settled || winner === undefined) return 'open'
+  return winner === side ? 'won' : 'lost'
 }
 
 function SideLine({
   side,
   goals,
+  kicks,
   result,
   sessionId,
   pages,
@@ -135,6 +151,8 @@ function SideLine({
 }: {
   side: Side
   goals: number
+  /** Its shoot-out kicks scored, after the goals in parentheses: "2 (4)". */
+  kicks: number | undefined
   result: Result
   sessionId: SessionId | undefined
   pages: TeamPages | undefined
@@ -186,10 +204,11 @@ function SideLine({
       <span
         className={cn(
           'shrink-0 text-right tabular-nums',
-          featured ? 'w-10 font-display text-4xl leading-none' : 'w-6 text-lg font-bold',
+          featured ? 'font-display text-4xl leading-none' : 'text-lg font-bold',
+          kicks === undefined && (featured ? 'w-10' : 'w-6'),
         )}
       >
-        {goals}
+        {kicks === undefined ? goals : withKicks(goals, kicks)}
       </span>
       <span className="flex w-3 shrink-0 justify-center">
         {result === 'won' ? (

@@ -1,14 +1,16 @@
-import { scoreOf, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
+import { type KnockoutTie, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
+import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { minuteText, scoreText } from '@/lib/punctuation'
 import { nameOf, type Squad } from '../use-squad'
 import { PlayerLink } from '../player-peek'
 import { LookIcon, lookLabel } from './event-look'
 import { marksBySide, type PlayerMarks } from './marks'
+import { ShootoutSummary } from './deciders/shootout-summary'
 import { useTeamName } from '@/lib/team-label'
 
 type Align = 'end' | 'start'
@@ -37,6 +39,7 @@ export function Scoreboard({
   wrap = plain,
   score,
   status,
+  tie,
 }: {
   match: Match
   events: readonly MatchEvent[]
@@ -48,9 +51,13 @@ export function Scoreboard({
   score?: ReactNode
   /** Said under the score, such as a game ahead's time. */
   status?: ReactNode
+  /** The knockout tie this game is the last leg of: its decider is read against the aggregate. */
+  tie?: KnockoutTie | undefined
 }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const marks = marksBySide(match, events)
+  const result = gameResultOf(match, events, tie)
   return (
     <section
       aria-label={intl.formatMessage({ id: 'match.score' })}
@@ -65,8 +72,16 @@ export function Scoreboard({
             className="font-display text-5xl leading-none tabular-nums @lg:text-6xl"
             data-testid="match-score"
           >
-            {score ?? scoreText(scoreOf(match, events))}
+            {score ?? scoreText(result.score)}
           </span>
+          {score === undefined ? (
+            <ResultNote
+              result={result}
+              names={{ home: teamName(home), away: teamName(away) }}
+              tie={tie}
+              className="text-center text-sm"
+            />
+          ) : null}
           {match.status === 'live' ? (
             <span className="text-sm font-semibold text-positive">
               <FormattedMessage id="matches.live" />
@@ -78,6 +93,11 @@ export function Scoreboard({
         </div>
         <Side team={away} marks={marks.away} squad={squad} wrap={wrap} align="start" />
       </div>
+      {score === undefined ? (
+        <div className="mx-auto mt-3 flex max-w-3xl flex-col gap-2">
+          <ShootoutSummary result={result} teams={{ home, away }} squad={squad} />
+        </div>
+      ) : null}
     </section>
   )
 }

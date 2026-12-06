@@ -431,137 +431,141 @@ export function LiveMatch({
         />
       ) : (
         <>
-      <div className="grid grid-cols-2 gap-3">
-        {[home, away].map((team) => (
-          <TeamPaint key={team.id} colours={team.colours}>
+          <div className="grid grid-cols-2 gap-3">
+            {[home, away].map((team) => (
+              <TeamPaint key={team.id} colours={team.colours}>
+                <button
+                  type="button"
+                  data-testid={`goal-${team.id}`}
+                  onClick={() => {
+                    goal(team)
+                  }}
+                  className={cn(
+                    'flex min-h-28 items-center justify-center rounded-3xl border-2 border-text px-2 font-display text-4xl break-words uppercase transition-transform active:scale-95',
+                    teamSurface,
+                  )}
+                >
+                  <FormattedMessage id="play.goal" values={{ team: teamName(team) }} />
+                </button>
+              </TeamPaint>
+            ))}
+          </div>
+
+          {pending?.step === 'scorer' ? (
+            <ScorerPicker
+              step="scorer"
+              squad={squad}
+              people={peopleOf(pending.team)}
+              onSkip={() => {
+                setPending(undefined)
+              }}
+              onPick={(scorerId) => {
+                buzz()
+                setNotice(
+                  intl.formatMessage({ id: 'play.scorer.done' }, { name: nameOf(squad, scorerId) }),
+                )
+                setPending(undefined)
+                const { team } = pending
+                void amendGoal({ eventId: pending.eventId, scorerId }).then((eventId) => {
+                  if (eventId === undefined) return
+                  /* Unless another goal was tapped meanwhile. */
+                  setPending((current) => current ?? { step: 'assist', eventId, team, scorerId })
+                })
+              }}
+            />
+          ) : null}
+          {pending?.step === 'assist' ? (
+            <ScorerPicker
+              step="assist"
+              squad={squad}
+              people={peopleOf(pending.team).filter((id) => id !== pending.scorerId)}
+              onSkip={() => {
+                setPending(undefined)
+              }}
+              onPick={(assistId) => {
+                buzz()
+                setNotice(
+                  intl.formatMessage({ id: 'play.assist.done' }, { name: nameOf(squad, assistId) }),
+                )
+                setPending(undefined)
+                void amendGoal({ eventId: pending.eventId, assistId })
+              }}
+            />
+          ) : null}
+
+          <p role="status" className="min-h-6 text-center font-semibold" data-testid="play-notice">
+            {notice === '' && goldenScored ? (
+              <FormattedMessage id="decider.golden.scored" />
+            ) : (
+              notice
+            )}
+          </p>
+
+          <div className="grid grid-cols-4 gap-2">
             <button
               type="button"
-              data-testid={`goal-${team.id}`}
+              disabled={!canUndo}
+              data-testid="play-undo"
+              title={intl.formatMessage({ id: 'play.undo' })}
+              className={action}
               onClick={() => {
-                goal(team)
+                buzz()
+                if (!undoLastEvent({ matchId: match.id })) return
+                setPending(undefined)
+                setNotice(intl.formatMessage({ id: 'play.undone' }))
               }}
-              className={cn(
-                'flex min-h-28 items-center justify-center rounded-3xl border-2 border-text px-2 font-display text-4xl break-words uppercase transition-transform active:scale-95',
-                teamSurface,
-              )}
             >
-              <FormattedMessage id="play.goal" values={{ team: teamName(team) }} />
+              <Undo2 aria-hidden="true" className="size-7" />
+              <FormattedMessage id="play.action.undo" />
             </button>
-          </TeamPaint>
-        ))}
-      </div>
-
-      {pending?.step === 'scorer' ? (
-        <ScorerPicker
-          step="scorer"
-          squad={squad}
-          people={peopleOf(pending.team)}
-          onSkip={() => {
-            setPending(undefined)
-          }}
-          onPick={(scorerId) => {
-            buzz()
-            setNotice(
-              intl.formatMessage({ id: 'play.scorer.done' }, { name: nameOf(squad, scorerId) }),
-            )
-            setPending(undefined)
-            const { team } = pending
-            void amendGoal({ eventId: pending.eventId, scorerId }).then((eventId) => {
-              if (eventId === undefined) return
-              /* Unless another goal was tapped meanwhile. */
-              setPending((current) => current ?? { step: 'assist', eventId, team, scorerId })
-            })
-          }}
-        />
-      ) : null}
-      {pending?.step === 'assist' ? (
-        <ScorerPicker
-          step="assist"
-          squad={squad}
-          people={peopleOf(pending.team).filter((id) => id !== pending.scorerId)}
-          onSkip={() => {
-            setPending(undefined)
-          }}
-          onPick={(assistId) => {
-            buzz()
-            setNotice(
-              intl.formatMessage({ id: 'play.assist.done' }, { name: nameOf(squad, assistId) }),
-            )
-            setPending(undefined)
-            void amendGoal({ eventId: pending.eventId, assistId })
-          }}
-        />
-      ) : null}
-
-      <p role="status" className="min-h-6 text-center font-semibold" data-testid="play-notice">
-        {notice === '' && goldenScored ? <FormattedMessage id="decider.golden.scored" /> : notice}
-      </p>
-
-      <div className="grid grid-cols-4 gap-2">
-        <button
-          type="button"
-          disabled={!canUndo}
-          data-testid="play-undo"
-          title={intl.formatMessage({ id: 'play.undo' })}
-          className={action}
-          onClick={() => {
-            buzz()
-            if (!undoLastEvent({ matchId: match.id })) return
-            setPending(undefined)
-            setNotice(intl.formatMessage({ id: 'play.undone' }))
-          }}
-        >
-          <Undo2 aria-hidden="true" className="size-7" />
-          <FormattedMessage id="play.action.undo" />
-        </button>
-        <button
-          type="button"
-          data-testid="play-sub"
-          className={action}
-          onClick={() => {
-            setSubstituting(true)
-          }}
-        >
-          <ArrowLeftRight aria-hidden="true" className="size-7" />
-          <FormattedMessage id="play.action.sub" />
-        </button>
-        <button
-          type="button"
-          data-testid="play-card"
-          className={action}
-          onClick={() => {
-            setCarding(true)
-          }}
-        >
-          <RectangleVertical aria-hidden="true" className="size-7" />
-          <FormattedMessage id="play.action.card" />
-        </button>
-        {/* Anything else that happened: a save, a missed penalty, an own goal, a moment. */}
-        <button
-          type="button"
-          data-testid="play-event"
-          title={intl.formatMessage({ id: 'play.action.eventHint' })}
-          className={action}
-          onClick={() => {
-            setLogging({ step: 'pick' })
-          }}
-        >
-          <Plus aria-hidden="true" className="size-7" />
-          <FormattedMessage id="play.action.event" />
-        </button>
-      </div>
-      <Button
-        size="court"
-        fullWidth
-        data-testid="play-end"
-        className={cn(goldenScored && 'animate-pulse')}
-        onClick={() => {
-          buzz([60, 40, 60])
-          matchEnd.end()
-        }}
-      >
-        <FormattedMessage id="play.end" />
-      </Button>
+            <button
+              type="button"
+              data-testid="play-sub"
+              className={action}
+              onClick={() => {
+                setSubstituting(true)
+              }}
+            >
+              <ArrowLeftRight aria-hidden="true" className="size-7" />
+              <FormattedMessage id="play.action.sub" />
+            </button>
+            <button
+              type="button"
+              data-testid="play-card"
+              className={action}
+              onClick={() => {
+                setCarding(true)
+              }}
+            >
+              <RectangleVertical aria-hidden="true" className="size-7" />
+              <FormattedMessage id="play.action.card" />
+            </button>
+            {/* Anything else that happened: a save, a missed penalty, an own goal, a moment. */}
+            <button
+              type="button"
+              data-testid="play-event"
+              title={intl.formatMessage({ id: 'play.action.eventHint' })}
+              className={action}
+              onClick={() => {
+                setLogging({ step: 'pick' })
+              }}
+            >
+              <Plus aria-hidden="true" className="size-7" />
+              <FormattedMessage id="play.action.event" />
+            </button>
+          </div>
+          <Button
+            size="court"
+            fullWidth
+            data-testid="play-end"
+            className={cn(goldenScored && 'animate-pulse')}
+            onClick={() => {
+              buzz([60, 40, 60])
+              matchEnd.end()
+            }}
+          >
+            <FormattedMessage id="play.end" />
+          </Button>
         </>
       )}
       {after}

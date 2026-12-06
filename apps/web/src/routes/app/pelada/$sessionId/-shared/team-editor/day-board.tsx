@@ -1,5 +1,5 @@
 import {
-  scoreOf,
+  matchResultOf,
   sideNow,
   teamLine,
   type Bonds,
@@ -266,7 +266,8 @@ export function DayBoard({
   const home = live && sideNow(live.match, live.events, 'home')
   const away = live && sideNow(live.match, live.events, 'away')
   const playing = home && away ? { home, away } : undefined
-  const now = live && playing ? { ...playing, score: scoreOf(live.match, live.events) } : undefined
+  const now =
+    live && playing ? { ...playing, result: matchResultOf(live.match, live.events) } : undefined
 
   const chosen = matchUp.selected?.choice
   const nextTeams = (['home', 'away'] as const).flatMap((side) => {

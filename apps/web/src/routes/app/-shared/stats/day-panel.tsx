@@ -1,7 +1,7 @@
 import {
   dayOf,
   occasionKey,
-  outcomeOf,
+  statOutcomeOf,
   scoreOf,
   sideStart,
   type DayStats,
@@ -198,7 +198,8 @@ function MatchLine({
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
   const score = scoreOf(match, events)
-  const outcome = outcomeOf(score)
+  /* Statistics count a game won in a shoot-out as a draw (design decision 1). */
+  const outcome = statOutcomeOf(match, events)
   const body = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-1">

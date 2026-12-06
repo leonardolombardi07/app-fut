@@ -111,7 +111,10 @@ export function deciderInputOf(
       }
       return input
     case 'winner':
-      input.decider = { teamId: teams[settle.side], ...(settle.by === 'lots' ? { by: 'lots' } : {}) }
+      input.decider = {
+        teamId: teams[settle.side],
+        ...(settle.by === 'lots' ? { by: 'lots' } : {}),
+      }
       return input
   }
 }

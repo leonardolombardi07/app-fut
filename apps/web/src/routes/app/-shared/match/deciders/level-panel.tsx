@@ -39,8 +39,7 @@ export function LevelPanel({
   const title = intl.formatMessage({ id: 'decider.level.title' })
   const offered = options.filter((option): option is Settling => option !== 'end')
   const others = settlings.filter(
-    (option) =>
-      !offered.includes(option) && !(extraTimePlayed && option !== 'shootout'),
+    (option) => !offered.includes(option) && !(extraTimePlayed && option !== 'shootout'),
   )
   const [main, ...rest] = offered
 

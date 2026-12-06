@@ -4,9 +4,8 @@ import {
   displayName,
   fominhas,
   leadersBy,
-  outcomeOf,
+  statOutcomeOf,
   sameLeaders,
-  scoreOf,
   sideStart,
   tallyPoll,
   type PlayerId,
@@ -215,7 +214,7 @@ function Recap({ session }: { session: Session }) {
     const finished = matches.filter((match) => match.status === 'finished')
     const wins = new Map<TeamId, number>()
     for (const match of finished) {
-      const outcome = outcomeOf(scoreOf(match, eventsByMatch.get(match.id) ?? []))
+      const outcome = statOutcomeOf(match, eventsByMatch.get(match.id) ?? [])
       if (outcome === 'draw') continue
       const winner = outcome === 'home' ? match.homeTeamId : match.awayTeamId
       wins.set(winner, (wins.get(winner) ?? 0) + 1)
