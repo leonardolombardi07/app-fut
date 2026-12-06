@@ -9,6 +9,7 @@ import {
   type PlayerId,
   type PresetId,
   type Stage,
+  type VenueUse,
   isBracketStage,
   mainSlot,
   givenName,
@@ -23,11 +24,20 @@ import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
-import { createChampionship, useGroup, useHomeGroupId, useStanding, useViewer } from '@/lib/data'
+import {
+  createChampionship,
+  useGroup,
+  useHomeGroupId,
+  useStanding,
+  useVenues,
+  useViewer,
+} from '@/lib/data'
 import { NotFound } from '../../-shared/not-found'
 import { Screen, Section } from '../../-shared/screen'
 import { FormatCard } from '../-shared/format-card'
-import { type DraftTeam, PlayersField, TeamsField } from '../-shared/entrants'
+import { type DraftTeam, TeamsField, teamsOfCount } from '../-shared/entrants'
+import { ParticipantsField } from '../-shared/participants-field'
+import { PlacesField, courtSize, mainCourt } from '../-shared/places-field'
 import { adjusted } from '../-shared/new-championship-sheet'
 import { FormatCheck, StageBuilder, newStage, useFormatCheck } from '../-shared/stage-builder'
 import { useStageNames } from '@/lib/competition/stage-names'
@@ -56,7 +66,8 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const navigate = useNavigate()
   const group = useGroup(groupId)
   const names = useStageNames()
-  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>([])
+  const venues = useVenues()
+  const [draftTeams, setDraftTeams] = useState<DraftTeam[]>(() => teamsOfCount([], 4))
   const [players, setPlayers] = useState<PlayerId[]>([])
   const teamCount = draftTeams.length
   const fewTeams = teamCount < 3
@@ -71,9 +82,19 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
     ),
   )
   const [format, setFormat] = useState<GameFormat>(group?.format ?? 'society')
-  const [playersPerTeam, setPlayersPerTeam] = useState<number>(
-    group?.playersPerTeam ?? formatTeamSize.society,
+  const [places, setPlaces] = useState<VenueUse[]>(() =>
+    group ? [{ venueId: mainSlot(group).venueId, courtIds: [] }] : [],
   )
+  /** Absent: as the main court is played, until set by hand. */
+  const [sizeSet, setSizeSet] = useState<number>()
+  const court = mainCourt(venues, places)
+  const playersPerTeam =
+    sizeSet ??
+    (court?.format === format
+      ? courtSize(court)
+      : format === group?.format
+        ? group.playersPerTeam
+        : formatTeamSize[format])
   const [matchMinutes, setMatchMinutes] = useState(40)
   const [restMinutes, setRestMinutes] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -100,12 +121,19 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       setShowErrors(true)
       return
     }
+    const [main] = places
     setSaving(true)
     const competitionId = await createChampionship({
       name: name.trim(),
       format,
       groupId,
-      ...(group ? { venueId: mainSlot(group).venueId } : {}),
+      ...(main === undefined
+        ? {}
+        : {
+            venueId: main.venueId,
+            /* The main venue's entry is kept only when it narrows its courts. */
+            places: places.filter((use) => use !== main || use.courtIds.length > 0),
+          }),
       ...(preset === 'custom' ? {} : { preset }),
       stages,
       playersPerTeam: TeamSize.parse(playersPerTeam),
@@ -139,15 +167,24 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
             help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
           >
-            <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-              <TeamsField
-                teams={draftTeams}
-                onChange={setDraftTeams}
-                {...(showErrors && fewTeams
-                  ? { error: intl.formatMessage({ id: 'championship.new.fewTeams' }, { count: 3 }) }
-                  : {})}
-              />
-              <PlayersField groupId={groupId} players={players} onChange={setPlayers} />
+            {/* Laid out by the width the section gets: the summary column takes a third from xl. */}
+            <div className="grid grid-cols-1 items-start gap-6 @3xl/screen:grid-cols-2">
+              <div className="@container min-w-0">
+                <TeamsField
+                  teams={draftTeams}
+                  min={3}
+                  onChange={setDraftTeams}
+                  {...(showErrors && fewTeams
+                    ? {
+                        error: intl.formatMessage(
+                          { id: 'championship.new.fewTeams' },
+                          { count: 3 },
+                        ),
+                      }
+                    : {})}
+                />
+              </div>
+              <ParticipantsField groupId={groupId} players={players} onChange={setPlayers} />
             </div>
           </Section>
 
@@ -223,6 +260,21 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
 
           <Section title={intl.formatMessage({ id: 'championship.new.details' })}>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div className="md:col-span-2">
+                <PlacesField
+                  groupId={groupId}
+                  value={places}
+                  onChange={(next) => {
+                    const nextCourt = mainCourt(venues, next)
+                    setPlaces(next)
+                    /* Another main court, another usual game: the rules follow it again. */
+                    if (nextCourt?.id !== court?.id) {
+                      setSizeSet(undefined)
+                      if (nextCourt !== undefined) setFormat(nextCourt.format)
+                    }
+                  }}
+                />
+              </div>
               <TextField
                 label={intl.formatMessage({ id: 'competitions.create.name' })}
                 required
@@ -243,7 +295,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                 value={format}
                 onValueChange={(next) => {
                   setFormat(next)
-                  setPlayersPerTeam(formatTeamSize[next])
+                  setSizeSet(undefined)
                 }}
                 options={GameFormat.options.map((value) => ({
                   value,
@@ -252,13 +304,22 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               />
               <Stepper
                 label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
+                help={
+                  court === undefined
+                    ? intl.formatMessage({ id: 'championship.new.playersPerTeam.help' })
+                    : intl.formatMessage(
+                        { id: 'championship.new.playersPerTeam.court' },
+                        { court: court.name, size: courtSize(court) },
+                      )
+                }
                 required
                 decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
                 increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
                 min={2}
                 max={11}
                 value={playersPerTeam}
-                onValueChange={setPlayersPerTeam}
+                testId="championship-size"
+                onValueChange={setSizeSet}
               />
               <Stepper
                 label={intl.formatMessage({ id: 'championship.new.minutes' })}

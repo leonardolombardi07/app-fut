@@ -1,6 +1,8 @@
 import {
   displayName,
+  freePaletteEntry,
   maxCompetitionTeams,
+  paletteColours,
   teamPalette,
   TeamColour,
   type GroupId,
@@ -8,11 +10,11 @@ import {
   type PlayerId,
   type TeamColours,
 } from '@repo/domain'
-import { Ban, Check, Plus, Search, UserPlus, X } from 'lucide-react'
+import { Ban, Check, Search, UserPlus, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { RequiredMark } from '@/components/ui/field'
+import { Stepper } from '@/components/ui/stepper'
 import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { TeamBadge } from '@/components/ui/team-badge'
@@ -46,33 +48,68 @@ export function nextDraftTeam(): DraftTeam {
   return { key: newId(), name: '', colours: undefined }
 }
 
-/** Teams added one at a time; the list's length is the championship's size. */
+/**
+ * Just this many teams: more are added at the end, each unnamed (called by its
+ * place, "Time 5") in the next shirt nobody wears yet; fewer are taken from
+ * the end. What was typed for the teams that stay is kept.
+ */
+export function teamsOfCount(teams: readonly DraftTeam[], count: number): DraftTeam[] {
+  const next = teams.slice(0, count)
+  while (next.length < count) {
+    next.push({
+      key: newId(),
+      name: '',
+      colours: paletteColours(freePaletteEntry(next)),
+    })
+  }
+  return next
+}
+
+/**
+ * How many teams, as one number: that is all a championship needs to start.
+ * Each team can be named and given a shirt below it, now or later.
+ */
 export function TeamsField({
   teams,
   onChange,
+  min,
   error,
 }: {
   teams: readonly DraftTeam[]
   onChange: (teams: DraftTeam[]) => void
+  /** The fewest teams the stepper goes down to. */
+  min: number
   /** Said under the list, such as "at least three teams". */
   error?: string | undefined
 }) {
   const intl = useIntl()
-  const labelId = useId()
-  const full = teams.length >= maxCompetitionTeams
 
   function update(key: string, next: Partial<DraftTeam>): void {
     onChange(teams.map((row) => (row.key === key ? { ...row, ...next } : row)))
   }
 
   return (
-    <div className="flex flex-col gap-2" role="group" aria-labelledby={labelId}>
-      <span id={labelId} className="text-sm font-semibold">
-        <FormattedMessage id="championship.new.teamsPicked" values={{ count: teams.length }} />
-        <RequiredMark />
-      </span>
+    <div className="flex flex-col gap-3">
+      <Stepper
+        label={intl.formatMessage({ id: 'championship.new.teamCount' })}
+        help={intl.formatMessage({ id: 'championship.new.teamCount.help' })}
+        required
+        decreaseLabel={intl.formatMessage({ id: 'championship.new.teams.less' })}
+        increaseLabel={intl.formatMessage({ id: 'championship.new.teams.more' })}
+        min={Math.min(min, teams.length)}
+        max={maxCompetitionTeams}
+        value={teams.length}
+        testId="championship-team-count"
+        onValueChange={(count) => {
+          onChange(teamsOfCount(teams, count))
+        }}
+      />
       {teams.length === 0 ? null : (
-        <ol className="grid grid-cols-1 gap-2 @xl:grid-cols-2" data-testid="championship-teams">
+        <ol
+          className="grid grid-cols-1 gap-2 @xl:grid-cols-2"
+          aria-label={intl.formatMessage({ id: 'championship.new.teamsNames' })}
+          data-testid="championship-teams"
+        >
           {teams.map((team, index) => {
             /* Shown, never stored: a team nobody named is called by its place. */
             const placeholder = labelText(intl, { kind: 'ordinal', ordinal: index + 1 })
@@ -117,18 +154,6 @@ export function TeamsField({
           })}
         </ol>
       )}
-      <Button
-        variant="secondary"
-        className="self-start"
-        disabled={full}
-        data-testid="championship-team-add"
-        onClick={() => {
-          onChange([...teams, nextDraftTeam()])
-        }}
-      >
-        <Plus aria-hidden="true" className="size-4" />
-        <FormattedMessage id="championship.new.teamAdd" />
-      </Button>
       {error === undefined ? null : <p className="text-sm text-danger">{error}</p>}
     </div>
   )

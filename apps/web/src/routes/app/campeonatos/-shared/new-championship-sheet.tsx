@@ -5,6 +5,7 @@ import {
   formatTeamSize,
   isBracketStage,
   mainSlot,
+  placeList,
   presetFor,
   presetIds,
   presetsInOrder,
@@ -15,7 +16,7 @@ import {
   type StageNames,
   type Stage,
   type PlayerId,
-  type VenueId,
+  type VenueUse,
   competitionPlayers,
   givenName,
 } from '@repo/domain'
@@ -24,7 +25,6 @@ import { Blocks, Check } from 'lucide-react'
 import { useId, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
-import { Combobox } from '@/components/ui/combobox'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
 import { FieldHelp, RequiredMark, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
@@ -35,11 +35,12 @@ import { FormatPreview } from '@/lib/competition/format-preview'
 import { useStageNames } from '@/lib/competition/stage-names'
 import { createChampionship, useMemberships, useNow, useVenues } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
-import { type DraftTeam, PlayersField, TeamsField } from './entrants'
+import { type DraftTeam, TeamsField, teamsOfCount } from './entrants'
 import { FormatCard } from './format-card'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { FormatCheck, useFormatCheck } from './stage-builder'
-import { MoreVenues } from '../../-shared/places/more-venues'
+import { ParticipantsField } from './participants-field'
+import { PlacesField, courtSize, mainCourt } from './places-field'
 
 /** The organizer's two most asked-for changes to any format, applied to its knockouts. */
 export function adjusted(
@@ -74,18 +75,20 @@ type Draft = {
   thirdPlace: boolean | undefined
   twoLegs: boolean
   format: GameFormat
-  playersPerTeam: number
+  /** Absent: as the main court is played, until set by hand. */
+  playersPerTeam: number | undefined
   matchMinutes: number
   restMinutes: number
-  venueId: string | undefined
-  /** Venues also played at, with all their courts: only beside a main one. */
-  others: VenueId[]
+  /** Where it is played, the main place first; each with the courts it uses (none: all). */
+  places: VenueUse[]
   /** What only a copy carries: kept as the source had it. */
   copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
 }
 
-const noVenue = 'none'
 const fresh = 'fresh'
+
+/** How many teams a new championship starts with: the number is all it asks. */
+const startingTeams = 4
 
 /**
  * The preset a championship can be rebuilt from: only while its stages are
@@ -141,8 +144,10 @@ function draftFrom(
     playersPerTeam: source.playersPerTeam,
     matchMinutes: source.matchMinutes,
     restMinutes: source.restMinutes,
-    venueId: source.venueId,
-    others: (source.places ?? []).map((use) => use.venueId).filter((id) => id !== source.venueId),
+    places: placeList({
+      main: source.venueId === undefined ? undefined : { venueId: source.venueId },
+      uses: source.places ?? [],
+    }),
     copied: {
       source,
       discipline: source.discipline,
@@ -197,22 +202,29 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   )
   const blank: Draft = {
     name: defaultName,
-    teams: [],
+    teams: teamsOfCount([], startingTeams),
     players: [],
     // Fits from three teams, so the first teams added already make a championship.
     choice: { kind: 'preset', preset: 'league' },
     thirdPlace: undefined,
     twoLegs: false,
     format: group.format,
-    playersPerTeam: group.playersPerTeam,
+    playersPerTeam: undefined,
     matchMinutes: 40,
     restMinutes: 0,
-    venueId: mainSlot(group).venueId,
-    others: [],
+    places: [{ venueId: mainSlot(group).venueId, courtIds: [] }],
     copied: undefined,
   }
   const [draft, setDraft] = useState<Draft>(blank)
-  const mainVenue = venues.find((venue) => venue.id === draft.venueId)
+  const court = mainCourt(venues, draft.places)
+  /* The size follows the main court, while it is of the format played; else the format's own. */
+  const followedSize =
+    court?.format === draft.format
+      ? courtSize(court)
+      : draft.format === group.format
+        ? group.playersPerTeam
+        : formatTeamSize[draft.format]
+  const playersPerTeam = draft.playersPerTeam ?? followedSize
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [choosingFormat, setChoosingFormat] = useState(false)
@@ -252,18 +264,22 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       setShowErrors(true)
       return
     }
+    const [main] = draft.places
     setSaving(true)
     const competitionId = await createChampionship({
       name: draft.name.trim(),
       format: draft.format,
       groupId: group.id,
-      ...(draft.venueId === undefined ? {} : { venueId: draft.venueId }),
-      ...(draft.venueId === undefined || draft.others.length === 0
+      ...(main === undefined
         ? {}
-        : { places: draft.others.map((venueId) => ({ venueId, courtIds: [] })) }),
+        : {
+            venueId: main.venueId,
+            /* The main venue's entry is kept only when it narrows its courts. */
+            places: draft.places.filter((use) => use !== main || use.courtIds.length > 0),
+          }),
       ...(choice.kind === 'preset' ? { preset: choice.preset } : {}),
       stages,
-      playersPerTeam: TeamSize.parse(draft.playersPerTeam),
+      playersPerTeam: TeamSize.parse(playersPerTeam),
       matchMinutes: draft.matchMinutes,
       restMinutes: draft.restMinutes,
       ...(draft.copied === undefined
@@ -392,6 +408,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         />
         <TeamsField
           teams={draft.teams}
+          min={fewest}
           onChange={(next) => {
             change({ teams: next })
           }}
@@ -399,7 +416,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             ? { error: intl.formatMessage({ id: 'championship.new.fewTeams' }, { count: fewest }) }
             : {})}
         />
-        <PlayersField
+        <ParticipantsField
           groupId={group.id}
           players={draft.players}
           onChange={(next) => {
@@ -440,36 +457,21 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
               </div>
             ) : null}
           </div>
-          <Combobox
-            label={intl.formatMessage({ id: 'create.championship.venue' })}
-            value={draft.venueId ?? noVenue}
-            data-testid="championship-venue"
-            options={[
-              {
-                value: noVenue,
-                label: intl.formatMessage({ id: 'create.championship.venue.none' }),
-              },
-              ...venues.map((venue) => ({ value: venue.id, label: venue.name })),
-            ]}
-            onValueChange={(next) => {
-              const venueId = next === noVenue ? undefined : next
-              /* No main venue, no others; the main one is not among them. */
-              change({
-                venueId,
-                others: venueId === undefined ? [] : draft.others.filter((id) => id !== venueId),
-              })
+          <PlacesField
+            groupId={group.id}
+            value={draft.places}
+            onChange={(places) => {
+              const next = mainCourt(venues, places)
+              /* Another main court, another usual game: the rules follow it again. */
+              change(
+                next?.id === court?.id
+                  ? { places }
+                  : next === undefined
+                    ? { places, playersPerTeam: undefined }
+                    : { places, format: next.format, playersPerTeam: undefined },
+              )
             }}
           />
-          {mainVenue === undefined ? null : (
-            <MoreVenues
-              venues={venues}
-              main={mainVenue.id}
-              value={draft.others}
-              onChange={(others) => {
-                change({ others })
-              }}
-            />
-          )}
         </div>
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
@@ -488,7 +490,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             required
             value={draft.format}
             onValueChange={(next) => {
-              change({ format: next, playersPerTeam: formatTeamSize[next] })
+              change({ format: next, playersPerTeam: undefined })
             }}
             options={GameFormat.options.map((value) => ({
               value,
@@ -497,12 +499,21 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           />
           <Stepper
             label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
+            help={
+              court === undefined
+                ? intl.formatMessage({ id: 'championship.new.playersPerTeam.help' })
+                : intl.formatMessage(
+                    { id: 'championship.new.playersPerTeam.court' },
+                    { court: court.name, size: courtSize(court) },
+                  )
+            }
             required
             decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
             increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
             min={2}
             max={11}
-            value={draft.playersPerTeam}
+            value={playersPerTeam}
+            testId="championship-size"
             onValueChange={(next) => {
               change({ playersPerTeam: next })
             }}

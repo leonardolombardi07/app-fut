@@ -27,6 +27,7 @@ import { GameSheet } from './-shared/game-sheet'
 import { useCourts } from './-shared/championship-hub'
 import { ScorerList } from './-shared/scorer-list'
 import { NumbersCard } from './-index/numbers-card'
+import { SetupSteps, settingUp } from './-index/setup-steps'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
 import { useChampionshipMediaScope } from './-shared/media-scope'
 import { pageHead } from '@/lib/head'
@@ -151,6 +152,15 @@ function Overview({ championship, manages }: { championship: Championship; manag
               <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
             </p>
           </StageCard>
+        ) : null}
+
+        {manages && settingUp(championship) ? (
+          <Section
+            title={intl.formatMessage({ id: 'championship.setup.title' })}
+            help={intl.formatMessage({ id: 'championship.setup.help' })}
+          >
+            <SetupSteps championship={championship} />
+          </Section>
         ) : null}
 
         <Notices championship={championship} />

@@ -74,7 +74,7 @@ export const championship = {
     '{count, plural, =0 {Times} one {Times (# time)} other {Times (# times)}}',
   'championship.new.teamAdd': 'Adicionar time',
   'championship.new.teamRemove': 'Tirar {team}',
-  'championship.new.fewTeams': 'Adicione pelo menos {count} times, um por um.',
+  'championship.new.fewTeams': 'São pelo menos {count} times.',
   'championship.new.teamColour': 'Cor do {team}',
   'championship.new.teamColour.none': 'Sem cor',
   'championship.new.playersTitle': 'Jogadores',
@@ -384,4 +384,50 @@ export const championship = {
   'game.hire.see': 'Ver pedidos em Descobrir',
   'game.hire.open':
     '{role, select, goalkeeper {Goleiro} other {Jogador de linha}} para {team} · {count, plural, =0 {ninguém se candidatou} one {# candidato} other {# candidatos}}',
+
+  /* New championship: a number of teams, a list of participants, its places (C12.38 to C12.40). */
+  'championship.new.teamCount': 'Número de times',
+  'championship.new.teamCount.help':
+    'Os times entram com nome e cor padrão ("Time 1", "Time 2"...). Dê nomes e cores logo abaixo, agora ou depois, na página de cada time.',
+  'championship.new.teamsNames': 'Nomes e cores dos times',
+  'championship.new.participants.count':
+    '{count, plural, =0 {Ninguém inscrito ainda} one {# inscrito} other {# inscritos}}',
+  'championship.new.participants.open': 'Abrir a lista de participantes',
+  'championship.new.participants.done': 'Pronto',
+  'championship.new.places': 'Locais',
+  'championship.new.places.help':
+    'Onde os jogos acontecem: um local ou vários, cada um com os campos em uso. O primeiro é o principal, e o número de jogadores por time segue o campo dele.',
+  'championship.new.places.change': 'Trocar o local',
+  'championship.new.playersPerTeam.help':
+    'Escolha um campo no local principal e o número passa a seguir o campo. Dá para mudar à mão.',
+  'championship.new.playersPerTeam.court':
+    'Segue o campo {court}, de {size} por time. Dá para mudar à mão.',
+
+  /* What to do next on a new championship's overview (C12.41). */
+  'championship.setup.title': 'Próximos passos',
+  'championship.setup.help':
+    'Inscreva quem joga, monte os times, marque as datas e comece o primeiro jogo. Dá para fazer em outra ordem; esta é a que costuma dar menos trabalho.',
+  'championship.setup.step': 'Passo {number}',
+  'championship.setup.done': 'Feito',
+  'championship.setup.players': 'Jogadores inscritos',
+  'championship.setup.players.none': 'Ninguém inscrito ainda · {need} completam {teams} times',
+  'championship.setup.players.some':
+    '{count, plural, one {# inscrito} other {# inscritos}} · {missing, plural, one {falta # para completar os times} other {faltam # para completar os times}}',
+  'championship.setup.players.enough': '{count, plural, one {# inscrito} other {# inscritos}}',
+  'championship.setup.teams': 'Times',
+  'championship.setup.teams.waiting': 'Depois dos jogadores',
+  'championship.setup.teams.some': '{full} de {total} times completos',
+  'championship.setup.teams.done': 'Todos os {total} times completos',
+  'championship.setup.teams.open': 'Montar times',
+  'championship.setup.dates': 'Datas dos jogos',
+  'championship.setup.dates.none': 'Nenhum jogo ainda',
+  'championship.setup.dates.some':
+    '{count, plural, one {# jogo sem data} other {# jogos sem data}}',
+  'championship.setup.dates.done': 'Todos os jogos com data',
+  'championship.setup.dates.open': 'Marcar datas',
+  'championship.setup.games.open': 'Ver jogos',
+  'championship.setup.first': 'Primeiro jogo',
+  'championship.setup.first.waiting': 'Depois das datas',
+  'championship.setup.first.next': '{home} x {away} · {when}',
+  'championship.setup.first.open': 'Abrir jogo',
 } as const

@@ -134,11 +134,11 @@ function Scorers({ championship }: { championship: Championship }) {
                         <span className="flex min-w-0 items-center gap-2">
                           {team ? (
                             <TeamBadge
-                    name={teamName(team)}
-                    colours={team.colours}
-                    picture={teamPicture(team)}
-                    size="sm"
-                  />
+                              name={teamName(team)}
+                              colours={team.colours}
+                              picture={teamPicture(team)}
+                              size="sm"
+                            />
                           ) : null}
                           <span className="truncate">{teamName(team)}</span>
                         </span>
