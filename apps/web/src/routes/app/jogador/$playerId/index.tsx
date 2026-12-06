@@ -10,10 +10,11 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { z } from 'zod'
-import { useGroup, useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
+import { useHomeGroupId, usePlayer, useStanding, useViewer } from '@/lib/data'
 import { CompareLink } from '../../-shared/compare-link'
 import { MemberMenu } from '../../-shared/player-view/member-menu'
 import { NotFound } from '../../-shared/not-found'
+import { PlayerAvatar } from '../../-shared/player-avatar'
 import { PlayerView } from '../../-shared/player-view/player-view'
 import { ProfileTab } from '../../-shared/player-view/profile-tab'
 import { useOpenSide } from '../../-shared/player-peek'
@@ -47,7 +48,6 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
   const navigate = useNavigate({ from: Route.fullPath })
   const { aba } = Route.useSearch()
   const viewer = useViewer()
-  const group = useGroup(groupId)
   const viewerStanding = useStanding(groupId, viewer.playerId)
   /* What is asked about an attribute opens beside the profile, which stays usable. */
   const [attribute, setAttribute] = useState<AttributeRef>()
@@ -57,8 +57,13 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
         <Screen
-          group={group}
-          title={intl.formatMessage({ id: 'profile.title' })}
+          /*
+           * The player's face and name alone, on one line: the group's name
+           * above it would push the name into two lines on a phone, and the
+           * screen is the person's, reached from their group's Jogadores.
+           */
+          title={displayName(player)}
+          mark={<PlayerAvatar player={player} />}
           back={{ to: '/app/grupo/$groupId/jogadores', params: { groupId } }}
           actions={
             viewerStanding.standing === 'outsider' ? undefined : (

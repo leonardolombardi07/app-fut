@@ -10,7 +10,7 @@ import {
   type Tie,
 } from '@repo/domain'
 import { needlesOf, normalize } from '@/lib/search'
-import { type Level } from './search'
+import { type Level } from '../search'
 
 /** A member, with what a search compares against. */
 export type Person = { player: Player; search: string }

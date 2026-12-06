@@ -185,7 +185,10 @@ export function Panel({
       ? attributeKicker(intl, view.attribute)
       : view.kind === 'history' || view.kind === 'games'
         ? name
-        : intl.formatMessage({ id: comparing ? 'compare.title' : 'profile.title' })
+        : comparing
+          ? intl.formatMessage({ id: 'compare.title' })
+          : /* The player's name alone: no "Perfil" above it. */
+            undefined
   const title =
     view.kind === 'attribute'
       ? attributeName(intl, view.attribute)
@@ -287,9 +290,11 @@ export function Panel({
                 </IconButton>
               ) : null}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
-                  {kicker}
-                </p>
+                {kicker === undefined ? null : (
+                  <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
+                    {kicker}
+                  </p>
+                )}
                 <Dialog.Title className="truncate text-lg font-semibold">{title}</Dialog.Title>
               </div>
               {compare}
@@ -333,7 +338,7 @@ export function Panel({
       open
       onClose={onClose}
       title={title}
-      kicker={kicker}
+      {...(kicker === undefined ? {} : { kicker })}
       labels={{
         close: intl.formatMessage({ id: 'common.close' }),
         resize: intl.formatMessage({ id: 'roster.panel.resize' }),

@@ -83,6 +83,7 @@ import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { Roster } from './-index/roster'
 import { PlayersSearch, type PlayersTab } from './-index/search'
 import { tabItems } from './-index/tab-items'
+import { AffinityScreen } from './-index/affinity/screen'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
 import { You } from '../../../-shared/stats/you'
 import { YouPicker, youSubject, youSubjectParam } from '../../../-shared/stats/you-picker'
@@ -125,35 +126,51 @@ function PlayersScreen() {
 /**
  * The group's people and their numbers, one place with one row of views
  * (architecture.md, "Jogadores"): the attribute table first, then the
- * statistics. The two are separate components, so the roster never pays for
- * the statistics' computing and a group with no game yet still has its
- * table; the row of tabs is the same in both. The view a press asks for is
+ * statistics, then, for organizers, the whole group's affinity. The three are
+ * separate components, so the roster never pays for the statistics' computing
+ * and a group with no game yet still has its table and its affinity; the row
+ * of tabs is the same in all. The view a press asks for is
  * drawn in the background while the one before stays (`useDeferredValue`),
  * as the statistics' own tabs do.
  */
 function Players({ groupId }: { groupId: GroupId }) {
+  const intl = useIntl()
   const navigate = Route.useNavigate()
   const { aba } = Route.useSearch()
+  const viewer = useViewer()
+  const { can } = useStanding(groupId, viewer.playerId)
   /* Computed once here and passed down: the table, the panels and every tab read the same history. */
   const insights = useGroupInsights(groupId)
-  const tab: Tab = aba ?? 'elenco'
+  const seesTies = can('ties.view')
+  /* Affinity is the organizers': anyone else asking for it lands on the table. */
+  const tab: Tab = aba === undefined || (aba === 'afinidade' && !seesTies) ? 'elenco' : aba
   const drawn = useDeferredValue(tab)
+  function onTabChange(next: Tab): void {
+    /* The statistics' filters stay in the address, for the way back to them; affinity's go with it. */
+    void navigate({
+      search: (previous) => ({
+        ...previous,
+        aba: next === 'elenco' ? undefined : next,
+        ...(next === 'afinidade' ? {} : { nivel: undefined, modo: undefined }),
+      }),
+      replace: true,
+      resetScroll: false,
+    })
+  }
+  if (drawn === 'afinidade') {
+    return (
+      <AffinityScreen
+        groupId={groupId}
+        insights={insights}
+        editable={can('ties.edit')}
+        tab={tab}
+        items={tabItems(intl, seesTies)}
+        onTabChange={onTabChange}
+      />
+    )
+  }
   if (drawn !== 'elenco') return <Stats groupId={groupId} insights={insights} />
-  return (
-    <Roster
-      groupId={groupId}
-      insights={insights}
-      tab={tab}
-      onTabChange={(next) => {
-        /* The statistics' filters stay in the address, for the way back to them. */
-        void navigate({
-          search: (previous) => ({ ...previous, aba: next === 'elenco' ? undefined : next }),
-          replace: true,
-          resetScroll: false,
-        })
-      }}
-    />
-  )
+  return <Roster groupId={groupId} insights={insights} tab={tab} onTabChange={onTabChange} />
 }
 
 /** What is open beside the screen: one at a time, so they never stack. */
@@ -226,7 +243,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
   )
   const sourcesLabel = useSourcesLabel(sources, options)
   const memberships = useMemberships(groupId)
-  const { standing } = useStanding(groupId, viewer.playerId)
+  const { standing, can } = useStanding(groupId, viewer.playerId)
   /* Attributes are the group's: the duel shows them to its people only, as /comparar does. */
   const contenders = useContenders(groupId, insights)
   const [side, setSide] = useState<Side>()
@@ -362,7 +379,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     })
   }
 
-  const items = tabItems(intl)
+  const items = tabItems(intl, can('ties.view'))
 
   /* Nothing played yet: the numbers say so, and the roster is a tab away. */
   if (!everPlayed) {
@@ -535,8 +552,9 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
           ),
         }
       }
-      /* Only for the moment the roster's tab is pressed and not yet drawn. */
+      /* Only for the moment the roster's or the affinity's tab is pressed and not yet drawn. */
       case 'elenco':
+      case 'afinidade':
       case 'geral':
       case 'destaques':
       case 'rankings':

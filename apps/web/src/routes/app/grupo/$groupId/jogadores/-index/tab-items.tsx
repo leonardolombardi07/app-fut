@@ -1,17 +1,19 @@
-import { LayoutDashboard, Sparkles, Table2, Trophy, UserRound } from 'lucide-react'
+import { HeartHandshake, LayoutDashboard, Sparkles, Table2, Trophy, UserRound } from 'lucide-react'
 import { type IntlShape } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { type TabItem } from '@/components/ui/tabs'
 import { CompareIcon } from '../../../../-shared/compare-icon'
+import { affinityTab } from './affinity/screen'
 import { type PlayersTab } from './search'
 
 /**
  * The views of the group's Jogadores, one row of tabs: its people, then
- * their numbers. The roster and the statistics are drawn by two components
- * (`Roster`, `Stats`) that show the same row, so moving between them reads as
- * one screen.
+ * their numbers, then, for who may see ties (`ties.view`), the whole group's
+ * affinity. The roster, the statistics and the affinity are drawn by three
+ * components (`Roster`, `Stats`, `AffinityScreen`) that show the same row, so
+ * moving between them reads as one screen.
  */
-export function tabItems(intl: IntlShape): readonly TabItem<PlayersTab>[] {
+export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<PlayersTab>[] {
   return [
     {
       value: 'elenco',
@@ -55,5 +57,16 @@ export function tabItems(intl: IntlShape): readonly TabItem<PlayersTab>[] {
       icon: <Table2 className="size-4" />,
       testId: 'stats-tab-table',
     },
+    ...(seesTies
+      ? [
+          {
+            value: 'afinidade' as const,
+            label: intl.formatMessage({ id: 'affinity.open' }),
+            icon: <HeartHandshake className="size-4" />,
+            testId: 'stats-tab-affinity',
+            preload: affinityTab.preload,
+          },
+        ]
+      : []),
   ]
 }

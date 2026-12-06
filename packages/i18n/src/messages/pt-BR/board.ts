@@ -202,7 +202,6 @@ export const board = {
   'recap.claims.hint': 'Em breve: reivindique seu gol e um colega que estava lá confirma.',
   'recap.notFinished': 'A resenha aparece quando a pelada for encerrada.',
 
-  'profile.title': 'Perfil',
   'profile.guest': 'Perfil ainda sem dono',
   'profile.stats.games': 'Jogos',
   'profile.stats.wins': 'Vitórias',

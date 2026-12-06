@@ -39,8 +39,9 @@ export function AffinityTab({
     <div className="flex flex-col gap-3">
       {/* The whole group's ties, every pair at once: above this player's own, so it is seen before their list. */}
       <Link
-        to="/app/grupo/$groupId/afinidade"
+        to="/app/grupo/$groupId/jogadores"
         params={{ groupId }}
+        search={{ aba: 'afinidade' }}
         data-testid="ties-whole-group"
         className="inline-flex min-h-11 items-center gap-1 self-start text-sm font-semibold underline-offset-4 hover:underline md:min-h-8"
       >
