@@ -29,6 +29,8 @@ import {
   Player,
   type Playstyles,
   PolicyOverride,
+  GroupInvitation,
+  playerCodeFrom,
   Poll,
   Ruling,
   Series,
@@ -122,6 +124,8 @@ export const Seed = z.object({
   availabilities: z.array(PlayerAvailability),
   reviews: z.array(Review),
   overrides: z.array(PolicyOverride),
+  /* Nobody is seeded as invited: one tap in the add-player form makes one. */
+  groupInvitations: z.array(GroupInvitation).default([]),
 })
 export type Seed = z.infer<typeof Seed>
 export type SeedInput = z.input<typeof Seed>
@@ -461,8 +465,25 @@ function toPlayer(person: Person, index: number): z.input<typeof Player> {
         ? { kind: 'guest' }
         : { kind: 'claimed', identityVerified: person.account === 'verified' },
     ageBand: 'adult',
+    /* Whoever has an account has a code to hand out, the same on every seed. Never a minor. */
+    ...(person.account === 'guest' || facts[person.key]?.ageBand === 'teen'
+      ? {}
+      : { code: seedCode(person.key) }),
     ...facts[person.key],
   }
+}
+
+/** Eight characters from the key alone, so a seeded person's code never changes. */
+function seedCode(key: string): string {
+  let hash = 7
+  return playerCodeFrom(
+    Array.from({ length: 8 }, (_, index) => {
+      for (const letter of `${key}:${String(index)}`) {
+        hash = (hash * 31 + (letter.codePointAt(0) ?? 0)) % 1_000_003
+      }
+      return hash
+    }),
+  )
 }
 
 const shirts = ['blue', 'orange'] as const satisfies readonly PaletteName[]

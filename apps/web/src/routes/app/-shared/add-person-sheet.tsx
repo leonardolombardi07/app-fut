@@ -23,16 +23,20 @@ import { FieldHelp, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { WhileOpen } from '@/components/ui/sheet'
 import {
+  addExistingPerson,
   addPlayer,
   useMemberships,
   usePlayers,
   useStanding,
   useViewer,
+  type FoundPerson,
   type NewPerson,
 } from '@/lib/data'
+import { cn } from '@/lib/cn'
 import { normalize } from '@/lib/search'
 import { Comparison } from './add-person/comparison'
 import { CopyFrom, hasSection, type CopySection } from './add-person/copy-button'
+import { FindExisting, PickedPerson } from './add-person/existing'
 import { StartFrom, type Source } from './add-person/start-from'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
@@ -70,6 +74,11 @@ export function AddPersonSheet(props: ComponentProps<typeof AddPersonSheetConten
  * attributes. The quickest way to fill it is to start from someone in the
  * group who plays like them: copy all of how they play, or one section at a
  * time, then adjust. Nobody needs an account: the profile is claimed later.
+ *
+ * Before any of it, "is this person already in the app?" (C12.42): a search
+ * by name or code. Someone found is not typed in again: only their role in
+ * this group is chosen, and they are added, or invited if they have an
+ * account. Nothing typed there, the form is the way, as it always was.
  */
 function AddPersonSheetContent(props: Props) {
   const key = useOpenKey(props.open)
@@ -177,6 +186,12 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
   const [saving, setSaving] = useState<'close' | 'another'>()
   /* Who was just added with "add and continue", to say so. */
   const [added, setAdded] = useState<string>()
+  /* Who was just sent an invitation: they are not in the group yet, and that is said. */
+  const [invited, setInvited] = useState<string>()
+  /* "Is this person already in the app?": what was typed, and who was picked from it. */
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<FoundPerson>()
+  const [bringing, setBringing] = useState(false)
 
   const members = useMemo(
     () =>
@@ -298,6 +313,7 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     /* Ready for the next one: same role and position, nothing else carried over. Organizer is never carried: it is chosen for one person. */
     if (role === 'admin') setRole('guest')
     setAdded(called === '' ? first : called)
+    setInvited(undefined)
     setNickname('')
     setFirstName('')
     setLastName('')
@@ -311,50 +327,137 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
     firstField.current?.focus()
   }
 
+  /** The name typed in the search becomes the new player's, and the form takes over. */
+  function createNew(name: string): void {
+    const split = splitName(name)
+    setFirstName(split.first)
+    setLastName(split.last)
+    setQuery('')
+    firstField.current?.focus()
+  }
+
+  /** Someone already in the app: added at once, or asked first if they have an account. */
+  async function bring(person: FoundPerson): Promise<void> {
+    setBringing(true)
+    const outcome = await addExistingPerson({
+      groupId,
+      playerId: person.playerId,
+      account: person.account,
+      role,
+      code: person.code,
+    })
+    setBringing(false)
+    if (outcome === undefined) return
+    if (outcome === 'added') {
+      onEach?.(person.playerId)
+      onOpenChange(false)
+      onAdded?.(person.playerId)
+      return
+    }
+    /* Invited is not in the group yet: stay, say so, and be ready for the next one. */
+    setInvited(displayName(person))
+    setAdded(undefined)
+    setPicked(undefined)
+    setQuery('')
+    if (role === 'admin') setRole('guest')
+  }
+
   return (
     <Drawer
       open={open}
       onOpenChange={onOpenChange}
-      size={rates ? 'wide' : 'base'}
+      size={rates && picked === undefined ? 'wide' : 'base'}
       title={intl.formatMessage({ id: 'roster.add.title' })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       initialFocus={firstField}
       testId="add-person-sheet"
       footer={
-        /* Stacked on a narrow phone, the main action last, nearest the thumb; side by side from there. */
-        <div className="flex flex-col gap-2 sm:flex-row md:justify-end">
-          <Button
-            variant="secondary"
-            className="sm:flex-1 md:flex-none"
-            pending={saving === 'another'}
-            disabled={saving !== undefined}
-            data-testid="person-submit-another"
-            onClick={() => {
-              void submit('another')
-            }}
-          >
-            <FormattedMessage id="create.player.submitAnother" />
-          </Button>
-          <Button
-            type="submit"
-            form={formId}
-            className="sm:flex-1 md:flex-none"
-            pending={saving === 'close'}
-            disabled={saving !== undefined}
-            data-testid="person-submit"
-          >
-            <FormattedMessage id="roster.add.submit" />
-          </Button>
-        </div>
+        picked === undefined ? (
+          /* Stacked on a narrow phone, the main action last, nearest the thumb; side by side from there. */
+          <div className="flex flex-col gap-2 sm:flex-row md:justify-end">
+            <Button
+              variant="secondary"
+              className="sm:flex-1 md:flex-none"
+              pending={saving === 'another'}
+              disabled={saving !== undefined}
+              data-testid="person-submit-another"
+              onClick={() => {
+                void submit('another')
+              }}
+            >
+              <FormattedMessage id="create.player.submitAnother" />
+            </Button>
+            <Button
+              type="submit"
+              form={formId}
+              className="sm:flex-1 md:flex-none"
+              pending={saving === 'close'}
+              disabled={saving !== undefined}
+              data-testid="person-submit"
+            >
+              <FormattedMessage id="roster.add.submit" />
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 sm:flex-row md:justify-end">
+            <Button
+              variant="secondary"
+              className="sm:flex-1 md:flex-none"
+              disabled={bringing}
+              data-testid="person-picked-back"
+              onClick={() => {
+                setPicked(undefined)
+              }}
+            >
+              <FormattedMessage id="create.player.existing.back" />
+            </Button>
+            <Button
+              className="sm:flex-1 md:flex-none"
+              pending={bringing}
+              data-testid="person-picked-submit"
+              onClick={() => {
+                void bring(picked)
+              }}
+            >
+              <FormattedMessage id={`create.player.existing.submit.${picked.account}`} />
+            </Button>
+          </div>
+        )
       }
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-x-8">
+      {picked === undefined ? null : (
+        <PickedPerson person={picked} role={role} roles={roles} onRoleChange={setRole} />
+      )}
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-x-8',
+          picked !== undefined && 'hidden',
+        )}
+      >
         <div className="flex min-w-0 flex-col gap-5">
           {added === undefined ? null : (
             <p role="status" className="rounded-xl bg-surface-muted px-3 py-2 text-sm">
               <FormattedMessage id="create.player.added" values={{ name: added }} />
             </p>
           )}
+          {invited === undefined ? null : (
+            <p
+              role="status"
+              className="rounded-xl bg-surface-muted px-3 py-2 text-sm"
+              data-testid="person-invited"
+            >
+              <FormattedMessage id="create.player.existing.invited" values={{ name: invited }} />
+            </p>
+          )}
+
+          {/* First of all: are they already in the app? */}
+          <FindExisting
+            groupId={groupId}
+            query={query}
+            onQueryChange={setQuery}
+            onPick={setPicked}
+            onCreateNew={createNew}
+          />
 
           {/* Starting point: someone who plays alike. */}
           {members.length === 0 ? null : (

@@ -195,6 +195,10 @@ import {
   freePaletteEntry,
   maxBoardTeams,
   paletteColours,
+  invitationBlock,
+  joinWayOf,
+  reachOf as personReach,
+  type PlayerCode,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -507,6 +511,38 @@ function mayEditPlayer(ctx: Context, player: Player): boolean {
           row.playerId === player.id && can(standingOf(ctx, row.groupId, actor), 'roster.edit'),
       )
   )
+}
+
+/**
+ * Someone already in the app, about to be brought into a group: there, not a
+ * minor, not in the group yet, and within the actor's reach (`reachOf`): they
+ * share a group, or the actor holds their code.
+ */
+function reachedPerson(
+  ctx: Context,
+  actor: PlayerId,
+  input: { groupId: GroupId; playerId: PlayerId; code?: PlayerCode | undefined },
+): Player {
+  const player = found(ctx.db.get('players', input.playerId), 'Player')
+  function groupsOf(playerId: PlayerId): Set<GroupId> {
+    return new Set(
+      ctx.db
+        .rows('memberships')
+        .filter((row) => row.playerId === playerId)
+        .map((row) => row.groupId),
+    )
+  }
+  const playerGroups = groupsOf(player.id)
+  const reach = personReach({
+    viewerGroups: groupsOf(actor),
+    playerGroups,
+    player,
+    code: input.code,
+  })
+  /* The same answer whether they do not exist or may not be reached: nothing is learnt by asking. */
+  if (reach === undefined) refuse('notFound', 'Player not found')
+  if (playerGroups.has(input.groupId)) refuse('conflict', 'Already in this group')
+  return player
 }
 
 /** A photo must have been uploaded for this very player. */
@@ -4030,6 +4066,95 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     allow(ctx, invite.groupId, 'session.manage')
     if (invite.expiresAt <= ctx.now) return
     ctx.db.put('invites', { ...invite, expiresAt: ctx.now })
+  },
+
+  addExistingPlayer(ctx, input) {
+    const actor = allow(ctx, input.groupId, 'roster.edit')
+    const player = reachedPerson(ctx, actor, input)
+    if (joinWayOf(player) !== 'now') refuse('forbidden', 'Someone with an account is invited')
+    /* Fresh, whatever the group knew of them before: putting back a removal is `restoreMember`. */
+    ctx.db.put('memberships', {
+      id: input.membershipId,
+      groupId: input.groupId,
+      playerId: player.id,
+      role: input.role ?? 'guest',
+      billing: 'dropIn',
+      attributes: {},
+      invitedBy: actor,
+      joinedAt: ctx.now,
+    })
+  },
+
+  inviteToGroup(ctx, input) {
+    const actor = allow(ctx, input.groupId, 'roster.edit')
+    const player = reachedPerson(ctx, actor, input)
+    if (joinWayOf(player) !== 'invitation') refuse('invalid', 'Nobody to ask: add them')
+    if (ctx.db.get('groupInvitations', input.invitationId)) {
+      refuse('conflict', 'This invitation id is taken')
+    }
+    const block = invitationBlock(
+      ctx.db.rows('groupInvitations'),
+      { groupId: input.groupId, playerId: player.id },
+      ctx.now,
+    )
+    if (block === 'pending') refuse('conflict', 'Already invited')
+    if (block === 'declined') refuse('conflict', 'They said no not long ago')
+    ctx.db.put('groupInvitations', {
+      id: input.invitationId,
+      groupId: input.groupId,
+      playerId: player.id,
+      membershipId: input.membershipId,
+      role: input.role ?? 'guest',
+      invitedBy: actor,
+      invitedAt: ctx.now,
+      status: 'pending',
+    })
+  },
+
+  answerGroupInvitation(ctx, input) {
+    const actor = signedIn(ctx)
+    const invitation = found(ctx.db.get('groupInvitations', input.invitationId), 'Invitation')
+    if (invitation.playerId !== actor) refuse('forbidden', 'Not your invitation')
+    if (invitation.status !== 'pending') refuse('conflict', 'This invitation is closed')
+    ctx.db.put('groupInvitations', {
+      ...invitation,
+      status: input.accept ? 'accepted' : 'declined',
+      closedAt: ctx.now,
+    })
+    /* They may have come in another way meanwhile, by a link for one. */
+    if (!input.accept || standingOf(ctx, invitation.groupId, actor) !== 'outsider') return
+    ctx.db.put('memberships', {
+      id: invitation.membershipId,
+      groupId: invitation.groupId,
+      playerId: actor,
+      role: invitation.role,
+      billing: 'dropIn',
+      attributes: {},
+      invitedBy: invitation.invitedBy,
+      joinedAt: ctx.now,
+    })
+  },
+
+  withdrawGroupInvitation(ctx, input) {
+    const invitation = found(ctx.db.get('groupInvitations', input.invitationId), 'Invitation')
+    allow(ctx, invitation.groupId, 'roster.edit')
+    if (invitation.status !== 'pending') refuse('conflict', 'This invitation is closed')
+    ctx.db.put('groupInvitations', { ...invitation, status: 'withdrawn', closedAt: ctx.now })
+  },
+
+  setPlayerCode(ctx, input) {
+    const actor = signedIn(ctx)
+    const player = found(ctx.db.get('players', actor), 'Player')
+    if (player.ageBand === 'teen') refuse('forbidden', 'A minor is never found by a code')
+    if (player.account.kind !== 'claimed') refuse('forbidden', 'A code needs an account')
+    const rest = Object.fromEntries(Object.entries(player).filter(([key]) => key !== 'code'))
+    if (input.code === null) {
+      ctx.db.put('players', Player.parse(rest))
+      return
+    }
+    const taken = ctx.db.rows('players').some((row) => row.id !== actor && row.code === input.code)
+    if (taken) refuse('conflict', 'This code is taken')
+    ctx.db.put('players', Player.parse({ ...rest, code: input.code }))
   },
 }
 

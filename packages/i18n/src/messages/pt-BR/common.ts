@@ -120,6 +120,12 @@ export const common = {
   'you.discover': 'Descobrir',
   'you.discover.hint': 'Vagas abertas e gente para completar a pelada',
   'you.profile': 'Meu perfil',
+  'you.invitations.title': 'Convites para grupos',
+  'you.invitations.help':
+    'Um organizador quer você no grupo dele. Ao aceitar, você entra: os participantes veem seu nome e sua foto, os contatos que você liberou para seus grupos, e os organizadores podem avaliar você. Se recusar, o grupo só pode convidar de novo depois de 30 dias.',
+  'you.invitations.by': '{name} convidou você. Papel no grupo: {role}',
+  'you.invitations.accept': 'Aceitar',
+  'you.invitations.decline': 'Recusar',
   'you.profile.hint': 'Verificações, avisos e aparência',
   'you.goalkeeper': 'Agenda do goleiro',
   'you.goalkeeper.hint': 'Peladas marcadas e o que você tem a receber',

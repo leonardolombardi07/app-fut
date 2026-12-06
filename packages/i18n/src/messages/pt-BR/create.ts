@@ -53,6 +53,29 @@ export const create = {
   'create.player.copy.yours': 'Novo',
   'create.player.submitAnother': 'Adicionar e cadastrar outro',
   'create.player.added': '{name} entrou no grupo. Pode adicionar o próximo.',
+  'create.player.existing': 'Já está no app?',
+  'create.player.existing.placeholder': 'Nome ou código da pessoa',
+  'create.player.existing.help':
+    'Quem já usa o app não precisa ser cadastrado de novo. Pelo nome você encontra quem está em outro grupo com você. Qualquer outra pessoa, só pelo código que ela te passar (fica em Meu perfil). Antes de ela entrar, você vê apenas o nome, a foto e os grupos que vocês têm em comum. Menores de idade não aparecem na busca.',
+  'create.player.existing.results': 'Pessoas encontradas',
+  'create.player.existing.empty': 'Ninguém encontrado com esse nome ou código.',
+  'create.player.existing.new': 'Cadastrar {name} como novo jogador',
+  'create.player.existing.common': 'Com você em {groups}',
+  'create.player.existing.byCode': 'Encontrado pelo código',
+  'create.player.existing.account.claimed': 'Tem conta',
+  'create.player.existing.account.guest': 'Sem conta',
+  'create.player.existing.pending': 'Convite enviado',
+  'create.player.existing.declined': 'Recusou o convite',
+  'create.player.existing.how.claimed':
+    '{name} tem conta no app, então recebe um convite e só entra no grupo quando aceitar. Até lá nada muda: o grupo não vê o contato nem avalia a pessoa. Notas e habilidades de outros grupos não vêm junto: aqui começam vazias.',
+  'create.player.existing.how.guest':
+    '{name} ainda não tem conta, então entra no grupo na hora. É a mesma pessoa nos dois grupos, com o mesmo nome e a mesma foto. Notas e habilidades são de cada grupo e começam vazias aqui.',
+  'create.player.existing.submit.claimed': 'Enviar convite',
+  'create.player.existing.submit.guest': 'Adicionar ao grupo',
+  'create.player.existing.back': 'Voltar',
+  'create.player.existing.invited': 'Convite enviado para {name}. Entra no grupo quando aceitar.',
+  'create.player.existing.waiting': 'Aguardando resposta',
+  'create.player.existing.withdraw': 'Cancelar convite',
 
   'create.session.description':
     'Já vem com o próximo dia de sempre. Comece de outra pelada para copiar local, horário e regras.',

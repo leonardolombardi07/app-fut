@@ -1,4 +1,8 @@
 import {
+  GroupInvitationId,
+  playerCodeFrom,
+  playerCodeLength,
+  type PlayerCode,
   AttendanceId,
   AttributeBatchId,
   AttributeChangeId,
@@ -984,4 +988,67 @@ export function setMemberPosition(input: {
     membershipId: MembershipId.parse(input.membershipId),
     position: input.position,
   })
+}
+
+/* ------------------------- People already in the app ------------------------ */
+
+/**
+ * Bring someone already in the app into a group (C12.42). A profile nobody
+ * claimed joins at once: `added`. Someone with an account is asked first and
+ * joins when they accept: `invited`. `code` is the code they were found by,
+ * when that is how. Confirmed by the API first, like every roster write.
+ */
+export async function addExistingPerson(input: {
+  groupId: string
+  playerId: string
+  /** Whether there is someone to ask, as the search said. */
+  account: 'guest' | 'claimed'
+  role: MemberRole
+  code?: PlayerCode | undefined
+}): Promise<'added' | 'invited' | undefined> {
+  const base = {
+    groupId: GroupId.parse(input.groupId),
+    playerId: PlayerId.parse(input.playerId),
+    membershipId: MembershipId.parse(newId()),
+    role: input.role,
+    ...(input.code === undefined ? {} : { code: input.code }),
+  }
+  if (input.account === 'guest') {
+    return (await send('addExistingPlayer', base)) ? 'added' : undefined
+  }
+  const invited = await send('inviteToGroup', {
+    ...base,
+    invitationId: GroupInvitationId.parse(newId()),
+  })
+  return invited ? 'invited' : undefined
+}
+
+/** By the person invited: accepting puts them in the group. */
+export function answerGroupInvitation(input: {
+  invitationId: string
+  accept: boolean
+}): Promise<boolean> {
+  return send('answerGroupInvitation', {
+    invitationId: GroupInvitationId.parse(input.invitationId),
+    accept: input.accept,
+  })
+}
+
+/** By an organizer, while the person has not answered. */
+export function withdrawGroupInvitation(input: { invitationId: string }): Promise<boolean> {
+  return send('withdrawGroupInvitation', {
+    invitationId: GroupInvitationId.parse(input.invitationId),
+  })
+}
+
+/**
+ * A new code for the viewer to hand out, which ends the one before; or none
+ * at all. The mock takes the code from here; the real API mints it.
+ */
+export function setPlayerCode(input: { code: 'new' | null }): Promise<boolean> {
+  const code =
+    input.code === null
+      ? null
+      : playerCodeFrom([...crypto.getRandomValues(new Uint8Array(playerCodeLength))])
+  return send('setPlayerCode', { code })
 }

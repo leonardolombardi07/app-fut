@@ -160,3 +160,7 @@ export type RateId = z.infer<typeof RateId>
 /** A photo or video of a venue itself, or of one of its courts. */
 export const VenueMediaId = z.string().min(1).brand<'VenueMediaId'>()
 export type VenueMediaId = z.infer<typeof VenueMediaId>
+
+/** A group asking someone who has an account to join it. */
+export const GroupInvitationId = z.string().min(1).brand<'GroupInvitationId'>()
+export type GroupInvitationId = z.infer<typeof GroupInvitationId>

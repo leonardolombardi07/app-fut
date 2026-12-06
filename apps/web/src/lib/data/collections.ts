@@ -381,6 +381,17 @@ function createAll() {
         }),
       ),
     ),
+    groupInvitations: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'groupInvitations',
+          queryKey: ['groupInvitations'],
+          queryFn: () => load('groupInvitations'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     reviews: createCollection(
       whole(
         queryCollectionOptions({

@@ -1,0 +1,244 @@
+import {
+  codeIn,
+  displayName,
+  fullName,
+  peopleQueryMin,
+  type GroupId,
+  type MemberRole,
+} from '@repo/domain'
+import { UserPlus } from 'lucide-react'
+import { useDeferredValue } from 'react'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { FieldHelp, TextField } from '@/components/ui/field'
+import { Segmented } from '@/components/ui/segmented'
+import {
+  useGroupInvitations,
+  usePeopleSearch,
+  usePlayers,
+  withdrawGroupInvitation,
+  type FoundPerson,
+} from '@/lib/data'
+import { PlayerAvatar } from '../player-avatar'
+
+/** How the person was recognised: the groups shared with them, or the code they gave. */
+function Known({ person }: { person: FoundPerson }) {
+  const intl = useIntl()
+  if (person.groups.length === 0) return <FormattedMessage id="create.player.existing.byCode" />
+  return (
+    <FormattedMessage
+      id="create.player.existing.common"
+      values={{ groups: intl.formatList(person.groups.map((group) => group.name)) }}
+    />
+  )
+}
+
+/** Whether there is someone to ask, and what was already asked. */
+function Standing({ person }: { person: FoundPerson }) {
+  if (person.block !== undefined) {
+    return (
+      <Badge tone={person.block === 'pending' ? 'neutral' : 'warning'}>
+        <FormattedMessage id={`create.player.existing.${person.block}`} />
+      </Badge>
+    )
+  }
+  return (
+    <Badge tone="neutral">
+      <FormattedMessage id={`create.player.existing.account.${person.account}`} />
+    </Badge>
+  )
+}
+
+/**
+ * "Is this person already in the app?": the first thing in the add-player
+ * form. A name finds people the organizer shares another group with; a code
+ * finds the one person who handed it over. Each result shows only what
+ * recognises them: face, name and the groups in common. Nothing typed, the
+ * form below is the way, as before; a name typed here that finds nobody
+ * becomes the new player's name with one tap.
+ */
+export function FindExisting({
+  groupId,
+  query,
+  onQueryChange,
+  onPick,
+  onCreateNew,
+}: {
+  groupId: GroupId
+  query: string
+  onQueryChange: (query: string) => void
+  onPick: (person: FoundPerson) => void
+  /** Carry the name typed into the form for a new player. */
+  onCreateNew: (name: string) => void
+}) {
+  const intl = useIntl()
+  const settled = useDeferredValue(query)
+  const found = usePeopleSearch(groupId, settled)
+  const typed = settled.trim()
+  const searched = typed.length >= peopleQueryMin
+  return (
+    <section
+      className="flex flex-col gap-2 rounded-xl border border-border p-3"
+      data-testid="person-existing"
+    >
+      <TextField
+        type="search"
+        label={intl.formatMessage({ id: 'create.player.existing' })}
+        help={intl.formatMessage({ id: 'create.player.existing.help' })}
+        placeholder={intl.formatMessage({ id: 'create.player.existing.placeholder' })}
+        value={query}
+        autoComplete="off"
+        enterKeyHint="search"
+        data-testid="person-existing-search"
+        onChange={(event) => {
+          onQueryChange(event.target.value)
+        }}
+      />
+      {!searched ? null : found.length === 0 ? (
+        <p role="status" className="text-sm text-text-muted" data-testid="person-existing-empty">
+          <FormattedMessage id="create.player.existing.empty" />
+        </p>
+      ) : (
+        <ul
+          className="flex flex-col"
+          aria-label={intl.formatMessage({ id: 'create.player.existing.results' })}
+        >
+          {found.map((person) => (
+            <li key={person.playerId}>
+              <button
+                type="button"
+                disabled={person.block !== undefined}
+                data-testid={`person-existing-${person.playerId}`}
+                onClick={() => {
+                  onPick(person)
+                }}
+                className="flex min-h-14 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              >
+                <PlayerAvatar player={person} size="sm" zoomable={false} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{displayName(person)}</span>
+                  <span className="block truncate text-sm text-text-muted">
+                    <Known person={person} />
+                  </span>
+                </span>
+                <Standing person={person} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* A code is nobody's name: only a name moves on to a new player. */}
+      {searched && codeIn(typed) === undefined ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="self-start"
+          data-testid="person-existing-new"
+          onClick={() => {
+            onCreateNew(typed)
+          }}
+        >
+          <UserPlus aria-hidden="true" className="size-4" />
+          <FormattedMessage id="create.player.existing.new" values={{ name: typed }} />
+        </Button>
+      ) : null}
+      <Waiting groupId={groupId} />
+    </section>
+  )
+}
+
+/** Who was invited and has not answered: the way back from an invitation is in sight. */
+function Waiting({ groupId }: { groupId: GroupId }) {
+  const invitations = useGroupInvitations(groupId)
+  const players = usePlayers()
+  if (invitations.length === 0) return null
+  return (
+    <div className="flex flex-col gap-1 border-t border-border pt-2" data-testid="person-waiting">
+      <h4 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+        <FormattedMessage id="create.player.existing.waiting" />
+      </h4>
+      <ul className="flex flex-col">
+        {invitations.map((invitation) => {
+          const player = players.get(invitation.playerId)
+          if (!player) return null
+          return (
+            <li key={invitation.id} className="flex min-h-12 items-center gap-3 px-2">
+              <PlayerAvatar player={player} size="sm" zoomable={false} />
+              <span className="min-w-0 flex-1 truncate">{displayName(player)}</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                data-testid={`person-waiting-cancel-${invitation.id}`}
+                onClick={() => {
+                  void withdrawGroupInvitation({ invitationId: invitation.id })
+                }}
+              >
+                <FormattedMessage id="create.player.existing.withdraw" />
+                <span className="sr-only">{displayName(player)}</span>
+              </Button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
+/**
+ * Someone picked from the search: who they are, as far as the organizer may
+ * see, and the one thing that is the group's to say now, their role. Nothing
+ * of theirs is edited here, and no rating comes over from another group.
+ */
+export function PickedPerson({
+  person,
+  role,
+  roles,
+  onRoleChange,
+}: {
+  person: FoundPerson
+  role: MemberRole
+  roles: readonly MemberRole[]
+  onRoleChange: (role: MemberRole) => void
+}) {
+  const intl = useIntl()
+  const name = displayName(person)
+  const whole = fullName(person)
+  return (
+    <div className="flex flex-col gap-5" data-testid="person-picked">
+      <div className="flex items-center gap-4">
+        <PlayerAvatar player={person} size="lg" />
+        <div className="min-w-0 flex-1">
+          <p className="flex items-center gap-1 text-lg font-semibold">
+            <span className="truncate">{name}</span>
+            <FieldHelp
+              label={name}
+              help={intl.formatMessage(
+                { id: `create.player.existing.how.${person.account}` },
+                { name },
+              )}
+            />
+          </p>
+          {whole === name ? null : <p className="truncate text-text-muted">{whole}</p>}
+          <p className="truncate text-sm text-text-muted">
+            <Known person={person} />
+          </p>
+        </div>
+        <Standing person={person} />
+      </div>
+      <div data-testid="person-picked-role">
+        <Segmented<MemberRole>
+          label={intl.formatMessage({ id: 'create.player.role' })}
+          showLabel
+          help={intl.formatMessage({ id: 'create.player.role.help' })}
+          value={role}
+          onValueChange={onRoleChange}
+          options={roles.map((value) => ({
+            value,
+            label: intl.formatMessage({ id: `member.role.${value}` }),
+          }))}
+        />
+      </div>
+    </div>
+  )
+}
