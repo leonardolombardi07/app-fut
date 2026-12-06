@@ -24,12 +24,42 @@ import { type gameDeciders } from '../../../-shared/game-deciders'
 type GameDeciders = ReturnType<typeof gameDeciders>
 
 /**
- * A game ahead, for an organizer: starting it is the way in, as on a
- * pelada's Dia do jogo (the clock, a tap per goal, then who scored and who
- * passed), so it is the big button. The bare score stays one step aside, for
- * a game nobody followed live (C12.43).
+ * Starting a game (C14.14), as on a pelada's Dia do jogo: the clock, a tap per
+ * goal, then who scored and who passed. "Começar jogo" with the play icon,
+ * the same words wherever a game is started. The page's main action once the
+ * game has a date (`main`, a court-sized button); a plain secondary one while
+ * it has none, as a game may start without one. Never in the scheduling sheet.
  */
-export function KickOff({
+export function StartButton({ match, main }: { match: Match; main: boolean }) {
+  const [starting, setStarting] = useState(false)
+  return (
+    <Button
+      size={main ? 'court' : 'base'}
+      variant={main ? 'primary' : 'secondary'}
+      fullWidth={main}
+      pending={starting}
+      data-testid="game-start"
+      onClick={() => {
+        buzz([30, 50, 30])
+        setStarting(true)
+        void startMatch({ matchId: match.id }).then((started) => {
+          if (!started) setStarting(false)
+        })
+      }}
+    >
+      <Play aria-hidden="true" className={main ? 'size-6' : 'size-4'} />
+      <FormattedMessage id="game.page.start" />
+    </Button>
+  )
+}
+
+/**
+ * The bare score, for a game nobody followed live (C12.43): quieter than the
+ * start on purpose, so it never reads as an equal choice. Its "?" tells the
+ * two apart. Keep it mounted while a bare score is saved (`onRecording`), so
+ * its sheet waits for the last write.
+ */
+export function ScoreOnly({
   match,
   home,
   away,
@@ -46,57 +76,21 @@ export function KickOff({
   squad: Squad
 }) {
   const intl = useIntl()
-  const [starting, setStarting] = useState(false)
   const [scoring, setScoring] = useState(false)
-  const title = intl.formatMessage({ id: 'game.page.start.title' })
-
+  const label = intl.formatMessage({ id: 'game.page.scoreOnly' })
   return (
-    <section
-      aria-labelledby="game-kickoff-heading"
-      className="flex flex-col gap-3"
-      data-testid="game-kickoff"
-    >
-      <div className="flex items-center gap-1">
-        <h2 id="game-kickoff-heading" className="font-display text-3xl leading-none uppercase">
-          {title}
-        </h2>
-        <FieldHelp label={title} help={intl.formatMessage({ id: 'game.page.start.help' })} />
-      </div>
-      {/*
-       * The start is the way in; the bare score is quieter on purpose, under
-       * it on a phone and after it where there is room, so it never reads as
-       * an equal choice.
-       */}
-      <div className="flex flex-col gap-2 @2xl/game:flex-row @2xl/game:items-center @2xl/game:gap-4">
-        <Button
-          size="court"
-          fullWidth
-          pending={starting}
-          data-testid="game-start"
-          className="@2xl/game:flex-1"
-          onClick={() => {
-            buzz([30, 50, 30])
-            setStarting(true)
-            void startMatch({ matchId: match.id }).then((started) => {
-              if (!started) setStarting(false)
-            })
-          }}
-        >
-          <Play aria-hidden="true" className="size-6" />
-          <FormattedMessage id="game.page.start" />
-        </Button>
-        <Button
-          variant="ghost"
-          data-testid="game-score-only"
-          className="self-center"
-          onClick={() => {
-            setScoring(true)
-          }}
-        >
-          <Hash aria-hidden="true" className="size-4" />
-          <FormattedMessage id="game.page.scoreOnly" />
-        </Button>
-      </div>
+    <span className="inline-flex items-center">
+      <Button
+        variant="ghost"
+        data-testid="game-score-only"
+        onClick={() => {
+          setScoring(true)
+        }}
+      >
+        <Hash aria-hidden="true" className="size-4" />
+        {label}
+      </Button>
+      <FieldHelp label={label} help={intl.formatMessage({ id: 'game.page.start.help' })} />
       <WhileOpen open={scoring}>
         <ScoreOnlySheet
           open={scoring}
@@ -109,7 +103,7 @@ export function KickOff({
           squad={squad}
         />
       </WhileOpen>
-    </section>
+    </span>
   )
 }
 

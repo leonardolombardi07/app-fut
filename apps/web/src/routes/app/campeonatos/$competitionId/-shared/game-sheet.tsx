@@ -1,35 +1,25 @@
 import {
   fullName,
-  PostponeReason,
   abandonmentOf,
-  allowedGameDays,
-  gameDayProblem,
-  clashesOf,
   matchEdits,
   planOf,
   scoreOf,
-  slotsOf,
   stageOfMatch,
   suspendedIn,
   walkoverOf,
-  type Court,
   type Match,
   type MatchPlan,
 } from '@repo/domain'
-import { Link } from '@tanstack/react-router'
-import { CalendarX2, CloudLightning, Flag, Play, RotateCcw, Trash2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
-import { useFormat } from '@/lib/format'
+import { CloudLightning, Flag, RotateCcw, Trash2 } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
-import { Button, buttonClass } from '@/components/ui/button'
+import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { TextField } from '@/components/ui/field'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
 import { discardMatch, planGames, recordWalkover, restoreGame } from '@/lib/data'
-import { ClashText } from '@/lib/competition/clash-text'
 import { tieSettledBy } from '@/lib/competition/tie-of'
 import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { type Championship } from '@/lib/competition/use-championship'
@@ -38,29 +28,23 @@ import { AbandonPanel } from './abandon-panel'
 import { Decider } from './decider'
 import { TeamMark } from './team-mark'
 import { GameHiring } from './game-hiring'
-import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /**
- * Everything about one game, for an organizer: when and where, between whom,
- * postponing, W.O., what decides a level tie, and taking it out or back. Each
- * change applies at once; a field that cannot change says why. The game itself
- * is played on its page, which this sheet leads to.
+ * Editing one game, for an organizer: between whom, W.O., a stop, what decides
+ * a level tie, and taking it out or back. Each change applies at once. Its day
+ * and place are scheduled in their own sheet (`ScheduleSheet`) and the game is
+ * started on its page (C14.14): neither is here.
  */
 export function GameSheet({
   championship,
   matchId,
-  courts,
   onClose,
-  dated = true,
 }: {
   championship: Championship
   matchId: Match['id'] | undefined
-  courts: readonly Court[]
   onClose: () => void
-  /** Whether the day and time are here: a game's page moves its date in a sheet of its own (C13.8). */
-  dated?: boolean
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -73,19 +57,11 @@ export function GameSheet({
         if (!next) onClose()
       }}
       size="wide"
-      title={intl.formatMessage({ id: 'game.sheet' })}
+      title={intl.formatMessage({ id: 'game.edit' })}
       {...(match ? { description: describe(teamName, championship, match) } : {})}
       footer={match ? gameFooter(championship, match) : undefined}
     >
-      {match ? (
-        <GameBody
-          championship={championship}
-          match={match}
-          courts={courts}
-          onClose={onClose}
-          dated={dated}
-        />
-      ) : null}
+      {match ? <GameBody championship={championship} match={match} /> : null}
     </Sheet>
   )
 }
@@ -96,22 +72,8 @@ function describe(teamName: TeamNamer, championship: Championship, match: Match)
   return `${home} ${versus} ${away}`
 }
 
-function GameBody({
-  championship,
-  match,
-  courts,
-  onClose,
-  dated,
-}: {
-  championship: Championship
-  match: Match
-  courts: readonly Court[]
-  dated: boolean
-  /** Leaving for the game's page closes the sheet, also when it is that page that opened it. */
-  onClose: () => void
-}) {
+function GameBody({ championship, match }: { championship: Championship; match: Match }) {
   const intl = useIntl()
-  const format = useFormat()
   const teamName = useTeamName()
   const { competition, teams, events, view } = championship
   const log = events.get(match.id) ?? []
@@ -125,17 +87,6 @@ function GameBody({
   const awayName = away === undefined ? '' : teamName(away)
   const outcome = view.outcomes.get(match.id)
   const result = outcome === 'annulled' ? undefined : outcome
-  const [day, setDay] = useState(() =>
-    match.scheduledAt ? localDay(new Date(match.scheduledAt)) : '',
-  )
-  const [time, setTime] = useState(() =>
-    match.scheduledAt ? localTime(new Date(match.scheduledAt)) : '',
-  )
-
-  const clashes =
-    clashesOf(slotsOf(championship.matches, competition.matchMinutes), competition).get(match.id) ??
-    []
-
   const abandoned = abandonmentOf(log)
   const stoppedAt = log
     .flatMap((event) => (event.type === 'abandoned' && event.minute ? [event.minute] : []))
@@ -160,16 +111,6 @@ function GameBody({
       plans: [{ matchId: match.id, after: { ...plan, ...after } }],
     })
   }
-
-  function schedule(nextDay: string, nextTime: string): void {
-    const at = fromLocal(nextDay, nextTime)
-    /* A day outside the championship's dates is said under the field, never sent. */
-    if (at && gameDayProblem(competition, nextDay) === undefined) {
-      change({ scheduledAt: at, postponed: null })
-    }
-  }
-  const allowed = allowedGameDays(competition)
-  const dayProblem = day === '' ? undefined : gameDayProblem(competition, day)
 
   const teamOptions = competition.teams.map((team) => ({
     value: team.id,
@@ -273,137 +214,6 @@ function GameBody({
 
       <GameHiring competition={competition} match={match} />
 
-      {/* When and where */}
-      <section className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-          <FormattedMessage id="game.when" />
-        </h3>
-        {edits.has('schedule') ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {dated ? (
-              <>
-                <TextField
-                  type="date"
-                  label={intl.formatMessage({ id: 'game.day' })}
-                  value={day}
-                  min={allowed.min}
-                  max={allowed.max}
-                  {...(dayProblem === undefined
-                    ? {}
-                    : {
-                        error: intl.formatMessage(
-                          { id: 'championship.dates.dayOutside' },
-                          {
-                            start: format.date(`${allowed.min}T12:00:00`),
-                            end: format.date(`${allowed.max}T12:00:00`),
-                          },
-                        ),
-                      })}
-                  data-testid="game-day"
-                  onChange={(event) => {
-                    setDay(event.target.value)
-                    schedule(event.target.value, time || '20:00')
-                  }}
-                />
-                <TextField
-                  type="time"
-                  label={intl.formatMessage({ id: 'game.time' })}
-                  value={time}
-                  step={300}
-                  data-testid="game-time"
-                  onChange={(event) => {
-                    setTime(event.target.value)
-                  }}
-                  onBlur={() => {
-                    if (day && time) schedule(day, time)
-                  }}
-                />
-              </>
-            ) : null}
-            <Combobox
-              label={intl.formatMessage({ id: 'game.court' })}
-              value={plan.courtId ?? ''}
-              data-testid="game-court"
-              options={[
-                { value: '', label: intl.formatMessage({ id: 'game.court.none' }) },
-                ...courts.map((court) => ({ value: court.id, label: court.name })),
-              ]}
-              onValueChange={(next) => {
-                const court = courts.find((row) => row.id === next)
-                change({ courtId: court?.id ?? null })
-              }}
-            />
-            {competition.referees.length > 0 ? (
-              <Combobox
-                label={intl.formatMessage({ id: 'game.referee' })}
-                value={plan.refereeId ?? ''}
-                data-testid="game-referee"
-                options={[
-                  { value: '', label: intl.formatMessage({ id: 'game.referee.none' }) },
-                  ...competition.referees.map((referee) => ({
-                    value: referee.id,
-                    label: referee.name,
-                  })),
-                ]}
-                onValueChange={(next) => {
-                  const referee = competition.referees.find((row) => row.id === next)
-                  change({ refereeId: referee?.id ?? null })
-                }}
-              />
-            ) : null}
-          </div>
-        ) : (
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id={played ? 'game.locked.played' : 'game.locked.over'} />
-          </p>
-        )}
-        {plan.postponed !== null ? (
-          <p role="status" className="flex items-center gap-2 text-sm font-semibold text-warning">
-            <CalendarX2 aria-hidden="true" className="size-4" />
-            <FormattedMessage id="game.postponed" values={{ reason: plan.postponed }} />
-          </p>
-        ) : null}
-        {clashes.length > 0 ? (
-          <ul
-            className="flex flex-col gap-1 rounded-xl border border-danger p-3 text-sm"
-            data-testid="game-clashes"
-          >
-            {clashes.map((clash, index) => (
-              <li key={index}>
-                <ClashText clash={clash} competition={competition} />
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        {edits.has('schedule') ? (
-          <Menu
-            align="start"
-            trigger={
-              <Button variant="secondary" size="sm" data-testid="game-postpone">
-                <CalendarX2 aria-hidden="true" className="size-4" />
-                <FormattedMessage id="game.postpone" />
-              </Button>
-            }
-          >
-            <MenuGroup heading={<FormattedMessage id="game.postpone.why" />}>
-              {PostponeReason.options.map((reason) => (
-                <MenuItem
-                  key={reason}
-                  testId={`postpone-${reason}`}
-                  onSelect={() => {
-                    setDay('')
-                    setTime('')
-                    change({ scheduledAt: null, postponed: reason })
-                  }}
-                >
-                  <FormattedMessage id={`postpone.${reason}`} />
-                </MenuItem>
-              ))}
-            </MenuGroup>
-          </Menu>
-        ) : null}
-      </section>
-
       {/* Who plays */}
       {edits.has('pairing') ? (
         <section className="flex flex-col gap-3">
@@ -455,25 +265,6 @@ function GameBody({
           <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
             <FormattedMessage id="game.result" />
           </h3>
-          {/*
-           * A game is started, played and given its result on its own page, as
-           * a pelada's match on Dia do jogo: every goal with its scorer and
-           * minute, the bare score a step away there.
-           */}
-          {match.status === 'live' || (match.status === 'scheduled' && !played) ? (
-            <Link
-              to="/app/campeonatos/$competitionId/jogos/$matchId"
-              params={{ competitionId: competition.id, matchId: match.id }}
-              data-testid="sheet-play"
-              className={buttonClass({ fullWidth: true })}
-              onClick={onClose}
-            >
-              <Play aria-hidden="true" className="size-5" />
-              <FormattedMessage
-                id={match.status === 'live' ? 'game.sheet.openLive' : 'game.sheet.openToPlay'}
-              />
-            </Link>
-          ) : null}
           <Decider championship={championship} match={match} />
           {mayAbandon ? (
             <AbandonPanel match={match} home={homeName} away={awayName} decided={abandoned} />

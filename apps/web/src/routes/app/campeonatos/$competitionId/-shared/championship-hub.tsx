@@ -2,7 +2,6 @@ import {
   GroupId,
   competitionPlaces,
   placeCourts,
-  presetIds,
   type Competition,
   type Court,
   isTableStage,
@@ -30,7 +29,6 @@ import {
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Badge } from '@/components/ui/badge'
 import { chipClass } from '@/components/ui/chip'
 import { Menu, MenuItem, MenuLink } from '@/components/ui/menu'
 import { lazySheet } from '@/components/ui/sheet'
@@ -42,10 +40,10 @@ import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HubBar, chipIconClass, hubIconClass, type HubBarItem } from '../../../-shared/hub-bar'
 import { PlacesButton } from '../../../-shared/places/places-button'
-import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { ChampionshipReview, ChampionshipReviewItem } from './review/championship-review'
+import { HubFacts } from './hub-facts'
 
 /* The championship's venues and courts, opened from the pin or, on a narrow header, its menu. */
 const placesSheet = lazySheet(() =>
@@ -277,7 +275,6 @@ export function ChampionshipHub({
   const manages = useManages(competition)
   /* An open championship belongs to no group, and wears none. */
   const group = useGroups().find((row) => row.id === competition.groupId)
-  const venue = venues.find((row) => row.id === competition.venueId)
   const hasTable = competition.stages.some(isTableStage)
   const hasBracket = competition.stages.some(isBracketStage)
   const viewer = useViewer()
@@ -357,7 +354,6 @@ export function ChampionshipHub({
       }
     }),
   ]
-  const preset = presetIds.find((id) => id === competition.preset)
   const [placesOpen, setPlacesOpen] = useState(false)
 
   return (
@@ -377,11 +373,11 @@ export function ChampionshipHub({
         <header>
           <div className="flex w-full flex-col md:gap-1 md:pb-2">
             {/*
-              The pelada's header (C12.24, C12.27): one row on a phone, the
-              name over what kind of championship it is, where it stands and
-              where it is played, and at the end only its public page and
-              "...". From `@lg/hub` the tools sit right beside the name
-              (`hub-title`). How it is played lives in its rules.
+              The pelada's header (C12.24, C12.27, C14.13): on a phone the name
+              takes the room, up to two lines, over its status and "Detalhes"
+              (`HubFacts`), with only "..." at the end. From `@lg/hub` the
+              tools sit right beside the name (`hub-title`) and the facts read
+              inline. How it is played lives in its rules.
             */}
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
               {deep ? (
@@ -400,7 +396,7 @@ export function ChampionshipHub({
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
               {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
               <div className="hub-title min-w-0 flex-1">
-                <h1 className="col-start-1 row-start-1 min-w-0 truncate font-display text-xl leading-tight uppercase @lg/hub:text-2xl">
+                <h1 className="col-start-1 row-start-1 line-clamp-2 min-w-0 font-display break-words text-xl leading-tight uppercase @lg/hub:text-2xl">
                   {competition.name}
                 </h1>
                 {/*
@@ -426,13 +422,14 @@ export function ChampionshipHub({
                       />
                     </span>
                   ) : null}
+                  {/* On a narrow hub the public page is in "Detalhes", leaving the name its room. */}
                   <Tooltip label={publicLabel}>
                     <Link
                       to="/c/$competitionId"
                       params={{ competitionId: competition.id }}
                       aria-label={publicLabel}
                       data-testid="competition-public"
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 [&>svg]:size-4.5"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 @max-lg/hub:hidden [&>svg]:size-4.5"
                     >
                       <Globe aria-hidden="true" />
                     </Link>
@@ -452,33 +449,7 @@ export function ChampionshipHub({
                     </CompetitionMenu>
                   ) : null}
                 </div>
-                <div
-                  className="col-start-1 row-start-2 flex min-h-5 min-w-0 items-center text-xs text-text-muted @lg/hub:col-span-3"
-                  data-testid="hub-facts"
-                >
-                  <Badge
-                    tone={competition.status === 'finished' ? 'neutral' : 'positive'}
-                    className="mr-2 shrink-0"
-                  >
-                    <FormattedMessage id={`competitions.status.${competition.status}`} />
-                  </Badge>
-                  {preset ? (
-                    <span className="min-w-0 truncate">
-                      <FormattedMessage id={`preset.${preset}.name`} />
-                    </span>
-                  ) : null}
-                  {/* Apart from the line, so "+1" is never cut off with it. */}
-                  {venue ? (
-                    <>
-                      {preset ? <span className="whitespace-pre">{dot}</span> : null}
-                      <PlacesSummary
-                        places={competitionPlaces(competition)}
-                        venues={venues}
-                        main="main"
-                      />
-                    </>
-                  ) : null}
-                </div>
+                <HubFacts competition={competition} venues={venues} />
               </div>
             </div>
             <nav

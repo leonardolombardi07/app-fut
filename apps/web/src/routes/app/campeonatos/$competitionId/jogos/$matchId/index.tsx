@@ -31,14 +31,13 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarClock, ClipboardList, History, Palette, RotateCcw, Trash2 } from 'lucide-react'
+import { CalendarClock, History, Palette, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { WhileOpen } from '@/components/ui/sheet'
-import { Tooltip } from '@/components/ui/tooltip'
 import {
   competitionTeams,
   discardMatch,
@@ -82,14 +81,16 @@ import { useCompetitionSquad } from '../../-shared/competition-squad'
 import { Decider } from '../../-shared/decider'
 import { gameDeciders } from '../../-shared/game-deciders'
 import { GameSheet } from '../../-shared/game-sheet'
+import { scheduleLabel } from '../../-shared/game-menu'
+import { ScheduleSheet } from '../../-shared/schedule-sheet'
 import { useChampionshipMediaScope } from '../../-shared/media-scope'
-import { DateSheet } from './-index/date-sheet'
 import { EndQuestion } from './-index/end-question'
-import { KickOff } from './-index/kick-off'
+import { ScoreOnly, StartButton } from './-index/kick-off'
 import { NotReady } from './-index/not-ready'
 import { ResetQuestion } from './-index/reset-question'
 import { Rosters } from './-index/rosters'
 import { StillMissing } from './-index/still-missing'
+import { MainAction, When } from './-index/when'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/$matchId/')({
   params: { parse: (raw) => ({ matchId: MatchId.parse(raw.matchId) }) },
@@ -126,7 +127,10 @@ type GameProps = {
  * pelada's live board (the clock, a tap per goal, then who scored and who
  * passed, any line, the bar that follows the scroll); afterwards, the
  * pelada's match page, with what is still missing one tap from being added.
- * The plan (when, where, between whom, a W.O.) stays in the game sheet.
+ * Ahead, scheduling and starting are two steps (C14.14): with no date the
+ * main action is "Agendar" and starting is a step aside; with one, the date
+ * shows with "Reagendar" and the main action is "Começar jogo". Editing the game
+ * (between whom, a W.O.) is its own sheet.
  */
 function GameScreen() {
   const { competitionId, matchId } = Route.useParams()
@@ -274,8 +278,8 @@ function Game({
   const courts = useCourts(championship.competition)
   const [view, setView] = useState<View>('timeline')
   const [colouring, setColouring] = useState(false)
-  const [planning, setPlanning] = useState(false)
-  const [dating, setDating] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const [scheduling, setScheduling] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [ending, setEnding] = useState(false)
   /* A bare score is a start, its goals and an end, each confirmed: no live board meanwhile. */
@@ -301,8 +305,8 @@ function Game({
   const edits = matchEdits(competition, match, played)
   const counted = effectiveEvents(events).length > 0
   const offered = views.filter((value) => value !== 'numbers' || counted)
-  /* Its own sheet for the date, apart from the plan and the start (C13.8). */
-  const datable = manages && edits.has('schedule')
+  /* Scheduling is its own sheet, apart from editing the game and from starting it (C14.14). */
+  const schedulable = manages && edits.has('schedule')
   const resettable = manages && mayResetGame(match, events)
   const readiness = gameReadiness(competition, match)
   /*
@@ -319,6 +323,8 @@ function Game({
   /* Played here as on Dia do jogo: only for whoever runs it, and not while a bare score is saved. */
   const playing = editable && match.status === 'live' && walkover === undefined && !recording
   const ahead = editable && match.status === 'scheduled' && !played && walkover === undefined
+  /* With no date, scheduling is the next step; who cannot schedule it is never sent there. */
+  const undated = schedulable && match.scheduledAt === undefined
   const finished = editable && match.status === 'finished' && walkover === undefined && !recording
   /* A W.O., an award or a stopped game scores apart from its lines; a game ahead has none yet. */
   const score =
@@ -430,33 +436,8 @@ function Game({
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text-muted">
           {kicker === '' ? <FormattedMessage id="game.page.back" /> : kicker}
         </p>
-        {/* A game ahead moves by its date sheet; one played has its real times. */}
+        {/* A game ahead moves by its scheduling sheet; one played has its real times. */}
         {editable && started ? <MatchTimesButton match={match} day={match.scheduledAt} /> : null}
-        {/* The date is a calendar; the plan (court, referee, postponement, W.O.) a checklist: never two look-alike icons. */}
-        {datable ? (
-          <Tooltip
-            label={intl.formatMessage({
-              id: match.scheduledAt === undefined ? 'game.page.date.none' : 'game.page.date',
-            })}
-          >
-            <Button
-              variant="secondary"
-              size="sm"
-              data-testid="game-date"
-              className="max-sm:size-11 max-sm:px-0"
-              onClick={() => {
-                setDating(true)
-              }}
-            >
-              <CalendarClock aria-hidden="true" className="size-4" />
-              <span className="max-sm:sr-only">
-                <FormattedMessage
-                  id={match.scheduledAt === undefined ? 'game.page.date.none' : 'game.page.date'}
-                />
-              </span>
-            </Button>
-          </Tooltip>
-        ) : null}
         {editable && started ? (
           <IconButton
             label={intl.formatMessage({ id: 'match.colours' })}
@@ -469,22 +450,15 @@ function Game({
           </IconButton>
         ) : null}
         {manages ? (
-          <Tooltip label={intl.formatMessage({ id: 'game.page.plan' })}>
-            <Button
-              variant="secondary"
-              size="sm"
-              data-testid="game-plan"
-              className="max-sm:size-11 max-sm:px-0"
-              onClick={() => {
-                setPlanning(true)
-              }}
-            >
-              <ClipboardList aria-hidden="true" className="size-4" />
-              <span className="max-sm:sr-only">
-                <FormattedMessage id="game.page.plan" />
-              </span>
-            </Button>
-          </Tooltip>
+          <IconButton
+            label={intl.formatMessage({ id: 'game.edit' })}
+            data-testid="game-edit"
+            onClick={() => {
+              setEditing(true)
+            }}
+          >
+            <Pencil aria-hidden="true" />
+          </IconButton>
         ) : null}
       </div>
 
@@ -528,7 +502,7 @@ function Game({
                 score={score}
                 tie={tieSettledBy(table, match.id)}
                 status={
-                  started || (when === undefined && court === undefined)
+                  started || (ahead && schedulable) || (when === undefined && court === undefined)
                     ? undefined
                     : [when, court].filter(Boolean).join(dot)
                 }
@@ -545,18 +519,58 @@ function Game({
             </>
           )}
 
-          {/* Kept while a bare score is saved, so its sheet waits for the last write. */}
-          {ahead && !readiness.ready && !recording ? (
-            <NotReady championship={championship} empty={readiness.empty} />
-          ) : ahead || (editable && recording) ? (
-            <KickOff
+          {/*
+           * The next step of a game ahead (C14.14). One main action, pinned
+           * under a thumb on a phone: "Agendar" while it has no date, then
+           * "Começar jogo" (or making the teams, while one has nobody). The
+           * other way in stays a step aside.
+           */}
+          {ahead && schedulable ? (
+            <When
               match={match}
-              home={home}
-              away={away}
-              onRecording={setRecording}
-              deciders={deciders}
-              squad={squad}
+              court={court}
+              onSchedule={() => {
+                setScheduling(true)
+              }}
             />
+          ) : null}
+          {ahead && !readiness.ready && !recording ? (
+            <NotReady championship={championship} empty={readiness.empty} main={!undated} />
+          ) : null}
+          {ahead && (undated || readiness.ready) && !recording ? (
+            <MainAction>
+              {undated ? (
+                <Button
+                  fullWidth
+                  data-testid="game-schedule-main"
+                  className="md:w-auto"
+                  onClick={() => {
+                    setScheduling(true)
+                  }}
+                >
+                  <CalendarClock aria-hidden="true" className="size-5" />
+                  <FormattedMessage id={scheduleLabel(match)} />
+                </Button>
+              ) : (
+                <StartButton match={match} main />
+              )}
+            </MainAction>
+          ) : null}
+          {(ahead && readiness.ready) || (editable && recording) ? (
+            <div
+              className="flex flex-wrap items-center justify-center gap-2 md:justify-start"
+              data-testid="game-kickoff"
+            >
+              {undated && !recording ? <StartButton match={match} main={false} /> : null}
+              <ScoreOnly
+                match={match}
+                home={home}
+                away={away}
+                onRecording={setRecording}
+                deciders={deciders}
+                squad={squad}
+              />
+            </div>
           ) : null}
           {editable && match.status === 'finished' ? (
             <Decider championship={championship} match={match} />
@@ -758,21 +772,27 @@ function Game({
           away={away}
         />
       ) : null}
-      <WhileOpen open={dating}>
-        <DateSheet open={dating} onOpenChange={setDating} competition={competition} match={match} />
-      </WhileOpen>
+      {schedulable ? (
+        <WhileOpen open={scheduling}>
+          <ScheduleSheet
+            open={scheduling}
+            onOpenChange={setScheduling}
+            championship={championship}
+            match={match}
+            courts={courts}
+          />
+        </WhileOpen>
+      ) : null}
       {manages ? (
         <ResetQuestion open={resetting} onOpenChange={setResetting} match={match} events={events} />
       ) : null}
       {manages ? (
         <GameSheet
           championship={championship}
-          matchId={planning ? match.id : undefined}
-          courts={courts}
+          matchId={editing ? match.id : undefined}
           onClose={() => {
-            setPlanning(false)
+            setEditing(false)
           }}
-          dated={false}
         />
       ) : null}
     </div>

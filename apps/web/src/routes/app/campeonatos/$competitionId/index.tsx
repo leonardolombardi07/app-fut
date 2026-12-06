@@ -8,8 +8,8 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { AlertTriangle, ChevronRight, Trophy } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { AlertTriangle, CalendarClock, ChevronRight, Trophy } from 'lucide-react'
+import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
@@ -31,7 +31,7 @@ import { type MediaScope } from '../../-shared/media/scope'
 import { Section } from '../../-shared/screen'
 import { attentionOf, type Attention } from './-shared/attention'
 import { ChampionshipScreen } from './-shared/championship-screen'
-import { GameSheet } from './-shared/game-sheet'
+import { GameMenu, useGameSheets } from './-shared/game-menu'
 import { useCourts } from './-shared/championship-hub'
 import { ScorerList } from './-shared/scorer-list'
 import { NumbersCard } from './-index/numbers-card'
@@ -41,7 +41,7 @@ import { SetupSteps, settingUp } from './-index/setup-steps'
 import { LogLine, useDescribeEntry } from './-shared/log-entry'
 import { useChampionshipMediaScope } from './-shared/media-scope'
 import { pageHead } from '@/lib/head'
-import { useTeamName } from '@/lib/team-label'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/')({
   head: () => pageHead({ title: 'meta.competition.overview.title' }),
@@ -74,7 +74,10 @@ function attentionArea(kind: Attention['kind']) {
   switch (kind) {
     case 'tie':
       return '/app/campeonatos/$competitionId/tabela' as const
+    /* Games to schedule are scheduled where the calendar is (C14.14). */
     case 'clashes':
+    case 'postponed':
+    case 'noDate':
       return '/app/campeonatos/$competitionId/agenda' as const
     case 'suspended':
       return '/app/campeonatos/$competitionId/disciplina' as const
@@ -82,8 +85,6 @@ function attentionArea(kind: Attention['kind']) {
       return '/app/campeonatos/$competitionId/times' as const
     case 'overdue':
     case 'decider':
-    case 'postponed':
-    case 'noDate':
     case 'abandoned':
       return '/app/campeonatos/$competitionId/jogos' as const
   }
@@ -94,7 +95,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
   const teamName = useTeamName()
   const at = useNow()
   const courts = useCourts(championship.competition)
-  const [openId, setOpenId] = useState<string>()
+  const gameSheets = useGameSheets(championship)
   const { competition, matches, view, teams } = championship
   const settled = settledTies(view)
   const zonesFor = useZonesFor(competition)
@@ -128,7 +129,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
 
   function row(match: (typeof matches)[number]) {
     return (
-      <li key={match.id}>
+      <li key={match.id} className="flex min-w-0 items-start gap-1">
         <FixtureRow
           match={match}
           home={teams.get(match.homeTeamId)}
@@ -139,14 +140,21 @@ function Overview({ championship, manages }: { championship: Championship; manag
           tie={settled.get(match.id)}
           courtName={courtName(match)}
           page={{ competitionId: competition.id }}
-          {...(manages
-            ? {
-                onOpen: () => {
-                  setOpenId(match.id)
-                },
-              }
-            : {})}
         />
+        {manages ? (
+          <GameMenu
+            championship={championship}
+            match={match}
+            home={teamNameById(teamName, teams, match.homeTeamId)}
+            away={teamNameById(teamName, teams, match.awayTeamId)}
+            onSchedule={() => {
+              gameSheets.schedule(match)
+            }}
+            onEdit={() => {
+              gameSheets.edit(match)
+            }}
+          />
+        ) : null}
       </li>
     )
   }
@@ -211,7 +219,15 @@ function Overview({ championship, manages }: { championship: Championship; manag
                         }
                       />
                     </span>
-                    <ChevronRight aria-hidden="true" className="size-4 text-text-muted" />
+                    {/* What is waiting for a date says so in the words used wherever a game is scheduled. */}
+                    {item.kind === 'noDate' || item.kind === 'postponed' ? (
+                      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
+                        <CalendarClock aria-hidden="true" className="size-4" />
+                        <FormattedMessage id="game.schedule" />
+                      </span>
+                    ) : (
+                      <ChevronRight aria-hidden="true" className="size-4 text-text-muted" />
+                    )}
                   </Link>
                 </li>
               ))}
@@ -282,16 +298,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
         ) : null}
       </div>
 
-      {manages ? (
-        <GameSheet
-          championship={championship}
-          matchId={matches.find((match) => match.id === openId)?.id}
-          courts={courts}
-          onClose={() => {
-            setOpenId(undefined)
-          }}
-        />
-      ) : null}
+      {manages ? gameSheets.sheets : null}
     </div>
   )
 }

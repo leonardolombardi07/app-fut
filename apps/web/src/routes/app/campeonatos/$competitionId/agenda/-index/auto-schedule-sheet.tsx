@@ -18,7 +18,7 @@ import {
   type MatchId,
   type Placement,
 } from '@repo/domain'
-import { Pencil, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
+import { CalendarClock, Plus, RotateCcw, Trash2, TriangleAlert } from 'lucide-react'
 import { useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -391,7 +391,7 @@ function AutoScheduleSheetContent({
                               setEditing(match.id)
                             }}
                           >
-                            <Pencil aria-hidden="true" />
+                            <CalendarClock aria-hidden="true" />
                           </IconButton>
                         </li>
                       )

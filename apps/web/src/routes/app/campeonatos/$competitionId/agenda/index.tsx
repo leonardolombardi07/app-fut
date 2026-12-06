@@ -22,12 +22,13 @@ import { localDay } from '@/lib/local-time'
 import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
-import { GameSheet } from '../-shared/game-sheet'
+import { GameMenu, useGameSheets } from '../-shared/game-menu'
 import { AutoScheduleSheet } from './-index/auto-schedule-sheet'
 import { RefereeSheet } from './-index/referee-sheet'
 import { ScheduleGantt, type Placement } from './-index/schedule-gantt'
 import { pageHead } from '@/lib/head'
 import { StripArrows } from '@/components/ui/strip-arrows'
+import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/agenda/')({
   head: () => pageHead({ title: 'meta.competition.schedule.title' }),
@@ -58,6 +59,7 @@ function midnight(instant: string | number): Date {
 
 function Schedule({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const navigate = useNavigate()
   const format = useFormat()
   const at = useNow()
@@ -67,7 +69,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
   const [shown, setShown] = useState<ScheduleView>(() =>
     window.matchMedia('(min-width: 30rem)').matches ? 'courts' : 'list',
   )
-  const [openId, setOpenId] = useState<string>()
+  const gameSheets = useGameSheets(championship)
   const [auto, setAuto] = useState(false)
   const [referees, setReferees] = useState(false)
 
@@ -203,8 +205,11 @@ function Schedule({ championship, manages }: { championship: Championship; manag
             editable={editable}
             tray={manages ? tray : []}
             onOpen={(match) => {
-              /* Who has no game sheet goes to the game's page, as from the list. */
-              if (manages) setOpenId(match.id)
+              /*
+               * On the calendar a tap schedules, as a drag does (C14.14); a game
+               * that cannot move, or a viewer who cannot move it, opens its page.
+               */
+              if (editable(match)) gameSheets.schedule(match)
               else
                 void navigate({
                   to: '/app/campeonatos/$competitionId/jogos/$matchId',
@@ -222,7 +227,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
           {[...live]
             .sort((a, b) => (a.scheduledAt ?? '~').localeCompare(b.scheduledAt ?? '~'))
             .map((match) => (
-              <li key={match.id} className="min-w-0">
+              <li key={match.id} className="flex min-w-0 items-start gap-1">
                 <FixtureRow
                   match={match}
                   home={teams.get(match.homeTeamId)}
@@ -234,14 +239,21 @@ function Schedule({ championship, manages }: { championship: Championship; manag
                   courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
                   clashes={clashes.get(match.id)?.length ?? 0}
                   page={{ competitionId: competition.id }}
-                  {...(manages
-                    ? {
-                        onOpen: () => {
-                          setOpenId(match.id)
-                        },
-                      }
-                    : {})}
                 />
+                {manages ? (
+                  <GameMenu
+                    championship={championship}
+                    match={match}
+                    home={teamNameById(teamName, teams, match.homeTeamId)}
+                    away={teamNameById(teamName, teams, match.awayTeamId)}
+                    onSchedule={() => {
+                      gameSheets.schedule(match)
+                    }}
+                    onEdit={() => {
+                      gameSheets.edit(match)
+                    }}
+                  />
+                ) : null}
               </li>
             ))}
         </ol>
@@ -249,14 +261,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
 
       {manages ? (
         <>
-          <GameSheet
-            championship={championship}
-            matchId={matches.find((match) => match.id === openId)?.id}
-            courts={courts}
-            onClose={() => {
-              setOpenId(undefined)
-            }}
-          />
+          {gameSheets.sheets}
           <RefereeSheet open={referees} onOpenChange={setReferees} championship={championship} />
           <AutoScheduleSheet
             open={auto}
