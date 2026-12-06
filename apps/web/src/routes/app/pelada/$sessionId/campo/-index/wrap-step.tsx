@@ -116,10 +116,11 @@ export function WrapStep({
       <DayTableCard table={play.table} sessionId={sessionId} pages={teamPages} />
       {/*
         A match left out is added here, while everyone is still around:
-        "Nova partida" first, as everywhere a match is added (C15.11).
+        "Nova partida" first, as everywhere a match is added (C15.11),
+        outlined: finishing the day is this step's filled button.
       */}
       <section className="@container flex flex-col gap-2" data-testid="wrap-record">
-        <NewMatchWay onClick={recording.match} />
+        <NewMatchWay onClick={recording.match} quiet />
         <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
           <button
             type="button"

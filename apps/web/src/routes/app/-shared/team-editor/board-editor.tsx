@@ -200,6 +200,14 @@ export function BoardEditor({
     return { shown, total: everyone.size }
   }, [teams, squad.poolIds, hiddenTeams, matches])
   const filtering = activeCount(filter) > 0
+  /* "Usar" stands in the toolbar while the teams on screen are not the stored ones. */
+  const using = editable && unsaved && next === undefined
+  /*
+   * A phone's row has room for the suggestions and the filter beside the
+   * view, drafts and making the teams, but not also beside the pitch's lens
+   * or "Usar": then they go under "..." with the less used tools.
+   */
+  const roomy = view === 'board' && !using
 
   const room = mayAddTeams && teams.length < maxBoardTeams
 
@@ -281,8 +289,8 @@ export function BoardEditor({
         could be better, what to show and what to do on the right. On a phone
         it is one row, from edge to edge inside a hub, right under the hub's header
         (`data-lead`, C12.24): the view, making the teams, the suggestions, the
-        filter and "..." stay, and "..." swaps the row's start for the less
-        used tools (sharing, order, what a card shows). They stay mounted while out of
+        filter (while there is room) and "..." stay, and "..." swaps the row's
+        start for the less used tools (sharing, order, what a card shows). They stay mounted while out of
         sight, so a sheet opened from one stays open; swapping keeps each
         menu beside its own button.
       */}
@@ -365,24 +373,27 @@ export function BoardEditor({
             {view === 'board' ? <CardDisplayPanel games={status?.games} /> : null}
           </div>
           {/*
-            Used most, so they keep their own icon on a phone in both rows
-            (C15.10): how good the teams are, and narrowing the board. A filter
-            that is on shows its count here, so it is not forgotten.
+            Used most, so on a phone they keep their own icon in both rows
+            while there is room (C15.10): how good the teams are, and
+            narrowing the board. Only a class moves them, so a sheet opened
+            from one stays open.
           */}
-          <SuggestionsPanel
-            teams={teams}
-            squad={squad}
-            bonds={bonds}
-            ties={ties.view}
-            onEdit={editable ? (edit) => void commit(edit) : undefined}
-          />
-          <FilterPanel
-            filter={filter}
-            onChange={setFilter}
-            teams={teams}
-            shown={sight.shown}
-            total={sight.total}
-          />
+          <div className={cn('contents', !roomy && !toolsOpen && 'max-md:hidden')}>
+            <SuggestionsPanel
+              teams={teams}
+              squad={squad}
+              bonds={bonds}
+              ties={ties.view}
+              onEdit={editable ? (edit) => void commit(edit) : undefined}
+            />
+            <FilterPanel
+              filter={filter}
+              onChange={setFilter}
+              teams={teams}
+              shown={sight.shown}
+              total={sight.total}
+            />
+          </div>
           <div className={cn('contents', toolsOpen && 'max-md:hidden')}>
             {editable && generates ? (
               <>
@@ -393,7 +404,7 @@ export function BoardEditor({
                     size="sm"
                     disabled={setups.length === 0}
                     data-testid="teams-generate"
-                    className="max-md:mr-1"
+                    className="max-md:mr-1 max-md:px-3"
                     onClick={() => {
                       setGenerating(true)
                     }}
@@ -406,7 +417,7 @@ export function BoardEditor({
                 </Tooltip>
               </>
             ) : null}
-            {editable && unsaved && !next ? (
+            {using ? (
               <Button
                 size="sm"
                 pending={saving}
@@ -429,17 +440,26 @@ export function BoardEditor({
               </Button>
             ) : null}
           </div>
-          {/* A phone's way to the less used tools: sharing, order, what a card shows. */}
+          {/*
+            A phone's way to the less used tools. A filter that is on, when
+            the filter is under it, shows on it so it is not forgotten.
+          */}
           <IconButton
             label={intl.formatMessage({ id: 'teams.toolbar.more' })}
             aria-expanded={toolsOpen}
             data-testid="teams-toolbar-more"
-            className="md:hidden"
+            className="relative md:hidden"
             onClick={() => {
               setToolsOpen(!toolsOpen)
             }}
           >
             {toolsOpen ? <X aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
+            {filtering && !roomy && !toolsOpen ? (
+              <span
+                aria-hidden="true"
+                className="absolute top-2 right-2 size-2.5 rounded-full border-2 border-surface-muted bg-action"
+              />
+            ) : null}
           </IconButton>
         </div>
       </div>

@@ -543,82 +543,87 @@ export function TeamBoard({
         )}
       >
         {/*
-          Always there and always one width (C15.10): empty, one person or
-          twenty, the column never grows, shrinks or makes the teams jump
-          while someone is dragged in or out of it.
+          One width always (C15.10): empty, one person or twenty, the column
+          never grows, shrinks or makes the teams jump while someone is
+          dragged in or out of it.
         */}
-        <section
-          data-column={waitingColumn}
-          aria-label={intl.formatMessage({ id: 'board.waiting' })}
-          data-testid="board-waiting"
-          className={cn(
-            columnClass,
-            size.column,
-            'md:max-h-full',
-            cardDrop?.teamId === null && 'bg-drop',
-          )}
-        >
-          <div className="flex items-start gap-1 pt-3 pr-2 pb-2 pl-3">
-            <div className="min-w-0 flex-1 pt-1">
-              <h3 className="font-display text-2xl leading-none uppercase">
-                <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-              </h3>
-              {waiting.length === 0 ? (
-                <p className="mt-1 text-xs text-text-muted">
-                  <FormattedMessage id="board.waiting.none" />
-                </p>
-              ) : waitingOrder === 'confirmed' ? (
-                status?.waiting === undefined ? null : (
-                  <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
-                    <FormattedMessage id={status.waiting.label} />
+        {waiting.length > 0 || editable ? (
+          <section
+            data-column={waitingColumn}
+            aria-label={intl.formatMessage({ id: 'board.waiting' })}
+            data-testid="board-waiting"
+            className={cn(
+              columnClass,
+              size.column,
+              'md:max-h-full',
+              cardDrop?.teamId === null && 'bg-drop',
+            )}
+          >
+            <div className="flex items-start gap-1 pt-3 pr-2 pb-2 pl-3">
+              <div className="min-w-0 flex-1 pt-1">
+                <h3 className="font-display text-2xl leading-none uppercase">
+                  <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+                </h3>
+                {waiting.length === 0 ? (
+                  <p className="mt-1 text-xs text-text-muted">
+                    <FormattedMessage id="board.waiting.none" />
                   </p>
-                )
-              ) : (
-                <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
-                  <FormattedMessage id={cardSortLabels[waitingOrder]} />
-                </p>
+                ) : waitingOrder === 'confirmed' ? (
+                  status?.waiting === undefined ? null : (
+                    <p
+                      className="mt-1 truncate text-xs text-text-muted"
+                      data-testid="waiting-order"
+                    >
+                      <FormattedMessage id={status.waiting.label} />
+                    </p>
+                  )
+                ) : (
+                  <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
+                    <FormattedMessage id={cardSortLabels[waitingOrder]} />
+                  </p>
+                )}
+              </div>
+              {waiting.length === 0 ? null : (
+                <WaitingMenu
+                  order={waitingOrder}
+                  onOrderChange={setWaitingOrder}
+                  ownLabel={status?.waiting?.label ?? waitingOrderLabel}
+                  filter={filterOf(waitingColumn)}
+                  onFilterChange={(filter) => {
+                    setFilterOf(waitingColumn, filter)
+                  }}
+                />
               )}
             </div>
-            {waiting.length === 0 ? null : (
-              <WaitingMenu
-                order={waitingOrder}
-                onOrderChange={setWaitingOrder}
-                ownLabel={status?.waiting?.label ?? waitingOrderLabel}
-                filter={filterOf(waitingColumn)}
-                onFilterChange={(filter) => {
-                  setFilterOf(waitingColumn, filter)
-                }}
-              />
+            {cardList(null, waitingShown)}
+            {adding === undefined || !addingOffers(adding, null) ? null : (
+              <div className="p-1">
+                <ColumnAdd
+                  groups={() => adding.groups(null)}
+                  onPick={(playerId) => {
+                    adding.pick(playerId, null)
+                  }}
+                  onCreate={newPlayerIn(adding, null)}
+                  buttonClass={footerClass}
+                  testId="add-player-waiting"
+                />
+              </div>
             )}
-          </div>
-          {cardList(null, waitingShown)}
-          {adding === undefined || !addingOffers(adding, null) ? null : (
-            <div className="p-1">
-              <ColumnAdd
-                groups={() => adding.groups(null)}
-                onPick={(playerId) => {
-                  adding.pick(playerId, null)
-                }}
-                onCreate={newPlayerIn(adding, null)}
-                buttonClass={footerClass}
-                testId="add-player-waiting"
-              />
-            </div>
-          )}
-          {onParticipants ? (
-            <div className="p-1">
-              <button
-                type="button"
-                data-testid="board-participants"
-                onClick={onParticipants}
-                className={footerClass}
-              >
-                <UserPlus aria-hidden="true" className="size-4" />
-                <FormattedMessage id="board.participants" />
-              </button>
-            </div>
-          ) : null}
-        </section>
+            {onParticipants ? (
+              <div className="p-1">
+                <button
+                  type="button"
+                  data-testid="board-participants"
+                  onClick={onParticipants}
+                  className={footerClass}
+                >
+                  <UserPlus aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="board.participants" />
+                </button>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         {shownTeams.map((team) => {
           const members = squadOf(team.lineup)

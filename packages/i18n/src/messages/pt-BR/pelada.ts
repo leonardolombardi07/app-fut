@@ -123,7 +123,8 @@ export const pelada = {
   'session.presence.open': 'Ver a lista',
   'session.presence.unanswered': '{count, plural, one {# sem resposta} other {# sem resposta}}',
   'session.quick.title': 'Ações rápidas',
-  'session.quick.record': 'Como foi? Vale só o total, o placar de uma partida ou um lance.',
+  'session.quick.record':
+    'Como foi? O melhor é a partida inteira, em Nova partida: quem jogou e cada lance. Se não der, vale só o placar, um lance ou o total do dia.',
   'session.quick.tally': 'Gols do dia',
   'session.quick.result': 'Placar de partida',
   'session.quick.event': 'Lance',
@@ -276,7 +277,8 @@ export const pelada = {
 
   'matches.title': 'Partidas',
   'matches.empty': 'Nenhuma partida registrada',
-  'matches.empty.hint': 'Não precisa de partida: o total de gols do dia já conta.',
+  'matches.empty.hint':
+    'Registre cada jogo em Nova partida. Se não der, o total de gols do dia já conta.',
   'matches.number': 'Partida',
   'matches.live': 'Rolando',
   'matches.finished': 'Fim',
