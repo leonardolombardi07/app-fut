@@ -539,6 +539,21 @@ Known gaps to close in depth, by slice:
 - **Brand and page metadata (2026-12-02)**: the mark (a ball with speed lines in a rounded tile; geometry in `components/icons/logo-geometry.ts`) signs off the desktop rail and the foot of Você on phones, in ink only. `apps/web/scripts/brand-assets.ts` renders the favicons (SVG, ICO), the app icons and the 1200x630 share image into `public/` with a local Chrome; run it again after changing the mark, the name or the tagline. Every route sets its head through `pageHead` in `@/lib/head` (title, description, Open Graph, Twitter card); `/app`, `/i`, `/dev` and `/catalog` are `noindex`, and the manifest is served from i18n at `/manifest.webmanifest`. Open: titles are per screen, not per entity (no group or player name: `head` runs before the browser data loads); signed-in screens get their title only after hydration (their routes are client-rendered); `og:image`, `og:url` and canonical links need `VITE_SITE_URL` set on deploy (default `http://localhost:3000`); the championship and invite previews share the one site image.
 - **Seed dates**: the seed is created relative to the first load. Once that Thursday's kickoff passes, the home has no next game: schedule one, or reset the data in `/dev`.
 
+### Wave 13: match day, teams across the day, championship dates and places (backlog C13.1 to C13.23, planned 2026-12-06)
+
+Planned from the user's review of wave 12. Streams are split by the files they own, so two sessions never write the same files.
+
+- **13a, in parallel**
+  - `day-teams` design (C13.1, Fable): one doc for the Times tab across the day, the full-screen "who goes in, who leaves" step and lineup changes mid-match. The options for the Times tab go to the user before anything is built.
+  - `pelada-match-end` (C13.2 to C13.4, Fable): last match card, "Empate. E agora?" in a pelada, extra time and golden goal in a pelada.
+  - `championship-match` (C13.8 to C13.11, Opus): date sheet, reset a game, one header, scorers only from the two teams.
+  - `places-schedule` (C13.12 to C13.14, Opus), strictly in order: place and court, start and end dates, assisted scheduling.
+  - `you` and `fixes` (C13.15 to C13.20, Opus): the "Voce" tab everywhere with one name and a player picker; Quadro/Campo on phones, date and time inputs, group avatar.
+- **13b, after 13a merges and the user picks** (C13.5 to C13.7, Fable): build the three designs; they touch the files of `pelada-match-end`.
+- **13c, last** (C13.21 to C13.23, Opus): avatars, "?" and clickable things across the championship screens, after the championship streams merge.
+
+Merge: `pelada-match-end`, `championship-match` and `places-schedule` may all touch `contract.ts`, the mock backend and the generated api-client, so they merge one at a time, each rebased on `main`, with the client regenerated instead of resolved by hand.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
