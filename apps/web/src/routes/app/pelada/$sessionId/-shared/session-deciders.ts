@@ -1,0 +1,23 @@
+import { sessionDeciderRule, type DeciderRule, type Session } from '@repo/domain'
+import { useGroup, useRotationRules } from '@/lib/data'
+import { type ShootoutDefaults } from '../../../-shared/match/deciders/shootout-flow'
+
+/** A pelada's shoot-out is best of three unless someone says otherwise (design section 2.5). */
+const peladaBestOf = 3
+
+/**
+ * What settles a level match on this day: the day's draw rule, and how a
+ * shoot-out starts (best of three, penalties, the running kind offered to a
+ * society group).
+ */
+export function useSessionDeciders(session: Pick<Session, 'groupId' | 'rotation'>): {
+  rule: DeciderRule
+  defaults: ShootoutDefaults
+} {
+  const rules = useRotationRules(session)
+  const group = useGroup(session.groupId)
+  return {
+    rule: sessionDeciderRule(rules),
+    defaults: { bestOf: peladaBestOf, style: 'penalty', society: group?.format === 'society' },
+  }
+}

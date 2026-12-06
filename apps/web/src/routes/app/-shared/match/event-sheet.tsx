@@ -2,12 +2,14 @@ import {
   MatchMinute,
   PlayerId,
   cardColours,
+  extraTimeOf,
   initials,
   maxMarkdownLength,
   maxMomentPlayers,
   minuteAt,
   momentIsEmpty,
   momentKinds,
+  phaseOf,
   sideNow,
   startersOf,
   type CardColour,
@@ -207,6 +209,8 @@ type FormState = {
   assistId: PlayerId | undefined
   others: PlayerId[]
   penalty: boolean
+  /** Scored in extra time: offered only while the match has extra time. */
+  extraTime: boolean
   card: CardColour
   momentKind: MomentKind
   minute: number | null
@@ -214,7 +218,11 @@ type FormState = {
 }
 
 /** The form's starting values, from the line being edited or from the button that opened it. */
-function initialState(draft: EventDraft, match: Match): FormState {
+function initialState(
+  draft: EventDraft,
+  match: Match,
+  events: readonly MatchEvent[],
+): FormState {
   const { editing, start } = draft
   function sideOf(teamId: string | undefined): SideChoice {
     if (teamId === undefined) return 'none'
@@ -232,6 +240,8 @@ function initialState(draft: EventDraft, match: Match): FormState {
     assistId: undefined,
     others: [],
     penalty: false,
+    /* A new goal of a match in extra time was scored in it, as the board's tap says. */
+    extraTime: editing === undefined && phaseOf(match, events) === 'extraTime',
     card: start.type === 'card' ? (start.card ?? 'yellow') : 'yellow',
     momentKind: start.type === 'moment' ? start.kind : 'highlight',
     minute: editing === undefined ? clock : (editing.minute ?? null),
@@ -250,11 +260,17 @@ function initialState(draft: EventDraft, match: Match): FormState {
         playerId: editing.scorerId,
         assistId: editing.assistId,
         penalty: editing.penalty === true,
+        extraTime: editing.extraTime === true,
       }
     case 'ownGoal': {
       /* The form asks which side the goal counted for. */
       const own = sideOf(editing.teamId)
-      return { ...base, side: own === 'none' ? own : other(own), playerId: editing.playerId }
+      return {
+        ...base,
+        side: own === 'none' ? own : other(own),
+        playerId: editing.playerId,
+        extraTime: editing.extraTime === true,
+      }
     }
     case 'card':
       return { ...base, side: sideOf(editing.teamId), playerId: editing.playerId }
@@ -291,13 +307,17 @@ function Form({
   const teamName = useTeamName()
   const at = useNow()
   const formId = useId()
-  const [initial] = useState(() => initialState(draft, match))
+  const [initial] = useState(() => initialState(draft, match, events))
   const [kind, setKind] = useState<Kind>(initial.kind)
   const [side, setSide] = useState<SideChoice>(initial.side)
   const [playerId, setPlayerId] = useState(initial.playerId)
   const [assistId, setAssistId] = useState(initial.assistId)
   const [others, setOthers] = useState(initial.others)
   const [penalty, setPenalty] = useState(initial.penalty)
+  const [extraTime, setExtraTime] = useState(initial.extraTime)
+  /* The switch is there only while extra time stands; without it the flag means nothing. */
+  const hasExtraTime = extraTimeOf(events) !== undefined
+  const inExtra = hasExtraTime && extraTime
   const [card, setCard] = useState(initial.card)
   const [momentKind, setMomentKind] = useState(initial.momentKind)
   const [minute, setMinute] = useState<number | null>(initial.minute)
@@ -408,6 +428,7 @@ function Form({
           ...(playerId === undefined ? {} : { scorerId: playerId }),
           ...(assistId === undefined ? {} : { assistId }),
           ...(penalty ? { penalty: true as const } : {}),
+          ...(inExtra ? { extraTime: true as const } : {}),
           ...when,
           ...typed,
         }
@@ -417,6 +438,7 @@ function Form({
           type: 'ownGoal',
           teamId: teams[other(side)].id,
           ...(playerId === undefined ? {} : { playerId }),
+          ...(inExtra ? { extraTime: true as const } : {}),
           ...when,
           ...typed,
         }
@@ -459,6 +481,7 @@ function Form({
             ...(content.scorerId === undefined ? {} : { scorerId: content.scorerId }),
             ...(content.assistId === undefined ? {} : { assistId: content.assistId }),
             ...(content.penalty ? { penalty: true } : {}),
+            extraTime: inExtra,
             ...(text === undefined ? {} : { description: text }),
           }),
         )
@@ -470,6 +493,7 @@ function Form({
             teamId: content.teamId,
             minute: minuteGiven,
             ...(content.playerId === undefined ? {} : { playerId: content.playerId }),
+            extraTime: inExtra,
             ...(text === undefined ? {} : { description: text }),
           }),
         )
@@ -641,6 +665,14 @@ function Form({
           label={intl.formatMessage({ id: 'event.penalty' })}
           checked={penalty}
           onCheckedChange={setPenalty}
+        />
+      ) : null}
+
+      {hasExtraTime && (kind === 'goal' || kind === 'ownGoal') ? (
+        <Switch
+          label={intl.formatMessage({ id: 'event.extraTime' })}
+          checked={extraTime}
+          onCheckedChange={setExtraTime}
         />
       ) : null}
 

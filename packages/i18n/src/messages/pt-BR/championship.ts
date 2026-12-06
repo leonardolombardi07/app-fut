@@ -183,6 +183,9 @@ export const championship = {
   'bracket.round.number': 'Rodada {round}',
   'bracket.leg.first': 'Ida {score}',
   'bracket.leg.second': 'Volta {score}',
+  'bracket.decided.shootout': 'Pên. {score}',
+  'bracket.decided.lots': 'Sorteio',
+  'bracket.decided.betterPlaced': 'Melhor campanha',
 
   'game.sheet': 'Jogo',
   'game.open': 'Abrir jogo',
@@ -278,7 +281,7 @@ export const championship = {
     '{count, plural, one {# jogo passou da hora sem resultado} other {# jogos passaram da hora sem resultado}}',
   'attention.tie': 'Empate sem critério em {stage}: decida por sorteio',
   'attention.decider':
-    '{count, plural, one {# confronto espera os pênaltis} other {# confrontos esperam os pênaltis}}',
+    '{count, plural, one {# jogo espera o desempate} other {# jogos esperam o desempate}}',
   'attention.clashes':
     '{count, plural, one {# jogo em conflito na agenda} other {# jogos em conflito na agenda}}',
   'attention.postponed':

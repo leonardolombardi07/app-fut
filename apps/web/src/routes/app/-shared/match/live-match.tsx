@@ -1,22 +1,36 @@
 import {
+  deciderOf,
   effectiveEvents,
+  extraTimeOf,
+  inExtraTime,
   scoreOf,
+  scoringEvents,
   sideNow,
   squadOf,
+  type DeciderRule,
   type Match,
   type MatchEvent,
   type MatchEventId,
   type PlayerId,
   type TeamSheet,
 } from '@repo/domain'
-import { ArrowLeftRight, Plus, RectangleVertical, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Plus, RectangleVertical, Undo2 } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
-import { amendGoal, finishMatch, recordGoal, undoLastEvent, teamPicture } from '@/lib/data'
+import { Menu, MenuItem } from '@/components/ui/menu'
+import {
+  amendGoal,
+  cancelDecider,
+  finishMatch,
+  recordGoal,
+  startExtraTime,
+  undoLastEvent,
+  teamPicture,
+} from '@/lib/data'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { scoreText } from '@/lib/punctuation'
@@ -25,6 +39,10 @@ import { type AttachMedia } from '../media/line-media'
 import { nameOf, type Squad } from '../use-squad'
 import { buzz } from './buzz'
 import { CardSheet } from './card-sheet'
+import { AskSheet } from './deciders/ask-sheet'
+import { LevelPanel } from './deciders/level-panel'
+import { ShootoutFlow, type ShootoutDefaults } from './deciders/shootout-flow'
+import { useMatchEnd } from './deciders/use-match-end'
 import { type MatchLength } from './event-sheet'
 import { LogEvent, type LogDraft } from './log-event'
 import { useMatchClock } from './match-clock'
@@ -96,6 +114,7 @@ export function LiveMatch({
   after,
   place,
   onAttach,
+  deciders,
 }: {
   match: Match
   events: readonly MatchEvent[]
@@ -122,11 +141,40 @@ export function LiveMatch({
   place?: ReactNode
   /** Offers photos and videos with a line logged from "Lance". */
   onAttach?: AttachMedia | undefined
+  /** What may settle a level score here: the day's draw rule or the stage's (design section 3.1). */
+  deciders: {
+    rule: DeciderRule
+    /** Whether what the game settles is level now. Absent: its own score is. */
+    level?: boolean | undefined
+    defaults: ShootoutDefaults
+    /** Under "passa o melhor colocado": who goes through when it ends level. */
+    betterPlaced?: string | undefined
+  }
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
-  const clock = useMatchClock(match.startedAt, length.matchMinutes)
+  /* Extra time counts up from its own start, with no horn: it has no set length. */
+  const period = extraTimeOf(events)
+  const clock = useMatchClock(
+    period?.at ?? match.startedAt,
+    period === undefined ? length.matchMinutes : null,
+  )
   const score = scoreOf(match, events)
+  const standing = deciderOf(match, events)
+  const shootout = standing?.kind === 'shootout' ? standing : undefined
+  /* "Pênaltis" picked at the whistle: the set-up shows until its first team is tapped. */
+  const [choosing, setChoosing] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const matchEnd = useMatchEnd({
+    match,
+    events,
+    rule: deciders.rule,
+    level: deciders.level ?? score.home === score.away,
+    onEnd,
+  })
+  const extraGoals = scoringEvents(events).filter((event) => inExtraTime(event, events))
+  const goldenScored = period?.goldenGoal === true && extraGoals.length > 0
+  const shootoutScore = shootout?.score ?? shootout?.state?.scored
   /* The goal just logged, waiting for optional detail. */
   const [pending, setPending] = useState<Pending>()
   const [notice, setNotice] = useState('')
@@ -182,7 +230,14 @@ export function LiveMatch({
                     clock.over && 'animate-pulse',
                   )}
                 >
-                  {clock.label}
+                  {shootout && shootoutScore ? (
+                    <FormattedMessage
+                      id="result.note.shootout.live"
+                      values={{ style: shootout.style, score: scoreText(shootoutScore) }}
+                    />
+                  ) : (
+                    clock.label
+                  )}
                 </span>
                 <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
                   <span className="min-w-0 truncate text-sm font-semibold">{teamName(home)}</span>
@@ -221,29 +276,79 @@ export function LiveMatch({
         data-testid="scoreboard"
       >
         <div className="flex min-h-11 items-center justify-between gap-2 font-teletext text-xl tracking-widest uppercase">
-          <span className="text-volt">
-            {clock.over ? (
-              <FormattedMessage id="play.timeUp" />
-            ) : (
-              <FormattedMessage id="play.live" />
-            )}
-          </span>
+          {shootout ? (
+            <span className="text-volt">
+              <FormattedMessage id="decider.phase.shootout" values={{ style: shootout.style }} />
+            </span>
+          ) : period ? (
+            /* The label is the way back from extra time started by mistake. */
+            <Menu
+              align="start"
+              trigger={
+                <button
+                  type="button"
+                  className="-mx-1 flex min-h-11 items-center gap-1 rounded-lg px-1 text-volt uppercase"
+                  data-testid="phase-label"
+                >
+                  <FormattedMessage
+                    id={
+                      period.goldenGoal === true
+                        ? 'decider.phase.goldenGoal'
+                        : 'decider.phase.extraTime'
+                    }
+                  />
+                  <ChevronDown aria-hidden="true" className="size-4" />
+                  <span className="sr-only">
+                    <FormattedMessage id="decider.phase.menu" />
+                  </span>
+                </button>
+              }
+            >
+              <MenuItem
+                testId="extra-time-cancel"
+                onSelect={() => {
+                  if (extraGoals.length > 0) setCancelling(true)
+                  else void cancelDecider({ matchId: match.id, eventId: period.id })
+                }}
+              >
+                <FormattedMessage id="decider.extraTime.cancel" />
+              </MenuItem>
+            </Menu>
+          ) : (
+            <span className="text-volt">
+              {clock.over ? (
+                <FormattedMessage id="play.timeUp" />
+              ) : (
+                <FormattedMessage id="play.live" />
+              )}
+            </span>
+          )}
           <span className="flex min-w-0 items-center gap-1 text-on-stage-muted">
             <span className="min-w-0 truncate">{label}</span>
             {place}
           </span>
         </div>
-        <p
-          role="timer"
-          aria-label={intl.formatMessage({ id: 'play.timer' })}
-          data-testid="clock"
-          className={cn(
-            'text-center font-teletext text-8xl leading-none text-volt',
-            clock.over && 'animate-pulse',
-          )}
-        >
-          {clock.label}
-        </p>
+        {shootout && shootoutScore ? (
+          /* In a shoot-out its count takes the clock's place; the game's score stays below. */
+          <p
+            className="text-center font-teletext text-8xl leading-none text-volt tabular-nums"
+            data-testid="shootout-score"
+          >
+            {scoreText(shootoutScore)}
+          </p>
+        ) : (
+          <p
+            role="timer"
+            aria-label={intl.formatMessage({ id: 'play.timer' })}
+            data-testid="clock"
+            className={cn(
+              'text-center font-teletext text-8xl leading-none text-volt',
+              clock.over && 'animate-pulse',
+            )}
+          >
+            {clock.label}
+          </p>
+        )}
         <div className="flex items-center justify-between gap-2">
           {wrap(
             home,
@@ -279,6 +384,53 @@ export function LiveMatch({
         </p>
       </StageCard>
 
+      {shootout || choosing ? (
+        <ShootoutFlow
+          match={match}
+          events={events}
+          teams={{ home, away }}
+          people={{ home: peopleOf(home), away: peopleOf(away) }}
+          squad={squad}
+          defaults={deciders.defaults}
+          ownHeader={false}
+          finish={{
+            label: 'end',
+            onFinish: () => {
+              void finishMatch({ matchId: match.id })
+            },
+          }}
+          onBack={() => {
+            setChoosing(false)
+          }}
+        />
+      ) : matchEnd.asking ? (
+        <LevelPanel
+          options={matchEnd.options}
+          extraTimePlayed={period !== undefined}
+          kickStyle={deciders.defaults.style}
+          betterPlaced={deciders.betterPlaced}
+          onBack={matchEnd.close}
+          onPick={(option) => {
+            buzz([30, 50, 30])
+            matchEnd.close()
+            switch (option) {
+              case 'extraTime':
+              case 'goldenGoal':
+                void startExtraTime({
+                  matchId: match.id,
+                  ...(option === 'goldenGoal' ? { goldenGoal: true } : {}),
+                })
+                return
+              case 'shootout':
+                setChoosing(true)
+                return
+              case 'end':
+                void finishMatch({ matchId: match.id })
+            }
+          }}
+        />
+      ) : (
+        <>
       <div className="grid grid-cols-2 gap-3">
         {[home, away].map((team) => (
           <TeamPaint key={team.id} colours={team.colours}>
@@ -342,7 +494,7 @@ export function LiveMatch({
       ) : null}
 
       <p role="status" className="min-h-6 text-center font-semibold" data-testid="play-notice">
-        {notice}
+        {notice === '' && goldenScored ? <FormattedMessage id="decider.golden.scored" /> : notice}
       </p>
 
       <div className="grid grid-cols-4 gap-2">
@@ -402,15 +554,29 @@ export function LiveMatch({
         size="court"
         fullWidth
         data-testid="play-end"
+        className={cn(goldenScored && 'animate-pulse')}
         onClick={() => {
           buzz([60, 40, 60])
-          if (onEnd) onEnd()
-          else void finishMatch({ matchId: match.id })
+          matchEnd.end()
         }}
       >
         <FormattedMessage id="play.end" />
       </Button>
+        </>
+      )}
       {after}
+      {period ? (
+        <AskSheet
+          open={cancelling}
+          onOpenChange={setCancelling}
+          question={intl.formatMessage({ id: 'decider.extraTime.cancel.ask' })}
+          confirm={intl.formatMessage({ id: 'decider.extraTime.cancel' })}
+          testId="extra-time-ask"
+          onConfirm={() => {
+            void cancelDecider({ matchId: match.id, eventId: period.id })
+          }}
+        />
+      ) : null}
 
       <CardSheet
         open={carding}

@@ -1,4 +1,4 @@
-import { sides, type PlayerId, type Side, type TeamSheet } from '@repo/domain'
+import { sides, type PlayerId, type Score, type Side, type TeamSheet } from '@repo/domain'
 import { CircleHelp, Undo2, Volleyball, X } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -52,7 +52,13 @@ type Entry = {
 export type People = Record<Side, readonly PlayerId[]>
 
 /** A goal as `recordMatch` takes it. */
-type RecordedGoal = { teamId: string; scorerId?: string; ownGoal?: true; minute?: number }
+type RecordedGoal = {
+  teamId: string
+  scorerId?: string
+  ownGoal?: true
+  minute?: number
+  extraTime?: true
+}
 
 /** The highest minute a goal can be given, as `MatchMinute` allows. */
 const lastMinute = 240
@@ -140,17 +146,39 @@ export function useScoreEntry(people: People) {
         named: current.named.map((goal) => (goal.id === id ? { ...goal, minute } : goal)),
       }))
     },
-    /** For `recordMatch`: the named goals in the order they were tapped, then the rest. */
-    goals(teams: Record<Side, Pick<TeamSheet, 'id'>>): RecordedGoal[] {
+    /**
+     * For `recordMatch`: the named goals in the order they were tapped, then
+     * the rest. `extra`: that many of each side's goals were scored in extra
+     * time, the goals with no author first, then the named ones entered last.
+     */
+    goals(teams: Record<Side, Pick<TeamSheet, 'id'>>, extra?: Score): RecordedGoal[] {
+      const unnamedExtra = {
+        home: Math.min(extra?.home ?? 0, entry.unnamed.home),
+        away: Math.min(extra?.away ?? 0, entry.unnamed.away),
+      }
+      const namedLeft = {
+        home: (extra?.home ?? 0) - unnamedExtra.home,
+        away: (extra?.away ?? 0) - unnamedExtra.away,
+      }
+      const flagged = new Set<number>()
+      for (const goal of [...entry.named].reverse()) {
+        if (namedLeft[goal.side] <= 0) continue
+        flagged.add(goal.id)
+        namedLeft[goal.side] -= 1
+      }
       return [
         ...entry.named.map((goal) => ({
           teamId: teams[goal.side].id,
           scorerId: goal.playerId,
           ...(goal.own ? { ownGoal: true as const } : {}),
           ...(goal.minute === null ? {} : { minute: goal.minute }),
+          ...(flagged.has(goal.id) ? { extraTime: true as const } : {}),
         })),
         ...sides.flatMap((side) =>
-          Array.from({ length: entry.unnamed[side] }, () => ({ teamId: teams[side].id })),
+          Array.from({ length: entry.unnamed[side] }, (_, index) => ({
+            teamId: teams[side].id,
+            ...(index < unnamedExtra[side] ? { extraTime: true as const } : {}),
+          })),
         ),
       ]
     },

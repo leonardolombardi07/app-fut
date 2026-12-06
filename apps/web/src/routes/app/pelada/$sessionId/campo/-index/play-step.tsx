@@ -1,14 +1,16 @@
 import {
   matchPlaceAt,
+  matchResultOf,
   placeOfMatch,
-  scoreOf,
   sessionPlaces,
   sideStart,
   type Match,
   type MatchEvent,
   type MatchPlace,
+  type MatchResult,
+  type Side,
 } from '@repo/domain'
-import { Undo2 } from 'lucide-react'
+import { Goal, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -38,8 +40,12 @@ import { MatchLines } from './match-lines'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { cn } from '@/lib/cn'
+import { ResultNote } from '@/lib/match-result'
+import { scoreText } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { TeamLink, useTeamPages } from '../../-shared/team-link'
+import { useSessionDeciders } from '../../-shared/session-deciders'
+import { DecideSheet } from './decide-sheet'
 
 const usualLengths = [7, 10, 15]
 /** What "Outro" starts from when the match had no length. */
@@ -253,6 +259,7 @@ function LiveDay({
   /* One instance for the row, its sheet and the columns: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)
   const [asked, setAsked] = useState<FillTarget>()
+  const deciders = useSessionDeciders(session)
 
   return (
     <div className="@container/play">
@@ -266,6 +273,7 @@ function LiveDay({
             length={session}
             label={<FormattedMessage id="play.match" values={{ number }} />}
             anyone={squad.poolIds}
+            deciders={deciders}
             wrap={(team, content, className) => (
               <TeamLink
                 sessionId={session.id}
@@ -354,6 +362,32 @@ function LiveDay({
   )
 }
 
+/** What the last result was beyond its score, as a line of its own under it. */
+function LastNote({
+  result,
+  names,
+}: {
+  result: MatchResult
+  names: Record<Side, string>
+}) {
+  const { decider } = result
+  if (decider?.kind === 'shootout' && decider.score !== null && decider.winner !== undefined) {
+    return (
+      <span className="block text-base font-normal text-text-muted" data-testid="last-result-note">
+        <FormattedMessage
+          id="shootout.won"
+          values={{
+            team: names[decider.winner],
+            score: scoreText(decider.score),
+            style: decider.style,
+          }}
+        />
+      </span>
+    )
+  }
+  return <ResultNote result={result} names={names} className="block text-base" />
+}
+
 /** The day's matches already played, under their heading, with what can be done behind a "?". */
 function DayMatchesSection(props: Parameters<typeof DayMatches>[0]) {
   const intl = useIntl()
@@ -380,6 +414,8 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
   const live = play.matches.find((match) => match.status === 'live')
   const finished = play.matches.filter((match) => match.status === 'finished')
   const lineMedia = useLineMedia(useSessionMediaScope(session, play))
+  const deciders = useSessionDeciders(session)
+  const [deciding, setDeciding] = useState(false)
 
   if (live) {
     return (
@@ -400,7 +436,8 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
   const lastEvents = last ? (play.eventsByMatch.get(last.id) ?? []) : []
   const lastHome = last && sideStart(last, lastEvents, 'home')
   const lastAway = last && sideStart(last, lastEvents, 'away')
-  const lastScore = last && scoreOf(last, lastEvents)
+  const lastResult = last && matchResultOf(last, lastEvents)
+  const lastScore = lastResult?.score
   const wrap = last ? (
     <Button variant="secondary" size="court" fullWidth onClick={onWrap} data-testid="play-wrap">
       <FormattedMessage id="play.finishSession" />
@@ -422,7 +459,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
             !last && '@4xl/play:hidden',
           )}
         >
-          {lastHome && lastAway && lastScore ? (
+          {lastHome && lastAway && lastResult && lastScore ? (
             <div className="flex min-w-0 flex-col items-center gap-2">
               <p
                 role="status"
@@ -437,6 +474,10 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
                     awayScore: lastScore.away,
                     away: teamName(lastAway),
                   }}
+                />
+                <LastNote
+                  result={lastResult}
+                  names={{ home: teamName(lastHome), away: teamName(lastAway) }}
                 />
               </p>
               {/*
@@ -456,6 +497,29 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
                   <FormattedMessage id="play.reopen" />
                 </Button>
               ) : null}
+              {/* A level match nobody settled at the whistle can still be, while the day is live. */}
+              {session.status === 'live' &&
+              lastScore.home === lastScore.away &&
+              lastResult.decider === undefined ? (
+                <Button
+                  variant="ghost"
+                  data-testid="play-decide"
+                  onClick={() => {
+                    setDeciding(true)
+                  }}
+                >
+                  <Goal aria-hidden="true" className="size-5" />
+                  <FormattedMessage id="shootout.decide" />
+                </Button>
+              ) : null}
+              <DecideSheet
+                open={deciding}
+                onOpenChange={setDeciding}
+                match={last}
+                events={lastEvents}
+                squad={day.squad}
+                defaults={deciders.defaults}
+              />
             </div>
           ) : null}
           {/*

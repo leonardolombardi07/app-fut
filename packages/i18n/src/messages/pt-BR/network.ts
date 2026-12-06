@@ -52,8 +52,6 @@ export const network = {
   'bracket.tbd': 'A definir',
   'bracket.bye': 'Passa direto',
   'bracket.advances': 'Avança',
-  'competition.decider.title': 'Empate. Quem avança nos pênaltis?',
-  'competition.decider.done': '{team} avança nos pênaltis',
   'competition.champion': 'Campeão: {team}',
   'competitions.create.template': 'Formato',
   'venue.kicker': 'Local',

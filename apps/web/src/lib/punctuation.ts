@@ -31,3 +31,16 @@ export const colon = ': '
 
 /** Beside a place that is shared with another team: "3=". */
 export const sharedPlace = '='
+
+/** Between parts of a list that is not a sentence: "pror., 4-3 pên.". */
+export const comma = ', '
+
+/** "(pror., 4-3 pên.)": what follows a score, in parentheses. */
+export function parens(text: string): string {
+  return `(${text})`
+}
+
+/** "2 (4)": a side's goals, then its shoot-out kicks in parentheses. */
+export function withKicks(goals: number | string, kicks: number): string {
+  return `${goals} (${kicks})`
+}

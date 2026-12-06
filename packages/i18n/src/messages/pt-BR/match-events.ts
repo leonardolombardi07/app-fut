@@ -8,6 +8,7 @@ export const matchEvents = {
   'event.ownGoal.player': 'Quem fez contra (opcional)',
   'event.goalKind': 'Tipo de gol',
   'event.penalty': 'De pênalti',
+  'event.extraTime': 'Na prorrogação',
   'card.colour':
     '{card, select, yellow {Amarelo} red {Vermelho} blue {Azul} green {Verde} other {Branco}}',
   'event.card.named':
