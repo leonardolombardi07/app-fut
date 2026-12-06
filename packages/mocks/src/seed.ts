@@ -71,6 +71,7 @@ import {
   type PresetId,
   type TeamSheet,
   type TeamSize,
+  defaultRotationRules,
 } from '@repo/domain'
 import { z } from 'zod'
 import { macacosIds, seedIds } from './ids'
@@ -1092,6 +1093,8 @@ export function createSeed(now: Date): Seed {
           teams: sessionTeams,
           played: history,
           playersPerTeam: 7,
+          /* Nobody is here to choose: the line comes in and who played most gives the places. */
+          rules: { ...defaultRotationRules, leaves: 'mostPlayed' },
         })
         const wanted = number === 3 ? 'remix' : 'stays'
         const next = options.find((option) => option.plan.kind === wanted) ?? options[0]

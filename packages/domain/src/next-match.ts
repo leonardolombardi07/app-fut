@@ -22,7 +22,7 @@ export type NextPick = z.infer<typeof NextPick>
 /** What the organizer said about the next match. Every field is an override of the proposal. */
 export const NextMatchPlan = z.object({
   sessionId: SessionId,
-  /** Absent: the day's habit (`habitOf`), else winner stays. */
+  /** Absent: the day's rule (`rotationRulesOf`). */
   rule: NextRule.optional(),
   /** After a draw, or against the rule: the team that stays. */
   stays: TeamId.optional(),
@@ -37,6 +37,11 @@ export const NextMatchPlan = z.object({
   /** People named for a side beyond its own team, and people kept out of this match. */
   picks: z.array(NextPick).max(22).optional(),
   out: z.array(PlayerId).max(40).optional(),
+  /**
+   * How many times "sortear de novo" was tapped: it varies the coin of who
+   * leaves by draw, so every device lists the same people again.
+   */
+  draw: z.number().int().min(0).max(99).optional(),
   /** Both sides spelled out by hand ("Escolher times" then edited): wins over everything above. */
   sides: z.object({ home: TeamSheet, away: TeamSheet, keepAsTeams: z.boolean() }).optional(),
 })
@@ -49,6 +54,7 @@ export function isEmptyNextPlan(plan: NextMatchPlan): boolean {
     plan.stays === undefined &&
     plan.sides === undefined &&
     plan.outside === undefined &&
+    (plan.draw ?? 0) === 0 &&
     (plan.entering?.length ?? 0) === 0 &&
     (plan.picks?.length ?? 0) === 0 &&
     (plan.out?.length ?? 0) === 0

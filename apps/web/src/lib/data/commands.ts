@@ -36,6 +36,7 @@ import {
   type EntryRule,
   type Foot,
   type GameFormat,
+  type RotationRules,
   type GroupColour,
   type MediaFileId,
   type GroupIcon,
@@ -310,6 +311,8 @@ export function setGroupDefaults(input: {
   groupId: string
   format?: GameFormat
   playersPerTeam?: number
+  /** How the group usually decides its next match: all five rules at once. */
+  rotation?: RotationRules
 }): Promise<boolean> {
   return send('setGroupDefaults', { ...input, groupId: GroupId.parse(input.groupId) })
 }
@@ -431,6 +434,8 @@ export function setSessionRules(input: {
   matchMinutes?: MatchLength
   /** `null` lifts the limit on places. */
   capacity?: number | null
+  /** The day's own rules for its next match; `null` returns it to the group's. */
+  rotation?: RotationRules | null
 }): Promise<boolean> {
   return send('setSessionRules', input)
 }

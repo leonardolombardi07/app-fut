@@ -1,10 +1,13 @@
 import {
+  rotationRulesOf,
   type CompetitionId,
   type GroupId,
   type InviteId,
   type MatchId,
   type Player,
   type PlayerId,
+  type RotationRules,
+  type Session,
   type SessionId,
   type VenueId,
 } from '@repo/domain'
@@ -191,6 +194,23 @@ export function useNextMatch(sessionId: SessionId) {
   return useLiveQuery((q) =>
     q.from({ row: collections().nextMatches }).where(({ row }) => eq(row.sessionId, sessionId)),
   ).data[0]
+}
+
+/**
+ * The rules a day prepares its next match by: its own, else its group's,
+ * else the defaults (`rotationRulesOf`). Takes the session the screen already
+ * read, so a change to the day's rules shows at once.
+ */
+export function useRotationRules(session: Pick<Session, 'groupId' | 'rotation'>): RotationRules {
+  useReady('groups')
+  const group = useLiveQuery((q) =>
+    q
+      .from({ row: collections().groups })
+      .where(({ row }) => eq(row.id, session.groupId))
+      .findOne(),
+  ).data
+  const { rotation } = session
+  return useMemo(() => rotationRulesOf({ rotation }, group), [rotation, group])
 }
 
 export function useTallies(sessionIds: SessionId[]) {

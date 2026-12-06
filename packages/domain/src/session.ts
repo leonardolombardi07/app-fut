@@ -16,6 +16,7 @@ import { Lineup, Shape, TeamSize, maxShapes, type Spot } from './lineup'
 import { Markdown } from './markdown'
 import { VenueUses } from './place'
 import { Centavos } from './money'
+import { RotationRules } from './rotation-rules'
 
 /** How long a match is meant to last. `null` is no time limit. */
 export const MatchLength = z.number().int().min(1).max(180).nullable()
@@ -47,6 +48,12 @@ export const Session = z.object({
   /** A default for this day's teams and matches. Any one team may play with more or fewer. */
   playersPerTeam: TeamSize,
   matchMinutes: MatchLength,
+  /**
+   * This day's own rules for its next match. Absent: the day follows its
+   * group, so they are never copied in when it is scheduled. Read only
+   * through `rotationRulesOf`.
+   */
+  rotation: RotationRules.optional(),
   /** Confirmed places. Answers beyond it wait in line. Absent: no limit, nobody waits. */
   capacity: z.number().int().positive().optional(),
   courtCost: Centavos,

@@ -14,7 +14,6 @@ import {
   type SideSheet,
 } from './match'
 import { reinforcementsOf } from './reinforcement'
-import { type NextRule } from './next-match'
 import { type PlayedMatch, type RotationInput } from './rotation'
 import { type TeamSheet } from './session'
 
@@ -74,6 +73,33 @@ export function byTurn(played: readonly PlayedMatch[]): (a: PlayerId, b: PlayerI
   }
 }
 
+/**
+ * Who gives a place first under "quem jogou mais partidas": most games today,
+ * then most matches in a row on the pitch, then a coin that is the same on
+ * every device. The reverse of it is who plays on.
+ */
+export function byMostPlayed(played: readonly PlayedMatch[]): (a: PlayerId, b: PlayerId) => number {
+  const activity = activityOf(played)
+  const run = new Map<PlayerId, number>()
+  const still = new Set<PlayerId>()
+  ;[...played].reverse().forEach(({ match, events }, index) => {
+    const { home, away } = participantsOf(match, events)
+    const there = new Set([...home, ...away])
+    if (index === 0) for (const id of there) still.add(id)
+    for (const id of [...still]) {
+      if (there.has(id)) run.set(id, index + 1)
+      else still.delete(id)
+    }
+  })
+  return function compare(a, b) {
+    return (
+      (activity.get(b)?.games ?? 0) - (activity.get(a)?.games ?? 0) ||
+      (run.get(b) ?? 0) - (run.get(a) ?? 0) ||
+      stableHash(`${a}:${played.length}:${a}`) - stableHash(`${b}:${played.length}:${b}`)
+    )
+  }
+}
+
 export type LineStanding =
   | { where: 'playing'; side: Side }
   /** In the next match, as it stands. */
@@ -97,7 +123,7 @@ export type DayLineRow = {
 /** The two sides of a match, as far as the line needs them. */
 export type LineSides = { home: TeamSheet; away: TeamSheet }
 
-export type DayLineInput = RotationInput & {
+export type DayLineInput = Omit<RotationInput, 'rules'> & {
   /** The match being played. */
   live?: PlayedMatch
   /** The next match, as it stands. */
@@ -268,7 +294,7 @@ export function teamLine(input: DayLineInput): TeamLineRow[] {
     .map(({ row }) => row)
 }
 
-/** Wins in a row of a team up to the last match, for the "ganhou 2 seguidas" hint. */
+/** Wins in a row of a team up to the last match: what a win limit counts. A draw breaks it. */
 export function streakOf(played: readonly PlayedMatch[], teamId: TeamId): number {
   let streak = 0
   for (const { match, events } of [...played].reverse()) {
@@ -277,40 +303,6 @@ export function streakOf(played: readonly PlayedMatch[], teamId: TeamId): number
     streak += 1
   }
   return streak
-}
-
-function squadsOf({ match, events }: PlayedMatch): Map<TeamId, Set<PlayerId>> {
-  const squads = new Map<TeamId, Set<PlayerId>>()
-  for (const side of ['home', 'away'] as const) {
-    const sheet = sideStart(match, events, side)
-    if (sheet) squads.set(sheet.id, new Set(squadOf(sheet.lineup)))
-  }
-  return squads
-}
-
-/**
- * What the last change of match was, which is the rule the next one starts
- * from: so a day's house rule is never configured. `undefined` before the
- * second match.
- */
-export function habitOf(played: readonly PlayedMatch[]): NextRule | undefined {
-  const last = played.at(-1)
-  const before = played.at(-2)
-  if (!last || !before) return undefined
-  const now = [last.match.homeTeamId, last.match.awayTeamId]
-  const then = new Set([before.match.homeTeamId, before.match.awayTeamId])
-  const kept = now.filter((id) => then.has(id))
-  if (kept.length === 0) return 'bothOut'
-  if (kept.length === 1) return 'winnerStays'
-  /* The same two shirts: the same teams, unless most of their people changed sides. */
-  const earlier = squadsOf(before)
-  const mixed = [...squadsOf(last)].some(([teamId, squad]) => {
-    const was = earlier.get(teamId)
-    if (!was || squad.size === 0 || was.size === 0) return false
-    const stayed = [...squad].filter((id) => was.has(id)).length
-    return stayed * 2 < squad.size
-  })
-  return mixed ? 'remix' : 'rematch'
 }
 
 export type TeamStoryRow = {

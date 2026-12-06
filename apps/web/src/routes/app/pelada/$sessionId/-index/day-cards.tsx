@@ -36,7 +36,6 @@ import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
 import { DayStrip, type StripSide } from '../-shared/next-match/day-strip'
-import { CallOut } from '../-shared/next-match/next-row'
 import { pickableMatches } from '../-shared/recording/match-picker-sheet'
 import { type TeamPages } from '../-shared/team-link'
 import { type SessionDay } from '../-shared/use-session-day'
@@ -430,13 +429,12 @@ function stripSide(side: PreviewSide): StripSide {
 
 /**
  * "Agora / Próxima / De fora" while the day is played, read-only: the same
- * strip Times opens the panel from, for everyone who sees the day, with the
- * viewer's own place in it said in words (dynamic-teams.md 4.5). Mount it
+ * strip Times opens the panel from, for everyone who sees the day. Mount it
  * only on a live day with a match: the stored plan outlives a finished day.
  */
 export function DayStripCard({ day }: { day: SessionDay }) {
   const matchUp = useLiveMatchUp(day)
-  const { play, squad, viewer } = day
+  const { play, squad } = day
   const live = play.matches.find((match) => match.status === 'live')
   const events = live ? (play.eventsByMatch.get(live.id) ?? []) : []
   const home = live && sideStart(live, events, 'home')
@@ -452,13 +450,6 @@ export function DayStripCard({ day }: { day: SessionDay }) {
   return (
     <div className="flex flex-col gap-1.5" data-testid="overview-day-strip">
       <DayStrip now={now} next={next} line={matchUp.line} squad={squad} />
-      <CallOut
-        line={matchUp.line}
-        viewerId={viewer.playerId}
-        shown={matchUp.shown}
-        now={home && away ? { home, away } : undefined}
-        resting={matchUp.resting}
-      />
     </div>
   )
 }

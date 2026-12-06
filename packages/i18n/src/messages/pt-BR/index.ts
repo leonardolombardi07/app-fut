@@ -21,6 +21,7 @@ import { media } from './media'
 import { navCards } from './nav-cards'
 import { network } from './network'
 import { nextMatch } from './next-match'
+import { rotation } from './rotation'
 import { pelada } from './pelada'
 import { places } from './places'
 import { photo } from './photo'
@@ -66,6 +67,7 @@ export const ptBR = {
   ...navCards,
   ...network,
   ...nextMatch,
+  ...rotation,
   ...pelada,
   ...places,
   ...photo,

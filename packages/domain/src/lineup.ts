@@ -307,3 +307,63 @@ export function reshapeLineup(lineup: Lineup, formation: Formation): Lineup {
     bench: queue.slice(size - 1),
   }
 }
+
+const roleDepth: Record<SlotRole, number> = {
+  GK: 0,
+  LB: 1,
+  CB: 1,
+  RB: 1,
+  DM: 2,
+  LM: 2,
+  CM: 2,
+  RM: 2,
+  AM: 2,
+  LW: 3,
+  ST: 3,
+  RW: 3,
+}
+
+/**
+ * Seat people in the empty places of a lineup, moving nobody who is there
+ * (design/next-match-rules.md 5.4): who comes in takes the place of who went
+ * out. The goal first: a goalkeeper takes an empty goal before anyone else is
+ * placed. Then each takes an empty place in their own line, else in the
+ * nearest one; an outfield player takes the goal only when nothing else is
+ * left. Whoever finds no place is returned in `left`, never benched: the
+ * caller decides what they wait for.
+ */
+export function substituteInto(
+  lineup: Lineup,
+  incoming: readonly { id: PlayerId; position: Position | undefined }[],
+): { lineup: Lineup; left: PlayerId[] } {
+  const roles = rolesOf(lineup.formation)
+  const slots = [...lineup.slots]
+  const there = new Set(squadOf(lineup))
+  const left: PlayerId[] = []
+  const keepers = incoming.filter((player) => player.position === 'goalkeeper')
+  const ordered = [...keepers, ...incoming.filter((player) => !keepers.includes(player))]
+  for (const player of ordered) {
+    if (there.has(player.id)) continue
+    const want = depth(player.position)
+    let best = -1
+    let distance = Number.POSITIVE_INFINITY
+    slots.forEach((id, index) => {
+      if (id !== null) return
+      const role = roles[index]
+      const away = Math.abs((role === undefined ? lineDepth.midfielder : roleDepth[role]) - want)
+      /* The goal is the last place an outfield player takes. */
+      const cost = index === 0 && want !== 0 ? away + 10 : away
+      if (cost < distance) {
+        best = index
+        distance = cost
+      }
+    })
+    if (best < 0) {
+      left.push(player.id)
+      continue
+    }
+    slots[best] = player.id
+    there.add(player.id)
+  }
+  return { lineup: { ...lineup, slots }, left }
+}

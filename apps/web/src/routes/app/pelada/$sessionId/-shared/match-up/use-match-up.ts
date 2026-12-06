@@ -1,20 +1,16 @@
 import {
-  chooseProposal,
   dayLine,
   emptyLineup,
   movePlayer,
-  outcomeOf,
   outsideTeamNeeds,
   paletteColours,
-  proposeNextMatches,
+  recordRotationRules,
   reinforcementsOf,
   repeatMatch,
   resolveNext,
-  scoreOf,
   sharedPlayers,
   sideStart,
   squadOf,
-  streakOf,
   teamLine,
   teamPalette,
   withLoansMarked,
@@ -23,11 +19,15 @@ import {
   wornAgainst,
   type Bonds,
   type DayLineRow,
+  type NextChange,
   type NextMatch,
   type NextMatchPlan,
+  type NextNeed,
+  type NextNote,
   type NextPlan,
   type PreviewSide,
   type PlayerId,
+  type RotationRules,
   type Session,
   type Side,
   type TeamId,
@@ -45,8 +45,9 @@ import { type Squad } from '../../../../-shared/use-squad'
  * Who plays the next match, for both starting one live and entering one later.
  * The proposals come from the domain. The default differs on purpose:
  *
- * - Live, the likeliest proposal is preselected: it is on screen and about to
- *   be true.
+ * - Live, what the day's rules ask for is preselected (`rotationRulesOf`): it
+ *   is on screen and about to be true. The rules only prepare: who leaves "by
+ *   hand" lists nobody, and a draw nobody decided holds the start (`needs`).
  * - Entered later, lineups are never guessed. After a rotation the default is
  *   "no lineup", because a wrong lineup silently credits the wrong people.
  *   `pickTeams` is the exception, for a form whose question is the teams: it
@@ -107,8 +108,9 @@ export type EntrantOption = {
   size: number
 }
 
-export type MatchUpHint =
-  { kind: 'draw' } | { kind: 'streak'; team: TeamSheet; wins: number } | undefined
+const nothingOwed: readonly NextNeed[] = []
+const nothingSaid: readonly NextNote[] = []
+const nothingChanges: readonly NextChange[] = []
 
 /** The plan with some of what was said taken back. */
 function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan {
@@ -122,6 +124,7 @@ function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan
     ...(plan.outside !== undefined && kept('outside') ? { outside: plan.outside } : {}),
     ...(plan.picks !== undefined && kept('picks') ? { picks: plan.picks } : {}),
     ...(plan.out !== undefined && kept('out') ? { out: plan.out } : {}),
+    ...(plan.draw !== undefined && kept('draw') ? { draw: plan.draw } : {}),
     ...(plan.sides !== undefined && kept('sides') ? { sides: plan.sides } : {}),
   }
 }
@@ -141,6 +144,7 @@ export function useMatchUp({
   mode,
   pickTeams = false,
   shared,
+  rules = recordRotationRules,
 }: {
   session: Session
   play: SessionPlay
@@ -154,6 +158,11 @@ export function useMatchUp({
    * so the forms that write a match down afterwards never read it.
    */
   shared?: { plan: NextMatchPlan | undefined }
+  /**
+   * How the day usually decides its next match. Live only: a match written
+   * down afterwards keeps the rules that never choose anyone.
+   */
+  rules?: RotationRules
 }) {
   const intl = useIntl()
   const { teams, matches, eventsByMatch } = play
@@ -201,22 +210,28 @@ export function useMatchUp({
       teams,
       played,
       playersPerTeam: session.playersPerTeam,
+      rules,
       balance: balanceRules(bonds, squad.poolIds, 'mixed'),
       /* A match written afterwards never makes a team up. */
       ...(mode === 'live' ? { outsideTeamId } : {}),
     }),
-    [squad, teams, played, session.playersPerTeam, bonds, mode, outsideTeamId],
+    [squad, teams, played, session.playersPerTeam, rules, bonds, mode, outsideTeamId],
   )
 
-  const proposals = useMemo<NextMatch[]>(
+  /*
+   * The next match as the plan, the rules and the facts put it. While a match
+   * is being played it is resolved for every result, so one side may be
+   * "whoever wins".
+   */
+  const resolved = useMemo(
     () =>
-      proposeNextMatches(rotation, {
-        ...(plan.entering === undefined ? {} : { entering: plan.entering }),
-        ...(plan.picks === undefined ? {} : { picks: plan.picks }),
-        ...(plan.out === undefined ? {} : { out: plan.out }),
-      }),
-    [rotation, plan.entering, plan.picks, plan.out],
+      resolveNext(
+        { ...plan, sessionId: session.id },
+        { ...rotation, played: finished, ...(live ? { live } : {}) },
+      ),
+    [plan, session.id, rotation, finished, live],
   )
+  const proposals = useMemo<NextMatch[]>(() => resolved?.proposals ?? [], [resolved])
 
   const repeats = useMemo(() => {
     const present = new Set(squad.poolIds)
@@ -279,11 +294,11 @@ export function useMatchUp({
   /** The chip the stored rule stands for, while the proposals still have it. */
   const ruleKey = useMemo(() => {
     if (plan.rule === undefined && plan.stays === undefined) return undefined
-    const asked = chooseProposal(proposals, plan)
+    const asked = resolved?.chosen
     if (!asked) return undefined
     if (live && asked.plan.kind === 'stays') return 'winner'
     return choiceKey({ kind: 'plan', plan: asked.plan })
-  }, [proposals, plan, live])
+  }, [resolved, plan.rule, plan.stays, live])
 
   const selected =
     options.find(
@@ -393,13 +408,7 @@ export function useMatchUp({
    * While a match is being played, "winner stays" has a side nobody knows yet
    * and places that wait for whoever loses.
    */
-  const preview = useMemo(
-    () =>
-      live && !plan.sides && selected?.choice.kind === 'winner'
-        ? resolveNext({ ...plan, sessionId: session.id }, { ...rotation, played: finished, live })
-        : undefined,
-    [live, plan, selected, session.id, rotation, finished],
-  )
+  const preview = live && !plan.sides && selected?.choice.kind === 'winner' ? resolved : undefined
   const shown = useMemo<Record<Side, PreviewSide>>(
     () =>
       preview && !preview.settled
@@ -416,13 +425,37 @@ export function useMatchUp({
   }
 
   const bare = selected?.choice.kind === 'bare'
+  /*
+   * What the rules still ask, said and changed belongs to the match they
+   * resolved: a choice of this device ("Escolher times", "Só o placar", an
+   * older match) and both sides by hand owe nothing and can always start.
+   */
+  const follows =
+    mode === 'live' &&
+    resolved !== undefined &&
+    !resolved.byHand &&
+    (selected?.choice.kind === 'winner' ||
+      (selected?.choice.kind === 'plan' && selected.choice.plan.kind !== 'repeat'))
+  const needs = follows ? resolved.needs : nothingOwed
+  const notes = follows ? resolved.notes : nothingSaid
+  const changes = follows && shown.home.kind === 'team' ? resolved.changes : nothingChanges
+  const startable = follows ? resolved.startable : live === undefined
+
   const line = useMemo<DayLineRow[]>(() => {
     if (mode !== 'live') return []
     const sides = (['home', 'away'] as const).map((side) => {
       const there = shown[side]
-      return there.kind === 'team'
+      if (there.kind !== 'team') {
+        return { id: there.of[0].id, lineup: emptyLineup(session.playersPerTeam) }
+      }
+      /* Someone listed to come in is in the next match as it stands, though a place is still owed. */
+      const queued = changes.flatMap((change) => (change.side === side ? change.queued : []))
+      return queued.length === 0
         ? there.sheet
-        : { id: there.of[0].id, lineup: emptyLineup(session.playersPerTeam) }
+        : {
+            ...there.sheet,
+            lineup: { ...there.sheet.lineup, bench: [...there.sheet.lineup.bench, ...queued] },
+          }
     })
     const [home, away] = sides
     return dayLine({
@@ -431,7 +464,7 @@ export function useMatchUp({
       ...(live ? { live } : {}),
       ...(bare || !home || !away ? {} : { next: { home, away } }),
     })
-  }, [mode, rotation, finished, live, bare, shown, session.playersPerTeam])
+  }, [mode, rotation, finished, live, bare, shown, changes, session.playersPerTeam])
 
   /** Which sides may change team, and the teams that can come in. */
   const entry = useMemo(() => {
@@ -491,15 +524,6 @@ export function useMatchUp({
     session,
   ])
 
-  const hint = useMemo<MatchUpHint>(() => {
-    if (mode !== 'live' || !last || live) return undefined
-    const outcome = outcomeOf(scoreOf(last.match, last.events))
-    if (outcome === 'draw') return { kind: 'draw' }
-    const winner = sideStart(last.match, last.events, outcome)
-    const wins = winner ? streakOf(played, winner.id) : 0
-    return winner && wins >= 2 ? { kind: 'streak', team: winner, wins } : undefined
-  }, [mode, last, played, live])
-
   function adjust([home, away]: readonly TeamSheet[]): void {
     if (!home || !away) return
     setPlan({ ...plan, sides: { home, away, keepAsTeams: pair.keepAsTeams } })
@@ -522,6 +546,115 @@ export function useMatchUp({
       }
     }
     setPlan({ ...plan, sides: { ...sides, keepAsTeams: pair.keepAsTeams } })
+  }
+
+  /** Name someone for a side, in place of someone else when given. */
+  function fill(side: Side, playerId: PlayerId, replacing?: PlayerId): void {
+    if (plan.sides) {
+      byHandWith({ side, playerId }, replacing === undefined ? [] : [replacing])
+      return
+    }
+    const out = [
+      ...(plan.out ?? []).filter((id) => id !== playerId),
+      ...(replacing === undefined ? [] : [replacing]),
+    ]
+    setPlan({
+      ...without(plan, 'out'),
+      picks: [
+        ...(plan.picks ?? []).filter(
+          (pick) => pick.playerId !== playerId && pick.playerId !== replacing,
+        ),
+        { teamId: (sheetAt(side) ?? pair[side]).id, playerId },
+      ],
+      ...(out.length === 0 ? {} : { out }),
+    })
+  }
+
+  /** Keep someone out of this match. */
+  function sitOut(playerId: PlayerId): void {
+    if (plan.sides) {
+      byHandWith(undefined, [playerId])
+      return
+    }
+    setPlan({
+      ...plan,
+      picks: (plan.picks ?? []).filter((pick) => pick.playerId !== playerId),
+      out: [...(plan.out ?? []).filter((id) => id !== playerId), playerId],
+    })
+  }
+
+  /** Take back what was said about someone: the rules decide again. */
+  function release(playerId: PlayerId): void {
+    setPlan({
+      ...plan,
+      picks: (plan.picks ?? []).filter((pick) => pick.playerId !== playerId),
+      out: (plan.out ?? []).filter((id) => id !== playerId),
+    })
+  }
+
+  const named = new Set((plan.picks ?? []).map((pick) => pick.playerId))
+  const resting = new Set(plan.out ?? [])
+
+  /**
+   * The side someone outside goes to with one tap: the one with a place free,
+   * else the one that owes a place. `undefined` with both or neither: the
+   * screen asks which.
+   */
+  function sideFor(): Side | undefined {
+    const open = (['home', 'away'] as const).filter((side) => {
+      const sheet = sheetAt(side)
+      return (
+        sheet !== undefined && squadOf(sheet.lineup).length > 0 && sheet.lineup.slots.includes(null)
+      )
+    })
+    if (open.length === 1) return open[0]
+    if (open.length > 1) return undefined
+    const owing = needs.flatMap((need) => (need.kind === 'leaves' ? [need.side] : []))
+    return owing.length === 1 ? owing[0] : undefined
+  }
+
+  /** Told to rest while the line brings people in: back to the line is enough. */
+  function onlyRests(playerId: PlayerId): boolean {
+    return resting.has(playerId) && rules.enters === 'line' && !plan.sides
+  }
+
+  /** Bring someone in. False when the screen must ask which side first. */
+  function comeIn(playerId: PlayerId, side?: Side): boolean {
+    if (side === undefined && onlyRests(playerId)) {
+      release(playerId)
+      return true
+    }
+    const target = side ?? sideFor()
+    if (target === undefined) return false
+    fill(target, playerId)
+    return true
+  }
+
+  /**
+   * Put someone of a side in its goal, whoever is there taking their place.
+   * A place on the pitch is not a rule's to give, so the match becomes both
+   * sides by hand.
+   */
+  function intoGoal(side: Side, playerId: PlayerId): void {
+    const { lineup } = pair[side]
+    const at = lineup.slots.indexOf(playerId)
+    const inGoal = lineup.slots[0] ?? null
+    const slots = lineup.slots.map((id, index) =>
+      index === 0 ? playerId : index === at ? inGoal : id,
+    )
+    const bench =
+      at === -1
+        ? [...lineup.bench.filter((id) => id !== playerId), ...(inGoal === null ? [] : [inGoal])]
+        : lineup.bench
+    const changed = { ...pair[side], lineup: { ...lineup, slots, bench } }
+    setPlan({
+      ...plan,
+      sides: {
+        home: side === 'home' ? changed : pair.home,
+        away: side === 'away' ? changed : pair.away,
+        keepAsTeams: pair.keepAsTeams,
+      },
+    })
   }
 
   return {
@@ -573,58 +706,81 @@ export function useMatchUp({
     /** Everyone of the day: who plays next and the people outside, in the order they come in. */
     line,
     entry,
-    hint,
+    session,
+    /** The rules the day prepares its next match by. */
+    rules,
+    /** What the screen still asks before the match can start as shown. */
+    needs,
+    /** The rules that decided something, or could not, each one line. */
+    notes,
+    /** Who leaves and who comes in, by shirt: the "Sai" and "Entra" rows. */
+    changes,
+    /** A draw nobody decided yet: nobody is chosen to stay. */
+    undecided: needs.some((need) => need.kind === 'stays'),
+    /** Nothing holds the start. Always true for a choice that follows no rule. */
+    startable,
     /** Whether anything was said over the proposal. */
     touched:
       plan.sides !== undefined ||
       (shared !== undefined && (plan.rule !== undefined || plan.stays !== undefined)) ||
       (plan.picks?.length ?? 0) > 0 ||
       (plan.out?.length ?? 0) > 0 ||
-      (plan.entering?.length ?? 0) > 0,
-    /** Name someone for a side, in place of someone else when given. */
-    fill(side: Side, playerId: PlayerId, replacing?: PlayerId) {
-      if (plan.sides) {
-        byHandWith({ side, playerId }, replacing === undefined ? [] : [replacing])
-        return
-      }
-      const out = [
-        ...(plan.out ?? []).filter((id) => id !== playerId),
-        ...(replacing === undefined ? [] : [replacing]),
-      ]
-      setPlan({
-        ...without(plan, 'out'),
-        picks: [
-          ...(plan.picks ?? []).filter(
-            (pick) => pick.playerId !== playerId && pick.playerId !== replacing,
-          ),
-          { teamId: (sheetAt(side) ?? pair[side]).id, playerId },
-        ],
-        ...(out.length === 0 ? {} : { out }),
-      })
+      (plan.entering?.length ?? 0) > 0 ||
+      (plan.draw ?? 0) > 0,
+    fill,
+    sitOut,
+    release,
+    /** "Sai": a tap on someone on a side takes them out of this match. */
+    leave: sitOut,
+    comeIn,
+    /** Whether `comeIn` needs no question: one tap on someone outside is enough. */
+    entersAtOnce(playerId: PlayerId): boolean {
+      return onlyRests(playerId) || sideFor() !== undefined
     },
-    /** Keep someone out of this match. */
-    sitOut(playerId: PlayerId) {
-      if (plan.sides) {
-        byHandWith(undefined, [playerId])
-        return
+    intoGoal,
+    /**
+     * A tap on a name under "Sai": back to the team. Someone the criterion
+     * listed is named to stay, so the next by the criterion is listed; someone
+     * whose whole team leaves plays on for the side that has room. False when
+     * the screen must ask which side.
+     */
+    putBack(playerId: PlayerId): boolean {
+      if (resting.has(playerId)) {
+        release(playerId)
+        return true
       }
-      setPlan({
-        ...plan,
-        picks: (plan.picks ?? []).filter((pick) => pick.playerId !== playerId),
-        out: [...(plan.out ?? []).filter((id) => id !== playerId), playerId],
-      })
+      const change = changes.find((row) => row.out.includes(playerId))
+      if (change?.side === undefined) return comeIn(playerId)
+      fill(change.side, playerId)
+      return true
     },
-    /** Take back what was said about someone: the proposal decides again. */
-    release(playerId: PlayerId) {
+    /** A tap on a name under "Entra": back outside, for this match. */
+    sendBack(playerId: PlayerId) {
+      if (named.has(playerId)) release(playerId)
+      else sitOut(playerId)
+    },
+    /** "Sortear de novo": other people by the same draw, the same on every device. */
+    drawAgain() {
+      setPlan({ ...plan, draw: ((plan.draw ?? 0) + 1) % 100 })
+    },
+    /**
+     * A draw's answer: the team that stays, or a coin. The coin is tossed
+     * here and stored as the team it picked, so every device shows the same.
+     */
+    decideDraw(answer: TeamId | 'coin') {
+      const between = needs.flatMap((need) => (need.kind === 'stays' ? [...need.between] : []))
+      const stays = answer === 'coin' ? between[Math.random() < 0.5 ? 0 : 1] : answer
+      if (stays === undefined) return
+      setHandKey(undefined)
       setPlan({
-        ...plan,
-        picks: (plan.picks ?? []).filter((pick) => pick.playerId !== playerId),
-        out: (plan.out ?? []).filter((id) => id !== playerId),
+        ...without(plan, 'sides', 'rule', 'stays', 'entering'),
+        rule: 'winnerStays',
+        stays,
       })
     },
     /** Who was named or kept out by hand. */
-    named: new Set((plan.picks ?? []).map((pick) => pick.playerId)),
-    resting: new Set(plan.out ?? []),
+    named,
+    resting,
     /** The teams on the board: only one of them can keep a borrowed player. */
     boardTeamIds: new Set(teams.map((team) => team.id)),
     /** The team that comes in on a side. */

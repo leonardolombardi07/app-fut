@@ -1,9 +1,17 @@
-import { samePlace, sessionTimesOf, type Session } from '@repo/domain'
+import {
+  rotationRulesOf,
+  samePlace,
+  sameRotationRules,
+  sessionTimesOf,
+  type RotationRules,
+  type Session,
+} from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
+import { Switch } from '@/components/ui/switch'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import {
   cancelSession,
@@ -11,12 +19,14 @@ import {
   setSessionPlaces,
   setSessionRules,
   setSessionTimes,
+  useGroup,
 } from '@/lib/data'
 import {
   PlacesEditor,
   storedPlaces,
   type PlacesDraft,
 } from '../../../../-shared/places/places-sheet'
+import { RotationRulesFields } from '../../../../-shared/rotation-rules-fields'
 import { DeleteSession } from '../../../../-shared/session-menu'
 import { SessionRules, nameOf, rulesOf, type RulesDraft } from '../session-rules'
 import {
@@ -30,7 +40,17 @@ import {
 import { type SettingsSection } from './settings-section'
 
 /** What was changed in the form and not yet saved; a part left alone is absent. */
-type Drafts = { rules?: RulesDraft; times?: TimesDraft; places?: PlacesDraft }
+type Drafts = {
+  rules?: RulesDraft
+  times?: TimesDraft
+  places?: PlacesDraft
+  /** `null` follows the group's rules. */
+  rotation?: RotationRules | null
+}
+
+function sameRotation(a: RotationRules | null, b: RotationRules | null): boolean {
+  return a === null || b === null ? a === b : sameRotationRules(a, b)
+}
 
 function sameRules(a: RulesDraft, b: RulesDraft): boolean {
   return (
@@ -47,7 +67,7 @@ function samePlaces(a: PlacesDraft, b: PlacesDraft): boolean {
 
 /** The parts that differ from what is stored now. */
 function changesOf(drafts: Drafts, session: Session): Drafts {
-  const { rules, times, places } = drafts
+  const { rules, times, places, rotation } = drafts
   const readBack = times === undefined ? undefined : readTimes(times, session)
   return {
     ...(rules === undefined || sameRules(rules, rulesOf(session)) ? {} : { rules }),
@@ -58,6 +78,9 @@ function changesOf(drafts: Drafts, session: Session): Drafts {
     ...(places === undefined || samePlaces(places, storedPlaces({ kind: 'session', session }))
       ? {}
       : { places }),
+    ...(rotation === undefined || sameRotation(rotation, session.rotation ?? null)
+      ? {}
+      : { rotation }),
   }
 }
 
@@ -66,30 +89,33 @@ function changesOf(drafts: Drafts, session: Session): Drafts {
  * were saved.
  */
 async function save(session: Session, changes: Drafts): Promise<Record<keyof Drafts, boolean>> {
-  const { rules, times, places } = changes
+  const { rules, times, places, rotation } = changes
   const before = rulesOf(session)
-  const rulesSaved =
-    rules === undefined
+  const renamed =
+    rules === undefined || nameOf(rules) === nameOf(before)
       ? true
-      : Promise.all([
-          nameOf(rules) === nameOf(before)
-            ? true
-            : renameSession({ sessionId: session.id, name: nameOf(rules) }),
-          rules.playersPerTeam === before.playersPerTeam &&
-          rules.matchMinutes === before.matchMinutes &&
-          rules.capacity === before.capacity
-            ? true
-            : setSessionRules({
-                sessionId: session.id,
-                ...(rules.playersPerTeam === before.playersPerTeam
-                  ? {}
-                  : { playersPerTeam: rules.playersPerTeam }),
-                ...(rules.matchMinutes === before.matchMinutes
-                  ? {}
-                  : { matchMinutes: rules.matchMinutes }),
-                ...(rules.capacity === before.capacity ? {} : { capacity: rules.capacity }),
-              }),
-        ]).then((all) => all.every(Boolean))
+      : renameSession({ sessionId: session.id, name: nameOf(rules) })
+  /* How it is played and how it rotates are one command: sent once, with what changed of each. */
+  const played =
+    rules === undefined
+      ? {}
+      : {
+          ...(rules.playersPerTeam === before.playersPerTeam
+            ? {}
+            : { playersPerTeam: rules.playersPerTeam }),
+          ...(rules.matchMinutes === before.matchMinutes
+            ? {}
+            : { matchMinutes: rules.matchMinutes }),
+          ...(rules.capacity === before.capacity ? {} : { capacity: rules.capacity }),
+        }
+  const ruled =
+    Object.keys(played).length === 0 && rotation === undefined
+      ? true
+      : setSessionRules({
+          sessionId: session.id,
+          ...played,
+          ...(rotation === undefined ? {} : { rotation }),
+        })
   const timesRead = times === undefined ? undefined : readTimes(times, session)
   const timesSaved =
     times === undefined
@@ -106,14 +132,25 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
             sessionId: session.id,
             places: { main: places.main, uses: places.list },
           })
-  const [rulesOk, timesOk, placesOk] = await Promise.all([rulesSaved, timesSaved, placesSaved])
-  return { rules: rulesOk, times: timesOk, places: placesOk }
+  const [renameOk, ruledOk, timesOk, placesOk] = await Promise.all([
+    renamed,
+    ruled,
+    timesSaved,
+    placesSaved,
+  ])
+  return {
+    rules: renameOk && ruledOk,
+    times: timesOk,
+    places: placesOk,
+    rotation: ruledOk,
+  }
 }
 
 /**
  * Everything an organizer sets about one pelada, in one sheet: how it is
- * played, when, where, and calling it off or deleting it. The header opens it
- * at the part that was tapped (its date, its pin, its cog). The three parts
+ * played, when, where, how its matches rotate, and calling it off or deleting
+ * it. The header opens it at the part that was tapped (its date, its pin, its
+ * cog; the next match's cog opens the rotation). The parts
  * are one form, saved with the button in the footer (C10.4.3, asked for by
  * the product owner over live edits); closing with changes not saved asks
  * first. Calling the day off and deleting it act at once, each asking first.
@@ -135,6 +172,9 @@ export function SettingsSheet({
   const [drafts, setDrafts] = useState<Drafts>({})
   const [saving, setSaving] = useState(false)
   const [asking, setAsking] = useState(false)
+  const group = useGroup(session.groupId)
+  /* The day's own rules, or `null` while it follows its group. */
+  const rotation = drafts.rotation === undefined ? (session.rotation ?? null) : drafts.rotation
   /* A called-off day has nothing left to set: only deleting it. */
   const cancelled = session.status === 'cancelled'
   const changes = changesOf(drafts, session)
@@ -157,6 +197,7 @@ export function SettingsSheet({
         ...(saved.rules || changes.rules === undefined ? {} : { rules: changes.rules }),
         ...(saved.times || changes.times === undefined ? {} : { times: changes.times }),
         ...(saved.places || changes.places === undefined ? {} : { places: changes.places }),
+        ...(saved.rotation || changes.rotation === undefined ? {} : { rotation: changes.rotation }),
       }
       if (Object.keys(left).length === 0) close()
       else setDrafts(left)
@@ -228,6 +269,11 @@ export function SettingsSheet({
               label: intl.formatMessage({ id: 'rules.section.places' }),
               testId: 'settings-places',
             },
+            {
+              value: 'rotation',
+              label: intl.formatMessage({ id: 'rules.section.rotation' }),
+              testId: 'settings-rotation',
+            },
           ]}
         >
           <TabPanel value="general" className="flex flex-col gap-6">
@@ -260,6 +306,28 @@ export function SettingsSheet({
                 onChange: (places) => {
                   setDrafts({ ...drafts, places })
                 },
+              }}
+            />
+          </TabPanel>
+          <TabPanel value="rotation" className="flex flex-col gap-4">
+            <Switch
+              label={intl.formatMessage({ id: 'rotation.followGroup' })}
+              help={intl.formatMessage({ id: 'rotation.followGroup.help' })}
+              checked={rotation === null}
+              onCheckedChange={(follows) => {
+                /* Rules of its own start as the ones it was following. */
+                setDrafts({
+                  ...drafts,
+                  rotation: follows ? null : rotationRulesOf(undefined, group),
+                })
+              }}
+            />
+            <RotationRulesFields
+              testId="settings-rotation-rules"
+              disabled={rotation === null}
+              value={rotation ?? rotationRulesOf(undefined, group)}
+              onChange={(next) => {
+                setDrafts({ ...drafts, rotation: next })
               }}
             />
           </TabPanel>
