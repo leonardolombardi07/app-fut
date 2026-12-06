@@ -636,7 +636,7 @@ function Form({
           value={assistId ?? ''}
           data-testid="event-assist"
           options={[
-            { value: '', label: intl.formatMessage({ id: 'event.nobody' }) },
+            { value: '', label: intl.formatMessage({ id: 'event.assist.none' }) },
             ...assistList,
           ]}
           onValueChange={(value) => {
