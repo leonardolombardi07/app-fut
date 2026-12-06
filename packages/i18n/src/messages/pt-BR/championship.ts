@@ -416,6 +416,9 @@ export const championship = {
   'championship.new.participants.done': 'Pronto',
   'championship.new.places': 'Locais',
   'championship.dates': 'Datas',
+  'championship.details': 'Detalhes',
+  'championship.details.title': 'Sobre o campeonato',
+  'championship.details.public': 'Página pública',
   'championship.dates.start': 'Começa em',
   'championship.dates.end': 'Termina em',
   'championship.dates.help':
