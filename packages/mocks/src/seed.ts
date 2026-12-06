@@ -565,6 +565,7 @@ export function createSeed(now: Date): Seed {
       name: 'Arena Lagoa',
       neighborhood: 'Lagoa',
       city: 'Rio de Janeiro',
+      location: { lat: -22.9737, lng: -43.2163 },
       courts: [
         {
           id: 'court-lagoa-1',

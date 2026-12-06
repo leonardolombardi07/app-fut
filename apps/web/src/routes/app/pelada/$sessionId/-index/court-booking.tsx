@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { CalendarCheck, CalendarPlus } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
+import { cn } from '@/lib/cn'
 import { useBookings, useVenues } from '@/lib/data'
 
 /**
@@ -17,7 +18,11 @@ export function CourtBooking({ session }: { session: Session }) {
       row.purpose.kind === 'session' && row.purpose.sessionId === session.id && holdsCourt(row),
   )
   if (!venue) return null
-  const link = buttonClass({ variant: 'secondary', fullWidth: true })
+  /* A long venue name wraps inside the button instead of running out of it. */
+  const link = cn(
+    buttonClass({ variant: 'secondary', fullWidth: true }),
+    'py-2 text-center whitespace-normal',
+  )
   if (!booking) {
     return (
       <Link
@@ -27,7 +32,7 @@ export function CourtBooking({ session }: { session: Session }) {
         className={link}
         data-testid="session-book-court"
       >
-        <CalendarPlus aria-hidden="true" className="size-4" />
+        <CalendarPlus aria-hidden="true" className="size-4 shrink-0" />
         <FormattedMessage id="session.court.book" values={{ venue: venue.name }} />
       </Link>
     )
@@ -40,7 +45,7 @@ export function CourtBooking({ session }: { session: Session }) {
       className={link}
       data-testid="session-court-booked"
     >
-      <CalendarCheck aria-hidden="true" className="size-4" />
+      <CalendarCheck aria-hidden="true" className="size-4 shrink-0" />
       <FormattedMessage
         id={
           bookingOutOfStep(booking, session)

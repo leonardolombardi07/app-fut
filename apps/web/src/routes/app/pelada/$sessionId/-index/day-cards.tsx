@@ -17,7 +17,7 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { ChevronDown, ChevronRight, Pencil } from 'lucide-react'
+import { ChevronDown, ChevronRight, Pencil, Receipt } from 'lucide-react'
 import { Suspense, useId, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -41,6 +41,7 @@ import { pickableMatches } from '../-shared/recording/match-picker-sheet'
 import { type TeamPages } from '../-shared/team-link'
 import { type SessionDay } from '../-shared/use-session-day'
 import { type SessionPlay } from '../-shared/use-session-play'
+import { QuickExpense } from './quick-expense'
 
 /*
  * The overview's cards: a glance at each area of the pelada and the way into
@@ -302,8 +303,16 @@ export function LatestMatchesCard({
  * count only what this person may see, and who still owes is for who sees
  * everyone. Base register only.
  */
-export function LedgerCard({ session }: { session: Session }) {
+export function LedgerCard({
+  session,
+  money,
+}: {
+  session: Session
+  /** The viewer manages the caixa: an empty one offers to record the first expense. */
+  money: boolean
+}) {
   const intl = useIntl()
+  const [spending, setSpending] = useState(false)
   const format = useFormat()
   const viewer = useViewer().playerId
   const group = useGroup(session.groupId)
@@ -345,11 +354,28 @@ export function LedgerCard({ session }: { session: Session }) {
         </p>
       ) : null}
       {seen.length === 0 ? (
-        planned ? null : (
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="embedded.ledger.empty" />
-          </p>
-        )
+        <>
+          {planned ? null : (
+            <p className="text-sm text-text-muted">
+              <FormattedMessage id="embedded.ledger.empty" />
+            </p>
+          )}
+          {money && session.status !== 'cancelled' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              className="self-start"
+              aria-haspopup="dialog"
+              data-testid="overview-ledger-expense"
+              onClick={() => {
+                setSpending(true)
+              }}
+            >
+              <Receipt aria-hidden="true" className="size-4 shrink-0" />
+              <FormattedMessage id="session.quick.expense" />
+            </Button>
+          ) : null}
+        </>
       ) : (
         <div className="grid grid-cols-2 gap-2">
           <Tile
@@ -378,6 +404,14 @@ export function LedgerCard({ session }: { session: Session }) {
       <AreaLink area="ledger" sessionId={session.id}>
         <FormattedMessage id="session.card.ledger" />
       </AreaLink>
+      {spending ? (
+        <QuickExpense
+          session={session}
+          onClose={() => {
+            setSpending(false)
+          }}
+        />
+      ) : null}
     </Card>
   )
 }

@@ -24,6 +24,7 @@ import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { type SessionDay } from '../-shared/use-session-day'
 import { QuickExpense } from './quick-expense'
 import { CourtBooking } from './court-booking'
+import { SetupSteps, isSetUp } from './setup-steps'
 
 const tileClass = cn(
   'flex min-h-14 min-w-0 cursor-pointer items-center gap-2 rounded-xl border border-border px-3 py-2 text-left text-sm font-semibold break-words',
@@ -51,6 +52,7 @@ export function QuickActions({
   money,
   inviteId,
   onAddGuest,
+  onOpenList,
 }: {
   day: SessionDay
   recording: Recording
@@ -59,6 +61,8 @@ export function QuickActions({
   /** The session's invite, when one was made, to see it as a guest would. */
   inviteId: InviteId | undefined
   onAddGuest: () => void
+  /** Opens who is coming, beside the overview. */
+  onOpenList: () => void
 }) {
   const { session, can, play } = day
   const intl = useIntl()
@@ -101,14 +105,25 @@ export function QuickActions({
   const playing = play.matches.some((match) => match.status === 'live')
   /* Asking the network is for a day still ahead: the server refuses a call for one that started. */
   const hires = can('call.manage') && session.status === 'scheduled'
+  /*
+   * A pelada just made has nobody and no teams: the next steps lead instead of
+   * the day's board, which has nothing to run until both are there.
+   */
+  const settingUp = manages && session.status === 'scheduled' && !isSetUp(day)
 
   return (
     /* Sized by its own box: in a narrow column of the overview the tiles stack instead of crushing their labels. */
     <Card className="@container flex flex-col gap-3" data-testid="quick-actions">
       <div className="flex items-center gap-1">
         <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-          <FormattedMessage id="session.quick.title" />
+          <FormattedMessage id={settingUp ? 'session.setup.title' : 'session.quick.title'} />
         </h2>
+        {settingUp ? (
+          <FieldHelp
+            label={intl.formatMessage({ id: 'session.setup.title' })}
+            help={intl.formatMessage({ id: 'session.setup.help' })}
+          />
+        ) : null}
         {/* What the recording tiles take is an explanation, not something to read every time. */}
         {records && started ? (
           <FieldHelp
@@ -117,7 +132,8 @@ export function QuickActions({
           />
         ) : null}
       </div>
-      {manages && open ? (
+      {settingUp ? <SetupSteps day={day} onAddPlayer={onAddGuest} onOpenList={onOpenList} /> : null}
+      {manages && open && !settingUp ? (
         <div className="flex flex-col gap-1">
           <Link
             to="/app/pelada/$sessionId/campo"
@@ -166,7 +182,7 @@ export function QuickActions({
             ) : null}
           </>
         ) : null}
-        {manages && open ? (
+        {manages && open && !settingUp ? (
           <>
             <button
               type="button"
@@ -236,7 +252,7 @@ export function QuickActions({
             )}
           </>
         ) : null}
-        {records && open ? (
+        {records && open && !settingUp ? (
           <Link
             to="/app/pelada/$sessionId/times"
             params={{ sessionId }}

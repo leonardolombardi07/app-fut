@@ -13,6 +13,7 @@ import {
   type SessionId,
   type Venue,
 } from '@repo/domain'
+import { useNavigate } from '@tanstack/react-router'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -80,6 +81,7 @@ export function BookingSheet({
 }) {
   const intl = useIntl()
   const format = useFormat()
+  const navigate = useNavigate()
   const formId = useId()
   const [sending, setSending] = useState(false)
   const [draft, setDraft] = useState<Draft>(() => {
@@ -217,15 +219,27 @@ export function BookingSheet({
           event.preventDefault()
           if (!ready) return
           setSending(true)
+          const purpose = purposeOf()
           void requestBooking({
             venueId: venue.id,
             courtId: draft.courtId,
             ...(groupId === undefined ? {} : { groupId }),
-            purpose: purposeOf(),
+            purpose,
             spans: spans.slice(0, repeats),
           }).then((applied) => {
             setSending(false)
-            if (applied) onClose()
+            if (!applied) return
+            onClose()
+            /*
+             * Asked for from a pelada, for that pelada: back to it, where the
+             * booking now shows. The venue's agenda was only the way there.
+             */
+            if (purpose.kind === 'session' && purpose.sessionId === start.sessionId) {
+              void navigate({
+                to: '/app/pelada/$sessionId',
+                params: { sessionId: purpose.sessionId },
+              })
+            }
           })
         }}
       >
