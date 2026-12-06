@@ -1,17 +1,7 @@
 import { type Session } from '@repo/domain'
-import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import {
-  ChevronRight,
-  ClipboardList,
-  Hash,
-  ListPlus,
-  Plus,
-  Swords,
-  Timer,
-  type LucideIcon,
-} from 'lucide-react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { ClipboardList, Hash, ListPlus, Plus, Timer } from 'lucide-react'
+import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
 import { useSession } from '@/lib/data'
@@ -23,6 +13,7 @@ import { MatchRow } from '../-shared/match-row'
 import { MatchMenu } from './-index/match-menu'
 import { SessionHub } from '../-shared/session-hub'
 import { useRecording } from '../-shared/recording/use-recording'
+import { NewMatchWay, Shortcut, shortcutClass } from '../-shared/recording/ways'
 import { useTeamPages } from '../-shared/team-link'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay } from '../-shared/use-session-day'
@@ -44,37 +35,10 @@ function GuardedMatches({ session }: { session: Session }) {
   return useSessionAccess(session) === 'visitor' ? <NotFound /> : <Matches session={session} />
 }
 
-const wayClass =
-  'flex min-h-16 w-full items-center gap-3 rounded-2xl border border-border p-3 text-left hover:bg-surface-muted'
-
-function Way({
-  icon: Icon,
-  titleId,
-  hintId,
-}: {
-  icon: LucideIcon
-  titleId: MessageKey
-  hintId: MessageKey
-}) {
-  return (
-    <>
-      <Icon aria-hidden="true" className="size-6 shrink-0" />
-      <span className="min-w-0 flex-1">
-        <span className="block font-semibold">
-          <FormattedMessage id={titleId} />
-        </span>
-        <span className="block text-sm text-text-muted">
-          <FormattedMessage id={hintId} />
-        </span>
-      </span>
-      <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-    </>
-  )
-}
-
 /*
- * Recording is never a mode. The ways sit side by side from least to most
- * work, can be mixed within a day, and anything can be completed later.
+ * Recording is never a mode. "Nova partida" leads (C15.11); the quicker ways
+ * are shortcuts under it, from most to least of the match they keep. They can
+ * be mixed within a day, and anything can be completed later.
  */
 function Matches({ session }: { session: Session }) {
   const intl = useIntl()
@@ -140,58 +104,63 @@ function Matches({ session }: { session: Session }) {
 
           {records ? (
             <Section title={intl.formatMessage({ id: 'matches.record' })}>
-              <button
-                type="button"
-                data-testid="way-tally"
-                className={wayClass}
-                onClick={recording.tally}
-              >
-                <Way icon={Hash} titleId="matches.way.tally" hintId="matches.way.tally.hint" />
-              </button>
-              <button
-                type="button"
-                data-testid="way-result"
-                className={wayClass}
-                onClick={recording.result}
-              >
-                <Way
-                  icon={ClipboardList}
-                  titleId="matches.way.result"
-                  hintId="matches.way.result.hint"
-                />
-              </button>
-              <button
-                type="button"
-                data-testid="way-match"
-                className={wayClass}
-                onClick={recording.match}
-              >
-                <Way icon={Swords} titleId="matches.way.match" hintId="matches.way.match.hint" />
-              </button>
-              {recording.event ? (
-                <button
-                  type="button"
-                  data-testid="way-event"
-                  className={wayClass}
-                  onClick={recording.event}
-                >
-                  <Way
-                    icon={ListPlus}
-                    titleId="matches.way.event"
-                    hintId="matches.way.event.hint"
-                  />
-                </button>
-              ) : null}
-              {runsLive ? (
-                <Link
-                  to="/app/pelada/$sessionId/campo"
-                  params={{ sessionId: session.id }}
-                  data-testid="way-live"
-                  className={wayClass}
-                >
-                  <Way icon={Timer} titleId="matches.way.live" hintId="matches.way.live.hint" />
-                </Link>
-              ) : null}
+              <NewMatchWay onClick={recording.match} />
+              <div className="@container">
+                <div className="grid grid-cols-1 gap-2 @md:grid-cols-2">
+                  {runsLive ? (
+                    <Link
+                      to="/app/pelada/$sessionId/campo"
+                      params={{ sessionId: session.id }}
+                      data-testid="way-live"
+                      className={shortcutClass}
+                    >
+                      <Shortcut
+                        icon={Timer}
+                        titleId="matches.way.live"
+                        hintId="matches.way.live.hint"
+                      />
+                    </Link>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-testid="way-result"
+                    className={shortcutClass}
+                    onClick={recording.result}
+                  >
+                    <Shortcut
+                      icon={ClipboardList}
+                      titleId="matches.way.result"
+                      hintId="matches.way.result.hint"
+                    />
+                  </button>
+                  {recording.event ? (
+                    <button
+                      type="button"
+                      data-testid="way-event"
+                      className={shortcutClass}
+                      onClick={recording.event}
+                    >
+                      <Shortcut
+                        icon={ListPlus}
+                        titleId="matches.way.event"
+                        hintId="matches.way.event.hint"
+                      />
+                    </button>
+                  ) : null}
+                  <button
+                    type="button"
+                    data-testid="way-tally"
+                    className={shortcutClass}
+                    onClick={recording.tally}
+                  >
+                    <Shortcut
+                      icon={Hash}
+                      titleId="matches.way.tally"
+                      hintId="matches.way.tally.hint"
+                    />
+                  </button>
+                </div>
+              </div>
             </Section>
           ) : null}
         </div>

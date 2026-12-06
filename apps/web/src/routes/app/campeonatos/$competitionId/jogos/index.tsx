@@ -245,7 +245,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
             </div>
             <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2 2xl:grid-cols-3">
               {section.games.map((match) => (
-                <li key={match.id} className="flex min-w-0 items-start gap-1">
+                <li key={match.id} className="min-w-0">
                   {match.context.kind === 'competition' && match.context.group !== undefined ? (
                     <p className="sr-only">
                       <FormattedMessage
@@ -271,21 +271,23 @@ function Games({ championship, manages }: { championship: Championship; manages:
                     }
                     clashes={clashes.get(match.id)?.length ?? 0}
                     page={{ competitionId: competition.id }}
+                    menu={
+                      manages ? (
+                        <GameMenu
+                          championship={championship}
+                          match={match}
+                          home={teamNameById(teamName, teams, match.homeTeamId)}
+                          away={teamNameById(teamName, teams, match.awayTeamId)}
+                          onSchedule={() => {
+                            gameSheets.schedule(match)
+                          }}
+                          onEdit={() => {
+                            gameSheets.edit(match)
+                          }}
+                        />
+                      ) : undefined
+                    }
                   />
-                  {manages ? (
-                    <GameMenu
-                      championship={championship}
-                      match={match}
-                      home={teamNameById(teamName, teams, match.homeTeamId)}
-                      away={teamNameById(teamName, teams, match.awayTeamId)}
-                      onSchedule={() => {
-                        gameSheets.schedule(match)
-                      }}
-                      onEdit={() => {
-                        gameSheets.edit(match)
-                      }}
-                    />
-                  ) : null}
                 </li>
               ))}
             </ul>
