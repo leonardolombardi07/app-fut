@@ -47,6 +47,7 @@ import { ViewMenu, type ViewOption } from '../view-menu'
 import { FilterPanel } from './filter-panel'
 import { CardDisplayPanel } from './card-display-panel'
 import { GenerateSheet } from './generate-sheet'
+import { PitchActions } from './pitch-actions'
 import { SetupChoices } from './setup-choices'
 import { SortMenu } from './sort-menu'
 import { TeamLink } from './team-link'
@@ -92,11 +93,17 @@ export function BoardEditor({
   next,
   above,
   status,
+  help,
+  floatingActions = false,
 }: {
   /** A row of the owner's above the toolbar: what is going on around the teams. */
   above?: ReactNode
   /** Read-only marks on columns and cards for what is going on. Absent: only the teams. */
   status?: BoardStatus | undefined
+  /** What there is to know about these teams, behind a "?" in the toolbar (`FieldHelp`). */
+  help?: ReactNode
+  /** On the Campo, a phone gets a small floating button for adding people (`PitchActions`). */
+  floatingActions?: boolean
   place: BoardPlace
   groupId: GroupId
   /** The teams shown, from `useBoardTeams`. */
@@ -277,6 +284,7 @@ export function BoardEditor({
             attributes
           />
         ) : null}
+        {help}
         {filtering ? (
           <span
             className="inline-flex min-h-9 items-center gap-1 rounded-full bg-surface pl-3 text-sm font-semibold max-sm:hidden"
@@ -456,6 +464,12 @@ export function BoardEditor({
           onParticipants={onParticipants}
           adding={editable ? adding : undefined}
           contentClass={zoomClass[zoom]}
+          dock
+          floating={
+            floatingActions && editable ? (
+              <PitchActions teams={teams} adding={adding} onParticipants={onParticipants} />
+            ) : undefined
+          }
           teamMenu={
             editable
               ? (team) => (

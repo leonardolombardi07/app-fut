@@ -1,4 +1,5 @@
 import {
+  positionsOf,
   spotsOf,
   squadOf,
   waitingOf,
@@ -40,6 +41,7 @@ import { CompareIcon } from '../compare-icon'
 import { PitchHeading } from './pitch-heading'
 import { QuickCompare } from './quick-compare'
 import { TeamShape } from './team-shape'
+import { WaitingDock, WaitingDockItem } from './waiting-dock'
 import { useTeamName } from '@/lib/team-label'
 
 const dropButton =
@@ -113,8 +115,8 @@ function targetsOf(
  * places: onto a free one to take it, onto a player to trade, onto the grass
  * to stand there. Editing, people stand where they are put, and the formation
  * follows the zones they stand in. Drag; or tap a player and then where they
- * go; or, with a player selected, the arrow keys: all end in the same domain
- * move.
+ * go; or tap a free place and then who takes it; or, with a player selected,
+ * the arrow keys: all end in the same domain move.
  */
 export function LineupEditor<Team extends TeamSheet>({
   teams,
@@ -138,6 +140,8 @@ export function LineupEditor<Team extends TeamSheet>({
   onParticipants,
   adding,
   contentClass,
+  dock = false,
+  floating,
 }: {
   teams: Team[]
   /** Show only this team. The others still say who is not waiting. */
@@ -184,11 +188,24 @@ export function LineupEditor<Team extends TeamSheet>({
   adding?: BoardAdding | undefined
   /** On the waiting area and the pitches, such as the board's zoom. */
   contentClass?: string | undefined
+  /**
+   * Who waits stays within reach of every pitch (`WaitingDock`): pinned over
+   * the pitches where the editor is narrow, a column beside them where it is
+   * wide. For a board of several teams; one team in focus has them beside it.
+   */
+  dock?: boolean
+  /**
+   * Something floating over the editor's foot on a phone, such as an actions
+   * button. Out of the way while a selection's bar is there.
+   */
+  floating?: ReactNode
 }) {
   const intl = useIntl()
   const called = useTeamName()
   const format = useFormat()
   const [tapped, setTapped] = useState<BoardPick>()
+  /* The other way round: a free place chosen first, waiting for who takes it. */
+  const [tappedPlace, setTappedPlace] = useState<{ teamId: TeamId; index: number }>()
   /* The selected player waits for whom to be compared with. */
   const [comparing, setComparing] = useState(false)
   /* Whom the selected player is compared with in the selection, lightly. */
@@ -213,6 +230,20 @@ export function LineupEditor<Team extends TeamSheet>({
   const pickedPerson = picked && squad.byId.get(picked.playerId)
   const versusPerson =
     picked && versus?.of === picked.playerId ? squad.byId.get(versus.with) : undefined
+  /* A place someone took meanwhile, or of a team that is gone, is no longer chosen. */
+  const placeTeam = tappedPlace && teams.find((team) => team.id === tappedPlace.teamId)
+  const awaited =
+    editable &&
+    !picked &&
+    tappedPlace &&
+    placeTeam &&
+    placeTeam.lineup.slots[tappedPlace.index] === null
+      ? {
+          key: keyOf.slot(tappedPlace.teamId, tappedPlace.index),
+          team: placeTeam,
+          position: positionsOf(placeTeam.lineup)[tappedPlace.index],
+        }
+      : undefined
 
   function openFull(of: PlayerId, other: PlayerId): void {
     peek?.(of, {
@@ -227,13 +258,16 @@ export function LineupEditor<Team extends TeamSheet>({
     setVersus(undefined)
   }
 
-  function apply(pick: BoardPick, key: string): void {
+  /** Whether the move was made: one the domain refuses changes nothing. */
+  function apply(pick: BoardPick, key: string): boolean {
     const target = targets.get(key)
-    if (!target || !onEdit) return
+    if (!target || !onEdit) return false
     const edit = moved(teams, squad, pick, target)
-    if (!edit) return
+    if (!edit) return false
     setTapped(undefined)
+    setTappedPlace(undefined)
     onEdit(edit)
+    return true
   }
 
   /**
@@ -252,8 +286,12 @@ export function LineupEditor<Team extends TeamSheet>({
       return
     }
     setTapped(by === 'drag' ? undefined : { playerId: pick.playerId, teamId })
+    setTappedPlace(undefined)
     onEdit(edit)
   }
+
+  /* One team in focus keeps who waits beside it: there is nothing to scroll past. */
+  const docked = dock && !focused
 
   /* The box each team's spots are measured in. */
   const areas = useRef(new Map<TeamId, HTMLElement>())
@@ -311,7 +349,7 @@ export function LineupEditor<Team extends TeamSheet>({
   const heldPerson = held && squad.byId.get(held.playerId)
   /* The team whose zones show: where the player in hand or selected would stand. */
   const placing: TeamId | undefined =
-    drag.active?.drop?.spot?.teamId ?? (held ?? picked)?.teamId ?? undefined
+    drag.active?.drop?.spot?.teamId ?? (held ?? picked)?.teamId ?? awaited?.team.id ?? undefined
 
   function tap(pick: BoardPick): void {
     /* Choosing whom to compare with, or whom else: the tap picks them, it moves nobody. */
@@ -329,6 +367,11 @@ export function LineupEditor<Team extends TeamSheet>({
       return
     }
     setVersus(undefined)
+    /* A free place is waiting for someone: this is who takes it. */
+    if (awaited) {
+      apply(pick, awaited.key)
+      return
+    }
     if (picked?.playerId === pick.playerId && picked.teamId === pick.teamId) setTapped(undefined)
     else if (picked && !(picked.teamId === null && pick.teamId === null)) {
       apply(picked, keyOf.player(pick))
@@ -395,9 +438,11 @@ export function LineupEditor<Team extends TeamSheet>({
   function place(team: Team, { index, role, position, playerId }: PitchPlace) {
     if (playerId !== null) return marker({ playerId, teamId: team.id }, team)
     const key = keyOf.slot(team.id, index)
+    const chosen = awaited?.key === key
     const className = cn(
-      'flex size-13 items-center justify-center rounded-full border-2 border-dashed text-xs font-bold',
-      over === key || picked ? 'border-on-pitch' : 'border-pitch-line',
+      'flex size-13 items-center justify-center rounded-full border-2 text-xs font-bold',
+      chosen ? 'animate-pulse border-solid' : 'border-dashed',
+      over === key || picked || chosen ? 'border-on-pitch' : 'border-pitch-line',
     )
     const label = (
       <>
@@ -424,10 +469,22 @@ export function LineupEditor<Team extends TeamSheet>({
       >
         {label}
       </button>
-    ) : (
-      <span data-drop={editable ? key : undefined} className={className}>
+    ) : editable ? (
+      /* Nobody in hand: the place is chosen first, and the next person tapped takes it. */
+      <button
+        type="button"
+        data-drop={key}
+        aria-pressed={chosen}
+        data-testid={`place-${team.id}-${index}`}
+        className={className}
+        onClick={() => {
+          setTappedPlace(chosen ? undefined : { teamId: team.id, index })
+        }}
+      >
         {label}
-      </span>
+      </button>
+    ) : (
+      <span className={className}>{label}</span>
     )
   }
 
@@ -476,7 +533,7 @@ export function LineupEditor<Team extends TeamSheet>({
    * Many waiting, unfolded and not beside one team: on a wide board they get a
    * column of their own beside the pitches, so neither pushes the other away.
    */
-  const beside = !focused && waitingOpen && waiting.length >= besideFrom
+  const beside = !docked && !focused && waitingOpen && waiting.length >= besideFrom
 
   /* Where the people waiting come from, beside their heading: named, so it is found. */
   const participants =
@@ -510,114 +567,142 @@ export function LineupEditor<Team extends TeamSheet>({
   }
 
   /* Nobody waiting: one quiet line that still takes a drop. */
-  const waitingArea =
-    waiting.length === 0 && editable && !picked ? (
-      <div
-        data-drop={keyOf.waiting}
-        data-testid="board-waiting"
-        className={cn(
-          'flex min-h-10 items-center gap-2 rounded-xl border border-dashed border-border pr-1 pl-3 text-sm text-text-muted',
-          over === keyOf.waiting && 'bg-drop',
-        )}
+  const waitingArea = docked ? (
+    waiting.length > 0 || editable ? (
+      <WaitingDock
+        count={waiting.length}
+        /* A free place waiting for someone opens it: they are who it is chosen from. */
+        open={waitingOpen || awaited !== undefined}
+        onToggle={() => {
+          setWaitingOpen(!waitingOpen)
+        }}
+        listId={waitingListId}
+        dropKey={editable ? keyOf.waiting : undefined}
+        over={over === keyOf.waiting}
+        onMoveHere={
+          picked && picked.teamId !== null
+            ? () => {
+                apply(picked, keyOf.waiting)
+              }
+            : undefined
+        }
+        add={addTo(null, 'add-player-waiting')}
+        onParticipants={onParticipants}
       >
-        <p className="min-w-0 flex-1">
-          <FormattedMessage id="board.waiting.empty" />
-        </p>
-        {participants}
-      </div>
-    ) : waiting.length > 0 || editable ? (
-      <section
-        aria-label={intl.formatMessage({ id: 'board.waiting' })}
-        data-drop={editable ? keyOf.waiting : undefined}
-        data-testid="board-waiting"
-        className={cn(
-          'rounded-2xl bg-surface-muted p-2',
-          !focused && '@container/waiting',
-          beside && '@4xl:sticky @4xl:top-0 @4xl:order-last @4xl:w-64 @4xl:shrink-0',
-          over === keyOf.waiting && 'bg-drop',
-        )}
-      >
-        {focused ? (
-          <div className="flex items-center gap-1">
-            <h3 className="min-w-0 flex-1 px-1 text-sm font-semibold">
-              <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-            </h3>
-            {participants}
-          </div>
-        ) : (
-          /*
-           * Folded, it is still where a player is dropped to take them off a
-           * team. In the narrow column beside the pitches the button goes
-           * under the count instead of squeezing it.
-           */
-          <div className="flex flex-wrap items-center gap-1">
-            <h3 className="min-w-28 flex-1 text-sm font-semibold">
-              <button
-                type="button"
-                aria-expanded={waitingOpen}
-                aria-controls={waitingListId}
-                data-testid="board-waiting-toggle"
-                className="-m-1 flex min-h-11 w-full items-center gap-1 rounded-xl px-2 text-left hover:bg-surface md:min-h-9"
-                onClick={() => {
-                  setWaitingOpen(!waitingOpen)
-                }}
-              >
-                <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
-                <ChevronDown
-                  aria-hidden="true"
-                  className={cn('ml-auto size-4 transition-transform', waitingOpen && 'rotate-180')}
-                />
-              </button>
-            </h3>
-            {participants}
-          </div>
-        )}
-        {!focused && !waitingOpen ? null : waiting.length === 0 ? (
-          <p className="px-1 text-sm text-text-muted">
-            <FormattedMessage id="board.waiting.none" />
-          </p>
-        ) : (
-          <ul
-            id={waitingListId}
-            className={cn(
-              'mt-2 grid gap-1',
-              focused
-                ? 'grid-cols-4 @xl:grid-cols-3'
-                : /*
-                   * Sized by its own width, beside the pitches or above them,
-                   * and never taller than a few rows: the pitches stay in sight.
-                   */
-                  'max-h-60 grid-cols-3 overflow-y-auto @xs/waiting:grid-cols-4 @xl/waiting:grid-cols-8 @5xl/waiting:grid-cols-12',
-              beside && '@4xl:max-h-160',
-            )}
-          >
-            {waiting.map((playerId) => (
-              <li key={playerId} className="flex min-w-0 justify-center">
-                {marker({ playerId, teamId: null }, undefined)}
-              </li>
-            ))}
-          </ul>
-        )}
-        {(!focused && !waitingOpen) || adding === undefined ? null : (
-          <div className="mt-1">{addTo(null, 'add-player-waiting')}</div>
-        )}
-        {picked && picked.teamId !== null ? (
-          <button
-            type="button"
-            className={cn(dropButton, 'mt-2')}
-            data-testid="move-to-waiting"
-            onClick={() => {
-              apply(picked, keyOf.waiting)
-            }}
-          >
-            <FormattedMessage id="board.move.waiting" />
-          </button>
-        ) : null}
-      </section>
+        {waiting.map((playerId) => (
+          <WaitingDockItem key={playerId}>
+            {marker({ playerId, teamId: null }, undefined)}
+          </WaitingDockItem>
+        ))}
+      </WaitingDock>
     ) : null
+  ) : waiting.length === 0 && editable && !picked ? (
+    <div
+      data-drop={keyOf.waiting}
+      data-testid="board-waiting"
+      className={cn(
+        'flex min-h-10 items-center gap-2 rounded-xl border border-dashed border-border pr-1 pl-3 text-sm text-text-muted',
+        over === keyOf.waiting && 'bg-drop',
+      )}
+    >
+      <p className="min-w-0 flex-1">
+        <FormattedMessage id="board.waiting.empty" />
+      </p>
+      {participants}
+    </div>
+  ) : waiting.length > 0 || editable ? (
+    <section
+      aria-label={intl.formatMessage({ id: 'board.waiting' })}
+      data-drop={editable ? keyOf.waiting : undefined}
+      data-testid="board-waiting"
+      className={cn(
+        'rounded-2xl bg-surface-muted p-2',
+        !focused && '@container/waiting',
+        beside && '@4xl:sticky @4xl:top-0 @4xl:order-last @4xl:w-64 @4xl:shrink-0',
+        over === keyOf.waiting && 'bg-drop',
+      )}
+    >
+      {focused ? (
+        <div className="flex items-center gap-1">
+          <h3 className="min-w-0 flex-1 px-1 text-sm font-semibold">
+            <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+          </h3>
+          {participants}
+        </div>
+      ) : (
+        /*
+         * Folded, it is still where a player is dropped to take them off a
+         * team. In the narrow column beside the pitches the button goes
+         * under the count instead of squeezing it.
+         */
+        <div className="flex flex-wrap items-center gap-1">
+          <h3 className="min-w-28 flex-1 text-sm font-semibold">
+            <button
+              type="button"
+              aria-expanded={waitingOpen}
+              aria-controls={waitingListId}
+              data-testid="board-waiting-toggle"
+              className="-m-1 flex min-h-11 w-full items-center gap-1 rounded-xl px-2 text-left hover:bg-surface md:min-h-9"
+              onClick={() => {
+                setWaitingOpen(!waitingOpen)
+              }}
+            >
+              <FormattedMessage id="board.waiting.count" values={{ count: waiting.length }} />
+              <ChevronDown
+                aria-hidden="true"
+                className={cn('ml-auto size-4 transition-transform', waitingOpen && 'rotate-180')}
+              />
+            </button>
+          </h3>
+          {participants}
+        </div>
+      )}
+      {!focused && !waitingOpen ? null : waiting.length === 0 ? (
+        <p className="px-1 text-sm text-text-muted">
+          <FormattedMessage id="board.waiting.none" />
+        </p>
+      ) : (
+        <ul
+          id={waitingListId}
+          className={cn(
+            'mt-2 grid gap-1',
+            focused
+              ? 'grid-cols-4 @xl:grid-cols-3'
+              : /*
+                 * Sized by its own width, beside the pitches or above them,
+                 * and never taller than a few rows: the pitches stay in sight.
+                 */
+                'max-h-60 grid-cols-3 overflow-y-auto @xs/waiting:grid-cols-4 @xl/waiting:grid-cols-8 @5xl/waiting:grid-cols-12',
+            beside && '@4xl:max-h-160',
+          )}
+        >
+          {waiting.map((playerId) => (
+            <li key={playerId} className="flex min-w-0 justify-center">
+              {marker({ playerId, teamId: null }, undefined)}
+            </li>
+          ))}
+        </ul>
+      )}
+      {(!focused && !waitingOpen) || adding === undefined ? null : (
+        <div className="mt-1">{addTo(null, 'add-player-waiting')}</div>
+      )}
+      {picked && picked.teamId !== null ? (
+        <button
+          type="button"
+          className={cn(dropButton, 'mt-2')}
+          data-testid="move-to-waiting"
+          onClick={() => {
+            apply(picked, keyOf.waiting)
+          }}
+        >
+          <FormattedMessage id="board.move.waiting" />
+        </button>
+      ) : null}
+    </section>
+  ) : null
 
   return (
-    <div className="@container flex flex-col gap-3" data-testid="lineup-editor">
+    <div className="@container/lineup flex flex-col gap-3" data-testid="lineup-editor">
       {insights && shownLens === undefined ? (
         <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
       ) : null}
@@ -625,6 +710,7 @@ export function LineupEditor<Team extends TeamSheet>({
         className={cn(
           'flex flex-col gap-3',
           beside && '@4xl:flex-row @4xl:items-start',
+          docked && '@4xl/lineup:flex-row @4xl/lineup:items-start',
           contentClass,
         )}
       >
@@ -821,6 +907,48 @@ export function LineupEditor<Team extends TeamSheet>({
           )}
         </section>
       ) : null}
+
+      {awaited ? (
+        <section
+          aria-label={intl.formatMessage({ id: 'board.place.chosen' })}
+          data-testid="board-place-chosen"
+          className="bottom-over-nav sticky z-10 flex items-center gap-2 rounded-2xl border-2 border-text bg-surface p-3"
+        >
+          <p className="min-w-0 flex-1">
+            <span className="block truncate font-semibold">
+              <FormattedMessage
+                id="board.place.chosen.where"
+                values={{
+                  position:
+                    awaited.position === undefined
+                      ? ''
+                      : intl.formatMessage({ id: `position.${awaited.position}` }),
+                  team: called(awaited.team),
+                }}
+              />
+            </span>
+            <span role="status" className="block text-xs text-text-muted">
+              <FormattedMessage id="board.place.chosen.hint" />
+            </span>
+          </p>
+          <IconButton
+            label={intl.formatMessage({ id: 'board.place.chosen.close' })}
+            data-testid="board-place-chosen-close"
+            onClick={() => {
+              setTappedPlace(undefined)
+            }}
+          >
+            <X aria-hidden="true" />
+          </IconButton>
+        </section>
+      ) : null}
+
+      {floating === undefined || picked || awaited ? null : (
+        /* Only the button takes taps: the row it floats in lets the pitch under it through. */
+        <div className="bottom-over-nav pointer-events-none sticky z-10 flex justify-end md:hidden">
+          <div className="pointer-events-auto">{floating}</div>
+        </div>
+      )}
 
       {held && heldPerson ? (
         <DragGhost ghostRef={drag.ghostRef}>

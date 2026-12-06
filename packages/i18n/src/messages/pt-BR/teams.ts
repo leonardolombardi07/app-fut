@@ -34,6 +34,8 @@ export const teams = {
   'board.zoom.reset.hint': '(voltar ao tamanho normal)',
   'board.zoom.value': '{percent, number, percent}',
   'board.addPlayer': 'Adicionar jogador',
+  'board.addPlayer.to': 'Onde entra',
+  'board.actions': 'Ações dos times',
   'playerAdd.search': 'Buscar jogador para adicionar',
   'playerAdd.placeholder': 'Pesquisar jogador…',
   'playerAdd.empty': 'Ninguém com esse nome.',

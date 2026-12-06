@@ -384,6 +384,16 @@
 }
 
 /*
+ * Something pinned beside a board that scrolls by itself (who waits, beside
+ * the pitches): never taller than what is in sight under a hub's header and
+ * toolbar, so its foot stays within reach. Generous on purpose: the header's
+ * height is not known here, and a board's zoom scales this too.
+ */
+@utility max-h-beside {
+  max-height: calc(100svh - 16rem);
+}
+
+/*
  * The room a screen's main column has without scrolling the page: the
  * viewport less the screen header (4rem and its 1px border), the column's
  * top padding and, on a phone, the bottom navigation (pb-nav); from md up

@@ -7,7 +7,8 @@ import {
 } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { useNow } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { BoardEditor } from '../../../-shared/team-editor/board-editor'
@@ -55,6 +56,7 @@ function Teams({
   manages: boolean
   groupId: GroupId
 }) {
+  const intl = useIntl()
   const at = useNow()
   const data = useChampionshipTeams(championship, groupId, manages)
   const { competition, squad, editable } = data
@@ -102,11 +104,6 @@ function Teams({
       <h2 className="sr-only">
         <FormattedMessage id="championship.area.teams" />
       </h2>
-      {editable ? (
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="championship.teams.hint" />
-        </p>
-      ) : null}
       <TeamNamesProvider place={{ kind: 'competition', competition, board: board.teams }}>
         <BoardEditor
           place={data.place}
@@ -138,6 +135,18 @@ function Teams({
           emptyText={{ title: 'championship.teams.few', hint: 'championship.teams.few.hint' }}
           waitingOrderLabel="board.waiting.order.signedUp"
           fill
+          floatingActions
+          help={
+            editable ? (
+              /* The "?" has a negative margin of its own, for a label's line: here it stands alone. */
+              <span className="inline-flex size-9 items-center justify-center">
+                <FieldHelp
+                  label={intl.formatMessage({ id: 'championship.area.teams' })}
+                  help={intl.formatMessage({ id: 'championship.teams.hint' })}
+                />
+              </span>
+            ) : undefined
+          }
         />
       </TeamNamesProvider>
     </div>

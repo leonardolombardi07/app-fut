@@ -37,7 +37,11 @@ function edgeStep(value: number, from: number, to: number): number {
   return value < from + edge ? -scrollStep : value > to - edge ? scrollStep : 0
 }
 
-function scrollNearEdges(point: Point): void {
+/**
+ * `page` is whether the window may scroll: not while a drag that began at an
+ * edge (in a bar pinned to the top, say) is still there.
+ */
+function scrollNearEdges(point: Point, page: boolean): void {
   const under = document.elementFromPoint(point.x, point.y)
   const sideways = under?.closest<HTMLElement>('[data-scroll-x]')
   if (sideways) {
@@ -51,6 +55,7 @@ function scrollNearEdges(point: Point): void {
     const top = edgeStep(point.y, box.top, box.bottom)
     if (top !== 0) upDown.scrollBy({ top, behavior: 'instant' })
   }
+  if (!page) return
   const top = edgeStep(point.y, 0, window.innerHeight)
   if (top !== 0) window.scrollBy({ top, behavior: 'instant' })
 }
@@ -121,6 +126,8 @@ export function useDrag<Item, Drop extends object>(options: {
     grab.current = { x: origin.x - box.left, y: origin.y - box.top }
     point.current = origin
     let moved = false
+    /* Picked up at the window's edge, the page waits until the pointer has left it once. */
+    let clear = false
     let shown = ''
     let drop: Drop | undefined
     let frame = 0
@@ -135,7 +142,8 @@ export function useDrag<Item, Drop extends object>(options: {
 
     function follow(): void {
       if (moved) {
-        scrollNearEdges(point.current)
+        if (!clear) clear = edgeStep(point.current.y, 0, window.innerHeight) === 0
+        scrollNearEdges(point.current, clear)
         /* What is under a still pointer changes as the boxes scroll. */
         locate()
       }
