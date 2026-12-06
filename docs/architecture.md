@@ -677,6 +677,8 @@ Teams change during a day: a short team borrows to play, the winner stays, peopl
 
 **The same teams are the same people**: on a rematch a loan stays while its team stays on, someone moved on the board from the other side comes with the move, and someone of the team who sat the last match out only takes a place that is free. A side with two loans is never proposed seven against five.
 
+**The Times tab has two views** (2026-12-06, C13.7, `design/day-teams.md` section 1): "Agora" is the board as it stands (the present, editable, with the day strip), and "Por partida" is every match's two teams as they played, read-only. The second is a projection, `dayTeams` in `day-line.ts`, over the matches' own sides: by match and by shirt, with who came in and who left since the shirt's match before (a match with no lineup says nothing and is skipped as "the match before"). Nothing new is stored, and who was outside during a past match is not shown, because presence has no times. The switch (`?ver=agora|partidas`, in the pelada's wrapper, never in `BoardEditor`) appears with the day's first match; once the day is over the tab opens on "Por partida" and the board is labelled "Como terminou". A day with only a tally has no matches and shows only the board. A side that has no column (picked by hand for one match, or a team since deleted) can be kept as a team by whoever runs the board ("Guardar como time"): an ordinary `editTeams`.
+
 ### Rotation rules (2026-12-06, C12.37, C12.31)
 
 A group says once how it usually changes match, and a pelada may differ. The design is `docs/design/next-match-rules.md` (its section 8 holds the product owner's answers, which win over its recommendations).

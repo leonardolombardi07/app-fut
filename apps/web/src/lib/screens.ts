@@ -173,6 +173,11 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Teams (suggestion)', path: `${nextSession}/times`, persona: 'organizer' },
       { title: 'Teams (read-only)', path: `${lastSession}/times`, persona: 'player' },
       { title: 'Teams (rotation)', path: `${unrecorded}/times`, persona: 'organizer' },
+      {
+        title: 'Teams (by match)',
+        path: `${lastSession}/times?ver=partidas`,
+        persona: 'organizer',
+      },
       { title: 'Team page', path: `${lastSession}/times/team-1-blue`, persona: 'organizer' },
       { title: 'Team page (player)', path: `${lastSession}/times/team-1-blue`, persona: 'player' },
       {

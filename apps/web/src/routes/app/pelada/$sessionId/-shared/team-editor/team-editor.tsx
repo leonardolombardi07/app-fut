@@ -25,7 +25,10 @@ export function TeamEditor({
   fill = false,
   next,
   onPlay,
+  lead,
 }: {
+  /** At the start of the board's toolbar: the switch between the Times tab's views. */
+  lead?: ReactNode
   /** Goes to where the match is played: after a start from here, and to the one being played. */
   onPlay?: (() => void) | undefined
   day: SessionDay
@@ -92,6 +95,7 @@ export function TeamEditor({
         emptyText={{ title: 'teams.few', hint: 'teams.few.hint' }}
         fill={fill}
         {...(next === undefined ? {} : { next })}
+        {...(lead === undefined ? {} : { lead })}
         {...(slots ?? {})}
       />
     )

@@ -13,20 +13,20 @@ import { Link } from '@tanstack/react-router'
 import { ExternalLink } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
-import { useOpenSide } from '../../../../-shared/player-peek'
-import { PlayerRow } from '../../../../-shared/player-row'
-import { Section } from '../../../../-shared/screen'
-import { SideView } from '../../../../-shared/side-view'
-import { MatchRow } from '../../-shared/match-row'
-import { TeamLink, useTeamPages } from '../../-shared/team-link'
-import { useSessionAccess } from '../../-shared/use-session-access'
-import { useSessionDay } from '../../-shared/use-session-day'
-import { Scoreboard } from '../../../../-shared/match/scoreboard'
-import { Timeline } from '../../../../-shared/match/timeline'
+import { useOpenSide } from '../../../-shared/player-peek'
+import { PlayerRow } from '../../../-shared/player-row'
+import { Section } from '../../../-shared/screen'
+import { SideView } from '../../../-shared/side-view'
+import { MatchRow } from './match-row'
+import { TeamLink, useTeamPages } from './team-link'
+import { useSessionAccess } from './use-session-access'
+import { useSessionDay } from './use-session-day'
+import { Scoreboard } from '../../../-shared/match/scoreboard'
+import { Timeline } from '../../../-shared/match/timeline'
 import { sideName } from '@/lib/team-label'
 
 /*
- * What the resenha opens beside itself: a match, or a team as it played that
+ * What the resenha and the Times tab open beside themselves: a match, or a team as it played that
  * day. Each reads its own data, and only while it is shown.
  */
 
