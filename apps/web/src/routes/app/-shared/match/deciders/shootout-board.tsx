@@ -29,6 +29,13 @@ function other(side: Side): Side {
   return side === 'home' ? 'away' : 'home'
 }
 
+/**
+ * The end of the game once a shoot-out is decided: the stage's main action,
+ * volt on the dark card (16:1 against it and for its text, AAA). The
+ * theme's own action colour is the stage's ink and would vanish there.
+ */
+export const stageMain = 'bg-volt text-on-volt shadow-volt'
+
 const sidesInOrder: readonly Side[] = ['home', 'away']
 
 /** No keeper named: the value of the "nobody" option. */
@@ -285,6 +292,7 @@ export function ShootoutBoard({
                   <Button
                     size="court"
                     fullWidth
+                    className={stageMain}
                     data-testid="shootout-finish"
                     onClick={() => {
                       buzz([60, 40, 60])
