@@ -98,8 +98,24 @@ export const TieRule = z.object({
   legs: z.union([z.literal(1), z.literal(2)]),
   /** `betterPlaced`: the higher seed goes through, as in Brazilian state finals. */
   level: z.enum(['penalties', 'betterPlaced']),
+  /**
+   * Extra time on the deciding leg, or a golden goal, before `level` applies.
+   * Absent: none. It only prepares the screen (`stageDeciderRule`): extra-time
+   * goals are in the score whatever the rule says.
+   */
+  extraTime: z.enum(['full', 'goldenGoal']).optional(),
 })
 export type TieRule = z.infer<typeof TieRule>
+
+/**
+ * A table stage whose level games go to a shoot-out: the points of its winner
+ * and its loser, instead of a draw's. The game is still a draw in the table.
+ */
+export const ShootoutPoints = z.object({
+  win: z.number().int().min(0).max(10),
+  loss: z.number().int().min(0).max(10),
+})
+export type ShootoutPoints = z.infer<typeof ShootoutPoints>
 
 /* --------------------------------- Stages --------------------------------- */
 
@@ -153,6 +169,8 @@ const stageBase = {
 const tableRules = {
   points: PointsRule,
   tiebreakers: z.array(Tiebreaker).max(Tiebreaker.options.length),
+  /** Absent: a draw is a draw, and a shoot-out recorded on one is shown and worth nothing. */
+  shootout: ShootoutPoints.optional(),
 }
 
 /** How a group stage pairs: each group alone, or group A against group B, C against D. */

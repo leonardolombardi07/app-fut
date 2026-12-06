@@ -1,10 +1,10 @@
 import { goalsCount } from './championship'
+import { statOutcomeOf } from './decider'
 import { pollWinner, type Poll } from './community'
 import { type Competition } from './competition'
 import { type CompetitionId, type MatchId, type PlayerId, type SessionId } from './ids'
 import {
   creditedGoals,
-  outcomeOf,
   participantsOf,
   scoreOf,
   scoringEvents,
@@ -550,7 +550,7 @@ export function groupStats(input: GroupStatsInput): GroupStats {
     const { occasion } = bucket
     const events = input.eventsByMatch.get(match.id) ?? []
     const score = scoreOf(match, events)
-    const outcome = outcomeOf(score)
+    const outcome = statOutcomeOf(match, events)
     if (outcome === 'draw') {
       draws += 1
       dayDraws.set(key, (dayDraws.get(key) ?? 0) + 1)

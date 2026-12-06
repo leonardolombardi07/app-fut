@@ -1,8 +1,8 @@
 import { type MatchId, type PlayerId, type SessionId, type TeamId } from './ids'
+import { kickTallies, matchResultOf, statOutcomeOf } from './decider'
 import {
   creditedGoals,
   effectiveEvents,
-  outcomeOf,
   participantsOf,
   protagonistOf,
   scoreOf,
@@ -80,7 +80,7 @@ export function computeRecords(
   for (const match of matches) {
     if (match.status !== 'finished') continue
     const events = eventsByMatch.get(match.id) ?? []
-    const outcome = outcomeOf(scoreOf(match, events))
+    const outcome = statOutcomeOf(match, events)
     const played = participantsOf(match, events, options.rosters)
     const results = [
       { players: played.home, won: outcome === 'home' },
@@ -256,6 +256,11 @@ export type DayPlayerRow = {
   ownGoals: number
   saves: number
   woodwork: number
+  /** Shoot-out kicks: never goals (design/match-deciders.md). */
+  kicksScored: number
+  kicksMissed: number
+  /** Shoot-out kicks saved in goal. */
+  kickSaves: number
 }
 
 /**
@@ -290,6 +295,9 @@ export type DayStat =
   | 'ownGoals'
   | 'saves'
   | 'woodwork'
+  | 'kicksScored'
+  | 'kicksMissed'
+  | 'kickSaves'
 
 function emptyDayRow(playerId: PlayerId): DayPlayerRow {
   return {
@@ -307,6 +315,9 @@ function emptyDayRow(playerId: PlayerId): DayPlayerRow {
     ownGoals: 0,
     saves: 0,
     woodwork: 0,
+    kicksScored: 0,
+    kicksMissed: 0,
+    kickSaves: 0,
   }
 }
 
@@ -348,6 +359,12 @@ export function dayLeaders(
     else if (event.kind === 'woodwork') rowOf(who).woodwork += 1
     else if (event.kind === 'penaltyMissed') rowOf(who).penaltiesMissed += 1
   }
+  for (const [playerId, kicks] of kickTallies(counted, eventsByMatch)) {
+    const row = rowOf(playerId)
+    row.kicksScored = kicks.scored
+    row.kicksMissed = kicks.missed
+    row.kickSaves = kicks.saves
+  }
   for (const { playerId, goals } of tally?.scorers ?? []) {
     const row = rowOf(playerId)
     row.goals = Math.max(row.goals, goals)
@@ -359,7 +376,7 @@ export function dayLeaders(
     const log = eventsByMatch.get(match.id) ?? []
     const played = participantsOf(match, log)
     if (played.home.length === 0 || played.away.length === 0) lineupsKnown = false
-    const outcome = outcomeOf(scoreOf(match, log))
+    const outcome = statOutcomeOf(match, log)
     const length = timedMinutes(match) ?? 0
     const home = new Set(played.home)
     const away = new Set(played.away)
@@ -407,6 +424,8 @@ export type DayNumbers = {
   saves: number
   woodwork: number
   penaltiesMissed: number
+  /** Finished matches settled by a shoot-out after a level score. */
+  shootouts: number
 }
 
 /** The rest of one session day's numbers, from its matches. */
@@ -430,6 +449,7 @@ export function dayNumbers(
     saves: 0,
     woodwork: 0,
     penaltiesMissed: 0,
+    shootouts: 0,
   }
   let goals = 0
   let minutes = 0
@@ -460,7 +480,8 @@ export function dayNumbers(
     }
     if (match.status !== 'finished') continue
     const score = scoreOf(match, events)
-    const outcome = outcomeOf(score)
+    const outcome = statOutcomeOf(match, events)
+    if (matchResultOf(match, events).decider?.kind === 'shootout') numbers.shootouts += 1
     if (outcome === 'draw') {
       numbers.draws += 1
       continue
@@ -511,6 +532,9 @@ export function dayStats(leaders: DayLeaders, goals: number): DayStat[] {
   if (any((row) => row.ownGoals)) stats.push('ownGoals')
   if (any((row) => row.saves)) stats.push('saves')
   if (any((row) => row.woodwork)) stats.push('woodwork')
+  if (any((row) => row.kicksScored)) stats.push('kicksScored')
+  if (any((row) => row.kicksMissed)) stats.push('kicksMissed')
+  if (any((row) => row.kickSaves)) stats.push('kickSaves')
   return stats
 }
 
@@ -551,6 +575,12 @@ function statValue(row: DayPlayerRow, stat: DayStat): number {
       return row.saves
     case 'woodwork':
       return row.woodwork
+    case 'kicksScored':
+      return row.kicksScored
+    case 'kicksMissed':
+      return row.kicksMissed
+    case 'kickSaves':
+      return row.kickSaves
   }
 }
 
@@ -575,7 +605,7 @@ export function rankDay(leaders: DayLeaders, stat: DayStat): DayPlayerRow[] {
     )
 }
 
-/** A pelada counts like a league: three for a win, one for a draw. */
+/** A pelada counts like a league: three for a win, one for a draw, a shoot-out or not (decision 3). */
 const dayPoints = { win: 3, draw: 1, loss: 0 }
 
 /* No cards: a pelada does not settle places by discipline. */

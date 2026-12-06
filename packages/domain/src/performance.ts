@@ -1,9 +1,9 @@
 import { type PlayerId } from './ids'
+import { statOutcomeOf } from './decider'
 import {
   cardColours,
   creditedGoals,
   effectiveEvents,
-  outcomeOf,
   participantsOf,
   scoreOf,
   sideStart,
@@ -106,7 +106,7 @@ export function matchPerformances(
 
   const score = scoreOf(match, events)
   const finished = match.status === 'finished'
-  const outcome = outcomeOf(score)
+  const outcome = statOutcomeOf(match, events)
   for (const side of sides) {
     const keeperId = sideStart(match, events, side)?.lineup.slots[0]
     for (const id of played[side]) {

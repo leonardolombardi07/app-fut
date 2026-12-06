@@ -42,6 +42,9 @@ const captionOf: Record<DayStat, MessageKey> = {
   ownGoals: 'day.stat.ownGoals',
   saves: 'day.stat.saves',
   woodwork: 'day.stat.woodwork',
+  kicksScored: 'day.stat.kicksScored',
+  kicksMissed: 'day.stat.kicksMissed',
+  kickSaves: 'day.stat.kickSaves',
 }
 
 /** Each number's label as it fits under it; the full one is still read out. */
@@ -538,5 +541,11 @@ function RowValue({ row, stat }: { row: DayPlayerRow; stat: DayStat }): ReactNod
       return <FormattedMessage id="day.row.saves" values={{ count: row.saves }} />
     case 'woodwork':
       return <FormattedMessage id="day.row.woodwork" values={{ count: row.woodwork }} />
+    case 'kicksScored':
+      return <FormattedMessage id="day.row.kicksScored" values={{ count: row.kicksScored }} />
+    case 'kicksMissed':
+      return <FormattedMessage id="day.row.kicksMissed" values={{ count: row.kicksMissed }} />
+    case 'kickSaves':
+      return <FormattedMessage id="day.row.kickSaves" values={{ count: row.kickSaves }} />
   }
 }

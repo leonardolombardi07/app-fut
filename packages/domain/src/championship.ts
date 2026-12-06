@@ -18,8 +18,9 @@ import {
   type TieRule,
   type WalkoverRule,
 } from './competition'
+import { matchResultOf } from './decider'
 import { MatchId, type StageId, type TeamId } from './ids'
-import { scoreOf, type AbandonDecision, type Match, type MatchEvent } from './match'
+import { type AbandonDecision, type Match, type MatchEvent, type Score, type Side } from './match'
 
 /*
  * The championship as it stands, derived from its stages, games, match log
@@ -66,8 +67,11 @@ export function isReplayed(events: readonly MatchEvent[]): boolean {
   return abandonmentOf(events) === 'replay'
 }
 
-/** A game's result as tables read it. `absent` marks a W.O. */
-export type Result = { home: number; away: number; absent?: Absent }
+/**
+ * A game's result as tables read it. `absent` marks a W.O. `shootout`: who won
+ * the shoot-out or the call of a level game (never for a W.O. or an award).
+ */
+export type Result = { home: number; away: number; absent?: Absent; shootout?: Side }
 
 /**
  * Whether a game has happened, by its own log: started, decided by W.O., or
@@ -96,6 +100,14 @@ function walkoverResult(absent: Absent, rule: WalkoverRule): Result {
     : { home: rule.goals, away: 0, absent }
 }
 
+/** A played game's score, with who won its decider when it is level. */
+function playedResult(match: Match, events: readonly MatchEvent[]): Result {
+  const result = matchResultOf(match, events)
+  const { score } = result
+  if (score.home !== score.away || result.winner === undefined) return score
+  return { ...score, shootout: result.winner }
+}
+
 /** What a game says on its own, before any withdrawal is applied. */
 export function ownResult(
   match: Match,
@@ -110,14 +122,14 @@ export function ownResult(
     case 'replay':
       return undefined
     case 'stands':
-      return scoreOf(match, events)
+      return playedResult(match, events)
     case 'awardHome':
       return walkoverResult('away', rule)
     case 'awardAway':
       return walkoverResult('home', rule)
     case 'resume':
     case undefined:
-      return match.status === 'finished' ? scoreOf(match, events) : undefined
+      return match.status === 'finished' ? playedResult(match, events) : undefined
   }
 }
 
@@ -178,6 +190,8 @@ export type TableRow = {
   points: number
   /** Points given or taken by rulings. */
   adjustment: number
+  /** Level games won in a shoot-out or a call: still draws in `drawn`. */
+  shootoutWon: number
   /** Swiss rounds without an opponent, each counted as a win with no goals. */
   byes: number
   reds: number
@@ -203,6 +217,8 @@ export type FormGame = {
   outcome: 'win' | 'draw' | 'loss'
   goalsFor: number
   goalsAgainst: number
+  /** A draw settled by a shoot-out or a call: whether this team won it. */
+  shootout?: 'won' | 'lost'
 }
 
 type Game = { match: Match; result: Result }
@@ -234,6 +250,7 @@ function emptyRow(teamId: TeamId, adjustment: number, withdrawn: boolean): Table
     goalDifference: 0,
     points: adjustment,
     adjustment,
+    shootoutWon: 0,
     byes: 0,
     reds: 0,
     yellows: 0,
@@ -249,10 +266,13 @@ function emptyRow(teamId: TeamId, adjustment: number, withdrawn: boolean): Table
  * Rows of a set of teams from their games. A game counts for each of its
  * teams that is in the set: paired groups count games against the other group.
  */
+/** What a table counts points by: a draw's points, or a shoot-out's when the stage has them. */
+type PointRules = Pick<TableStage, 'points' | 'shootout'>
+
 function tally(
   teamIds: readonly TeamId[],
   games: readonly Game[],
-  points: TableStage['points'],
+  rules: PointRules,
   adjustments: ReadonlyMap<TeamId, number>,
   withdrawn: ReadonlySet<TeamId>,
   byes: ReadonlyMap<TeamId, number> = new Map(),
@@ -260,6 +280,7 @@ function tally(
   const rows = new Map(
     teamIds.map((id) => [id, emptyRow(id, adjustments.get(id) ?? 0, withdrawn.has(id))]),
   )
+  const { points } = rules
   for (const [teamId, count] of byes) {
     const row = rows.get(teamId)
     if (!row) continue
@@ -268,13 +289,14 @@ function tally(
   }
   /* Stable, so games with no time keep the order they came in. */
   for (const { match, result } of [...games].sort(playedOrder)) {
-    for (const [row, own, other, absent, opponentId] of [
+    for (const [row, own, other, absent, opponentId, side] of [
       [
         rows.get(match.homeTeamId),
         result.home,
         result.away,
         result.absent === 'home' || result.absent === 'both',
         match.awayTeamId,
+        'home',
       ],
       [
         rows.get(match.awayTeamId),
@@ -282,15 +304,29 @@ function tally(
         result.home,
         result.absent === 'away' || result.absent === 'both',
         match.homeTeamId,
+        'away',
       ],
     ] as const) {
       if (!row) continue
       /* A team that did not come loses, even when the other did not come either. */
       const outcome: FormGame['outcome'] =
         absent || own < other ? 'loss' : own > other ? 'win' : 'draw'
+      const shootout: FormGame['shootout'] =
+        outcome === 'draw' && result.shootout !== undefined
+          ? result.shootout === side
+            ? 'won'
+            : 'lost'
+          : undefined
       row.form = [
         ...row.form,
-        { matchId: match.id, opponentId, outcome, goalsFor: own, goalsAgainst: other },
+        {
+          matchId: match.id,
+          opponentId,
+          outcome,
+          goalsFor: own,
+          goalsAgainst: other,
+          ...(shootout === undefined ? {} : { shootout }),
+        },
       ].slice(-tableFormLength)
       row.played += 1
       row.goalsFor += own
@@ -303,8 +339,15 @@ function tally(
         row.won += 1
         row.points += points.win
       } else {
+        /* Still a draw; with shoot-out points its winner and loser take those instead. */
         row.drawn += 1
-        row.points += points.draw
+        if (shootout === 'won') row.shootoutWon += 1
+        row.points +=
+          rules.shootout === undefined || shootout === undefined
+            ? points.draw
+            : shootout === 'won'
+              ? rules.shootout.win
+              : rules.shootout.loss
       }
     }
   }
@@ -339,7 +382,7 @@ function criterionKey(
   criterion: Tiebreaker,
   level: readonly TableRow[],
   games: readonly Game[],
-  points: TableStage['points'],
+  rules: PointRules,
   field: ReadonlyMap<TeamId, number>,
 ): (row: TableRow) => Key {
   switch (criterion) {
@@ -369,7 +412,7 @@ function criterionKey(
       const among = games.filter(
         ({ match }) => ids.has(match.homeTeamId) && ids.has(match.awayTeamId),
       )
-      const mini = tally([...ids], among, points, new Map(), new Set())
+      const mini = tally([...ids], among, rules, new Map(), new Set())
       return (row) => {
         const own = mini.get(row.teamId)
         return own ? [own.points, own.goalDifference, own.goalsFor] : [0, 0, 0]
@@ -386,7 +429,7 @@ function criterionKey(
 export function tableOf(
   teamIds: readonly TeamId[],
   games: readonly Game[],
-  rules: Pick<TableStage, 'points' | 'tiebreakers'>,
+  rules: Pick<TableStage, 'points' | 'tiebreakers' | 'shootout'>,
   options: {
     adjustments?: ReadonlyMap<TeamId, number>
     cards?: ReadonlyMap<TeamId, { reds: number; yellows: number }>
@@ -403,7 +446,7 @@ export function tableOf(
   const rows = tally(
     teamIds,
     games,
-    rules.points,
+    rules,
     options.adjustments ?? new Map(),
     withdrawn,
     options.byes,
@@ -421,7 +464,7 @@ export function tableOf(
       parts = parts.flatMap((part) =>
         part.length < 2
           ? [part]
-          : splitBy(part, criterionKey(criterion, part, games, rules.points, field)),
+          : splitBy(part, criterionKey(criterion, part, games, rules, field)),
       )
     }
     return parts.flatMap((part) => {
@@ -623,6 +666,11 @@ export type KnockoutTie = {
   winner: TeamId | null | undefined
   loser: TeamId | null | undefined
   third: boolean
+  /**
+   * How a level aggregate was settled, set only then. `score`: the shoot-out's,
+   * from the last leg's home side, which is the tie's `home`; `null` without one.
+   */
+  decided?: { by: 'shootout' | 'penalties' | 'lots' | 'betterPlaced'; score: Score | null }
 }
 
 function bracketSize(count: number): number {
@@ -687,26 +735,53 @@ function settleTie(
     const winner = aggregate.home > aggregate.away ? home : away
     return { ...settled, winner, loser: winner === home ? away : home }
   }
-  if (tie.rule.level === 'betterPlaced') return { ...settled, winner: home, loser: away }
+  /* Level: the last leg's shoot-out or call first, even under "the better seed" (decision 11). */
   const last = tie.legs.at(-1)
-  const decider = last ? deciderOf(context.events.get(last.id) ?? noEvents, home, away) : undefined
-  return decider === undefined
-    ? settled
-    : { ...settled, winner: decider, loser: decider === home ? away : home }
+  const decider = last
+    ? matchResultOf(last, context.events.get(last.id) ?? noEvents, { level: true }).decider
+    : undefined
+  if (last && decider?.winner !== undefined) {
+    const winner = decider.winner === 'home' ? last.homeTeamId : last.awayTeamId
+    if (winner === home || winner === away) {
+      return {
+        ...settled,
+        winner,
+        loser: winner === home ? away : home,
+        decided:
+          decider.kind === 'shootout'
+            ? { by: 'shootout', score: decider.score }
+            : { by: decider.by, score: null },
+      }
+    }
+  }
+  if (tie.rule.level === 'betterPlaced') {
+    return { ...settled, winner: home, loser: away, decided: { by: 'betterPlaced', score: null } }
+  }
+  return settled
 }
 
-function deciderOf(events: readonly MatchEvent[], home: TeamId, away: TeamId): TeamId | undefined {
-  const official = events.filter((event) => event.status === 'official')
-  const voided = new Set(
-    official.flatMap((event) => (event.type === 'void' ? [event.targetId] : [])),
-  )
-  const last = official
-    .filter((event) => event.type === 'decider' && !voided.has(event.id))
-    .sort((a, b) => a.at.localeCompare(b.at) || a.seq - b.seq)
-    .at(-1)
-  return last?.type === 'decider' && (last.teamId === home || last.teamId === away)
-    ? last.teamId
-    : undefined
+/**
+ * Whether a tie would be level with `score` as the result of its last leg
+ * (`score` from that leg's home side, which is the tie's `home`). For one leg:
+ * the score itself. For two: the first leg's `ownResult` turned to the tie's
+ * sides, plus `score`. `undefined` while the first leg has no result. The one
+ * place that adds a leg's score to a tie, so no screen flips home and away.
+ */
+export function tieLevelWith(
+  tie: KnockoutTie,
+  score: Score,
+  events: EventsByMatch,
+  walkover: WalkoverRule,
+): boolean | undefined {
+  if (tie.rule.legs === 1) return score.home === score.away
+  const first = tie.legs[0]
+  if (!first) return undefined
+  const result = ownResult(first, events.get(first.id) ?? noEvents, walkover)
+  if (!result) return undefined
+  const flipped = first.homeTeamId !== tie.home
+  const home = (flipped ? result.away : result.home) + score.home
+  const away = (flipped ? result.home : result.away) + score.away
+  return home === away
 }
 
 /** Builds ties from a bracket's games: the better seed hosts, unless `kept` says who. */

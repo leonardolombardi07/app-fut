@@ -1,5 +1,6 @@
 import { balanceTeams, type BalancerInput, type BalancerPlayer } from './balancer'
 import { byMostPlayed, byTurn, streakOf } from './day-line'
+import { matchResultOf } from './decider'
 import { stableHash } from './hash'
 import { type MatchId, type PlayerId, type TeamId } from './ids'
 import {
@@ -13,15 +14,7 @@ import {
   type Lineup,
   type TeamSize,
 } from './lineup'
-import {
-  outcomeOf,
-  scoreOf,
-  sideNow,
-  sideStart,
-  type Match,
-  type MatchEvent,
-  type Side,
-} from './match'
+import { sideNow, sideStart, type Match, type MatchEvent, type Side } from './match'
 import { type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
 import { type RotationRules } from './rotation-rules'
@@ -712,7 +705,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     ])
   }
 
-  const outcome: Outcome = outcomeOf(scoreOf(last.match, last.events))
+  /* Who won the game, a shoot-out or a golden goal included: the winner stays (design/match-deciders.md). */
+  const outcome: Outcome = matchResultOf(last.match, last.events).winner ?? 'draw'
 
   /**
    * The same two again. The board is read for teams that still exist, so a
@@ -795,7 +789,10 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     if (!staying.home && !staying.away) return { chosen: rematch, notes: [], asks: false }
     const ask: Decision = { chosen: staying.home ?? staying.away, notes, asks: true }
     if (result === 'draw') {
-      if (rules.draw === 'ask') return ask
+      /* Under penalties or a golden goal, a level match nothing settled is asked about. */
+      if (rules.draw === 'ask' || rules.draw === 'penalties' || rules.draw === 'goldenGoal') {
+        return ask
+      }
       if (rules.draw === 'bothOut') {
         if (both) {
           return { chosen: both, notes: [...notes, { kind: 'draw', rule: 'bothOut' }], asks: false }

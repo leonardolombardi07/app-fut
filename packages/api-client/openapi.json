@@ -1377,7 +1377,9 @@
                                   "longerLeaves",
                                   "newerLeaves",
                                   "bothOut",
-                                  "ask"
+                                  "ask",
+                                  "penalties",
+                                  "goldenGoal"
                                 ]
                               },
                               "winLimit": {
@@ -3807,7 +3809,9 @@
                                   "longerLeaves",
                                   "newerLeaves",
                                   "bothOut",
-                                  "ask"
+                                  "ask",
+                                  "penalties",
+                                  "goldenGoal"
                                 ]
                               },
                               "winLimit": {
@@ -5658,6 +5662,10 @@
                                 "type": "boolean",
                                 "const": true
                               },
+                              "extraTime": {
+                                "type": "boolean",
+                                "const": true
+                              },
                               "minute": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -5733,6 +5741,10 @@
                               "playerId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "extraTime": {
+                                "type": "boolean",
+                                "const": true
                               },
                               "minute": {
                                 "type": "integer",
@@ -6404,6 +6416,13 @@
                               "teamId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "by": {
+                                "type": "string",
+                                "enum": [
+                                  "penalties",
+                                  "lots"
+                                ]
                               }
                             },
                             "required": [
@@ -6416,6 +6435,259 @@
                               "status",
                               "type",
                               "teamId"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "matchId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "seq": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "recordedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "scorekeeper",
+                                  "claim"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "official",
+                                  "pending",
+                                  "rejected"
+                                ]
+                              },
+                              "type": {
+                                "type": "string",
+                                "const": "period"
+                              },
+                              "period": {
+                                "type": "string",
+                                "const": "extraTime"
+                              },
+                              "goldenGoal": {
+                                "type": "boolean",
+                                "const": true
+                              },
+                              "untracked": {
+                                "type": "boolean",
+                                "const": true
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "matchId",
+                              "at",
+                              "seq",
+                              "recordedBy",
+                              "source",
+                              "status",
+                              "type",
+                              "period"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "matchId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "seq": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "recordedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "scorekeeper",
+                                  "claim"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "official",
+                                  "pending",
+                                  "rejected"
+                                ]
+                              },
+                              "type": {
+                                "type": "string",
+                                "const": "shootout"
+                              },
+                              "style": {
+                                "type": "string",
+                                "enum": [
+                                  "penalty",
+                                  "running"
+                                ]
+                              },
+                              "bestOf": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 5
+                              },
+                              "first": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "score": {
+                                "type": "object",
+                                "properties": {
+                                  "home": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 60
+                                  },
+                                  "away": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 60
+                                  }
+                                },
+                                "required": [
+                                  "home",
+                                  "away"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "matchId",
+                              "at",
+                              "seq",
+                              "recordedBy",
+                              "source",
+                              "status",
+                              "type",
+                              "bestOf"
+                            ]
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "matchId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time",
+                                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                              },
+                              "seq": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "recordedBy": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "source": {
+                                "type": "string",
+                                "enum": [
+                                  "admin",
+                                  "scorekeeper",
+                                  "claim"
+                                ]
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "official",
+                                  "pending",
+                                  "rejected"
+                                ]
+                              },
+                              "type": {
+                                "type": "string",
+                                "const": "kick"
+                              },
+                              "shootoutId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "teamId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "order": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 60
+                              },
+                              "outcome": {
+                                "type": "string",
+                                "enum": [
+                                  "scored",
+                                  "saved",
+                                  "missed"
+                                ]
+                              },
+                              "takerId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "keeperId": {
+                                "type": "string",
+                                "minLength": 1
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "matchId",
+                              "at",
+                              "seq",
+                              "recordedBy",
+                              "source",
+                              "status",
+                              "type",
+                              "shootoutId",
+                              "teamId",
+                              "order",
+                              "outcome"
                             ]
                           },
                           {
@@ -8405,6 +8677,25 @@
                                         ]
                                       }
                                     },
+                                    "shootout": {
+                                      "type": "object",
+                                      "properties": {
+                                        "win": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        },
+                                        "loss": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        }
+                                      },
+                                      "required": [
+                                        "win",
+                                        "loss"
+                                      ]
+                                    },
                                     "kind": {
                                       "type": "string",
                                       "const": "league"
@@ -8668,6 +8959,25 @@
                                           "opponentsPoints"
                                         ]
                                       }
+                                    },
+                                    "shootout": {
+                                      "type": "object",
+                                      "properties": {
+                                        "win": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        },
+                                        "loss": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        }
+                                      },
+                                      "required": [
+                                        "win",
+                                        "loss"
+                                      ]
                                     },
                                     "kind": {
                                       "type": "string",
@@ -8941,6 +9251,25 @@
                                         ]
                                       }
                                     },
+                                    "shootout": {
+                                      "type": "object",
+                                      "properties": {
+                                        "win": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        },
+                                        "loss": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "maximum": 10
+                                        }
+                                      },
+                                      "required": [
+                                        "win",
+                                        "loss"
+                                      ]
+                                    },
                                     "kind": {
                                       "type": "string",
                                       "const": "swiss"
@@ -9176,6 +9505,13 @@
                                             "penalties",
                                             "betterPlaced"
                                           ]
+                                        },
+                                        "extraTime": {
+                                          "type": "string",
+                                          "enum": [
+                                            "full",
+                                            "goldenGoal"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -9203,6 +9539,13 @@
                                           "enum": [
                                             "penalties",
                                             "betterPlaced"
+                                          ]
+                                        },
+                                        "extraTime": {
+                                          "type": "string",
+                                          "enum": [
+                                            "full",
+                                            "goldenGoal"
                                           ]
                                         }
                                       },
@@ -9445,6 +9788,13 @@
                                             "penalties",
                                             "betterPlaced"
                                           ]
+                                        },
+                                        "extraTime": {
+                                          "type": "string",
+                                          "enum": [
+                                            "full",
+                                            "goldenGoal"
+                                          ]
                                         }
                                       },
                                       "required": [
@@ -9472,6 +9822,13 @@
                                           "enum": [
                                             "penalties",
                                             "betterPlaced"
+                                          ]
+                                        },
+                                        "extraTime": {
+                                          "type": "string",
+                                          "enum": [
+                                            "full",
+                                            "goldenGoal"
                                           ]
                                         }
                                       },
@@ -18535,7 +18892,9 @@
                               "longerLeaves",
                               "newerLeaves",
                               "bothOut",
-                              "ask"
+                              "ask",
+                              "penalties",
+                              "goldenGoal"
                             ]
                           },
                           "winLimit": {
@@ -26755,7 +27114,9 @@
                                   "longerLeaves",
                                   "newerLeaves",
                                   "bothOut",
-                                  "ask"
+                                  "ask",
+                                  "penalties",
+                                  "goldenGoal"
                                 ]
                               },
                               "winLimit": {
@@ -31196,6 +31557,10 @@
                               "type": "integer",
                               "minimum": 1,
                               "maximum": 240
+                            },
+                            "extraTime": {
+                              "type": "boolean",
+                              "const": true
                             }
                           },
                           "required": [
@@ -31203,6 +31568,136 @@
                             "teamId"
                           ]
                         }
+                      },
+                      "period": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "goldenGoal": {
+                            "type": "boolean",
+                            "const": true
+                          },
+                          "untracked": {
+                            "type": "boolean",
+                            "const": true
+                          }
+                        },
+                        "required": [
+                          "eventId"
+                        ]
+                      },
+                      "shootout": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "style": {
+                            "type": "string",
+                            "enum": [
+                              "penalty",
+                              "running"
+                            ]
+                          },
+                          "bestOf": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          "first": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "score": {
+                            "type": "object",
+                            "properties": {
+                              "home": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 60
+                              },
+                              "away": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 60
+                              }
+                            },
+                            "required": [
+                              "home",
+                              "away"
+                            ]
+                          },
+                          "kicks": {
+                            "maxItems": 60,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "eventId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "teamId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "outcome": {
+                                  "type": "string",
+                                  "enum": [
+                                    "scored",
+                                    "saved",
+                                    "missed"
+                                  ]
+                                },
+                                "takerId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                },
+                                "keeperId": {
+                                  "type": "string",
+                                  "minLength": 1
+                                }
+                              },
+                              "required": [
+                                "eventId",
+                                "teamId",
+                                "outcome"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "eventId",
+                          "bestOf"
+                        ]
+                      },
+                      "decider": {
+                        "type": "object",
+                        "properties": {
+                          "eventId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "teamId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "by": {
+                            "type": "string",
+                            "enum": [
+                              "penalties",
+                              "lots"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "eventId",
+                          "teamId"
+                        ]
                       }
                     },
                     "required": [
@@ -34273,6 +34768,10 @@
                         "type": "boolean",
                         "const": true
                       },
+                      "extraTime": {
+                        "type": "boolean",
+                        "const": true
+                      },
                       "minute": {
                         "type": "integer",
                         "minimum": 1,
@@ -34556,6 +35055,10 @@
                       "playerId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "extraTime": {
+                        "type": "boolean",
+                        "const": true
                       },
                       "minute": {
                         "type": "integer",
@@ -36094,6 +36597,10 @@
                                 "type": "boolean",
                                 "const": true
                               },
+                              "extraTime": {
+                                "type": "boolean",
+                                "const": true
+                              },
                               "minute": {
                                 "type": "integer",
                                 "minimum": 1,
@@ -36124,6 +36631,10 @@
                               "playerId": {
                                 "type": "string",
                                 "minLength": 1
+                              },
+                              "extraTime": {
+                                "type": "boolean",
+                                "const": true
                               },
                               "minute": {
                                 "type": "integer",
@@ -36508,6 +37019,13 @@
                       "teamId": {
                         "type": "string",
                         "minLength": 1
+                      },
+                      "by": {
+                        "type": "string",
+                        "enum": [
+                          "penalties",
+                          "lots"
+                        ]
                       }
                     },
                     "required": [
@@ -46128,6 +46646,25 @@
                                     ]
                                   }
                                 },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "const": "league"
@@ -46391,6 +46928,25 @@
                                       "opponentsPoints"
                                     ]
                                   }
+                                },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
                                 },
                                 "kind": {
                                   "type": "string",
@@ -46664,6 +47220,25 @@
                                     ]
                                   }
                                 },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "const": "swiss"
@@ -46899,6 +47474,13 @@
                                         "penalties",
                                         "betterPlaced"
                                       ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -46926,6 +47508,13 @@
                                       "enum": [
                                         "penalties",
                                         "betterPlaced"
+                                      ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
                                       ]
                                     }
                                   },
@@ -47168,6 +47757,13 @@
                                         "penalties",
                                         "betterPlaced"
                                       ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -47195,6 +47791,13 @@
                                       "enum": [
                                         "penalties",
                                         "betterPlaced"
+                                      ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
                                       ]
                                     }
                                   },
@@ -50470,6 +51073,25 @@
                                     ]
                                   }
                                 },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "const": "league"
@@ -50733,6 +51355,25 @@
                                       "opponentsPoints"
                                     ]
                                   }
+                                },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
                                 },
                                 "kind": {
                                   "type": "string",
@@ -51006,6 +51647,25 @@
                                     ]
                                   }
                                 },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "const": "swiss"
@@ -51241,6 +51901,13 @@
                                         "penalties",
                                         "betterPlaced"
                                       ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -51268,6 +51935,13 @@
                                       "enum": [
                                         "penalties",
                                         "betterPlaced"
+                                      ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
                                       ]
                                     }
                                   },
@@ -51510,6 +52184,13 @@
                                         "penalties",
                                         "betterPlaced"
                                       ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -51537,6 +52218,13 @@
                                       "enum": [
                                         "penalties",
                                         "betterPlaced"
+                                      ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
                                       ]
                                     }
                                   },
@@ -51800,6 +52488,25 @@
                                     ]
                                   }
                                 },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "const": "league"
@@ -52063,6 +52770,25 @@
                                       "opponentsPoints"
                                     ]
                                   }
+                                },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
                                 },
                                 "kind": {
                                   "type": "string",
@@ -52336,6 +53062,25 @@
                                     ]
                                   }
                                 },
+                                "shootout": {
+                                  "type": "object",
+                                  "properties": {
+                                    "win": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    },
+                                    "loss": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 10
+                                    }
+                                  },
+                                  "required": [
+                                    "win",
+                                    "loss"
+                                  ]
+                                },
                                 "kind": {
                                   "type": "string",
                                   "const": "swiss"
@@ -52571,6 +53316,13 @@
                                         "penalties",
                                         "betterPlaced"
                                       ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -52598,6 +53350,13 @@
                                       "enum": [
                                         "penalties",
                                         "betterPlaced"
+                                      ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
                                       ]
                                     }
                                   },
@@ -52840,6 +53599,13 @@
                                         "penalties",
                                         "betterPlaced"
                                       ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -52867,6 +53633,13 @@
                                       "enum": [
                                         "penalties",
                                         "betterPlaced"
+                                      ]
+                                    },
+                                    "extraTime": {
+                                      "type": "string",
+                                      "enum": [
+                                        "full",
+                                        "goldenGoal"
                                       ]
                                     }
                                   },
@@ -60887,6 +61660,1221 @@
                     },
                     "required": [
                       "code"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/recordPeriod": {
+      "post": {
+        "operationId": "recordPeriod",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes: matchEvents.",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "eventId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "matchId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "goldenGoal": {
+                        "type": "boolean",
+                        "const": true
+                      },
+                      "untracked": {
+                        "type": "boolean",
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "eventId",
+                      "matchId",
+                      "at",
+                      "seq"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/recordShootout": {
+      "post": {
+        "operationId": "recordShootout",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes: matchEvents, matches, competitions, competitionLog.",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "eventId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "matchId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "penalty",
+                          "running"
+                        ]
+                      },
+                      "bestOf": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5
+                      },
+                      "first": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "score": {
+                        "type": "object",
+                        "properties": {
+                          "home": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 60
+                          },
+                          "away": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 60
+                          }
+                        },
+                        "required": [
+                          "home",
+                          "away"
+                        ]
+                      },
+                      "kicks": {
+                        "maxItems": 60,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "eventId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "teamId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "outcome": {
+                              "type": "string",
+                              "enum": [
+                                "scored",
+                                "saved",
+                                "missed"
+                              ]
+                            },
+                            "takerId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "keeperId": {
+                              "type": "string",
+                              "minLength": 1
+                            }
+                          },
+                          "required": [
+                            "eventId",
+                            "teamId",
+                            "outcome"
+                          ]
+                        }
+                      }
+                    },
+                    "required": [
+                      "eventId",
+                      "matchId",
+                      "at",
+                      "seq",
+                      "bestOf"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/recordKick": {
+      "post": {
+        "operationId": "recordKick",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes: matchEvents, matches, competitions, competitionLog.",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "eventId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "matchId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "shootoutId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "teamId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "order": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60
+                      },
+                      "outcome": {
+                        "type": "string",
+                        "enum": [
+                          "scored",
+                          "saved",
+                          "missed"
+                        ]
+                      },
+                      "takerId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "keeperId": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "eventId",
+                      "matchId",
+                      "at",
+                      "seq",
+                      "shootoutId",
+                      "teamId",
+                      "order",
+                      "outcome"
+                    ]
+                  }
+                },
+                "required": [
+                  "commandId",
+                  "input"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Applied, or already applied under the same commandId"
+          },
+          "400": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The request was refused",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "enum": [
+                            "invalid",
+                            "unauthenticated",
+                            "forbidden",
+                            "notFound",
+                            "conflict"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/commands/amendKick": {
+      "post": {
+        "operationId": "amendKick",
+        "tags": [
+          "commands"
+        ],
+        "description": "Changes: matchEvents, matches, competitions, competitionLog.",
+        "parameters": [
+          {
+            "name": "x-actor-id",
+            "in": "header",
+            "required": true,
+            "description": "Mock-phase stand-in for the authenticated session.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "commandId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "input": {
+                    "type": "object",
+                    "properties": {
+                      "eventId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "matchId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                      },
+                      "seq": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "targetId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "replacementId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "content": {
+                        "type": "object",
+                        "properties": {
+                          "teamId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "scored",
+                              "saved",
+                              "missed"
+                            ]
+                          },
+                          "takerId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "keeperId": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "teamId",
+                          "outcome"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "eventId",
+                      "matchId",
+                      "at",
+                      "seq",
+                      "targetId",
+                      "replacementId",
+                      "content"
                     ]
                   }
                 },

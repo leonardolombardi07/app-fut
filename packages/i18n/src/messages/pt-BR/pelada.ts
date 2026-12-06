@@ -181,6 +181,10 @@ export const pelada = {
   'day.stat.ownGoals': 'Gols contra',
   'day.stat.saves': 'Defesas do dia',
   'day.stat.woodwork': 'Bolas na trave',
+  'day.stat.kicksScored': 'Pênaltis convertidos (disputa)',
+  'day.stat.kicksMissed': 'Pênaltis perdidos (disputa)',
+  'day.stat.kickSaves': 'Defesas nos pênaltis',
+  'day.shootouts': 'Decididas nos pênaltis',
   'day.row.minutes': '{minutes} min em {games, plural, one {# jogo} other {# jogos}}',
   'day.row.goalsPerGame':
     '{rate} por jogo ({goals, plural, one {# gol} other {# gols}} em {games, plural, one {# jogo} other {# jogos}})',
@@ -191,6 +195,10 @@ export const pelada = {
   'day.row.ownGoals': '{count, plural, one {# gol contra} other {# gols contra}}',
   'day.row.saves': '{count, plural, one {# defesa} other {# defesas}}',
   'day.row.woodwork': '{count, plural, one {# bola na trave} other {# bolas na trave}}',
+  'day.row.kicksScored':
+    '{count, plural, one {# cobrança convertida} other {# cobranças convertidas}}',
+  'day.row.kicksMissed': '{count, plural, one {# cobrança perdida} other {# cobranças perdidas}}',
+  'day.row.kickSaves': '{count, plural, one {# cobrança defendida} other {# cobranças defendidas}}',
   'day.row.assists': '{count, plural, one {# assistência} other {# assistências}}',
   'day.row.wins':
     '{won, plural, =0 {Nenhuma vitória} one {# vitória} other {# vitórias}} em {games, plural, one {# jogo} other {# jogos}}',

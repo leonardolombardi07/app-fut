@@ -5,12 +5,20 @@ import {
   PlayContent,
   PlayerId,
   TeamId,
+  deciderOf,
   effectiveEvents,
   lastUndoable,
   minuteAt,
+  phaseOf,
+  standingLines,
   type CardColour,
   type CardEvent,
   type GoalEvent,
+  type KickEvent,
+  type KickOutcome,
+  type PeriodEvent,
+  type ShootoutEvent,
+  type ShootoutStyle,
   type Lineup,
   type LineupChange,
   type MatchEvent,
@@ -81,6 +89,17 @@ function minuteFor(
   return { minute: minuteAt(match.startedAt, now()) }
 }
 
+/**
+ * Whether a goal is flagged as scored in extra time: what was given;
+ * otherwise whether the match is in extra time now (`phaseOf`).
+ */
+function extraTimeFor(matchId: MatchId, given: boolean | undefined): { extraTime?: true } {
+  const match = collections().matches.get(matchId)
+  const flagged =
+    given ?? (match !== undefined && phaseOf(match, eventsOf(matchId)) === 'extraTime')
+  return flagged ? { extraTime: true } : {}
+}
+
 /** A description as typed: blank is none. */
 export function descriptionOf(text: string | undefined): { description?: Markdown } {
   const trimmed = text?.trim() ?? ''
@@ -113,6 +132,7 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
           ...(event.scorerId === undefined ? {} : { scorerId: event.scorerId }),
           ...(event.assistId === undefined ? {} : { assistId: event.assistId }),
           ...(event.penalty === undefined ? {} : { penalty: event.penalty }),
+          ...(event.extraTime === undefined ? {} : { extraTime: event.extraTime }),
         },
         write,
       )
@@ -123,6 +143,7 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
           ...base,
           teamId: event.teamId,
           ...(event.playerId === undefined ? {} : { playerId: event.playerId }),
+          ...(event.extraTime === undefined ? {} : { extraTime: event.extraTime }),
         },
         write,
       )
@@ -185,6 +206,8 @@ export async function recordGoal(input: {
   scorerId?: string
   assistId?: string
   penalty?: boolean
+  /** Scored in extra time. Absent: whether the match is in extra time now. */
+  extraTime?: boolean
   minute?: MatchMinute | null
   /** Markdown as typed; blank is none. */
   description?: string
@@ -197,6 +220,7 @@ export async function recordGoal(input: {
     ...(input.scorerId === undefined ? {} : { scorerId: PlayerId.parse(input.scorerId) }),
     ...(input.assistId === undefined ? {} : { assistId: PlayerId.parse(input.assistId) }),
     ...(input.penalty === true ? { penalty: true as const } : {}),
+    ...extraTimeFor(base.matchId, input.extraTime),
     ...minuteFor(base.matchId, input.minute),
     ...descriptionOf(input.description),
   }
@@ -212,6 +236,8 @@ export async function recordOwnGoal(input: {
   matchId: string
   teamId: string
   playerId?: string
+  /** Put in during extra time. Absent: whether the match is in extra time now. */
+  extraTime?: boolean
   minute?: MatchMinute | null
   description?: string
 }): Promise<MatchEventId> {
@@ -221,6 +247,7 @@ export async function recordOwnGoal(input: {
     type: 'ownGoal',
     teamId: TeamId.parse(input.teamId),
     ...(input.playerId === undefined ? {} : { playerId: PlayerId.parse(input.playerId) }),
+    ...extraTimeFor(base.matchId, input.extraTime),
     ...minuteFor(base.matchId, input.minute),
     ...descriptionOf(input.description),
   }
@@ -431,4 +458,173 @@ export function correctLineups(input: {
       eventId: MatchEventId.parse(newId()),
     })),
   })
+}
+
+/*
+ * Beyond normal time, live (design/match-deciders.md): extra time, the
+ * shoot-out and its kicks. Optimistic like goals and never refetched on
+ * success. None records a way back: the board's own buttons are it.
+ */
+
+/** Take out a line beside play: extra time, a shoot-out, a kick or a decider. */
+function takeOutLine(matchId: MatchId, targetId: MatchEventId): Promise<boolean> {
+  const standing = standingLines(eventsOf(matchId), ['period', 'shootout', 'kick', 'decider'])
+  if (!standing.some((line) => line.id === targetId)) return Promise.resolve(reportStale())
+  const base = stamp(matchId)
+  return sendOptimistic(
+    'voidEvent',
+    { eventId: base.id, matchId, at: base.at, seq: base.seq, targetId },
+    () => collections().matchEvents.utils.writeInsert({ ...base, type: 'void', targetId }),
+  ).saved
+}
+
+/** Optimistic. Extra time begins; goals logged while it stands are flagged by themselves. */
+export async function startExtraTime(input: {
+  matchId: string
+  goldenGoal?: boolean
+}): Promise<MatchEventId> {
+  const base = stamp(MatchId.parse(input.matchId))
+  const golden = input.goldenGoal === true ? { goldenGoal: true as const } : {}
+  const event: PeriodEvent = { ...base, type: 'period', period: 'extraTime', ...golden }
+  await sendOptimistic(
+    'recordPeriod',
+    { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, ...golden },
+    () => collections().matchEvents.utils.writeInsert(event),
+  ).shown
+  return event.id
+}
+
+/** Optimistic. A shoot-out starts, live. Resolves to its line's id. */
+export async function startShootout(input: {
+  matchId: string
+  bestOf: number
+  style: ShootoutStyle
+  firstTeamId: string
+}): Promise<MatchEventId> {
+  const base = stamp(MatchId.parse(input.matchId))
+  const first = TeamId.parse(input.firstTeamId)
+  const event: ShootoutEvent = {
+    ...base,
+    type: 'shootout',
+    style: input.style,
+    bestOf: input.bestOf,
+    first,
+  }
+  await sendOptimistic(
+    'recordShootout',
+    {
+      eventId: base.id,
+      matchId: base.matchId,
+      at: base.at,
+      seq: base.seq,
+      style: input.style,
+      bestOf: input.bestOf,
+      first,
+    },
+    () => collections().matchEvents.utils.writeInsert(event),
+  ).shown
+  return event.id
+}
+
+/** Optimistic. One kick of the standing shoot-out. Resolves to the kick's id. */
+export async function recordKick(input: {
+  matchId: string
+  shootoutId: string
+  teamId: string
+  /** The highest standing order of the shoot-out plus 1. */
+  order: number
+  outcome: KickOutcome
+  takerId?: string
+  keeperId?: string
+}): Promise<MatchEventId> {
+  const base = stamp(MatchId.parse(input.matchId))
+  const people = {
+    ...(input.takerId === undefined ? {} : { takerId: PlayerId.parse(input.takerId) }),
+    ...(input.keeperId === undefined ? {} : { keeperId: PlayerId.parse(input.keeperId) }),
+  }
+  const content = {
+    shootoutId: MatchEventId.parse(input.shootoutId),
+    teamId: TeamId.parse(input.teamId),
+    order: input.order,
+    outcome: input.outcome,
+    ...people,
+  }
+  const event: KickEvent = { ...base, type: 'kick', ...content }
+  await sendOptimistic(
+    'recordKick',
+    { eventId: base.id, matchId: base.matchId, at: base.at, seq: base.seq, ...content },
+    () => collections().matchEvents.utils.writeInsert(event),
+  ).shown
+  return event.id
+}
+
+/**
+ * Optimistic. Edit a kick: its outcome, kicker or keeper. The new version
+ * keeps its shoot-out and order. Resolves to the new version's id.
+ */
+export async function amendKick(input: {
+  kick: KickEvent
+  content: { teamId: TeamId; outcome: KickOutcome; takerId?: PlayerId; keeperId?: PlayerId }
+}): Promise<MatchEventId | undefined> {
+  const original = collections().matchEvents.get(standing(input.kick.id))
+  if (original?.type !== 'kick') {
+    reportStale()
+    return undefined
+  }
+  const base = stamp(original.matchId)
+  const line: KickEvent = {
+    ...input.content,
+    type: 'kick',
+    shootoutId: original.shootoutId,
+    order: original.order,
+    id: MatchEventId.parse(newId()),
+    matchId: original.matchId,
+    at: original.at,
+    seq: original.seq,
+    recordedBy: base.recordedBy,
+    source: original.source,
+    status: original.status,
+  }
+  replacedBy.set(original.id, line.id)
+  await sendOptimistic(
+    'amendKick',
+    {
+      eventId: base.id,
+      matchId: original.matchId,
+      at: base.at,
+      seq: base.seq,
+      targetId: original.id,
+      replacementId: line.id,
+      content: input.content,
+    },
+    () =>
+      collections().matchEvents.utils.writeInsert([
+        { ...base, type: 'void', targetId: original.id },
+        line,
+      ]),
+  ).shown
+  return line.id
+}
+
+/**
+ * Optimistic. The board's "Desfazer última": takes out the standing
+ * shoot-out's last kick. False if there is none. No toast: the board shows it.
+ */
+export function undoLastKick(input: { matchId: string }): boolean {
+  const matchId = MatchId.parse(input.matchId)
+  const match = collections().matches.get(matchId)
+  if (!match) return false
+  const shootout = deciderOf(match, eventsOf(matchId))
+  const last = shootout?.kind === 'shootout' ? shootout.kicks.at(-1) : undefined
+  if (!last) return false
+  void takeOutLine(matchId, last.id)
+  return true
+}
+
+/**
+ * Optimistic. Takes back the match's standing extra time, shoot-out or
+ * decider line (the caller says which): play resumes, its goals stay.
+ */
+export function cancelDecider(input: { matchId: string; eventId: string }): Promise<boolean> {
+  return takeOutLine(MatchId.parse(input.matchId), MatchEventId.parse(input.eventId))
 }

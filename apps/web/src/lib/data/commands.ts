@@ -59,6 +59,12 @@ import {
   type UsualSlots,
   type WeakFoot,
   type VenueUse,
+  MatchEventId,
+  extraTimeOf,
+  type DeciderBy,
+  type KickOutcome,
+  type Score,
+  type ShootoutStyle,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
@@ -529,16 +535,38 @@ export async function startSessionMatch(input: MatchUp): Promise<MatchId | undef
   return started ? matchId : undefined
 }
 
-/** A match entered after it happened. Confirmed first: there is no rush. */
+/**
+ * A match entered after it happened. Confirmed first: there is no rush. Extra
+ * time, a shoot-out or who won a level game go in the same write.
+ */
 export async function recordMatch(
-  input: MatchUp & {
-    /** `minute` only when someone said it: never read from when the goal was typed in. */
-    goals: { teamId: string; scorerId?: string; ownGoal?: true; minute?: number }[]
-  },
+  input: MatchUp &
+    DeciderInput & {
+      /** `minute` only when someone said it: never read from when the goal was typed in. */
+      goals: {
+        teamId: string
+        scorerId?: string
+        ownGoal?: true
+        minute?: number
+        /** Scored in extra time: needs `period`. */
+        extraTime?: true
+      }[]
+    },
 ): Promise<MatchId | undefined> {
   const matchId = MatchId.parse(newId())
-  const goals = input.goals.map((goal) => ({ ...goal, eventId: newId() }))
-  const recorded = await send('recordMatch', { ...input, goals, matchId, at: now() })
+  const { period, shootout, decider, ...rest } = input
+  const goals = rest.goals.map((goal) => ({ ...goal, eventId: newId() }))
+  const recorded = await send('recordMatch', {
+    ...rest,
+    goals,
+    matchId,
+    at: now(),
+    ...(period === undefined ? {} : { period: { ...period, eventId: newId() } }),
+    ...(shootout === undefined
+      ? {}
+      : { shootout: { ...shootoutCommand(shootout), eventId: newId() } }),
+    ...(decider === undefined ? {} : { decider: { ...decider, eventId: newId() } }),
+  })
   return recorded ? matchId : undefined
 }
 
@@ -607,8 +635,15 @@ export function reopenMatch(input: { matchId: string }): Promise<boolean> {
   return send('reopenMatch', { matchId: input.matchId })
 }
 
-/** Knockout only: say who goes through after a draw. The score does not change. */
-export function recordDecider(input: { matchId: string; teamId: string }): Promise<boolean> {
+/**
+ * Say who won a level game when no shoot-out score is known, by penalties
+ * (the default) or by lots. Any match. The score does not change.
+ */
+export function recordDecider(input: {
+  matchId: string
+  teamId: string
+  by?: DeciderBy
+}): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
   return send('recordDecider', {
     eventId: base.id,
@@ -616,6 +651,7 @@ export function recordDecider(input: { matchId: string; teamId: string }): Promi
     at: base.at,
     seq: base.seq,
     teamId: input.teamId,
+    ...(input.by === undefined ? {} : { by: input.by }),
   })
 }
 
@@ -1072,4 +1108,62 @@ export function setPlayerCode(input: { code: 'new' | null }): Promise<boolean> {
       ? null
       : playerCodeFrom([...crypto.getRandomValues(new Uint8Array(playerCodeLength))])
   return send('setPlayerCode', { code })
+}
+
+/* ------------------------- Beyond normal time (C12.47) ----------------------- */
+
+/**
+ * What settles a game, as the commands take it (design/match-deciders.md
+ * section 2.8). At most one of `shootout` and `decider`. A screen's draft maps
+ * to this; the data layer never knows the draft.
+ */
+export type DeciderInput = {
+  period?: { goldenGoal?: true; untracked?: true }
+  shootout?: {
+    style?: ShootoutStyle
+    bestOf: number
+    first?: TeamId
+    score?: Score
+    kicks?: { teamId: TeamId; outcome: KickOutcome; takerId?: PlayerId; keeperId?: PlayerId }[]
+  }
+  decider?: { teamId: TeamId; by?: DeciderBy }
+}
+
+/** A shoot-out as its command takes it, each kick with an id of its own. */
+function shootoutCommand(shootout: NonNullable<DeciderInput['shootout']>) {
+  const { kicks, ...rest } = shootout
+  return {
+    ...rest,
+    ...(kicks === undefined
+      ? {}
+      : { kicks: kicks.map((kick) => ({ ...kick, eventId: MatchEventId.parse(newId()) })) }),
+  }
+}
+
+/**
+ * What settled a game that is already written down: extra time (unless one
+ * stands), then the shoot-out or who won. Confirmed first, one after the
+ * other, stopping at the first refusal. A new shoot-out replaces the earlier one.
+ */
+export async function saveDecider(input: { matchId: string } & DeciderInput): Promise<boolean> {
+  const matchId = MatchId.parse(input.matchId)
+  const base = stamp(matchId)
+  /* One stamp for all: each line comes one `seq` after the last, read back yet or not. */
+  let seq = base.seq
+  function next() {
+    const line = { eventId: MatchEventId.parse(newId()), matchId, at: base.at, seq }
+    seq += 1
+    return line
+  }
+  const log = collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
+  if (input.period !== undefined && extraTimeOf(log) === undefined) {
+    if (!(await send('recordPeriod', { ...next(), ...input.period }))) return false
+  }
+  if (input.shootout !== undefined) {
+    return send('recordShootout', { ...next(), ...shootoutCommand(input.shootout) })
+  }
+  if (input.decider !== undefined) {
+    return send('recordDecider', { ...next(), ...input.decider })
+  }
+  return true
 }

@@ -300,6 +300,8 @@ const goalContent = {
   assistId: PlayerId.optional(),
   /** Scored from the spot. */
   penalty: z.literal(true).optional(),
+  /** Scored in extra time. Read only while a `period` line stands (`extraTimeOf`). */
+  extraTime: z.literal(true).optional(),
   minute,
   description,
 }
@@ -313,6 +315,8 @@ const ownGoalContent = {
   type: z.literal('ownGoal'),
   teamId: TeamId,
   playerId: PlayerId.optional(),
+  /** Put in during extra time, as a goal's `extraTime`. */
+  extraTime: z.literal(true).optional(),
   minute,
   description,
 }
@@ -338,6 +342,56 @@ const momentContent = {
   minute,
   description,
 }
+
+/*
+ * What settles a level game beyond normal time (design/match-deciders.md).
+ * None of it is play: extra time is a `period` line, a shoot-out a `shootout`
+ * line and its `kick` lines, apart from the score.
+ */
+
+/** A kick from the spot, or a run at goal as society football does it. Only the words differ. */
+export const ShootoutStyle = z.enum(['penalty', 'running'])
+export type ShootoutStyle = z.infer<typeof ShootoutStyle>
+
+/** `saved`: the keeper stopped it. `missed`: wide, over, the post, or nobody said how. */
+export const KickOutcome = z.enum(['scored', 'saved', 'missed'])
+export type KickOutcome = z.infer<typeof KickOutcome>
+
+/** Kicks each side takes before sudden death: chosen when the shoot-out starts. */
+export const minShootoutKicks = 1
+export const maxShootoutKicks = 5
+/** The most kicks one shoot-out holds: sudden death ends long before. */
+export const maxKicks = 60
+
+/** A shoot-out's score as written down afterwards. A shoot-out has a winner. */
+export const ShootoutScore = z
+  .object({
+    home: z.number().int().min(0).max(maxKicks),
+    away: z.number().int().min(0).max(maxKicks),
+  })
+  .refine((score) => score.home !== score.away, 'A shoot-out has a winner')
+export type ShootoutScore = z.infer<typeof ShootoutScore>
+
+/** How a game with no shoot-out score was settled: penalties nobody counted, or lots. */
+export const DeciderBy = z.enum(['penalties', 'lots'])
+export type DeciderBy = z.infer<typeof DeciderBy>
+
+/** What a kick says, apart from its identity and order. */
+const kickContent = {
+  type: z.literal('kick'),
+  /** The `shootout` line it belongs to. */
+  shootoutId: MatchEventId,
+  /** The kicker's team. */
+  teamId: TeamId,
+  /** Its place in the shoot-out, from 1, both teams together. */
+  order: z.number().int().min(1).max(maxKicks),
+  outcome: KickOutcome,
+  takerId: PlayerId.optional(),
+  /** Who was in goal against it. */
+  keeperId: PlayerId.optional(),
+}
+export const KickContent = z.object(kickContent)
+export type KickContent = z.infer<typeof KickContent>
 
 /**
  * A line of play as it can be written again: an edit appends a new version,
@@ -394,8 +448,43 @@ export const MatchEvent = z.discriminatedUnion('type', [
     targetId: MatchEventId,
     playerId: PlayerId,
   }),
-  /* Knockout only: who goes through after a draw (penalties). It does not change the score. */
-  z.object({ ...eventBase, type: z.literal('decider'), teamId: TeamId }),
+  /*
+   * Who won a level game, when no shoot-out score is known, or by lots. It does
+   * not change the score. Absent `by` reads as `penalties`: what every older one meant.
+   */
+  z.object({
+    ...eventBase,
+    type: z.literal('decider'),
+    teamId: TeamId,
+    by: DeciderBy.optional(),
+  }),
+  /*
+   * Extra time began. Goals logged while it stands carry `extraTime`.
+   * `goldenGoal`: the first goal ends it. `untracked`: written down afterwards
+   * without saying which goals were in it, so the regular-time score is unknown.
+   */
+  z.object({
+    ...eventBase,
+    type: z.literal('period'),
+    period: z.literal('extraTime'),
+    goldenGoal: z.literal(true).optional(),
+    untracked: z.literal(true).optional(),
+  }),
+  /*
+   * A shoot-out: the latest standing one is the match's. With `score` it is the
+   * result as written down, and it has no kicks. Without, its kicks say it.
+   */
+  z.object({
+    ...eventBase,
+    type: z.literal('shootout'),
+    /** Absent: `penalty`. */
+    style: ShootoutStyle.optional(),
+    bestOf: z.number().int().min(minShootoutKicks).max(maxShootoutKicks),
+    /** Who kicks first. Absent: not said (the first kick's team). */
+    first: TeamId.optional(),
+    score: ShootoutScore.optional(),
+  }),
+  z.object({ ...eventBase, ...kickContent }),
   /*
    * A W.O.: who did not come. The competition's rule gives the score, which
    * counts in tables and never in scorers or ratings. Voided like any event.
@@ -416,6 +505,10 @@ export type CardEvent = Extract<MatchEvent, { type: 'card' }>
 export type SubstitutionEvent = Extract<MatchEvent, { type: 'substitution' }>
 export type MomentEvent = Extract<MatchEvent, { type: 'moment' }>
 export type ClaimEvent = Extract<MatchEvent, { type: 'claim' }>
+export type DeciderEvent = Extract<MatchEvent, { type: 'decider' }>
+export type PeriodEvent = Extract<MatchEvent, { type: 'period' }>
+export type ShootoutEvent = Extract<MatchEvent, { type: 'shootout' }>
+export type KickEvent = Extract<MatchEvent, { type: 'kick' }>
 /** What happens in play, as opposed to events about other events. */
 export type PlayEvent = GoalEvent | OwnGoalEvent | CardEvent | SubstitutionEvent | MomentEvent
 export type PlayType = PlayEvent['type']
@@ -504,14 +597,50 @@ export function effectiveEvents(events: readonly MatchEvent[]): PlayEvent[] {
 }
 
 /**
+ * Official lines of these types that nobody voided, in the order of the log.
+ * What the lines beside play (a period, a shoot-out, its kicks, a decider) are read through.
+ */
+export function standingLines<Type extends MatchEvent['type']>(
+  events: readonly MatchEvent[],
+  types: readonly Type[],
+): Extract<MatchEvent, { type: Type }>[] {
+  const official = events.filter((event) => event.status === 'official')
+  const voided = new Set(
+    official.flatMap((event) => (event.type === 'void' ? [event.targetId] : [])),
+  )
+  const wanted: ReadonlySet<MatchEvent['type']> = new Set(types)
+  return inOrder(
+    official.filter(
+      (event): event is Extract<MatchEvent, { type: Type }> =>
+        wanted.has(event.type) && !voided.has(event.id),
+    ),
+  )
+}
+
+/** The standing extra time, if any: the latest `period` line nobody voided. */
+export function extraTimeOf(events: readonly MatchEvent[]): PeriodEvent | undefined {
+  return standingLines(events, ['period']).at(-1)
+}
+
+/** Whether a goal counts as scored in extra time: flagged, and only while extra time stands. */
+export function inExtraTime(event: ScoringEvent, events: readonly MatchEvent[]): boolean {
+  return event.extraTime === true && extraTimeOf(events) !== undefined
+}
+
+/**
  * Play as a reader expects it: by minute, with lines of unknown minute after,
- * in the order they were entered.
+ * in the order they were entered. While extra time stands, the goals flagged
+ * in it come after the rest, each part by minute.
  */
 export function timelineOf(events: readonly MatchEvent[]): PlayEvent[] {
+  const extra = extraTimeOf(events) !== undefined
+  function late(event: PlayEvent): number {
+    return extra && isScoring(event) && event.extraTime === true ? 1 : 0
+  }
   return effectiveEvents(events).sort((a, b) => {
     const first = a.minute ?? Number.MAX_SAFE_INTEGER
     const second = b.minute ?? Number.MAX_SAFE_INTEGER
-    return first - second
+    return late(a) - late(b) || first - second
   })
 }
 

@@ -1,4 +1,5 @@
 import { type Competition } from './competition'
+import { statOutcomeOf } from './decider'
 import { competitionTeamOrdinal } from './team-label'
 import {
   occasionsOf,
@@ -14,7 +15,6 @@ import {
   creditedGoals,
   effectiveEvents,
   noCards,
-  outcomeOf,
   participantsOf,
   scoreOf,
   sideOf,
@@ -163,7 +163,7 @@ export function playerHistory(
       const tally = tallyPlayers(events).get(playerId)
       if (lineupSides.length === 0 && tally === undefined) continue
       const score = scoreOf(match, events)
-      const outcome = outcomeOf(score)
+      const outcome = statOutcomeOf(match, events)
       const teams = {
         home: teamOf(match, 'home', competition),
         away: teamOf(match, 'away', competition),

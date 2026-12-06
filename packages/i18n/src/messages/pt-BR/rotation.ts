@@ -24,8 +24,10 @@ export const rotation = {
   'rotation.draw.newerLeaves': 'Sai quem entrou por último',
   'rotation.draw.bothOut': 'Saem os dois',
   'rotation.draw.ask': 'Perguntar na hora',
+  'rotation.draw.penalties': 'Decide nos pênaltis',
+  'rotation.draw.goldenGoal': 'Gol de ouro',
   'rotation.draw.help':
-    'Quem continua em campo depois de um empate. Perguntar na hora serve também para pênaltis ou par ou ímpar: decidam lá e toquem em quem ficou. Se os dois times entraram juntos, o app pergunta.',
+    'Quem continua em campo depois de um empate. Perguntar na hora serve também para pênaltis ou par ou ímpar: decidam lá e toquem em quem ficou. Se os dois times entraram juntos, o app pergunta. Decide nos pênaltis e Gol de ouro: no fim de um jogo empatado, a tela oferece a disputa; quem vencer fica.',
   'rotation.winLimit': 'Limite de vitórias seguidas',
   'rotation.winLimit.count': 'Vitórias seguidas',
   'rotation.winLimit.less': 'Uma vitória a menos',

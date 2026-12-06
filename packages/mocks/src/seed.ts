@@ -53,6 +53,8 @@ import {
   groupsFor,
   lineOf,
   presetFor,
+  isTableStage,
+  type KickOutcome,
   proposeNextMatches,
   withLoansMarked,
   reconcile,
@@ -1023,6 +1025,39 @@ export function createSeed(now: Date): Seed {
           })
         }
 
+        /*
+         * One match of the latest night ends level and a quick shoot-out says
+         * who stays, written down as its score (design/match-deciders.md).
+         */
+        if (week === 1 && number === 4) {
+          const count = { home: 0, away: 0 }
+          for (const line of log) {
+            if (line.type === 'goal') count[line.teamId === home.id ? 'home' : 'away'] += 1
+          }
+          const behind = count.home < count.away ? 'home' : 'away'
+          const team = behind === 'home' ? home : away
+          const scorer = startersOf(pitch[behind]).find((id) => !keepers.map(pid).includes(id))
+          for (
+            let goal = Math.min(count.home, count.away);
+            goal < Math.max(count.home, count.away);
+            goal++
+          ) {
+            log.push({
+              ...stamp(`level-${String(goal)}`, 9),
+              type: 'goal',
+              teamId: team.id,
+              minute: 9,
+              ...(scorer === undefined ? {} : { scorerId: scorer }),
+            })
+          }
+          log.push({
+            ...stamp('shootout', 10),
+            type: 'shootout',
+            bestOf: 3,
+            score: { home: 3, away: 2 },
+          })
+        }
+
         /* Substitutions: both reserves of the single match, one in the rotation. */
         if (single || (week === 1 && number === 2)) {
           const waiting = pool
@@ -1392,9 +1427,21 @@ export function createSeed(now: Date): Seed {
     referees?: { id: string; name: string; teamId: string | null }[]
     /** More venues the games use. */
     places?: { venueId: string; courtIds: string[] }[]
+    /** Points for the winner and the loser of a level game's shoot-out, in every table stage. */
+    shootoutPoints?: { win: number; loss: number }
+    /**
+     * A played game told exactly: its log replaces the drawn goals. Applied after
+     * the draw, so the shared random stream, and every later championship, stay as they were.
+     */
+    script?: (game: Match, at: (minutes: number) => string) => SeedInput['matchEvents'] | undefined
   }) {
     const fit = presetFor(input.preset, input.teams.length, stageNames)
     if (!fit.fits) throw new Error(`Seed preset ${input.preset} does not fit`)
+    const points = input.shootoutPoints
+    const stages =
+      points === undefined
+        ? fit.stages
+        : fit.stages.map((stage) => (isTableStage(stage) ? { ...stage, shootout: points } : stage))
     const row = Competition.parse({
       id: input.id,
       name: input.name,
@@ -1403,7 +1450,7 @@ export function createSeed(now: Date): Seed {
       format: 'society',
       status: 'running',
       preset: input.preset,
-      stages: fit.stages,
+      stages,
       teams: input.teams.map((team, order) => ({
         id: team.id,
         ...(team.name === undefined ? {} : { name: team.name }),
@@ -1512,6 +1559,18 @@ export function createSeed(now: Date): Seed {
         })
       }
     }
+    for (const game of matches) {
+      if (input.script === undefined || game.status !== 'finished') continue
+      if (game.context.kind !== 'competition' || game.context.competitionId !== row.id) continue
+      const parsed = Match.parse(game)
+      const kickOff = Date.parse(parsed.startedAt ?? parsed.scheduledAt ?? iso(nowMs))
+      const told = input.script(parsed, (minutes) => iso(kickOff + minutes * minute))
+      if (told === undefined) continue
+      for (let index = matchEvents.length - 1; index >= 0; index--) {
+        if (matchEvents[index]?.matchId === game.id) matchEvents.splice(index, 1)
+      }
+      matchEvents.push(...told)
+    }
     /* What the results already decide, such as a final, exists too: as the server would leave it. */
     const own = matches
       .filter(
@@ -1595,7 +1654,37 @@ export function createSeed(now: Date): Seed {
     ],
   })
 
-  /* A four-team knockout: both semi-finals played, the final to come. */
+  /*
+   * A four-team knockout: both semi-finals played, the final to come. One
+   * semi-final ended 2-2 and went to penalties, 4-3 kick by kick; the other was
+   * won in extra time (design/match-deciders.md, what step 2 is looked at with).
+   */
+  const knockoutTeams = [
+    {
+      id: 'ko-flamengo-beach',
+      name: 'Praia FC',
+      colour: 'blue' as const,
+      players: ['joao', 'leo', 'pedro', 'bruno', 'hugo'],
+    },
+    {
+      id: 'ko-largo',
+      name: 'Largo do Machado',
+      colour: 'orange' as const,
+      players: ['tiago', 'gabriel', 'rafa', 'edu', 'juca'],
+    },
+    {
+      id: 'ko-outeiro',
+      name: 'Outeiro',
+      colour: 'green' as const,
+      players: ['marcos', 'caio', 'lucas', 'nando'],
+    },
+    /* No name: shows its place, "Time 4", everywhere (C9.5). */
+    {
+      id: 'ko-santa',
+      colour: 'yellow' as const,
+      players: ['felipe', 'matheus', 'diego', 'igor', 'vini'],
+    },
+  ]
   championship({
     id: seedIds.knockout,
     name: 'Mata-mata do Aterro',
@@ -1603,13 +1692,81 @@ export function createSeed(now: Date): Seed {
     matchMinutes: 40,
     playedRounds: 1,
     firstRound: -3,
-    teams: [
-      { id: 'ko-flamengo-beach', name: 'Praia FC', colour: 'blue' },
-      { id: 'ko-largo', name: 'Largo do Machado', colour: 'orange' },
-      { id: 'ko-outeiro', name: 'Outeiro', colour: 'green' },
-      /* No name: shows its place, "Time 4", everywhere (C9.5). */
-      { id: 'ko-santa', colour: 'yellow' },
-    ],
+    teams: knockoutTeams,
+    script(game, at) {
+      if (game.context.kind !== 'competition' || game.context.round !== 1) return undefined
+      function playersOf(teamId: string): string[] {
+        return (knockoutTeams.find((team) => team.id === teamId)?.players ?? []).map(pid)
+      }
+      const home = playersOf(game.homeTeamId)
+      const away = playersOf(game.awayTeamId)
+      let seq = 0
+      function line(id: string, after: number) {
+        const base = {
+          id: `${game.id}-${id}`,
+          matchId: game.id,
+          at: at(after),
+          seq,
+          recordedBy: organizer,
+          source: 'scorekeeper' as const,
+          status: 'official' as const,
+        }
+        seq += 1
+        return base
+      }
+      function goal(id: string, minute: number, teamId: string, scorer: string | undefined) {
+        return {
+          ...line(id, minute),
+          type: 'goal' as const,
+          teamId,
+          minute,
+          ...(scorer === undefined ? {} : { scorerId: scorer }),
+        }
+      }
+      if (game.context.tie === 0) {
+        /* 2-2, then penalties: H A h A H A H a H a, the home side first, 4-3. */
+        const goals = [
+          goal('goal-1', 6, game.homeTeamId, home[1]),
+          goal('goal-2', 14, game.awayTeamId, away[1]),
+          goal('goal-3', 23, game.homeTeamId, home[2]),
+          goal('goal-4', 35, game.awayTeamId, away[2]),
+        ]
+        const shootout = {
+          ...line('shootout', 40),
+          type: 'shootout' as const,
+          bestOf: 5,
+          first: game.homeTeamId,
+        }
+        const kicks = ['H', 'A', 'h', 'A', 'H', 'A', 'H', 'a', 'H', 'a'].map((mark, index) => {
+          const homeKick = index % 2 === 0
+          const round = Math.floor(index / 2)
+          const takers = homeKick ? home : away
+          const keeper = (homeKick ? away : home)[0]
+          const outcome: KickOutcome =
+            mark === mark.toUpperCase() ? 'scored' : homeKick ? 'saved' : 'missed'
+          return {
+            ...line(`kick-${String(index + 1)}`, 40),
+            type: 'kick' as const,
+            shootoutId: shootout.id,
+            teamId: homeKick ? game.homeTeamId : game.awayTeamId,
+            order: index + 1,
+            outcome,
+            ...(takers[(round % (takers.length - 1)) + 1] === undefined
+              ? {}
+              : { takerId: takers[(round % (takers.length - 1)) + 1] }),
+            ...(outcome === 'saved' && keeper !== undefined ? { keeperId: keeper } : {}),
+          }
+        })
+        return [...goals, shootout, ...kicks]
+      }
+      /* 1-1 in normal time, then the winner in extra time. */
+      return [
+        goal('goal-1', 9, game.homeTeamId, home[1]),
+        goal('goal-2', 27, game.awayTeamId, away[1]),
+        { ...line('extra-time', 34), type: 'period' as const, period: 'extraTime' as const },
+        { ...goal('goal-3', 38, game.homeTeamId, home[2]), extraTime: true as const },
+      ]
+    },
   })
 
   /* Eight teams in two groups, the first matchday played: the World Cup's shape. */
@@ -1620,6 +1777,48 @@ export function createSeed(now: Date): Seed {
     matchMinutes: 40,
     playedRounds: 1,
     firstRound: -3,
+    /* A level group game goes to penalties: 2 points to the winner, 1 to the loser. */
+    shootoutPoints: { win: 2, loss: 1 },
+    script(game, at) {
+      const { context } = game
+      if (context.kind !== 'competition' || context.group !== 0 || context.tie !== 0) {
+        return undefined
+      }
+      const base = {
+        matchId: game.id,
+        recordedBy: organizer,
+        source: 'scorekeeper' as const,
+        status: 'official' as const,
+      }
+      return [
+        {
+          ...base,
+          id: `${game.id}-goal-1`,
+          at: at(12),
+          seq: 0,
+          type: 'goal',
+          teamId: game.homeTeamId,
+        },
+        {
+          ...base,
+          id: `${game.id}-goal-2`,
+          at: at(31),
+          seq: 1,
+          type: 'goal',
+          teamId: game.awayTeamId,
+        },
+        /* Written down afterwards as its score alone. */
+        {
+          ...base,
+          id: `${game.id}-shootout`,
+          at: at(40),
+          seq: 2,
+          type: 'shootout',
+          bestOf: 5,
+          score: { home: 4, away: 3 },
+        },
+      ]
+    },
     teams: [
       {
         id: 'wc-brasil',

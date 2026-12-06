@@ -1,8 +1,8 @@
+import { matchResultOf } from './decider'
 import { stableHash } from './hash'
 import { type PlayerId, type TeamId } from './ids'
 import { squadOf } from './lineup'
 import {
-  outcomeOf,
   participantsOf,
   scoreOf,
   sideNow,
@@ -294,12 +294,15 @@ export function teamLine(input: DayLineInput): TeamLineRow[] {
     .map(({ row }) => row)
 }
 
-/** Wins in a row of a team up to the last match: what a win limit counts. A draw breaks it. */
+/**
+ * Wins in a row of a team up to the last match: what a win limit counts. A
+ * draw breaks it; a shoot-out won does not (design/match-deciders.md, decision 4).
+ */
 export function streakOf(played: readonly PlayedMatch[], teamId: TeamId): number {
   let streak = 0
   for (const { match, events } of [...played].reverse()) {
     const side = match.homeTeamId === teamId ? 'home' : match.awayTeamId === teamId ? 'away' : null
-    if (side === null || outcomeOf(scoreOf(match, events)) !== side) break
+    if (side === null || matchResultOf(match, events).winner !== side) break
     streak += 1
   }
   return streak

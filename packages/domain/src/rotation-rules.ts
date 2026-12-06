@@ -13,10 +13,19 @@ export const RotationRule = z.enum(['winnerStays', 'bothOut', 'rematch'])
 export type RotationRule = z.infer<typeof RotationRule>
 
 /**
- * What a draw does under `winnerStays`. An enum on purpose: a later wave adds
- * "decide on penalties" (backlog C12.46) as one more value.
+ * What a draw does under `winnerStays`. `penalties` and `goldenGoal` settle it
+ * on the pitch (design/match-deciders.md): the live screen offers the shoot-out
+ * or the golden goal at the whistle, and whoever wins stays. A level match
+ * nothing settled falls back to asking.
  */
-export const DrawRule = z.enum(['longerLeaves', 'newerLeaves', 'bothOut', 'ask'])
+export const DrawRule = z.enum([
+  'longerLeaves',
+  'newerLeaves',
+  'bothOut',
+  'ask',
+  'penalties',
+  'goldenGoal',
+])
 export type DrawRule = z.infer<typeof DrawRule>
 
 /** Who gives a place when only part of a team leaves. */
