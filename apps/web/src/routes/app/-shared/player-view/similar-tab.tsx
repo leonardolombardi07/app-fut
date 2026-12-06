@@ -65,7 +65,7 @@ function SimilarList({
                       <span className="flex items-center gap-1.5">
                         <ScoreChip size="sm" value={shownScore(insights.ratings.get(player.id))} />
                         <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
-                          <FormattedMessage id={`position.short.${player.position}`} />
+                          <FormattedMessage id={`position.short.${player.position ?? 'none'}`} />
                         </span>
                       </span>
                     </span>

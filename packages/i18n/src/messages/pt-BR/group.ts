@@ -2,7 +2,6 @@
 export const group = {
   'roster.title': 'Jogadores',
   'roster.add.title': 'Adicionar jogador',
-  'roster.add.description': 'Entra como convidado, sem conta. O perfil pode ser assumido depois.',
   'roster.add.submit': 'Adicionar',
   'groups.switch.label': 'Trocar de grupo',
   'groups.next': 'Próxima: {day}, {time}',

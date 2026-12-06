@@ -244,7 +244,7 @@ function Price({ call, playerId }: { call: OpenCall; playerId: PlayerId }) {
 export function Positions({ card }: { card: NetworkCard }) {
   return (
     <>
-      <FormattedMessage id={`position.${card.position}`} />
+      <FormattedMessage id={`position.${card.position ?? 'none'}`} />
       {card.otherPositions.map((position) => (
         <span key={position}>
           {dot}

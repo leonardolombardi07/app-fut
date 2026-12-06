@@ -54,7 +54,7 @@ function MeScreen() {
             <div className="min-w-0">
               <h2 className="truncate text-2xl font-semibold">{displayName(player)}</h2>
               <p className="text-text-muted">
-                <FormattedMessage id={`position.${player.position}`} />
+                <FormattedMessage id={`position.${player.position ?? 'none'}`} />
               </p>
             </div>
           </header>

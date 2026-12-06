@@ -21,7 +21,7 @@ export type Similar = {
 }
 
 /** At least half of the position's groups must be rated by both, or the answer means little. */
-function enoughGroups(position: Position): number {
+function enoughGroups(position: Position | undefined): number {
   return Math.ceil(groupsFor(position).length / 2)
 }
 
@@ -32,7 +32,7 @@ function enoughGroups(position: Position): number {
 export function similarityOf(
   a: Attributes,
   b: Attributes,
-  position: Position,
+  position: Position | undefined,
 ): { percent: number; groups: number } | null {
   let total = 0
   let groups = 0
@@ -54,7 +54,7 @@ export function similarityOf(
 /** The most alike first; ties keep the id order, so the list reads the same every time. */
 export function mostSimilar(
   target: SimilarityCandidate,
-  position: Position,
+  position: Position | undefined,
   candidates: readonly SimilarityCandidate[],
 ): Similar[] {
   const found: Similar[] = []

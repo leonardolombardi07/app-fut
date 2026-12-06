@@ -1,12 +1,14 @@
 import {
   AttributeGroup,
-  Position,
+  type Position,
   attributesIn,
   detailValue,
   displayName,
   groupValue,
   overallOf,
   otherPositionsOf,
+  playedPositions,
+  positionRank,
   scoreAt,
   shownAge,
   Billing,
@@ -206,10 +208,7 @@ function byName(a: Row<Features, TableRow>, b: Row<Features, TableRow>): number 
 
 /** From the goal forward, as a team lines up. */
 function byPosition(a: Row<Features, TableRow>, b: Row<Features, TableRow>): number {
-  return (
-    Position.options.indexOf(a.original.player.position) -
-    Position.options.indexOf(b.original.player.position)
-  )
+  return positionRank(a.original.player.position) - positionRank(b.original.player.position)
 }
 
 /** The words for each fact, as the profile names them. */
@@ -640,7 +639,7 @@ export const columns = helper.columns([
       cellClass: 'sticky left-0 z-1 bg-surface text-left font-normal',
     },
   }),
-  helper.accessor((row): Position => row.player.position, {
+  helper.accessor((row): Position | undefined => row.player.position, {
     id: 'position',
     size: 96,
     minSize: 64,
@@ -648,13 +647,16 @@ export const columns = helper.columns([
     header: ColumnHeader,
     cell: ({ row, table }) => {
       const meta = table.options.meta
+      const preferred = row.original.player.position
+      /* No position: a dash, as anything unknown; their others still filter in the sheet. */
+      if (preferred === undefined) return unknownValue
       return (
         <PositionChip
-          preferred={row.original.player.position}
+          preferred={preferred}
           alternatives={otherPositionsOf(row.original.player)}
-          filtered={meta?.positions.has(row.original.player.position) ?? false}
+          filtered={meta?.positions.has(preferred) ?? false}
           onToggle={() => {
-            meta?.togglePosition(row.original.player.position)
+            meta?.togglePosition(preferred)
           }}
         />
       )
@@ -669,16 +671,13 @@ export const columns = helper.columns([
     },
   }),
   /* Hidden: every position someone plays, so a position filter finds main and other alike. */
-  helper.accessor(
-    (row): readonly Position[] => [row.player.position, ...otherPositionsOf(row.player)],
-    {
-      id: 'positions',
-      filterFn: 'arrIncludesSome',
-      getUniqueValues: (row) => [row.player.position, ...otherPositionsOf(row.player)],
-      enableSorting: false,
-      meta: { info: { kind: 'facet' }, headClass: '', cellClass: '' },
-    },
-  ),
+  helper.accessor((row): readonly Position[] => playedPositions(row.player), {
+    id: 'positions',
+    filterFn: 'arrIncludesSome',
+    getUniqueValues: (row) => playedPositions(row.player),
+    enableSorting: false,
+    meta: { info: { kind: 'facet' }, headClass: '', cellClass: '' },
+  }),
   /* About the person: off until chosen. Role and payment also filter, as before. */
   helper.accessor((row): Standing => row.standing, {
     id: 'standing',

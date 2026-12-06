@@ -5,7 +5,6 @@ import {
   computeRating,
   computeRecords,
   currentTallies,
-  defaultPosition,
   lastDiffs,
   lastOverallChanges,
   overallOf,
@@ -158,10 +157,8 @@ function derive(groupId: GroupId): { value: GroupInsights; scope: Scope } {
     ratings.set(
       membership.playerId,
       computeRating({
-        overall: overallOf(
-          membership.attributes,
-          players.get(membership.playerId)?.position ?? defaultPosition(false),
-        ),
+        /* No position is read as an all-round outfield player, never as an assumed one. */
+        overall: overallOf(membership.attributes, players.get(membership.playerId)?.position),
         peerScores: peerScoresOf(
           reviews.filter((review) => review.playerId === membership.playerId),
         ),

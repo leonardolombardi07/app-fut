@@ -449,7 +449,7 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `AttributeChange` | One line of the append-only log of attribute edits: before, after, who, when, and the save (`batchId`) it was part of |
 | Attribute snapshot | A player's attributes as saved at a date, projected from the log: one per save, or one per burst of live edits |
 | `OverallChange` | How a player's overall moved the last time the organizers changed it (projected) |
-| `Position` | Where a player plays, one of the thirteen Brazilian positions (GOL, ZAG, LD, LE, VOL, MC, MEI, MD, ME, PD, PE, SA, CA) |
+| `Position` | Where a player plays, one of the thirteen Brazilian positions (GOL, ZAG, LD, LE, VOL, MC, MEI, MD, ME, PD, PE, SA, CA). Optional on a player (2026-12-06): none is assumed |
 | `Line` | The broad line of a position (goalkeeper, defender, midfielder, forward); derived with `lineOf`, never stored. Ratings, the balancer and lineups read it |
 | `Playstyle` | What the organizers say a player is known for in a group, at most three (habilidades); feeds nothing. One of a fixed catalog, or a `CustomPlaystyle` the group wrote for that player (its own name, a line about it, an icon from `PlaystyleIcon`): its text is the group's, stored and never translated |
 | `Tie` | An organizer's "play together" or "keep apart" about two players (afinidade) |
@@ -711,6 +711,7 @@ Rejected: a reforco row with its own lifetime (a third source of who played, bes
 ### Skill and friendship
 
 - **One scale, 0 to 100.** Attributes live on the membership. A group of attributes is either one number or its details; its value and the overall by position are derived. Absent means unknown and is never shown or stored as zero.
+- **How the numbers move together is the editor's choice, never stored** (`AttributeLink`, 2026-12-06). `follow` (the default): moving a group moves the overall, moving a detail moves its group. `keep`: the number above stays, so moving a group moves the other rated groups the other way (`editGroup`) and moving a detail moves its siblings (`editDetail`); unrated groups stay unrated, and when the others reach 0 or 100 the overall moves by what is left. Moving the overall always moves the groups together (`setOverall`). A goalkeeper's overall is one group, so `keep` is not offered there (`canKeepOverall`). The overall is still derived: no stored overall was added.
 - **The rating** blends attributes, peers (the main score of each reviewer's latest review, section 26) and results. Results move a player around their attributes, up to 15 points each way before weighting, and winning half the games moves nothing.
 - **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together. The balancer treats "apart" as a constraint and closeness as a preference whose weight the organizer picks.
 
@@ -728,7 +729,9 @@ Rejected: a score from -100 to 100 or a slider (see above); a fourth level split
 - **A first name, an optional last name and an optional display name** (`nickname`, what the group calls them). Nothing stores a joined name: `fullName` joins first and last, `displayName` is the display name else the full name. A guest added by first name alone is complete.
 - The player's own facts, all optional: birth date, nationality, preferred foot, weak foot (1 to 5), **talent** (`skillMoves`, 1 to 5), height, weight, other positions and **club** (where they play outside the group, free text). Organizers of a group they are in may fill them in for a guest (`updatePlayerDetails`).
 - A **birth date** is kept as precisely as it is known (`BirthDate`, ISO 8601): a year (`2000`), a year and month (`2000-05`) or a full date. Most organizers know only the year. An age from a partial date takes the birthday as the last day it could be, so it is never more than the real age and nobody is taken for an adult early (`ageOn`); the plausibility check on writes reads the year only.
-- `addPlayers` takes all of it, attributes included, so adding someone with what is known of them is one write. Attributes there need `ratings.edit` as well as `roster.edit`.
+- `addPlayers` takes all of it, attributes included, so adding someone with what is known of them is one write. Attributes there need `ratings.edit` as well as `roster.edit`. It also takes the member's **role** (absent: `guest`); billing starts as `dropIn` whatever the role.
+- **A position is optional and never assumed** (2026-12-06). A player with none counts as an outfield player of no line in particular: `lineOf` gives no line, the overall is the plain mean of the outfield groups (`overallOf`), the balancer counts them in no line spread, `arrangeLineup` puts them in the middle, `positionFit` has nothing to judge (`null`), line and position filters leave them out, sorts put them last (`positionRank`), and labels show "Sem posição" or a dash. `updateMember` clears it with `position: null`. `playedPositions` lists every position someone plays, main first.
+- **Starting a new player from another copies how they play, never who they are** (`playingProfileOf`): position, other positions, foot, weak foot and talent, plus (for whoever rates) playstyles and attributes. Names, photo, birth date, height, weight, country, club, contact and role stay theirs. Each section of the add-player form can also copy its own part.
 
 Rejected: one `name` field split on spaces (wrong for compound first names); a club as a link to a team in the app (most clubs are not in it).
 

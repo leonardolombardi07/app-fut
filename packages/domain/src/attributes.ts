@@ -238,18 +238,38 @@ const overallWeights: Record<Line, Partial<Record<AttributeGroup, number>>> = {
   forward: { pace: 22, shooting: 34, passing: 12, dribbling: 22, defending: 2, physical: 8 },
 }
 
-/** The groups that make up the overall of a position, in display order. */
-export function groupsFor(position: Position): readonly AttributeGroup[] {
+/** No position said: an outfield player of no line in particular, every group counting the same. */
+const allRoundWeights: Partial<Record<AttributeGroup, number>> = Object.fromEntries(
+  fieldGroups.map((group) => [group, 1]),
+)
+
+function weightsFor(position: Position | undefined): Partial<Record<AttributeGroup, number>> {
+  const line = lineOf(position)
+  return line === undefined ? allRoundWeights : overallWeights[line]
+}
+
+/**
+ * The groups that make up the overall of a position, in display order. No
+ * position is an outfield player.
+ */
+export function groupsFor(position: Position | undefined): readonly AttributeGroup[] {
   return lineOf(position) === 'goalkeeper' ? ['goalkeeping'] : fieldGroups
 }
 
-/** The overall for a position, over the groups that were rated. `null` when none was. */
-export function overallOf(attributes: Attributes, position: Position): SkillScore | null {
+/**
+ * The overall for a position, over the groups that were rated. `null` when none
+ * was. With no position, the plain mean of the outfield groups.
+ */
+export function overallOf(
+  attributes: Attributes,
+  position: Position | undefined,
+): SkillScore | null {
+  const weightOf = weightsFor(position)
   let total = 0
   let weights = 0
   for (const group of groupsFor(position)) {
     const value = groupValue(attributes, group)
-    const weight = overallWeights[lineOf(position)][group] ?? 0
+    const weight = weightOf[group] ?? 0
     if (value === null) continue
     total += value * weight
     weights += weight
@@ -260,7 +280,7 @@ export function overallOf(attributes: Attributes, position: Position): SkillScor
 /** The quickest edit: one number. Rated groups move together and keep the player's profile. */
 export function setOverall(
   attributes: Attributes,
-  position: Position,
+  position: Position | undefined,
   target: SkillScore,
 ): Attributes {
   const groups = groupsFor(position)
@@ -277,6 +297,123 @@ export function setOverall(
     }
   }
   return next
+}
+
+/**
+ * What moving one number does to the numbers around it, while editing.
+ * `follow`: the overall follows the groups, and a group follows its details.
+ * `keep`: the number above stays where it is: moving a group moves the other
+ * rated groups the other way, and moving a detail moves its siblings, so the
+ * overall (and the group) do not change. Moving the overall itself always
+ * moves the groups together. An editing choice, never stored with the player.
+ */
+export const AttributeLink = z.enum(['follow', 'keep'])
+export type AttributeLink = z.infer<typeof AttributeLink>
+
+/** `keep` needs another rated group to move: a goalkeeper's overall is one group. */
+export function canKeepOverall(position: Position | undefined): boolean {
+  return groupsFor(position).length > 1
+}
+
+/**
+ * Nudge `movable` one point at a time, all together, until `measure` reads
+ * `target` or none can move further that way (each stops at 0 or 100). Each
+ * step moves the rounded measure by one at most, so the target is never
+ * jumped over.
+ */
+function nudgeUntil<Key>(
+  start: Attributes,
+  movable: readonly Key[],
+  read: (attributes: Attributes, key: Key) => SkillScore | null,
+  write: (attributes: Attributes, key: Key, value: SkillScore) => Attributes,
+  measure: (attributes: Attributes) => SkillScore | null,
+  target: SkillScore,
+): Attributes {
+  let next = start
+  for (let step = 0; step <= 100; step++) {
+    const current = measure(next)
+    if (current === null || current === target) break
+    const by = current < target ? 1 : -1
+    let moved = false
+    for (const key of movable) {
+      const value = read(next, key)
+      if (value === null) continue
+      const to = skillScore(value + by)
+      if (to === value) continue
+      next = write(next, key, to)
+      moved = true
+    }
+    if (!moved) break
+  }
+  return next
+}
+
+/**
+ * Set a group as the link says. With `keep`, the other rated groups of the
+ * position move the other way until the overall is back where it was; groups
+ * nobody rated stay unrated, and rating one for the first time moves nothing
+ * else. When they cannot (all at an end), the overall
+ * moves by what is left.
+ */
+export function editGroup(
+  attributes: Attributes,
+  position: Position | undefined,
+  group: AttributeGroup,
+  target: SkillScore,
+  link: AttributeLink,
+): Attributes {
+  const moved = setGroup(attributes, group, target)
+  const before = overallOf(attributes, position)
+  /*
+   * Rating a group nobody rated yet is adding to the overall, not moving
+   * within it: the others stay put, or a first rating would drag them.
+   */
+  if (
+    link === 'follow' ||
+    before === null ||
+    groupValue(attributes, group) === null ||
+    !canKeepOverall(position)
+  ) {
+    return moved
+  }
+  const others = groupsFor(position).filter(
+    (other) => other !== group && groupValue(attributes, other) !== null,
+  )
+  return nudgeUntil(
+    moved,
+    others,
+    groupValue,
+    (from, other, value) => setGroup(from, other, value),
+    (from) => overallOf(from, position),
+    before,
+  )
+}
+
+/**
+ * Set one detail as the link says. With `keep`, its siblings move the other
+ * way until the group is back where it was, and so the overall too.
+ */
+export function editDetail(
+  attributes: Attributes,
+  group: AttributeGroup,
+  name: AttributeName,
+  value: SkillScore,
+  link: AttributeLink,
+): Attributes {
+  const moved = setDetail(attributes, group, name, value)
+  const before = groupValue(attributes, group)
+  if (link === 'follow' || before === null) return moved
+  const siblings = attributesIn(group)
+    .map((detail) => detail.name)
+    .filter((sibling) => sibling !== name)
+  return nudgeUntil(
+    moved,
+    siblings,
+    (from, sibling) => detailValue(from, group, sibling),
+    (from, sibling, to) => setDetail(from, group, sibling, to),
+    (from) => groupValue(from, group),
+    before,
+  )
 }
 
 /** One attribute someone can ask about: a whole group, or one of its details. */

@@ -327,7 +327,7 @@ function PickList({
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-semibold">{displayName(player)}</span>
                     <span className="text-sm text-text-muted">
-                      <FormattedMessage id={`position.${player.position}`} />
+                      <FormattedMessage id={`position.${player.position ?? 'none'}`} />
                       {review === undefined ? null : (
                         <>
                           {dot}
@@ -515,7 +515,7 @@ function PlayerReview({
         <div className="flex min-w-0 flex-col">
           <p className="truncate text-lg font-semibold">{displayName(player)}</p>
           <p className="text-sm text-text-muted">
-            <FormattedMessage id={`position.${player.position}`} />
+            <FormattedMessage id={`position.${player.position ?? 'none'}`} />
           </p>
           {previous === undefined ? null : (
             <p className="text-sm text-text-muted" data-testid="review-previous">

@@ -13,7 +13,7 @@ import { ColourPicker } from '@/components/ui/colour-picker'
 import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { Drawer } from '@/components/ui/drawer'
 import { EmptyState } from '@/components/ui/empty-state'
-import { TextArea, TextField } from '@/components/ui/field'
+import { FieldHelp, TextArea, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { ImageCropper, initialCrop, type Crop } from '@/components/ui/image-cropper'
 import { ImageZoom } from '@/components/ui/image-zoom'
@@ -537,6 +537,21 @@ function RatingDemo({ initial, disabled }: { initial?: number; disabled?: boolea
       }}
       {...(disabled === undefined ? {} : { disabled })}
     />
+  )
+}
+
+/** `info` in place of `help`: a "?" of the caller's own, here a plain one. */
+function SliderInfoDemo() {
+  const [value, setValue] = useState<number>(81)
+  return (
+    <div className="w-80">
+      <Slider
+        label="Ritmo"
+        info={<FieldHelp label="Ritmo" help="Aceleração e velocidade na corrida." />}
+        value={value}
+        onValueChange={setValue}
+      />
+    </div>
   )
 }
 
@@ -1520,6 +1535,7 @@ export const catalog: CatalogEntry[] = [
       { name: 'small', render: () => <SliderDemo initial={92} size="sm" /> },
       { name: 'disabled', render: () => <SliderDemo initial={70} disabled /> },
       { name: 'required, with help', render: () => <FieldControlsDemo control="slider" /> },
+      { name: 'with its own "?"', render: () => <SliderInfoDemo /> },
     ],
   },
   {

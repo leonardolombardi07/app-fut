@@ -55,7 +55,6 @@ import {
   OverrideId,
   birthDateParts,
   competitionTeamsProblem,
-  defaultPosition,
   emptyLineup,
   formatTeamSize,
   matchEdits,
@@ -1340,9 +1339,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       allow(ctx, input.groupId, 'ratings.edit')
     }
     for (const person of input.players) {
-      const { playerId, membershipId, attributes, playstyles, ...details } = person
-      const position = details.position ?? defaultPosition(false)
-      if (details.otherPositions?.includes(position)) {
+      const { playerId, membershipId, attributes, playstyles, role, ...details } = person
+      /* No position is a position nobody said: none is assumed. */
+      const position = details.position
+      if (position !== undefined && details.otherPositions?.includes(position)) {
         refuse('invalid', 'The main position is not another one')
       }
       if (details.photo !== undefined) playerPhoto(ctx, playerId, details.photo)
@@ -1351,7 +1351,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         Player.parse({
           ...details,
           id: playerId,
-          position,
           account: { kind: 'guest' },
           ageBand: 'adult',
         }),
@@ -1360,7 +1359,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         id: membershipId,
         groupId: input.groupId,
         playerId,
-        role: 'guest',
+        role: role ?? 'guest',
         billing: 'dropIn',
         attributes: attributes ?? {},
         ...(playstyles === undefined ? {} : { playstyles }),
@@ -1386,13 +1385,16 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
     if (input.position !== undefined || input.nickname !== undefined) {
       const player = found(ctx.db.get('players', membership.playerId), 'Player')
-      const { nickname: currentNickname, ...rest } = player
+      const { nickname: currentNickname, position: currentPosition, ...rest } = player
       const nickname =
         input.nickname === undefined ? currentNickname : (input.nickname ?? undefined)
+      /* `null` clears it: a player may have no position. */
+      const position =
+        input.position === undefined ? currentPosition : (input.position ?? undefined)
       ctx.db.put('players', {
         ...rest,
         ...(nickname === undefined ? {} : { nickname }),
-        ...(input.position === undefined ? {} : { position: input.position }),
+        ...(position === undefined ? {} : { position }),
       })
     }
   },
@@ -1433,7 +1435,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (player.ageBand === 'teen' && (Boolean(input.heightCm) || Boolean(input.weightKg))) {
       refuse('invalid', 'Not asked of a minor')
     }
-    if (input.otherPositions?.includes(player.position)) {
+    if (player.position !== undefined && input.otherPositions?.includes(player.position)) {
       refuse('invalid', 'The main position is not another one')
     }
     /* `undefined` keeps what was there, `null` clears it. */
@@ -1919,7 +1921,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       id: input.playerId,
       firstName: input.firstName,
       ...(input.lastName === undefined ? {} : { lastName: input.lastName }),
-      position: defaultPosition(input.goalkeeper),
+      /* Only a goalkeeper says where they play here: anyone else has no position yet. */
+      ...(input.goalkeeper ? { position: 'goalkeeper' as const } : {}),
       account: input.phoneConfirmed
         ? { kind: 'claimed', identityVerified: false }
         : { kind: 'guest' },

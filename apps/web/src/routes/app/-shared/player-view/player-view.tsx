@@ -102,7 +102,7 @@ function Heading({
             {displayName(player)}
           </h2>
           <span className="shrink-0 rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position">
-            <FormattedMessage id={`position.${player.position}`} />
+            <FormattedMessage id={`position.${player.position ?? 'none'}`} />
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">

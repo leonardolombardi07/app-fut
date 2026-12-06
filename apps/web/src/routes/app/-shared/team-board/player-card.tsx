@@ -41,7 +41,10 @@ export function CardFace({ person, role, benched, shared, relation, mark }: Card
   /* Where they are and how much they played are said even with the notes off: they are the day, not the card. */
   const status =
     mark?.lent === undefined && games === undefined ? null : (
-      <span className="flex min-w-0 shrink-0 gap-1.5 text-xs text-text-muted" data-testid="card-mark">
+      <span
+        className="flex min-w-0 shrink-0 gap-1.5 text-xs text-text-muted"
+        data-testid="card-mark"
+      >
         {mark?.lent === undefined ? null : <span className="font-semibold">{mark.lent}</span>}
         {games === undefined ? null : <span className="tabular-nums">{games}</span>}
       </span>
@@ -75,7 +78,7 @@ export function CardFace({ person, role, benched, shared, relation, mark }: Card
           {display.position === 'none' ? null : (
             <span className="rounded-full bg-position px-2 text-xs leading-5 font-bold text-on-position">
               {role === undefined || display.position === 'main' ? (
-                <FormattedMessage id={`position.short.${person.position}`} />
+                <FormattedMessage id={`position.short.${person.position ?? 'none'}`} />
               ) : (
                 <FormattedMessage id={`slot.${role}`} />
               )}

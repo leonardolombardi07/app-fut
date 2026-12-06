@@ -75,7 +75,7 @@ function isGroup(key: AttributeKey): key is AttributeGroup {
 export function scoreAt(
   attributes: Attributes,
   key: AttributeKey,
-  position: Position,
+  position: Position | undefined,
 ): SkillScore | null {
   if (key === 'overall') return overallOf(attributes, position)
   if (isGroup(key)) return groupValue(attributes, key)
@@ -84,7 +84,7 @@ export function scoreAt(
 }
 
 /** The keys a position is rated on, in display order: overall, then each group and its details. */
-export function attributeKeysFor(position: Position): readonly AttributeKey[] {
+export function attributeKeysFor(position: Position | undefined): readonly AttributeKey[] {
   return [
     'overall',
     ...groupsFor(position).flatMap((group) => [
@@ -106,7 +106,7 @@ export type AttributeDiff = ReadonlyMap<AttributeKey, ScoreDiff>
 export function diffAttributes(
   before: Attributes,
   after: Attributes,
-  position: Position,
+  position: Position | undefined,
 ): AttributeDiff {
   const diff = new Map<AttributeKey, ScoreDiff>()
   for (const key of attributeKeysFor(position)) {
@@ -201,7 +201,10 @@ export function historyOf(changes: readonly AttributeChange[]): AttributeHistory
 }
 
 /** A snapshot against the one before it, at a position. Empty for a first rating. */
-export function snapshotDiff(snapshot: AttributeSnapshot, position: Position): AttributeDiff {
+export function snapshotDiff(
+  snapshot: AttributeSnapshot,
+  position: Position | undefined,
+): AttributeDiff {
   return snapshot.previous === null
     ? new Map()
     : diffAttributes(snapshot.previous, snapshot.attributes, position)
@@ -240,7 +243,7 @@ export type OverallChange = {
  */
 export function lastOverallChange(
   changes: readonly AttributeChange[],
-  position: Position,
+  position: Position | undefined,
 ): OverallChange | null {
   const last = historyOf(changes).snapshots.at(-1)
   if (!last?.previous) return null
@@ -297,7 +300,7 @@ export type TimelinePoint = { at: Instant; value: SkillScore }
 export function attributeTimeline(
   history: AttributeHistory,
   key: AttributeKey,
-  position: Position,
+  position: Position | undefined,
   start?: string,
 ): TimelinePoint[] {
   const points: TimelinePoint[] = []

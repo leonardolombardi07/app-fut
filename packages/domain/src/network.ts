@@ -12,7 +12,8 @@ import { reliabilityOf, type TrustProfile, type Vouch } from './trust'
 
 export type NetworkCard = {
   playerId: PlayerId
-  position: Position
+  /** Absent: they never said. */
+  position: Position | undefined
   otherPositions: readonly Position[]
   foot: Foot | undefined
   phone: boolean

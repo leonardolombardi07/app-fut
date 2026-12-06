@@ -390,7 +390,7 @@ function PersonRow({
             <span className="block truncate text-sm text-text-muted">{sub}</span>
           )}
           <span className="block truncate text-xs text-text-muted">
-            <FormattedMessage id={`position.${card.position}`} />
+            <FormattedMessage id={`position.${card.position ?? 'none'}`} />
             {dot}
             <FormattedMessage id="discover.card.daysShort" values={{ count: card.days }} />
             {dot}

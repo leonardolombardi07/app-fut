@@ -96,7 +96,9 @@ export function BestTeam({
   const options = useFormationOptions(shape.size)
   const team = useMemo(() => {
     const positions = new Map<PlayerId, Position>()
-    for (const [id, player] of players) positions.set(id, player.position)
+    for (const [id, player] of players) {
+      if (player.position !== undefined) positions.set(id, player.position)
+    }
     return bestTeam(stats, positions, shape.formation, minGames)
   }, [stats, players, shape.formation, minGames])
   const title = intl.formatMessage({ id: 'stats.team.title' })

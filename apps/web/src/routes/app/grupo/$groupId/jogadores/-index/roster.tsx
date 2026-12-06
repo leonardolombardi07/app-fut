@@ -306,7 +306,7 @@ function OutsiderRoster({
                     player={player}
                     detail={
                       <>
-                        <FormattedMessage id={`position.${player.position}`} />
+                        <FormattedMessage id={`position.${player.position ?? 'none'}`} />
                         {dot}
                         <FormattedMessage id={`billing.${membership.billing}`} />
                       </>

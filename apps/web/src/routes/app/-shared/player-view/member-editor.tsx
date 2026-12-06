@@ -16,7 +16,7 @@ import { Card } from '@/components/ui/card'
 import { Combobox } from '@/components/ui/combobox'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet } from '@/components/ui/sheet'
-import { removeMember, updateMember } from '@/lib/data'
+import { removeMember, setMemberPosition, updateMember } from '@/lib/data'
 
 const roles: readonly MemberRole[] = ['admin', 'member', 'guest']
 const billings: readonly Billing[] = ['monthly', 'dropIn', 'hired']
@@ -63,22 +63,29 @@ export function MemberEditor({ membership, player }: { membership: Membership; p
         }))}
       />
       {/* Thirteen positions read faster grouped by line, in pitch order. */}
+      {/* Optional: a player may have no position, and one can be taken off. */}
       <Combobox
         label={intl.formatMessage({ id: 'member.edit.position' })}
-        required
-        value={player.position}
+        value={player.position ?? ''}
         data-testid="member-position"
-        options={Line.options.flatMap((line) =>
-          Position.options
-            .filter((position) => lineOf(position) === line)
-            .map((position) => ({
-              value: position,
-              label: intl.formatMessage({ id: `position.${position}` }),
-              group: intl.formatMessage({ id: `line.${line}` }),
-            })),
-        )}
-        onValueChange={(position) => {
-          void updateMember({ membershipId: membership.id, position })
+        options={[
+          { value: '', label: intl.formatMessage({ id: 'position.none' }) },
+          ...Line.options.flatMap((line) =>
+            Position.options
+              .filter((position) => lineOf(position) === line)
+              .map((position) => ({
+                value: position,
+                label: intl.formatMessage({ id: `position.${position}` }),
+                group: intl.formatMessage({ id: `line.${line}` }),
+              })),
+          ),
+        ]}
+        onValueChange={(next) => {
+          const position = Position.safeParse(next)
+          void setMemberPosition({
+            membershipId: membership.id,
+            position: position.success ? position.data : null,
+          })
         }}
       />
       <Button

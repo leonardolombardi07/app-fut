@@ -85,7 +85,7 @@ function personOf(
 }
 
 /** The numbers a snapshot moved, at the player's position; a group's details only when it is detailed. */
-function movesOf(snapshot: AttributeSnapshot, position: Position) {
+function movesOf(snapshot: AttributeSnapshot, position: Position | undefined) {
   const diff = snapshotDiff(snapshot, position)
   return attributeKeysFor(position).flatMap((key) => {
     const move = diff.get(key)
@@ -118,7 +118,7 @@ function SnapshotItem({
   batchSize,
 }: {
   snapshot: AttributeSnapshot
-  position: Position
+  position: Position | undefined
   players: ReadonlyMap<PlayerId, Player>
   batchSize: number
 }) {

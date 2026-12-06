@@ -17,7 +17,7 @@ export function OverallTooltip({
   children,
 }: {
   attributes: Attributes
-  position: Position
+  position: Position | undefined
   /** What shows the overall. It receives the trigger props. */
   children: ReactElement<Record<string, unknown>>
 }) {

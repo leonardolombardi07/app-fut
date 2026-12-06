@@ -22,7 +22,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { Chip } from '@/components/ui/chip'
 import { Combobox } from '@/components/ui/combobox'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { NumberField } from '@/components/ui/number-field'
 import { Rating } from '@/components/ui/rating'
 import { Segmented } from '@/components/ui/segmented'
@@ -83,6 +83,7 @@ export type DetailsChange = {
 function LeaveField<Value extends string | number>({
   label,
   help,
+  placeholder,
   stored,
   schema,
   type,
@@ -95,6 +96,7 @@ function LeaveField<Value extends string | number>({
   label: string
   /** Behind the label's "?". */
   help?: string
+  placeholder?: string
   stored: Value | undefined
   schema: z.ZodType<Value>
   type: 'number' | 'text'
@@ -113,6 +115,7 @@ function LeaveField<Value extends string | number>({
       {...(max === undefined ? {} : { max })}
       {...(maxLength === undefined ? {} : { maxLength })}
       {...(help === undefined ? {} : { help })}
+      {...(placeholder === undefined ? {} : { placeholder })}
       label={label}
       defaultValue={stored ?? ''}
       data-testid={testId}
@@ -270,15 +273,16 @@ export function DetailsFields({
       />
 
       <fieldset className="flex flex-col gap-2" data-testid={`${testId}-other-positions`}>
-        <legend className="mb-2 text-sm font-semibold">
+        <legend className="mb-2 flex items-center gap-1 text-sm font-semibold">
           <FormattedMessage id="details.otherPositions" />
-        </legend>
-        <p className="-mt-1 text-xs text-text-muted">
-          <FormattedMessage
-            id="details.otherPositions.limit"
-            values={{ count: otherPositionLimit }}
+          <FieldHelp
+            label={intl.formatMessage({ id: 'details.otherPositions' })}
+            help={intl.formatMessage(
+              { id: 'details.otherPositions.limit' },
+              { count: otherPositionLimit },
+            )}
           />
-        </p>
+        </legend>
         {/* By line, in pitch order: thirteen names in one heap are hard to scan. */}
         {Line.options.map((line) => (
           <div key={line} className="flex flex-col gap-1.5">
@@ -322,10 +326,28 @@ export function DetailsEditor({ player }: { player: Player }) {
   const intl = useIntl()
   return (
     <Card className="flex flex-col gap-4" data-testid="details-editor">
-      <p className="font-semibold">
+      <p className="flex items-center gap-1 font-semibold">
         <FormattedMessage id="details.title" />
+        <FieldHelp
+          label={intl.formatMessage({ id: 'details.title' })}
+          help={intl.formatMessage({ id: 'details.hint' })}
+        />
       </p>
       <PlayerPhotoField player={player} />
+      {/* The name the group sees comes first: it is the one shown everywhere. */}
+      <LeaveField
+        type="text"
+        label={intl.formatMessage({ id: 'person.displayName' })}
+        help={intl.formatMessage({ id: 'person.displayName.hint' })}
+        placeholder={intl.formatMessage({ id: 'person.displayName.placeholder' })}
+        stored={player.nickname}
+        schema={DisplayName}
+        maxLength={24}
+        testId="details-display-name"
+        onSave={(nickname) => {
+          void updatePlayerDetails({ playerId: player.id, nickname })
+        }}
+      />
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <LeaveField
           type="text"
@@ -351,27 +373,12 @@ export function DetailsEditor({ player }: { player: Player }) {
           }}
         />
       </div>
-      <LeaveField
-        type="text"
-        label={intl.formatMessage({ id: 'person.displayName' })}
-        help={intl.formatMessage({ id: 'person.displayName.hint' })}
-        stored={player.nickname}
-        schema={DisplayName}
-        maxLength={24}
-        testId="details-display-name"
-        onSave={(nickname) => {
-          void updatePlayerDetails({ playerId: player.id, nickname })
-        }}
-      />
       <DetailsFields
         details={player}
         onChange={(change) => {
           void updatePlayerDetails({ playerId: player.id, ...change })
         }}
       />
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="details.hint" />
-      </p>
     </Card>
   )
 }

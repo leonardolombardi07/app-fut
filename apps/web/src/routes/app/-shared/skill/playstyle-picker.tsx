@@ -66,6 +66,7 @@ import {
 } from 'lucide-react'
 import { useIntl } from 'react-intl'
 import { Chip } from '@/components/ui/chip'
+import { Tooltip } from '@/components/ui/tooltip'
 
 export const playstyleIcons: Record<Playstyle, LucideIcon> = {
   maestro: WandSparkles,
@@ -155,7 +156,7 @@ export function PlaystylePicker({
   onCreate,
   testId,
 }: {
-  position: Position
+  position: Position | undefined
   value: readonly AnyPlaystyle[]
   onChange: (next: AnyPlaystyle[]) => void
   onCreate?: () => void
@@ -186,18 +187,23 @@ export function PlaystylePicker({
         const on = value.includes(playstyle)
         const Icon = playstyleIcons[playstyle]
         return (
-          <Chip
+          /* What it means on a mouse's hover; the editor's "?" says the same for touch. */
+          <Tooltip
             key={playstyle}
-            active={on}
-            disabled={!on && full}
-            data-testid={`pick-${playstyle}`}
-            onClick={() => {
-              onChange(on ? value.filter((style) => style !== playstyle) : [...value, playstyle])
-            }}
+            card={<p>{intl.formatMessage({ id: `playstyle.${playstyle}.about` })}</p>}
           >
-            <Icon aria-hidden="true" className="size-4" />
-            {intl.formatMessage({ id: `playstyle.${playstyle}` })}
-          </Chip>
+            <Chip
+              active={on}
+              disabled={!on && full}
+              data-testid={`pick-${playstyle}`}
+              onClick={() => {
+                onChange(on ? value.filter((style) => style !== playstyle) : [...value, playstyle])
+              }}
+            >
+              <Icon aria-hidden="true" className="size-4" />
+              {intl.formatMessage({ id: `playstyle.${playstyle}` })}
+            </Chip>
+          </Tooltip>
         )
       })}
       {onCreate === undefined ? null : (
