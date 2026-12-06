@@ -57,13 +57,17 @@ export function SetupSteps({ championship }: { championship: Championship }) {
   const home = first === undefined ? undefined : teams.get(first.homeTeamId)
   const away = first === undefined ? undefined : teams.get(first.awayTeamId)
 
-  const playersStatus: Status = need > 0 && signed >= need ? 'done' : 'now'
-  const teamsStatus: Status =
-    competition.teams.length > 0 && full === competition.teams.length
-      ? 'done'
-      : signed > 0
-        ? 'now'
-        : 'later'
+  /*
+   * Fewer people than the teams take is an ordinary championship: once
+   * everyone signed up has a team and no team is empty, the teams are made,
+   * and the dates and the first game are next.
+   */
+  const rosters = competition.teams.map((team) => teamRoster(team).length)
+  const onTeams = rosters.reduce((sum, count) => sum + count, 0)
+  const placed = signed > 0 && onTeams >= signed && rosters.every((count) => count > 0)
+  const allFull = competition.teams.length > 0 && full === competition.teams.length
+  const playersStatus: Status = (need > 0 && signed >= need) || placed ? 'done' : 'now'
+  const teamsStatus: Status = allFull || placed ? 'done' : signed > 0 ? 'now' : 'later'
   const datesStatus: Status =
     open.length > 0 && undated === 0 ? 'done' : teamsStatus === 'done' ? 'now' : 'later'
   const firstStatus: Status = datesStatus === 'done' && first !== undefined ? 'now' : 'later'
@@ -111,15 +115,20 @@ export function SetupSteps({ championship }: { championship: Championship }) {
         detail={
           teamsStatus === 'later'
             ? intl.formatMessage({ id: 'championship.setup.teams.waiting' })
-            : teamsStatus === 'done'
+            : allFull
               ? intl.formatMessage(
                   { id: 'championship.setup.teams.done' },
                   { total: competition.teams.length },
                 )
-              : intl.formatMessage(
-                  { id: 'championship.setup.teams.some' },
-                  { full, total: competition.teams.length },
-                )
+              : teamsStatus === 'done'
+                ? intl.formatMessage(
+                    { id: 'championship.setup.teams.short' },
+                    { short: competition.teams.length - full },
+                  )
+                : intl.formatMessage(
+                    { id: 'championship.setup.teams.some' },
+                    { full, total: competition.teams.length },
+                  )
         }
         action={
           <Link

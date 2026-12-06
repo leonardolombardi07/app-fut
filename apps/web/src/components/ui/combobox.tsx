@@ -204,7 +204,9 @@ function Item<Value extends string>({
       )}
       <span className="min-w-0 flex-1">{option.label}</span>
       {option.detail === undefined ? null : (
-        <span className="shrink-0 text-sm text-text-muted tabular-nums">{option.detail}</span>
+        <span className="max-w-1/2 min-w-0 truncate text-sm text-text-muted tabular-nums">
+          {option.detail}
+        </span>
       )}
       <BaseCombobox.ItemIndicator className="flex size-4 items-center justify-center">
         <Check aria-hidden="true" className="size-4" />

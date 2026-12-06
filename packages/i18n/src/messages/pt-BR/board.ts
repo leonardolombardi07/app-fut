@@ -15,7 +15,8 @@ export const board = {
   'presence.count': '{present} de {total} presentes',
   'presence.present': 'Presente',
   'presence.absent': 'Faltou',
-  'presence.empty': 'Ninguém confirmou ainda. Adicione gente pela tela da pelada.',
+  'presence.empty': 'Ninguém confirmado ainda.',
+  'presence.empty.open': 'Lista de participantes',
   'presence.next': 'Montar times',
 
   'teams.title': 'Times',

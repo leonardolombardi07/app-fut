@@ -436,9 +436,9 @@ export const stats = {
   'stats.result.won': 'V',
   'stats.result.drawn': 'E',
   'stats.result.lost': 'D',
-  'stats.result.count.won': '{count, plural, one {# vitória} other {# vitórias}}',
-  'stats.result.count.drawn': '{count, plural, one {# empate} other {# empates}}',
-  'stats.result.count.lost': '{count, plural, one {# derrota} other {# derrotas}}',
+  'stats.result.count.won': '{count, plural, =0 {0 vitórias} one {# vitória} other {# vitórias}}',
+  'stats.result.count.drawn': '{count, plural, =0 {0 empates} one {# empate} other {# empates}}',
+  'stats.result.count.lost': '{count, plural, =0 {0 derrotas} one {# derrota} other {# derrotas}}',
 
   'stats.metric.days': 'Dias de jogo',
   'stats.metric.days.short': 'Dias',

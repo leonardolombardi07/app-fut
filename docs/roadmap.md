@@ -495,6 +495,27 @@ Six parallel sessions, merged into main. The sessions could not open a browser; 
 - [ ] To look at: on a championship, "Fim de jogo" after a decided shoot-out ends the game without asking first, though the game cannot be reopened.
 - [ ] Left out: the "Agregado" line in the quick result, notes in match history and the numbers card.
 
+### Wave 12, phase E: end-to-end pass on empty data (backlog C10.9, 2026-12-06)
+
+Walked at 360 wide as an organizer on reset data: new group (place, usual day), ten players added without position, a pelada (confirm from the list, teams by rotation, two matches with a goal, an assist and a draw, end of day, guest fees, resenha, caixa), a three-team championship (sign up, automatic teams, first game played, table, public page), then the group's caixa, ranking geral, baralho, statistics, about and `/app/voce`. Nothing crashed and the console stayed clean.
+
+Fixed on the way:
+
+- **Guest fees and the court split charged the waiting list.** The day's card counted the confirmed (8) and the mock charged every "in" answer (9). `chargeDropIns` and the court split now read `rosterOf(...).confirmed`.
+- **The Caixa badge was cut by the screen's edge** on the phone bar's last slot (`hub-bar.tsx`): there it now grows inwards.
+- **A new pelada's Jogadores tab was a dead end** ("add people on the pelada's screen"): the empty state now opens the list of participants (`presence/nobody-yet.tsx`), also on the overview. The overview's hint about ratings moved behind the "?".
+- **A championship with fewer players than its teams take never left step 2**: the teams step is done once everyone signed up has a team and no team is empty, so dates and the first game follow.
+- **Live scoreboard at 360**: "Ao vivo" no longer wraps and the team names fit (smaller score on phones).
+- Small ones: the minutes control no longer wraps "10 min", a long place detail no longer squeezes the option's name in a combobox, and zero counts read "0 vitórias", not "0 vitória".
+
+Seen and left for a decision:
+
+- **A player added to the group defaults to "Convidado"**, so a new group's "Sobre" says "Jogadores 1" after ten people were added, and all of them are charged as guests. Member may be the better default; it changes who pays what, so it was not changed.
+- On a new pelada, step 1's main button ("Adicionar jogador") creates a new person; the group's people are behind "Ver lista". The order may deserve swapping.
+- The new championship and automatic-teams sheets keep explanatory text always visible; the game page has two back arrows; "Descartar jogo" sits between the tabs and the timeline.
+
+Not checked: the waiting-list fix in the browser (needs a pelada with capacity below the answers; the rule is the domain's own `rosterOf`), the pass at 768, 1280 and 1920, a player or guest persona, reviews, media upload, share cards, goalkeeper hiring, court booking, knockout brackets on new data.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).

@@ -420,6 +420,8 @@ export const championship = {
   'championship.setup.teams.waiting': 'Depois dos jogadores',
   'championship.setup.teams.some': '{full} de {total} times completos',
   'championship.setup.teams.done': 'Todos os {total} times completos',
+  'championship.setup.teams.short':
+    'Todo mundo tem time · {short, plural, one {# time incompleto} other {# times incompletos}}',
   'championship.setup.teams.open': 'Montar times',
   'championship.setup.dates': 'Datas dos jogos',
   'championship.setup.dates.none': 'Nenhum jogo ainda',

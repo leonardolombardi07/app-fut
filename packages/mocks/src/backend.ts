@@ -91,6 +91,7 @@ import {
   isPlayEvent,
   mayClaim,
   participantsOf,
+  rosterOf,
   aboutFacts,
   reviewRefusal,
   type AboutFacts,
@@ -134,6 +135,7 @@ import {
   spotsLeft,
   takesPrice,
   agreedPrice,
+  type Attendance,
   type AttendanceId,
   type Centavos,
   type MembershipId,
@@ -397,6 +399,15 @@ const ledgerTimeZone = 'America/Sao_Paulo'
  * among those present, in the order they answered. Says why when it records
  * nothing: no price, already recorded, or nobody there.
  */
+/**
+ * Who came and had a place: the waiting list pays nothing, as the screens that
+ * ask for the money count only the confirmed.
+ */
+function presentAt(ctx: Context, session: Session): Attendance[] {
+  const rows = ctx.db.rows('attendances').filter((row) => row.sessionId === session.id)
+  return rosterOf(session.capacity, rows).confirmed.filter((row) => row.present !== false)
+}
+
 function recordCourt(
   ctx: Context,
   session: Session,
@@ -409,10 +420,7 @@ function recordCourt(
       entry.kind === 'expense' && entry.category === 'court' && entry.sessionId === session.id,
   )
   if (already) return 'already'
-  const present = ctx.db
-    .rows('attendances')
-    .filter((row) => row.sessionId === session.id && row.answer === 'in' && row.present !== false)
-    .sort((a, b) => a.answeredAt.localeCompare(b.answeredAt) || a.id.localeCompare(b.id))
+  const present = presentAt(ctx, session)
   if (present.length === 0) return 'nobody'
   const resolved = resolveSplit(session.courtCost, {
     method: 'equal',
@@ -3178,13 +3186,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         entry.kind === 'charge' && entry.sessionId === session.id ? [entry.playerId] : [],
       ),
     )
-    for (const attendance of ctx.db.rows('attendances')) {
-      const present =
-        attendance.sessionId === session.id &&
-        attendance.answer === 'in' &&
-        attendance.present !== false
-      if (!present || !dropIns.has(attendance.playerId) || charged.has(attendance.playerId))
-        continue
+    for (const attendance of presentAt(ctx, session)) {
+      if (!dropIns.has(attendance.playerId) || charged.has(attendance.playerId)) continue
       ctx.db.put('ledger', {
         id: LedgerEntryId.parse(ctx.newId()),
         groupId: group.id,

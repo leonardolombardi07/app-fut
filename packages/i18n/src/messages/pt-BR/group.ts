@@ -292,9 +292,9 @@ export const group = {
   'ranking.sort.wins': 'Vitórias',
   'ranking.sort.games': 'Jogos',
   'ranking.row.rating': 'Nota {value}',
-  'ranking.row.goals': '{count, plural, one {# gol} other {# gols}}',
-  'ranking.row.wins': '{count, plural, one {# vitória} other {# vitórias}}',
-  'ranking.row.games': '{count, plural, one {# jogo} other {# jogos}}',
+  'ranking.row.goals': '{count, plural, =0 {0 gols} one {# gol} other {# gols}}',
+  'ranking.row.wins': '{count, plural, =0 {0 vitórias} one {# vitória} other {# vitórias}}',
+  'ranking.row.games': '{count, plural, =0 {0 jogos} one {# jogo} other {# jogos}}',
   'ranking.transparent':
     'As notas são abertas para todo mundo do grupo, e cada um vê como a sua é calculada.',
   'ranking.quality':

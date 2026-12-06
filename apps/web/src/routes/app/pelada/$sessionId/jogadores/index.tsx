@@ -17,6 +17,7 @@ import { OverallLink } from '../../../-shared/stats/overall-link'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { type ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
+import { NobodyYet } from '../-shared/presence/nobody-yet'
 import { SessionHub } from '../-shared/session-hub'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay, useSessionSquad } from '../-shared/use-session-day'
@@ -68,7 +69,7 @@ function MemberPlayers({ session }: { session: Session }) {
   /* The table alone, named by its caption: the tab already says what it is. */
   const table =
     rows.length === 0 ? (
-      <EmptyState title={intl.formatMessage({ id: 'presence.empty' })} />
+      <NobodyYet sessionId={session.id} />
     ) : (
       <AttributeTable
         rows={rows}

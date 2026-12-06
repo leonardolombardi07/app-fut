@@ -3,7 +3,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
-import { EmptyState } from '@/components/ui/empty-state'
 import {
   addPlayers,
   answerSession,
@@ -31,6 +30,7 @@ import { useTeamPages } from './-shared/team-link'
 import { useSessionAccess } from './-shared/use-session-access'
 import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-shared/presence/add-guest-sheet'
+import { NobodyYet } from './-shared/presence/nobody-yet'
 import { SessionSkeleton } from './-index/session-skeleton'
 import {
   AboutCard,
@@ -265,14 +265,14 @@ function SessionDetail({ session }: { session: Session }) {
       ) : null}
 
       {member ? (
-        <Section title={intl.formatMessage({ id: 'players.title' })}>
-          <p className="text-sm text-text-muted">
-            <FormattedMessage
-              id={can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view'}
-            />
-          </p>
+        <Section
+          title={intl.formatMessage({ id: 'players.title' })}
+          help={intl.formatMessage({
+            id: can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view',
+          })}
+        >
           {tableRows.length === 0 ? (
-            <EmptyState title={intl.formatMessage({ id: 'presence.empty' })} />
+            <NobodyYet sessionId={session.id} />
           ) : (
             <AttributeTable
               rows={tableRows}

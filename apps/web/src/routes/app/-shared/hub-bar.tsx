@@ -90,7 +90,7 @@ export function HubBar({
           data-testid={`bar-${item.id}`}
           className={cn(itemClass, item.current ? 'text-text' : 'text-text-muted')}
         >
-          <Glyph icon={item.icon} badge={item.badge} />
+          <Glyph icon={item.icon} badge={item.badge} end={fits && item === shown.at(-1)} />
           <span className="max-w-full truncate">{item.label}</span>
         </Link>
       ))}
@@ -109,6 +109,7 @@ export function HubBar({
             icon={restCurrent?.icon ?? <Ellipsis aria-hidden="true" className={hubIconClass} />}
             /* What waits inside is told on the way in: the caixa's badge rides on "Mais". */
             badge={restBadges.length === 0 ? undefined : restBadges}
+            end
           />
           <span className="max-w-full truncate">{restCurrent?.label ?? moreLabel}</span>
           {restCurrent === undefined ? null : <span className="sr-only">{moreLabel}</span>}
@@ -167,13 +168,24 @@ export function HubBar({
   )
 }
 
-/** The icon, with a badge on its corner when there is one. */
-function Glyph({ icon, badge }: { icon: ReactNode; badge: ReactNode }) {
+/**
+ * The icon, with a badge on its corner when there is one. The last slot sits
+ * against the screen's edge: there a wide badge ("R$ 270") grows inwards, a
+ * little higher so it clears the icon, instead of being cut by the edge.
+ */
+function Glyph({ icon, badge, end = false }: { icon: ReactNode; badge: ReactNode; end?: boolean }) {
   if (badge === undefined) return icon
   return (
     <span className="relative inline-flex">
       {icon}
-      <span className="absolute -top-1.5 left-3.5 flex">{badge}</span>
+      <span
+        className={cn(
+          'absolute flex whitespace-nowrap',
+          end ? '-top-2.5 -right-5' : '-top-1.5 left-3.5',
+        )}
+      >
+        {badge}
+      </span>
     </span>
   )
 }

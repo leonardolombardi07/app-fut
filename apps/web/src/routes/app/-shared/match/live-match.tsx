@@ -315,7 +315,7 @@ export function LiveMatch({
               </MenuItem>
             </Menu>
           ) : (
-            <span className="text-volt">
+            <span className="shrink-0 whitespace-nowrap text-volt">
               {clock.over ? (
                 <FormattedMessage id="play.timeUp" />
               ) : (
@@ -358,7 +358,10 @@ export function LiveMatch({
             </>,
             'flex min-w-0 items-center gap-2',
           )}
-          <span className="shrink-0 font-display text-7xl leading-none" data-testid="score">
+          <span
+            className="shrink-0 font-display text-6xl leading-none sm:text-7xl"
+            data-testid="score"
+          >
             {scoreText(score)}
           </span>
           {wrap(

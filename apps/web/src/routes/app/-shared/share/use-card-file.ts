@@ -13,7 +13,9 @@ export type CardFile = { file: File; url: string; label: string | undefined }
  * files are ready before anyone presses share, which then needs nothing
  * awaited. All or nothing: a send is never of some of the pictures.
  */
-export function useCardFiles(cards: readonly CardToDraw[] | undefined): readonly CardFile[] | undefined {
+export function useCardFiles(
+  cards: readonly CardToDraw[] | undefined,
+): readonly CardFile[] | undefined {
   const key = cards === undefined ? '' : JSON.stringify(cards)
   const [drawn, setDrawn] = useState<{ key: string; files: readonly CardFile[] }>()
   const draw = useEffectEvent(() =>
