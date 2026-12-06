@@ -1,9 +1,16 @@
-import { planOf, type CompetitionId, type Match } from '@repo/domain'
+import {
+  allowedGameDays,
+  gameDayProblem,
+  planOf,
+  type Competition,
+  type Match,
+} from '@repo/domain'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Sheet } from '@/components/ui/sheet'
 import { planGames } from '@/lib/data'
+import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { GameDateFields, type GameDateDraft } from '../../../-shared/game-date-fields'
 
@@ -17,15 +24,17 @@ import { GameDateFields, type GameDateDraft } from '../../../-shared/game-date-f
 export function DateSheet({
   open,
   onOpenChange,
-  competitionId,
+  competition,
   match,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  competitionId: CompetitionId
+  /** Its start and end limit the day (C13.13). */
+  competition: Competition
   match: Match
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const [draft, setDraft] = useState<GameDateDraft>(() =>
     match.scheduledAt === undefined
       ? { day: '', time: '' }
@@ -37,17 +46,19 @@ export function DateSheet({
   const [saving, setSaving] = useState(false)
   const [tried, setTried] = useState(false)
   const at = fromLocal(draft.day, draft.time)
+  const allowed = allowedGameDays(competition)
+  const outside = draft.day !== '' && gameDayProblem(competition, draft.day) !== undefined
 
   function save(): void {
     setTried(true)
-    if (at === undefined) return
+    if (at === undefined || outside) return
     if (at === match.scheduledAt) {
       onOpenChange(false)
       return
     }
     setSaving(true)
     void planGames({
-      competitionId,
+      competitionId: competition.id,
       plans: [{ matchId: match.id, after: { ...planOf(match), scheduledAt: at, postponed: null } }],
     }).then((saved) => {
       setSaving(false)
@@ -80,8 +91,20 @@ export function DateSheet({
           value={draft}
           onChange={setDraft}
           help={intl.formatMessage({ id: 'game.date.help' })}
+          min={allowed.min}
+          max={allowed.max}
           error={
-            tried && at === undefined ? intl.formatMessage({ id: 'game.date.missing' }) : undefined
+            outside
+              ? intl.formatMessage(
+                  { id: 'championship.dates.dayOutside' },
+                  {
+                    start: format.date(`${allowed.min}T12:00:00`),
+                    end: format.date(`${allowed.max}T12:00:00`),
+                  },
+                )
+              : tried && at === undefined
+                ? intl.formatMessage({ id: 'game.date.missing' })
+                : undefined
           }
         />
       </form>

@@ -750,7 +750,7 @@ function Game({
         <DateSheet
           open={dating}
           onOpenChange={setDating}
-          competitionId={competition.id}
+          competition={competition}
           match={match}
         />
       </WhileOpen>
