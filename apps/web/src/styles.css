@@ -456,11 +456,11 @@
  * Inside a pelada or a championship on a phone, the hub's own areas are the
  * bottom bar (`HubBar`, `data-hub-bar`) and the app's bar steps aside. Keyed
  * to the hub bar being on screen, not to the address, so a page under a hub
- * that draws none (a team, a 404) keeps the app's bar.
+ * that draws none (a 404) keeps the app's bar.
  *
- * A match (a pelada's or a championship game) is a page to read and work on,
- * one step under its area, with its back arrow as the way out: on a phone it
- * has no bottom bar at all (C12.26, `data-no-bar`). Everything that keeps
+ * A match (a pelada's or a championship game) and a team's page are pages to
+ * read and work on, one step under their area, with the back arrow as the way
+ * out: on a phone they have no bottom bar at all (C12.26, C14.3, `data-no-bar`). Everything that keeps
  * room for the bar (`pb-nav`, `bottom-over-nav`, `max-h-pane`) reads
  * `--nav-bar`, so the bar's room goes with it, down to the device's inset.
  */
