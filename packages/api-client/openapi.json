@@ -1347,19 +1347,6 @@
                             "type": "string",
                             "pattern": "^#[0-9a-f]{6}$"
                           },
-                          "format": {
-                            "type": "string",
-                            "enum": [
-                              "futsal",
-                              "society",
-                              "campo"
-                            ]
-                          },
-                          "playersPerTeam": {
-                            "type": "integer",
-                            "minimum": 2,
-                            "maximum": 11
-                          },
                           "rotation": {
                             "type": "object",
                             "properties": {
@@ -1533,8 +1520,6 @@
                         "required": [
                           "id",
                           "name",
-                          "format",
-                          "playersPerTeam",
                           "slots",
                           "monthlyFee",
                           "dropInFee",
@@ -13948,19 +13933,6 @@
                         "type": "string",
                         "pattern": "^#[0-9a-f]{6}$"
                       },
-                      "format": {
-                        "type": "string",
-                        "enum": [
-                          "futsal",
-                          "society",
-                          "campo"
-                        ]
-                      },
-                      "playersPerTeam": {
-                        "type": "integer",
-                        "minimum": 2,
-                        "maximum": 11
-                      },
                       "dropInFee": {
                         "type": "integer",
                         "minimum": -9007199254740991,
@@ -14046,8 +14018,6 @@
                       "groupId",
                       "membershipId",
                       "name",
-                      "format",
-                      "playersPerTeam",
                       "dropInFee",
                       "monthlyFee",
                       "slots"
@@ -19308,9 +19278,9 @@
         }
       }
     },
-    "/api/v1/commands/setGroupDefaults": {
+    "/api/v1/commands/setGroupRotation": {
       "post": {
-        "operationId": "setGroupDefaults",
+        "operationId": "setGroupRotation",
         "tags": [
           "commands"
         ],
@@ -19344,19 +19314,6 @@
                       "groupId": {
                         "type": "string",
                         "minLength": 1
-                      },
-                      "format": {
-                        "type": "string",
-                        "enum": [
-                          "futsal",
-                          "society",
-                          "campo"
-                        ]
-                      },
-                      "playersPerTeam": {
-                        "type": "integer",
-                        "minimum": 2,
-                        "maximum": 11
                       },
                       "rotation": {
                         "type": "object",
@@ -19413,7 +19370,8 @@
                       }
                     },
                     "required": [
-                      "groupId"
+                      "groupId",
+                      "rotation"
                     ]
                   }
                 },

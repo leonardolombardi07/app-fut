@@ -1,0 +1,98 @@
+import { mainSlot, type Group } from './group'
+import type { CourtId, VenueId } from './ids'
+import type { TeamSize } from './lineup'
+import type { Session } from './session'
+import { formatTeamSize, type Court, type GameFormat, type Venue } from './venue'
+
+/*
+ * What football is played: the format (futsal, society, campo) and how many a
+ * side. Both are facts of a court, never of a group (architecture.md section
+ * 21, "How a group plays"). A group, a pelada and a new championship ask here,
+ * so the order below is written once.
+ *
+ * The court is the first that can be found of:
+ *
+ * 1. the court a place names;
+ * 2. a court a later place names at the same venue (a pelada at its group's
+ *    usual venue with no court of its own is on the usual court);
+ * 3. the first court of the place's venue;
+ *
+ * then the same for the next place, which is how a pelada falls back to its
+ * group's main usual day. A venue always has a court, so the next place is
+ * only reached when a venue is not known.
+ *
+ * The one fallback, when no court is found at all: society, at the format's
+ * usual size (`fallbackFormat`, `formatTeamSize`).
+ */
+
+/** Where something is played, as far as it says: a venue and maybe one of its courts. */
+export type PlayedAt = { venueId: VenueId; courtId?: CourtId | undefined }
+
+export type Play = {
+  format: GameFormat
+  /** Players per team, goalkeeper included. */
+  playersPerTeam: TeamSize
+  /** The court both were read from. Absent: no court was found, and these are the fallback. */
+  court: Court | undefined
+}
+
+/** What is played where no court says: the one fallback. */
+export const fallbackFormat: GameFormat = 'society'
+
+type Courts = Pick<Venue, 'id' | 'courts'>
+
+/** The court played on, by the order above. */
+export function courtPlayedOn(
+  places: readonly PlayedAt[],
+  venues: readonly Courts[],
+): Court | undefined {
+  for (const [index, place] of places.entries()) {
+    const venue = venues.find((row) => row.id === place.venueId)
+    if (venue === undefined) continue
+    const named =
+      place.courtId ??
+      places
+        .slice(index + 1)
+        .find((later) => later.venueId === place.venueId && later.courtId !== undefined)?.courtId
+    return venue.courts.find((court) => court.id === named) ?? venue.courts[0]
+  }
+  return undefined
+}
+
+/** How many a side a court is played with: its own number, else its format's. */
+export function courtTeamSize(court: Pick<Court, 'format' | 'playersPerTeam'>): TeamSize {
+  return court.playersPerTeam ?? formatTeamSize[court.format]
+}
+
+/** What one court is played as; with no court, the fallback. */
+export function playOn(court: Court | undefined): Play {
+  if (court === undefined) {
+    return { format: fallbackFormat, playersPerTeam: formatTeamSize[fallbackFormat], court }
+  }
+  return { format: court.format, playersPerTeam: courtTeamSize(court), court }
+}
+
+/** What is played at the first of these places a court can be found for. */
+export function placePlay(places: readonly PlayedAt[], venues: readonly Courts[]): Play {
+  return playOn(courtPlayedOn(places, venues))
+}
+
+/** What a group usually plays: what the court of its main usual day says. */
+export function groupPlay(group: Pick<Group, 'slots'>, venues: readonly Courts[]): Play {
+  return placePlay([mainSlot(group)], venues)
+}
+
+/**
+ * What a pelada plays: the format of its own court, else of its group's usual
+ * one, and the team size the day itself keeps (it started from the court's
+ * and may have been changed since).
+ */
+export function sessionPlay(
+  session: Pick<Session, 'venueId' | 'courtId' | 'playersPerTeam'>,
+  group: Pick<Group, 'slots'> | undefined,
+  venues: readonly Courts[],
+): Play {
+  const usual = group === undefined ? [] : [mainSlot(group)]
+  const play = placePlay([session, ...usual], venues)
+  return { ...play, playersPerTeam: session.playersPerTeam }
+}

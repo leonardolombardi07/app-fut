@@ -39,7 +39,6 @@ import {
   type CountryCode,
   type EntryRule,
   type Foot,
-  type GameFormat,
   type RotationRules,
   type GroupColour,
   type MediaFileId,
@@ -92,8 +91,6 @@ export async function createGroup(input: {
   name: string
   icon?: GroupIcon
   colour?: GroupColour
-  format: GameFormat
-  playersPerTeam: number
   dropInFee: number
   monthlyFee: number
   /** The usual days, the main one first. Their ids are the caller's (`newSlotId`). */
@@ -316,15 +313,12 @@ export function setGroupIdentity(input: {
   return send('setGroupIdentity', { ...input, groupId: GroupId.parse(input.groupId) })
 }
 
-/** How the group plays by default. Only the fields given are sent. */
-export function setGroupDefaults(input: {
+/** How the group usually decides its next match: all five rules at once. */
+export function setGroupRotation(input: {
   groupId: string
-  format?: GameFormat
-  playersPerTeam?: number
-  /** How the group usually decides its next match: all five rules at once. */
-  rotation?: RotationRules
+  rotation: RotationRules
 }): Promise<boolean> {
-  return send('setGroupDefaults', { ...input, groupId: GroupId.parse(input.groupId) })
+  return send('setGroupRotation', { ...input, groupId: GroupId.parse(input.groupId) })
 }
 
 /**

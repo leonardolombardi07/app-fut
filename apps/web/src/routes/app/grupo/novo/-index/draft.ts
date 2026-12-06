@@ -1,4 +1,4 @@
-import { type Court, type CourtId, type SlotId, type Venue, type VenueId } from '@repo/domain'
+import { type CourtId, type SlotId, type Venue, type VenueId } from '@repo/domain'
 import { newSlotId } from '@/lib/data'
 import { type Weekday } from '@/lib/weekday'
 
@@ -16,15 +16,6 @@ export type DayDraft = {
   startTime: string
   venueId: VenueId
   courtId?: CourtId
-}
-
-/** The court a day names, or its venue's only one. */
-export function courtOfDay(venues: readonly Venue[], day: DayDraft): Court | undefined {
-  const courts = venues.find((venue) => venue.id === day.venueId)?.courts ?? []
-  return (
-    courts.find((court) => court.id === day.courtId) ??
-    (courts.length === 1 ? courts[0] : undefined)
-  )
 }
 
 /**

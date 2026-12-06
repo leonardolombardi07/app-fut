@@ -1,9 +1,13 @@
 import {
+  groupPlay,
+  playOn,
   rotationRulesOf,
+  sessionPlay,
   type CompetitionId,
   type GroupId,
   type InviteId,
   type MatchId,
+  type Play,
   type Player,
   type PlayerId,
   type RotationRules,
@@ -226,6 +230,50 @@ export function useRotationRules(session: Pick<Session, 'groupId' | 'rotation'>)
   ).data
   const { rotation } = session
   return useMemo(() => rotationRulesOf({ rotation }, group), [rotation, group])
+}
+
+/**
+ * What a group usually plays, format and team size: what the court of its
+ * main usual day says, since a group has neither of its own (`groupPlay`).
+ * A group that is not known gets the fallback.
+ */
+export function useGroupPlay(groupId: GroupId): Play {
+  useReady('groups', 'venues')
+  const group = useLiveQuery((q) =>
+    q
+      .from({ row: collections().groups })
+      .where(({ row }) => eq(row.id, groupId))
+      .findOne(),
+  ).data
+  const venues = useLiveQuery((q) => q.from({ row: collections().venues })).data
+  const slots = group?.slots
+  return useMemo(
+    () => (slots === undefined ? playOn(undefined) : groupPlay({ slots }, venues)),
+    [slots, venues],
+  )
+}
+
+/**
+ * What a pelada plays: the format of its own court, else its group's usual
+ * one, and the day's own team size (`sessionPlay`). Takes the session the
+ * screen already read.
+ */
+export function useSessionPlay(
+  session: Pick<Session, 'groupId' | 'venueId' | 'courtId' | 'playersPerTeam'>,
+): Play {
+  useReady('groups', 'venues')
+  const group = useLiveQuery((q) =>
+    q
+      .from({ row: collections().groups })
+      .where(({ row }) => eq(row.id, session.groupId))
+      .findOne(),
+  ).data
+  const venues = useLiveQuery((q) => q.from({ row: collections().venues })).data
+  const { venueId, courtId, playersPerTeam } = session
+  return useMemo(
+    () => sessionPlay({ venueId, courtId, playersPerTeam }, group, venues),
+    [venueId, courtId, playersPerTeam, group, venues],
+  )
 }
 
 export function useTallies(sessionIds: SessionId[]) {

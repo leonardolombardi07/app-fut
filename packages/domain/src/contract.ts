@@ -31,7 +31,6 @@ import { MatchPlace, VenueUses } from './place'
 import { Series } from './series'
 import {
   Billing,
-  GameFormat,
   Group,
   GroupColour,
   GroupIcon,
@@ -49,6 +48,7 @@ import {
   Club,
   Court,
   CourtRate,
+  GameFormat,
   GeoPoint,
   OpeningHours,
   Venue,
@@ -388,8 +388,6 @@ export const commands = {
       icon: GroupIcon.optional(),
       /** Absent: no colour of its own. */
       colour: GroupColour.optional(),
-      format: GameFormat,
-      playersPerTeam: TeamSize,
       dropInFee: Centavos,
       monthlyFee: Centavos,
       slots: UsualSlots,
@@ -552,15 +550,13 @@ export const commands = {
     }),
     touches: ['groups'],
   }),
-  /** How the group plays by default. Only the fields sent change. */
-  setGroupDefaults: command({
-    input: z.object({
-      groupId: GroupId,
-      format: GameFormat.optional(),
-      playersPerTeam: TeamSize.optional(),
-      /** How the group usually decides its next match: all five rules at once. */
-      rotation: RotationRules.optional(),
-    }),
+  /**
+   * How the group usually decides its next match: all five rules at once.
+   * The format and the team size are not the group's to set: they are the
+   * court's (`setCourt`).
+   */
+  setGroupRotation: command({
+    input: z.object({ groupId: GroupId, rotation: RotationRules }),
     touches: ['groups'],
   }),
   /**

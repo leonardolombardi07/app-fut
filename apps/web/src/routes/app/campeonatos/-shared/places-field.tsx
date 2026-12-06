@@ -1,6 +1,6 @@
 import {
   courtsInUse,
-  formatTeamSize,
+  courtTeamSize,
   type Court,
   type GroupId,
   type Venue,
@@ -30,7 +30,7 @@ export function mainCourt(venues: readonly Venue[], uses: readonly VenueUse[]): 
 
 /** How many play a side on a court: what it is usually played with, else its format's size. */
 export function courtSize(court: Court): number {
-  return court.playersPerTeam ?? formatTeamSize[court.format]
+  return courtTeamSize(court)
 }
 
 export function PlacesField({

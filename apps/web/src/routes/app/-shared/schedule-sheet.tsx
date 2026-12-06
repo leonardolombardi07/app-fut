@@ -1,7 +1,8 @@
 import {
   SessionName,
-  defaultTeamSize,
+  mainSlot,
   placeList,
+  placePlay,
   sessionPlaces,
   storedUses,
   parseCentavos,
@@ -26,7 +27,6 @@ import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { courtOf } from './place-select'
 import { VenueUsesField } from './places/venue-uses-field'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
@@ -175,10 +175,8 @@ function draftFrom(
     (session) => session.venueId === slot.venueId && session.courtId !== undefined,
   )
   const venue = context.venues.find((row) => row.id === slot.venueId)
-  const courtId =
-    slot.courtId ??
-    last?.courtId ??
-    venue?.courts.find((court) => court.format === context.group.format)?.id
+  /* The usual day's court, else the one last played on there, else the venue's first. */
+  const courtId = slot.courtId ?? last?.courtId ?? venue?.courts[0]?.id
   return {
     day: localDay(start),
     time: localTime(start),
@@ -262,14 +260,16 @@ function ScheduleDrawer({
 
   const [main] = draft.places
   const mainCourtId = main?.courtIds[0]
+  /* The team size is the court's: the one picked, else the group's usual one. */
   const size =
     draft.size ??
-    defaultTeamSize(
-      group,
-      main === undefined
-        ? undefined
-        : courtOf(venues, { venueId: main.venueId, courtId: mainCourtId }),
-    )
+    placePlay(
+      [
+        ...(main === undefined ? [] : [{ venueId: main.venueId, courtId: mainCourtId }]),
+        mainSlot(group),
+      ],
+      venues,
+    ).playersPerTeam
   /* Two reserves over two full teams, following the size until set. */
   const capacity =
     draft.capacity.kind === 'open'

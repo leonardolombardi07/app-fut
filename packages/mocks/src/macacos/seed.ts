@@ -673,8 +673,6 @@ export function createMacacosSeed(): MacacosSeed {
       name: 'Fut Macacos',
       shortName: 'Macacos',
       icon: 'leaf',
-      format: 'society',
-      playersPerTeam: 7,
       /* Sundays, late afternoon: when all seven days were played. */
       slots: [
         {

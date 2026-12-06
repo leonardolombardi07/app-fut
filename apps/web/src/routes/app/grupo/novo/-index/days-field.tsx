@@ -1,4 +1,4 @@
-import { ClockTime, type Venue } from '@repo/domain'
+import { ClockTime, courtPlayedOn, type Venue } from '@repo/domain'
 import { Plus, Trash2 } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
@@ -6,7 +6,9 @@ import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { RequiredMark, TextField } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
+import { dot } from '@/lib/punctuation'
 import { weekdays } from '@/lib/weekday'
+import { courtFacts } from '../../../-shared/places/court-facts'
 import { PlaceSelect } from '../../../-shared/place-select'
 import { Section } from '../../../-shared/screen'
 import { type DayDraft } from './draft'
@@ -59,6 +61,8 @@ export function DaysField({
                 },
               )
               const badTime = !ClockTime.safeParse(day.startTime).success
+              /* The format and the team size are the court's: the one named, else the place's first. */
+              const court = courtPlayedOn([day], places)
               return (
                 <li
                   key={day.id}
@@ -162,6 +166,11 @@ export function DaysField({
                       />
                     </div>
                   </div>
+                  {court === undefined ? null : (
+                    <p className="text-sm text-text-muted" data-testid="group-day-court">
+                      {[court.name, ...courtFacts(intl, court)].join(dot)}
+                    </p>
+                  )}
                 </li>
               )
             })}

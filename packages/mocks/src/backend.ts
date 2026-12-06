@@ -1713,15 +1713,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('groups', next)
   },
 
-  setGroupDefaults(ctx, input) {
+  setGroupRotation(ctx, input) {
     allow(ctx, input.groupId, 'session.manage')
     const group = found(ctx.db.get('groups', input.groupId), 'Group')
-    ctx.db.put('groups', {
-      ...group,
-      ...(input.format === undefined ? {} : { format: input.format }),
-      ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
-      ...(input.rotation === undefined ? {} : { rotation: input.rotation }),
-    })
+    ctx.db.put('groups', { ...group, rotation: input.rotation })
   },
 
   setGroupFees(ctx, input) {

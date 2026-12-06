@@ -4,6 +4,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Section } from '../../../../-shared/screen'
 import { EntryPolicySummary } from './entry-policy'
 import { HowWePlay } from './how-we-play'
+import { LedgerSettings } from './ledger-settings'
 import { Organizers } from './organizers'
 import { type Can } from '../../../../-shared/group-tabs'
 import { UsualDays } from './usual-days'
@@ -12,7 +13,8 @@ const linkClass = 'text-sm font-semibold text-action underline-offset-4 hover:un
 
 /**
  * What everyone in the group should know about it: when and where it plays,
- * how, what it costs, who runs it and what it takes to join. An organizer
+ * on which courts, what it costs, how the next match is decided, who runs it,
+ * what it takes to join and what members see of the caixa. An organizer
  * changes each of these in place, each gated by its own permission; a member
  * reads the same page.
  */
@@ -47,6 +49,10 @@ export function OverviewTab({ group, can }: { group: Group; can: Can }) {
         }
       >
         <EntryPolicySummary group={group} />
+      </Section>
+
+      <Section title={intl.formatMessage({ id: 'ledger.settings.title' })}>
+        <LedgerSettings group={group} editable={can('ledger.edit')} />
       </Section>
     </div>
   )

@@ -359,7 +359,6 @@ export const group = {
     'Hoje: {count, plural, one {# exigência} other {# exigências}} para entrar.',
   'settings.fees.monthly': 'Mensalidade',
   'settings.fees.dropIn': 'Avulso',
-  'settings.fees.format': '{format} · {players} por time',
   'settings.invites.title': 'Convites',
   'settings.invites.description': 'Links com limite e validade. Quem abre confirma em segundos.',
   'settings.invites.new': 'Criar convite',
@@ -403,15 +402,9 @@ export const group = {
   'newGroup.days.add': 'Adicionar dia',
   'newGroup.days.remove': 'Remover {day}',
   'newGroup.days.time.error': 'Informe um horário.',
-  'newGroup.defaults': 'Padrões do grupo',
+  'newGroup.defaults': 'Valores',
   'newGroup.defaults.help':
-    'O ponto de partida de cada pelada nova. Nada aqui é definitivo: cada pelada pode ter os seus valores, e os padrões mudam depois, em Sobre o grupo.',
-  'newGroup.format': 'Formato padrão',
-  'newGroup.format.help':
-    'O tipo de campo em que o grupo costuma jogar. Começa pelo campo do dia principal.',
-  'newGroup.size': 'Jogadores por time, por padrão',
-  'newGroup.size.help':
-    'Tamanho dos times quando o campo não tem o seu. Começa pelo campo do dia principal, e cada pelada pode ter outro.',
+    'O que o grupo cobra. Nada aqui é definitivo: os valores mudam depois, em Sobre o grupo. Modalidade e jogadores por time não são do grupo: vêm do campo de cada dia de jogo.',
   'newGroup.dropIn': 'Valor padrão do avulso',
   'newGroup.dropIn.help':
     'Quanto paga quem joga sem ser mensalista, em reais. É o valor que a cobrança de cada pelada usa. Dá para mudar depois, em Sobre o grupo.',
@@ -451,7 +444,11 @@ export const group = {
   'group.overview.organizers.remove': 'Tirar {name} da organização',
   'group.overview.organizers.hint':
     'Organizadores marcam peladas, cuidam do elenco e do caixa e mudam o grupo. Você não pode tirar a si mesmo.',
-  'group.overview.format': 'Formato',
+  'group.overview.courts.help':
+    'Modalidade, jogadores por time, piso e cobertura são do campo, não do grupo: cada pelada começa com o que o campo dela diz. Quem cuida do local muda isso na página dele.',
+  'group.overview.courts.none': 'Nenhum campo informado ainda.',
+  'group.overview.fees': 'Valores',
+  'group.overview.about': 'O grupo',
   'group.overview.fees.hint': 'Vale para as próximas cobranças. O que já foi cobrado não muda.',
   'group.overview.editEntry': 'Mudar regras',
   'group.slots.title': 'Dias de jogo',

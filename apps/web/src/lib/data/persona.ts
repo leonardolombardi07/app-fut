@@ -15,8 +15,11 @@ const changeEvent = 'mock:persona-change'
 /** Stored before a player id, to tell it from a persona's name. */
 const playerPrefix = 'player:'
 
-/* The real group's admin: the app opens on Fut Macacos until someone else is picked. */
-const defaultPersona: Persona = 'macacos'
+/*
+ * The organizer, who is in every seeded group, the real one included (Fut
+ * Macacos), until someone else is picked.
+ */
+const defaultPersona: Persona = 'organizer'
 
 function isPersona(value: string): value is Persona {
   return value in personas

@@ -1,6 +1,5 @@
 import {
   ClockTime,
-  GameFormat,
   GroupName,
   centavos,
   parseCentavos,
@@ -14,15 +13,13 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
-import { Segmented } from '@/components/ui/segmented'
-import { Stepper } from '@/components/ui/stepper'
 import { createGroup, setGroupIdentity, uploadGroupPicture, useVenues } from '@/lib/data'
 import { pageHead } from '@/lib/head'
 import { Screen, Section } from '../../-shared/screen'
 import { GroupColourPicker, IconPicker } from '../-shared/look-pickers'
 import { NewVenueSheet } from '../../-shared/places/new-venue-sheet'
 import { DaysField } from './-index/days-field'
-import { courtOfDay, dayAt, type DayDraft } from './-index/draft'
+import { dayAt, type DayDraft } from './-index/draft'
 import { AvatarChoice, type AvatarKind } from '../-shared/avatar-choice'
 import { PictureField, type PictureDraft } from './-index/picture-field'
 import { PlacesField } from './-index/places-field'
@@ -31,8 +28,6 @@ export const Route = createFileRoute('/app/grupo/novo/')({
   head: () => pageHead({ title: 'meta.group.create.title' }),
   component: NewGroupScreen,
 })
-
-const sizeOf: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
 
 /** A price as typed. Empty is free; anything that is not a price is `undefined`. */
 function priceOf(typed: string): Centavos | undefined {
@@ -44,11 +39,13 @@ function priceOf(typed: string): Centavos | undefined {
 /*
  * Target: from nothing to a group with a roster in under ten minutes. The
  * shortest way through is a name and one place: the place brings its first
- * day, and the defaults start from that place's court.
+ * day.
  *
  * Asked in the order a group is made of: what it is called and looks like,
- * where it plays, on which days at those places, and what a new pelada starts
- * from. On a phone the icon and colour come last, since a group needs neither.
+ * where it plays, on which days at those places, and what it charges. It asks
+ * for no format and no team size: those are the court's, so they come with
+ * the court picked for each day (or made with a new place), and each day shows
+ * them. On a phone the icon and colour come last, since a group needs neither.
  */
 function NewGroupScreen() {
   const intl = useIntl()
@@ -62,9 +59,6 @@ function NewGroupScreen() {
   const [colour, setColour] = useState<GroupColour | null>(null)
   const [placeIds, setPlaceIds] = useState<readonly VenueId[]>([])
   const [days, setDays] = useState<readonly DayDraft[]>([])
-  /* Left alone, the format and team size follow the main day's court. */
-  const [pickedFormat, setPickedFormat] = useState<GameFormat>()
-  const [pickedSize, setPickedSize] = useState<number>()
   const [dropIn, setDropIn] = useState('30')
   const [monthly, setMonthly] = useState('')
   const [addingVenue, setAddingVenue] = useState(false)
@@ -73,12 +67,6 @@ function NewGroupScreen() {
 
   const places = placeIds.flatMap((id) => venues.find((venue) => venue.id === id) ?? [])
   const [mainDay, ...otherDays] = days
-  const mainCourt = mainDay === undefined ? undefined : courtOfDay(venues, mainDay)
-  const format = pickedFormat ?? mainCourt?.format ?? 'society'
-  const size =
-    pickedSize ??
-    (pickedFormat === undefined ? mainCourt?.playersPerTeam : undefined) ??
-    sizeOf[format]
 
   const named = GroupName.safeParse(name)
   const dropInFee = priceOf(dropIn)
@@ -132,8 +120,6 @@ function NewGroupScreen() {
       name: named.data,
       ...(icon === null ? {} : { icon }),
       ...(colour === null ? {} : { colour }),
-      format,
-      playersPerTeam: size,
       dropInFee,
       monthlyFee,
       slots: [mainDay, ...otherDays],
@@ -163,7 +149,7 @@ function NewGroupScreen() {
     >
       {/*
        * One column in the order above. With room: the group beside its places
-       * and days, and the defaults in a third column once that fits.
+       * and days, and what it charges in a third column once that fits.
        */}
       <div className="flex flex-col gap-6 @4xl/screen:grid @4xl/screen:grid-cols-2 @4xl/screen:items-start @4xl/screen:gap-x-10 @7xl/screen:grid-cols-3">
         <div className="contents @4xl/screen:flex @4xl/screen:flex-col @4xl/screen:gap-6">
@@ -265,35 +251,6 @@ function NewGroupScreen() {
             help={intl.formatMessage({ id: 'newGroup.defaults.help' })}
           >
             <div className="@container flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
-              <Segmented
-                label={intl.formatMessage({ id: 'newGroup.format' })}
-                help={intl.formatMessage({ id: 'newGroup.format.help' })}
-                showLabel
-                required
-                disabled={sending}
-                value={format}
-                onValueChange={(next) => {
-                  setPickedFormat(next)
-                  setPickedSize(undefined)
-                }}
-                options={GameFormat.options.map((value) => ({
-                  value,
-                  label: intl.formatMessage({ id: `format.${value}` }),
-                }))}
-              />
-              <Stepper
-                label={intl.formatMessage({ id: 'newGroup.size' })}
-                help={intl.formatMessage({ id: 'newGroup.size.help' })}
-                required
-                decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-                increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-                min={2}
-                max={11}
-                disabled={sending}
-                value={size}
-                testId="group-size"
-                onValueChange={setPickedSize}
-              />
               <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
                 <TextField
                   label={intl.formatMessage({ id: 'newGroup.dropIn' })}

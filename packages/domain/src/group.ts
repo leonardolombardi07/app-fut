@@ -14,14 +14,10 @@ import {
   VenueId,
 } from './ids'
 import { LedgerSettings, defaultLedgerSettings } from './ledger'
-import { TeamSize } from './lineup'
 import { Centavos } from './money'
 import { RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
 import { EntryRule } from './trust'
-
-export const GameFormat = z.enum(['futsal', 'society', 'campo'])
-export type GameFormat = z.infer<typeof GameFormat>
 
 /**
  * The mark a group picks for itself, from a fixed set so it looks the same on
@@ -87,7 +83,11 @@ export const UsualSlots = z
   .refine((slots) => new Set(slots.map((slot) => slot.id)).size === slots.length, 'Unique ids')
 export type UsualSlots = z.infer<typeof UsualSlots>
 
-/** The Group is the root: a set of people who play together. */
+/**
+ * The Group is the root: a set of people who play together. It has no format
+ * and no team size of its own: those are facts of the court it plays on, read
+ * through `groupPlay` (`play.ts`).
+ */
 export const Group = z.object({
   id: GroupId,
   name: z.string().min(1),
@@ -103,9 +103,6 @@ export const Group = z.object({
   avatar: MediaFileId.optional(),
   /** Absent: the header keeps the screen's own surface. */
   colour: GroupColour.optional(),
-  format: GameFormat,
-  /** Players on court per team, goalkeeper included. The default when the court has none. */
-  playersPerTeam: TeamSize,
   /**
    * How the group usually decides its next match. Absent: `defaultRotationRules`.
    * Read only through `rotationRulesOf`.
@@ -138,14 +135,6 @@ export function mainSlot(group: Pick<Group, 'slots'>): UsualSlot {
 /** The venues the group usually plays at, main first, each once. */
 export function usualVenueIds(group: Pick<Group, 'slots'>): VenueId[] {
   return [...new Set(group.slots.map((slot) => slot.venueId))]
-}
-
-/** A session starts from the court's team size, else the group's. It can then be changed. */
-export function defaultTeamSize(
-  group: Pick<Group, 'playersPerTeam'>,
-  court: { playersPerTeam?: TeamSize | undefined } | undefined,
-): TeamSize {
-  return court?.playersPerTeam ?? group.playersPerTeam
 }
 
 export const MemberRole = z.enum(['admin', 'member', 'guest'])

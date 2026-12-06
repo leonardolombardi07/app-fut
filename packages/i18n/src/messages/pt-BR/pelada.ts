@@ -197,8 +197,6 @@ export const pelada = {
     'Quantas pessoas jogam, contando os reservas. Quem confirmar depois disso entra na espera.',
 
   'settings.session.title': 'Pelada',
-  'settings.session.hint':
-    'Tamanho dos times quando o campo não tem um padrão. Cada pelada pode ter outro.',
 
   'day.title': 'O dia em números',
   'day.goals': 'Gols',

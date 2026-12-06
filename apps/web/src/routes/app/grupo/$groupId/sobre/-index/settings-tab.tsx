@@ -9,7 +9,6 @@ import { createInvite, useInvites, useNow } from '@/lib/data'
 import { Section } from '../../../../-shared/screen'
 import { EntryPolicyEditor } from './entry-policy'
 import { Identity } from './identity'
-import { LedgerSettings } from './ledger-settings'
 import { OverridesLog } from './overrides-log'
 import { RevokeInvite } from './revoke-invite'
 import { type Can } from '../../../../-shared/group-tabs'
@@ -35,10 +34,6 @@ export function SettingsTab({ group, can }: { group: Group; can: Can }) {
 
       <Section title={intl.formatMessage({ id: 'settings.entry.title' })}>
         <EntryPolicyEditor group={group} editable={can('policy.edit')} />
-      </Section>
-
-      <Section title={intl.formatMessage({ id: 'ledger.settings.title' })}>
-        <LedgerSettings group={group} editable={can('ledger.edit')} />
       </Section>
 
       <Section title={intl.formatMessage({ id: 'settings.invites.title' })}>

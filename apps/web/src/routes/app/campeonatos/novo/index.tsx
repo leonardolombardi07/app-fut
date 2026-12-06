@@ -28,6 +28,7 @@ import {
   createChampionship,
   useNow,
   useGroup,
+  useGroupPlay,
   useHomeGroupId,
   useStanding,
   useVenues,
@@ -75,6 +76,8 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const group = useGroup(groupId)
   const names = useStageNames()
   const venues = useVenues()
+  /* What the group's usual court is played as: where a new championship starts from. */
+  const usual = useGroupPlay(groupId)
   const [draftTeams, setDraftTeams] = useState<DraftTeam[]>(() => teamsOfCount([], 4))
   const [players, setPlayers] = useState<PlayerId[]>([])
   const teamCount = draftTeams.length
@@ -89,7 +92,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       { group: group?.name ?? '', year: new Date().getFullYear() },
     ),
   )
-  const [format, setFormat] = useState<GameFormat>(group?.format ?? 'society')
+  const [format, setFormat] = useState<GameFormat>(usual.format)
   const [places, setPlaces] = useState<VenueUse[]>(() =>
     group ? [{ venueId: mainSlot(group).venueId, courtIds: [] }] : [],
   )
@@ -100,8 +103,8 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
     sizeSet ??
     (court?.format === format
       ? courtSize(court)
-      : format === group?.format
-        ? group.playersPerTeam
+      : format === usual.format
+        ? usual.playersPerTeam
         : formatTeamSize[format])
   const at = useNow()
   const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))

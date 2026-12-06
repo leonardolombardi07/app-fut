@@ -640,8 +640,6 @@ export function createSeed(now: Date): Seed {
       shortName: 'Quinta',
       icon: 'bolt',
       colour: '#0b5d3b',
-      format: 'society',
-      playersPerTeam: 7,
       slots: [
         { id: 'slot-quinta', weekday: 4, startTime: '21:00', venueId: 'venue-aterro' },
         /* Some Saturdays they also play in the morning. */
@@ -675,8 +673,6 @@ export function createSeed(now: Date): Seed {
       name: 'Fut de Domingo',
       shortName: 'Domingo',
       icon: 'sun',
-      format: 'futsal',
-      playersPerTeam: 5,
       slots: [{ id: 'slot-domingo', weekday: 0, startTime: '09:00', venueId: 'venue-lagoa' }],
       monthlyFee: 8000,
       dropInFee: 2500,
@@ -687,8 +683,6 @@ export function createSeed(now: Date): Seed {
     {
       id: seedIds.emptyGroup,
       name: 'Pelada Vazia',
-      format: 'society',
-      playersPerTeam: 7,
       slots: [{ id: 'slot-vazia', weekday: 2, startTime: '20:00', venueId: 'venue-aterro' }],
       monthlyFee: 0,
       dropInFee: 0,
@@ -2372,6 +2366,22 @@ export function createSeed(now: Date): Seed {
 
   /* A real group's history, apart from everything invented above: no id is shared. */
   const real = createMacacosSeed()
+  /*
+   * The real group is one more group of the organizer's, so it is in their
+   * group switcher beside the invented ones. They run it and nothing else:
+   * no attributes, no attendance, no match, so the real roster's ratings,
+   * rankings and totals stay what the export says. Only the count of members
+   * gains one.
+   */
+  const organizerInReal: SeedInput['memberships'][number] = {
+    id: 'membership-macacos-leo',
+    groupId: macacosIds.group,
+    playerId: organizer,
+    role: 'admin',
+    billing: 'dropIn',
+    attributes: {},
+    joinedAt: iso(nowMs - day),
+  }
 
   const seed = Seed.parse({
     players: [...[...squad, ...outsiders, ...newcomers].map(toPlayer), ...real.players],
@@ -2381,7 +2391,7 @@ export function createSeed(now: Date): Seed {
     bookings: [],
     venueMedia: [],
     groups: [...groups, ...real.groups],
-    memberships: [...memberships, ...real.memberships],
+    memberships: [...memberships, ...real.memberships, organizerInReal],
     attributeChanges: [...attributeChanges, ...real.attributeChanges],
     invites,
     sessions: [...sessions, ...real.sessions],

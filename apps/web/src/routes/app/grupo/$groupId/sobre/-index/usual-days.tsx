@@ -1,4 +1,4 @@
-import { type Group, type UsualSlot, type Venue } from '@repo/domain'
+import { courtPlayedOn, type Group, type UsualSlot, type Venue } from '@repo/domain'
 import { MoreVertical, Plus } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -10,6 +10,7 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { removeGroupSlot, setMainSlot, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
+import { courtFacts } from '../../../../-shared/places/court-facts'
 import { Section } from '../../../../-shared/screen'
 import { SlotSheet } from './slot-sheet'
 
@@ -128,6 +129,8 @@ function SlotCard({
 }) {
   const intl = useIntl()
   const court = venue?.courts.find((row) => row.id === slot.courtId)
+  /* What is played that day: the court named, else the venue's first. */
+  const played = venue === undefined ? undefined : courtPlayedOn([slot], [venue])
   const body = (
     <>
       <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-muted">
@@ -162,6 +165,11 @@ function SlotCard({
             </>
           ) : null}
         </p>
+        {played === undefined ? null : (
+          <p className="truncate text-sm text-text-muted" data-testid="slot-court-facts">
+            {courtFacts(intl, played).join(dot)}
+          </p>
+        )}
       </div>
     </>
   )

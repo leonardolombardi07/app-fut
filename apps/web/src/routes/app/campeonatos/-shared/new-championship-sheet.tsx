@@ -33,7 +33,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 import { useStageNames } from '@/lib/competition/stage-names'
-import { createChampionship, useMemberships, useNow, useVenues } from '@/lib/data'
+import { createChampionship, useGroupPlay, useMemberships, useNow, useVenues } from '@/lib/data'
 import { needlesOf, normalize } from '@/lib/search'
 import { type DraftTeam, TeamsField, teamsOfCount } from './entrants'
 import { FormatCard } from './format-card'
@@ -198,6 +198,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const formId = useId()
   const names = useStageNames()
   const venues = useVenues()
+  /* What the group's usual court is played as: where a new championship starts from. */
+  const usual = useGroupPlay(group.id)
   const memberships = useMemberships(group.id)
   const members = new Set(memberships.map((row) => row.playerId))
   const sources = past.slice(0, 4)
@@ -214,7 +216,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     choice: { kind: 'preset', preset: 'league' },
     thirdPlace: undefined,
     twoLegs: false,
-    format: group.format,
+    format: usual.format,
     playersPerTeam: undefined,
     matchMinutes: 40,
     restMinutes: 0,
@@ -228,8 +230,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const followedSize =
     court?.format === draft.format
       ? courtSize(court)
-      : draft.format === group.format
-        ? group.playersPerTeam
+      : draft.format === usual.format
+        ? usual.playersPerTeam
         : formatTeamSize[draft.format]
   const playersPerTeam = draft.playersPerTeam ?? followedSize
   const [showErrors, setShowErrors] = useState(false)

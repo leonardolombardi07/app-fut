@@ -1,4 +1,4 @@
-import { Court, Surface, type GameFormat, type Venue } from '@repo/domain'
+import { Court, Surface, formatTeamSize, type GameFormat, type Venue } from '@repo/domain'
 import { Plus } from 'lucide-react'
 import { useState, useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -15,7 +15,8 @@ import { dot } from '@/lib/punctuation'
 import { Section } from '../../../../-shared/screen'
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
-const sizeOf: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
+/* A new court starts at its format's usual size; it is then the court's own to change. */
+const sizeOf = formatTeamSize
 type Roof = 'covered' | 'open' | 'unknown'
 type SurfaceChoice = Surface | 'unknown'
 

@@ -173,7 +173,7 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; online-on
 
 - **Mock handlers use a storage interface**: IndexedDB in the browser (flows survive reloads), in-memory under Node. The Node form serves the contract tests and the server-rendered public pages.
 - **Signed-in routes render client-side during the mock phase**; public pages are server-rendered from seed data. Server rendering for signed-in routes is switched on when the real API exists.
-- **Named seed scenarios** and an "act as" switcher for organizer, player, guest and goalkeeper, plus logging in as any member of the real group (Fut Macacos), whose admin is the default.
+- **Named seed scenarios** and an "act as" switcher for organizer, player, guest and goalkeeper, plus logging in as any member of the real group (Fut Macacos). The organizer is the default, and is an admin of every seeded group, the real one included (C15.7, 2026-12-06): it is one more group in their switcher. Their membership there has no attributes, attendance or matches, so the real roster's numbers are what the export says; the group's own admin stays as the `macacos` persona.
 - **A real group beside the invented one** (`packages/mocks/src/macacos`): the people, ratings, rating history, custom playstyles, photos and seven peladas of a group that used an earlier app, read from a cut-down copy of that app's Firestore export and converted in typed code, so a change to the domain is a type error there and not stale data. Its days keep their real dates. Its photos ship as static files (`apps/web/public/seed-photos`), which the browser's file store falls back to for a seeded photo id (`seedPhotoPath`). The persona `macacos` is its admin. It holds real people's names and pictures: one more reason the prototype is not deployed publicly.
 - **AI features are faked** in the mock phase, behind one port: `interpret(input, context) → proposed commands`, validated by the same Zod schemas as any command. Real AI plugs in at backend time; the model only ever proposes commands.
 - **External providers are simulated** with dev controls ("mark this Pix as paid", "fail verification", "show OTP on screen") behind typed ports: `PaymentProvider`, `IdentityVerifier`, `MessageChannel`, `SignalPublisher`.
@@ -459,7 +459,7 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Pool` | Rateio: a named set of people who share expenses apart from the pot, such as a churrasco (Splitwise's group) |
 | `Player` | The person in the game; global identity; may have no account |
 | `Account` | A verified login linked to a Player |
-| `Group` | Root entity; a set of people who play together |
+| `Group` | Root entity; a set of people who play together. It has no format or team size: those are its court's (`Play`) |
 | `Membership` | A Player's role and rating within a Group |
 | `Match` | The shared atom produced by sessions and championships |
 | Extra time (`period`) | Prorrogação: play after a level game, its goals in the score. With `goldenGoal`, gol de ouro: the first goal ends it |
@@ -503,7 +503,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Line` | The broad line of a position (goalkeeper, defender, midfielder, forward); derived with `lineOf`, never stored. Ratings, the balancer and lineups read it |
 | `Playstyle` | What the organizers say a player is known for in a group, at most three (habilidades); feeds nothing. One of a fixed catalog, or a `CustomPlaystyle` the group wrote for that player (its own name, a line about it, an icon from `PlaystyleIcon`): its text is the group's, stored and never translated |
 | `Tie` | An organizer's "play together" or "keep apart" about two players (afinidade) |
-| `Court` | One court of a venue (a campo in the UI), with its format, usual team size, surface and roof |
+| `Court` | One court of a venue (a campo in the UI), with its format, team size, surface and roof. The one place a format and a team size are set |
+| `Play` | What is played somewhere: the format and the team size, read from a court (`play.ts`, section 21) |
 | `Team` | Persistent team, referenced when it adds meaning (championships) |
 | `EntryPolicy` | Composable trust requirements for a context |
 | `Invite` | A limited-use, expiring link carrying its own requirements |
@@ -715,7 +716,7 @@ Rejected: a rotation engine that starts matches or moves people by itself (real 
 
 ### Defaults
 
-Team size: court, else group. It is copied into the session when scheduled and editable at any time; each team may still differ. Rotation rules are not copied: a session follows its group until it sets its own (above). Match length belongs to the session, so every device shows the same clock.
+Team size: the court's (`placePlay`, section 21, "How a group plays"); a group has none. It is copied into the session when scheduled and editable at any time; each team may still differ. A session stores no format: `sessionPlay` reads it from its court. Rotation rules are not copied: a session follows its group until it sets its own (above). Match length belongs to the session, so every device shows the same clock.
 
 ### Places (2026-12-04)
 
@@ -1078,12 +1079,24 @@ The group's Elenco (the attribute table) and Estatísticas were two places, and 
 
 - `Group.slots` replaces `venueId`, `weekday` and `startTime`: a non-empty list typed as a tuple, so "a group with no usual day" cannot be represented. The first is the **main** one. A group that plays Thursday nights and some Saturday mornings, or at two venues, has two.
 - Scheduling a session starts from the usual day that comes round first, at its court if it names one, else the court last played on at its venue. A new championship starts at the main day's venue.
-- Commands: `setGroupSlot` (add or change in place), `removeGroupSlot` (refused for the last), `setMainSlot`, all `group.edit`. `setGroupDefaults` keeps only the team size.
+- Commands: `setGroupSlot` (add or change in place), `removeGroupSlot` (refused for the last), `setMainSlot`, all `group.edit`. `setGroupRotation` sets the rules for the next match (section 18).
+
+### How a group plays: the court says (C15.8, 2026-12-06)
+
+- **A group has no format and no team size.** `Group.format` and `Group.playersPerTeam` are gone, from the schema and from `createGroup`; `setGroupDefaults` became `setGroupRotation`, since the rotation rules were all it had left. Futsal, society or campo and how many a side are facts of a **court** (`Court.format`, `Court.playersPerTeam`), set in the court editor and nowhere else (the venue's Campos page, the court made with a new venue, the court added from a place picker), prefilled with the format's usual size (`formatTeamSize`: 5, 7, 11).
+- **One reader**, `play.ts` in `@repo/domain`: `courtPlayedOn(places, venues)` finds the court and `placePlay`, `groupPlay`, `sessionPlay` return a `Play` (`format`, `playersPerTeam`, the `court` they came from). The web reads through `useGroupPlay(groupId)` and `useSessionPlay(session)`.
+- **The order**, for each place in turn: the court it names; else a court a later place names at the same venue (a pelada at its group's usual venue with no court of its own is on the usual court); else the venue's first court. A pelada's places are its own, then its group's main usual day; a group's is its main usual day. A venue always has a court, so the next place is reached only when a venue is not known.
+- **The one fallback**, when no court is found at all: society, seven a side (`fallbackFormat`, `formatTeamSize`).
+- **What already stores its own keeps it.** A session keeps `playersPerTeam` (it starts from the court's when scheduled) and takes only its format from the court; a championship keeps the `format` and `playersPerTeam` it was created with, which start from the group's usual court.
+- **Creating a group** asks for no format and no team size: it asks where and when the group plays, and each day shows what its court is played as. **Sobre o grupo** shows the courts of the usual days with their format, team size, surface and roof, each opening the venue's Campos page, where whoever may edit the venue (`mayEditVenue`) changes them; a group at a venue a club has claimed reads them and cannot change them.
+- Considered and left out: a usual match length on the court. A pelada's default comes from the group's own past days (about ten minutes) and a championship's is 40 on the same court, so no default would read it.
+
+Rejected: keeping the group's pair as an override of the court's (two places to set one fact, and the one nobody looks at wins); a format on the session (it would be a copy of its court's that goes stale when the court is changed).
 
 ### Venues are shared, so edits are accountable
 
 - **Words** (2026-11-26): a venue is a *local* in the UI and a court is a *campo*; the address stays `/app/campo/...`.
-- A venue has courts (format, team size, surface, roof), an address, a Google Maps place id when picked from Maps, a time zone, opening hours (one span per weekday; an empty list is "not known", never "closed"), amenities, contact and a **claim**: `unclaimed`, or `claimed` by a club.
+- A venue has courts (format, team size, surface, roof: the format and team size are what every group, pelada and new championship there starts from, see "How a group plays"), an address, a Google Maps place id when picked from Maps, a time zone, opening hours (one span per weekday; an empty list is "not known", never "closed"), amenities, contact and a **claim**: `unclaimed`, or `claimed` by a club.
 - **Who edits** (`mayEditVenue`, used by the UI and the API): its club's managers once claimed, and nobody else (section 25); until then an admin of any group that has a usual day there. Anyone signed in may create a venue that is not in the app (`createVenue`, with its first court).
 - **Every edit appends a `VenueChange`** with who and what (`created`, `details`, `hours`, `amenities`, `contact`, `court`, `courtRemoved`, `location`, `staff`, `pricing`), shown on the venue page. That log is the price of letting several groups keep one page.
 - `removeCourt` is refused for the last court and for a court a session, a usual day, a championship game, a booking that holds it or a price of its own points at.

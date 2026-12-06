@@ -11,7 +11,10 @@ export const macacosIds = {
   secondCourt: 'court-macacos-2',
   /** The business that runs the venue: its page is claimed, and the admin manages it. */
   club: 'club-macacos',
-  /** The group's one admin in the export: who the "act as" switcher becomes. */
+  /**
+   * The group's one admin in the export: who the "act as" switcher becomes.
+   * The seed's organizer is an admin of the group too (`seed.ts`).
+   */
   admin: 'pLkl1reQXfAEZhAaqb3f',
 } as const
 

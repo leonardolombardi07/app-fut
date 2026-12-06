@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GameFormat } from './group'
+import { GameFormat } from './venue'
 import {
   BlackoutId,
   CompetitionId,
@@ -41,9 +41,6 @@ export type CompetitionTeam = BoardTeam
 export function teamRoster(team: CompetitionTeam): PlayerId[] {
   return squadOf(team.lineup)
 }
-
-/** How many play per side when nobody says otherwise. */
-export const formatTeamSize: Record<GameFormat, TeamSize> = { futsal: 5, society: 7, campo: 11 }
 
 /** At most this many teams: one board, readable on a phone. */
 export const maxCompetitionTeams = 32

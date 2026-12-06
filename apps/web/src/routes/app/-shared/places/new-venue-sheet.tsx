@@ -1,4 +1,10 @@
-import { VenueName, type CourtId, type GameFormat, type VenueId } from '@repo/domain'
+import {
+  VenueName,
+  formatTeamSize,
+  type CourtId,
+  type GameFormat,
+  type VenueId,
+} from '@repo/domain'
 import { useId, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -9,7 +15,8 @@ import { Stepper } from '@/components/ui/stepper'
 import { createVenue, useVenues } from '@/lib/data'
 
 const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
-const sizeOf: Record<GameFormat, number> = { society: 7, futsal: 5, campo: 11 }
+/* A new court starts at its format's usual size; it is then the court's own to change. */
+const sizeOf = formatTeamSize
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function NewVenueSheet(props: ComponentProps<typeof NewVenueSheetContent>) {

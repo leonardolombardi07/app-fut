@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { GameFormat, type Group } from './group'
+import { type Group } from './group'
 import {
   ClockTime,
   ClubId,
@@ -23,14 +23,25 @@ import { zoned } from './zoned-time'
  * (architecture.md section 25).
  */
 
+export const GameFormat = z.enum(['futsal', 'society', 'campo'])
+export type GameFormat = z.infer<typeof GameFormat>
+
+/** How many play per side on a court of a format, goalkeeper included, when nobody says otherwise. */
+export const formatTeamSize: Record<GameFormat, TeamSize> = { futsal: 5, society: 7, campo: 11 }
+
 export const Surface = z.enum(['syntheticGrass', 'naturalGrass', 'hardwood', 'concrete'])
 export type Surface = z.infer<typeof Surface>
 
+/**
+ * A court says how football is played on it: its format and how many a side.
+ * A group, a pelada and a new championship read both from here (`play.ts`);
+ * nothing else stores a format of its own but a championship.
+ */
 export const Court = z.object({
   id: CourtId,
   name: z.string().trim().min(1).max(40),
   format: GameFormat,
-  /** What the court is usually played with. */
+  /** Players per team there, goalkeeper included. Absent: the format's usual size (`formatTeamSize`). */
   playersPerTeam: TeamSize.optional(),
   /** Absent: not known. */
   surface: Surface.optional(),

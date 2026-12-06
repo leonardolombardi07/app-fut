@@ -12,7 +12,7 @@ import { publishSignal } from './signals'
  * kept in browser storage. The app itself only ever uses the typed client.
  */
 
-const storageKey = 'mock:db:v17'
+const storageKey = 'mock:db:v18'
 const filesDatabase = 'mock-files'
 
 let starting: Promise<void> | undefined
