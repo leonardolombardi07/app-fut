@@ -621,6 +621,11 @@ export function undoLastKick(input: { matchId: string }): boolean {
   return true
 }
 
+/** Optimistic. "Remover cobrança": one kick of the standing shoot-out out, whichever it is. */
+export function removeKick(kick: KickEvent): Promise<boolean> {
+  return takeOutLine(kick.matchId, standing(kick.id))
+}
+
 /**
  * Optimistic. Takes back the match's standing extra time, shoot-out or
  * decider line (the caller says which): play resumes, its goals stay.

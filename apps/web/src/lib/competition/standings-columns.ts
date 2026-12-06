@@ -14,6 +14,7 @@ export const standingsColumns = [
   'played',
   'won',
   'drawn',
+  'shootoutWon',
   'lost',
   'goalsFor',
   'goalsAgainst',
@@ -38,6 +39,8 @@ const defaults: Record<StandingsColumn, { from: number; className: string } | un
   won: { from: 448, className: 'hidden @md:table-cell' },
   drawn: { from: 448, className: 'hidden @md:table-cell' },
   lost: { from: 448, className: 'hidden @md:table-cell' },
+  /* Offered only where a stage gives points for a shoot-out. */
+  shootoutWon: { from: 448, className: 'hidden @md:table-cell' },
   goalsFor: { from: 576, className: 'hidden @xl:table-cell' },
   goalsAgainst: { from: 576, className: 'hidden @xl:table-cell' },
   rate: { from: 672, className: 'hidden @2xl:table-cell' },

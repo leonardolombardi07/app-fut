@@ -1,4 +1,4 @@
-import { type Match, type TeamSheet } from '@repo/domain'
+import { squadOf, type Match, type TeamSheet } from '@repo/domain'
 import { Hash, Play } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -9,6 +9,19 @@ import { recordResult, startMatch, teamPicture } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 import { buzz } from '../../../../../-shared/match/buzz'
 import { ScoreSides } from '../../../../../-shared/match/score-sides'
+import { DeciderFields } from '../../../../../-shared/match/deciders/decider-fields'
+import {
+  deciderInputOf,
+  draftProblem,
+  emptyDecider,
+  extraGoalsOf,
+  withinScore,
+  type DeciderDraft,
+} from '../../../../../-shared/match/deciders/decider-draft'
+import { type Squad } from '../../../../../-shared/use-squad'
+import { type gameDeciders } from '../../../-shared/game-deciders'
+
+type GameDeciders = ReturnType<typeof gameDeciders>
 
 /**
  * A game ahead, for an organizer: starting it is the way in, as on a
@@ -21,12 +34,16 @@ export function KickOff({
   home,
   away,
   onRecording,
+  deciders,
+  squad,
 }: {
   match: Match
   home: TeamSheet
   away: TeamSheet
   /** A bare score is a few confirmed writes: the page holds its live board back meanwhile. */
   onRecording: (recording: boolean) => void
+  deciders: GameDeciders
+  squad: Squad
 }) {
   const intl = useIntl()
   const [starting, setStarting] = useState(false)
@@ -88,6 +105,8 @@ export function KickOff({
           home={home}
           away={away}
           onRecording={onRecording}
+          deciders={deciders}
+          squad={squad}
         />
       </WhileOpen>
     </section>
@@ -105,6 +124,8 @@ function ScoreOnlySheet({
   home,
   away,
   onRecording,
+  deciders,
+  squad,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -112,11 +133,19 @@ function ScoreOnlySheet({
   home: TeamSheet
   away: TeamSheet
   onRecording: (recording: boolean) => void
+  deciders: GameDeciders
+  squad: Squad
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
   const [score, setScore] = useState({ home: 0, away: 0 })
   const [saving, setSaving] = useState(false)
+  const [stored, setDecider] = useState<DeciderDraft>(emptyDecider)
+  const decider = withinScore(stored, score)
+  /* A tie's last leg is level when the aggregate with this score is. */
+  const level = deciders.levelWith(score)
+  const problem = draftProblem(decider, level)
+  const { rule } = deciders
   const homeName = teamName(home)
   const awayName = teamName(away)
 
@@ -131,49 +160,87 @@ function ScoreOnlySheet({
         <Button
           fullWidth
           pending={saving}
+          disabled={problem !== undefined}
           data-testid="quick-result"
           onClick={() => {
             setSaving(true)
             onRecording(true)
-            void recordResult({ matchId: match.id, ...score }).then((saved) => {
+            const extraGoals = extraGoalsOf(decider)
+            void recordResult({
+              matchId: match.id,
+              ...score,
+              ...(extraGoals === undefined ? {} : { extraGoals }),
+              ...deciderInputOf(
+                decider,
+                { home: match.homeTeamId, away: match.awayTeamId },
+                { level, goalsCreated: true, bestOf: deciders.defaults.bestOf },
+              ),
+            }).then((saved) => {
               setSaving(false)
               onRecording(false)
               if (saved) onOpenChange(false)
             })
           }}
         >
-          <FormattedMessage id="game.page.scoreOnly.save" />
+          <FormattedMessage
+            id={
+              problem === 'level'
+                ? 'deciderFields.problem.level'
+                : problem === 'open'
+                  ? 'deciderFields.problem.open'
+                  : 'game.page.scoreOnly.save'
+            }
+          />
         </Button>
       }
     >
-      <ScoreSides
-        label={intl.formatMessage({ id: 'game.result' })}
-        home={{
-          name: homeName,
-          colours: home.colours,
-          picture: teamPicture(home),
-          value: score.home,
-          min: 0,
-          max: 30,
-          decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: homeName }),
-          increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: homeName }),
-          testId: 'quick-home',
-        }}
-        away={{
-          name: awayName,
-          colours: away.colours,
-          picture: teamPicture(away),
-          value: score.away,
-          min: 0,
-          max: 30,
-          decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: awayName }),
-          increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: awayName }),
-          testId: 'quick-away',
-        }}
-        onChange={(side, value) => {
-          setScore({ ...score, [side]: value })
-        }}
-      />
+      <div className="flex flex-col gap-4">
+        <ScoreSides
+          label={intl.formatMessage({ id: 'game.result' })}
+          home={{
+            name: homeName,
+            colours: home.colours,
+            picture: teamPicture(home),
+            value: score.home,
+            min: 0,
+            max: 30,
+            decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: homeName }),
+            increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: homeName }),
+            testId: 'quick-home',
+          }}
+          away={{
+            name: awayName,
+            colours: away.colours,
+            picture: teamPicture(away),
+            value: score.away,
+            min: 0,
+            max: 30,
+            decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: awayName }),
+            increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: awayName }),
+            testId: 'quick-away',
+          }}
+          onChange={(side, value) => {
+            setScore({ ...score, [side]: value })
+          }}
+        />
+        <DeciderFields
+          draft={decider}
+          onChange={setDecider}
+          score={score}
+          level={level}
+          autoOpen={
+            level &&
+            score.home + score.away > 0 &&
+            (rule.then === 'shootout' || rule.extraTime !== undefined)
+          }
+          teams={{ home, away }}
+          people={{ home: squadOf(home.lineup), away: squadOf(away.lineup) }}
+          squad={squad}
+          goalsCreated
+          society={deciders.defaults.society}
+          bestOf={deciders.defaults.bestOf}
+        />
+      </div>
     </Sheet>
   )
 }

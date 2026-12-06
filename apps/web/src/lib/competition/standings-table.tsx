@@ -73,6 +73,7 @@ function Form({ form, teams }: { form: readonly FormGame[]; teams: ReadonlyMap<T
             goalsFor: game.goalsFor,
             goalsAgainst: game.goalsAgainst,
             opponent: nameIn(teamName, teams, game.opponentId),
+            shootout: game.shootout ?? 'none',
           },
         )
         return (
@@ -123,6 +124,7 @@ export function StandingsTable({
   complete = false,
   testId = 'standings',
   teamLink,
+  shootouts = false,
 }: {
   rows: readonly TableRow[]
   /** Only how a team looks is read, so a pelada's match sides fit as well as a championship's teams. */
@@ -134,6 +136,8 @@ export function StandingsTable({
   testId?: string
   /** Wraps a team's badge and name, to lead to its page where it has one. */
   teamLink?: (teamId: TeamId, content: ReactNode) => ReactNode
+  /** The stage gives points for a shoot-out after a draw: "VP" is offered. */
+  shootouts?: boolean
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -142,7 +146,9 @@ export function StandingsTable({
   /* Cards are offered only where someone saw one: a pelada's table has none to count. */
   const offered = standingsColumns.filter(
     (column) =>
-      (column !== 'yellows' && column !== 'reds') || rows.some((row) => row.yellows + row.reds > 0),
+      ((column !== 'yellows' && column !== 'reds') ||
+        rows.some((row) => row.yellows + row.reds > 0)) &&
+      (column !== 'shootoutWon' || shootouts),
   )
   const shown = numberColumns.filter((column) => offered.includes(column))
   function columnClass(column: StandingsColumn): string {
@@ -171,6 +177,7 @@ export function StandingsTable({
       case 'played':
       case 'won':
       case 'drawn':
+      case 'shootoutWon':
       case 'lost':
       case 'goalsFor':
       case 'goalsAgainst':

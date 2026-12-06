@@ -1,4 +1,5 @@
 import {
+  matchResultOf,
   balances as balancesOf,
   calendarDay,
   defaultLedgerSettings,
@@ -8,7 +9,6 @@ import {
   Markdown,
   maxMarkdownLength,
   plainTextOf,
-  scoreOf,
   sideStart,
   squadOf,
   type PreviewSide,
@@ -439,7 +439,7 @@ export function DayStripCard({ day }: { day: SessionDay }) {
   const events = live ? (play.eventsByMatch.get(live.id) ?? []) : []
   const home = live && sideStart(live, events, 'home')
   const away = live && sideStart(live, events, 'away')
-  const now = live && home && away ? { home, away, score: scoreOf(live, events) } : undefined
+  const now = live && home && away ? { home, away, result: matchResultOf(live, events) } : undefined
   const sameTeams =
     matchUp.selected?.choice.kind === 'plan' && matchUp.selected.choice.plan.kind === 'rematch'
   const next = {

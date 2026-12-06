@@ -530,7 +530,7 @@ function TieRuleFields({
 }) {
   const intl = useIntl()
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <Labelled label={intl.formatMessage({ id: labelId })}>
         <Segmented
           label={intl.formatMessage({ id: labelId })}
@@ -557,6 +557,70 @@ function TieRuleFields({
           onChange({ ...rule, level })
         }}
       />
+      <Combobox
+        label={intl.formatMessage({ id: 'builder.extraTime' })}
+        required
+        value={rule.extraTime ?? 'none'}
+        data-testid={`${testId}-extra-time`}
+        options={(['none', 'full', 'goldenGoal'] as const).map((extraTime) => ({
+          value: extraTime,
+          label: intl.formatMessage({ id: `builder.extraTime.${extraTime}` }),
+        }))}
+        onValueChange={(extraTime) => {
+          const next = { ...rule }
+          delete next.extraTime
+          onChange(extraTime === 'none' ? next : { ...next, extraTime })
+        }}
+      />
+    </div>
+  )
+}
+
+/** A shoot-out after every draw of a table stage, and what each side scores for it. */
+function ShootoutPointsFields<Kind extends TableStage>({
+  stage,
+  onChange,
+}: {
+  stage: Kind
+  onChange: (stage: Kind) => void
+}) {
+  const intl = useIntl()
+  const { shootout } = stage
+  return (
+    <div className="flex flex-col gap-1">
+      <Switch
+        label={intl.formatMessage({ id: 'builder.shootout' })}
+        help={intl.formatMessage({ id: 'builder.shootout.help' })}
+        checked={shootout !== undefined}
+        onCheckedChange={(checked) => {
+          if (checked) {
+            onChange({ ...stage, shootout: { win: 2, loss: 1 } })
+            return
+          }
+          const next = { ...stage }
+          delete next.shootout
+          onChange(next)
+        }}
+      />
+      {shootout === undefined ? null : (
+        <div className="grid grid-cols-1 gap-x-6 gap-y-1 md:grid-cols-2">
+          {(['win', 'loss'] as const).map((side) => (
+            <Stepper
+              key={side}
+              label={intl.formatMessage({ id: `builder.shootout.${side}` })}
+              required
+              decreaseLabel={intl.formatMessage({ id: 'builder.shootout.less' })}
+              increaseLabel={intl.formatMessage({ id: 'builder.shootout.more' })}
+              min={0}
+              max={10}
+              value={shootout[side]}
+              onValueChange={(value) => {
+                onChange({ ...stage, shootout: { ...shootout, [side]: value } })
+              }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -854,6 +918,7 @@ function TableRules<Kind extends TableStage>({
         ))}
         {walkoverField}
       </div>
+      <ShootoutPointsFields stage={stage} onChange={onChange} />
       <details className="text-sm">
         <summary className="min-h-11 cursor-pointer py-2 font-semibold">
           <FormattedMessage id="format.tiebreakers" />

@@ -22,6 +22,16 @@ import { useMatchUp } from '../match-up/use-match-up'
 import { type SessionDay } from '../use-session-day'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { ScoreEntry, useScoreEntry } from './score-entry'
+import { useSessionDeciders } from '../session-deciders'
+import { DeciderFields } from '../../../../-shared/match/deciders/decider-fields'
+import {
+  deciderInputOf,
+  draftProblem,
+  emptyDecider,
+  extraGoalsOf,
+  withinScore,
+  type DeciderDraft,
+} from '../../../../-shared/match/deciders/decider-draft'
 
 /**
  * What is being written down: `score`, the result alone and as much more as
@@ -187,6 +197,12 @@ function Form({
   const teams = { home: pair.home, away: pair.away }
   const people = { home: candidates(pair.home), away: candidates(pair.away) }
   const entry = useScoreEntry(people)
+  const deciders = useSessionDeciders(session)
+  const [stored, setDecider] = useState<DeciderDraft>(emptyDecider)
+  const { score } = entry
+  const decider = withinScore(stored, score)
+  const level = score.home === score.away
+  const problem = draftProblem(decider, level)
 
   function candidates(team: TeamSheet): readonly PlayerId[] {
     const members = squadOf(team.lineup)
@@ -199,8 +215,13 @@ function Form({
     void recordMatch({
       sessionId: session.id,
       ...pair,
-      goals: entry.goals(teams),
+      goals: entry.goals(teams, extraGoalsOf(decider)),
       ...(place === undefined ? {} : { place }),
+      ...deciderInputOf(
+        decider,
+        { home: pair.home.id, away: pair.away.id },
+        { level, goalsCreated: true, bestOf: deciders.defaults.bestOf },
+      ),
     }).then((matchId) => {
       setSaving(false)
       if (matchId !== undefined) onSaved(next, matchId)
@@ -214,26 +235,47 @@ function Form({
      */
     <div className="@container flex flex-col gap-4" data-testid="record-match">
       <div className="grid grid-cols-1 items-end gap-x-6 gap-y-3 @xl:grid-cols-2">
-        <MatchUpPicker
-          matchUp={matchUp}
-          squad={squad}
-          bonds={bonds}
-          preview={false}
-        />
+        <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} preview={false} />
         <div className="flex min-h-11 items-center">{line}</div>
       </div>
       <ScoreEntry entry={entry} teams={teams} people={people} squad={squad} />
+      <DeciderFields
+        draft={decider}
+        onChange={setDecider}
+        score={score}
+        level={level}
+        autoOpen={
+          level &&
+          score.home + score.away > 0 &&
+          (deciders.rule.then === 'shootout' || deciders.rule.extraTime !== undefined)
+        }
+        teams={teams}
+        people={people}
+        squad={squad}
+        goalsCreated
+        society={deciders.defaults.society}
+        bestOf={deciders.defaults.bestOf}
+      />
 
       <SheetFooter>
         <Button
           fullWidth
           pending={saving}
+          disabled={problem !== undefined}
           data-testid="record-save"
           onClick={() => {
             save('close')
           }}
         >
-          <FormattedMessage id="record.save" />
+          <FormattedMessage
+            id={
+              problem === 'level'
+                ? 'deciderFields.problem.level'
+                : problem === 'open'
+                  ? 'deciderFields.problem.open'
+                  : 'record.save'
+            }
+          />
         </Button>
         {/* Side by side, so the footer stays short on a phone and the players stay in reach. */}
         <div className="grid grid-cols-2 gap-2">
@@ -241,7 +283,7 @@ function Form({
             variant="ghost"
             size="sm"
             className={alternative}
-            disabled={saving}
+            disabled={saving || problem !== undefined}
             data-testid="record-save-another"
             onClick={() => {
               save('another')
@@ -254,7 +296,7 @@ function Form({
             variant="ghost"
             size="sm"
             className={alternative}
-            disabled={saving}
+            disabled={saving || problem !== undefined}
             data-testid="record-save-events"
             onClick={() => {
               save('events')

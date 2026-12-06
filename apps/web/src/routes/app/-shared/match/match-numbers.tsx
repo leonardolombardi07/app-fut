@@ -1,5 +1,6 @@
 import {
   cardColours,
+  deciderOf,
   effectiveEvents,
   isAboutTheGame,
   isScoring,
@@ -170,6 +171,27 @@ export function MatchNumbers({
     return play.filter((event) => row.countsFor(event) === teamId).length
   }
   const shown = rows.filter((row) => row.always || count(home.id, row) + count(away.id, row) > 0)
+  /* Shoot-out kicks are never goals: their own two rows, when there were kicks. */
+  const decider = deciderOf(match, events)
+  const kicks = decider?.kind === 'shootout' ? decider.kicks : []
+  const kickRows =
+    kicks.length === 0
+      ? []
+      : [
+          {
+            key: 'kicksScored',
+            label: intl.formatMessage({ id: 'result.numbers.kicksScored' }),
+            home: kicks.filter((kick) => kick.side === 'home' && kick.outcome === 'scored').length,
+            away: kicks.filter((kick) => kick.side === 'away' && kick.outcome === 'scored').length,
+          },
+          {
+            key: 'kickSaves',
+            label: intl.formatMessage({ id: 'result.numbers.kickSaves' }),
+            /* A side's keeper saves the other side's kicks. */
+            home: kicks.filter((kick) => kick.side === 'away' && kick.outcome === 'saved').length,
+            away: kicks.filter((kick) => kick.side === 'home' && kick.outcome === 'saved').length,
+          },
+        ]
 
   return (
     <table className="w-full table-fixed text-center" data-testid="match-numbers">
@@ -202,6 +224,22 @@ export function MatchNumbers({
               </th>
               <td className="py-2 font-display text-3xl">
                 <Count value={theirs} side={away} best={best === 'away'} />
+              </td>
+            </tr>
+          )
+        })}
+        {kickRows.map((row) => {
+          const best = betterSide('more', row.home, row.away)
+          return (
+            <tr key={row.key} className="border-t border-border" data-testid={`numbers-${row.key}`}>
+              <td className="py-2 font-display text-3xl">
+                <Count value={row.home} side={home} best={best === 'home'} />
+              </td>
+              <th scope="row" className="py-2 text-sm font-normal text-text-muted">
+                {row.label}
+              </th>
+              <td className="py-2 font-display text-3xl">
+                <Count value={row.away} side={away} best={best === 'away'} />
               </td>
             </tr>
           )

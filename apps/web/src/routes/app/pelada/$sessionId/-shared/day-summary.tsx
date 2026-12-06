@@ -58,6 +58,7 @@ const shortOf = {
   'day.biggestWin': 'day.short.biggestWin',
   'day.minutes': 'day.short.minutes',
   'day.draws': 'day.short.draws',
+  'day.shootouts': 'day.short.shootouts',
   'day.cards': 'day.short.cards',
   'day.yellow': 'day.short.yellow',
   'day.red': 'day.short.red',
@@ -470,6 +471,13 @@ function dayNumbers(play: Play, intl: IntlShape): Item[] {
     })
   }
   count('draws', 'day.draws', numbers.draws, 'draws')
+  if (numbers.shootouts > 0) {
+    items.push({
+      key: 'shootouts',
+      label: 'day.shootouts',
+      value: intl.formatNumber(numbers.shootouts),
+    })
+  }
   count('cards', 'day.cards', leaders.cards, 'cards')
   /* Only one colour shown: the cards already say it. */
   if (numbers.yellow > 0 && numbers.red > 0) {

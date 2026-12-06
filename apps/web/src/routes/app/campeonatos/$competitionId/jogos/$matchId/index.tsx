@@ -7,6 +7,7 @@ import {
   mediaOfMatch,
   planOf,
   reinforcementsOf,
+  scoreOf,
   walkoverOf,
   sideAtKickOff,
   sideStart,
@@ -49,10 +50,12 @@ import {
   type GroupInsights,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
+import { tieSettledBy } from '@/lib/competition/tie-of'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
+import { useTeamName } from '@/lib/team-label'
 import { BackLink } from '../../../../-shared/back-link'
 import { NotFound } from '../../../../-shared/not-found'
 import { Lineups } from '../../../../-shared/match/lineups'
@@ -74,6 +77,7 @@ import { useCourts } from '../../-shared/championship-hub'
 import { ChampionshipScreen } from '../../-shared/championship-screen'
 import { useCompetitionSquad } from '../../-shared/competition-squad'
 import { Decider } from '../../-shared/decider'
+import { gameDeciders } from '../../-shared/game-deciders'
 import { GameSheet } from '../../-shared/game-sheet'
 import { useChampionshipMediaScope } from '../../-shared/media-scope'
 import { EndQuestion } from './-index/end-question'
@@ -259,6 +263,7 @@ function Game({
   media,
 }: GameProps) {
   const intl = useIntl()
+  const teamName = useTeamName()
   const format = useFormat()
   const courts = useCourts(championship.competition)
   const [view, setView] = useState<View>('timeline')
@@ -293,6 +298,7 @@ function Game({
   const plan = planOf(match)
   const court = courts.find((row) => row.id === plan.courtId)?.name
   const wrap = teamWrap(competition, member)
+  const deciders = gameDeciders(championship, match)
   /* Played here as on Dia do jogo: only for whoever runs it, and not while a bare score is saved. */
   const playing = editable && match.status === 'live' && walkover === undefined && !recording
   const ahead = editable && match.status === 'scheduled' && !played && walkover === undefined
@@ -459,6 +465,12 @@ function Game({
                   setEnding(true)
                 }}
                 onAttach={media?.onAttach}
+                deciders={{
+                  rule: deciders.rule,
+                  level: deciders.levelWith(scoreOf(match, events)),
+                  defaults: deciders.defaults,
+                  betterPlaced: deciders.rule.then === 'betterPlaced' ? teamName(home) : undefined,
+                }}
               />
             </div>
           ) : (
@@ -471,6 +483,7 @@ function Game({
                 squad={squad}
                 wrap={wrap}
                 score={score}
+                tie={tieSettledBy(table, match.id)}
                 status={
                   started || (when === undefined && court === undefined)
                     ? undefined
@@ -491,7 +504,14 @@ function Game({
 
           {/* Kept while a bare score is saved, so its sheet waits for the last write. */}
           {ahead || (editable && recording) ? (
-            <KickOff match={match} home={home} away={away} onRecording={setRecording} />
+            <KickOff
+              match={match}
+              home={home}
+              away={away}
+              onRecording={setRecording}
+              deciders={deciders}
+              squad={squad}
+            />
           ) : null}
           {editable && match.status === 'finished' ? (
             <Decider championship={championship} match={match} />

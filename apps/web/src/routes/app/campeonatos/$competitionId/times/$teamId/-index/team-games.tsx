@@ -1,8 +1,10 @@
-import { scoreOf, sideStart, type BoardTeam, type Side } from '@repo/domain'
+import { sideStart, type BoardTeam, type Side } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
+import { settledTies } from '@/lib/competition/tie-of'
+import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { scoreText, versus } from '@/lib/punctuation'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useTeamName } from '@/lib/team-label'
@@ -14,6 +16,7 @@ import { useTeamName } from '@/lib/team-label'
  */
 export function TeamGames({ team, championship }: { team: BoardTeam; championship: Championship }) {
   const teamName = useTeamName()
+  const settled = settledTies(championship.view)
   const games = championship.matches.flatMap((match) => {
     if (match.status === 'discarded' || match.context.kind !== 'competition') return []
     if (match.homeTeamId !== team.id && match.awayTeamId !== team.id) return []
@@ -53,7 +56,9 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
             />
             <span className="sr-only">{teamName(home)}</span>
             <span className="font-display text-xl">
-              {played ? scoreText(scoreOf(match, events)) : versus}
+              {played
+                ? scoreText(gameResultOf(match, events, settled.get(match.id)).score)
+                : versus}
             </span>
             <TeamBadge
               colours={away.colours}
@@ -62,6 +67,14 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
               size="sm"
             />
             <span className="sr-only">{teamName(away)}</span>
+            {played ? (
+              <ResultNote
+                result={gameResultOf(match, events, settled.get(match.id))}
+                names={{ home: teamName(home), away: teamName(away) }}
+                tie={settled.get(match.id)}
+                className="min-w-0 truncate"
+              />
+            ) : null}
           </Link>
         </li>
       ))}

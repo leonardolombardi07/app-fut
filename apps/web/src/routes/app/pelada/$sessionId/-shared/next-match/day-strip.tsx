@@ -1,9 +1,10 @@
-import { type DayLineRow, type Score, type TeamSheet } from '@repo/domain'
+import { type DayLineRow, type MatchResult, type TeamSheet } from '@repo/domain'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
+import { noteText, useResultNote } from '@/lib/match-result'
 import { versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
@@ -17,7 +18,7 @@ export type StripSide =
 
 export type DayStripProps = {
   /** The match being played. Absent between matches. */
-  now?: { home: TeamSheet; away: TeamSheet; score: Score } | undefined
+  now?: { home: TeamSheet; away: TeamSheet; result: MatchResult } | undefined
   /** The match's clock, drawn by whoever owns it. */
   clock?: ReactNode
   /** The next match as it stands. Absent: nothing is known about it. */
@@ -65,6 +66,10 @@ function Side({ side }: { side: StripSide }) {
 export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProps) {
   const intl = useIntl()
   const teamName = useTeamName()
+  const resultNote = useResultNote()
+  const nowNote = now
+    ? noteText(resultNote(now.result, { home: teamName(now.home), away: teamName(now.away) }))
+    : ''
   const outside = line.filter((row) => row.standing.where === 'outside')
   if (!now && !next && outside.length === 0) return null
 
@@ -83,8 +88,13 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
           />
           <span className="hidden truncate font-semibold @2xl:inline">{teamName(now.home)}</span>
           <span className="shrink-0 font-display text-lg leading-none tabular-nums">
-            {now.score.home} {versus} {now.score.away}
+            {now.result.score.home} {versus} {now.result.score.away}
           </span>
+          {nowNote === '' ? null : (
+            <span className="shrink-0 text-xs text-text-muted" data-testid="day-strip-note">
+              {nowNote}
+            </span>
+          )}
           <span className="hidden truncate font-semibold @2xl:inline">{teamName(now.away)}</span>
           <TeamBadge
             colours={now.away.colours}

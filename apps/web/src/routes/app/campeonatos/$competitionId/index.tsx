@@ -1,4 +1,11 @@
-import { abandonmentOf, championshipNumbers, noticesFor, planOf, teamRoster } from '@repo/domain'
+import {
+  abandonmentOf,
+  championshipNumbers,
+  noticesFor,
+  planOf,
+  teamRoster,
+  isTableStage,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AlertTriangle, ChevronRight, Trophy } from 'lucide-react'
@@ -15,6 +22,7 @@ import {
   useViewer,
 } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
+import { settledTies } from '@/lib/competition/tie-of'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
@@ -86,6 +94,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
   const courts = useCourts(championship.competition)
   const [openId, setOpenId] = useState<string>()
   const { competition, matches, view, teams } = championship
+  const settled = settledTies(view)
   const zonesFor = useZonesFor(competition)
   const attention = manages ? attentionOf(championship, Date.parse(at)) : []
   const champion = view.champion ? teams.get(view.champion) : undefined
@@ -124,6 +133,8 @@ function Overview({ championship, manages }: { championship: Championship; manag
           away={teams.get(match.awayTeamId)}
           outcome={view.outcomes.get(match.id)}
           abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+          events={championship.events.get(match.id) ?? []}
+          tie={settled.get(match.id)}
           courtName={courtName(match)}
           page={{ competitionId: competition.id }}
           {...(manages
@@ -235,6 +246,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
               zones={zonesFor(table.stage.id)}
               caption={table.stage.name}
               testId="overview-standings"
+              shootouts={isTableStage(table.stage) && table.stage.shootout !== undefined}
             />
           </Section>
         ) : null}

@@ -8,6 +8,7 @@ import { common } from './common'
 import { create } from './create'
 import { deleting } from './deleting'
 import { dataTable } from './data-table'
+import { deciders } from './deciders'
 import { embedded } from './embedded'
 import { group } from './group'
 import { home } from './home'
@@ -50,6 +51,7 @@ export const ptBR = {
   ...create,
   ...deleting,
   ...dataTable,
+  ...deciders,
   ...embedded,
   ...session,
   ...share,

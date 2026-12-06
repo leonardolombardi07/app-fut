@@ -1,11 +1,22 @@
-import { scoreOf, sideStart, type PreviewSide, type Session } from '@repo/domain'
+import {
+  deciderOf,
+  extraTimeOf,
+  matchResultOf,
+  sideStart,
+  type PreviewSide,
+  type Session,
+  type Shootout,
+  type Side,
+} from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroup, useSession, teamPicture } from '@/lib/data'
-import { scoreText, versus } from '@/lib/punctuation'
+import { cn } from '@/lib/cn'
+import { ResultNote } from '@/lib/match-result'
+import { scoreText, space, versus } from '@/lib/punctuation'
 import { NotFound } from '../../../-shared/not-found'
 import { useMatchClock } from '../../../-shared/match/match-clock'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
@@ -84,6 +95,68 @@ function NextLine({ session }: { session: Session }) {
   )
 }
 
+/**
+ * The shoot-out on the broadcast: its count one size under the game's score,
+ * and a row of marks per side, filled for a goal, hollow for a miss, the
+ * next one pulsing.
+ */
+function TvShootout({ shootout, names }: { shootout: Shootout; names: Record<Side, string> }) {
+  const scored = shootout.score ?? shootout.state?.scored ?? { home: 0, away: 0 }
+  const next = shootout.state?.next
+  return (
+    <div className="flex flex-col items-center gap-3" data-testid="tv-shootout">
+      <p role="status" className="font-display text-7xl leading-none tabular-nums">
+        <span className="sr-only">
+          <FormattedMessage
+            id="shootout.status"
+            values={{
+              style: shootout.style,
+              home: names.home,
+              homeScore: scored.home,
+              away: names.away,
+              awayScore: scored.away,
+            }}
+          />
+        </span>
+        <span aria-hidden="true">
+          {scored.home}
+          {space}
+          <span className="text-on-stage-muted">{versus}</span>
+          {space}
+          {scored.away}
+        </span>
+      </p>
+      {(['home', 'away'] as const).map((side) => {
+        const kicks = shootout.kicks.filter((kick) => kick.side === side)
+        const slots = Math.max(shootout.bestOf, kicks.length + (next === side ? 1 : 0))
+        return (
+          <p key={side} aria-hidden="true" className="flex items-center gap-2">
+            {Array.from({ length: slots }, (_, index) => {
+              const kick = kicks[index]
+              return (
+                <span
+                  key={index}
+                  className={cn(
+                    'size-6 rounded-full border-2',
+                    kick === undefined
+                      ? cn(
+                          'border-stage-line',
+                          next === side && index === kicks.length && 'animate-pulse border-volt',
+                        )
+                      : kick.outcome === 'scored'
+                        ? 'border-volt bg-volt'
+                        : 'border-on-stage',
+                  )}
+                />
+              )
+            })}
+          </p>
+        )
+      })}
+    </div>
+  )
+}
+
 function Scoreboard({ session }: { session: Session }) {
   const teamName = useTeamName()
   const { id: sessionId, groupId } = session
@@ -92,8 +165,16 @@ function Scoreboard({ session }: { session: Session }) {
   const { matches, eventsByMatch } = useSessionPlay(sessionId)
   const live = matches.find((match) => match.status === 'live')
   const shown = live ?? matches.filter((match) => match.status === 'finished').at(-1)
-  const clock = useMatchClock(live?.startedAt, session.matchMinutes)
   const events = shown ? (eventsByMatch.get(shown.id) ?? []) : []
+  /* Extra time counts up from its own start, as on the board. */
+  const period = live ? extraTimeOf(events) : undefined
+  const clock = useMatchClock(
+    period?.at ?? live?.startedAt,
+    period === undefined ? session.matchMinutes : null,
+  )
+  const standing = live ? deciderOf(live, events) : undefined
+  const shootout = standing?.kind === 'shootout' ? standing : undefined
+  const result = shown ? matchResultOf(shown, events) : undefined
   const home = shown && sideStart(shown, events, 'home')
   const away = shown && sideStart(shown, events, 'away')
   const exitLabel = intl.formatMessage({ id: 'scoreboard.exit' })
@@ -103,7 +184,15 @@ function Scoreboard({ session }: { session: Session }) {
     <main className="scanlines flex min-h-dvh flex-col bg-stage p-6 text-on-stage" data-testid="tv">
       <header className="flex items-center justify-between gap-4">
         <h1 className="font-teletext text-2xl tracking-widest text-volt uppercase">
-          {live ? (
+          {shootout ? (
+            <FormattedMessage id="decider.phase.shootout" values={{ style: shootout.style }} />
+          ) : period ? (
+            <FormattedMessage
+              id={
+                period.goldenGoal === true ? 'decider.phase.goldenGoal' : 'decider.phase.extraTime'
+              }
+            />
+          ) : live ? (
             <FormattedMessage id="play.live" />
           ) : (
             <FormattedMessage id="scoreboard.waiting" />
@@ -124,14 +213,30 @@ function Scoreboard({ session }: { session: Session }) {
 
       {shown && home && away ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-6">
-          {live ? (
+          {shootout ? (
+            <p className="font-teletext text-8xl leading-none tracking-widest text-volt uppercase">
+              <FormattedMessage id="decider.phase.shootout" values={{ style: shootout.style }} />
+            </p>
+          ) : live ? (
             <p role="timer" className="font-teletext text-8xl leading-none text-volt">
               {clock.label}
             </p>
           ) : null}
           <p className="font-display text-9xl leading-none" data-testid="tv-score">
-            {scoreText(scoreOf(shown, events))}
+            {scoreText(result?.score ?? { home: 0, away: 0 })}
           </p>
+          {shootout ? (
+            <TvShootout
+              shootout={shootout}
+              names={{ home: teamName(home), away: teamName(away) }}
+            />
+          ) : !live && result ? (
+            <ResultNote
+              result={result}
+              names={{ home: teamName(home), away: teamName(away) }}
+              className="text-3xl text-on-stage-muted"
+            />
+          ) : null}
           <div className="flex w-full max-w-3xl flex-col items-center gap-4 md:flex-row md:justify-between md:gap-6">
             <TeamLink
               sessionId={sessionId}
