@@ -76,10 +76,16 @@ export function playerMatcher(
     const person = squad.byId.get(playerId)
     if (!person) return false
     if (query !== '' && !plain(person.name).includes(query)) return false
-    if (lineSet.size > 0 && !lineSet.has(lineOf(person.position))) return false
+    if (lineSet.size > 0 && !inLines(lineSet, person.position)) return false
     if (scoreSet.size > 0 && !scoreSet.has(bandOf(person))) return false
     return true
   }
+}
+
+/** Someone with no position is in no line: a line filter leaves them out. */
+function inLines(lines: ReadonlySet<Line>, position: Position | undefined): boolean {
+  const line = lineOf(position)
+  return line !== undefined && lines.has(line)
 }
 
 /**
@@ -111,8 +117,12 @@ export function columnMatcher(
   return function matches(playerId) {
     const person = squad.byId.get(playerId)
     if (!person) return false
-    if (lineSet.size > 0 && !lineSet.has(lineOf(person.position))) return false
-    if (positionSet.size > 0 && !positionSet.has(person.position)) return false
+    if (lineSet.size > 0 && !inLines(lineSet, person.position)) return false
+    if (
+      positionSet.size > 0 &&
+      (person.position === undefined || !positionSet.has(person.position))
+    )
+      return false
     if (scoreSet.size > 0 && !scoreSet.has(bandOf(person))) return false
     return true
   }

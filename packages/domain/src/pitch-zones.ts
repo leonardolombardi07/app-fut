@@ -178,17 +178,18 @@ export function placeAt(lineup: Lineup, index: number, spot: Spot): Lineup | und
 /**
  * How well a place suits a player, from the positions they say they play:
  * their main one, one of their others, another of the same line as either,
- * or none of those. Read softly: someone added by their first name has a
- * position nobody chose.
+ * or none of those. `null` when they said no position at all: there is
+ * nothing to judge.
  */
 export type PositionFit = 'main' | 'other' | 'sameLine' | 'never'
 
 export function positionFit(
   player: Pick<Player, 'position' | 'otherPositions'>,
   position: Position,
-): PositionFit {
+): PositionFit | null {
   if (player.position === position) return 'main'
   const others = otherPositionsOf(player)
+  if (player.position === undefined && others.length === 0) return null
   if (others.includes(position)) return 'other'
   const line = lineOf(position)
   return lineOf(player.position) === line || others.some((other) => lineOf(other) === line)

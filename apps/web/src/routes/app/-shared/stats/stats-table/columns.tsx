@@ -1,5 +1,5 @@
 import {
-  otherPositionsOf,
+  playedPositions,
   type Player,
   type PlayerId,
   type PlayerStats,
@@ -190,7 +190,7 @@ function FormCell({ row }: CellContext<Features, TableRow>) {
 
 /** Main and other positions alike, as the roster's position filter finds them. */
 function positionsOf(player: Player): readonly Position[] {
-  return [player.position, ...otherPositionsOf(player)]
+  return playedPositions(player)
 }
 
 const valueClass = 'h-11 px-1 text-center tabular-nums md:h-9'

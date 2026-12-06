@@ -351,7 +351,10 @@ export const commands = {
             firstName: PersonName,
             lastName: PersonName.optional(),
             nickname: DisplayName.optional(),
+            /** Absent: not said. A player may have no position at all. */
             position: Position.optional(),
+            /** Absent: a guest, as everyone added without an account used to be. */
+            role: MemberRole.optional(),
             /* What else is known when they are added. All of it can be set later too. */
             otherPositions: z.array(Position).max(otherPositionLimit).optional(),
             birthDate: BirthDate.optional(),
@@ -379,7 +382,8 @@ export const commands = {
       membershipId: MembershipId,
       role: MemberRole.optional(),
       billing: Billing.optional(),
-      position: Position.optional(),
+      /** `null` clears it: a player may have no position. */
+      position: Position.nullable().optional(),
       nickname: z.string().trim().min(1).nullable().optional(),
     }),
     touches: ['memberships', 'players'],

@@ -140,10 +140,14 @@ const suits: Record<Playstyle, readonly Line[]> = {
   sweeperKeeper: ['goalkeeper'],
 }
 
-/** Every playstyle, those usual for the position first; the catalog order otherwise. */
-export function playstylesFor(position: Position): readonly Playstyle[] {
+/**
+ * Every playstyle, those usual for the position first; the catalog order
+ * otherwise, and with no position.
+ */
+export function playstylesFor(position: Position | undefined): readonly Playstyle[] {
   const all = Playstyle.options
   const line = lineOf(position)
+  if (line === undefined) return all
   return [
     ...all.filter((style) => suits[style].includes(line)),
     ...all.filter((style) => !suits[style].includes(line)),

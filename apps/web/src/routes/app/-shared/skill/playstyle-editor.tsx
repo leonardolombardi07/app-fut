@@ -1,7 +1,8 @@
 import { playstyleKey, playstyleLimit, type AnyPlaystyle, type Position } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { useState } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { PlaystylePicker } from './playstyle-picker'
 import { PlaystyleSheet } from './playstyle-sheet'
 
@@ -16,24 +17,44 @@ export function PlaystyleEditor({
   value,
   onChange,
   hintId,
+  label,
   testId,
 }: {
-  position: Position
+  position: Position | undefined
   value: readonly AnyPlaystyle[]
   onChange: (next: AnyPlaystyle[]) => void
   /** What to say while there is still room; once full, how to swap one. */
   hintId: Extract<MessageKey, 'playstyles.editHint' | 'create.player.playstyles.hint'>
+  /**
+   * A heading of its own, with the hint behind its "?". Left out, the hint
+   * shows as a line: the caller has no heading to put a "?" on.
+   */
+  label?: string
   testId?: string
 }) {
+  const intl = useIntl()
   const [creating, setCreating] = useState(false)
+  const full = value.length >= playstyleLimit
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm text-text-muted">
-        <FormattedMessage
-          id={value.length >= playstyleLimit ? 'playstyles.full' : hintId}
-          values={{ limit: playstyleLimit }}
-        />
-      </p>
+      {label === undefined ? null : (
+        <h3 className="flex items-center gap-1 font-semibold">
+          {label}
+          <FieldHelp
+            label={label}
+            help={intl.formatMessage({ id: hintId }, { limit: playstyleLimit })}
+          />
+        </h3>
+      )}
+      {/* Full is said aloud: it is why the chips stop answering. */}
+      {full || label === undefined ? (
+        <p className="text-sm text-text-muted">
+          <FormattedMessage
+            id={full ? 'playstyles.full' : hintId}
+            values={{ limit: playstyleLimit }}
+          />
+        </p>
+      ) : null}
       <PlaystylePicker
         position={position}
         value={value}

@@ -18,8 +18,8 @@ type Fit = {
   name: string
   /** The place they stand in. */
   position: Position
-  /** Their own main position. */
-  main: Position
+  /** Their own main position. Absent: they said only other positions. */
+  main: Position | undefined
   fit: PositionFit
 }
 
@@ -40,13 +40,15 @@ function fitsOf(team: BoardTeam, squad: Squad): Fit[] {
     const person = playerId === null ? undefined : squad.byId.get(playerId)
     const position = positions[index]
     if (!person || position === undefined) return []
+    const fit = positionFit(person.player, position)
+    if (fit === null) return []
     return [
       {
         playerId: person.id,
         name: person.name,
         position,
         main: person.position,
-        fit: positionFit(person.player, position),
+        fit,
       },
     ]
   })
@@ -69,7 +71,7 @@ function FitLine({ fit }: { fit: Fit }) {
           values={{
             name: fit.name,
             position: intl.formatMessage({ id: `position.${fit.position}` }),
-            main: intl.formatMessage({ id: `position.${fit.main}` }),
+            main: intl.formatMessage({ id: `position.${fit.main ?? 'none'}` }),
           }}
         />
       </span>

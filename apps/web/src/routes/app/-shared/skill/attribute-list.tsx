@@ -18,7 +18,7 @@ export function AttributeList({
   position,
 }: {
   attributes: Attributes
-  position: Position
+  position: Position | undefined
 }) {
   const format = useFormat()
   return (

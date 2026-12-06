@@ -91,9 +91,9 @@ function Facts({ player, membership }: { player: Player; membership: Membership 
         )}
         <Fact label={intl.formatMessage({ id: 'profile.fact.position' })}>
           <span className="rounded-full bg-position px-2 text-sm leading-6 font-bold text-on-position">
-            <FormattedMessage id={`position.short.${player.position}`} />
+            <FormattedMessage id={`position.short.${player.position ?? 'none'}`} />
           </span>
-          <FormattedMessage id={`position.${player.position}`} />
+          <FormattedMessage id={`position.${player.position ?? 'none'}`} />
         </Fact>
         <Fact label={intl.formatMessage({ id: 'profile.fact.country' })}>
           {player.country === undefined ? (

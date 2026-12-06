@@ -100,7 +100,7 @@ export function PlayerCard({
           <span aria-hidden={score === null || undefined}>{format.score(score)}</span>
         </span>
         <span className="text-lg leading-none uppercase">
-          <FormattedMessage id={`position.short.${player.position}`} />
+          <FormattedMessage id={`position.short.${player.position ?? 'none'}`} />
         </span>
       </div>
       <dl className="absolute inset-x-0 top-62 flex justify-center">

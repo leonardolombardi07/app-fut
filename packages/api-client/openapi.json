@@ -240,7 +240,6 @@
                         "required": [
                           "id",
                           "firstName",
-                          "position",
                           "account",
                           "ageBand"
                         ]
@@ -13270,6 +13269,14 @@
                                 "striker"
                               ]
                             },
+                            "role": {
+                              "type": "string",
+                              "enum": [
+                                "admin",
+                                "member",
+                                "guest"
+                              ]
+                            },
                             "otherPositions": {
                               "maxItems": 3,
                               "type": "array",
@@ -14217,21 +14224,28 @@
                         ]
                       },
                       "position": {
-                        "type": "string",
-                        "enum": [
-                          "goalkeeper",
-                          "centreBack",
-                          "rightBack",
-                          "leftBack",
-                          "defensiveMidfielder",
-                          "centralMidfielder",
-                          "attackingMidfielder",
-                          "rightMidfielder",
-                          "leftMidfielder",
-                          "rightWinger",
-                          "leftWinger",
-                          "secondStriker",
-                          "striker"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "goalkeeper",
+                              "centreBack",
+                              "rightBack",
+                              "leftBack",
+                              "defensiveMidfielder",
+                              "centralMidfielder",
+                              "attackingMidfielder",
+                              "rightMidfielder",
+                              "leftMidfielder",
+                              "rightWinger",
+                              "leftWinger",
+                              "secondStriker",
+                              "striker"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
                         ]
                       },
                       "nickname": {

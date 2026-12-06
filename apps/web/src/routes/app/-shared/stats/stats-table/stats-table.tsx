@@ -1,7 +1,7 @@
 import {
   fullName,
   displayName,
-  otherPositionsOf,
+  playedPositions,
   Position,
   type Membership,
   type Player,
@@ -128,9 +128,7 @@ export function StatsTable({
   )
   const present = useMemo(() => {
     const standing = new Set(data.map((row) => row.standing))
-    const position = new Set(
-      data.flatMap((row) => [row.player.position, ...otherPositionsOf(row.player)]),
-    )
+    const position = new Set(data.flatMap((row) => playedPositions(row.player)))
     return {
       standings: allStandings.filter((value) => standing.has(value)),
       positions: Position.options.filter((value) => position.has(value)),

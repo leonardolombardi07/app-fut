@@ -235,9 +235,13 @@ export function rolesOf(formation: Formation): SlotRole[] {
 
 const lineDepth: Record<Line, number> = { goalkeeper: 0, defender: 1, midfielder: 2, forward: 3 }
 
-/** From the goal out, by line: the formation's slots are filled line by line. */
-function depth(position: Position): number {
-  return lineDepth[lineOf(position)]
+/**
+ * From the goal out, by line: the formation's slots are filled line by line.
+ * Someone with no position goes in the middle, between the lines that asked.
+ */
+function depth(position: Position | undefined): number {
+  const line = lineOf(position)
+  return line === undefined ? lineDepth.midfielder : lineDepth[line]
 }
 
 /**
@@ -246,7 +250,7 @@ function depth(position: Position): number {
  * does, so nobody sits out because nobody likes playing in goal.
  */
 export function arrangeLineup(
-  players: readonly { id: PlayerId; position: Position }[],
+  players: readonly { id: PlayerId; position: Position | undefined }[],
   size: TeamSize,
   preferred?: Formation,
 ): Lineup {

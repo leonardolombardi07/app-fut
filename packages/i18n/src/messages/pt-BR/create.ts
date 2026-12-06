@@ -6,31 +6,47 @@ export const create = {
   'person.lastName': 'Sobrenome',
   'person.lastName.hint': 'Opcional.',
   'person.firstName.error': 'Digite o nome.',
-  'person.displayName': 'Como é chamado no grupo',
-  'person.displayName.hint': 'Ex.: Rafa. Sem isso, aparece nome e sobrenome.',
+  'person.displayName': 'Nome de exibição',
+  'person.displayName.placeholder': 'Ex.: Ronaldinho',
+  'person.displayName.hint':
+    'Como o grupo chama a pessoa, o nome que aparece nas listas e nos times. Sem ele, aparecem o nome e o sobrenome.',
   'person.skillMoves': 'Talento',
   'person.club': 'Time',
   'person.club.hint': 'Onde joga fora do grupo, se joga.',
 
   'create.player.position': 'Posição',
+  'create.player.position.placeholder': 'Opcional',
+  'create.player.position.help':
+    'Opcional, e dá para mudar depois. Sem posição, o jogador conta como de linha, sem setor, nos times e no geral.',
+  'create.player.role': 'Papel no grupo',
+  'create.player.role.help':
+    'Convidado joga quando é chamado. Membro faz parte do grupo de sempre. Organizador também cuida do grupo: peladas, times e caixa. Ninguém precisa de conta para entrar: o perfil pode ser assumido depois.',
   'create.player.sameName': 'Já tem {name} no grupo. Se for outra pessoa, diferencie pelo nome.',
   'create.player.attributes': 'Atributos',
-  'create.player.attributes.hint':
+  'create.player.attributes.help':
     'Opcional. Sem nota, o jogador entra sem avaliação e pode ser avaliado depois.',
   'create.player.playstyles': 'Habilidades',
   'create.player.playstyles.hint':
     'Opcional. Até {limit}: as mais comuns para a posição vêm primeiro, ou crie uma só deste jogador. Não entram na nota.',
-  'create.player.copy.title': 'Copiar atributos de',
   'create.player.more': 'Mais sobre o jogador',
-  'create.player.copy.hint':
-    'Escolha alguém parecido, compare e copie os atributos. Depois ajuste o que for diferente.',
-  'create.player.copy.searchPlaceholder': 'Busque alguém parecido no grupo',
-  'create.player.copy.none': 'Ninguém no grupo tem atributos ainda.',
+  'create.player.from': 'Começar a partir de um jogador',
+  'create.player.from.help':
+    'Escolha alguém do grupo que joga parecido. Copiar tudo traz o jeito de jogar: posição, pé, talento e, para quem avalia, habilidades e atributos. Nome, foto, nascimento, altura, peso, país e time ficam de fora. Ou copie só uma parte, em cada seção.',
+  'create.player.from.placeholder': 'Busque alguém parecido no grupo',
+  'create.player.from.all': 'Copiar tudo de {name}',
+  'create.player.copy.position': 'Copiar posição de {name}',
+  'create.player.copy.details': 'Copiar detalhes de {name}',
+  'create.player.copy.playstyles': 'Copiar habilidades de {name}',
+  'create.player.copy.attributes': 'Copiar atributos de {name}',
+  'create.player.copied.all': 'Copiado de {name}: o jeito de jogar. Ajuste o que for diferente.',
+  'create.player.copied.position': 'Posição copiada de {name}.',
+  'create.player.copied.details': 'Detalhes copiados de {name}.',
+  'create.player.copied.playstyles': 'Habilidades copiadas de {name}.',
+  'create.player.copied.attributes': 'Atributos copiados de {name}. Ajuste o que for diferente.',
   'create.player.copy.overallAs': 'Geral como {position}',
+  'create.player.copy.overallAll': 'Geral, sem posição',
   'create.player.copy.theirs': '{name}',
   'create.player.copy.yours': 'Novo',
-  'create.player.copy.apply': 'Copiar de {name}',
-  'create.player.copy.applied': 'Copiado de {name}. Ajuste o que for diferente.',
   'create.player.submitAnother': 'Adicionar e cadastrar outro',
   'create.player.added': '{name} entrou no grupo. Pode adicionar o próximo.',
 

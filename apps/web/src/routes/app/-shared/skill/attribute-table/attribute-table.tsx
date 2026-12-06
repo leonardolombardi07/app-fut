@@ -10,7 +10,7 @@ import {
   type Billing,
   type Player,
   Position,
-  otherPositionsOf,
+  playedPositions,
   type AttributeDiff,
   type Membership,
   type OverallChange,
@@ -258,9 +258,7 @@ export function AttributeTable({
   const present = useMemo(() => {
     const standing = new Set(data.map((row) => row.standing))
     const billing = new Set(data.flatMap((row) => (row.membership ? [row.membership.billing] : [])))
-    const position = new Set(
-      data.flatMap((row) => [row.player.position, ...otherPositionsOf(row.player)]),
-    )
+    const position = new Set(data.flatMap((row) => playedPositions(row.player)))
     return {
       standings: allStandings.filter((value) => standing.has(value)),
       billings: [...billing],

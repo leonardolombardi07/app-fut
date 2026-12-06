@@ -74,7 +74,10 @@ function readLens(
     case 'country':
       return { kind: 'country', code: person.player.country ?? null }
     case 'position':
-      return { kind: 'position', position: person.position }
+      /* No position is unknown, shown as unknown is anywhere. */
+      return person.position === undefined
+        ? unknown
+        : { kind: 'position', position: person.position }
     case 'goals':
     case 'games':
       return { kind: 'number', value: from.insights?.records.get(playerId)?.[lens] ?? null }

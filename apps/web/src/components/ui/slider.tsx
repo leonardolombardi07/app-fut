@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
 import { FieldHelp, RequiredMark } from './field'
 
@@ -9,6 +9,11 @@ type SliderProps = {
   label: string
   /** An explanation behind a "?" beside the label. */
   help?: string
+  /**
+   * A control of its own beside the label, in place of `help`: a "?" that
+   * knows more than a sentence, such as an attribute's.
+   */
+  info?: ReactNode
   /** Marks the label as required: the form cannot be sent without this value. */
   required?: boolean
   /** `null` is unset: shown as a dash and never as zero. */
@@ -30,6 +35,7 @@ type SliderProps = {
 export function Slider({
   label,
   help,
+  info,
   required = false,
   value,
   onValueChange,
@@ -58,7 +64,7 @@ export function Slider({
           {label}
           {required ? <RequiredMark /> : null}
         </label>
-        {help === undefined ? null : <FieldHelp label={label} help={help} />}
+        {info ?? (help === undefined ? null : <FieldHelp label={label} help={help} />)}
       </span>
       <input
         id={id}

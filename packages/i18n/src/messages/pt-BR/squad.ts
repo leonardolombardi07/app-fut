@@ -1,6 +1,8 @@
 /* Building teams: the board, the balancer, ties and player attributes. */
 export const squad = {
   'position.short.goalkeeper': 'GOL',
+  /** No position: a dash, as anything unknown. */
+  'position.short.none': '-',
   'position.short.centreBack': 'ZAG',
   'position.short.rightBack': 'LD',
   'position.short.leftBack': 'LE',
@@ -256,6 +258,11 @@ export const squad = {
   'attribute.overall': 'Geral dos atributos',
   'attribute.hint':
     'O geral move os grupos juntos. A nota usada nos times parte dele e soma colegas e resultados.',
+  'attribute.link': 'Ao mexer num atributo',
+  'attribute.link.follow': 'Geral acompanha',
+  'attribute.link.keep': 'Geral fica',
+  'attribute.link.help':
+    'Geral acompanha: subir um atributo sobe o geral. Geral fica: o geral não muda, e os outros atributos já avaliados vão para o outro lado para compensar; num detalhe, os outros do mesmo grupo compensam e o grupo fica. Mexer no próprio geral sempre move todos juntos.',
   'attribute.details.show': 'Detalhar {group}',
   'attribute.details.hide': 'Recolher {group}',
   'attribute.details.drop': 'Voltar a um número só',

@@ -345,7 +345,7 @@ export function PlayersField({
               key={player.id}
               player={player}
               linked={false}
-              detail={<FormattedMessage id={`position.${player.position}`} />}
+              detail={<FormattedMessage id={`position.${player.position ?? 'none'}`} />}
               trailing={
                 <ListToggle
                   label={intl.formatMessage(

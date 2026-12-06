@@ -1,27 +1,27 @@
 import {
+  Line,
+  type MemberRole,
   Position,
-  defaultPosition,
   displayName,
   fullName,
-  groupValue,
-  groupsFor,
   initials,
   lineOf,
-  overallOf,
+  playingProfileOf,
   type Attributes,
   type GroupId,
   type Membership,
-  type Player,
   type PlayerId,
   type AnyPlaystyle,
 } from '@repo/domain'
-import { ChevronDown, Copy } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useEffect, useId, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
+import { Segmented } from '@/components/ui/segmented'
+import { WhileOpen } from '@/components/ui/sheet'
 import {
   addPlayer,
   useMemberships,
@@ -30,16 +30,14 @@ import {
   useViewer,
   type NewPerson,
 } from '@/lib/data'
-import { useFormat } from '@/lib/format'
-import { dot } from '@/lib/punctuation'
 import { normalize } from '@/lib/search'
+import { Comparison } from './add-person/comparison'
+import { CopyButton, type CopySection } from './add-person/copy-button'
+import { StartFrom, type Source } from './add-person/start-from'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
-import { PlayerAvatar } from './player-avatar'
 import { AttributeFields } from './skill/attribute-editor'
 import { PlaystyleEditor } from './skill/playstyle-editor'
-import { WhileOpen } from '@/components/ui/sheet'
-import { ScoreBar } from './skill/score-bar'
 
 type Props = {
   groupId: GroupId
@@ -68,11 +66,12 @@ export function AddPersonSheet(props: ComponentProps<typeof AddPersonSheetConten
 }
 
 /**
- * Add one person to the group: their names, where they play, what else is
- * known of them and, for whoever rates players, their attributes. The quickest
- * way to rate someone new is to start from someone in the group who plays like
- * them: pick them, compare, copy, then adjust. They enter as a guest with no
- * account and claim the profile later.
+ * Add one person to the group, in sections that stand on their own: who they
+ * are (names, photo), their place in the group (role), where they play, what
+ * else is known of them and, for whoever rates players, their playstyles and
+ * attributes. The quickest way to fill it is to start from someone in the
+ * group who plays like them: copy all of how they play, or one section at a
+ * time, then adjust. Nobody needs an account: the profile is claimed later.
  */
 function AddPersonSheetContent(props: Props) {
   const key = useOpenKey(props.open)
@@ -82,21 +81,11 @@ function AddPersonSheetContent(props: Props) {
 /** The photo framed for the new person, kept on the device until they are added. */
 type PickedPhoto = Required<PhotoValue> & { blob: Blob }
 
-/** Someone in the group whose attributes can be copied. */
-type Source = { membership: Membership; player: Player }
+/** The roles to choose from, the usual one for someone new first. */
+const roles = ['guest', 'member', 'admin'] as const satisfies readonly MemberRole[]
 
-type Rated = { source: Source; overall: ReturnType<typeof overallOf> }
-
-/**
- * Best first, unrated last, then by name. At module scope because React
- * Compiler cannot yet lower `??` inside `||` in a component.
- */
-function byRating(a: Rated, b: Rated): number {
-  const ratingOrder = (b.overall ?? -1) - (a.overall ?? -1)
-  return (
-    ratingOrder || displayName(a.source.player).localeCompare(displayName(b.source.player), 'pt-BR')
-  )
-}
+/** What was just copied and from whom, said where it was copied. */
+type Copied = { section: CopySection | 'all'; name: string }
 
 /** What is known of the new person besides names, position and attributes. */
 type Known = Omit<Details, 'position' | 'ageBand'>
@@ -134,6 +123,23 @@ function applied(known: Known, change: DetailsChange): Known {
   }
 }
 
+/**
+ * How someone plays, copied over what is known: foot, weak foot, talent and
+ * other positions, never anything personal. What the source does not say is
+ * cleared, so the copy is theirs and not a mix. The main position is never
+ * one of the others.
+ */
+function withPlayingOf(known: Known, source: Source, main: Position | undefined): Known {
+  const profile = playingProfileOf(source.player)
+  const others = (profile.otherPositions ?? []).filter((other) => other !== main)
+  return applied(known, {
+    foot: profile.foot ?? null,
+    weakFoot: profile.weakFoot ?? null,
+    skillMoves: profile.skillMoves ?? null,
+    otherPositions: others.length === 0 ? null : others,
+  })
+}
+
 /** A typed name as first and last name: "Ana Maria Souza" is Ana, Maria Souza. */
 function splitName(name: string | undefined): { first: string; last: string } {
   const [first = '', ...rest] = (name ?? '').trim().split(/\s+/)
@@ -150,7 +156,6 @@ function AddPersonDrawer({
   undoable,
 }: Props) {
   const intl = useIntl()
-  const format = useFormat()
   const formId = useId()
   const firstField = useRef<HTMLInputElement>(null)
   const viewer = useViewer()
@@ -159,10 +164,12 @@ function AddPersonDrawer({
   const memberships = useMemberships(groupId)
   const players = usePlayers()
 
+  const [nickname, setNickname] = useState('')
   const [firstName, setFirstName] = useState(() => splitName(initialName).first)
   const [lastName, setLastName] = useState(() => splitName(initialName).last)
-  const [nickname, setNickname] = useState('')
-  const [position, setPosition] = useState<Position>(defaultPosition(false))
+  const [role, setRole] = useState<MemberRole>('guest')
+  /* No default: a position nobody said is no position. */
+  const [position, setPosition] = useState<Position>()
   const [known, setKnown] = useState<Known>({})
   const [photo, setPhoto] = useState<PickedPhoto>()
   /* Each preview address lives as long as its photo is the one shown. */
@@ -175,7 +182,7 @@ function AddPersonDrawer({
   const [attributes, setAttributes] = useState<Attributes>({})
   const [playstyles, setPlaystyles] = useState<AnyPlaystyle[]>([])
   const [sourceId, setSourceId] = useState<Membership['id']>()
-  const [copiedFrom, setCopiedFrom] = useState<string>()
+  const [copied, setCopied] = useState<Copied>()
   const [showError, setShowError] = useState(false)
   const [saving, setSaving] = useState<'close' | 'another'>()
   /* Who was just added with "add and continue", to say so. */
@@ -189,16 +196,8 @@ function AddPersonDrawer({
       }),
     [memberships, players],
   )
-  /* The group's rated players, best first for the position being added. */
-  const rated = useMemo(
-    () =>
-      members
-        .filter(({ membership }) => Object.keys(membership.attributes).length > 0)
-        .map((source) => ({ source, overall: overallOf(source.membership.attributes, position) }))
-        .sort(byRating),
-    [members, position],
-  )
-  const source = rated.find((row) => row.source.membership.id === sourceId)?.source
+  const source = members.find((row) => row.membership.id === sourceId)
+  const sourceName = source === undefined ? undefined : displayName(source.player)
 
   const first = firstName.trim()
   const last = lastName.trim()
@@ -206,7 +205,7 @@ function AddPersonDrawer({
   const valid = first.length >= 1
   /* Someone in the group already goes by the name this person would be shown with. */
   const namesake = useMemo(() => {
-    if (first === '') return undefined
+    if (first === '' && called === '') return undefined
     const shown = normalize(
       called === ''
         ? fullName({ firstName: first, ...(last === '' ? {} : { lastName: last }) })
@@ -217,6 +216,59 @@ function AddPersonDrawer({
         normalize(displayName(player)) === shown || normalize(fullName(player)) === shown,
     )?.player
   }, [members, first, last, called])
+
+  /** The main position, never also one of the others. */
+  function choosePosition(next: Position | undefined): void {
+    setPosition(next)
+    if (next !== undefined && known.otherPositions?.includes(next)) {
+      setKnown(
+        applied(known, {
+          otherPositions: known.otherPositions.filter((other) => other !== next),
+        }),
+      )
+    }
+  }
+
+  function copy(section: CopySection, from: Source): void {
+    const name = displayName(from.player)
+    switch (section) {
+      case 'position':
+        choosePosition(from.player.position)
+        break
+      case 'details':
+        setKnown(withPlayingOf(known, from, position))
+        break
+      case 'playstyles':
+        setPlaystyles([...(from.membership.playstyles ?? [])])
+        break
+      case 'attributes':
+        setAttributes(from.membership.attributes)
+        break
+    }
+    setCopied({ section, name })
+  }
+
+  /** All of how they play; playstyles and attributes only for whoever rates. */
+  function copyAll(from: Source): void {
+    const main = from.player.position
+    setPosition(main)
+    setKnown(withPlayingOf(known, from, main))
+    if (rates) {
+      setPlaystyles([...(from.membership.playstyles ?? [])])
+      setAttributes(from.membership.attributes)
+    }
+    setCopied({ section: 'all', name: displayName(from.player) })
+  }
+
+  /** What was copied into this section, said there. */
+  function copiedNote(section: CopySection | 'all') {
+    if (copied?.section !== section) return null
+    return (
+      <p role="status" className="text-sm text-text-muted" data-testid={`person-copied-${section}`}>
+        <FormattedMessage id={`create.player.copied.${section}`} values={{ name: copied.name }} />
+      </p>
+    )
+  }
 
   async function submit(then: 'close' | 'another'): Promise<void> {
     if (!valid) {
@@ -229,7 +281,8 @@ function AddPersonDrawer({
       firstName: first,
       ...(last === '' ? {} : { lastName: last }),
       ...(called === '' ? {} : { nickname: called }),
-      position,
+      ...(position === undefined ? {} : { position }),
+      role,
       ...(rates ? { attributes, playstyles } : {}),
     }
     setSaving(then)
@@ -249,17 +302,17 @@ function AddPersonDrawer({
       onAdded?.(playerId)
       return
     }
-    /* Ready for the next one: same position, nothing else carried over. */
+    /* Ready for the next one: same role and position, nothing else carried over. */
     setAdded(called === '' ? first : called)
+    setNickname('')
     setFirstName('')
     setLastName('')
-    setNickname('')
     setKnown({})
     setPhoto(undefined)
     setAttributes({})
     setPlaystyles([])
     setSourceId(undefined)
-    setCopiedFrom(undefined)
+    setCopied(undefined)
     setShowError(false)
     firstField.current?.focus()
   }
@@ -270,7 +323,6 @@ function AddPersonDrawer({
       onOpenChange={onOpenChange}
       size={rates ? 'wide' : 'base'}
       title={intl.formatMessage({ id: 'roster.add.title' })}
-      description={intl.formatMessage({ id: 'roster.add.description' })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       initialFocus={firstField}
       testId="add-person-sheet"
@@ -303,15 +355,37 @@ function AddPersonDrawer({
       }
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-x-8">
-        <div className="flex min-w-0 flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-5">
           {added === undefined ? null : (
             <p role="status" className="rounded-xl bg-surface-muted px-3 py-2 text-sm">
               <FormattedMessage id="create.player.added" values={{ name: added }} />
             </p>
           )}
+
+          {/* Starting point: someone who plays alike. */}
+          {members.length === 0 ? null : (
+            <div className="flex flex-col gap-2 rounded-xl border border-border p-3">
+              <StartFrom
+                members={members}
+                position={position}
+                rates={rates}
+                sourceId={sourceId}
+                onSourceChange={(id) => {
+                  setSourceId(id)
+                  setCopied(undefined)
+                }}
+                onCopyAll={copyAll}
+              />
+              {copiedNote('all')}
+            </div>
+          )}
+
+          {/* Who they are. */}
           <PhotoField
             initials={initials(
-              fullName({ firstName: first, ...(last === '' ? {} : { lastName: last }) }),
+              called === ''
+                ? fullName({ firstName: first, ...(last === '' ? {} : { lastName: last }) })
+                : called,
             )}
             value={photo}
             testId="person-photo"
@@ -332,6 +406,26 @@ function AddPersonDrawer({
               void submit('close')
             }}
           >
+            <TextField
+              label={intl.formatMessage({ id: 'person.displayName' })}
+              placeholder={intl.formatMessage({ id: 'person.displayName.placeholder' })}
+              value={nickname}
+              maxLength={24}
+              autoComplete="off"
+              data-testid="person-display-name"
+              onChange={(event) => {
+                setNickname(event.target.value)
+              }}
+              help={intl.formatMessage({ id: 'person.displayName.hint' })}
+              {...(namesake === undefined
+                ? {}
+                : {
+                    hint: intl.formatMessage(
+                      { id: 'create.player.sameName' },
+                      { name: displayName(namesake) },
+                    ),
+                  })}
+            />
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <TextField
                 ref={firstField}
@@ -359,49 +453,67 @@ function AddPersonDrawer({
                 }}
               />
             </div>
-            <TextField
-              label={intl.formatMessage({ id: 'person.displayName' })}
-              {...(first === '' ? {} : { placeholder: first })}
-              value={nickname}
-              maxLength={24}
-              autoComplete="off"
-              data-testid="person-display-name"
-              onChange={(event) => {
-                setNickname(event.target.value)
-              }}
-              help={intl.formatMessage({ id: 'person.displayName.hint' })}
-              {...(namesake === undefined
-                ? {}
-                : {
-                    hint: intl.formatMessage(
-                      { id: 'create.player.sameName' },
-                      { name: displayName(namesake) },
-                    ),
-                  })}
-            />
-            <Combobox
-              label={intl.formatMessage({ id: 'create.player.position' })}
-              required
-              value={position}
-              data-testid="person-position"
-              options={Position.options.map((value) => ({
-                value,
-                label: intl.formatMessage({ id: `position.${value}` }),
-                group: intl.formatMessage({ id: `line.${lineOf(value)}` }),
-              }))}
-              onValueChange={(next) => {
-                setPosition(next)
-                /* The main position is never one of the others. */
-                if (known.otherPositions?.includes(next)) {
-                  setKnown(
-                    applied(known, {
-                      otherPositions: known.otherPositions.filter((other) => other !== next),
-                    }),
-                  )
-                }
-              }}
-            />
+
+            {/* Their place in the group. */}
+            <div data-testid="person-role">
+              <Segmented<MemberRole>
+                label={intl.formatMessage({ id: 'create.player.role' })}
+                showLabel
+                help={intl.formatMessage({ id: 'create.player.role.help' })}
+                value={role}
+                onValueChange={setRole}
+                options={roles.map((value) => ({
+                  value,
+                  label: intl.formatMessage({ id: `member.role.${value}` }),
+                }))}
+              />
+            </div>
+
+            {/* Where they play: optional, with no position assumed. */}
+            <div className="flex flex-col gap-2">
+              <Combobox<Position | ''>
+                label={intl.formatMessage({ id: 'create.player.position' })}
+                help={intl.formatMessage({ id: 'create.player.position.help' })}
+                placeholder={intl.formatMessage({ id: 'create.player.position.placeholder' })}
+                value={position}
+                data-testid="person-position"
+                options={[
+                  /* Once one is chosen, a way back to none. */
+                  ...(position === undefined
+                    ? []
+                    : [{ value: '' as const, label: intl.formatMessage({ id: 'position.none' }) }]),
+                  ...Line.options.flatMap((line) =>
+                    Position.options
+                      .filter((each) => lineOf(each) === line)
+                      .map((each) => ({
+                        value: each,
+                        label: intl.formatMessage({ id: `position.${each}` }),
+                        group: intl.formatMessage({ id: `line.${line}` }),
+                      })),
+                  ),
+                ]}
+                onValueChange={(next) => {
+                  choosePosition(next === '' ? undefined : next)
+                }}
+              />
+              {source === undefined || sourceName === undefined ? null : (
+                <div className="flex flex-col gap-1">
+                  <span className="self-start">
+                    <CopyButton
+                      section="position"
+                      name={sourceName}
+                      onCopy={() => {
+                        copy('position', source)
+                      }}
+                    />
+                  </span>
+                  {copiedNote('position')}
+                </div>
+              )}
+            </div>
           </form>
+
+          {/* What else is known of them. */}
           <details className="group rounded-xl border border-border" data-testid="person-more">
             <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 px-3 font-semibold">
               <span className="flex-1">
@@ -412,9 +524,27 @@ function AddPersonDrawer({
                 className="size-4 text-text-muted transition-transform group-open:rotate-180"
               />
             </summary>
-            <div className="border-t border-border p-3">
+            <div className="flex flex-col gap-4 border-t border-border p-3">
+              {source === undefined || sourceName === undefined ? null : (
+                <div className="flex flex-col gap-1">
+                  <span className="self-start">
+                    <CopyButton
+                      section="details"
+                      name={sourceName}
+                      onCopy={() => {
+                        copy('details', source)
+                      }}
+                    />
+                  </span>
+                  {copiedNote('details')}
+                </div>
+              )}
               <DetailsFields
-                details={{ ...known, position, ageBand: 'adult' }}
+                details={{
+                  ...known,
+                  ...(position === undefined ? {} : { position }),
+                  ageBand: 'adult',
+                }}
                 testId="person-details"
                 onChange={(change) => {
                   setKnown(applied(known, change))
@@ -422,156 +552,66 @@ function AddPersonDrawer({
               />
             </div>
           </details>
+
+          {/* What they are known for: for whoever rates. */}
           {rates ? (
-            <section className="flex flex-col gap-1 border-t border-border pt-5">
-              <h3 className="font-semibold">
-                <FormattedMessage id="create.player.playstyles" />
-              </h3>
+            <section className="flex flex-col gap-2 border-t border-border pt-5">
               <PlaystyleEditor
+                label={intl.formatMessage({ id: 'create.player.playstyles' })}
                 position={position}
                 value={playstyles}
                 onChange={setPlaystyles}
                 hintId="create.player.playstyles.hint"
                 testId="person-playstyles"
               />
+              {source === undefined ||
+              sourceName === undefined ||
+              (source.membership.playstyles ?? []).length === 0 ? null : (
+                <div className="flex flex-col gap-1">
+                  <span className="self-start">
+                    <CopyButton
+                      section="playstyles"
+                      name={sourceName}
+                      onCopy={() => {
+                        copy('playstyles', source)
+                      }}
+                    />
+                  </span>
+                  {copiedNote('playstyles')}
+                </div>
+              )}
             </section>
           ) : null}
         </div>
 
+        {/* How good they are: for whoever rates. */}
         {rates ? (
           <section className="flex min-w-0 flex-col gap-3 max-lg:border-t max-lg:border-border max-lg:pt-5 lg:border-l lg:border-border lg:pl-8">
-            <div>
-              <h3 className="font-semibold">
-                <FormattedMessage id="create.player.attributes" />
-              </h3>
-              <p className="text-sm text-text-muted">
-                {copiedFrom === undefined ? (
-                  <FormattedMessage id="create.player.attributes.hint" />
-                ) : (
-                  <FormattedMessage id="create.player.copy.applied" values={{ name: copiedFrom }} />
-                )}
-              </p>
-            </div>
-            {rated.length === 0 ? (
-              <p className="text-sm text-text-muted">
-                <FormattedMessage id="create.player.copy.none" />
-              </p>
-            ) : (
-              <Combobox
-                label={intl.formatMessage({ id: 'create.player.copy.title' })}
-                help={intl.formatMessage({ id: 'create.player.copy.hint' })}
-                placeholder={intl.formatMessage({ id: 'create.player.copy.searchPlaceholder' })}
-                value={sourceId}
-                data-testid="person-copy"
-                options={rated.map(({ source: row, overall }) => ({
-                  value: row.membership.id,
-                  label: displayName(row.player),
-                  media: <PlayerAvatar player={row.player} size="sm" zoomable={false} />,
-                  detail: [
-                    intl.formatMessage({ id: `position.short.${row.player.position}` }),
-                    format.score(overall),
-                  ].join(dot),
-                }))}
-                onValueChange={setSourceId}
+            <h3 className="flex items-center gap-1 font-semibold">
+              <FormattedMessage id="create.player.attributes" />
+              <FieldHelp
+                label={intl.formatMessage({ id: 'create.player.attributes' })}
+                help={intl.formatMessage({ id: 'create.player.attributes.help' })}
               />
-            )}
-            {source === undefined ? null : (
+            </h3>
+            {source === undefined ||
+            sourceName === undefined ||
+            Object.keys(source.membership.attributes).length === 0 ? null : (
               <Comparison
-                name={displayName(source.player)}
+                name={sourceName}
                 theirs={source.membership.attributes}
                 yours={attributes}
                 position={position}
                 onCopy={() => {
-                  setAttributes(source.membership.attributes)
-                  setCopiedFrom(displayName(source.player))
+                  copy('attributes', source)
                 }}
               />
             )}
+            {copiedNote('attributes')}
             <AttributeFields attributes={attributes} position={position} onChange={setAttributes} />
           </section>
         ) : null}
       </div>
     </Drawer>
-  )
-}
-
-/** Someone's attributes beside the new player's, over the groups that count for the position. */
-function Comparison({
-  name,
-  theirs,
-  yours,
-  position,
-  onCopy,
-}: {
-  name: string
-  theirs: Attributes
-  yours: Attributes
-  position: Position
-  onCopy: () => void
-}) {
-  const intl = useIntl()
-  const format = useFormat()
-  return (
-    <div
-      className="flex flex-col gap-3 rounded-xl bg-surface-muted p-3"
-      data-testid="person-compare"
-    >
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="text-xs text-text-muted">
-            <th scope="col" className="w-2/5 py-1 text-left font-normal">
-              <FormattedMessage
-                id="create.player.copy.overallAs"
-                values={{ position: intl.formatMessage({ id: `position.${position}` }) }}
-              />
-            </th>
-            <th scope="col" className="py-1 text-right font-normal">
-              <FormattedMessage id="create.player.copy.theirs" values={{ name }} />
-            </th>
-            <th scope="col" className="w-12 py-1 text-right font-normal">
-              <FormattedMessage id="create.player.copy.yours" />
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr className="font-semibold">
-            <th scope="row" className="py-1 text-left">
-              <FormattedMessage id="attribute.overall" />
-            </th>
-            <td className="py-1 text-right tabular-nums">
-              {format.score(overallOf(theirs, position))}
-            </td>
-            <td className="py-1 text-right tabular-nums">
-              {format.score(overallOf(yours, position))}
-            </td>
-          </tr>
-          {groupsFor(position).map((group) => {
-            const value = groupValue(theirs, group)
-            return (
-              <tr key={group}>
-                <th scope="row" className="py-1 text-left font-normal">
-                  <FormattedMessage id={`attribute.group.${group}`} />
-                </th>
-                <td className="py-1">
-                  <span className="flex items-center justify-end gap-2">
-                    <span className="hidden w-16 sm:block">
-                      <ScoreBar value={value} />
-                    </span>
-                    <span className="tabular-nums">{format.score(value)}</span>
-                  </span>
-                </td>
-                <td className="py-1 text-right text-text-muted tabular-nums">
-                  {format.score(groupValue(yours, group))}
-                </td>
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
-      <Button size="sm" data-testid="person-copy-apply" onClick={onCopy}>
-        <Copy aria-hidden="true" className="size-4" />
-        <FormattedMessage id="create.player.copy.apply" values={{ name }} />
-      </Button>
-    </div>
   )
 }

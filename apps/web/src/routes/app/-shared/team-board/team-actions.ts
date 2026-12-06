@@ -299,8 +299,8 @@ function cardComparer(
       return (sort === 'ratingUp' ? x - y : y - x) || byName
     }
     const last = Position.options.length
-    const x = one ? (pitchOrder.get(one.position) ?? last) : last
-    const y = two ? (pitchOrder.get(two.position) ?? last) : last
+    const x = one?.position === undefined ? last : (pitchOrder.get(one.position) ?? last)
+    const y = two?.position === undefined ? last : (pitchOrder.get(two.position) ?? last)
     return (sort === 'defenceFirst' ? x - y : y - x) || byName
   }
 }

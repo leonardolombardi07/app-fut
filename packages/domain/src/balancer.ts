@@ -10,7 +10,8 @@ import { lineOf, type Position } from './player'
  * assistant: what it returns is a starting point for the team board.
  */
 
-export type BalancerPlayer = { id: PlayerId; rating: number; position: Position }
+/** `position` absent: outfield, of no line in particular, so no line spread counts them. */
+export type BalancerPlayer = { id: PlayerId; rating: number; position: Position | undefined }
 
 export type Pair = readonly [PlayerId, PlayerId]
 

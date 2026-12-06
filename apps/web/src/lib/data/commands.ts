@@ -1401,3 +1401,19 @@ export function withdrawAvailability(input: { availabilityId: string }): Promise
 }
 
 /* ------------------------------- Competitions ------------------------------ */
+
+/* ------------------------------ Player position ----------------------------- */
+
+/**
+ * A member's main position, or none (`null`): a player may have no position
+ * (C12.8). A plain write with no undo: undo is being removed from the app.
+ */
+export function setMemberPosition(input: {
+  membershipId: string
+  position: Position | null
+}): Promise<boolean> {
+  return send('updateMember', {
+    membershipId: MembershipId.parse(input.membershipId),
+    position: input.position,
+  })
+}

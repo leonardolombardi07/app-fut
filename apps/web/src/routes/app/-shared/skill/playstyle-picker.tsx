@@ -155,7 +155,7 @@ export function PlaystylePicker({
   onCreate,
   testId,
 }: {
-  position: Position
+  position: Position | undefined
   value: readonly AnyPlaystyle[]
   onChange: (next: AnyPlaystyle[]) => void
   onCreate?: () => void

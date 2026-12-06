@@ -294,7 +294,7 @@ function useFacts(): readonly Fact[] {
     {
       id: 'position',
       label: <FormattedMessage id="profile.fact.position" />,
-      value: ({ player }) => <FormattedMessage id={`position.${player.position}`} />,
+      value: ({ player }) => <FormattedMessage id={`position.${player.position ?? 'none'}`} />,
     },
     {
       id: 'otherPositions',

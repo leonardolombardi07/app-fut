@@ -1,5 +1,5 @@
 import { countryCodes, CountryCode } from '@repo/domain'
-import { useMemo } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 
@@ -36,9 +36,55 @@ export function Flag({ code, className }: { code: CountryCode; className?: strin
   )
 }
 
-/** Every country by its name in the reader's language, Brazil first. */
+/** Where the app is made for: first when the browser says nothing of its own. */
+const homeCountry = CountryCode.parse('BR')
+
+/**
+ * The country the browser's languages name, the first that names one
+ * ("pt-PT" is Portugal; "es-419" is a region, not a country, and "en" names
+ * none). Read once: it does not change while the page is open. Never asks
+ * for the device's location.
+ */
+let browserCountryRead: { country: CountryCode | undefined } | undefined
+function browserCountry(): CountryCode | undefined {
+  if (browserCountryRead === undefined) {
+    const tags = navigator.languages.length > 0 ? navigator.languages : [navigator.language]
+    let country: CountryCode | undefined
+    for (const tag of tags) {
+      let region: string | undefined
+      try {
+        region = new Intl.Locale(tag).region
+      } catch {
+        /* A tag the browser itself got wrong: skip it. */
+        continue
+      }
+      const parsed = CountryCode.safeParse(region)
+      if (parsed.success) {
+        country = parsed.data
+        break
+      }
+    }
+    browserCountryRead = { country }
+  }
+  return browserCountryRead.country
+}
+
+function noSubscription(): () => void {
+  return () => undefined
+}
+
+/**
+ * The reader's own country, from the browser's languages, else Brazil. The
+ * server knows no browser: it renders Brazil and the page corrects it.
+ */
+function useOwnCountry(): CountryCode {
+  return useSyncExternalStore(noSubscription, browserCountry, () => undefined) ?? homeCountry
+}
+
+/** Every country by its name in the reader's language, the reader's own first. */
 export function useCountryOptions(): readonly { code: CountryCode; name: string }[] {
   const intl = useIntl()
+  const own = useOwnCountry()
   return useMemo(
     () =>
       countryCodes
@@ -48,9 +94,9 @@ export function useCountryOptions(): readonly { code: CountryCode; name: string 
         })
         .sort(
           (a, b) =>
-            Number(b.code === 'BR') - Number(a.code === 'BR') ||
+            Number(b.code === own) - Number(a.code === own) ||
             a.name.localeCompare(b.name, intl.locale),
         ),
-    [intl],
+    [intl, own],
   )
 }

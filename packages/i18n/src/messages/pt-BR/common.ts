@@ -46,6 +46,8 @@ export const common = {
   'common.goals': '{count, plural, one {# gol} other {# gols}}',
 
   'position.goalkeeper': 'Goleiro',
+  /** A player nobody gave a position to. */
+  'position.none': 'Sem posição',
   'position.centreBack': 'Zagueiro',
   'position.rightBack': 'Lateral-direito',
   'position.leftBack': 'Lateral-esquerdo',

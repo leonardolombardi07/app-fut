@@ -47,8 +47,11 @@ const lines: Record<Position, Line> = {
   striker: 'forward',
 }
 
-export function lineOf(position: Position): Line {
-  return lines[position]
+/** A player with no position has no line: they count as outfield, of no line in particular. */
+export function lineOf(position: Position): Line
+export function lineOf(position: Position | undefined): Line | undefined
+export function lineOf(position: Position | undefined): Line | undefined {
+  return position === undefined ? undefined : lines[position]
 }
 
 /** How many other positions a player may list besides the main one. */
@@ -143,7 +146,11 @@ export const Player = z.object({
   lastName: PersonName.optional(),
   /** What the group calls them. Read through `displayName`. */
   nickname: z.string().min(1).optional(),
-  position: Position,
+  /**
+   * Where they mainly play. Absent: nobody said, and nothing is assumed: they
+   * count as an outfield player of no line in particular.
+   */
+  position: Position.optional(),
   account: PlayerAccount,
   /** Teens get restricted defaults: never discoverable, no charges in their name. */
   ageBand: z.enum(['adult', 'teen']),
@@ -174,6 +181,42 @@ export function otherPositionsOf(
 ): readonly Position[] {
   const listed = new Set(player.otherPositions ?? [])
   return Position.options.filter((position) => position !== player.position && listed.has(position))
+}
+
+/** Every position someone plays, the main one first: none at all when nobody said. */
+export function playedPositions(
+  player: Pick<Player, 'position' | 'otherPositions'>,
+): readonly Position[] {
+  const others = otherPositionsOf(player)
+  return player.position === undefined ? others : [player.position, ...others]
+}
+
+/**
+ * How someone plays, as far as it can be said of someone else too: what
+ * starting a new player from them copies. Never who they are: names, photo,
+ * birth date, height, weight, country, club and contact stay theirs.
+ */
+export type PlayingProfile = Pick<
+  Player,
+  'position' | 'otherPositions' | 'foot' | 'weakFoot' | 'skillMoves'
+>
+
+export function playingProfileOf(player: PlayingProfile): PlayingProfile {
+  const others = otherPositionsOf(player)
+  return {
+    ...(player.position === undefined ? {} : { position: player.position }),
+    ...(others.length === 0 ? {} : { otherPositions: [...others] }),
+    ...(player.foot === undefined ? {} : { foot: player.foot }),
+    ...(player.weakFoot === undefined || player.foot === 'both'
+      ? {}
+      : { weakFoot: player.weakFoot }),
+    ...(player.skillMoves === undefined ? {} : { skillMoves: player.skillMoves }),
+  }
+}
+
+/** Pitch order, from the goal out; a player with no position goes after every position. */
+export function positionRank(position: Position | undefined): number {
+  return position === undefined ? Position.options.length : Position.options.indexOf(position)
 }
 
 /**

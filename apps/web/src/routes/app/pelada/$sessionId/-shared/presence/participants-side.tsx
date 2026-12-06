@@ -236,7 +236,7 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
             <PlayerRow
               key={player.id}
               player={player}
-              detail={<FormattedMessage id={`position.${player.position}`} />}
+              detail={<FormattedMessage id={`position.${player.position ?? 'none'}`} />}
               {...(numbered
                 ? {
                     leading: (
