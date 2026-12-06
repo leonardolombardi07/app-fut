@@ -8,7 +8,7 @@ import { YouView } from './you-view'
 /**
  * The Você tab's two readings of the same period: the summary (the page's
  * `children`, given the last games to set beside its numbers) and the
- * viewer's games, day by day. The games are the ones the summary counted,
+ * player's games, day by day (the viewer's, else whoever is picked). The games are the ones the summary counted,
  * since both read the screen's own input. A narrow window has the switch at
  * the top, one tap from the whole list.
  */
@@ -17,14 +17,17 @@ export function You({
   onViewChange,
   input,
   row,
+  picker,
   children,
 }: {
   view: YouView
   onViewChange: (view: YouView) => void
   /** What the screen's statistics were computed from, filters applied. */
   input: GroupStatsInput
-  /** The viewer's row of those statistics; absent when they did not play in the period. */
+  /** The shown player's row of those statistics; absent when they did not play in the period. */
   row: PlayerStats | undefined
+  /** Whose numbers these are, to pick someone else's: first, above the switch. */
+  picker: ReactNode
   /** The summary, with the last games to set beside its numbers on a wide window. */
   children: (recent: ReactNode) => ReactNode
 }) {
@@ -32,22 +35,25 @@ export function You({
   const days = useMemo(() => playerHistory(input, row), [input, row])
   return (
     <>
-      {/* Nothing to switch between for someone who did not play in the period. */}
-      {row === undefined ? null : (
-        <div className="sm:w-72" data-testid="you-view">
-          <Segmented
-            label={intl.formatMessage({ id: 'matchHistory.view' })}
-            value={view}
-            onValueChange={onViewChange}
-            options={YouView.options.map((value) => ({
-              value,
-              label: intl.formatMessage({
-                id: value === 'resumo' ? 'matchHistory.view.summary' : 'matchHistory.view.games',
-              }),
-            }))}
-          />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        {picker}
+        {/* Nothing to switch between for someone who did not play in the period. */}
+        {row === undefined ? null : (
+          <div className="w-full sm:w-72" data-testid="you-view">
+            <Segmented
+              label={intl.formatMessage({ id: 'matchHistory.view' })}
+              value={view}
+              onValueChange={onViewChange}
+              options={YouView.options.map((value) => ({
+                value,
+                label: intl.formatMessage({
+                  id: value === 'resumo' ? 'matchHistory.view.summary' : 'matchHistory.view.games',
+                }),
+              }))}
+            />
+          </div>
+        )}
+      </div>
       {view === 'jogos' && row !== undefined ? (
         <MatchHistory days={days} />
       ) : (

@@ -1,6 +1,7 @@
 import { LayoutDashboard, Sparkles, Table2, Trophy, UserRound } from 'lucide-react'
 import {
   capPlayers,
+  displayName,
   everyDayGame,
   gamesRange,
   playersByGames,
@@ -43,7 +44,18 @@ import { type Sample } from './sample'
 import { StatsTable } from './stats-table/stats-table'
 import { useBoards, useMetricBoard } from './use-boards'
 import { You } from './you'
+import { YouPicker, youSubject } from './you-picker'
 import { type YouView } from './you-view'
+
+/** The Você tab's state, kept in the address by the route. */
+export type YouState = {
+  /** Its summary or the player's games. */
+  view: YouView
+  onViewChange: (view: YouView) => void
+  /** The player asked for; the viewer when absent or not in the numbers. */
+  player: PlayerId | undefined
+  onPlayerChange: (playerId: PlayerId) => void
+}
 
 /** The tabs that rank: only they read who has played enough. */
 const ranks: ReadonlySet<string> = new Set<ScopedStatsTab>(['destaques', 'rankings', 'tabela'])
@@ -57,8 +69,7 @@ const ranks: ReadonlySet<string> = new Set<ScopedStatsTab>(['destaques', 'rankin
 export function ScopedStats<Lead extends string = never>({
   stats,
   input,
-  youView,
-  onYouViewChange,
+  you,
   players,
   memberships,
   viewerId,
@@ -75,9 +86,7 @@ export function ScopedStats<Lead extends string = never>({
   stats: GroupStats
   /** What `stats` was computed from, for one player's games on the Você tab. */
   input: GroupStatsInput
-  /** The Você tab's view: its summary or the player's games. */
-  youView: YouView
-  onYouViewChange: (view: YouView) => void
+  you: YouState
   players: ReadonlyMap<PlayerId, Player>
   /** The group's people, so the table tells members from outsiders; none for an open championship. */
   memberships: readonly Membership[]
@@ -132,6 +141,13 @@ export function ScopedStats<Lead extends string = never>({
       ? undefined
       : intl.formatMessage({ id: 'stats.games.capNote' }, { count: needed.max })
   const boards = useBoards(listed, players, needed.min, capNote, sample)
+  /* Whose numbers Você shows: the viewer's, else whoever was picked there. */
+  const subject = youSubject(stats, viewerId, you.player)
+  const subjectPlayer = players.get(subject)
+  const focus =
+    tab === 'voce' && subject !== viewerId && subjectPlayer !== undefined
+      ? { id: subject, name: displayName(subjectPlayer) }
+      : undefined
   const [opened, setOpenedHere] = useState<OpenRanking>()
   const openSide = useOpenSide()
   const closeSide = useCloseSide()
@@ -298,16 +314,26 @@ export function ScopedStats<Lead extends string = never>({
             </TabPanel>
             <TabPanel value="voce" className="@container flex flex-col gap-4">
               <You
-                view={youView}
-                onViewChange={onYouViewChange}
+                view={you.view}
+                onViewChange={you.onViewChange}
                 input={input}
-                row={stats.players.get(viewerId)}
+                row={stats.players.get(subject)}
+                picker={
+                  <YouPicker
+                    stats={stats}
+                    players={players}
+                    viewerId={viewerId}
+                    value={subject}
+                    onValueChange={you.onPlayerChange}
+                  />
+                }
               >
                 {(recent) => (
                   <Personal
                     stats={stats}
                     players={players}
-                    playerId={viewerId}
+                    playerId={subject}
+                    own={subject === viewerId}
                     minGames={needed.min}
                     boards={boards}
                     origin={origin}
@@ -402,7 +428,8 @@ export function ScopedStats<Lead extends string = never>({
           <RankingPanel
             key={openBoard.id}
             board={openBoard}
-            viewerId={viewerId}
+            viewerId={focus?.id ?? viewerId}
+            focusName={focus?.name}
             periodLabel={listsOrigin.periodLabel}
             mine={opened?.kind === 'highlight' && opened.mine === true}
             onClose={() => {

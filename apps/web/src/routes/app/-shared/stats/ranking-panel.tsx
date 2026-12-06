@@ -130,10 +130,12 @@ function Ranking({
   board,
   viewerId,
   mine = false,
+  focusName,
 }: {
   board: Board
   viewerId: PlayerId
   mine?: boolean
+  focusName: string | undefined
 }) {
   /* Read here, not passed in: the panel is one at a time, and its callers stay as they were. */
   const players = usePlayers()
@@ -206,7 +208,11 @@ function Ranking({
               setMineOnly(!mineOnly)
             }}
           >
-            <FormattedMessage id="stats.ranking.mine" />
+            {focusName === undefined ? (
+              <FormattedMessage id="stats.ranking.mine" />
+            ) : (
+              <FormattedMessage id="stats.ranking.of" values={{ name: focusName }} />
+            )}
           </button>
         ) : null}
       </div>
@@ -231,9 +237,13 @@ export function RankingPanel({
   onClose,
   onOpenTable,
   mine = false,
+  focusName,
 }: {
   board: Board
+  /** Whose lines are marked: the viewer's, or the player the Você tab shows. */
   viewerId: PlayerId
+  /** That player's name when it is not the viewer, so the filter says whose lines it keeps. */
+  focusName?: string | undefined
   periodLabel: string
   onClose: () => void
   /** Opened from the viewer's own card: only their lines at first. */
@@ -266,6 +276,7 @@ export function RankingPanel({
           board={board}
           viewerId={viewerId}
           mine={mine}
+          focusName={focusName}
         />
       </div>
     </SideView>

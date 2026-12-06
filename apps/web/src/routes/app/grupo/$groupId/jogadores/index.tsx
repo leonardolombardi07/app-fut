@@ -85,6 +85,7 @@ import { PlayersSearch, type PlayersTab } from './-index/search'
 import { tabItems } from './-index/tab-items'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
 import { You } from '../../../-shared/stats/you'
+import { YouPicker, youSubject, youSubjectParam } from '../../../-shared/stats/you-picker'
 import { type YouView, youViewParam } from '../../../-shared/stats/you-view'
 import { StatsSkeleton } from './-index/stats-skeleton'
 
@@ -185,6 +186,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
   const {
     aba,
     ver,
+    jogador,
     periodo,
     peladas,
     campeonatos,
@@ -258,6 +260,14 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     setSide({ kind: 'view', key, render })
   }
 
+  /* Whose numbers Você shows: the viewer's, else whoever was picked there. */
+  const subject = youSubject(stats, viewer.playerId, jogador)
+  const subjectPlayer = players.get(subject)
+  const focus =
+    tab === 'voce' && subject !== viewer.playerId && subjectPlayer !== undefined
+      ? { id: subject, name: displayName(subjectPlayer) }
+      : undefined
+
   const usualSize = group?.playersPerTeam
   const teamShape = useMemo(
     () => (usualSize === undefined ? undefined : shapeOf(jogadores ?? usualSize, formacao)),
@@ -306,6 +316,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
   function go(next: {
     aba?: Tab
     ver?: YouView
+    jogador?: PlayerId
     periodo?: Period
     sources?: Sources
     games?: GamesFilter
@@ -332,6 +343,11 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
         aba: nextTab === 'elenco' ? undefined : nextTab,
         /* Você's view stays through a change of period or filter, and goes with the tab. */
         ver: nextTab === 'voce' ? youViewParam(next.ver ?? ver ?? 'resumo') : undefined,
+        /* Whoever Você was showing stays through a change of period, while they have numbers in it. */
+        jogador:
+          nextTab === 'voce'
+            ? youSubjectParam(next.jogador ?? jogador ?? viewer.playerId, viewer.playerId)
+            : undefined,
         periodo: searchOf(next.periodo ?? period, new Date(now())),
         ...sourcesParams(next.sources ?? sources),
         jogos: next.games === undefined ? jogos : gamesParamOf(next.games),
@@ -470,8 +486,8 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
   function heading(): { kicker: string; title: ReactNode } {
     switch (tab) {
       case 'voce': {
-        const me = players.get(viewer.playerId)
-        const row = stats.players.get(viewer.playerId)
+        const me = players.get(subject)
+        const row = stats.players.get(subject)
         const rate = row === undefined ? null : pointsRate(row)
         return {
           kicker: `${tabLabel}${dot}${periodLabel}`,
@@ -613,14 +629,26 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
                             go({ ver: next })
                           }}
                           input={input}
-                          row={stats.players.get(viewer.playerId)}
+                          row={stats.players.get(subject)}
+                          picker={
+                            <YouPicker
+                              stats={stats}
+                              players={players}
+                              viewerId={viewer.playerId}
+                              value={subject}
+                              onValueChange={(next) => {
+                                go({ jogador: next })
+                              }}
+                            />
+                          }
                         >
                           {(recent) => (
                             <Personal
                               stats={stats}
                               allTime={allTime}
                               players={players}
-                              playerId={viewer.playerId}
+                              playerId={subject}
+                              own={subject === viewer.playerId}
                               minGames={minGames}
                               boards={boards}
                               origin={originOf('voce')}
@@ -735,7 +763,8 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
           <RankingPanel
             key={openBoard.id}
             board={openBoard}
-            viewerId={viewer.playerId}
+            viewerId={focus?.id ?? viewer.playerId}
+            focusName={focus?.name}
             periodLabel={listsLabel}
             mine={opened?.kind === 'highlight' && opened.mine === true}
             onClose={() => {

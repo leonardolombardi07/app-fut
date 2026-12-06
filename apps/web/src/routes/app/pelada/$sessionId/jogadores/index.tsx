@@ -16,6 +16,7 @@ import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute
 import { OverallLink } from '../../../-shared/stats/overall-link'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { type ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
+import { youSubjectParam } from '../../../-shared/stats/you-picker'
 import { youViewParam } from '../../../-shared/stats/you-view'
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
 import { NobodyYet } from '../-shared/presence/nobody-yet'
@@ -119,7 +120,7 @@ function DayNumbers({
   const intl = useIntl()
   const format = useFormat()
   const navigate = Route.useNavigate()
-  const { aba, ver } = Route.useSearch()
+  const { aba, ver, jogador } = Route.useSearch()
   const group = useGroup(session.groupId)
   const viewer = useViewer()
   const players = usePlayers()
@@ -146,13 +147,26 @@ function DayNumbers({
     <ScopedStats<'elenco'>
       stats={stats}
       input={input}
-      youView={ver ?? 'resumo'}
-      onYouViewChange={(next) => {
-        void navigate({
-          search: (previous) => ({ ...previous, ver: youViewParam(next) }),
-          replace: true,
-          resetScroll: false,
-        })
+      you={{
+        view: ver ?? 'resumo',
+        onViewChange: (next) => {
+          void navigate({
+            search: (previous) => ({ ...previous, ver: youViewParam(next) }),
+            replace: true,
+            resetScroll: false,
+          })
+        },
+        player: jogador,
+        onPlayerChange: (next) => {
+          void navigate({
+            search: (previous) => ({
+              ...previous,
+              jogador: youSubjectParam(next, viewer.playerId),
+            }),
+            replace: true,
+            resetScroll: false,
+          })
+        },
       }}
       players={players}
       memberships={memberships}
@@ -168,6 +182,7 @@ function DayNumbers({
             ...previous,
             aba: next === first ? undefined : next,
             ver: next === 'voce' ? previous.ver : undefined,
+            jogador: next === 'voce' ? previous.jogador : undefined,
           }),
           replace: true,
           resetScroll: false,

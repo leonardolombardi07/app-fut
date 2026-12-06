@@ -9,6 +9,7 @@ import { absoluteUrl } from '@/lib/share'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
 import { YouSearch } from '../../../-shared/stats/you-search'
+import { youSubjectParam } from '../../../-shared/stats/you-picker'
 import { youViewParam } from '../../../-shared/stats/you-view'
 import { useCompetitionStats } from '../../../-shared/stats/use-subject-stats'
 import { ChampionshipScreen } from '../-shared/championship-screen'
@@ -42,7 +43,7 @@ const noGroup = GroupId.parse('none')
 function Stats({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const navigate = Route.useNavigate()
-  const { aba, ver } = Route.useSearch()
+  const { aba, ver, jogador } = Route.useSearch()
   const { competition } = championship
   const viewer = useViewer()
   const players = usePlayers()
@@ -70,13 +71,26 @@ function Stats({ championship }: { championship: Championship }) {
     <ScopedStats
       stats={stats}
       input={input}
-      youView={ver ?? 'resumo'}
-      onYouViewChange={(next) => {
-        void navigate({
-          search: (previous) => ({ ...previous, ver: youViewParam(next) }),
-          replace: true,
-          resetScroll: false,
-        })
+      you={{
+        view: ver ?? 'resumo',
+        onViewChange: (next) => {
+          void navigate({
+            search: (previous) => ({ ...previous, ver: youViewParam(next) }),
+            replace: true,
+            resetScroll: false,
+          })
+        },
+        player: jogador,
+        onPlayerChange: (next) => {
+          void navigate({
+            search: (previous) => ({
+              ...previous,
+              jogador: youSubjectParam(next, viewer.playerId),
+            }),
+            replace: true,
+            resetScroll: false,
+          })
+        },
       }}
       players={players}
       memberships={memberships}
@@ -90,6 +104,7 @@ function Stats({ championship }: { championship: Championship }) {
             ...previous,
             aba: next === 'geral' ? undefined : next,
             ver: next === 'voce' ? previous.ver : undefined,
+            jogador: next === 'voce' ? previous.jogador : undefined,
           }),
           replace: true,
           resetScroll: false,
