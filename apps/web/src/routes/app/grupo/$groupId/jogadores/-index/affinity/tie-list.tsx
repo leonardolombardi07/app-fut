@@ -4,12 +4,12 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { setTie, usePlayers } from '@/lib/data'
-import { evidenceOf, TieLabel, TieToggle } from '../../../../-shared/affinity/tie-editor'
-import { PlayerAvatar } from '../../../../-shared/player-avatar'
-import { Faces } from '../../../../-shared/stats/faces'
-import { useVirtualList } from '../../../../-shared/virtual-list'
+import { evidenceOf, TieLabel, TieToggle } from '../../../../../-shared/affinity/tie-editor'
+import { PlayerAvatar } from '../../../../../-shared/player-avatar'
+import { Faces } from '../../../../../-shared/stats/faces'
+import { useVirtualList } from '../../../../../-shared/virtual-list'
 import { closestOf, matches, pairInLevel, type Pair, type Person, type Tallies } from './people'
-import { type Level } from './search'
+import { type Level } from '../search'
 
 /** A row's usual height: two lines of text beside a 44px control. */
 const rowHeight = 56

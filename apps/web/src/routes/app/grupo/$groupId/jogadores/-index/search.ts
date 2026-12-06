@@ -17,9 +17,11 @@ export type StatsTab = z.infer<typeof StatsTab>
 
 /**
  * The views of the group's Jogadores: its people as the attribute table
- * (`elenco`, the first, left out of the address), then their numbers.
+ * (`elenco`, the first, left out of the address), then their numbers, then
+ * the whole group's affinity (`afinidade`, organizers only: `ties.view`;
+ * anyone else lands on the table).
  */
-export const PlayersTab = z.enum(['elenco', ...StatsTab.options])
+export const PlayersTab = z.enum(['elenco', ...StatsTab.options, 'afinidade'])
 export type PlayersTab = z.infer<typeof PlayersTab>
 
 /** Everything but the view: what the statistics read from the address. Who counts is shared with the Ranking geral. */
@@ -38,5 +40,28 @@ export const StatsSearch = ScopeSearch.extend({
   formacao: z.string().max(20).optional().catch(undefined),
 })
 
-export const PlayersSearch = StatsSearch.extend({ aba: PlayersTab.optional().catch(undefined) })
+/**
+ * Which ties the affinity tab shows: the declared ones of a level, or the
+ * people nothing has been said about yet. Left out, every declared tie.
+ */
+export const Level = z.enum(['juntos', 'separados', 'sem'])
+export type Level = z.infer<typeof Level>
+
+/** List or matrix. Left out, the matrix where it fits and the list elsewhere. */
+export const AffinityView = z.enum(['lista', 'matriz'])
+export type AffinityView = z.infer<typeof AffinityView>
+
+/**
+ * What the affinity tab reads from the address. Its view is `modo`, as `ver`
+ * is already Você's; the old Afinidade address named it `ver` and redirects.
+ */
+export const AffinitySearch = z.object({
+  nivel: Level.optional().catch(undefined),
+  modo: AffinityView.optional().catch(undefined),
+})
+
+export const PlayersSearch = StatsSearch.extend({
+  ...AffinitySearch.shape,
+  aba: PlayersTab.optional().catch(undefined),
+})
 export type PlayersSearch = z.infer<typeof PlayersSearch>

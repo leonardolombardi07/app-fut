@@ -2,7 +2,6 @@
 export const affinity = {
   'affinity.title': 'Afinidade do grupo',
   'affinity.open': 'Afinidade',
-  'affinity.open.hint': 'Ver e editar a afinidade do grupo todo',
   'affinity.all': 'Ver o grupo todo',
   'affinity.intro':
     'Só quem organiza vê isto. Quem gosta de jogar junto e quem é melhor separar, no grupo todo.',

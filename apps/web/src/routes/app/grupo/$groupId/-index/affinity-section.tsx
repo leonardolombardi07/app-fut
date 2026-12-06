@@ -57,8 +57,9 @@ export function AffinitySection({
       help={intl.formatMessage({ id: 'home.affinity.help' })}
       action={
         <Link
-          to="/app/grupo/$groupId/afinidade"
+          to="/app/grupo/$groupId/jogadores"
           params={{ groupId }}
+          search={{ aba: 'afinidade' }}
           className={headerLinkClass}
           data-testid="home-affinity"
         >

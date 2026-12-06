@@ -234,17 +234,17 @@ export const screenGroups: ScreenGroup[] = [
       },
       {
         title: 'Group affinity (organizer: list, matrix from desktop)',
-        path: `${group}/afinidade`,
+        path: `${group}/jogadores?aba=afinidade`,
         persona: 'organizer',
       },
       {
         title: 'Real group: affinity matrix',
-        path: `${realGroup}/afinidade`,
+        path: `${realGroup}/jogadores?aba=afinidade`,
         persona: 'macacos',
       },
       {
         title: 'Empty group: affinity',
-        path: `${emptyGroup}/afinidade`,
+        path: `${emptyGroup}/jogadores?aba=afinidade`,
         persona: 'organizer',
       },
       {
