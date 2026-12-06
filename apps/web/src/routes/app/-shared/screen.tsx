@@ -159,6 +159,8 @@ export function Screen({
         )}
       </div>
       <main
+        /* Tabs leading the screen sit right under the header on a phone (styles.css, `data-lead`). */
+        data-screen-main=""
         className={cn(
           'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/screen:gap-6 @2xl/screen:px-8 @2xl/screen:pt-6 md:pb-10',
           widths[width],

@@ -478,11 +478,17 @@
    * header: a gap above it reads as a second header (C12.24). The bar is the
    * area's first thing, or the first thing of its first block, after the
    * area's hidden heading if it has one.
+   *
+   * Any screen's column (`Screen`, `data-screen-main`) does the same with
+   * tabs that open it (the players, the ranking, Sobre: C14.5). `Tabs` marks
+   * itself `data-lead`, so a screen needs nothing of its own.
    */
-  [data-hub-main]:has(> [data-lead]:first-child),
-  [data-hub-main]:has(> .sr-only:first-child + [data-lead]),
-  [data-hub-main]:has(> :first-child > [data-lead]:first-child),
-  [data-hub-main]:has(> .sr-only:first-child + * > [data-lead]:first-child) {
+  :is([data-hub-main], [data-screen-main]):has(> [data-lead]:first-child),
+  :is([data-hub-main], [data-screen-main]):has(> .sr-only:first-child + [data-lead]),
+  :is([data-hub-main], [data-screen-main]):has(> :first-child > [data-lead]:first-child),
+  :is([data-hub-main], [data-screen-main]):has(
+    > .sr-only:first-child + * > [data-lead]:first-child
+  ) {
     padding-top: 0;
   }
 }
