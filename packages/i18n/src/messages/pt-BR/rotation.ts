@@ -39,11 +39,14 @@ export const rotation = {
   'rotation.leaves.byHand': 'Escolho na hora',
   'rotation.leaves.mostPlayed': 'Quem jogou mais partidas',
   'rotation.leaves.random': 'Sorteio',
+  'rotation.leaves.longestOn': 'Quem está há mais tempo em campo',
   'rotation.leaves.help':
-    'Vale quando só uma parte do time sai, por exemplo quando entram dois de fora. Escolho na hora: você toca em quem sai. Quem jogou mais partidas: sai quem mais jogou hoje. Sorteio: o app sorteia. Goleiro só sai por último.',
+    'Vale quando só uma parte do time sai, por exemplo quando entram dois de fora. Escolho na hora: você toca em quem sai. Quem jogou mais partidas: sai quem mais jogou hoje. Quem está há mais tempo em campo: sai quem joga há mais partidas seguidas. Sorteio: o app sorteia. No empate entre dois, o app sorteia e avisa. Goleiro só sai por último. Na tela da próxima partida dá pra mudar só pra aquela vez.',
   'rotation.enters': 'Quem entra',
   'rotation.enters.line': 'Ordem da fila',
   'rotation.enters.byHand': 'Escolho na hora',
+  'rotation.enters.leastPlayed': 'Quem jogou menos partidas',
+  'rotation.enters.random': 'Sorteio',
   'rotation.enters.help':
-    'Ordem da fila: entra primeiro quem está há mais tempo de fora e, no empate, quem jogou menos. Escolho na hora: você toca em quem entra.',
+    'Ordem da fila: entra primeiro quem está há mais tempo de fora e, no empate, quem jogou menos. Quem jogou menos partidas: entra quem menos jogou hoje e, no empate, o app sorteia e avisa. Sorteio: o app sorteia entre quem está de fora. Escolho na hora: você toca em quem entra. Na tela da próxima partida dá pra mudar só pra aquela vez, e também quantos entram.',
 } as const

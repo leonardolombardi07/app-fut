@@ -74,12 +74,10 @@ export function byTurn(played: readonly PlayedMatch[]): (a: PlayerId, b: PlayerI
 }
 
 /**
- * Who gives a place first under "quem jogou mais partidas": most games today,
- * then most matches in a row on the pitch, then a coin that is the same on
- * every device. The reverse of it is who plays on.
+ * Matches in a row each person has been on the pitch, up to the last of those
+ * given: what "ha mais tempo em campo" compares. Absent: not in the last one.
  */
-export function byMostPlayed(played: readonly PlayedMatch[]): (a: PlayerId, b: PlayerId) => number {
-  const activity = activityOf(played)
+export function runsOf(played: readonly PlayedMatch[]): Map<PlayerId, number> {
   const run = new Map<PlayerId, number>()
   const still = new Set<PlayerId>()
   ;[...played].reverse().forEach(({ match, events }, index) => {
@@ -91,13 +89,7 @@ export function byMostPlayed(played: readonly PlayedMatch[]): (a: PlayerId, b: P
       else still.delete(id)
     }
   })
-  return function compare(a, b) {
-    return (
-      (activity.get(b)?.games ?? 0) - (activity.get(a)?.games ?? 0) ||
-      (run.get(b) ?? 0) - (run.get(a) ?? 0) ||
-      stableHash(`${a}:${played.length}:${a}`) - stableHash(`${b}:${played.length}:${b}`)
-    )
-  }
+  return run
 }
 
 export type LineStanding =
@@ -114,6 +106,8 @@ export type DayLineRow = {
   games: number
   /** Matches in a row not played, the one being played included; 0 when just played or playing. */
   outsideFor: number
+  /** Matches in a row on the pitch, the one being played included; 0 when outside. */
+  onFor: number
   /** Their team on the board, when they have one. */
   teamId?: TeamId
   /** Playing, or next, for a team that is not theirs. */
@@ -165,6 +159,7 @@ export function dayLine(input: DayLineInput): DayLineRow[] {
   const activity = activityOf(sequence)
   const finished = activityOf(played)
   const compare = byTurn(sequence)
+  const runs = runsOf(sequence)
 
   const people = new Set<PlayerId>(input.players.map((player) => player.id))
   for (const sides of [playing, next]) {
@@ -191,6 +186,7 @@ export function dayLine(input: DayLineInput): DayLineRow[] {
       playerId,
       games: finished.get(playerId)?.games ?? 0,
       outsideFor: sequence.length - 1 - (activity.get(playerId)?.last ?? -1),
+      onFor: runs.get(playerId) ?? 0,
     }
     const teamId = teamOf(playerId)
     const own = teamId === undefined ? {} : { teamId }
@@ -231,6 +227,7 @@ export function dayLine(input: DayLineInput): DayLineRow[] {
       standing: { where: 'outside', turn: index + 1 },
       games: finished.get(playerId)?.games ?? 0,
       outsideFor: sequence.length - 1 - (activity.get(playerId)?.last ?? -1),
+      onFor: runs.get(playerId) ?? 0,
       ...(teamId === undefined ? {} : { teamId }),
     })
   })
@@ -317,28 +314,34 @@ export type TeamStoryRow = {
   sheet: SideSheet
   opponent: SideSheet | undefined
   score: Score
-  /** Everyone who wore the shirt in this match. */
+  /** Everyone who wore the shirt in this match. Empty: the match kept no lineup. */
   squad: PlayerId[]
   reinforcements: PlayerId[]
   /** Who was not in this team's match before, and who of that one is not in this. */
   joined: PlayerId[]
   left: PlayerId[]
+  /** The same people as in the shirt's match before: nothing to say again. */
+  same: boolean
 }
 
 /**
  * A team over the day: every match its shirt played, with who was in it, who
  * was a reforco and who changed since its match before. A projection of the
- * matches' own sides: there are no team versions.
+ * matches' own sides: there are no team versions. A match that kept no lineup
+ * says nothing about who changed, and is skipped as "the match before".
  */
 export function teamStory(played: readonly PlayedMatch[], teamId: TeamId): TeamStoryRow[] {
   const story: TeamStoryRow[] = []
+  let before: PlayerId[] | undefined
   played.forEach(({ match, events }, index) => {
     const side = match.homeTeamId === teamId ? 'home' : match.awayTeamId === teamId ? 'away' : null
     if (side === null) return
     const sheet = sideStart(match, events, side)
     if (!sheet) return
     const squad = [...new Set([...squadOf(sheet.lineup), ...participantsOf(match, events)[side]])]
-    const before = story.at(-1)?.squad
+    const known = before !== undefined && squad.length > 0 ? before : undefined
+    const joined = known ? squad.filter((id) => !known.includes(id)) : []
+    const left = known ? known.filter((id) => !squad.includes(id)) : []
     story.push({
       match,
       events,
@@ -349,9 +352,77 @@ export function teamStory(played: readonly PlayedMatch[], teamId: TeamId): TeamS
       score: scoreOf(match, events),
       squad,
       reinforcements: reinforcementsOf(sheet),
-      joined: before ? squad.filter((id) => !before.includes(id)) : [],
-      left: before ? before.filter((id) => !squad.includes(id)) : [],
+      joined,
+      left,
+      same: known !== undefined && joined.length === 0 && left.length === 0,
     })
+    if (squad.length > 0) before = squad
   })
   return story
+}
+
+/** A shirt over the day: every side that wore one id, in match order. */
+export type DayShirt = {
+  teamId: TeamId
+  /** The board team, while it exists. Absent: a side made for a match, or a team since deleted. */
+  team?: TeamSheet
+  /** The shirt as it is known now: the board team, else its last side. */
+  sheet: TeamSheet
+  /** One per match it played. Empty: a team of the board that has not played yet. */
+  matches: TeamStoryRow[]
+}
+
+export type DayTeamsMatch = {
+  match: Match
+  events: readonly MatchEvent[]
+  /** The match's number in the day, from 1. */
+  number: number
+  home: TeamStoryRow | undefined
+  away: TeamStoryRow | undefined
+}
+
+export type DayTeams = {
+  /** The matches given, oldest first, each with both sides as played. */
+  matches: DayTeamsMatch[]
+  /** Board teams in board order, then shirts that no longer have a column, by first match. */
+  shirts: DayShirt[]
+}
+
+/**
+ * Every team of the day, by match and by shirt (design/day-teams.md 1.2): a
+ * projection of the matches' own sides, nothing stored. Who was outside during
+ * a past match is not in it on purpose: presence has no times.
+ */
+export function dayTeams(played: readonly PlayedMatch[], teams: readonly TeamSheet[]): DayTeams {
+  const worn: TeamId[] = []
+  for (const { match } of played) {
+    for (const id of [match.homeTeamId, match.awayTeamId]) if (!worn.includes(id)) worn.push(id)
+  }
+  const stories = new Map(worn.map((id) => [id, teamStory(played, id)]))
+  function rowOf(teamId: TeamId, match: Match): TeamStoryRow | undefined {
+    return stories.get(teamId)?.find((row) => row.match.id === match.id)
+  }
+  const onBoard = new Set(teams.map((team) => team.id))
+  const shirts: DayShirt[] = teams.map((team) => ({
+    teamId: team.id,
+    team,
+    sheet: team,
+    matches: stories.get(team.id) ?? [],
+  }))
+  for (const teamId of worn) {
+    if (onBoard.has(teamId)) continue
+    const matches = stories.get(teamId) ?? []
+    const sheet = matches.at(-1)?.sheet
+    if (sheet) shirts.push({ teamId, sheet, matches })
+  }
+  return {
+    matches: played.map(({ match, events }, index) => ({
+      match,
+      events,
+      number: index + 1,
+      home: rowOf(match.homeTeamId, match),
+      away: rowOf(match.awayTeamId, match),
+    })),
+    shirts,
+  }
 }

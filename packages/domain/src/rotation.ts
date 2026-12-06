@@ -1,5 +1,5 @@
 import { balanceTeams, type BalancerInput, type BalancerPlayer } from './balancer'
-import { byMostPlayed, byTurn, streakOf } from './day-line'
+import { activityOf, byTurn, runsOf, streakOf } from './day-line'
 import { matchResultOf } from './decider'
 import { stableHash } from './hash'
 import { type MatchId, type PlayerId, type TeamId } from './ids'
@@ -14,10 +14,17 @@ import {
   type Lineup,
   type TeamSize,
 } from './lineup'
-import { sideNow, sideStart, type Match, type MatchEvent, type Side } from './match'
+import {
+  effectiveEvents,
+  sideNow,
+  sideStart,
+  type Match,
+  type MatchEvent,
+  type Side,
+} from './match'
 import { type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
-import { type RotationRules } from './rotation-rules'
+import { type EntersRule, type LeavesRule, type RotationRules } from './rotation-rules'
 import {
   freePaletteEntry,
   maxReinforcements,
@@ -90,7 +97,21 @@ export type NextMatch = {
   changes: NextChange[]
   /** What this way of playing still asks; never a draw's question, which is the decision's. */
   needs: NextNeed[]
+  /**
+   * Where a criterion's cut fell among people level on its numbers: lots were
+   * drawn among that many, and can be drawn again (`NextOverrides.draw`).
+   */
+  lots: NextLots
+  /**
+   * The people outside the criterion brings in for one of a side who leaves:
+   * how many it brings and how many it could. Absent when a whole team comes
+   * in, or nobody is brought without being named.
+   */
+  fromOutside?: NextCount
 }
+
+export type NextLots = { leaves?: number; enters?: number }
+export type NextCount = { count: number; most: number }
 
 /** A finished (or live) match with its log. */
 export type PlayedMatch = { match: Match; events: readonly MatchEvent[] }
@@ -124,8 +145,13 @@ export type NextOverrides = {
   picks?: readonly NextPick[]
   /** People kept out of this match. */
   out?: readonly PlayerId[]
-  /** How many times the draw of who leaves was asked again. */
+  /** How many times the lots were asked again. */
   draw?: number
+  /** This match's criteria, over the day's. */
+  leaves?: LeavesRule
+  enters?: EntersRule
+  /** How many of the people outside the criterion brings in. Absent: as many as fit. */
+  count?: number
 }
 
 /**
@@ -216,6 +242,9 @@ export function proposeNextMatches(
 
 function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | undefined {
   const { played, playersPerTeam, teams, rules } = input
+  /* The criteria of this one match, when someone said them; else the day's. */
+  const leaves = overrides.leaves ?? rules.leaves
+  const enters = overrides.enters ?? rules.enters
   const last = played.at(-1)
   if (!last) return undefined
   /*
@@ -229,8 +258,33 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     delete worn.colours
     return team.colours === undefined ? worn : { ...worn, colours: team.colours }
   }
-  const lastHome = dressed(sideNow(last.match, last.events, 'home'))
-  const lastAway = dressed(sideNow(last.match, last.events, 'away'))
+  /*
+   * A side as it ended, without whoever a substitution took off: they do not
+   * ride its bench into the next match, they are outside again (and in the
+   * line). Who started on the bench or joined it stays (design/day-teams.md 3.2).
+   */
+  function ended(side: Side): TeamSheet | undefined {
+    if (!last) return undefined
+    const now = sideNow(last.match, last.events, side)
+    const start = sideStart(last.match, last.events, side)
+    if (!now || !start) return now
+    const kept = new Set(start.lineup.bench)
+    for (const event of effectiveEvents(last.events)) {
+      if (
+        event.type === 'substitution' &&
+        event.teamId === now.id &&
+        event.change.kind === 'join'
+      ) {
+        kept.add(event.change.inId)
+      }
+    }
+    const bench = now.lineup.bench.filter((id) => kept.has(id))
+    return bench.length === now.lineup.bench.length
+      ? now
+      : { ...now, lineup: { ...now.lineup, bench } }
+  }
+  const lastHome = dressed(ended('home'))
+  const lastAway = dressed(ended('away'))
   if (!lastHome || !lastAway) return undefined
   const lastSides: Record<Side, TeamSheet> = { home: lastHome, away: lastAway }
   const lastOnes = new Set([...squadOf(lastHome.lineup), ...squadOf(lastAway.lineup)])
@@ -266,15 +320,61 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
   function byCoin(a: PlayerId, b: PlayerId): number {
     return coin(a) - coin(b)
   }
+  const activity = activityOf(played)
+  const runs = runsOf(played)
+  function gamesOf(id: PlayerId): number {
+    return activity.get(id)?.games ?? 0
+  }
+  /*
+   * What a criterion compares, lowest first. People level on it are in the
+   * order of the coin: lots, the same on every device, drawn again on request.
+   */
+  type Rank = (id: PlayerId) => readonly number[]
+  function leavesRank(id: PlayerId): readonly number[] {
+    if (leaves === 'mostPlayed') return [-gamesOf(id)]
+    if (leaves === 'longestOn') return [-(runs.get(id) ?? 0), -gamesOf(id)]
+    return []
+  }
+  /* Those with no team before those of teams outside, under every criterion. */
+  function entersRank(id: PlayerId): readonly number[] {
+    return [Number(hasTeam(id)), ...(enters === 'leastPlayed' ? [gamesOf(id)] : [])]
+  }
+  function byRank(rank: Rank): (a: PlayerId, b: PlayerId) => number {
+    return function compare(a, b) {
+      const first = rank(a)
+      const second = rank(b)
+      for (let index = 0; index < first.length; index += 1) {
+        const difference = (first[index] ?? 0) - (second[index] ?? 0)
+        if (difference !== 0) return difference
+      }
+      return byCoin(a, b)
+    }
+  }
+  /** How many are level where the cut falls, when taking the first `take` splits them. */
+  function tiedAtCut(sorted: readonly PlayerId[], take: number, rank: Rank): number | undefined {
+    const inside = sorted[take - 1]
+    const outside = sorted[take]
+    if (inside === undefined || outside === undefined) return undefined
+    const edge = rank(inside).join()
+    if (rank(outside).join() !== edge) return undefined
+    return sorted.filter((id) => rank(id).join() === edge).length
+  }
+  /* What the proposal being built drew by lots and brings in from outside; read and cleared by `proposal`. */
+  let lots: NextLots = {}
+  let fromOutside: NextCount | undefined
+  /* "Fila" is an order of its own; the other criteria draw lots among those level. */
+  const entersByLots = enters === 'leastPlayed' || enters === 'random'
 
   const everyone = input.players.map((player) => player.id).filter((id) => !sitting.has(id))
   const waiting = everyone.filter((id) => !lastOnes.has(id)).sort(byPriority)
   const justPlayed = everyone.filter((id) => lastOnes.has(id)).sort(byPriority)
-  /* The people outside, in the line's order: those with no team, then those of teams outside. */
-  const outsiders = [
-    ...waiting.filter((id) => !hasTeam(id)),
-    ...waiting.filter((id) => hasTeam(id)),
-  ]
+  /*
+   * The people outside, in the order they come in: by the line, or by this
+   * match's criterion; those with no team, then those of teams outside.
+   */
+  const outsiders = entersByLots
+    ? [...waiting].sort(byRank(entersRank))
+    : [...waiting.filter((id) => !hasTeam(id)), ...waiting.filter((id) => hasTeam(id))]
   /* Everyone who could make a team of the people with no team, the line first. */
   const line = [...outsiders, ...justPlayed]
   /*
@@ -283,19 +383,15 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
    * follows a criterion: the reverse of it says who plays on. Under "by hand"
    * neither is chosen and the place stays open.
    */
-  const auto = [
-    ...(rules.enters === 'line' ? outsiders : []),
-    ...(rules.leaves === 'byHand'
-      ? []
-      : rules.leaves === 'random'
-        ? [...justPlayed].sort(byCoin)
-        : justPlayed),
-  ]
-  /** Who gives a place first under the day's criterion; a goalkeeper last. */
+  /** Who gives a place first under the criterion; a goalkeeper last. */
   function leaversFirst(ids: readonly PlayerId[]): PlayerId[] {
-    const sorted = [...ids].sort(rules.leaves === 'random' ? byCoin : byMostPlayed(played))
+    const sorted = [...ids].sort(byRank(leavesRank))
     return [...sorted.filter((id) => !isKeeper(id)), ...sorted.filter(isKeeper)]
   }
+  const auto = [
+    ...(enters === 'byHand' ? [] : outsiders),
+    ...(leaves === 'byHand' ? [] : leaversFirst(justPlayed).reverse()),
+  ]
 
   /** The last word on each person named: the side they play for. */
   const picked = new Map<PlayerId, TeamId>()
@@ -337,10 +433,18 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     if (coming.length === 0) return { lineup, queued: [] }
     const free = lineup.slots.filter((id) => id === null).length
     let base = lineup
-    if (coming.length > free && rules.leaves !== 'byHand') {
+    if (coming.length > free && leaves !== 'byHand') {
       /* Someone the organizer put back ("fica") is not chosen again. */
       const candidates = startersOf(lineup).filter((id) => picked.get(id) !== teamId)
-      const leaving = new Set(leaversFirst(candidates).slice(0, coming.length - free))
+      const order = leaversFirst(candidates)
+      const take = coming.length - free
+      const level = tiedAtCut(
+        order.filter((id) => !isKeeper(id)),
+        take,
+        leavesRank,
+      )
+      if (level !== undefined) lots = { ...lots, leaves: Math.max(lots.leaves ?? 0, level) }
+      const leaving = new Set(order.slice(0, take))
       /* The place is left as it is, for who comes in: nobody of the bench moves up. */
       base = {
         ...lineup,
@@ -400,6 +504,10 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     follow: Follow,
     queued: Record<Side, readonly PlayerId[]> = { home: [], away: [] },
   ): NextMatch {
+    const drawn = lots
+    const brought = fromOutside
+    lots = {}
+    fromOutside = undefined
     const overlap = new Set(sharedPlayers(home.lineup, away.lineup))
     const fairAway =
       overlap.size === 0 ? away : { ...away, lineup: withoutPlayers(away.lineup, overlap) }
@@ -476,6 +584,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
       leaving: [...lastOnes].filter((id) => !next.has(id)),
       changes,
       needs,
+      lots: drawn,
+      ...(brought === undefined ? {} : { fromOutside: brought }),
     }
   }
 
@@ -529,6 +639,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
   }
 
   function stays(side: Side): NextMatch | undefined {
+    lots = {}
+    fromOutside = undefined
     const staying = lastSides[side]
     const outgoing = lastSides[side === 'home' ? 'away' : 'home']
     const stayingTeam = board.get(staying.id)
@@ -601,15 +713,23 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
       const theirBase = withoutPlayers(outgoing.lineup, gone)
       const asked = pickedFor(outgoing.id).filter((id) => !taken.has(id))
       const fromLine =
-        rules.enters === 'line'
-          ? outsiders.filter(
+        enters === 'byHand'
+          ? []
+          : outsiders.filter(
               (id) => !taken.has(id) && picked.get(id) !== staying.id && !asked.includes(id),
             )
-          : []
-      /* More people outside than a side can take: the first by the line. */
+      /*
+       * More people outside than a side can take: the first by the criterion.
+       * `count` asks for fewer; whoever was named by hand is never counted.
+       */
+      const most = Math.min(fromLine.length, Math.max(0, theirBase.slots.length - asked.length))
+      const count = Math.min(overrides.count ?? most, most)
+      if (most > 0) fromOutside = { count, most }
+      const level = entersByLots ? tiedAtCut(fromLine, count, entersRank) : undefined
+      if (level !== undefined) lots = { ...lots, enters: level }
       incoming = seat(
         theirBase,
-        [...asked, ...fromLine].slice(0, theirBase.slots.length),
+        [...asked, ...fromLine.slice(0, count)].slice(0, theirBase.slots.length),
         outgoing.id,
       )
     }
@@ -642,6 +762,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
   }
 
   function bothOut(): NextMatch | undefined {
+    lots = {}
+    fromOutside = undefined
     const [first, second] = entrants(new Set())
     if (first && second) {
       /* Someone of both teams (a shared goalkeeper) plays this one for the first. */
@@ -675,6 +797,8 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
   }
 
   function balanced(plan: NextPlan, ids: readonly PlayerId[]): NextMatch | undefined {
+    lots = {}
+    fromOutside = undefined
     if (ids.length < 4) return undefined
     const result = balanceTeams({
       players: known(ids),
@@ -718,9 +842,12 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
    * number of people, never seven against five).
    */
   function again(): NextMatch {
+    lots = {}
+    fromOutside = undefined
     const order: readonly Side[] = outcome === 'home' ? ['away', 'home'] : ['home', 'away']
     const base: Record<Side, Lineup> = { home: lastSides.home.lineup, away: lastSides.away.lineup }
     const coming: Record<Side, PlayerId[]> = { home: [], away: [] }
+    const back: Record<Side, PlayerId[]> = { home: [], away: [] }
     for (const side of order) {
       const sheet = lastSides[side]
       const other = lastSides[side === 'home' ? 'away' : 'home']
@@ -740,14 +867,28 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
       )
       /* Someone moved here from the other side on the board comes with the move. */
       const moved = own.filter((id) => lastOnes.has(id))
-      const back = rules.enters === 'line' ? own.filter((id) => !lastOnes.has(id)) : []
       base[side] = lineup
-      coming[side] = [...named, ...moved, ...back]
+      coming[side] = [...named, ...moved]
+      back[side] = enters === 'byHand' ? [] : own.filter((id) => !lastOnes.has(id))
     }
-    if (rules.enters === 'line') {
-      const spoken = new Set([...coming.home, ...coming.away])
+    if (enters !== 'byHand') {
+      /* Whoever the criterion brings in: each team's own people first, then the rest in turns. */
+      const spoken = new Set([...coming.home, ...coming.away, ...back.home, ...back.away])
       const turns = outsiders.filter((id) => !spoken.has(id) && !picked.has(id))
-      turns.forEach((id, index) => {
+      const most = Math.min(
+        back.home.length + back.away.length + turns.length,
+        base.home.slots.length + base.away.slots.length,
+      )
+      let left = Math.min(overrides.count ?? most, most)
+      if (most > 0) fromOutside = { count: left, most }
+      for (const side of order) {
+        const theirs = back[side].slice(0, left)
+        left -= theirs.length
+        coming[side].push(...theirs)
+      }
+      const level = entersByLots ? tiedAtCut(turns, left, entersRank) : undefined
+      if (level !== undefined) lots = { ...lots, enters: level }
+      turns.slice(0, left).forEach((id, index) => {
         const side = order[index % 2]
         if (side !== undefined) coming[side].push(id)
       })
@@ -873,6 +1014,7 @@ export function repeatMatch(
     leaving: [],
     changes: [],
     needs: [],
+    lots: {},
   }
 }
 
@@ -901,6 +1043,10 @@ export type NextPreview = {
   notes: NextNote[]
   /** Who leaves and who comes in, by shirt. */
   changes: NextChange[]
+  /** Where lots were drawn among people level on a criterion ("sorteio entre N empatados"). */
+  lots: NextLots
+  /** How many of the people outside the criterion brings in, and how many it could. */
+  entering?: NextCount
   /**
    * The match can be started as shown: nothing waits for a result, a draw was
    * decided and nobody listed to come in waits for someone to leave. Both are
@@ -956,6 +1102,9 @@ function overridesOf(plan: NextMatchPlan | null | undefined): NextOverrides {
     ...(plan?.picks === undefined ? {} : { picks: plan.picks }),
     ...(plan?.out === undefined ? {} : { out: plan.out }),
     ...(plan?.draw === undefined ? {} : { draw: plan.draw }),
+    ...(plan?.leaves === undefined ? {} : { leaves: plan.leaves }),
+    ...(plan?.enters === undefined ? {} : { enters: plan.enters }),
+    ...(plan?.count === undefined ? {} : { count: plan.count }),
   }
 }
 
@@ -1021,6 +1170,7 @@ export function resolveNext(
       needs: [],
       notes: [],
       changes: [],
+      lots: {},
       startable: !live,
     }
   }
@@ -1057,6 +1207,8 @@ export function resolveNext(
       needs,
       notes: decision.notes,
       changes: chosen.changes,
+      lots: chosen.lots,
+      ...(chosen.fromOutside === undefined ? {} : { entering: chosen.fromOutside }),
       startable: !live && !needs.some(holdsStart),
     }
   }
@@ -1114,6 +1266,7 @@ export function resolveNext(
         needs: [],
         notes: [],
         changes: [],
+        lots: {},
         startable: false,
       }
     }
@@ -1150,6 +1303,7 @@ export function resolveNext(
       needs: [],
       notes: [],
       changes: [],
+      lots: {},
       startable: false,
     }
   }

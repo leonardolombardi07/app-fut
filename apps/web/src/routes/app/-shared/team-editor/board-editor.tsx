@@ -92,12 +92,15 @@ export function BoardEditor({
   fill = false,
   next,
   above,
+  lead,
   status,
   help,
   floatingActions = false,
 }: {
   /** A row of the owner's above the toolbar: what is going on around the teams. */
   above?: ReactNode
+  /** The owner's own control at the start of the toolbar, before the view. */
+  lead?: ReactNode
   /** Read-only marks on columns and cards for what is going on. Absent: only the teams. */
   status?: BoardStatus | undefined
   /** What there is to know about these teams, behind a "?" in the toolbar (`FieldHelp`). */
@@ -283,6 +286,7 @@ export function BoardEditor({
             toolsOpen && 'max-md:hidden',
           )}
         >
+          {lead}
           <ViewMenu
             value={view}
             onValueChange={setView}

@@ -130,6 +130,7 @@ import {
   isEmptyNextPlan,
   type Side,
   sideStart,
+  outfieldCount,
   squadOf,
   startersOf,
   tieKey,
@@ -2838,8 +2839,25 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     inMatch(match, input.teamId)
     if (!match.context.sides) refuse('conflict', 'This game has no lineups until it starts')
     const { change } = input
-    if (change.kind === 'swap' || change.kind === 'in') {
-      const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+    const events = ctx.db.rows('matchEvents').filter((event) => event.matchId === match.id)
+    if (change.kind === 'arrange') {
+      /* The same people on the pitch, one place each in the formation named. */
+      const own = found(
+        sideNow(match, events, input.teamId === match.homeTeamId ? 'home' : 'away'),
+        'Side',
+      )
+      const there = change.slots.flatMap((id) => (id === null ? [] : [id]))
+      const onPitch = startersOf(own.lineup)
+      if (
+        change.slots.length !== 1 + outfieldCount(change.formation) ||
+        new Set(there).size !== there.length ||
+        there.length !== onPitch.length ||
+        there.some((id) => !onPitch.includes(id))
+      ) {
+        refuse('invalid', 'An arrangement holds exactly who is on the pitch')
+      }
+    }
+    if (change.kind === 'swap' || change.kind === 'in' || change.kind === 'join') {
       const otherSide = input.teamId === match.homeTeamId ? 'away' : 'home'
       const other = found(sideNow(match, events, otherSide), 'Side')
       if (startersOf(other.lineup).includes(change.inId)) {

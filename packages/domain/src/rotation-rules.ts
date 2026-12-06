@@ -29,12 +29,21 @@ export const DrawRule = z.enum([
 ])
 export type DrawRule = z.infer<typeof DrawRule>
 
-/** Who gives a place when only part of a team leaves. */
-export const LeavesRule = z.enum(['byHand', 'mostPlayed', 'random'])
+/**
+ * Who gives a place when only part of a team leaves. `longestOn`: most
+ * matches in a row on the pitch, then most games today. `mostPlayed`: most
+ * games today. People level on a criterion's numbers at the cut are drawn by
+ * lots, which can be drawn again (design/day-teams.md 2.5).
+ */
+export const LeavesRule = z.enum(['byHand', 'mostPlayed', 'random', 'longestOn'])
 export type LeavesRule = z.infer<typeof LeavesRule>
 
-/** Who takes a free place. */
-export const EntersRule = z.enum(['line', 'byHand'])
+/**
+ * Who takes a free place. `line`: out the longest, then fewest games (an
+ * order of its own, with no lots). `leastPlayed`: fewest games today, lots
+ * among those level. `random`: lots among everyone outside.
+ */
+export const EntersRule = z.enum(['line', 'byHand', 'leastPlayed', 'random'])
 export type EntersRule = z.infer<typeof EntersRule>
 
 export const minWinLimit = 2

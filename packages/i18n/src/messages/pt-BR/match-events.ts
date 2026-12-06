@@ -15,7 +15,7 @@ export const matchEvents = {
     '{card, select, yellow {Cartão amarelo} red {Cartão vermelho} blue {Cartão azul} green {Cartão verde} other {Cartão branco}}',
   'event.card.to':
     '{card, select, yellow {Amarelo} red {Vermelho} blue {Azul} green {Verde} other {Branco}} para {name}',
-  'event.sub.way': '{way, select, in {Entrou} out {Saiu} other {Substituição}}',
+  'event.sub.way': '{way, select, in {Entrou} out {Saiu} shape {Formação} other {Substituição}}',
   'event.moment.kind':
     '{kind, select, chance {Chance perdida} save {Defesa} woodwork {Bola na trave} penaltyMissed {Pênalti perdido} foul {Falta} injury {Lesão} skill {Lance de efeito} highlight {Destaque} time {Tempo de jogo} other {Comentário}}',
   'event.moment.by':

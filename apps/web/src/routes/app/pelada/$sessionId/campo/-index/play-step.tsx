@@ -18,9 +18,9 @@ import { setMatchPlace, setSessionRules, startSessionMatch, useVenues } from '@/
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
-import { NextMatchPanel } from '../../-shared/next-match/next-match-panel'
+import { NextCard } from '../../-shared/next-match/next-card'
 import { NextRow } from '../../-shared/next-match/next-row'
-import { StartLabel } from '../../-shared/next-match/start-label'
+import { NextStep } from '../../-shared/next-match/next-step'
 import { OutsideLine } from '../../-shared/next-match/outside-line'
 import { useLiveMatchUp } from '../../-shared/match-up/use-live-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
@@ -106,10 +106,10 @@ function LengthPicker({ day }: { day: SessionDay }) {
 }
 
 /**
- * Between matches the screen is the next match itself: the start button
- * first, so the obvious match is two taps from the whistle, then the rules,
- * both sides and who is outside. Where there is room (section 4.4 of the
- * design) the start sits under the sides it starts, and the line is a column
+ * Between matches the screen is the next match itself: its card with the
+ * start button, so the obvious match is one tap from the whistle, and the
+ * button to the step where who leaves and who comes in is settled
+ * (design/day-teams.md section 2). Where there is room the line is a column
  * of its own. Two cells of the step's grid: the next match and the line.
  */
 function NextMatchSetup({
@@ -126,6 +126,7 @@ function NextMatchSetup({
   const matchUp = useLiveMatchUp(day)
   const [starting, setStarting] = useState(false)
   const [asked, setAsked] = useState<FillTarget>()
+  const [step, setStep] = useState(false)
   const venues = useVenues()
   /* The default until said otherwise, which the server stamps: the common case costs nothing. */
   const [place, setPlace] = useState<MatchPlace>()
@@ -154,32 +155,33 @@ function NextMatchSetup({
             testId="play-place"
           />
         </div>
-        <Button
-          size="court"
-          fullWidth
-          pending={starting}
-          disabled={!matchUp.startable}
-          data-testid="play-start"
-          className="@4xl/play:order-2"
-          onClick={() => {
-            buzz([30, 50, 30])
-            setStarting(true)
-            void startSessionMatch({
-              sessionId: session.id,
-              ...matchUp.pair,
-              ...(place === undefined ? {} : { place }),
-            }).then((started) => {
-              if (started === undefined) setStarting(false)
-            })
-          }}
-        >
-          <StartLabel matchUp={matchUp} start="play.start" />
-        </Button>
-        {/* Above the lineups on a phone, so starting the obvious match never needs a scroll. */}
+        {/* Above the length on a phone, so starting the obvious match never needs a scroll. */}
+        <div className="@4xl/play:order-2">
+          <NextCard
+            matchUp={matchUp}
+            squad={squad}
+            onOpen={() => {
+              setStep(true)
+            }}
+            start={{
+              pending: starting,
+              onStart: () => {
+                buzz([30, 50, 30])
+                setStarting(true)
+                void startSessionMatch({
+                  sessionId: session.id,
+                  ...matchUp.pair,
+                  ...(place === undefined ? {} : { place }),
+                }).then((started) => {
+                  if (started === undefined) setStarting(false)
+                })
+              },
+            }}
+          />
+        </div>
         <div className="flex flex-col gap-4 @4xl/play:order-1">
           <LengthPicker day={day} />
         </div>
-        <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} />
       </div>
       <div
         className={cn(
@@ -219,14 +221,22 @@ function NextMatchSetup({
         matchUp={matchUp}
         squad={squad}
       />
+      <NextStep
+        open={step}
+        onOpenChange={setStep}
+        matchUp={matchUp}
+        squad={squad}
+        bonds={bonds}
+        start={{ place }}
+      />
     </>
   )
 }
 
 /**
  * A match being played, and the next one prepared beside it. On a phone the
- * next match is one row under "Encerrar jogo" that opens it as a sheet; where
- * there is room it stays in sight, with the line, so nothing is behind a tap.
+ * next match is one row under "Encerrar jogo"; where there is room its card
+ * stays in sight, with the line. Both open the same full-screen step.
  */
 function LiveDay({
   day,
@@ -245,9 +255,10 @@ function LiveDay({
   const { session, squad, bonds } = day
   const venues = useVenues()
   const teamPages = useTeamPages(session)
-  /* One instance for the row, its sheet and the columns: they show and change the same plan. */
+  /* One instance for the row, the card and the step: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)
   const [asked, setAsked] = useState<FillTarget>()
+  const [step, setStep] = useState(false)
   const deciders = useSessionDeciders(session)
   const teamName = useTeamName()
 
@@ -294,6 +305,9 @@ function LiveDay({
             length={session}
             label={<FormattedMessage id="play.match" values={{ number }} />}
             anyone={squad.poolIds}
+            waiting={matchUp.line.flatMap((row) =>
+              row.standing.where === 'playing' ? [] : [row.playerId],
+            )}
             deciders={{ ...deciders, note: drawNote() }}
             wrap={(team, content, className) => (
               <TeamLink
@@ -321,7 +335,12 @@ function LiveDay({
             }
             after={
               <div className="@2xl/play:hidden">
-                <NextRow matchUp={matchUp} squad={squad} bonds={bonds} />
+                <NextRow
+                  matchUp={matchUp}
+                  onOpen={() => {
+                    setStep(true)
+                  }}
+                />
               </div>
             }
           />
@@ -347,7 +366,13 @@ function LiveDay({
           <h2 className="font-display text-3xl leading-none uppercase">
             <FormattedMessage id="nextMatch.title" />
           </h2>
-          <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} />
+          <NextCard
+            matchUp={matchUp}
+            squad={squad}
+            onOpen={() => {
+              setStep(true)
+            }}
+          />
           {/* Under the next match until there is room for a column of its own. */}
           <div className="@4xl/play:hidden">
             <OutsideLine
@@ -379,6 +404,7 @@ function LiveDay({
         matchUp={matchUp}
         squad={squad}
       />
+      <NextStep open={step} onOpenChange={setStep} matchUp={matchUp} squad={squad} bonds={bonds} />
     </div>
   )
 }

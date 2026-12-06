@@ -3,6 +3,7 @@ import {
   deciderOf,
   effectiveEvents,
   isAboutTheGame,
+  isSubstitution,
   isScoring,
   momentKinds,
   scoringTeamOf,
@@ -148,9 +149,7 @@ export function MatchNumbers({
       label: intl.formatMessage({ id: 'match.numbers.subs' }),
       look: { type: 'substitution', way: 'both' },
       countsFor: (event) =>
-        event.type === 'substitution' && event.change.kind !== 'position'
-          ? event.teamId
-          : undefined,
+        event.type === 'substitution' && isSubstitution(event.change) ? event.teamId : undefined,
       always: true,
       better: 'neither',
     },

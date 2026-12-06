@@ -1,7 +1,7 @@
 import { momentKinds, type Match, type MatchEvent } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
-import { SubstitutionSheet } from './substitution-sheet'
+import { LineupSheet } from './lineup-sheet'
 import { type Squad } from '../use-squad'
 import { LookIcon, lookLabel, type Look } from './event-look'
 import { type AttachMedia } from '../media/line-media'
@@ -127,7 +127,7 @@ export function LogEvent({
         onAttach={onAttach}
         onClose={close}
       />
-      <SubstitutionSheet
+      <LineupSheet
         open={draft?.step === 'substitution'}
         onOpenChange={(open) => {
           if (!open) close()

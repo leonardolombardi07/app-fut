@@ -19,7 +19,10 @@ import {
   wornAgainst,
   type Bonds,
   type DayLineRow,
+  type EntersRule,
+  type LeavesRule,
   type NextChange,
+  type NextLots,
   type NextMatch,
   type NextMatchPlan,
   type NextNeed,
@@ -111,6 +114,7 @@ export type EntrantOption = {
 const nothingOwed: readonly NextNeed[] = []
 const nothingSaid: readonly NextNote[] = []
 const nothingChanges: readonly NextChange[] = []
+const noLots: NextLots = {}
 
 /** The plan with some of what was said taken back. */
 function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan {
@@ -125,6 +129,9 @@ function without(plan: MatchUpPlan, ...keys: (keyof MatchUpPlan)[]): MatchUpPlan
     ...(plan.picks !== undefined && kept('picks') ? { picks: plan.picks } : {}),
     ...(plan.out !== undefined && kept('out') ? { out: plan.out } : {}),
     ...(plan.draw !== undefined && kept('draw') ? { draw: plan.draw } : {}),
+    ...(plan.leaves !== undefined && kept('leaves') ? { leaves: plan.leaves } : {}),
+    ...(plan.enters !== undefined && kept('enters') ? { enters: plan.enters } : {}),
+    ...(plan.count !== undefined && kept('count') ? { count: plan.count } : {}),
     ...(plan.sides !== undefined && kept('sides') ? { sides: plan.sides } : {}),
   }
 }
@@ -440,6 +447,8 @@ export function useMatchUp({
   const notes = follows ? resolved.notes : nothingSaid
   const changes = follows && shown.home.kind === 'team' ? resolved.changes : nothingChanges
   const startable = follows ? resolved.startable : live === undefined
+  /* This match's criteria: what was said for it, else the day's. */
+  const criteria = { leaves: plan.leaves ?? rules.leaves, enters: plan.enters ?? rules.enters }
 
   const line = useMemo<DayLineRow[]>(() => {
     if (mode !== 'live') return []
@@ -613,9 +622,18 @@ export function useMatchUp({
     return owing.length === 1 ? owing[0] : undefined
   }
 
-  /** Told to rest while the line brings people in: back to the line is enough. */
+  /**
+   * Told to rest while a criterion brings in everyone who fits: back outside
+   * is enough. With a count asked for, they are named instead, or the
+   * criterion could leave them out again.
+   */
   function onlyRests(playerId: PlayerId): boolean {
-    return resting.has(playerId) && rules.enters === 'line' && !plan.sides
+    return (
+      resting.has(playerId) &&
+      criteria.enters !== 'byHand' &&
+      plan.count === undefined &&
+      !plan.sides
+    )
   }
 
   /** Bring someone in. False when the screen must ask which side first. */
@@ -728,7 +746,10 @@ export function useMatchUp({
       (plan.picks?.length ?? 0) > 0 ||
       (plan.out?.length ?? 0) > 0 ||
       (plan.entering?.length ?? 0) > 0 ||
-      (plan.draw ?? 0) > 0,
+      (plan.draw ?? 0) > 0 ||
+      plan.leaves !== undefined ||
+      plan.enters !== undefined ||
+      plan.count !== undefined,
     fill,
     sitOut,
     release,
@@ -760,6 +781,28 @@ export function useMatchUp({
     sendBack(playerId: PlayerId) {
       if (named.has(playerId)) release(playerId)
       else sitOut(playerId)
+    },
+    /** The criteria this match is prepared by: what was said for it, else the day's. */
+    criteria,
+    /** Where lots were drawn among people level on a criterion. */
+    lots: follows ? resolved.lots : noLots,
+    /** How many of the people outside the criterion brings in, and how many it could. */
+    entering: follows ? resolved.entering : undefined,
+    /** Who gives a place, for this match only. The day's own criterion is stored as nothing. */
+    setLeaves(rule: LeavesRule) {
+      setPlan({ ...without(plan, 'leaves'), ...(rule === rules.leaves ? {} : { leaves: rule }) })
+    },
+    /** Who takes a place, for this match only. */
+    setEnters(rule: EntersRule) {
+      setPlan({ ...without(plan, 'enters'), ...(rule === rules.enters ? {} : { enters: rule }) })
+    },
+    /** How many of the people outside come in. As many as fit is stored as nothing. */
+    setCount(count: number) {
+      const most = resolved?.entering?.most
+      setPlan({
+        ...without(plan, 'count'),
+        ...(most !== undefined && count >= most ? {} : { count: Math.max(0, count) }),
+      })
     },
     /** "Sortear de novo": other people by the same draw, the same on every device. */
     drawAgain() {
