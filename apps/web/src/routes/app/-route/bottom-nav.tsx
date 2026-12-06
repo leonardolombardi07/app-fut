@@ -23,6 +23,7 @@ import { useIdlePrefetch } from '@/lib/prefetch'
 import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
+import { BarPill } from '../-shared/hub-bar'
 import { useMyGroups } from '../-shared/my-groups'
 import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { NavDebt } from './nav-debt'
@@ -279,17 +280,26 @@ export function BottomNav({
         )}
         {...(item.onClick === undefined ? {} : { onClick: item.onClick })}
       >
-        {item.badge === undefined ? (
-          item.glyph
-        ) : (
-          <span className="relative inline-flex">
-            {item.glyph}
-            {item.badge('corner')}
-          </span>
+        {({ isActive }) => (
+          <>
+            {/* On a phone the open tab's icon sits on a filled pill; the rail marks the whole row. */}
+            <span
+              className={cn(
+                'relative inline-flex',
+                (isActive || inside) && 'max-md:text-on-action',
+              )}
+            >
+              <BarPill active={isActive || inside} className="md:hidden" />
+              <span className="relative inline-flex">{item.glyph}</span>
+              {item.badge?.('corner')}
+            </span>
+            {/* Closed, the name is still there for screen readers, and in a tooltip. */}
+            <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>
+              {item.label}
+            </span>
+            {item.badge?.('end')}
+          </>
         )}
-        {/* Closed, the name is still there for screen readers, and in a tooltip. */}
-        <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>{item.label}</span>
-        {item.badge?.('end')}
       </Link>
     )
     const preview =
