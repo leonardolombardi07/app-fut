@@ -20,6 +20,7 @@ import {
   type TableMeta,
   type TableRow,
 } from './columns'
+import { scoreLabel } from './filter-sheet'
 import { scoreColumnOf } from './filters'
 import { RowMenu, rowActionsOf } from './row-actions'
 
@@ -165,7 +166,7 @@ export function RosterList({
               <span className="flex w-16 shrink-0 flex-col items-end">
                 {byOther === undefined ? null : (
                   <span className="max-w-full truncate text-xs text-text-muted">
-                    {intl.formatMessage({ id: labelOf(infoOf(byOther)) })}
+                    {intl.formatMessage({ id: scoreLabel(byOther) })}
                   </span>
                 )}
                 <span
@@ -175,7 +176,7 @@ export function RosterList({
                     { id: 'attribute.list.score' },
                     {
                       column: intl.formatMessage({
-                        id: labelOf(byOther === undefined ? { kind: 'overall' } : infoOf(byOther)),
+                        id: scoreLabel(byOther ?? 'overall'),
                       }),
                       value: format.score(big),
                     },
@@ -196,10 +197,6 @@ export function RosterList({
       })}
     </ol>
   )
-}
-
-function infoOf(id: string): ColumnInfo {
-  return orders.find((order) => order.id === id)?.info ?? { kind: 'overall' }
 }
 
 /**
