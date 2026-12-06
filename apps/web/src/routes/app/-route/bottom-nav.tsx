@@ -423,7 +423,7 @@ export function BottomNav({
             labels={{ close: text('common.close') }}
             testId="nav-more-sheet"
           >
-            <div className="flex flex-col gap-4 pb-safe">
+            <div className="flex flex-col gap-4">
               <GroupsCard groups={mine} currentId={shown.id} onPick={close} />
               {rows(screens, shown.name, 'nav-more-group')}
               {rows(own, text('nav.allGroups'), 'nav-more-own')}

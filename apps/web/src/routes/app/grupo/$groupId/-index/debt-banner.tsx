@@ -1,8 +1,8 @@
 import { type Centavos, type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { CircleDollarSign } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { useFormat } from '@/lib/format'
+import { LedgerIcon } from '../../../-shared/destination-icons'
 
 /**
  * What the person owes, first thing on the group's home and impossible to
@@ -16,7 +16,7 @@ export function DebtBanner({ groupId, owed }: { groupId: GroupId; owed: Centavos
       data-testid="home-debt"
       className="flex flex-col gap-3 rounded-2xl border-2 border-danger bg-surface p-4 sm:flex-row sm:items-center"
     >
-      <CircleDollarSign aria-hidden="true" className="size-8 shrink-0 text-danger" />
+      <LedgerIcon aria-hidden="true" className="size-8 shrink-0 text-danger" />
       <div className="flex min-w-0 flex-1 flex-col">
         <h2 className="text-lg font-semibold text-danger">
           <FormattedMessage id="home.debt.title" values={{ amount: format.money(owed) }} />

@@ -34,8 +34,10 @@ export { Compass as DiscoverIcon } from 'lucide-react'
 export { CirclePlus as NewGroupIcon } from 'lucide-react'
 
 /*
- * The Jogadores screen's views. The overview's and the rankings' icons are
- * also the group home's and the championships': see the shell's wave 15 note.
+ * The Jogadores screen's views. Undecided (wave 15): "Geral" shares
+ * LayoutDashboard with the group's "Resumo", and "Rankings" shares Trophy with
+ * the championships, so the group home's tiles show Trophy twice. Kept until
+ * the Jogadores screen's own tabs (`stats/scoped-stats.tsx`) move with them.
  */
 
 /** Jogadores, "Geral". */
