@@ -49,15 +49,12 @@ export function resetTargets(events: readonly MatchEvent[]): MatchEvent[] {
 
 /**
  * Whether a game can go back to before kick-off: it started, was entered or
- * has a W.O., in a championship still running. Nothing else about it changes
- * (date, court, the reinforcements asked for).
+ * has a W.O. Nothing else about it changes (date, court, the reinforcements
+ * asked for). Also a final entered wrong: the championship then has no
+ * champion again and is running until the game has a new result.
  */
-export function mayResetGame(
-  competition: Competition,
-  match: Match,
-  events: readonly MatchEvent[],
-): boolean {
-  if (competition.status === 'finished' || match.status === 'discarded') return false
+export function mayResetGame(match: Match, events: readonly MatchEvent[]): boolean {
+  if (match.status === 'discarded') return false
   if (match.context.kind !== 'competition') return false
   return match.status !== 'scheduled' || resetTargets(events).length > 0
 }

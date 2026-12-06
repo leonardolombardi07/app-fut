@@ -2648,12 +2648,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     const recordedBy = allowMatch(ctx, match)
     if (match.context.kind !== 'competition') refuse('conflict', 'Only a championship game resets')
-    const competition = found(
-      ctx.db.get('competitions', match.context.competitionId),
-      'Competition',
-    )
     const log = matchLog(ctx, match.id)
-    if (!mayResetGame(competition, match, log)) refuse('conflict', 'This game cannot be reset')
+    if (!mayResetGame(match, log)) refuse('conflict', 'This game cannot be reset')
     /* Exactly the lines standing now: a line logged meanwhile would survive the reset. */
     const standing = new Set(resetTargets(log).map((event) => event.id))
     const named = new Set(input.voids.map((row) => row.targetId))
@@ -2990,7 +2986,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const { match, base } = eventBase(ctx, input)
     const { content } = input
     if (content.teamId !== undefined) inMatch(match, content.teamId)
-    namedInGame(ctx, match, namedBy(content))
     const original = found(ctx.db.get('matchEvents', input.targetId), 'Event')
     if (
       original.matchId !== match.id ||
@@ -3011,6 +3006,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       .rows('matchEvents')
       .some((event) => event.type === 'claim' && event.targetId === original.id)
     if (claimed && content.type !== 'goal') refuse('conflict', 'This goal has a claim on it')
+    namedInGame(ctx, match, namedBy(content), namedBy(original))
     /* Append-only: void the line and append its new version in the same place. */
     ctx.db.put('matchEvents', { ...base, type: 'void', targetId: original.id })
     ctx.db.put('matchEvents', {
@@ -4645,18 +4641,33 @@ function mayPlayFor(ctx: Context, competition: Competition, playerIds: readonly 
 
 /**
  * A championship game credits only its own people (C13.11): whoever scores,
- * passes, is booked or is named in a moment is on one of its two sides. A
- * line that names nobody is always fine. Session matches keep their rules.
+ * passes, is booked or is named in a moment is on one of its two sides, as
+ * they started or after substitutions. A side the game never recorded (an
+ * old game) answers with its team's roster. `kept` are names an amended line
+ * already had: an edit never loses them. A line naming nobody is always fine.
  */
-function namedInGame(ctx: Context, match: Match, named: readonly (PlayerId | undefined)[]): void {
-  if (match.context.kind !== 'competition') return
-  const ids = named.filter((id) => id !== undefined)
+function namedInGame(
+  ctx: Context,
+  match: Match,
+  named: readonly (PlayerId | undefined)[],
+  kept: readonly (PlayerId | undefined)[] = [],
+): void {
+  const { context } = match
+  if (context.kind !== 'competition') return
+  const ids = named.filter((id) => id !== undefined).filter((id) => !kept.includes(id))
   if (ids.length === 0) return
   const events = matchLog(ctx, match.id)
+  const competition = ctx.db.get('competitions', context.competitionId)
   const people = new Set(
     (['home', 'away'] as const).flatMap((side) => {
-      const sheet = sideNow(match, events, side)
-      return sheet === undefined ? [] : squadOf(sheet.lineup)
+      const start = sideStart(match, events, side)
+      const now = sideNow(match, events, side)
+      if (start !== undefined && now !== undefined) {
+        return [...squadOf(start.lineup), ...squadOf(now.lineup)]
+      }
+      const id = side === 'home' ? match.homeTeamId : match.awayTeamId
+      const team = competition?.teams.find((row) => row.id === id)
+      return team === undefined ? [] : teamRoster(team)
     }),
   )
   if (ids.some((id) => !people.has(id))) {

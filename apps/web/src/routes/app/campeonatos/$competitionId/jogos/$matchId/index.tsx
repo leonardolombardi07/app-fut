@@ -302,7 +302,7 @@ function Game({
   const offered = views.filter((value) => value !== 'numbers' || counted)
   /* Its own sheet for the date, apart from the plan and the start (C13.8). */
   const datable = manages && edits.has('schedule')
-  const resettable = manages && mayResetGame(competition, match, events)
+  const resettable = manages && mayResetGame(match, events)
   const readiness = gameReadiness(competition, match)
   /*
    * Only this game's people are named for its lines (C13.11): a side with no
