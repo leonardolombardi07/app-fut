@@ -713,6 +713,8 @@ export function useMatchUp({
     needs,
     /** The rules that decided something, or could not, each one line. */
     notes,
+    /** While a match is being played by the rules: what ending it level would do. */
+    ifDraw: follows ? resolved.ifDraw : undefined,
     /** Who leaves and who comes in, by shirt: the "Sai" and "Entra" rows. */
     changes,
     /** A draw nobody decided yet: nobody is chosen to stay. */

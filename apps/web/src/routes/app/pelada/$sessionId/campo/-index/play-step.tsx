@@ -1,29 +1,19 @@
 import {
+  extraTimeOf,
   matchPlaceAt,
-  matchResultOf,
   placeOfMatch,
   sessionPlaces,
-  sideStart,
   type Match,
   type MatchEvent,
   type MatchPlace,
-  type MatchResult,
-  type Side,
 } from '@repo/domain'
-import { Goal, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
-import {
-  reopenMatch,
-  setMatchPlace,
-  setSessionRules,
-  startSessionMatch,
-  useVenues,
-} from '@/lib/data'
+import { setMatchPlace, setSessionRules, startSessionMatch, useVenues } from '@/lib/data'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
@@ -40,12 +30,10 @@ import { MatchLines } from './match-lines'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { cn } from '@/lib/cn'
-import { ResultNote } from '@/lib/match-result'
-import { scoreText } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { useSessionDeciders } from '../../-shared/session-deciders'
-import { DecideSheet } from './decide-sheet'
+import { LastMatch } from './last-match'
 
 const usualLengths = [7, 10, 15]
 /** What "Outro" starts from when the match had no length. */
@@ -253,13 +241,42 @@ function LiveDay({
   onAttach: Parameters<typeof MatchLines>[0]['onAttach']
 }) {
   const intl = useIntl()
-  const { session, squad, bonds } = day
+  const { session, squad, bonds, play } = day
   const venues = useVenues()
   const teamPages = useTeamPages(session)
   /* One instance for the row, its sheet and the columns: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)
   const [asked, setAsked] = useState<FillTarget>()
   const deciders = useSessionDeciders(session)
+  const teamName = useTeamName()
+
+  /** What ending level would do, by the day's rules: said on the card that asks. */
+  function drawNote(): string | undefined {
+    const verdict = matchUp.ifDraw
+    switch (verdict?.kind) {
+      case undefined:
+        return undefined
+      case 'leaves': {
+        const team = play.teams.find((row) => row.id === verdict.teamId)
+        return team === undefined
+          ? undefined
+          : intl.formatMessage({ id: 'decider.level.draw.leaves' }, { team: teamName(team) })
+      }
+      case 'bothOut':
+        return intl.formatMessage({ id: 'decider.level.draw.bothOut' })
+      case 'rematch':
+        return intl.formatMessage({ id: 'decider.level.draw.rematch' })
+      case 'asks':
+        /* The rule's own way comes first on the card until it was tried. */
+        if (extraTimeOf(events) === undefined && matchUp.rules.draw === 'penalties') {
+          return intl.formatMessage({ id: 'decider.level.draw.penalties' })
+        }
+        if (extraTimeOf(events) === undefined && matchUp.rules.draw === 'goldenGoal') {
+          return intl.formatMessage({ id: 'decider.level.draw.goldenGoal' })
+        }
+        return intl.formatMessage({ id: 'decider.level.draw.asks' })
+    }
+  }
 
   return (
     <div className="@container/play">
@@ -273,7 +290,7 @@ function LiveDay({
             length={session}
             label={<FormattedMessage id="play.match" values={{ number }} />}
             anyone={squad.poolIds}
-            deciders={deciders}
+            deciders={{ ...deciders, note: drawNote() }}
             wrap={(team, content, className) => (
               <TeamLink
                 sessionId={session.id}
@@ -362,26 +379,6 @@ function LiveDay({
   )
 }
 
-/** What the last result was beyond its score, as a line of its own under it. */
-function LastNote({ result, names }: { result: MatchResult; names: Record<Side, string> }) {
-  const { decider } = result
-  if (decider?.kind === 'shootout' && decider.score !== null && decider.winner !== undefined) {
-    return (
-      <span className="block text-base font-normal text-text-muted" data-testid="last-result-note">
-        <FormattedMessage
-          id="shootout.won"
-          values={{
-            team: names[decider.winner],
-            score: scoreText(decider.score),
-            style: decider.style,
-          }}
-        />
-      </span>
-    )
-  }
-  return <ResultNote result={result} names={names} className="block text-base" />
-}
-
 /** The day's matches already played, under their heading, with what can be done behind a "?". */
 function DayMatchesSection(props: Parameters<typeof DayMatches>[0]) {
   const intl = useIntl()
@@ -402,14 +399,11 @@ function DayMatchesSection(props: Parameters<typeof DayMatches>[0]) {
  * The rules of a pelada are proposals: nothing starts by itself.
  */
 export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void }) {
-  const teamName = useTeamName()
   const { session, play } = day
   const teamPages = useTeamPages(session)
   const live = play.matches.find((match) => match.status === 'live')
   const finished = play.matches.filter((match) => match.status === 'finished')
   const lineMedia = useLineMedia(useSessionMediaScope(session, play))
-  const deciders = useSessionDeciders(session)
-  const [deciding, setDeciding] = useState(false)
 
   if (live) {
     return (
@@ -428,10 +422,6 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
 
   const last = finished.at(-1)
   const lastEvents = last ? (play.eventsByMatch.get(last.id) ?? []) : []
-  const lastHome = last && sideStart(last, lastEvents, 'home')
-  const lastAway = last && sideStart(last, lastEvents, 'away')
-  const lastResult = last && matchResultOf(last, lastEvents)
-  const lastScore = lastResult?.score
   const wrap = last ? (
     <Button variant="secondary" size="court" fullWidth onClick={onWrap} data-testid="play-wrap">
       <FormattedMessage id="play.finishSession" />
@@ -453,69 +443,7 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
             !last && '@4xl/play:hidden',
           )}
         >
-          {lastHome && lastAway && lastResult && lastScore ? (
-            <div className="flex min-w-0 flex-col items-center gap-2">
-              <p
-                role="status"
-                className="w-full rounded-2xl border-2 border-text p-4 text-center text-xl font-semibold"
-                data-testid="last-result"
-              >
-                <FormattedMessage
-                  id="play.ended"
-                  values={{
-                    home: teamName(lastHome),
-                    homeScore: lastScore.home,
-                    awayScore: lastScore.away,
-                    away: teamName(lastAway),
-                  }}
-                />
-                <LastNote
-                  result={lastResult}
-                  names={{ home: teamName(lastHome), away: teamName(lastAway) }}
-                />
-              </p>
-              {/*
-               * "Encerrar jogo" is one big button with no question: until the
-               * next match starts, a slip is put right here, where the result is.
-               */}
-              {last.startedAt !== undefined && session.status === 'live' ? (
-                <Button
-                  variant="ghost"
-                  data-testid="play-reopen"
-                  onClick={() => {
-                    buzz()
-                    void reopenMatch({ matchId: last.id })
-                  }}
-                >
-                  <Undo2 aria-hidden="true" className="size-5" />
-                  <FormattedMessage id="play.reopen" />
-                </Button>
-              ) : null}
-              {/* A level match nobody settled at the whistle can still be, while the day is live. */}
-              {session.status === 'live' &&
-              lastScore.home === lastScore.away &&
-              lastResult.decider === undefined ? (
-                <Button
-                  variant="ghost"
-                  data-testid="play-decide"
-                  onClick={() => {
-                    setDeciding(true)
-                  }}
-                >
-                  <Goal aria-hidden="true" className="size-5" />
-                  <FormattedMessage id="shootout.decide" />
-                </Button>
-              ) : null}
-              <DecideSheet
-                open={deciding}
-                onOpenChange={setDeciding}
-                match={last}
-                events={lastEvents}
-                squad={day.squad}
-                defaults={deciders.defaults}
-              />
-            </div>
-          ) : null}
+          {last ? <LastMatch day={day} match={last} events={lastEvents} /> : null}
           {/*
            * Every match of the day stays at hand, the one just played open: a
            * goal tapped in a hurry gets its scorer here, and an earlier match

@@ -355,3 +355,17 @@ export function levelOptions(rule: DeciderRule, extraTimePlayed: boolean): Level
   }
   return rule.then === 'shootout' ? ['shootout', 'end'] : []
 }
+
+/**
+ * A pelada's whistle on a level score: always asked, with every way on the
+ * card. The day's draw rule only says what comes first: the shoot-out or the
+ * golden goal it names, else ending level, which is what its other rules do.
+ */
+export function sessionLevelOptions(rule: DeciderRule, extraTimePlayed: boolean): LevelOption[] {
+  const ways: LevelOption[] = extraTimePlayed
+    ? ['shootout']
+    : ['shootout', 'goldenGoal', 'extraTime']
+  const first = levelOptions(rule, extraTimePlayed)[0]
+  if (first === undefined || first === 'end') return ['end', ...ways]
+  return [first, ...ways.filter((way) => way !== first), 'end']
+}

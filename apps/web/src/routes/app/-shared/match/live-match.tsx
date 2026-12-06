@@ -149,6 +149,10 @@ export function LiveMatch({
     defaults: ShootoutDefaults
     /** Under "passa o melhor colocado": who goes through when it ends level. */
     betterPlaced?: string | undefined
+    /** A pelada's match: every level score is asked about, with every way to settle it. */
+    asksAlways?: boolean | undefined
+    /** What ending level does, said on the card: who leaves by the day's rule. */
+    note?: ReactNode
   }
 }) {
   const teamName = useTeamName()
@@ -170,6 +174,7 @@ export function LiveMatch({
     events,
     rule: deciders.rule,
     level: deciders.level ?? score.home === score.away,
+    asksAlways: deciders.asksAlways,
     onEnd,
   })
   const extraGoals = scoringEvents(events).filter((event) => inExtraTime(event, events))
@@ -412,6 +417,7 @@ export function LiveMatch({
           extraTimePlayed={period !== undefined}
           kickStyle={deciders.defaults.style}
           betterPlaced={deciders.betterPlaced}
+          note={deciders.note}
           onBack={matchEnd.close}
           onPick={(option) => {
             buzz([30, 50, 30])

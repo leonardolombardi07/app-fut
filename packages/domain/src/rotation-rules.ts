@@ -14,9 +14,10 @@ export type RotationRule = z.infer<typeof RotationRule>
 
 /**
  * What a draw does under `winnerStays`. `penalties` and `goldenGoal` settle it
- * on the pitch (design/match-deciders.md): the live screen offers the shoot-out
- * or the golden goal at the whistle, and whoever wins stays. A level match
- * nothing settled falls back to asking.
+ * on the pitch (design/match-deciders.md): the live screen, which asks at the
+ * whistle on every level score, offers the shoot-out or the golden goal
+ * first, and whoever wins stays. A level match nothing settled falls back to
+ * asking.
  */
 export const DrawRule = z.enum([
   'longerLeaves',

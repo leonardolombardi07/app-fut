@@ -908,6 +908,40 @@ export type NextPreview = {
    * nobody listed, every side is a lineup that can play.
    */
   startable: boolean
+  /**
+   * While a match is being played and the rules choose the next one: what
+   * ending it level would do. Absent once the plan itself names the match.
+   */
+  ifDraw?: DrawVerdict
+}
+
+/** What the day's rules make of a level match, for the screen that asks at the whistle. */
+export type DrawVerdict =
+  /** One shirt gives the pitch; the other stays. */
+  | { kind: 'leaves'; teamId: TeamId }
+  | { kind: 'bothOut' }
+  /** The same two play again: nobody waits, or the day plays rematches. */
+  | { kind: 'rematch' }
+  /** Nothing to go by: who stays is asked once it ends. */
+  | { kind: 'asks' }
+
+function drawVerdictOf(
+  decision: Decision,
+  between: readonly [TeamId, TeamId],
+): DrawVerdict | undefined {
+  if (decision.asks) return { kind: 'asks' }
+  const way = decision.chosen?.plan
+  switch (way?.kind) {
+    case 'stays':
+      return { kind: 'leaves', teamId: between[way.teamId === between[0] ? 1 : 0] }
+    case 'bothOut':
+    case 'rematch':
+      return { kind: way.kind }
+    case 'remix':
+    case 'repeat':
+    case undefined:
+      return undefined
+  }
 }
 
 export type ResolveInput = RotationInput & {
@@ -1035,37 +1069,82 @@ export function resolveNext(
   const ifHome = survey.decide('home', rule)
   const ifAway = survey.decide('away', rule)
   const ifDraw = survey.decide('draw', rule)
-  const results = [ifHome, ifAway, ...(ifDraw.asks ? [] : [ifDraw])]
-  if (results.every((result) => result.chosen === ifHome.chosen)) {
-    /* Whatever happens, the same match: only what every result says is said. */
-    const said = ifHome.notes.filter((note) =>
-      results.every((result) =>
-        result.notes.some((other) => JSON.stringify(other) === JSON.stringify(note)),
-      ),
+  const preview = whileLive(ifHome, ifAway, ifDraw)
+  const verdict = drawVerdictOf(ifDraw, between)
+  return preview && verdict ? { ...preview, ifDraw: verdict } : preview
+
+  function whileLive(
+    ifHome: Decision,
+    ifAway: Decision,
+    ifDraw: Decision,
+  ): NextPreview | undefined {
+    const results = [ifHome, ifAway, ...(ifDraw.asks ? [] : [ifDraw])]
+    if (results.every((result) => result.chosen === ifHome.chosen)) {
+      /* Whatever happens, the same match: only what every result says is said. */
+      const said = ifHome.notes.filter((note) =>
+        results.every((result) =>
+          result.notes.some((other) => JSON.stringify(other) === JSON.stringify(note)),
+        ),
+      )
+      return concrete({ chosen: ifHome.chosen, notes: said, asks: false })
+    }
+    function parts(decision: Decision): { stayer: TeamSheet; incoming: TeamSheet } | undefined {
+      const option = decision.chosen
+      if (option?.plan.kind !== 'stays') return undefined
+      return option.home.id === option.plan.teamId
+        ? { stayer: option.home, incoming: option.away }
+        : { stayer: option.away, incoming: option.home }
+    }
+    const first = parts(ifHome)
+    const second = parts(ifAway)
+    if (!first || !second) return concrete(now)
+    if (first.incoming.id !== second.incoming.id) {
+      /*
+       * No team comes in: the same two shirts play, and who gives places to the
+       * people outside is whoever loses. Both are shown whole until then.
+       */
+      return {
+        proposals,
+        chosen: now.chosen,
+        byHand: false,
+        home: { kind: 'team', sheet: first.stayer, open: 0 },
+        away: { kind: 'team', sheet: second.stayer, open: 0 },
+        keepAsTeams: false,
+        settled: false,
+        needs: [],
+        notes: [],
+        changes: [],
+        startable: false,
+      }
+    }
+    /* Who comes in whoever wins is known now; the rest are places for whoever loses. */
+    const either = new Set(squadOf(second.incoming.lineup))
+    const known = squadOf(first.incoming.lineup).filter((id) => either.has(id))
+    const waitsForResult = new Set(squadOf(first.incoming.lineup).filter((id) => !either.has(id)))
+    const sheet = withLoansMarked(
+      {
+        ...first.incoming,
+        lineup: {
+          ...first.incoming.lineup,
+          slots: first.incoming.lineup.slots.map((id) =>
+            id !== null && waitsForResult.has(id) ? null : id,
+          ),
+          bench: first.incoming.lineup.bench.filter((id) => !waitsForResult.has(id)),
+        },
+      },
+      input.teams,
+      false,
     )
-    return concrete({ chosen: ifHome.chosen, notes: said, asks: false })
-  }
-  function parts(decision: Decision): { stayer: TeamSheet; incoming: TeamSheet } | undefined {
-    const option = decision.chosen
-    if (option?.plan.kind !== 'stays') return undefined
-    return option.home.id === option.plan.teamId
-      ? { stayer: option.home, incoming: option.away }
-      : { stayer: option.away, incoming: option.home }
-  }
-  const first = parts(ifHome)
-  const second = parts(ifAway)
-  if (!first || !second) return concrete(now)
-  if (first.incoming.id !== second.incoming.id) {
-    /*
-     * No team comes in: the same two shirts play, and who gives places to the
-     * people outside is whoever loses. Both are shown whole until then.
-     */
+    const open = Math.max(
+      squadOf(first.incoming.lineup).length - known.length,
+      squadOf(second.incoming.lineup).length - known.length,
+    )
     return {
       proposals,
       chosen: now.chosen,
       byHand: false,
-      home: { kind: 'team', sheet: first.stayer, open: 0 },
-      away: { kind: 'team', sheet: second.stayer, open: 0 },
+      home: { kind: 'winner', of: [first.stayer, second.stayer] },
+      away: { kind: 'team', sheet, open },
       keepAsTeams: false,
       settled: false,
       needs: [],
@@ -1073,41 +1152,6 @@ export function resolveNext(
       changes: [],
       startable: false,
     }
-  }
-  /* Who comes in whoever wins is known now; the rest are places for whoever loses. */
-  const either = new Set(squadOf(second.incoming.lineup))
-  const known = squadOf(first.incoming.lineup).filter((id) => either.has(id))
-  const waitsForResult = new Set(squadOf(first.incoming.lineup).filter((id) => !either.has(id)))
-  const sheet = withLoansMarked(
-    {
-      ...first.incoming,
-      lineup: {
-        ...first.incoming.lineup,
-        slots: first.incoming.lineup.slots.map((id) =>
-          id !== null && waitsForResult.has(id) ? null : id,
-        ),
-        bench: first.incoming.lineup.bench.filter((id) => !waitsForResult.has(id)),
-      },
-    },
-    input.teams,
-    false,
-  )
-  const open = Math.max(
-    squadOf(first.incoming.lineup).length - known.length,
-    squadOf(second.incoming.lineup).length - known.length,
-  )
-  return {
-    proposals,
-    chosen: now.chosen,
-    byHand: false,
-    home: { kind: 'winner', of: [first.stayer, second.stayer] },
-    away: { kind: 'team', sheet, open },
-    keepAsTeams: false,
-    settled: false,
-    needs: [],
-    notes: [],
-    changes: [],
-    startable: false,
   }
 }
 
