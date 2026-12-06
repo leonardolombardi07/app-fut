@@ -11,7 +11,7 @@ import {
 } from '@repo/domain'
 import { and, eq, useLiveQuery } from '@tanstack/react-db'
 import { useMemo } from 'react'
-import { useNow } from './clock'
+import { now } from './clock'
 import { collections } from './collections'
 import { useViewer } from './persona'
 import { useGroups, usePlayers } from './queries'
@@ -40,7 +40,6 @@ export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] 
   const viewer = useViewer()
   const players = usePlayers()
   const groups = useGroups()
-  const now = useNow()
   const memberships = useLiveQuery((q) => q.from({ row: collections().memberships })).data
   const invitations = useLiveQuery((q) =>
     q.from({ row: collections().groupInvitations }).where(({ row }) => eq(row.groupId, groupId)),
@@ -56,6 +55,7 @@ export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] 
     if (cards.length === 0) return []
     const byId = new Map(groups.map((group) => [group.id, group]))
     const code = codeIn(query)
+    const at = now()
     return cards.map((card) => ({
       ...card,
       groups: card.groupsInCommon.flatMap((id) => {
@@ -64,11 +64,11 @@ export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] 
       }),
       block:
         card.account === 'claimed'
-          ? invitationBlock(invitations, { groupId, playerId: card.playerId }, now)
+          ? invitationBlock(invitations, { groupId, playerId: card.playerId }, at)
           : undefined,
       code: card.reach === 'code' ? code : undefined,
     }))
-  }, [query, viewer.playerId, groupId, players, memberships, groups, invitations, now])
+  }, [query, viewer.playerId, groupId, players, memberships, groups, invitations])
 }
 
 /** A group's invitations still waiting for an answer, oldest first. */

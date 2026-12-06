@@ -1,11 +1,4 @@
-import {
-  codeIn,
-  displayName,
-  fullName,
-  peopleQueryMin,
-  type GroupId,
-  type MemberRole,
-} from '@repo/domain'
+import { displayName, fullName, peopleQueryMin, type GroupId, type MemberRole } from '@repo/domain'
 import { UserPlus } from 'lucide-react'
 import { useDeferredValue } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -128,8 +121,8 @@ export function FindExisting({
           ))}
         </ul>
       )}
-      {/* A code is nobody's name: only a name moves on to a new player. */}
-      {searched && codeIn(typed) === undefined ? (
+      {/* A code is nobody's name: only a name moves on to a new player. Many names read as a code, so digits tell. */}
+      {searched && !/\d/.test(typed) && !found.some((person) => person.reach === 'code') ? (
         <Button
           variant="ghost"
           size="sm"
