@@ -61,18 +61,18 @@ export const screenGroups: ScreenGroup[] = [
         path: realGroup,
         persona: 'macacos',
       },
-      ...['peladas', 'jogadores', 'jogadores?aba=geral', 'ranking'].map((area) => ({
-        title: `Real group: ${area}`,
-        path: `${realGroup}/${area}`,
-        persona: 'macacos' as const,
-      })),
-      ...['peladas', 'jogadores', 'caixa', 'campeonatos', 'jogadores?aba=geral', 'ranking'].map(
+      ...['peladas', 'jogadores?vista=lista', 'jogadores?vista=tabela', 'jogadores?aba=geral'].map(
         (area) => ({
-          title: `Empty group: ${area}`,
-          path: `${emptyGroup}/${area}`,
-          persona: 'organizer' as const,
+          title: `Real group: ${area}`,
+          path: `${realGroup}/${area}`,
+          persona: 'macacos' as const,
         }),
       ),
+      ...['peladas', 'jogadores', 'caixa', 'campeonatos', 'jogadores?aba=geral'].map((area) => ({
+        title: `Empty group: ${area}`,
+        path: `${emptyGroup}/${area}`,
+        persona: 'organizer' as const,
+      })),
       {
         title: 'Você: week, groups, the rest (organizer)',
         path: '/app/voce',
@@ -100,8 +100,23 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Session detail', path: nextSession, persona: 'organizer' },
       { title: 'Session detail (player)', path: nextSession, persona: 'player' },
       {
-        title: 'Jogadores: the roster (attribute table)',
+        title: 'Jogadores: Elenco, by width (list on a phone, table on a wide window)',
         path: `${group}/jogadores`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Jogadores: Elenco as the list (was Ranking geral)',
+        path: `${group}/jogadores?vista=lista`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Jogadores: Elenco as the list (member)',
+        path: `${group}/jogadores?vista=lista`,
+        persona: 'player',
+      },
+      {
+        title: 'Jogadores: Elenco as the attribute table',
+        path: `${group}/jogadores?vista=tabela`,
         persona: 'organizer',
       },
       { title: 'Group page (overview)', path: `${group}/sobre`, persona: 'player' },
@@ -113,8 +128,23 @@ export const screenGroups: ScreenGroup[] = [
       { title: 'Group page: settings', path: `${group}/sobre?aba=ajustes`, persona: 'organizer' },
       { title: 'Create group', path: '/app/grupo/novo', persona: 'organizer' },
       {
-        title: 'Jogadores: statistics overview',
+        title: 'Jogadores: Numeros, by width (overview on a phone, table on a wide window)',
         path: `${group}/jogadores?aba=geral`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Jogadores: Numeros as the table',
+        path: `${group}/jogadores?aba=geral&vista=tabela`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Old Ranking geral address (redirects to the Elenco list)',
+        path: `${group}/ranking`,
+        persona: 'organizer',
+      },
+      {
+        title: 'Old Elenco address (redirects to Jogadores)',
+        path: `${group}/elenco`,
         persona: 'organizer',
       },
       {
@@ -216,7 +246,6 @@ export const screenGroups: ScreenGroup[] = [
   {
     slice: '3. Ratings, stats, profiles, polls',
     screens: [
-      { title: 'Ranking', path: `${group}/ranking`, persona: 'player' },
       {
         title: 'Abilities deck (flip cards, guessing game)',
         path: `${group}/habilidades`,

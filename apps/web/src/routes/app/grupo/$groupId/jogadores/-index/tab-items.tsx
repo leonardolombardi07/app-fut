@@ -1,4 +1,4 @@
-import { HeartHandshake, LayoutDashboard, Sparkles, Table2, Trophy, UserRound } from 'lucide-react'
+import { HeartHandshake, LayoutDashboard, Sparkles, Trophy, UserRound } from 'lucide-react'
 import { type IntlShape } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { type TabItem } from '@/components/ui/tabs'
@@ -7,8 +7,8 @@ import { affinityTab } from './affinity/screen'
 import { type PlayersTab } from './search'
 
 /**
- * The views of the group's Jogadores, one row of tabs: its people, then
- * their numbers, then, for who may see ties (`ties.view`), the whole group's
+ * The views of the group's Jogadores, one row of tabs: its people (list or
+ * table), then their numbers (overview or table, one tab), then, for who may see ties (`ties.view`), the whole group's
  * affinity. The roster, the statistics and the affinity are drawn by three
  * components (`Roster`, `Stats`, `AffinityScreen`) that show the same row, so
  * moving between them reads as one screen.
@@ -23,7 +23,7 @@ export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<P
     },
     {
       value: 'geral',
-      label: intl.formatMessage({ id: 'stats.tab.overview' }),
+      label: intl.formatMessage({ id: 'stats.tab.numbers' }),
       icon: <LayoutDashboard className="size-4" />,
       testId: 'stats-tab-overview',
     },
@@ -50,12 +50,6 @@ export function tabItems(intl: IntlShape, seesTies: boolean): readonly TabItem<P
       label: intl.formatMessage({ id: 'stats.tab.rankings' }),
       icon: <Trophy className="size-4" />,
       testId: 'stats-tab-rankings',
-    },
-    {
-      value: 'tabela',
-      label: intl.formatMessage({ id: 'stats.tab.table' }),
-      icon: <Table2 className="size-4" />,
-      testId: 'stats-tab-table',
     },
     ...(seesTies
       ? [

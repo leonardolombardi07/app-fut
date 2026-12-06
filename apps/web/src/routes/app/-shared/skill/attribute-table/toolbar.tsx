@@ -1,6 +1,7 @@
 import { Position } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Columns3, ListFilter, Maximize2, Minimize2 } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
@@ -46,6 +47,9 @@ export function Toolbar({
   onOpenColumns,
   fullscreen,
   onFullscreenChange,
+  kind = 'table',
+  lead,
+  sort,
 }: {
   query: string
   onQueryChange: (query: string) => void
@@ -60,6 +64,12 @@ export function Toolbar({
   onOpenColumns: () => void
   fullscreen: boolean
   onFullscreenChange: (fullscreen: boolean) => void
+  /** The list has no columns to choose or full screen to go to; it has an order to pick instead. */
+  kind?: 'table' | 'list'
+  /** First on the line, such as the switch between the list and the table. */
+  lead?: ReactNode
+  /** The list's order, where the table's column and full screen buttons are. */
+  sort?: ReactNode
 }) {
   const intl = useIntl()
   const filtered = activeCount > 0 || query.trim() !== ''
@@ -67,6 +77,7 @@ export function Toolbar({
   return (
     <div className="@container flex flex-col gap-2" data-testid="attribute-toolbar">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 @7xl:flex-nowrap">
+        {lead === undefined ? null : <div className="order-1 shrink-0">{lead}</div>}
         <div className="order-2 ml-auto flex min-w-0 flex-1 items-center justify-end @7xl:order-3 @7xl:flex-none">
           <ExpandingSearch
             query={query}
@@ -90,31 +101,37 @@ export function Toolbar({
               </span>
             ) : null}
           </IconButton>
-          <IconButton
-            label={intl.formatMessage({ id: 'attribute.table.columns' })}
-            data-testid="attribute-columns-open"
-            className={iconClass}
-            onClick={onOpenColumns}
-          >
-            <Columns3 aria-hidden="true" className="size-4" />
-          </IconButton>
-          <IconButton
-            label={intl.formatMessage({
-              id: fullscreen ? 'attribute.table.fullscreen.exit' : 'attribute.table.fullscreen',
-            })}
-            aria-pressed={fullscreen}
-            data-testid="attribute-fullscreen"
-            className={iconClass}
-            onClick={() => {
-              onFullscreenChange(!fullscreen)
-            }}
-          >
-            {fullscreen ? (
-              <Minimize2 aria-hidden="true" className="size-4" />
-            ) : (
-              <Maximize2 aria-hidden="true" className="size-4" />
-            )}
-          </IconButton>
+          {kind === 'list' ? (
+            sort
+          ) : (
+            <>
+              <IconButton
+                label={intl.formatMessage({ id: 'attribute.table.columns' })}
+                data-testid="attribute-columns-open"
+                className={iconClass}
+                onClick={onOpenColumns}
+              >
+                <Columns3 aria-hidden="true" className="size-4" />
+              </IconButton>
+              <IconButton
+                label={intl.formatMessage({
+                  id: fullscreen ? 'attribute.table.fullscreen.exit' : 'attribute.table.fullscreen',
+                })}
+                aria-pressed={fullscreen}
+                data-testid="attribute-fullscreen"
+                className={iconClass}
+                onClick={() => {
+                  onFullscreenChange(!fullscreen)
+                }}
+              >
+                {fullscreen ? (
+                  <Minimize2 aria-hidden="true" className="size-4" />
+                ) : (
+                  <Maximize2 aria-hidden="true" className="size-4" />
+                )}
+              </IconButton>
+            </>
+          )}
         </div>
 
         <div

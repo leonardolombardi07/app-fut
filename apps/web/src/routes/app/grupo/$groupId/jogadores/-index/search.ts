@@ -16,10 +16,12 @@ export const StatsTab = z.enum(['geral', 'voce', 'duelo', 'destaques', 'rankings
 export type StatsTab = z.infer<typeof StatsTab>
 
 /**
- * The views of the group's Jogadores: its people as the attribute table
- * (`elenco`, the first, left out of the address), then their numbers, then
- * the whole group's affinity (`afinidade`, organizers only: `ties.view`;
- * anyone else lands on the table).
+ * The views of the group's Jogadores: its people (`elenco`, the first, left
+ * out of the address), then their numbers, then the whole group's affinity
+ * (`afinidade`, organizers only: `ties.view`; anyone else lands on the
+ * people). `tabela` is no tab of its own any more: the numbers' overview and
+ * table are one tab (`geral`) with two views, and an old link to it opens
+ * that tab on its table.
  */
 export const PlayersTab = z.enum(['elenco', ...StatsTab.options, 'afinidade'])
 export type PlayersTab = z.infer<typeof PlayersTab>
@@ -60,8 +62,18 @@ export const AffinitySearch = z.object({
   modo: AffinityView.optional().catch(undefined),
 })
 
+/**
+ * How the people, or the numbers, are shown: as a list (for the numbers, the
+ * overview) or as the table. Left out, it is the screen's width that picks:
+ * the list on a phone, the table on a wide window. Given, it is the person's
+ * choice and wins.
+ */
+export const View = z.enum(['lista', 'tabela'])
+export type View = z.infer<typeof View>
+
 export const PlayersSearch = StatsSearch.extend({
   ...AffinitySearch.shape,
   aba: PlayersTab.optional().catch(undefined),
+  vista: View.optional().catch(undefined),
 })
 export type PlayersSearch = z.infer<typeof PlayersSearch>

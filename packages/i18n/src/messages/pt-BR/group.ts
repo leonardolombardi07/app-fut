@@ -289,23 +289,6 @@ export const group = {
   'ledger.settings.visibility.spending': 'Também os gastos do caixa',
   'ledger.settings.visibility.everything': 'Tudo, inclusive quem deve',
 
-  'ranking.title': 'Ranking geral',
-  'ranking.sort': 'Ordenar por',
-  'ranking.sort.rating': 'Nota',
-  'ranking.sort.goals': 'Gols',
-  'ranking.sort.wins': 'Vitórias',
-  'ranking.sort.games': 'Jogos',
-  'ranking.row.rating': 'Nota {value}',
-  'ranking.row.goals': '{count, plural, =0 {0 gols} one {# gol} other {# gols}}',
-  'ranking.row.wins': '{count, plural, =0 {0 vitórias} one {# vitória} other {# vitórias}}',
-  'ranking.row.games': '{count, plural, =0 {0 jogos} one {# jogo} other {# jogos}}',
-  'ranking.transparent':
-    'As notas são abertas para todo mundo do grupo, e cada um vê como a sua é calculada.',
-  'ranking.quality':
-    'Parte dos jogos tem só o placar. Gols e assistências contam os jogos com detalhe.',
-  'ranking.empty.title': 'Ainda sem jogos',
-  'ranking.empty.description': 'Depois da primeira pelada com placar, o ranking aparece aqui.',
-
   'settings.identity.title': 'Cara do grupo',
   'settings.identity.name': 'Nome',
   'settings.identity.shortName': 'Nome curto',

@@ -34,17 +34,6 @@ export const statsMore = {
   'stats.record.minute': 'Aos {minute} min',
   'stats.record.fastestGoal.by': '{name}, pelo {team}',
 
-  'ranking.tab.attributes': 'Atributos',
-  'ranking.tab.position': 'Posição',
-  'ranking.tab.assists': 'Assistências',
-  'ranking.tab.presence': 'Presença',
-  'ranking.attribute': 'Atributo',
-  'ranking.line': 'Posição',
-  'ranking.row.assists': '{count, plural, one {# assistência} other {# assistências}}',
-  'ranking.row.presence': '{count, plural, one {# pelada} other {# peladas}}',
-  'ranking.empty.rating': 'Ninguém do grupo tem nota ainda.',
-  'ranking.empty.position': 'Ninguém com nota nesta posição ainda.',
-
   'stats.points.of': '{points} de {max, plural, one {# ponto} other {# pontos}}',
   'stats.points.help': 'Como contam os pontos?',
   'stats.points.help.short': 'Como contam?',

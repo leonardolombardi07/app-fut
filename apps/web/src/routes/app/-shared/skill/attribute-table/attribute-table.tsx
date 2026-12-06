@@ -24,6 +24,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Sheet } from '@/components/ui/sheet'
+import { useSplitView } from '@/components/ui/side-panel'
 import {
   removeMember,
   saveAttributes,
@@ -47,6 +48,7 @@ import { shownScore } from '../score-chip'
 import {
   columns,
   features,
+  labelOf,
   personSearch,
   type AttributeRow,
   type EditableInfo,
@@ -56,6 +58,7 @@ import {
 import { BulkBar, LeaveGuard } from './bulk-edit'
 import { ColumnsSheet } from './columns-sheet'
 import { FilterSheet, type Counts } from './filter-sheet'
+import { ActionsSheet, RosterList, SortMenu } from './list'
 import {
   columnFiltersOf,
   defaultSorting,
@@ -113,6 +116,8 @@ export function AttributeTable({
   removable = false,
   affinity,
   review,
+  view = 'tabela',
+  lead,
 }: {
   /** Keep it stable between renders: a new array rebuilds the table's rows. */
   rows: readonly AttributeRow[]
@@ -156,6 +161,16 @@ export function AttributeTable({
   review?:
     | { groupId: GroupId; about?: ReviewAbout; mayReview: (playerId: Player['id']) => boolean }
     | undefined
+  /**
+   * How the people are drawn: the table, or a list of one line each (a big
+   * number, the whole line pressed). Both read the same search, filters, order
+   * and draft, so switching keeps them. `auto` draws both and lets the width of
+   * the nearest `@container/views` show one (the list under 48rem), for a
+   * screen that has not measured itself yet.
+   */
+  view?: 'lista' | 'tabela' | 'auto'
+  /** First in the toolbar, such as the switch between the views. */
+  lead?: ReactNode
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -169,8 +184,9 @@ export function AttributeTable({
   /* Which sheet is open, for whom: the scores, or what an organizer edits about the player. */
   const [editing, setEditing] = useState<{
     playerId: Player['id']
-    what: 'attributes' | 'playstyles' | 'player' | 'remove' | 'ties'
+    what: 'actions' | 'attributes' | 'playstyles' | 'player' | 'remove' | 'ties'
   }>()
+  const split = useSplitView()
   /*
    * While the organizer types scores, rows stay where they are: a row that
    * jumped away on every save would lose their place. Any new order, filter
@@ -424,8 +440,8 @@ export function AttributeTable({
   const tiesGroup =
     selected?.membership?.groupId ?? rows.find((row) => row.membership)?.membership?.groupId
 
-  const body: ReactNode = (
-    <>
+  function head(kind: 'table' | 'list'): ReactNode {
+    return (
       <div className="flex shrink-0 flex-col gap-2">
         <Toolbar
           query={query}
@@ -443,6 +459,21 @@ export function AttributeTable({
           }}
           fullscreen={fullscreen}
           onFullscreenChange={setFullscreen}
+          kind={kind}
+          lead={lead}
+          sort={
+            <SortMenu
+              sorting={sorting}
+              onSortingChange={(next) => {
+                setFrozen(undefined)
+                setSorting(next)
+              }}
+              labelOfColumn={(id) => {
+                const info = table.getColumn(id)?.columnDef.meta?.info
+                return intl.formatMessage({ id: info ? labelOf(info) : 'attribute.rating' })
+              }}
+            />
+          }
         />
         {draft.size > 0 ? (
           <BulkBar
@@ -472,100 +503,11 @@ export function AttributeTable({
           </p>
         ) : null}
       </div>
-      {/*
-       * Focusable, so the columns off screen can be reached with the keyboard.
-       * It takes the pane's room, so the pages sit right under it at the
-       * bottom of the screen; with nothing to show, the empty state does.
-       */}
-      <div
-        ref={region}
-        className={cn(
-          'scroll-thin relative min-h-0 overflow-auto',
-          shown.length > 0 && 'flex-1',
-          !fullscreen && '-mx-4 md:mx-0',
-        )}
-        role="region"
-        aria-label={caption}
-        tabIndex={0}
-      >
-        <table
-          ref={tableRef}
-          className="table-fixed border-collapse text-sm"
-          data-testid="attribute-table"
-        >
-          <caption className="sr-only">{caption}</caption>
-          <colgroup>
-            {table.getVisibleLeafColumns().map((column) => (
-              <col key={column.id} data-column={column.id} />
-            ))}
-          </colgroup>
-          <thead>
-            {table.getHeaderGroups().map((headerGroup) => (
-              <tr key={headerGroup.id} className="border-b border-border">
-                {headerGroup.headers.map((header) => {
-                  const { column } = header
-                  const direction = column.getIsSorted()
-                  return (
-                    <th
-                      key={header.id}
-                      scope="col"
-                      className={column.columnDef.meta?.headClass}
-                      aria-sort={
-                        column.getCanSort()
-                          ? direction === false
-                            ? 'none'
-                            : direction === 'desc'
-                              ? 'descending'
-                              : 'ascending'
-                          : undefined
-                      }
-                    >
-                      <table.FlexRender header={header} />
-                    </th>
-                  )
-                })}
-              </tr>
-            ))}
-          </thead>
-          <tbody>
-            <SpacerRow height={virtual.before} columns={columnCount} />
-            {virtual.rows.map((item) => {
-              const row = pages.rows[item.index]
-              if (row === undefined) return null
-              return (
-                <tr
-                  key={row.id}
-                  ref={virtual.measure}
-                  data-index={item.index}
-                  className={cn(
-                    'border-b border-border hover:bg-surface-muted',
-                    openId === row.id && 'bg-surface-muted',
-                  )}
-                >
-                  {row.getVisibleCells().map((cell) => {
-                    const cellMeta = cell.column.columnDef.meta
-                    return cellMeta?.info.kind === 'player' ? (
-                      <th key={cell.id} scope="row" className={cellMeta.cellClass}>
-                        <table.FlexRender cell={cell} />
-                      </th>
-                    ) : (
-                      <td
-                        key={cell.id}
-                        className={cellMeta?.cellClass}
-                        data-column={cell.column.id}
-                      >
-                        <table.FlexRender cell={cell} />
-                      </td>
-                    )
-                  })}
-                </tr>
-              )
-            })}
-            <SpacerRow height={virtual.after} columns={columnCount} />
-          </tbody>
-        </table>
-      </div>
-      <Pager pages={pages} unfiltered={data.length} testId="attribute" />
+    )
+  }
+
+  const empty: ReactNode = (
+    <>
       {shown.length === 0 ? (
         <EmptyState
           title={intl.formatMessage({ id: 'attribute.table.empty' })}
@@ -583,7 +525,11 @@ export function AttributeTable({
           }
         />
       ) : null}
+    </>
+  )
 
+  const sheets: ReactNode = (
+    <>
       <FilterSheet
         open={sheet === 'filters'}
         onOpenChange={(open) => {
@@ -727,17 +673,167 @@ export function AttributeTable({
         ) : null}
       </Sheet>
       <LeaveGuard count={draft.size} />
+      <ActionsSheet
+        open={editing?.what === 'actions' && selected !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setEditing(undefined)
+        }}
+        meta={meta}
+        player={selected?.player}
+        membership={selected?.membership}
+        onOpenPlayer={
+          onOpenPlayer
+            ? (playerId) => {
+                setEditing(undefined)
+                onOpenPlayer(playerId)
+              }
+            : undefined
+        }
+      />
     </>
   )
 
+  /* Before the screen has measured itself both are drawn, and the container's width shows one. */
+  const both = view === 'auto'
+  /* The table pane holds the sheets wherever it is drawn: in full screen they must open over it. */
+  const tableView: ReactNode =
+    view === 'lista' ? null : (
+      <div className={both ? 'hidden @3xl/views:contents' : 'contents'}>
+        <TablePane
+          fullscreen={fullscreen}
+          onFullscreenChange={setFullscreen}
+          caption={caption}
+          testId="attribute"
+        >
+          {head('table')}
+          {/*
+           * Focusable, so the columns off screen can be reached with the keyboard.
+           * It takes the pane's room, so the pages sit right under it at the
+           * bottom of the screen; with nothing to show, the empty state does.
+           */}
+          <div
+            ref={region}
+            className={cn(
+              'scroll-thin relative min-h-0 overflow-auto',
+              shown.length > 0 && 'flex-1',
+              !fullscreen && '-mx-4 md:mx-0',
+            )}
+            role="region"
+            aria-label={caption}
+            tabIndex={0}
+          >
+            <table
+              ref={tableRef}
+              className="table-fixed border-collapse text-sm"
+              data-testid="attribute-table"
+            >
+              <caption className="sr-only">{caption}</caption>
+              <colgroup>
+                {table.getVisibleLeafColumns().map((column) => (
+                  <col key={column.id} data-column={column.id} />
+                ))}
+              </colgroup>
+              <thead>
+                {table.getHeaderGroups().map((headerGroup) => (
+                  <tr key={headerGroup.id} className="border-b border-border">
+                    {headerGroup.headers.map((header) => {
+                      const { column } = header
+                      const direction = column.getIsSorted()
+                      return (
+                        <th
+                          key={header.id}
+                          scope="col"
+                          className={column.columnDef.meta?.headClass}
+                          aria-sort={
+                            column.getCanSort()
+                              ? direction === false
+                                ? 'none'
+                                : direction === 'desc'
+                                  ? 'descending'
+                                  : 'ascending'
+                              : undefined
+                          }
+                        >
+                          <table.FlexRender header={header} />
+                        </th>
+                      )
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                <SpacerRow height={virtual.before} columns={columnCount} />
+                {virtual.rows.map((item) => {
+                  const row = pages.rows[item.index]
+                  if (row === undefined) return null
+                  return (
+                    <tr
+                      key={row.id}
+                      ref={virtual.measure}
+                      data-index={item.index}
+                      className={cn(
+                        'border-b border-border hover:bg-surface-muted',
+                        openId === row.id && 'bg-surface-muted',
+                      )}
+                    >
+                      {row.getVisibleCells().map((cell) => {
+                        const cellMeta = cell.column.columnDef.meta
+                        return cellMeta?.info.kind === 'player' ? (
+                          <th key={cell.id} scope="row" className={cellMeta.cellClass}>
+                            <table.FlexRender cell={cell} />
+                          </th>
+                        ) : (
+                          <td
+                            key={cell.id}
+                            className={cellMeta?.cellClass}
+                            data-column={cell.column.id}
+                          >
+                            <table.FlexRender cell={cell} />
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+                <SpacerRow height={virtual.after} columns={columnCount} />
+              </tbody>
+            </table>
+          </div>
+          <Pager pages={pages} unfiltered={data.length} testId="attribute" />
+          {empty}
+          {sheets}
+        </TablePane>
+      </div>
+    )
+  const listView: ReactNode =
+    view === 'tabela' ? null : (
+      <div
+        className={cn('flex flex-col gap-2', both && '@3xl/views:hidden')}
+        data-testid="attribute-list-view"
+      >
+        {head('list')}
+        {shown.length === 0 ? null : (
+          <RosterList
+            rows={pages.rows}
+            meta={meta}
+            sortId={sorting[0]?.id}
+            onPress={(playerId) => {
+              /* Beside the list from tablet width; on a phone, what can be done first. */
+              if (onOpenPlayer && split) onOpenPlayer(playerId)
+              else setEditing({ playerId, what: 'actions' })
+            }}
+          />
+        )}
+        <Pager pages={pages} unfiltered={data.length} testId="attribute-list" />
+        {empty}
+        {both ? null : sheets}
+      </div>
+    )
+
   return (
-    <TablePane
-      fullscreen={fullscreen}
-      onFullscreenChange={setFullscreen}
-      caption={caption}
-      testId="attribute"
-    >
-      {body}
-    </TablePane>
+    <>
+      {listView}
+      {tableView}
+    </>
   )
 }
