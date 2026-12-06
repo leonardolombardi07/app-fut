@@ -199,6 +199,10 @@ import {
   joinWayOf,
   reachOf as personReach,
   type PlayerCode,
+  deciderOf,
+  extraTimeOf,
+  shootoutState,
+  type ShootoutStyle,
 } from '@repo/domain'
 import { z } from 'zod'
 import { type Db } from './db'
@@ -597,10 +601,83 @@ function playedIn(ctx: Context, match: Match) {
   }
 }
 
-function inMatch(match: Match, teamId: TeamId): void {
+function inMatch(match: Pick<Match, 'homeTeamId' | 'awayTeamId'>, teamId: TeamId): void {
   if (teamId !== match.homeTeamId && teamId !== match.awayTeamId) {
     refuse('invalid', 'Not a team of this match')
   }
+}
+
+function matchLog(ctx: Context, matchId: MatchId): MatchEvent[] {
+  return ctx.db.rows('matchEvents').filter((event) => event.matchId === matchId)
+}
+
+/** A shoot-out as the commands that write one take it, without its line's stamp. */
+type ShootoutInput = Omit<CommandData<'recordShootout'>, 'eventId' | 'matchId' | 'at' | 'seq'>
+
+/**
+ * Everything a shoot-out must be before the first write: its teams are the
+ * match's, its kick ids are new and unique (`ids` holds those already used by
+ * the same command), and kicks written whole decide it.
+ */
+function checkShootout(
+  ctx: Context,
+  match: Pick<Match, 'homeTeamId' | 'awayTeamId'>,
+  input: ShootoutInput,
+  ids: Set<MatchEventId>,
+): void {
+  if (input.first !== undefined) inMatch(match, input.first)
+  for (const kick of input.kicks ?? []) {
+    inMatch(match, kick.teamId)
+    if (ids.has(kick.eventId) || ctx.db.get('matchEvents', kick.eventId)) {
+      refuse('conflict', 'This event id is taken')
+    }
+    ids.add(kick.eventId)
+  }
+  if (input.kicks === undefined) return
+  function sideOf(teamId: TeamId): 'home' | 'away' {
+    return teamId === match.homeTeamId ? 'home' : 'away'
+  }
+  const state = shootoutState(
+    input.kicks.map((kick) => ({ side: sideOf(kick.teamId), scored: kick.outcome === 'scored' })),
+    input.bestOf,
+    input.first === undefined ? undefined : sideOf(input.first),
+  )
+  if (state.winner === undefined) refuse('invalid', 'These kicks do not decide it')
+}
+
+/** Put a shoot-out's line, then each of its kicks one `seq` later, in order. */
+function putShootout(
+  ctx: Context,
+  base: Omit<Extract<MatchEvent, { type: 'shootout' }>, 'type' | 'bestOf'>,
+  input: ShootoutInput,
+): void {
+  const style: ShootoutStyle | undefined = input.style
+  ctx.db.put('matchEvents', {
+    ...base,
+    type: 'shootout',
+    bestOf: input.bestOf,
+    ...(style === undefined ? {} : { style }),
+    ...(input.first === undefined ? {} : { first: input.first }),
+    ...(input.score === undefined ? {} : { score: input.score }),
+  })
+  input.kicks?.forEach((kick, index) => {
+    ctx.db.put('matchEvents', {
+      id: kick.eventId,
+      matchId: base.matchId,
+      at: base.at,
+      seq: base.seq + index + 1,
+      recordedBy: base.recordedBy,
+      source: base.source,
+      status: base.status,
+      type: 'kick',
+      shootoutId: base.id,
+      teamId: kick.teamId,
+      order: index + 1,
+      outcome: kick.outcome,
+      ...(kick.takerId === undefined ? {} : { takerId: kick.takerId }),
+      ...(kick.keeperId === undefined ? {} : { keeperId: kick.keeperId }),
+    })
+  })
 }
 
 /** Refuse anyone who is neither in the group nor in the session. */
@@ -2398,6 +2475,23 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ids.add(goal.eventId)
       if (goal.scorerId !== undefined) scorers.push(goal.scorerId)
     }
+    if (input.period === undefined && input.goals.some((goal) => goal.extraTime === true)) {
+      refuse('invalid', 'A goal in extra time needs extra time')
+    }
+    /* Extra time, the shoot-out or the decider: checked here too, before any write. */
+    for (const line of [input.period, input.shootout, input.decider]) {
+      if (line === undefined) continue
+      if (ids.has(line.eventId) || ctx.db.get('matchEvents', line.eventId)) {
+        refuse('conflict', 'This event id is taken')
+      }
+      ids.add(line.eventId)
+    }
+    if (input.shootout !== undefined) checkShootout(ctx, match, input.shootout, ids)
+    if (input.decider !== undefined) inMatch(match, input.decider.teamId)
+    for (const kick of input.shootout?.kicks ?? []) {
+      if (kick.takerId !== undefined) scorers.push(kick.takerId)
+      if (kick.keeperId !== undefined) scorers.push(kick.keeperId)
+    }
     mayPlay(ctx, session, scorers)
     /* No start time: nobody ran a clock, so nothing here can invent minutes. */
     ctx.db.put('matches', { ...match, status: 'finished', endedAt: input.at })
@@ -2411,6 +2505,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         source: 'admin' as const,
         status: 'official' as const,
         ...(goal.minute === undefined ? {} : { minute: goal.minute }),
+        ...(goal.extraTime === true ? { extraTime: true as const } : {}),
       }
       if (goal.ownGoal) {
         /* Stored on the team of whoever put it in: the other one. */
@@ -2430,6 +2525,43 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ...(goal.scorerId === undefined ? {} : { scorerId: goal.scorerId }),
       })
     })
+    /* After the goals, each with the next `seq`: extra time, then the shoot-out and its kicks, or the decider. */
+    let seq = input.goals.length
+    function lineBase(id: MatchEventId) {
+      const base = {
+        id,
+        matchId: match.id,
+        at: input.at,
+        seq,
+        recordedBy,
+        source: 'admin' as const,
+        status: 'official' as const,
+      }
+      seq += 1
+      return base
+    }
+    if (input.period !== undefined) {
+      const { eventId, goldenGoal, untracked } = input.period
+      ctx.db.put('matchEvents', {
+        ...lineBase(eventId),
+        type: 'period',
+        period: 'extraTime',
+        ...(goldenGoal === undefined ? {} : { goldenGoal }),
+        ...(untracked === undefined ? {} : { untracked }),
+      })
+    }
+    if (input.shootout !== undefined) {
+      putShootout(ctx, lineBase(input.shootout.eventId), input.shootout)
+    }
+    if (input.decider !== undefined) {
+      const { eventId, teamId, by } = input.decider
+      ctx.db.put('matchEvents', {
+        ...lineBase(eventId),
+        type: 'decider',
+        teamId,
+        ...(by === undefined ? {} : { by }),
+      })
+    }
     if (input.keepAsTeams) teamsFollow(ctx, session, input.home, input.away)
   },
 
@@ -2705,7 +2837,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (input.teamId !== match.homeTeamId && input.teamId !== match.awayTeamId) {
       refuse('invalid', 'The decider must be one of the two teams')
     }
-    ctx.db.put('matchEvents', { ...base, type: 'decider', teamId: input.teamId })
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'decider',
+      teamId: input.teamId,
+      ...(input.by === undefined ? {} : { by: input.by }),
+    })
   },
 
   recordGoal(ctx, input) {
@@ -2718,6 +2855,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...(input.scorerId === undefined ? {} : { scorerId: input.scorerId }),
       ...(input.assistId === undefined ? {} : { assistId: input.assistId }),
       ...(input.penalty === undefined ? {} : { penalty: input.penalty }),
+      ...(input.extraTime === undefined ? {} : { extraTime: input.extraTime }),
       ...(input.minute === undefined ? {} : { minute: input.minute }),
       ...(input.description === undefined ? {} : { description: input.description }),
     })
@@ -2731,6 +2869,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       type: 'ownGoal',
       teamId: input.teamId,
       ...(input.playerId === undefined ? {} : { playerId: input.playerId }),
+      ...(input.extraTime === undefined ? {} : { extraTime: input.extraTime }),
       ...(input.minute === undefined ? {} : { minute: input.minute }),
       ...(input.description === undefined ? {} : { description: input.description }),
     })
@@ -2767,8 +2906,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   voidEvent(ctx, input) {
     const { base } = eventBase(ctx, input)
     const target = found(ctx.db.get('matchEvents', input.targetId), 'Event')
-    /* Play, a W.O. or a decider can be taken back; claims have their own answers. */
-    const voidable = isPlayEvent(target) || target.type === 'walkover' || target.type === 'decider'
+    /* Play, a W.O., a decider, extra time, a shoot-out or a kick can be taken back; claims have their own answers. */
+    const voidable =
+      isPlayEvent(target) ||
+      target.type === 'walkover' ||
+      target.type === 'decider' ||
+      target.type === 'period' ||
+      target.type === 'shootout' ||
+      target.type === 'kick'
     if (target.matchId !== input.matchId || !voidable) {
       refuse('conflict', 'Not play of this match')
     }
@@ -4171,6 +4316,89 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (taken) refuse('conflict', 'This code is taken')
     ctx.db.put('players', Player.parse({ ...rest, code: input.code }))
   },
+
+  recordPeriod(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    if (extraTimeOf(matchLog(ctx, match.id)) !== undefined) {
+      refuse('conflict', 'Extra time already began')
+    }
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'period',
+      period: 'extraTime',
+      ...(input.goldenGoal === undefined ? {} : { goldenGoal: input.goldenGoal }),
+      ...(input.untracked === undefined ? {} : { untracked: input.untracked }),
+    })
+  },
+
+  recordShootout(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    checkShootout(ctx, match, input, new Set([base.id]))
+    putShootout(ctx, base, input)
+  },
+
+  recordKick(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    inMatch(match, input.teamId)
+    const shootout = deciderOf(match, matchLog(ctx, match.id))
+    /* Only the match's standing shoot-out, played kick by kick, takes a kick. */
+    if (
+      shootout?.kind !== 'shootout' ||
+      shootout.eventId !== input.shootoutId ||
+      shootout.state === undefined
+    ) {
+      refuse('conflict', 'Not the shoot-out being played')
+    }
+    if (shootout.winner !== undefined) refuse('conflict', 'This shoot-out is decided')
+    if (shootout.kicks.some((kick) => kick.order === input.order)) {
+      refuse('conflict', 'This kick was already taken')
+    }
+    ctx.db.put('matchEvents', {
+      ...base,
+      type: 'kick',
+      shootoutId: input.shootoutId,
+      teamId: input.teamId,
+      order: input.order,
+      outcome: input.outcome,
+      ...(input.takerId === undefined ? {} : { takerId: input.takerId }),
+      ...(input.keeperId === undefined ? {} : { keeperId: input.keeperId }),
+    })
+  },
+
+  amendKick(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    const { content } = input
+    inMatch(match, content.teamId)
+    const original = found(ctx.db.get('matchEvents', input.targetId), 'Event')
+    if (
+      original.matchId !== match.id ||
+      original.type !== 'kick' ||
+      original.status !== 'official'
+    ) {
+      refuse('conflict', 'Only a kick of this match can be amended')
+    }
+    if (ctx.db.get('matchEvents', input.replacementId)) refuse('conflict', 'This event id is taken')
+    const replaced = matchLog(ctx, match.id).some(
+      (event) => event.type === 'void' && event.targetId === original.id,
+    )
+    /* Two edits of one kick must not become two kicks. */
+    if (replaced) refuse('conflict', 'This kick was already changed')
+    /* Append-only: void the kick and append its new version, with its shoot-out and order. */
+    ctx.db.put('matchEvents', { ...base, type: 'void', targetId: original.id })
+    ctx.db.put('matchEvents', {
+      ...base,
+      id: input.replacementId,
+      at: original.at,
+      seq: original.seq,
+      type: 'kick',
+      shootoutId: original.shootoutId,
+      order: original.order,
+      teamId: content.teamId,
+      outcome: content.outcome,
+      ...(content.takerId === undefined ? {} : { takerId: content.takerId }),
+      ...(content.keeperId === undefined ? {} : { keeperId: content.keeperId }),
+    })
+  },
 }
 
 /* --------------------------------- Deleting --------------------------------- */
@@ -4476,6 +4704,10 @@ const historied = [
   /* Through a call, a team or a player joins a championship. */
   'decideApplication',
   'answerInvitation',
+  /* A shoot-out leaves a result line once it is decided. */
+  'recordShootout',
+  'recordKick',
+  'amendKick',
 ] as const satisfies readonly CommandName[]
 type Historied = (typeof historied)[number]
 
@@ -4562,6 +4794,18 @@ function historyOf(name: Historied, ctx: Context, data: unknown, before: Before)
     case 'recordDecider': {
       const { matchId } = commands.finishMatch.input.pick({ matchId: true }).parse(input)
       return matchEntry(matchId, { kind: 'result', matchId })
+    }
+    case 'recordShootout':
+    case 'recordKick':
+    case 'amendKick': {
+      /* Only once the shoot-out is decided: a kick that decides nothing leaves no line. */
+      const { matchId } = z.object({ matchId: MatchId }).parse(input)
+      const match = ctx.db.get('matches', matchId)
+      if (!match) return []
+      const decider = deciderOf(match, matchLog(ctx, matchId))
+      return decider?.kind === 'shootout' && decider.winner !== undefined
+        ? matchEntry(matchId, { kind: 'result', matchId })
+        : []
     }
     case 'voidEvent': {
       const { matchId } = commands.voidEvent.input.parse(input)

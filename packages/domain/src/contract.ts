@@ -116,6 +116,9 @@ import { Lineup, TeamSize } from './lineup'
 import {
   AbandonDecision,
   CardColour,
+  DeciderBy,
+  KickContent,
+  KickOutcome,
   LineupChange,
   Match,
   MatchEvent,
@@ -124,6 +127,11 @@ import {
   MomentKind,
   MomentPlayers,
   PlayContent,
+  ShootoutScore,
+  ShootoutStyle,
+  maxKicks,
+  maxShootoutKicks,
+  minShootoutKicks,
   momentIsEmpty,
 } from './match'
 import { Markdown } from './markdown'
@@ -269,6 +277,42 @@ const eventStamp = {
   at: Instant,
   seq: z.number().int().nonnegative(),
 }
+
+/*
+ * What settles a level game beyond normal time (design/match-deciders.md),
+ * shared by the commands that write it live and by those that write it down afterwards.
+ */
+
+/** Extra time: `goldenGoal`, the first goal ends it; `untracked`, which goals were in it is not said. */
+const periodInput = {
+  goldenGoal: z.literal(true).optional(),
+  untracked: z.literal(true).optional(),
+}
+
+/** One kick of a shoot-out written whole: its order is its place in the list. */
+const shootoutKickInput = z.object({
+  eventId: MatchEventId,
+  teamId: TeamId,
+  outcome: KickOutcome,
+  takerId: PlayerId.optional(),
+  keeperId: PlayerId.optional(),
+})
+
+/** A shoot-out: neither `score` nor `kicks` starts it live; one of them writes it down whole. */
+const shootoutInput = {
+  style: ShootoutStyle.optional(),
+  bestOf: z.number().int().min(minShootoutKicks).max(maxShootoutKicks),
+  first: TeamId.optional(),
+  score: ShootoutScore.optional(),
+  kicks: z.array(shootoutKickInput).max(maxKicks).optional(),
+}
+
+function notScoreAndKicks(input: { score?: unknown; kicks?: unknown }): boolean {
+  return input.score === undefined || input.kicks === undefined
+}
+
+/** A kick as a command takes it: what it says, without its line's identity. */
+const kickInput = KickContent.omit({ type: true })
 
 /** The two sides of a session match, snapshot into it. */
 const matchUp = {
@@ -909,24 +953,43 @@ export const commands = {
     input: z.object(matchUp),
     touches: ['matches', 'teams', 'sessions', 'nextMatches'],
   }),
-  /** A match entered after it happened: the result, and as much more as is known. */
+  /**
+   * A match entered after it happened: the result, and as much more as is known.
+   * Extra time, a shoot-out (its score, or every kick) or who won a level game
+   * come after the goals, all in one write; never both a shoot-out and a decider.
+   */
   recordMatch: command({
-    input: z.object({
-      ...matchUp,
-      goals: z
-        .array(
-          z.object({
-            eventId: MatchEventId,
-            /** The team the goal counts for. */
-            teamId: TeamId,
-            /** Who scored, or with `ownGoal` who put it in their own net, of the other team. */
-            scorerId: PlayerId.optional(),
-            ownGoal: z.literal(true).optional(),
-            minute: MatchMinute.optional(),
-          }),
-        )
-        .max(100),
-    }),
+    input: z
+      .object({
+        ...matchUp,
+        goals: z
+          .array(
+            z.object({
+              eventId: MatchEventId,
+              /** The team the goal counts for. */
+              teamId: TeamId,
+              /** Who scored, or with `ownGoal` who put it in their own net, of the other team. */
+              scorerId: PlayerId.optional(),
+              ownGoal: z.literal(true).optional(),
+              minute: MatchMinute.optional(),
+              /** Scored in extra time: needs `period`. */
+              extraTime: z.literal(true).optional(),
+            }),
+          )
+          .max(100),
+        period: z.object({ eventId: MatchEventId, ...periodInput }).optional(),
+        shootout: z
+          .object({ eventId: MatchEventId, ...shootoutInput })
+          .refine(notScoreAndKicks, 'A shoot-out is its score or its kicks, not both')
+          .optional(),
+        decider: z
+          .object({ eventId: MatchEventId, teamId: TeamId, by: DeciderBy.optional() })
+          .optional(),
+      })
+      .refine(
+        (input) => input.shootout === undefined || input.decider === undefined,
+        'A shoot-out or a decider, not both',
+      ),
     touches: ['matches', 'matchEvents', 'teams'],
   }),
   /** Undo of discarding. */
@@ -1026,6 +1089,8 @@ export const commands = {
       scorerId: PlayerId.optional(),
       assistId: PlayerId.optional(),
       penalty: z.literal(true).optional(),
+      /** Scored in extra time. */
+      extraTime: z.literal(true).optional(),
       minute: MatchMinute.optional(),
       description: Markdown.optional(),
     }),
@@ -1037,6 +1102,7 @@ export const commands = {
       ...eventStamp,
       teamId: TeamId,
       playerId: PlayerId.optional(),
+      extraTime: z.literal(true).optional(),
       minute: MatchMinute.optional(),
       description: Markdown.optional(),
     }),
@@ -1101,8 +1167,12 @@ export const commands = {
     touches: ['matchEvents', 'matches', 'competitions'],
   }),
 
+  /**
+   * Who won a level game when no shoot-out score is known, or by lots. Any
+   * match, not only a knockout's. Absent `by`: penalties.
+   */
   recordDecider: command({
-    input: z.object({ ...eventStamp, teamId: TeamId }),
+    input: z.object({ ...eventStamp, teamId: TeamId, by: DeciderBy.optional() }),
     touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   claimGoal: command({
@@ -1902,6 +1972,44 @@ export const commands = {
   setPlayerCode: command({
     input: z.object({ code: PlayerCode.nullable() }),
     touches: ['players'],
+  }),
+
+  /* Beyond normal time (design/match-deciders.md): none of it is play. */
+  /** Extra time began. Refused while one stands. */
+  recordPeriod: command({
+    input: z.object({ ...eventStamp, ...periodInput }),
+    touches: ['matchEvents'],
+  }),
+  /**
+   * A shoot-out. With neither `score` nor `kicks` it starts, live. With `score`
+   * it is written down afterwards; with `kicks`, all of them at once, in order
+   * (each kick's `order` is its index plus 1, its `seq` the stamp's plus index
+   * plus 1), and they must decide it. It replaces any earlier shoot-out or decider.
+   */
+  recordShootout: command({
+    input: z
+      .object({ ...eventStamp, ...shootoutInput })
+      .refine(notScoreAndKicks, 'A shoot-out is its score or its kicks, not both'),
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
+  }),
+  /** One kick of the match's standing shoot-out, live. */
+  recordKick: command({
+    input: z.object({ ...eventStamp, ...kickInput.shape }),
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
+  }),
+  /**
+   * Edit a kick, as `amendEvent` edits a line of play: a void of it and its new
+   * version, which keeps its shoot-out and its order.
+   */
+  amendKick: command({
+    input: z.object({
+      /** The void that cancels the kick as it was. */
+      ...eventStamp,
+      targetId: MatchEventId,
+      replacementId: MatchEventId,
+      content: kickInput.omit({ shootoutId: true, order: true }),
+    }),
+    touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
 } as const
 

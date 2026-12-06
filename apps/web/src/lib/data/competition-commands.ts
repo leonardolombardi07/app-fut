@@ -18,6 +18,7 @@ import {
   type GameFormat,
   type MatchPlan,
   type RulingBody,
+  type Score,
   type Stage,
   type StageId,
   type TeamChange,
@@ -27,6 +28,7 @@ import {
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
+import { saveDecider, type DeciderInput } from './commands'
 import { stamp } from './match-log'
 import { send } from './send'
 import { boardTeam } from './team-commands'
@@ -189,23 +191,37 @@ export function restoreGame(input: { matchId: MatchId }): Promise<boolean> {
 /**
  * A championship result entered after the fact: the game starts, its goals
  * are logged and it ends, confirmed. The format moves on from it: a wrong result is
- * corrected in the game's log.
+ * corrected in the game's log. What settled a level game (extra time, a
+ * shoot-out, who won) is written after the goals and before the end, so the
+ * bracket moves once. `extraGoals`: that many of each side's goals, the last
+ * ones, were scored in extra time (with `period` only).
  */
-export async function recordResult(input: {
-  matchId: MatchId
-  home: number
-  away: number
-}): Promise<boolean> {
+export async function recordResult(
+  input: {
+    matchId: MatchId
+    home: number
+    away: number
+    extraGoals?: Score
+  } & DeciderInput,
+): Promise<boolean> {
   const match = collections().matches.get(input.matchId)
   if (!match) return false
   if (match.status === 'scheduled') {
     if (!(await send('startMatch', { matchId: input.matchId, at: now() }))) return false
   }
+  const extra =
+    input.period === undefined ? { home: 0, away: 0 } : (input.extraGoals ?? { home: 0, away: 0 })
   const scorers = [
-    ...Array.from({ length: input.home }, () => match.homeTeamId),
-    ...Array.from({ length: input.away }, () => match.awayTeamId),
+    ...Array.from({ length: input.home }, (_, index) => ({
+      teamId: match.homeTeamId,
+      extraTime: index >= input.home - extra.home,
+    })),
+    ...Array.from({ length: input.away }, (_, index) => ({
+      teamId: match.awayTeamId,
+      extraTime: index >= input.away - extra.away,
+    })),
   ]
-  for (const teamId of scorers) {
+  for (const { teamId, extraTime } of scorers) {
     const base = stamp(input.matchId)
     const ok = await send('recordGoal', {
       eventId: base.id,
@@ -213,9 +229,18 @@ export async function recordResult(input: {
       at: base.at,
       seq: base.seq,
       teamId,
+      ...(extraTime ? { extraTime: true as const } : {}),
     })
     if (!ok) return false
   }
+  const { period, shootout, decider } = input
+  const settled = await saveDecider({
+    matchId: input.matchId,
+    ...(period === undefined ? {} : { period }),
+    ...(shootout === undefined ? {} : { shootout }),
+    ...(decider === undefined ? {} : { decider }),
+  })
+  if (!settled) return false
   return send('finishMatch', { matchId: input.matchId, at: now() })
 }
 
