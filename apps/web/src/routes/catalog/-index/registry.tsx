@@ -44,6 +44,7 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 import { Switch } from '@/components/ui/switch'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { TeamPaint } from '@/components/ui/team-paint'
+import { Toast } from '@/components/ui/toast'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 
@@ -53,6 +54,10 @@ const sky = namedColour('celeste') ?? kitColour('blue')
 const navy = namedColour('azul marinho') ?? kitColour('black')
 
 /** A made-up picture in the theme's own colours: a pitch with a ball, wider than tall. */
+function noop(): void {
+  /* A demo's button does nothing. */
+}
+
 function useDemoPicture(): ImageBitmap | undefined {
   const [picture, setPicture] = useState<ImageBitmap>()
   useEffect(() => {
@@ -1517,6 +1522,94 @@ export const catalog: CatalogEntry[] = [
       { name: 'on', render: () => <SwitchDemo initial /> },
       { name: 'disabled', render: () => <SwitchDemo initial={false} disabled /> },
       { name: 'with help', render: () => <FieldControlsDemo control="switch" /> },
+    ],
+  },
+  {
+    id: 'toast',
+    title: 'Toast',
+    states: [
+      {
+        name: 'a failure',
+        render: () => (
+          <Toast
+            tone="danger"
+            duration={600_000}
+            labels={{ dismiss: 'Fechar aviso' }}
+            onDismiss={noop}
+          >
+            Sem conexão. Nada foi salvo; tente de novo.
+          </Toast>
+        ),
+      },
+      {
+        name: 'a failure with long text',
+        render: () => (
+          <Toast
+            tone="danger"
+            duration={600_000}
+            labels={{ dismiss: 'Fechar aviso' }}
+            onDismiss={noop}
+          >
+            Isso mudou enquanto você olhava. Confira e tente de novo.
+          </Toast>
+        ),
+      },
+      {
+        name: 'something removed, with Desfazer',
+        render: () => (
+          <Toast
+            tone="removed"
+            duration={600_000}
+            action={{ label: 'Desfazer', onClick: noop }}
+            labels={{ dismiss: 'Fechar aviso' }}
+            onDismiss={noop}
+          >
+            Time Amarelo excluído
+          </Toast>
+        ),
+      },
+      {
+        name: 'on a phone: the width it gets',
+        render: () => (
+          <div className="flex w-80 justify-center">
+            <Toast
+              tone="removed"
+              duration={600_000}
+              action={{ label: 'Desfazer', onClick: noop }}
+              labels={{ dismiss: 'Fechar aviso' }}
+              onDismiss={noop}
+            >
+              Lance apagado
+            </Toast>
+          </div>
+        ),
+      },
+      {
+        name: 'in a sheet: under its header, clear of the footer',
+        render: () => (
+          <div className="flex h-72 w-80 flex-col rounded-3xl border border-border bg-surface">
+            <p className="px-5 pt-4 pb-2 text-xl font-semibold">Editar partida</p>
+            <div className="relative h-0">
+              <div className="absolute inset-x-3 top-3 flex justify-center">
+                <Toast
+                  tone="danger"
+                  duration={600_000}
+                  labels={{ dismiss: 'Fechar aviso' }}
+                  onDismiss={noop}
+                >
+                  Confira os dados e tente de novo.
+                </Toast>
+              </div>
+            </div>
+            <div className="flex-1 px-5 pt-4 text-sm text-text-muted">
+              Placar, gols e escalações
+            </div>
+            <div className="border-t border-border px-5 py-3">
+              <Button fullWidth>Salvar</Button>
+            </div>
+          </div>
+        ),
+      },
     ],
   },
   {

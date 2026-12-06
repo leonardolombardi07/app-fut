@@ -208,7 +208,7 @@ export function LineupEditor<Team extends TeamSheet>({
 
   const waiting = useMemo(() => waitingOf(teams, squad.poolIds), [teams, squad.poolIds])
   const targets = useMemo(() => targetsOf(teams, waiting), [teams, waiting])
-  /* A selection that no longer exists (an undo, a re-balance) is no selection. */
+  /* A selection that no longer exists (someone's move, a re-balance) is no selection. */
   const picked = editable && tapped && targets.has(keyOf.player(tapped)) ? tapped : undefined
   const pickedPerson = picked && squad.byId.get(picked.playerId)
   const versusPerson =
@@ -230,7 +230,7 @@ export function LineupEditor<Team extends TeamSheet>({
   function apply(pick: BoardPick, key: string): void {
     const target = targets.get(key)
     if (!target || !onEdit) return
-    const edit = moved(called, teams, squad, pick, target)
+    const edit = moved(teams, squad, pick, target)
     if (!edit) return
     setTapped(undefined)
     onEdit(edit)
@@ -246,7 +246,7 @@ export function LineupEditor<Team extends TeamSheet>({
    */
   function stand(pick: BoardPick, teamId: TeamId, spot: Spot, by: 'tap' | 'drag' = 'tap'): void {
     if (!onEdit) return
-    const edit = placed(called, teams, squad, pick, teamId, spot)
+    const edit = placed(teams, squad, pick, teamId, spot)
     if (!edit) {
       apply(pick, keyOf.team(teamId))
       return
@@ -719,12 +719,12 @@ export function LineupEditor<Team extends TeamSheet>({
                     {shapes && onEdit ? (
                       <div data-testid={`shape-${team.id}`}>
                         {teamShape?.(team, (lineup) => {
-                          onEdit(reshaped(called, teams, team, lineup))
+                          onEdit(reshaped(teams, team, lineup))
                         }) ?? (
                           <TeamShape
                             lineup={team.lineup}
                             onChange={(lineup) => {
-                              onEdit(reshaped(called, teams, team, lineup))
+                              onEdit(reshaped(teams, team, lineup))
                             }}
                           />
                         )}

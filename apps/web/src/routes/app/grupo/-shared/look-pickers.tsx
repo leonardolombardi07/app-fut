@@ -214,7 +214,7 @@ function Swatch({
   )
 }
 
-/** Any colour, by hand. Reported once the hand rests, so one drag is one step of undo. */
+/** Any colour, by hand. Reported once the hand rests, so one drag is one command. */
 function CustomColour({
   current,
   onPick,
@@ -225,7 +225,7 @@ function CustomColour({
   const intl = useIntl()
   const stored: string = current ?? fallbackColour ?? teamPalette[2].colour
   const [live, setLive] = useState<string>(stored)
-  /* What this picker last reported: an undo or someone else's change is anything else. */
+  /* What this picker last reported: someone else's change is anything else. */
   const sent = useRef<string>(stored)
   useEffect(() => {
     if (stored === sent.current) return

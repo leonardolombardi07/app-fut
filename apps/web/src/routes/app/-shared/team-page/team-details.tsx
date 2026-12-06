@@ -30,12 +30,12 @@ export function TeamSettings({
         team={team}
         groupId={groupId}
         onChange={(avatar) => {
-          const edit = pictured(teamName, teams, team, avatar)
+          const edit = pictured(teams, team, avatar)
           if (edit) onEdit(edit)
         }}
       />
       <TextField
-        /* A name changed elsewhere, or by undo, replaces what this field started with. */
+        /* A name changed elsewhere replaces what this field started with. */
         key={team.name ?? ''}
         label={intl.formatMessage({ id: 'team.name' })}
         /* Blank is no name: the team is called by its place, which the field shows. */
@@ -44,7 +44,7 @@ export function TeamSettings({
         maxLength={24}
         data-testid="team-name"
         onBlur={(event) => {
-          const edit = renamed(teamName, teams, team, event.target.value)
+          const edit = renamed(teams, team, event.target.value)
           if (edit) onEdit(edit)
         }}
         onKeyDown={(event) => {

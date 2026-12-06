@@ -22,10 +22,9 @@ import { useTeamName } from '@/lib/team-label'
  * someone new, who is signed up on the way in.
  *
  * Into a team, a group member moves straight there: the teams' command signs
- * them up as it takes them, so it is one step of undo. Into the people
- * waiting, they are signed up (`changeCompetitionPlayers`, undone on its own).
- * Someone new is added to the group first, which is not undone, as on a
- * pelada's board: undo would be a way around the group's own list.
+ * them up as it takes them, so it is one command. Into the people waiting,
+ * they are signed up (`changeCompetitionPlayers`). Someone new is added to the
+ * group first, as on a pelada's board.
  */
 export function useChampionshipAdding(
   board: ChampionshipTeams,
@@ -54,13 +53,7 @@ export function useChampionshipAdding(
   function moveOf(playerId: PlayerId, column: TeamId | null): Edit | undefined {
     const target: BoardTarget =
       column === null ? { kind: 'waiting' } : { kind: 'team', teamId: column }
-    return moved(
-      teamName,
-      [...teams],
-      squad,
-      { playerId, teamId: teamOf(playerId)?.id ?? null },
-      target,
-    )
+    return moved([...teams], squad, { playerId, teamId: teamOf(playerId)?.id ?? null }, target)
   }
 
   function move(playerId: PlayerId, column: TeamId | null): void {
@@ -73,7 +66,6 @@ export function useChampionshipAdding(
       competitionId: competition.id,
       add: [playerId],
       remove: [],
-      label: { id: 'change.competition.players.add', values: { count: 1 } },
     })
   }
 
@@ -180,7 +172,6 @@ export function useChampionshipAdding(
     groups,
     has,
     pick,
-    /* Their sign-up or their team follows, and undoing the first of the two would leave half. */
-    create: { groupId, undoable: false, place },
+    create: { groupId, place },
   }
 }

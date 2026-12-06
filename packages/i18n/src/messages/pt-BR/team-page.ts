@@ -13,10 +13,9 @@ export const teamPage = {
   'teamPage.formations.title': 'Tamanho e formações',
   'teamPage.settings.title': 'Escudo, nome e camisas',
   'teamPage.danger.title': 'Esvaziar ou excluir',
-  'teamPage.danger.empty.hint':
-    'Todos saem do time e voltam para quem está esperando. Dá para desfazer.',
+  'teamPage.danger.empty.hint': 'Todos saem do time e voltam para quem está esperando.',
   'teamPage.danger.remove.hint':
-    'O time sai do quadro e quem estava nele volta a esperar. As partidas já jogadas não mudam. Dá para desfazer.',
+    'O time sai do quadro e quem estava nele volta a esperar. As partidas já jogadas não mudam. Dá para desfazer logo em seguida.',
 
   'teamPage.colours.add': 'Adicionar ou trocar camisas do {team}',
 

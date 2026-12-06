@@ -2,7 +2,7 @@ import { abilities } from './abilities'
 import { affinity } from './affinity'
 import { attributeInfo } from './attribute-info'
 import { board } from './board'
-import { change } from './change'
+import { removed } from './removed'
 import { championship } from './championship'
 import { common } from './common'
 import { create } from './create'
@@ -43,7 +43,7 @@ export const ptBR = {
   ...abilities,
   ...affinity,
   ...attributeInfo,
-  ...change,
+  ...removed,
   ...championship,
   ...common,
   ...create,

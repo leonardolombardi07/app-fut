@@ -4,6 +4,7 @@ import { useState, type ReactNode, type RefObject } from 'react'
 import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
 import { useOpenChangeComplete } from './sheet'
+import { ToastAnchor } from './toast'
 
 /*
  * A modal panel for making something new. From tablet width up it comes in
@@ -100,6 +101,7 @@ export function Drawer({
               <X aria-hidden="true" />
             </IconButton>
           </div>
+          <ToastAnchor />
           <div className="scroll-even flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-5">
             {children}
           </div>

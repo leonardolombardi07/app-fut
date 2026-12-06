@@ -63,8 +63,8 @@ import { viewTotals } from './totals'
  * The caixa of one pelada, one championship or one player, inside their own
  * pages. The same entries, projections and sheets as the group's caixa, only
  * narrowed: what was spent and charged there, who owes whom for it, and every
- * entry. Money stays in the base register, confirmed first and out of the
- * undo history, and every visibility rule of the group's caixa holds here.
+ * entry. Money stays in the base register and is confirmed first, and every
+ * visibility rule of the group's caixa holds here.
  */
 
 /** Whose caixa this is. */

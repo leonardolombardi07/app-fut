@@ -40,7 +40,7 @@ function read(moment: Moment, fallbackDay: string): Instant | null | undefined {
  * fill for the common pelada match, all four optional. The real start only
  * once it started, the real end once it finished; a championship game's
  * planned start is its plan's, moved from the game sheet. A form that
- * submits, as the session's times: the four hold together and undo as one.
+ * submits, as the session's times: the four hold together, as one command.
  */
 export function MatchTimesSheet({
   open,
@@ -227,7 +227,7 @@ function TimesForm({
 /**
  * Home and away, ported from championships: in a pelada it only says which
  * side of the score a team reads on, so it sits here, out of the way, and
- * swaps at once (undoable) instead of waiting for the form.
+ * swaps at once instead of waiting for the form: swapping again is the way back.
  */
 function Sides({ match }: { match: Match }) {
   const [swapping, setSwapping] = useState(false)

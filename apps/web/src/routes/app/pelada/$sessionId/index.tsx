@@ -291,20 +291,16 @@ function SessionDetail({ session }: { session: Session }) {
         onOpenChange={setGuestOpen}
         onAdd={(guest) => {
           /* Add the guest, then confirm them: two commands, the second only if the first held. */
-          void addPlayers(
-            {
-              groupId,
-              players: [
-                {
-                  firstName: guest.firstName,
-                  ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
-                  ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-                },
-              ],
-            },
-            /* Their answer follows, and undoing the first of the two would leave half. */
-            { undoable: false },
-          ).then((added) => {
+          void addPlayers({
+            groupId,
+            players: [
+              {
+                firstName: guest.firstName,
+                ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
+                ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
+              },
+            ],
+          }).then((added) => {
             const playerId = added?.[0]
             if (playerId === undefined) return
             setGuestOpen(false)

@@ -10,7 +10,7 @@ import { type ReactNode } from 'react'
 import { NavigationProgress } from '@/components/ui/navigation-progress'
 import { TooltipProvider } from '@/components/ui/tooltip'
 /* Not the barrel: this layout is on every page, and the barrel is the whole data layer. */
-import { FailureNotice } from '@/lib/data/failure-notice'
+import { Toaster } from '@/lib/data/toaster'
 import { siteHead } from '@/lib/head'
 import { IntlProvider } from '@/lib/intl'
 import appCss from '../styles.css?url'
@@ -35,7 +35,7 @@ function RootComponent() {
     <RootDocument>
       <IntlProvider>
         <TooltipProvider>
-          <FailureNotice />
+          <Toaster />
           <RouteProgress />
           <Outlet />
         </TooltipProvider>

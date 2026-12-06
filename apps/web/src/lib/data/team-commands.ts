@@ -2,15 +2,14 @@ import {
   SessionId,
   TeamId,
   reverseChanges,
-  sameBoardTeam,
   teamChanges,
   type BoardTeam,
   type TeamChange,
 } from '@repo/domain'
 import { newId } from './clock'
 import { collections } from './collections'
-import { rememberUntilRefused, type ChangeLabel } from './history'
 import { sendOptimistic } from './send'
+import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
  * Team management is live: each move is saved as it is made and shows on every
@@ -56,18 +55,6 @@ export function currentTeams(sessionId: SessionId): BoardTeam[] {
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 }
 
-/** Whether the teams are as `changes` found them, or left them. */
-export function teamsStandAt(
-  sessionId: SessionId,
-  changes: readonly TeamChange[],
-  end: 'before' | 'after',
-): boolean {
-  const teams = currentTeams(sessionId)
-  return changes.every((change) =>
-    sameBoardTeam(teams.find((team) => team.id === change.teamId) ?? null, change[end]),
-  )
-}
-
 /** Apply changes, on screen first. Resolves to whether the API took them. */
 export function applyTeamChanges(
   sessionId: SessionId,
@@ -91,29 +78,30 @@ export function applyTeamChanges(
 }
 
 /**
- * Optimistic, and undoable. `before` is the board as the person saw it: their
- * edit is refused, not merged, if someone changed those teams meanwhile.
- * Teams nobody touched are not part of it.
+ * Optimistic. `before` is the board as the person saw it: their edit is
+ * refused, not merged, if someone changed those teams meanwhile. Teams nobody
+ * touched are not part of it.
+ *
+ * `removed` is for an edit that deletes a team on one tap: a lineup, its
+ * formation and its colours are gone with it, so the toast offers to put the
+ * team back for a few seconds. That is the same edit backwards, itself
+ * compare-and-set, so it never overwrites what someone did since.
  */
 export function editTeams(input: {
   sessionId: string
   before: readonly BoardTeam[]
   after: readonly BoardTeam[]
-  label: ChangeLabel
-  announce?: boolean
+  removed?: RemovedLabel
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
   const changes = teamChanges(input.before.map(boardTeam), input.after.map(boardTeam))
   if (changes.length === 0) return Promise.resolve(true)
   const saved = applyTeamChanges(sessionId, changes)
-  rememberUntilRefused(
-    {
-      label: input.label,
-      ...(input.announce === undefined ? {} : { announce: input.announce }),
-      undo: () => applyTeamChanges(sessionId, reverseChanges(changes)),
-      redo: () => applyTeamChanges(sessionId, changes),
-    },
-    saved,
-  )
+  const { removed } = input
+  if (removed !== undefined) {
+    void saved.then((applied) => {
+      if (applied) showRemoved(removed, () => applyTeamChanges(sessionId, reverseChanges(changes)))
+    })
+  }
   return saved
 }

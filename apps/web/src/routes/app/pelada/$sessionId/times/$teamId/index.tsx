@@ -57,7 +57,7 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
       sessionId: session.id,
       before: teams,
       after: edit.teams,
-      label: edit.label,
+      ...(edit.removed === undefined ? {} : { removed: edit.removed }),
     })
   }
 

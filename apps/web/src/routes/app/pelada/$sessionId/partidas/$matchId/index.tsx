@@ -265,7 +265,6 @@ function MatchDetail({
                   sessionId: session.id,
                   before: [team],
                   after: [next],
-                  label: { id: 'change.team.formation', values: { team: teamName(team) } },
                 })
               }}
               reinforcements={
@@ -289,7 +288,6 @@ function MatchDetail({
                       sessionId: session.id,
                       before: [team],
                       after: [withReinforcement(team, playerId)],
-                      label: { id: 'change.match.reinforcement', values: { team: teamName(team) } },
                     })
                   }}
                   onRemove={(side, playerId) =>

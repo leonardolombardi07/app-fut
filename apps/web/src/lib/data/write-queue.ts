@@ -5,7 +5,7 @@ import { type ResourceName } from '@repo/domain'
  *
  * 1. Commands reach the API one at a time, in the order they were made. A goal
  *    before its scorer, a team edit before the edit that builds on it (team
- *    edits are compare-and-set), an undo after what it undoes.
+ *    edits are compare-and-set).
  * 2. A read never erases a write still on its way. While a resource has local
  *    writes in flight its reads wait, and a read that such a write overtook is
  *    made again.

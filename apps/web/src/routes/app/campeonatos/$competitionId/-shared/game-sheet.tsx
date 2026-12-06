@@ -51,7 +51,7 @@ import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 /**
  * Everything about one game, for an organizer: when and where, between whom,
  * postponing, W.O., the result, and taking it out or back. Each change applies
- * at once and can be undone; a field that cannot change says why.
+ * at once; a field that cannot change says why.
  */
 export function GameSheet({
   championship,
@@ -149,25 +149,16 @@ function GameBody({
     (match.status === 'live' || match.status === 'finished' || abandoned !== undefined)
   const needsDecider = tie?.aggregate !== undefined && tie.winner === undefined
 
-  function change(
-    after: Partial<MatchPlan>,
-    label:
-      | 'change.game.moved'
-      | 'change.game.postponed'
-      | 'change.game.repaired'
-      | 'change.game.referee',
-  ) {
+  function change(after: Partial<MatchPlan>) {
     void planGames({
       competitionId: competition.id,
       plans: [{ matchId: match.id, after: { ...plan, ...after } }],
-      label: { id: label, values: { game: describe(teamName, championship, match) } },
-      announce: label === 'change.game.postponed',
     })
   }
 
   function schedule(nextDay: string, nextTime: string): void {
     const at = fromLocal(nextDay, nextTime)
-    if (at) change({ scheduledAt: at, postponed: null }, 'change.game.moved')
+    if (at) change({ scheduledAt: at, postponed: null })
   }
 
   async function quickResult(): Promise<void> {
@@ -300,7 +291,7 @@ function GameBody({
               ]}
               onValueChange={(next) => {
                 const court = courts.find((row) => row.id === next)
-                change({ courtId: court?.id ?? null }, 'change.game.moved')
+                change({ courtId: court?.id ?? null })
               }}
             />
             {competition.referees.length > 0 ? (
@@ -317,7 +308,7 @@ function GameBody({
                 ]}
                 onValueChange={(next) => {
                   const referee = competition.referees.find((row) => row.id === next)
-                  change({ refereeId: referee?.id ?? null }, 'change.game.referee')
+                  change({ refereeId: referee?.id ?? null })
                 }}
               />
             ) : null}
@@ -363,7 +354,7 @@ function GameBody({
                   onSelect={() => {
                     setDay('')
                     setTime('')
-                    change({ scheduledAt: null, postponed: reason }, 'change.game.postponed')
+                    change({ scheduledAt: null, postponed: reason })
                   }}
                 >
                   <FormattedMessage id={`postpone.${reason}`} />
@@ -389,8 +380,7 @@ function GameBody({
               options={teamOptions}
               onValueChange={(next) => {
                 const id = competition.teams.find((team) => team.id === next)?.id
-                if (id && id !== match.awayTeamId)
-                  change({ homeTeamId: id }, 'change.game.repaired')
+                if (id && id !== match.awayTeamId) change({ homeTeamId: id })
               }}
             />
             <Combobox
@@ -401,8 +391,7 @@ function GameBody({
               options={teamOptions}
               onValueChange={(next) => {
                 const id = competition.teams.find((team) => team.id === next)?.id
-                if (id && id !== match.homeTeamId)
-                  change({ awayTeamId: id }, 'change.game.repaired')
+                if (id && id !== match.homeTeamId) change({ awayTeamId: id })
               }}
             />
             <Stepper
@@ -414,7 +403,7 @@ function GameBody({
               max={99}
               value={plan.round}
               onValueChange={(round) => {
-                change({ round }, 'change.game.repaired')
+                change({ round })
               }}
             />
           </div>
@@ -586,8 +575,8 @@ function GameBody({
 
 /**
  * Taking a game out of the championship, or back in, in words at the foot of
- * the sheet where it is found. A discarded game stays listed as such and the
- * change history undoes it, so it does not ask first. Nothing to do, no footer.
+ * the sheet where it is found. A discarded game stays listed as such, with
+ * the way back in its place, so it does not ask first. Nothing to do, no footer.
  */
 function gameFooter(championship: Championship, match: Match): ReactNode {
   const edits = matchEdits(championship.competition, match, championship.played(match))

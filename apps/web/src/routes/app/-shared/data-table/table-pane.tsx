@@ -1,3 +1,4 @@
+import { ToastAnchor } from '@/components/ui/toast'
 import { Dialog } from '@base-ui/react/dialog'
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { peekOver } from '../peek-over'
@@ -40,6 +41,7 @@ export function TablePane({
           data-testid={`${testId}-fullscreen-view`}
         >
           <Dialog.Title className="sr-only">{caption}</Dialog.Title>
+          <ToastAnchor at="top" />
           {children}
         </Dialog.Popup>
       </Dialog.Portal>

@@ -1,6 +1,5 @@
 import {
   competitionPlayers,
-  displayName,
   teamRoster,
   type Competition,
   type CompetitionId,
@@ -85,19 +84,10 @@ function SignedUp({
             const before = new Set(waiting)
             const add = next.filter((id) => !before.has(id))
             const remove = waiting.filter((id) => !now.has(id))
-            const one = add[0] ?? remove[0]
-            const player = one === undefined ? undefined : players.get(one)
             void changeCompetitionPlayers({
               competitionId: competition.id,
               add,
               remove,
-              label:
-                remove.length > 0
-                  ? {
-                      id: 'change.competition.players.remove',
-                      values: { name: player ? displayName(player) : '' },
-                    }
-                  : { id: 'change.competition.players.add', values: { count: add.length } },
             })
           }}
         />

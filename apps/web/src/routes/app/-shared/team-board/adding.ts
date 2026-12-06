@@ -23,8 +23,6 @@ export type BoardAdding = {
 
 export type BoardCreate = {
   groupId: GroupId
-  /** Whether the group's adding is undone on its own: not when a step follows that is not. */
-  undoable: boolean
   /** Someone the sheet just added to the group, into the column. */
   place: (playerId: PlayerId, column: TeamId | null) => void
 }
@@ -41,7 +39,6 @@ export function newPlayerIn(adding: BoardAdding, column: TeamId | null): NewPlay
   if (create === undefined) return undefined
   return {
     groupId: create.groupId,
-    undoable: create.undoable,
     onAdded(playerId) {
       create.place(playerId, column)
     },

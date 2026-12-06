@@ -35,7 +35,7 @@ import { TieList } from './-index/tie-list'
  * The whole group's affinity at once, for organizers (`ties.view`; changed
  * with `ties.edit`): every declared tie as a list, or from desktop width a
  * matrix of everyone by everyone. Ties are trust data: base register only.
- * Writes are `setTie`, in the undo history like every other edit of a tie.
+ * Writes are `setTie`, confirmed first like every other edit of a tie.
  */
 export const Route = createFileRoute('/app/grupo/$groupId/afinidade/')({
   validateSearch: AffinitySearch,
@@ -116,7 +116,7 @@ function Affinity({ groupId, editable }: { groupId: GroupId; editable: boolean }
   }
   const rows = useMemo(
     () =>
-      /* Kept while open; who newly belongs (a new member, an undo) joins at the end, so no row moves. */
+      /* Kept while open; who newly belongs (a new member) joins at the end, so no row moves. */
       [
         ...people.filter((person: Person) => frozen.ids.has(person.player.id)),
         ...people.filter(

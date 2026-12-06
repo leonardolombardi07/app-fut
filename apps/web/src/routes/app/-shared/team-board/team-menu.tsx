@@ -95,7 +95,7 @@ export function TeamMenu({
   const others = teams.filter((row) => row.id !== team.id)
 
   function shift(to: number): void {
-    onEdit({ teams: moveTeam(teams, team.id, to), label: { id: 'change.team.columns' } })
+    onEdit({ teams: moveTeam(teams, team.id, to) })
   }
 
   return (
@@ -177,7 +177,7 @@ export function TeamMenu({
                     icon={<Icon />}
                     testId={`team-sort-${sort}`}
                     onSelect={() => {
-                      const edit = sorted(intl, teamName, teams, team, squad, sort)
+                      const edit = sorted(intl, teams, team, squad, sort)
                       if (edit) onEdit(edit)
                     }}
                   >
@@ -231,13 +231,18 @@ export function TeamMenu({
             testId="team-empty"
             disabled={cards.length === 0}
             onSelect={() => {
-              const edit = emptied(teamName, teams, team)
-              if (edit) onEdit(edit)
+              const edit = emptied(teams, team)
+              if (edit) {
+                onEdit({
+                  ...edit,
+                  removed: { id: 'removed.team.emptied', values: { team: teamName(team) } },
+                })
+              }
             }}
           >
             <FormattedMessage id="board.team.empty" />
           </MenuItem>
-          {/* Deleting a team never touches a match, and undo brings it back. */}
+          {/* Deleting a team never touches a match; its toast offers to put it back. */}
           <MenuItem
             icon={<Trash2 />}
             tone="danger"
@@ -245,7 +250,7 @@ export function TeamMenu({
             onSelect={() => {
               onEdit({
                 teams: teams.filter((row) => row.id !== team.id),
-                label: { id: 'change.team.remove', values: { team: teamName(team) } },
+                removed: { id: 'removed.team', values: { team: teamName(team) } },
               })
             }}
           >
@@ -277,7 +282,7 @@ export function TeamMenu({
               groupId={groupId}
               bare
               onChange={(avatar) => {
-                const edit = pictured(teamName, teams, team, avatar)
+                const edit = pictured(teams, team, avatar)
                 if (edit) onEdit(edit)
               }}
             />

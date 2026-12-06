@@ -4,8 +4,7 @@ const pause = 500
 
 /**
  * For controls that save as they are used: `save` gets the last value once
- * the hand rests, or at once on leaving, so one slide is one command and one
- * step of undo.
+ * the hand rests, or at once on leaving, so one slide is one command.
  */
 export function useSettled<Value>(save: (value: Value) => void): (value: Value) => void {
   const latest = useRef(save)

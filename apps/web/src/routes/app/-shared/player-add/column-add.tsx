@@ -15,8 +15,6 @@ const addPerson = lazySheet(() =>
 /** Someone the group does not have yet, added with the group's sheet and then put here. */
 export type NewPlayer = {
   groupId: GroupId
-  /** `false` where a step follows the adding that is not undone with it. */
-  undoable: boolean
   /** Each person the sheet added, "add and continue" too. */
   onAdded: (playerId: PlayerId) => void
 }
@@ -127,7 +125,6 @@ export function ColumnAdd({
             setCreating({ ...creating, open })
           }}
           initialName={creating.name}
-          undoable={creating.to.undoable}
           onEach={(playerId) => {
             creating.to.onAdded(playerId)
             setQuery('')

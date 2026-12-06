@@ -29,7 +29,7 @@ export function lineupIn(lineup: Lineup, shape: Shape): Lineup {
  * Picking one changes only this lineup; a new formation, or the shape the
  * lineup was dragged into, is kept by the team too, and the one in use can
  * become the team's default. What is kept is the team's, written at once
- * (live, undoable); the lineup is whatever its editor does with it.
+ * (live); the lineup is whatever its editor does with it.
  *
  * Knows nothing of where the team lives, so a championship's roster can use
  * it as a pelada's team does.

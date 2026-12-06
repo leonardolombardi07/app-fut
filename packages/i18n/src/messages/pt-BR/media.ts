@@ -1,12 +1,5 @@
 /* Photos and videos of a pelada or championship: the gallery, the viewer, notes and uploads. */
 export const media = {
-  'change.mediaAdded': 'mídia adicionada',
-  'change.mediaEdited': 'mídia editada',
-  'change.mediaRemoved': 'mídia removida',
-  'change.noteAdded': 'nota adicionada',
-  'change.noteEdited': 'nota editada',
-  'change.noteRemoved': 'nota removida',
-
   'media.area': 'Mídia',
   'media.add': 'Adicionar',
   'media.open': 'Abrir {kind, select, video {o vídeo} other {a foto}}',

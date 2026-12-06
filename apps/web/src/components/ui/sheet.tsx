@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom'
 import { cn } from '@/lib/cn'
 import { onDemand } from '@/lib/on-demand'
 import { IconButton } from './icon-button'
+import { ToastAnchor } from './toast'
 
 type SheetProps = {
   open: boolean
@@ -207,6 +208,8 @@ export function Sheet({
               <X aria-hidden="true" />
             </IconButton>
           </div>
+          {/* A failure of what is done in here shows in here, under the header. */}
+          <ToastAnchor />
           {children === undefined ? (
             <div className="h-3 shrink-0" />
           ) : (

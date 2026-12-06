@@ -27,7 +27,7 @@ import { useFormationOptions } from './team-shape'
  * fresh arrangement lines up in, or there may be none; any one can be in use
  * and any one removed while another is left. Switching keeps everyone in
  * their slot, so slot 3 is the same player in every formation. Each change
- * applies at once, and undo takes it back.
+ * applies at once.
  */
 export function TeamFormations<Team extends BoardTeam>({
   team,

@@ -73,6 +73,7 @@ export const board = {
   'play.scorer.skip': 'Só o placar',
   'play.scorer.done': 'Gol de {name}',
   'play.end': 'Fim de jogo',
+  'play.reopen': 'Voltar ao jogo',
   'play.ended': 'Fim: {home} {homeScore} x {awayScore} {away}',
   'play.finishSession': 'Encerrar a pelada',
   'play.timer': 'Tempo de jogo',

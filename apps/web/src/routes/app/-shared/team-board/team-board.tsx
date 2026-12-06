@@ -282,15 +282,14 @@ export function TeamBoard({
       const all = teams.filter((team) => team.id !== item.teamId).map((team) => team.id)
       const shown = all.filter((id) => !hiddenTeams?.has(id))
       const next = moveTeam(teams, item.teamId, realIndex(all, shown, drop.index))
-      if (next !== teams) onEdit({ teams: next, label: { id: 'change.team.columns' } })
+      if (next !== teams) onEdit({ teams: next })
       return
     }
     if (drop.kind !== 'card') return
     const edit =
       drop.teamId === null
-        ? moved(teamName, teams, squad, item.pick, { kind: 'waiting' })
+        ? moved(teams, squad, item.pick, { kind: 'waiting' })
         : inserted(
-            teamName,
             teams,
             squad,
             item.pick,
@@ -314,7 +313,7 @@ export function TeamBoard({
   const cardDrop = held?.drop?.kind === 'card' ? held.drop : undefined
   const teamDrop = held?.drop?.kind === 'team' ? held.drop : undefined
 
-  /* A player no longer there (an undo, someone else's move) closes their panel. */
+  /* A player no longer there (someone else's move) closes their panel. */
   const opened =
     openPick &&
     (openPick.teamId === null
@@ -336,15 +335,15 @@ export function TeamBoard({
     ...(onEdit
       ? {
           move(pick, target) {
-            const edit = moved(teamName, teams, squad, pick, target)
+            const edit = moved(teams, squad, pick, target)
             if (edit) onEdit(edit)
           },
           reorder(pick, teamId, index) {
-            const edit = inserted(teamName, teams, squad, pick, teamId, index)
+            const edit = inserted(teams, squad, pick, teamId, index)
             if (edit) onEdit(edit)
           },
           share(pick, teamId) {
-            const edit = sharedInto(teamName, teams, squad, pick, teamId)
+            const edit = sharedInto(teams, squad, pick, teamId)
             if (edit) onEdit(edit)
           },
         }
@@ -568,7 +567,10 @@ export function TeamBoard({
                   </p>
                 ) : waitingOrder === 'confirmed' ? (
                   status?.waiting === undefined ? null : (
-                    <p className="mt-1 truncate text-xs text-text-muted" data-testid="waiting-order">
+                    <p
+                      className="mt-1 truncate text-xs text-text-muted"
+                      data-testid="waiting-order"
+                    >
                       <FormattedMessage id={status.waiting.label} />
                     </p>
                   )

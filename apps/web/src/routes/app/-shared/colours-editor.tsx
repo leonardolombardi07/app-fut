@@ -47,7 +47,7 @@ function swap(list: readonly TeamColour[], from: number, to: number): TeamColour
  * A team's shirts as an ordered list: the first is the one it wears, the
  * others are alternatives for a clash, never worn with it. Pick a place, then
  * its colour; add up to three (or `max`) and move them around. Every change is reported at once, except a drag across
- * the shades, reported once the hand rests so it is one step of undo.
+ * the shades, reported once the hand rests so it is one command.
  */
 export function ColoursEditor({
   colours,
@@ -72,7 +72,7 @@ export function ColoursEditor({
   /* The newest list, for a drag that settles after a tap changed it. */
   const latest = useRef<readonly TeamColour[]>(stored)
   const [selected, setSelected] = useState(0)
-  /* What this editor last sent: an undo or someone else's change is anything else. */
+  /* What this editor last sent: someone else's change is anything else. */
   const sent = useRef<readonly TeamColour[]>(stored)
   useEffect(() => {
     const next = storedKey.split(',').map((hex) => TeamColour.parse(hex))

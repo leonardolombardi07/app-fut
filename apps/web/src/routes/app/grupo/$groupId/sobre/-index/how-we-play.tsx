@@ -128,7 +128,7 @@ function FeeField({ group, fee }: { group: Group; fee: Fee }) {
 
   return (
     <TextField
-      /* A change from elsewhere, or an undo, shows at once. */
+      /* A change from elsewhere shows at once. */
       key={current}
       label={intl.formatMessage({ id: feeLabel[fee] })}
       help={intl.formatMessage({ id: 'group.overview.fees.hint' })}

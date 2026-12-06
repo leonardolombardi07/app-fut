@@ -9,7 +9,6 @@ import { cn } from '@/lib/cn'
 import { useBookings, useNow } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
-import { HistoryControls } from '../../../-shared/history-controls'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { DeleteVenue } from './delete-venue'
 import { type VenueAccess } from './access'
@@ -81,7 +80,6 @@ export function VenueHub({
                 <FormattedMessage id="venue.courts.count" values={{ count: venue.courts.length }} />
               </p>
             </div>
-            <HistoryControls />
             <DeleteVenue venue={venue} access={access} />
           </div>
           <nav

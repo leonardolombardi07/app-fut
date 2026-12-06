@@ -1,7 +1,5 @@
 /* Hiring a goalkeeper for a pelada, and how players reach each other outside the app. */
 export const hiring = {
-  'change.contact': 'contato',
-
   'contact.title': 'Contato',
   'contact.none': 'Não compartilha',
   'contact.newTab': '(abre em outra aba)',

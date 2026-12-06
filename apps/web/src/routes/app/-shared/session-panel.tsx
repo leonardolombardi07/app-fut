@@ -126,7 +126,7 @@ export function ruleLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
 
 /**
  * The viewer's own answer for a session: where they stand and the one or two
- * things they can do about it. Changing an answer is itself the undo.
+ * things they can do about it. Changing an answer is the way back.
  */
 export function AnswerPanel({
   session,

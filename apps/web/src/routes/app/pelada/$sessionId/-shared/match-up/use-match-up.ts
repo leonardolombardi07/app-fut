@@ -37,10 +37,9 @@ import {
 import { useMemo, useState } from 'react'
 import { useIntl } from 'react-intl'
 import { boardTeam, editTeams, newTeamId, planNextMatch } from '@/lib/data'
-import { useTeamName } from '@/lib/team-label'
 import { balanceRules } from '../../../../-shared/team-editor/suggest-teams'
 import { type SessionPlay } from '../use-session-play'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { type Squad } from '../../../../-shared/use-squad'
 
 /*
  * Who plays the next match, for both starting one live and entering one later.
@@ -157,7 +156,6 @@ export function useMatchUp({
   shared?: { plan: NextMatchPlan | undefined }
 }) {
   const intl = useIntl()
-  const teamName = useTeamName()
   const { teams, matches, eventsByMatch } = play
   const [bareIds] = useState(() => [newTeamId(), newTeamId()] as const)
   const [ownOutsideId] = useState(newTeamId)
@@ -660,10 +658,6 @@ export function useMatchUp({
         sessionId: session.id,
         before,
         after,
-        label: {
-          id: 'change.team.move',
-          values: { name: nameOf(squad, playerId), team: teamName(team) },
-        },
       })
     },
   }

@@ -30,14 +30,14 @@ import { newId } from './clock'
 import { collections, refresh } from './collections'
 import { useReady } from './ready'
 import { reportFailure } from './errors'
-import { remember, sameValue } from './history'
-import { reportStale, send } from './send'
+import { send } from './send'
+import { showRemoved } from './toast-store'
 
 /*
  * Photos and videos of a pelada or a championship (architecture.md section 24).
  * A file is prepared on the device (a photo shrunk, a video checked and given
  * a poster frame), uploaded, and only then put on the media by a command, so
- * a command never carries bytes. Every change is confirmed first and undoable.
+ * a command never carries bytes. Every change is confirmed first.
  */
 
 /* ---------------------------------- Reads ---------------------------------- */
@@ -324,14 +324,6 @@ export const uploadGroupPicture = uploadTeamPicture
 
 /* --------------------------------- Commands -------------------------------- */
 
-function currentMedia(mediaId: MediaId): Media | undefined {
-  return collections().media.get(mediaId)
-}
-
-function currentNote(noteId: MediaNoteId): MediaNote | undefined {
-  return collections().mediaNotes.get(noteId)
-}
-
 function removeMediaItem(mediaId: MediaId): Promise<boolean> {
   return send('removeMedia', { mediaId })
 }
@@ -340,7 +332,7 @@ function restoreMediaItem(mediaId: MediaId): Promise<boolean> {
   return send('restoreMedia', { mediaId })
 }
 
-/** Put an uploaded file on a pelada's or championship's media. Undo takes it down. */
+/** Put an uploaded file on a pelada's or championship's media. */
 export async function addMedia(input: {
   context: MediaContext
   source: MediaSource
@@ -351,85 +343,29 @@ export async function addMedia(input: {
 }): Promise<MediaId | undefined> {
   const mediaId = MediaId.parse(newId())
   const { players, ...rest } = input
-  if (!(await send('addMedia', { ...rest, players: [...players], mediaId }))) return undefined
-  remember({
-    label: { id: 'change.mediaAdded' },
-    undo: () => removeMediaItem(mediaId),
-    redo: () => restoreMediaItem(mediaId),
-  })
-  return mediaId
+  const added = await send('addMedia', { ...rest, players: [...players], mediaId })
+  return added ? mediaId : undefined
 }
 
-type MediaFields = Pick<Media, 'title' | 'description' | 'match' | 'players'>
 type MediaPatch = Omit<CommandInput<'editMedia'>, 'mediaId'>
 
-/** A media item's fields as a patch that would set them back: `null` for what was absent. */
-function patchOf(media: MediaFields, keys: readonly (keyof MediaPatch)[]): MediaPatch {
-  const patch: MediaPatch = {}
-  for (const key of keys) {
-    if (key === 'players') patch.players = media.players
-    else if (key === 'title') patch.title = media.title ?? null
-    else if (key === 'description') patch.description = media.description ?? null
-    else patch.match = media.match ?? null
-  }
-  return patch
+/** Change what is said about a media item: a live edit with no Save button. */
+export function editMedia(mediaId: MediaId, patch: MediaPatch): Promise<boolean> {
+  return send('editMedia', { ...patch, mediaId })
 }
 
 /**
- * Change what is said about a media item: a live edit with no Save button.
- * Undo puts the fields back while nobody else changed them since.
+ * Take a media item down, on one tap. The file is kept on the server and
+ * nothing else on screen brings it back, so the toast offers to for a few
+ * seconds.
  */
-export async function editMedia(mediaId: MediaId, patch: MediaPatch): Promise<boolean> {
-  const before = currentMedia(mediaId)
-  if (!before) return false
-  const keys = (Object.keys(patch) as (keyof MediaPatch)[]).filter(
-    (key) => patch[key] !== undefined,
-  )
-  if (!(await send('editMedia', { ...patch, mediaId }))) return false
-  const after = currentMedia(mediaId)
-  if (!after) return true
-  const undoPatch = patchOf(before, keys)
-  const redoPatch = patchOf(after, keys)
-  if (sameValue(undoPatch, redoPatch)) return true
-  function stillIs(expected: MediaPatch) {
-    const now = currentMedia(mediaId)
-    return now !== undefined && sameValue(patchOf(now, keys), expected)
-  }
-  remember({
-    label: { id: 'change.mediaEdited' },
-    undo: () =>
-      stillIs(redoPatch)
-        ? send('editMedia', { ...undoPatch, mediaId })
-        : Promise.resolve(reportStale()),
-    redo: () =>
-      stillIs(undoPatch)
-        ? send('editMedia', { ...redoPatch, mediaId })
-        : Promise.resolve(reportStale()),
-  })
-  return true
-}
-
-/** Take a media item down. Kept, and put back by undo. */
 export async function removeMedia(mediaId: MediaId): Promise<boolean> {
   if (!(await removeMediaItem(mediaId))) return false
-  remember({
-    label: { id: 'change.mediaRemoved' },
-    announce: true,
-    undo: () => restoreMediaItem(mediaId),
-    redo: () => removeMediaItem(mediaId),
-  })
+  showRemoved({ id: 'removed.media' }, () => restoreMediaItem(mediaId))
   return true
 }
 
-function removeNote(noteId: MediaNoteId): Promise<boolean> {
-  return send('removeMediaNote', { noteId })
-}
-
-function restoreNote(noteId: MediaNoteId): Promise<boolean> {
-  return send('restoreMediaNote', { noteId })
-}
-
-/** Pin a note on a media item. Undo takes it off. */
+/** Pin a note on a media item. */
 export async function addMediaNote(input: {
   mediaId: MediaId
   x: number
@@ -439,65 +375,17 @@ export async function addMediaNote(input: {
   text: string
 }): Promise<MediaNoteId | undefined> {
   const noteId = MediaNoteId.parse(newId())
-  if (!(await send('addMediaNote', { ...input, noteId }))) return undefined
-  remember({
-    label: { id: 'change.noteAdded' },
-    undo: () => removeNote(noteId),
-    redo: () => restoreNote(noteId),
-  })
-  return noteId
+  return (await send('addMediaNote', { ...input, noteId })) ? noteId : undefined
 }
 
 type NotePatch = Omit<CommandInput<'editMediaNote'>, 'noteId'>
 
-function notePatchOf(note: MediaNote, keys: readonly (keyof NotePatch)[]): NotePatch {
-  const patch: NotePatch = {}
-  for (const key of keys) {
-    if (key === 'from') patch.from = note.from ?? null
-    else if (key === 'until') patch.until = note.until ?? null
-    else if (key === 'text') patch.text = note.text
-    else patch[key] = note[key]
-  }
-  return patch
+/** Move, retime or rewrite a note. */
+export function editMediaNote(noteId: MediaNoteId, patch: NotePatch): Promise<boolean> {
+  return send('editMediaNote', { ...patch, noteId })
 }
 
-/** Move, retime or rewrite a note. Undo puts it back while nobody else changed it since. */
-export async function editMediaNote(noteId: MediaNoteId, patch: NotePatch): Promise<boolean> {
-  const before = currentNote(noteId)
-  if (!before) return false
-  const keys = (Object.keys(patch) as (keyof NotePatch)[]).filter((key) => patch[key] !== undefined)
-  if (!(await send('editMediaNote', { ...patch, noteId }))) return false
-  const after = currentNote(noteId)
-  if (!after) return true
-  const undoPatch = notePatchOf(before, keys)
-  const redoPatch = notePatchOf(after, keys)
-  if (sameValue(undoPatch, redoPatch)) return true
-  function stillIs(expected: NotePatch) {
-    const now = currentNote(noteId)
-    return now !== undefined && sameValue(notePatchOf(now, keys), expected)
-  }
-  remember({
-    label: { id: 'change.noteEdited' },
-    undo: () =>
-      stillIs(redoPatch)
-        ? send('editMediaNote', { ...undoPatch, noteId })
-        : Promise.resolve(reportStale()),
-    redo: () =>
-      stillIs(undoPatch)
-        ? send('editMediaNote', { ...redoPatch, noteId })
-        : Promise.resolve(reportStale()),
-  })
-  return true
-}
-
-/** Take a note off. Put back by undo. */
-export async function removeMediaNote(noteId: MediaNoteId): Promise<boolean> {
-  if (!(await removeNote(noteId))) return false
-  remember({
-    label: { id: 'change.noteRemoved' },
-    announce: true,
-    undo: () => restoreNote(noteId),
-    redo: () => removeNote(noteId),
-  })
-  return true
+/** Take a note off. A few words, written again in less time than a question takes. */
+export function removeMediaNote(noteId: MediaNoteId): Promise<boolean> {
+  return send('removeMediaNote', { noteId })
 }

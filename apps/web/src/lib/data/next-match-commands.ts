@@ -1,7 +1,6 @@
 import { SessionId, isEmptyNextPlan, sameNextPlan, type NextMatchPlan } from '@repo/domain'
 import { collections } from './collections'
-import { rememberUntilRefused } from './history'
-import { reportStale, sendOptimistic } from './send'
+import { sendOptimistic } from './send'
 
 /*
  * What was said about a session's next match (architecture.md section 18,
@@ -37,9 +36,8 @@ export function applyNextPlan(
 
 /**
  * Say something about the next match: the whole plan as it should stand, or
- * `null` to go back to the proposal. Optimistic, and undoable one step per
- * change: the undo is the same command backwards, refused (never merged) if
- * someone changed the plan since.
+ * `null` to go back to the proposal. Optimistic and compare-and-set: refused
+ * (never merged) if someone changed the plan since.
  */
 export function planNextMatch(input: {
   sessionId: string
@@ -50,20 +48,5 @@ export function planNextMatch(input: {
   const asked = input.plan === null ? null : { ...input.plan, sessionId }
   const after = asked === null || isEmptyNextPlan(asked) ? null : asked
   if (sameNextPlan(before, after)) return Promise.resolve(true)
-  const saved = applyNextPlan(sessionId, before, after)
-  rememberUntilRefused(
-    {
-      label: { id: 'change.nextMatch' },
-      undo: () =>
-        sameNextPlan(currentNextPlan(sessionId), after)
-          ? applyNextPlan(sessionId, after, before)
-          : Promise.resolve(reportStale()),
-      redo: () =>
-        sameNextPlan(currentNextPlan(sessionId), before)
-          ? applyNextPlan(sessionId, before, after)
-          : Promise.resolve(reportStale()),
-    },
-    saved,
-  )
-  return saved
+  return applyNextPlan(sessionId, before, after)
 }

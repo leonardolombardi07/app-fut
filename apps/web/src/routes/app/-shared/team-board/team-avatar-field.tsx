@@ -10,8 +10,8 @@ import { useTeamName } from '@/lib/team-label'
 /**
  * A team's picture, with the same controls as a player's photo: take, choose,
  * drop or paste one, then frame the square. Saved as soon as it is framed, as
- * one of the group's files set on the team by an edit of teams, so it is
- * undoable like a name. Without one, the team shows its abbreviation on its
+ * one of the group's files set on the team by an edit of teams, like a
+ * name. Without one, the team shows its abbreviation on its
  * colours, which the field previews.
  */
 export function TeamAvatarField({

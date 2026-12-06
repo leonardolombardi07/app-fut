@@ -61,7 +61,6 @@ function ColourChoices({
   teams: BoardTeam[]
   onEdit: (edit: Edit) => void
 }) {
-  const teamName = useTeamName()
   const others = teams.filter((row) => row.id !== team.id)
   const base = paletteColour(freePaletteEntry(others))
   return (
@@ -71,7 +70,7 @@ function ColourChoices({
         base={base}
         testId="team-colours"
         onChange={(colours) => {
-          const edit = painted(teamName, teams, team, colours)
+          const edit = painted(teams, team, colours)
           if (edit) onEdit(edit)
         }}
       />
@@ -81,7 +80,7 @@ function ColourChoices({
           size="sm"
           data-testid="colour-clear"
           onClick={() => {
-            const edit = painted(teamName, teams, team, undefined)
+            const edit = painted(teams, team, undefined)
             if (edit) onEdit(edit)
           }}
         >

@@ -39,7 +39,6 @@ import { cn } from '@/lib/cn'
 import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
-import { HistoryControls } from '../../../-shared/history-controls'
 import { HubBar, chipIconClass, hubIconClass, type HubBarItem } from '../../../-shared/hub-bar'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
@@ -445,9 +444,6 @@ export function ChampionshipHub({
                       </CompetitionMenu>
                     ) : null}
                   </div>
-                  <div className="ml-auto hidden shrink-0 items-center @2xl/hub:flex">
-                    <HistoryControls />
-                  </div>
                 </div>
                 <div
                   className="flex min-h-5 min-w-0 items-center text-xs text-text-muted"
@@ -475,10 +471,6 @@ export function ChampionshipHub({
                       />
                     </>
                   ) : null}
-                  {/* Undo and redo take the end of this row where the title's has no room. */}
-                  <div className="ml-auto flex shrink-0 items-center @2xl/hub:hidden">
-                    <HistoryControls />
-                  </div>
                 </div>
               </div>
             </div>

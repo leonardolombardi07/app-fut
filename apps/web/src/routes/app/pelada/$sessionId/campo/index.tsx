@@ -8,7 +8,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Tooltip } from '@/components/ui/tooltip'
 import { startSession, useGroup, usePlayers, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { HistoryControls } from '../../../-shared/history-controls'
 import { NotFound } from '../../../-shared/not-found'
 import { useSessionDay } from '../-shared/use-session-day'
 import { PlayStep } from './-index/play-step'
@@ -108,7 +107,6 @@ function Board({ session }: { session: Session }) {
             <FormattedMessage id="board.title" />
           </h1>
         </div>
-        <HistoryControls />
         <Tooltip label={intl.formatMessage({ id: 'scoreboard.open' })}>
           <Link
             to="/app/pelada/$sessionId/placar"

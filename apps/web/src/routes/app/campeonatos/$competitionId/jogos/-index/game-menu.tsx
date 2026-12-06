@@ -9,8 +9,8 @@ import { DeleteItem, MoreMenu } from '../../../../-shared/confirm-delete'
 /**
  * A game card's "more" menu: its plan (the game's sheet, since the card opens
  * the game's page), and taking the game out of the championship, or back in.
- * As in the sheet it does not ask first: a discarded game stays listed as such
- * and the change history undoes it.
+ * As in the sheet it does not ask first: a discarded game stays listed as such,
+ * and this same menu puts it back.
  */
 export function GameMenu({
   championship,

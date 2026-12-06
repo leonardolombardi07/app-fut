@@ -11,7 +11,7 @@ import { correctLineups } from '@/lib/data'
 /*
  * A reforco for one match that already has its sides: a lineup fix that adds
  * them and marks them (architecture.md section 18, "Reforcos"). Confirmed
- * first and undoable, like any correction of who played.
+ * first, like any correction of who played.
  */
 
 /** Adds someone to one side of this match alone, marked as a reforco. */
