@@ -418,6 +418,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `Group` | Root entity; a set of people who play together |
 | `Membership` | A Player's role and rating within a Group |
 | `Match` | The shared atom produced by sessions and championships |
+| `RotationRules` | Rodízio: how a group, or one pelada, usually changes match (rule, draw, win limit, who leaves, who enters). They only prepare the next match (section 18) |
+| `NextChange` (`out`, `in`) | "Sai" and "Entra": who gives a place and who takes one in the next match. In the day's flow these words replace "reforço", which stays the name in the record of the past |
 | `Lineup` | A formation, its slots and a bench. A match keeps one per side: who actually played it |
 | `SessionTeam` | A team of the day and whoever is in it right now. Throwaway; history never reads it |
 | `MatchSide` | A team as it lined up for one match: name, colours and lineup, copied into the match |

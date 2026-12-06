@@ -248,16 +248,15 @@ function SideColumn({
                     <button
                       type="button"
                       data-testid={`next-player-${id}`}
-                      aria-label={intl.formatMessage(
-                        { id: 'nextMatch.row.out' },
-                        { name: nameOf(squad, id) },
-                      )}
                       onClick={() => {
                         onLeave(id)
                       }}
                       className="flex min-h-11 w-full items-center gap-1.5 rounded-xl px-1 text-left hover:bg-surface-muted md:min-h-9"
                     >
                       {body}
+                      <span className="sr-only">
+                        <FormattedMessage id="nextMatch.act.out" />
+                      </span>
                     </button>
                   ) : (
                     <div className="flex min-h-11 items-center gap-1.5 px-1 md:min-h-9">{body}</div>
@@ -546,7 +545,7 @@ export function NextMatchPanel({
           <div className="min-w-0 empty:hidden @2xl:flex-1">
             <ChangeRows part="leaves" matchUp={matchUp} squad={squad} onAsk={onAsk} />
           </div>
-          <div className="grid min-w-0 grid-cols-1 gap-2 @xs:grid-cols-2 @2xl:flex-2">
+          <div className="grid min-w-0 grid-cols-1 gap-2 @3xs:grid-cols-2 @2xl:flex-2">
             {(['home', 'away'] as const).map((side) => {
               const there: PreviewSide = shown[side]
               return there.kind === 'winner' ? (
@@ -565,9 +564,12 @@ export function NextMatchPanel({
                   view={view}
                   onLeave={onAsk ? matchUp.leave : undefined}
                   onAsk={onAsk}
-                  /* A place on the pitch is spelled out by hand, which a match still being played cannot be. */
+                  /*
+                   * A place on the pitch is spelled out by hand, which a match still being
+                   * played cannot be, and which would answer by accident what is still asked.
+                   */
                   onKeeper={
-                    onAsk && !matchUp.preparing
+                    onAsk && !matchUp.preparing && matchUp.startable
                       ? () => {
                           onAsk({ kind: 'keeper', side })
                         }
@@ -599,7 +601,8 @@ export function NextMatchPanel({
               />
             </div>
           )}
-          {readOnly ? null : (
+          {/* Both sides by hand owe nothing: what is still asked is answered first. */}
+          {readOnly || (!adjusting && !matchUp.startable) ? null : (
             <Button
               variant="ghost"
               size="sm"

@@ -29,7 +29,7 @@ function PersonChip({
   playerId: PlayerId
   /** Listed to come in, with no place yet. */
   waits?: boolean
-  /** What the tap does, with the name in it. */
+  /** What the tap does, read after the name. */
   label: string
   testId: string
   /** Absent: read-only. */
@@ -52,11 +52,11 @@ function PersonChip({
     <button
       type="button"
       data-testid={testId}
-      aria-label={label}
       onClick={onTap}
       className={cn(look, 'hover:bg-surface-muted')}
     >
       {body}
+      <span className="sr-only">{label}</span>
       <X aria-hidden="true" className="size-3.5 shrink-0 text-text-muted" />
     </button>
   ) : (
@@ -214,10 +214,7 @@ export function ChangeRows({
                 squad={squad}
                 playerId={playerId}
                 testId={`next-out-${playerId}`}
-                label={intl.formatMessage(
-                  { id: 'nextMatch.row.back' },
-                  { name: nameOf(squad, playerId) },
-                )}
+                label={intl.formatMessage({ id: 'nextMatch.act.back' })}
                 onTap={
                   onAsk
                     ? () => {
@@ -266,10 +263,7 @@ export function ChangeRows({
                 playerId={playerId}
                 waits={waits}
                 testId={`next-in-${playerId}`}
-                label={intl.formatMessage(
-                  { id: 'nextMatch.row.outside' },
-                  { name: nameOf(squad, playerId) },
-                )}
+                label={intl.formatMessage({ id: 'nextMatch.act.outside' })}
                 onTap={
                   onAsk
                     ? () => {
@@ -305,10 +299,6 @@ export function ChangeRows({
               key={side}
               type="button"
               data-testid={`next-enters-owed-${side}`}
-              aria-label={intl.formatMessage(
-                { id: 'nextMatch.enters.owed.label' },
-                { team: teamName(sheet), count: open },
-              )}
               onClick={() => {
                 onAsk({ kind: 'place', side })
               }}
@@ -316,6 +306,12 @@ export function ChangeRows({
             >
               <Plus aria-hidden="true" className="size-4" />
               <FormattedMessage id="nextMatch.enters.owed" values={{ count: open }} />
+              <span className="sr-only">
+                <FormattedMessage
+                  id="nextMatch.enters.owed.for"
+                  values={{ team: teamName(sheet) }}
+                />
+              </span>
             </button>
           ))
         : null}

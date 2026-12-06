@@ -91,28 +91,31 @@ function changesOf(drafts: Drafts, session: Session): Drafts {
 async function save(session: Session, changes: Drafts): Promise<Record<keyof Drafts, boolean>> {
   const { rules, times, places, rotation } = changes
   const before = rulesOf(session)
-  const rulesSaved =
-    rules === undefined
+  const renamed =
+    rules === undefined || nameOf(rules) === nameOf(before)
       ? true
-      : Promise.all([
-          nameOf(rules) === nameOf(before)
-            ? true
-            : renameSession({ sessionId: session.id, name: nameOf(rules) }),
-          rules.playersPerTeam === before.playersPerTeam &&
-          rules.matchMinutes === before.matchMinutes &&
-          rules.capacity === before.capacity
-            ? true
-            : setSessionRules({
-                sessionId: session.id,
-                ...(rules.playersPerTeam === before.playersPerTeam
-                  ? {}
-                  : { playersPerTeam: rules.playersPerTeam }),
-                ...(rules.matchMinutes === before.matchMinutes
-                  ? {}
-                  : { matchMinutes: rules.matchMinutes }),
-                ...(rules.capacity === before.capacity ? {} : { capacity: rules.capacity }),
-              }),
-        ]).then((all) => all.every(Boolean))
+      : renameSession({ sessionId: session.id, name: nameOf(rules) })
+  /* How it is played and how it rotates are one command: sent once, with what changed of each. */
+  const played =
+    rules === undefined
+      ? {}
+      : {
+          ...(rules.playersPerTeam === before.playersPerTeam
+            ? {}
+            : { playersPerTeam: rules.playersPerTeam }),
+          ...(rules.matchMinutes === before.matchMinutes
+            ? {}
+            : { matchMinutes: rules.matchMinutes }),
+          ...(rules.capacity === before.capacity ? {} : { capacity: rules.capacity }),
+        }
+  const ruled =
+    Object.keys(played).length === 0 && rotation === undefined
+      ? true
+      : setSessionRules({
+          sessionId: session.id,
+          ...played,
+          ...(rotation === undefined ? {} : { rotation }),
+        })
   const timesRead = times === undefined ? undefined : readTimes(times, session)
   const timesSaved =
     times === undefined
@@ -129,15 +132,18 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
             sessionId: session.id,
             places: { main: places.main, uses: places.list },
           })
-  const rotationSaved =
-    rotation === undefined ? true : setSessionRules({ sessionId: session.id, rotation })
-  const [rulesOk, timesOk, placesOk, rotationOk] = await Promise.all([
-    rulesSaved,
+  const [renameOk, ruledOk, timesOk, placesOk] = await Promise.all([
+    renamed,
+    ruled,
     timesSaved,
     placesSaved,
-    rotationSaved,
   ])
-  return { rules: rulesOk, times: timesOk, places: placesOk, rotation: rotationOk }
+  return {
+    rules: renameOk && ruledOk,
+    times: timesOk,
+    places: placesOk,
+    rotation: ruledOk,
+  }
 }
 
 /**

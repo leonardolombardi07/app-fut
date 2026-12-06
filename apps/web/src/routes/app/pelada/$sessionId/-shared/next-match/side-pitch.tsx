@@ -1,6 +1,6 @@
 import { type PlayerId, type Side, type TeamSheet } from '@repo/domain'
 import { Plus } from 'lucide-react'
-import { useIntl } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
@@ -126,16 +126,15 @@ export function SidePitch({
                   key={id}
                   type="button"
                   data-testid={`next-pitch-player-${id}`}
-                  aria-label={intl.formatMessage(
-                    { id: 'nextMatch.row.out' },
-                    { name: nameOf(squad, id) },
-                  )}
                   onClick={() => {
                     onLeave(id)
                   }}
                   className="flex min-w-0 flex-col items-center rounded-lg p-0.5 hover:bg-pitch-stripe"
                 >
                   {body}
+                  <span className="sr-only">
+                    <FormattedMessage id="nextMatch.act.out" />
+                  </span>
                 </button>
               ) : (
                 <span key={id} className="flex min-w-0 flex-col items-center p-0.5">
