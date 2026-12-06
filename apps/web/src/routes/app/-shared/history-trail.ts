@@ -56,7 +56,13 @@ export function useHistoryTrail(): void {
   }, [router])
 }
 
+/**
+ * An area is a path and everything under it; written with a trailing `/`, it
+ * is only what is under it, such as every team page of a day but not the
+ * board above them.
+ */
 function inside(pathname: string, area: string): boolean {
+  if (area.endsWith('/')) return pathname.startsWith(area) && pathname.length > area.length
   return pathname === area || pathname.startsWith(`${area}/`)
 }
 

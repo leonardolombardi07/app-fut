@@ -26,12 +26,18 @@ export function TeamPageLink({
   teamId,
   compareWith,
   tab,
+  replace = false,
   ...rest
 }: Omit<ComponentProps<'a'>, 'href' | 'target'> & {
   place: BoardPlace
   teamId: TeamId
   compareWith?: TeamId | undefined
   tab?: TeamTab | undefined
+  /**
+   * From inside a team page (its team switch, its comparison): the page stays
+   * one step of history, so back leaves it in one tap (C14.2).
+   */
+  replace?: boolean
 }) {
   const search = {
     ...(compareWith === undefined ? {} : { com: compareWith }),
@@ -43,6 +49,7 @@ export function TeamPageLink({
       to="/app/pelada/$sessionId/times/$teamId"
       params={{ sessionId: place.sessionId, teamId }}
       search={search}
+      replace={replace}
     />
   ) : (
     <Link
@@ -50,6 +57,7 @@ export function TeamPageLink({
       to="/app/campeonatos/$competitionId/times/$teamId"
       params={{ competitionId: place.competitionId, teamId }}
       search={search}
+      replace={replace}
     />
   )
 }

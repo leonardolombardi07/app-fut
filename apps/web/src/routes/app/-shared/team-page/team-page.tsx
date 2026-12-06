@@ -187,6 +187,7 @@ export function TeamPage({
               place={place}
               teamId={row.id}
               tab={kept}
+              replace
               aria-current={row.id === team.id ? 'page' : undefined}
               data-testid={`team-switch-${row.id}`}
               className={cn(chipClass(row.id === team.id), 'shrink-0')}
