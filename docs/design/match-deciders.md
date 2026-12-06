@@ -276,6 +276,24 @@ Every call site of `outcomeOf(scoreOf(...))` today, and what it becomes. "Keep" 
 - `KnockoutTie` gains `decided?: { by: 'shootout' | 'penalties' | 'lots' | 'betterPlaced'; score: Score | null }`, set only when the aggregate was level. The last leg's home side is the tie's `home` for one leg and for two (`legsOf`), so a shoot-out's score needs no flip.
 - `TieRule` gains `extraTime: z.enum(['full', 'goldenGoal']).optional()` (absent: none). It changes nothing in `settleTie`: extra-time goals are already in the score. It is read by `deciderRuleOf` below.
 - A finished deciding leg is over: whatever is level then is settled by the rule. Extra time not played is not waited for.
+- One new pure helper, the only place that adds a leg's score to a tie, so no screen flips home and away by itself (the first leg is hosted by the tie's `away`, `legsOf`):
+
+```ts
+/**
+ * Whether a tie would be level with `score` as the result of its last leg
+ * (`score` from that leg's home side, which is the tie's `home`). For one leg:
+ * the score itself. For two: the first leg's `ownResult` turned to the tie's
+ * sides, plus `score`. `undefined` while the first leg has no result.
+ */
+export function tieLevelWith(
+  tie: KnockoutTie,
+  score: Score,
+  events: EventsByMatch,
+  walkover: WalkoverRule,
+): boolean | undefined
+```
+
+  The live screen passes the running `scoreOf` of the last leg; the quick result passes the score being typed; a finished game's page and the result note use `tie.aggregate` when it is set and this helper otherwise. `undefined` is treated as not level (nothing is offered).
 
 **Pelada** (`rotation-rules.ts`, `rotation.ts`):
 
@@ -346,6 +364,7 @@ In `packages/domain/src/contract.ts`. Command inputs never carry the actor; ids 
 - `recordMatch`: goals keep `extraTime`; after the goals, in this order and with the next `seq` each: the `period` line, the `shootout` line and its kicks, or the `decider` line. The same checks as `recordShootout`, before the first write.
 - `voidEvent`: `voidable` (line 2771) also accepts `period`, `shootout` and `kick`.
 - The championship's history: add `recordShootout`, `recordKick` and `amendKick` to `historied` (near line 4468) and to the `finishMatch` / `recordDecider` case of the switch (near line 4562), each writing a `result` line **only when the match's shoot-out is decided after the write** (a kick that does not decide leaves no line; compute `deciderOf` over the match's events after the put).
+- **What moves the bracket needs no registration.** `run` (near line 4680) calls `settleCompetition` after every command for each championship found by `competitionsTouched`, which reads `matchId` from the command's input. Every new command carries `matchId`, so a shoot-out entered on a finished game creates the next round's game and keeps the championship's status in step by itself. Do not add a list for it.
 - `finishMatch` is unchanged: a level game still finishes.
 - `competition-log.ts`: no new kind. The comment on `voided` adds "a shoot-out".
 - Seed (`packages/mocks/src/seed.ts`, or `macacos/seed.ts` where the championship lives): one finished knockout game level at 2-2 decided 4-3 kick by kick with kickers named; one finished pelada match level with a declared shoot-out 3-2; one championship game won in extra time (a `period` and one goal flagged). They are what step 2 is looked at with.
@@ -362,11 +381,30 @@ Every write goes through `send` or `sendOptimistic`. Live lines are optimistic l
 | `amendKick({ kick, content })` | `match-log.ts` | `amendKick` | optimistic; keeps `replacedBy` in step as `replaceLine` does |
 | `undoLastKick({ matchId })` | `match-log.ts` | `voidEvent` on the shoot-out's last standing kick | optimistic, no toast |
 | `cancelDecider({ matchId })` | `match-log.ts` | `voidEvent` on the match's standing `shootout`, `decider` or `period` line (the caller says which id) | optimistic |
-| `saveDecider({ matchId, draft })` | `commands.ts` | `recordPeriod` (when the draft has extra time and none stands), then `recordShootout` or `recordDecider` | confirmed (`send`), one after the other, stopping at the first refusal |
+| `saveDecider({ matchId, ...DeciderInput })` | `commands.ts` | `recordPeriod` (when `period` is given and none stands), then `recordShootout` or `recordDecider` | confirmed (`send`), one after the other, stopping at the first refusal |
 | `recordGoal`, `recordOwnGoal` | `match-log.ts` | gain `extraTime?: boolean`; **when not passed, they set it by themselves when `phaseOf` is `extraTime`** | optimistic, as today |
 | `recordMatch` | `commands.ts` | passes `period`, `shootout`, `decider` and the goals' `extraTime` through | confirmed, as today |
-| `recordResult` | `competition-commands.ts` | gains `draft?: DeciderDraft`: after the goals, `recordPeriod`; then `recordShootout` or `recordDecider`; **then** `finishMatch` (the decider before the end, so the bracket moves once) | confirmed, as today |
+| `recordResult` | `competition-commands.ts` | gains `...DeciderInput` and `extraGoals?: Score` (that many of each side's goals are sent with `extraTime: true`, the last ones): after the goals, `recordPeriod`; then `recordShootout` or `recordDecider`; **then** `finishMatch` (the decider before the end, so the bracket moves once) | confirmed, as today |
 | `recordDecider` | `commands.ts` | gains `by` | confirmed, as today |
+
+`DeciderInput` is declared in `commands.ts` and is command-shaped, so the data layer never knows a screen's draft (the draft and its mapping to this are step 2's, in `deciders/decider-draft.ts`). The wrappers generate the event ids (`stamp`, `newId`), as the others do:
+
+```ts
+/** What settles a game, as the commands take it. At most one of `shootout` and `decider`. */
+export type DeciderInput = {
+  period?: { goldenGoal?: true; untracked?: true }
+  shootout?: {
+    style?: ShootoutStyle
+    bestOf: number
+    first?: TeamId
+    score?: Score
+    kicks?: { teamId: TeamId; outcome: KickOutcome; takerId?: PlayerId; keeperId?: PlayerId }[]
+  }
+  decider?: { teamId: TeamId; by?: 'penalties' | 'lots' }
+}
+```
+
+`recordMatch`'s wrapper takes the same three parts beside its goals.
 
 Reads: no new resource and no new read hook. `matchResultOf` is called by the screens over the events they already read (`useReady` is already called by those hooks).
 
@@ -386,7 +424,7 @@ All new components live in `apps/web/src/routes/app/-shared/match/deciders/` so 
 - Empty: `finishMatch` at once, as today.
 - Else it opens the panel (local state; nothing is written by opening it).
 
-`rule` is `sessionDeciderRule(rotationRulesOf(session, group))` in a pelada and `stageDeciderRule(stage, match, tie)` in a championship. `level` is the game's own score in a pelada and in a table stage, and the tie's running aggregate in a knockout (`tie.aggregate` is `undefined` until the leg has a result, so the live screen sums the earlier leg's result and this game's `scoreOf`).
+`rule` is `sessionDeciderRule(rotationRulesOf(session, group))` in a pelada and `stageDeciderRule(stage, match, tie)` in a championship. `level` is the game's own score being level in a pelada and in a table stage, and in a knockout `tieLevelWith(tie, scoreOf(match, events), events, stage.walkover) === true` (section 2.4; `tie.aggregate` is `undefined` until the leg has a result, so the screen never sums legs itself).
 
 The panel replaces the two goal buttons and the action row of the live screen (same place, thumb zone), under the scoreboard, which stays:
 
@@ -479,7 +517,7 @@ The board has two write modes behind one set of props (`kicks`, `state`, `onKick
 
 | Mode | Hook | Writes |
 | --- | --- | --- |
-| live | `useShootout(match, events)` | each tap, through the data layer |
+| live | `useShootout(match, events)` | each tap, through the data layer; a new kick's `order` is the highest standing `order` of the shoot-out plus 1 |
 | draft | `useShootoutDraft(bestOf, first)` | nothing: a local list, saved whole by the fields of 3.4 |
 
 ### 3.3 Ways back
@@ -530,7 +568,8 @@ Collapsed it is one chip under the score, "Prorrogação ou pênaltis". It opens
 
 - **"Pênaltis 4 x 3" is the whole entry** for most people: two `Stepper`s (the `ScoreSides` look, smaller). The label reads "Shoot-out" when the style is running (a small `Segmented` beside it, only for society).
 - The save button is disabled, with the reason as its label, while the two numbers are equal and not both zero: "Pênaltis não terminam empatados".
-- **Gols na prorrogação**: untouched, the period is saved `untracked` and the regular-time score is unknown. Touched, the client flags that many goals of each side as `extraTime`: the goals with no author first, then the named goals entered last. Each side's number cannot exceed its score.
+- **Gols na prorrogação**: untouched, the period is saved `untracked` and the regular-time score is unknown. Touched, the client flags that many goals of each side as `extraTime`: the goals with no author first, then the named goals entered last. Each side's number cannot exceed its score. **This line exists only where the goals are being created** (the two quick sheets). On a finished game ("Desempate"), it is not shown: the goals already exist, the period is saved without `untracked`, and which goals were in extra time is said on each goal, with the "Na prorrogação" switch of the goal form (3.6).
+- "Level", for showing the "Pênaltis" line and for opening by itself: the score typed is level, or for a tie's last leg `tieLevelWith(tie, typed, events, stage.walkover) === true`, shown with a muted line above it, "Agregado 2-2" (`deciderFields.aggregate`).
 - **Detalhar cobranças** replaces the two steppers by `ShootoutBoard` in draft mode (set-up first: best of, who kicks first); the line above it shows the score the kicks add up to. The save is disabled until `shootoutState` says it is decided ("Faltam cobranças").
 - **Sem placar: só quem passou** is the `decider` line: who, and penalties or lots.
 - On a level score with nothing entered, the draw stands: saving is allowed. In a championship the game then waits for its decider where the rule asks for one, and `attention.ts` lists it, as today.
@@ -657,6 +696,7 @@ The glossary (architecture.md section 13) gains: extra time (prorrogação), gol
 | `deciderFields.extraTime.none` | Não |
 | `deciderFields.extraTime.full` | Sim |
 | `deciderFields.extraTime.goldenGoal` | Ouro |
+| `deciderFields.aggregate` | Agregado {score} |
 | `deciderFields.extraGoals` | Gols na prorrogação |
 | `deciderFields.extraGoals.help` | Opcional. Sem isso, o placar do tempo normal fica como não informado. |
 | `deciderFields.shootout` | {style, select, running {Shoot-out} other {Pênaltis}} |
@@ -729,7 +769,7 @@ It changes what is stored and computed, and only as much of the web app as `pnpm
 | `statOutcomeOf` at the "keep" sites; `winner` at the two that change (2.4) | `stats.ts`, `group-stats.ts`, `performance.ts`, `player-history.ts`, `day-line.ts`, `rotation.ts` |
 | Day numbers: `kicksScored`, `kicksMissed`, `kickSaves`, `shootouts` | `stats.ts` |
 | `TieRule.extraTime`, table `shootout` points | `competition.ts` |
-| `Result.shootout`, `ownResult`, `tally`, `TableRow.shootoutWon`, `FormGame.shootout`, `settleTie`, `KnockoutTie.decided`; delete the local `deciderOf` | `championship.ts` |
+| `Result.shootout`, `ownResult`, `tally`, `TableRow.shootoutWon`, `FormGame.shootout`, `settleTie`, `KnockoutTie.decided`, `tieLevelWith`; delete the local `deciderOf` | `championship.ts` |
 | `DrawRule` values; `winnerStays` falls back to `ask` | `rotation-rules.ts`, `rotation.ts` |
 | Commands (2.6); then `pnpm --filter @repo/api-client generate` | `contract.ts`, `packages/api-client` (generated) |
 | Handlers, `voidable`, `historied` and the log switch, seed (2.7) | `packages/mocks/src/backend.ts`, `seed.ts` (and `macacos/seed.ts` if the championship is there) |
@@ -754,7 +794,7 @@ Check by hand before calling it done: the table of sequences in 2.3 against `sho
 | The shared pieces | new, in `apps/web/src/routes/app/-shared/match/deciders/`: `use-match-end.ts`, `level-panel.tsx`, `shootout-setup.tsx`, `shootout-board.tsx`, `use-shootout.ts`, `use-shootout-draft.ts`, `kick-sheet.tsx`, `shootout-summary.tsx`, `decider-fields.tsx`, `decider-draft.ts` (the `DeciderDraft` type and its mapping to command inputs) |
 | The result note | `apps/web/src/lib/match-result.tsx` (new); `apps/web/src/lib/punctuation.ts` (`comma`, `parens` if missing) |
 | Live: the pelada | `pelada/$sessionId/campo/-index/live-match.tsx` (the end button through `useMatchEnd`; the phase label and clock; the panel and the board in place of the goal buttons; the thin bar), `play-step.tsx` (the result's note, "Decidir nos pênaltis" and its sheet) |
-| Live: the championship | the championship's live screen as the other session left it (search for where a championship game calls `finishMatch`; today `game-sheet.tsx`, `sheet-finish`): the same `useMatchEnd`, panel and board, with `stageDeciderRule` and the tie's aggregate for `level` |
+| Live: the championship | the championship's live screen as the other session left it (search for where a championship game calls `finishMatch`; today `game-sheet.tsx`, `sheet-finish`): the same `useMatchEnd`, panel and board, with `stageDeciderRule` and `tieLevelWith` for `level` |
 | After the fact | `pelada/$sessionId/-shared/recording/score-entry.tsx` and `record-match-sheet.tsx` (`DeciderFields` under the score; the draft goes into `recordMatch`), `campeonatos/$competitionId/-shared/game-sheet.tsx` (the quick result takes the draft; the old decider box becomes "Desempate") |
 | Reading | every row of the table in 3.6 |
 | Settings | `campeonatos/-shared/stage-builder.tsx` (and where the rules are read back), `-shared/rotation-rules-fields.tsx` (help only) |
