@@ -24,7 +24,7 @@ In the paths below, `app/` is `apps/web/src/routes/app/`, `pelada/` is `apps/web
 | Creating teams ahead | A column on "Agora" ("ainda não jogou"); it is offered to come in | The same | The same |
 | Stored | Nothing new | Nothing new | Nothing new |
 | Cost | Medium: one projection, one read-only view | Small: a rename, a link, squads in Partidas rows | Large: the shared board learns a read-only mode fed by match sides |
-| Main risk | Two views to learn (the second only appears once a match exists) | The name is false as soon as someone moves a card or taps "Misturar tudo" | One match at a time: no way to see the day; "the board at match 2" is not known for teams that did not play |
+| Main risk | Two views to learn (the second only appears once a match exists) | The name is false as soon as someone moves a card or taps "Misturar tudo" | One match at a time: no way to see the day; who was waiting during a past match is not known, so only its two sides can be drawn |
 
 ## 1. The Times tab (a)
 
@@ -41,7 +41,7 @@ Read from `pelada/times/index.tsx`, `pelada/-shared/team-editor/team-editor.tsx`
 And the fact under it, which is the source of the confusion: **the board is not "the starting teams" and it is not "the teams of each match". It is the teams as they stand now**, and during a day it changes only in two ways:
 
 1. Someone edits it (`editTeams`: a card moved, a team added, "Fica no time").
-2. A match starts with `keepAsTeams` (`teamsFollow` in the mock backend): "Misturar tudo", both sides picked by hand as new teams, or a "Time de fora" made of the people waiting. Then the board is rewritten to the two sides, and a new team becomes a new column.
+2. A match starts with `keepAsTeams` (`teamsFollow` in the mock backend): "Misturar tudo", or a "Time de fora" made of the people waiting. Then the board is rewritten to the two sides, and a new team becomes a new column. Two sides picked by hand ("Escolher times") do not: they are sent with `keepAsTeams: false`, play that match and leave the board as it was.
 
 Every other change of match leaves the board untouched: winner stays, a short team borrowing two, two people coming in for two of the losers. The match's sides hold who played (a copy at kick-off); the board does not move.
 
@@ -51,6 +51,7 @@ So today:
 - After a "Misturar tudo" the starting teams are gone from the board. They survive only as the sides of the first matches.
 - A side made by hand for one match, without becoming a team, has no column at all.
 - The same component is step 2 ("Times") of Dia do jogo, and `BoardEditor` is shared with a championship's Times.
+- Who sees it: the group's people get the board (editable only with `board.operate`); someone from outside the group who may see the pelada gets plain lists of the teams (`TeamLists`); a visitor gets nothing (not found).
 
 What must hold in any option (architecture.md section 18): a session team is the present, a match's sides are the past, and nothing new is stored. Every team "made during the day" already exists as a match side; the options differ only in where it is shown.
 
@@ -72,11 +73,11 @@ type DayTeams = {
   matches: { match: Match; number: number; home: SideSheet; away: SideSheet }[]
   /** Board teams in board order, then shirts that no longer have a column, by first match. */
   shirts: DayShirt[]
-  /** Present and in neither side, per match: who sat that one out. */
-  outside: Map<MatchId, PlayerId[]>
 }
 function dayTeams(input: DayLineInput): DayTeams
 ```
+
+Who was outside during a past match is **not** in it, on purpose: presence has no times, so "present and not playing match 1" would list someone who arrived for match 3. Who is outside is shown only for the match being played and the next one, where `dayLine` already knows it.
 
 "The starting team of a shirt" is derived too: its side in its first match. It is exact for every team that played and unknown for a team that never did (its column on "Agora" is the only record, which is right: it never became the past). A match with no lineup (score only) shows its two shirts and "sem escalação"; a day with only a tally has no matches and none of this is drawn.
 
@@ -90,7 +91,8 @@ function dayTeams(input: DayLineInput): DayTeams
 - **"Guardar como time"** in a match side's menu on "Por partida", for whoever runs the board: makes that side a team of the board through `editTeams` (the people leave the teams they were in, as any board move). This is "creating a team from one that was made on the pitch", by an ordinary command.
 - **After the day**, the tab opens on "Por partida" (the day is the past now); "Agora" is relabelled **Como terminou** and stays editable as today.
 - **Dia do jogo, step 2** keeps only the board ("Agora"): the step is for making teams. **A championship's Times** is untouched: the switch lives in the pelada's wrapper, not in `BoardEditor`.
-- **Visitors and players** see both views read-only, as they see the board today.
+- **Who sees what**: the group's people see both views, "Agora" editable only with `board.operate`, "Por partida" read-only for everyone. Someone from outside the group who may see the pelada keeps today's plain lists in place of "Agora" and gets "Por partida" as well (it shows no more than the matches' pages do). A visitor still gets nothing. In options B and C the audiences are today's.
+- **A team for later made of people who are playing now** is also a column on "Agora": moving them on the board does not touch the match being played (its sides are a copy), and the next match reads the board, so the new team is offered to come in once they are free.
 
 360 wide, "Por partida":
 
@@ -109,8 +111,7 @@ function dayTeams(input: DayLineInput): DayTeams
 | (a) Juca            (a) Tom            |
 | (a) Lipe            (o)(a) Dudu (L)    |   <- (o) = entrou; (L) = badge of his own team
 | (a) Pepe            (o)(a) Léo  (L)    |
-|                     saíram: -          |
-| de fora: Beto, Fabi, Raul, Edu      >  |   <- one line, opens the list
+| de fora agora: Beto, Fabi, Raul +2  >  |   <- only on the live match: opens the line
 +----------------------------------------+
 | PARTIDA 2                      3 x 1 > |
 | (A) AZUL            (L) LARANJA        |
@@ -158,11 +159,12 @@ Newest first while the day is live (what just happened is on top), oldest first 
 |              |                  |                  | (o)(a) Dudu (L)  | [vaga] [vaga]    |          |
 |              |                  |                  | (o)(a) Léo  (L)  |                  |          |
 +--------------+------------------+------------------+------------------+------------------+          |
-| DE FORA      | Bia Gil Nico Tom | Bia Gil Nico Tom | Beto Fabi Raul   |                  |          |
-|              | Caio             | Marcos           | Edu Marcos       |                  |          |
+| DE FORA      |                  |                  | Beto Fabi Raul   | (a fila, na      |          |
+| agora        |                  |                  | Edu Marcos       |  ordem)          |          |
 +--------------+------------------+------------------+------------------+------------------+----------+
 ```
 
+- The "De fora" row is filled only under the live match and the next one (see 1.2): for a past match the app does not know who was there waiting, and does not guess.
 - A cell whose squad is the same as that shirt's match before reads "os mesmos 6" (one line; a tap opens the names), so a day of fixed teams is a short table and a changing day shows exactly where it changed.
 - The "Próxima" column is the next match as it resolves now (`useLiveMatchUp`), read-only, and a link to the step of section 2 for whoever runs the board.
 - "Cartões" is the phone layout in a grid (two cards per row at 1280, three at 1920) for who prefers matches to shirts. The choice is kept per device.
@@ -218,7 +220,7 @@ Trade-offs: the name is true only until the first card is moved or the first "Mi
 ### 1.5 Option C: one board with a match stepper
 
 - **Name**: Times.
-- **One board**, and above it a stepper: `< Partida 2 de 3 >  [Agora]`. On "Agora" it is today's board. On a match, the board is read-only and drawn from that match: its two sides as columns, then one column "De fora nesta partida" (everyone present who did not play it, grouped by the shirt they wear now).
+- **One board**, and above it a stepper: `< Partida 2 de 3 >  [Agora]`. On "Agora" it is today's board. On a match, the board is read-only and drawn from that match: its two sides as columns, and nothing else. Who was waiting during a past match is not known (presence has no times; the other teams' columns of that moment were never stored), so the rest of the board cannot be drawn for it.
 - **Creating ahead**: columns on "Agora".
 
 360:
@@ -244,18 +246,18 @@ Trade-offs: the name is true only until the first card is moved or the first "Mi
 +----------------------------------------------------------------------------------------------+
 | [<] Partida 2 de 3 [>]   Azul 3 x 1 Laranja                                     [Agora]      |
 +----------------------------------------------------------------------------------------------+
-| +-----------+ +-----------+ +---------------------------+                                    |
-| | AZUL      | | LARANJA   | | DE FORA NESTA PARTIDA     |                                    |
-| | (a) Rafa  | | (a) Dudu  | | (V) Bia  (V) Gil  (V) Nico|                                    |
-| | (a) Caio  | | (a) Léo   | | (V) Tom  (a) Marcos       |                                    |
-| | ...       | | (o) Caio  | |                           |                                    |
-| +-----------+ +-----------+ +---------------------------+                                    |
+| +-----------+ +-----------+                                                                  |
+| | AZUL      | | LARANJA   |    (the other teams and who waited are not known for a past      |
+| | (a) Rafa  | | (a) Dudu  |     match: only its two sides are drawn)                         |
+| | (a) Caio  | | (a) Léo   |                                                                  |
+| | ...       | | (o) Caio  |                                                                  |
+| +-----------+ +-----------+                                                                  |
 +----------------------------------------------------------------------------------------------+
 ```
 
 Cost: large. `BoardEditor` (588 lines, shared with championships) would take a read-only mode with columns that are not teams; cards, menus, drag and the toolbar all need an "off" state.
 
-Trade-offs: it looks like the tool people know, but shows one match at a time, so "how did Laranja change over the day" still needs stepping back and forth. The board "as it was" for teams that did not play that match is not stored and must not be invented, so those people can only be shown as "de fora", which reads oddly for a team that was waiting whole.
+Trade-offs: it looks like the tool people know, but shows one match at a time, so "how did Laranja change over the day" still needs stepping back and forth. The board "as it was" for teams that did not play that match is not stored and must not be invented, so a past match can only show two columns on a tool built to show the whole day's people.
 
 ### 1.6 Recommendation
 
@@ -455,7 +457,7 @@ The short chip labels in the step ("Escolho", "Mais tempo", "Jogou mais", "Sorte
 - **"Empate. E agora?"** (C13.3, C13.4) settles the **match**: extra time, golden goal, a shoot-out, or ending level. The step settles the **next match**. They never ask the same thing: when the card gave the match a winner, `matchResultOf(...).winner` stays and the step asks nothing; when it ended level, the day's draw rule answers (`longerLeaves` by default, per the product owner's answer 4) and block 1 shows that answer folded, with its note ("Empate: sai quem estava há mais tempo"); only under the `ask` rule, or when the rule cannot apply (both came on together), does block 1 open as "Empate. Quem fica?".
 - **During a match**, the "Próxima" row under "Fim de jogo" opens the same step, read as it is today while a match is played (open places "de quem perder", a side "quem ganhar"). Nothing is owed before the whistle, so its footer is "Pronto" (closes it). On a wide screen the next-match column of Dia do jogo shows the card of 2.2 instead of the whole panel.
 - **On Times**, the day strip opens the same step, full screen, with "Começar jogo" in its footer as the side panel has today.
-- **Players and visitors** see the card read-only (no buttons) and may open the step read-only: the answers, no chips, no counts owed.
+- **Whoever may not run the board** never sees Dia do jogo (it is for `board.operate` only). The group's people reach the next match from the day strip on Times and on the pelada's overview, which opens the step read-only: the answers, no chips, no counts owed, no footer action. Someone from outside the group and a visitor see no strip and no step, as today.
 - **Writing a match down afterwards** is untouched: the record sheets keep `useMatchUp` with `recordRotationRules` and their own state.
 
 ### 2.8 What is reused and what is new
@@ -514,9 +516,11 @@ What it cannot say, and what is added:
 | **Swap a player in or out** | `swap`. Who comes in may be anyone who may play the day (`mayPlay`) and is not on the pitch for the other side: the side's bench first, then the people outside in the order of the line, then the other side's bench. | `swap`. Who comes in: the team's roster first (bench, then the rest of it), then, under "Reforço", anyone the championship knows (`mayPlayFor`). |
 | **Move positions or the formation** | Two people trade: `position` (as today). A move to an empty place, a new formation, a drag on the pitch: `arrange`. | The same. |
 | **A late arrival joins a side** | The side has a place: `in`. It is full: the sheet asks "No lugar de quem?" (a `swap`) or "Fica no banco" (`join`). In a pelada the usual answer is neither: a late arrival goes to the line and comes in at the next match (section 2); this is for "we were playing five, now we are six". | The same; they must be on the roster or come in as a reforço. |
-| **Someone leaves** | `out` (plays one short) or `swap` (someone takes the place). If they are leaving the pelada for the day, the same sheet offers "Foi embora" as a second, separate fact: see open question 5. | `out` or `swap`. An injury is logged as a moment (`injury`) beside it, as today. |
+| **Someone leaves** | `out` (plays one short) or `swap` (someone takes the place). Leaving the pelada for the day is a second, separate fact that the app cannot say well yet: see open question 5. | `out` or `swap`. An injury is logged as a moment (`injury`) beside it, as today. |
 
 A mid-match change **never moves the board**. In a pelada, when the side stays for the next match it stays as it ended (`resolveNext` reads `sideNow` for a side that stays), so a swap made at minute 5 is still there in the next match; when the side goes out, the next resolve starts from the board, where nobody was moved. "Fica no time" (a board move) stays the one way to make it last.
+
+One thing the build must settle here, because `swap` and `out` put whoever left on the side's bench: **a side that stays does not carry that bench into the next match.** Whoever was taken off goes back to the people outside (and to the line), so they are not counted as squad of a match they did not play; someone who left the pelada is out of both. `rotation.ts` builds a staying side from `sideNow`; C13.6 step 1 checks what it does with the bench today and makes it drop it.
 
 A championship game has no sides until it starts (they are copied from the rosters at kick-off), so before kick-off there is nothing to change on the match: the roster and the game's plan (`MatchPlan.reinforcements`) are the tools, as today.
 
@@ -525,7 +529,7 @@ A championship game has no sides until it starts (they are copied from the roste
 Nothing changes in how statistics read a match; this is what they read, and what a lineup change does to it:
 
 - **Who played** is `participantsOf`: the side's whole squad (pitch and bench) until a `swap`, `in` or `out` is logged on that side; from then on, who started plus who came in, plus any reserve named in a goal, card or save. `position`, `arrange` and `join` do not switch a side to "tracked". Someone who `join`s counts as squad.
-- **This has an edge the easier entry point makes more common**: on a side with a bench, logging one substitution means every other reserve counts as not having played unless their entry is logged too. In a pelada it rarely bites (sides are the team's size and the spare people are outside, in the line, not on a bench). In a championship it does. The sheet therefore says, on a side that has both a bench and a logged substitution, who counts ("Jogaram: 8 de 10") and marks each reserve "não entrou", with one tap to log that they did.
+- **This has an edge the easier entry point makes more common**: on a side with a bench, logging one substitution means every other reserve counts as not having played unless their entry is logged too. In a pelada it bites less: sides start at the team's size with the spare people outside, in the line, not on a bench; a bench appears there only through substitutions, which are logged by definition. In a championship it does. The sheet therefore says, on a side that has both a bench and a logged substitution, who counts ("Jogaram: 8 de 10") and marks each reserve "não entrou", with one tap to log that they did. That tap asks "No lugar de quem?" and writes a `swap`; its last answer, "Não sei", writes an `in` for them, which on a full side moves nobody (`applyChange` changes nothing without an empty place) and still counts them as having come in (`participantsOf` already reads it so). Within a match itself the same holds: whoever was swapped off started, so they keep their game.
 - **Minutes** stay as architecture.md decided (section 18, "Minutes played"): each participant gets the match's whole timed length. A substitution's minute is not used to split it; that was rejected because minutes on substitutions are rarely logged, and stays rejected.
 - **Games, wins, goals, "played with", affinity**: read `participantsOf`, so someone who came in counts for that side like anyone else, reforço or not.
 - **The lineup shown**: the match page's "no início / agora (no fim)" switch reads `sideStart` and `sideNow`, as today; `arrange` makes "agora" show the new shape.
