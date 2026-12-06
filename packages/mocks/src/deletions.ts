@@ -19,11 +19,13 @@ export type Hidden = {
   venues: ReadonlySet<string>
   matches: ReadonlySet<string>
   media: ReadonlySet<string>
+  /** Drafts of teams taken away one by one (`removeTeamDraft`). */
+  teamDrafts: ReadonlySet<string>
 }
 
 export function hiddenOf(db: Db): Hidden {
   const deletions = db.deletions()
-  function ids(kind: 'group' | 'session' | 'competition' | 'venue'): Set<string> {
+  function ids(kind: 'group' | 'session' | 'competition' | 'venue' | 'teamDraft'): Set<string> {
     return new Set(deletions.filter((row) => row.kind === kind).map((row) => row.id))
   }
   const groups = ids('group')
@@ -54,7 +56,15 @@ export function hiddenOf(db: Db): Hidden {
         : competitions.has(item.context.competitionId))
     if (gone) media.add(item.id)
   }
-  return { groups, sessions, competitions, venues: ids('venue'), matches, media }
+  return {
+    groups,
+    sessions,
+    competitions,
+    venues: ids('venue'),
+    matches,
+    media,
+    teamDrafts: ids('teamDraft'),
+  }
 }
 
 /** The fields that say what a row belongs to, wherever it sits in the row. */
@@ -75,6 +85,7 @@ const ownIds: Partial<Record<ResourceName, keyof Hidden>> = {
   venues: 'venues',
   matches: 'matches',
   media: 'media',
+  teamDrafts: 'teamDrafts',
 }
 
 function field(row: object, key: string): unknown {

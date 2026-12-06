@@ -194,6 +194,17 @@ function createAll() {
         }),
       ),
     ),
+    teamDrafts: createCollection(
+      whole(
+        queryCollectionOptions({
+          id: 'teamDrafts',
+          queryKey: ['teamDrafts'],
+          queryFn: () => load('teamDrafts'),
+          queryClient,
+          getKey: (row) => row.id,
+        }),
+      ),
+    ),
     tallies: createCollection(
       whole(
         queryCollectionOptions({

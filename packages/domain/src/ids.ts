@@ -28,6 +28,10 @@ export type AttendanceId = z.infer<typeof AttendanceId>
 export const TeamId = z.string().min(1).brand<'TeamId'>()
 export type TeamId = z.infer<typeof TeamId>
 
+/** A sketch of a session's teams (design/day-teams.md section 7). */
+export const TeamDraftId = z.string().min(1).brand<'TeamDraftId'>()
+export type TeamDraftId = z.infer<typeof TeamDraftId>
+
 export const MatchId = z.string().min(1).brand<'MatchId'>()
 export type MatchId = z.infer<typeof MatchId>
 

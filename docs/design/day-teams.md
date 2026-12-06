@@ -679,3 +679,99 @@ For option B: the tab label (`hub.teams`), the expander in `pelada/partidas/inde
 4. **Do you want "Quem jogou menos" and "Sorteio" for who comes in** (decision 9), or is the line (out the longest, then fewest games) plus "Escolho" enough? Recommended: add them, since you asked for the same choices on both sides.
 5. **What is "someone left" for the day?** Today the only way to say it is to mark them absent, which the data assistant then reports as a contradiction (absent, yet in a lineup). Recommended, as a small follow-up outside this design: a third presence answer, "Foi embora", that keeps what they played and takes them out of the line. Until then the lineup sheet only takes them off the pitch.
 6. **Is a player brought in during a match from another team a "reforço"** on the match page (decision 12)? Recommended: yes, the same mark a kick-off loan gets, so the record of the past is consistent.
+
+## 7. Team drafts (C14.11)
+
+Added 2026-12-06, after sections 1 to 3 were built. A draft is a free sketch of how the teams could be: someone makes ten of them and at some point picks the fifth. It is the one thing in this document that **is** stored, because a sketch nobody applied exists nowhere else.
+
+### 7.1 What a draft stores
+
+A new resource, `teamDrafts`, one row per draft (`packages/domain/src/team-draft.ts`):
+
+| Field | What |
+| --- | --- |
+| `id`, `sessionId` | A draft belongs to one pelada day. |
+| `number` | Its number among the day's drafts, given once ("Rascunho 3"): one past the highest there is. It does not change when another draft is deleted. |
+| `name` | Optional. Absent: it is called by its number. |
+| `teams` | The teams, as `BoardTeam[]`: the very shape the board edits (name, colours, lineup, formations, order). At most `maxBoardTeams`. |
+| `createdBy`, `createdAt` | Who made it (stamped by the server from the request) and when. |
+
+It stores **only the teams**. Who waits without a team is not stored: it is whoever is present now and is in none of the draft's teams, exactly as on the board. At most 30 drafts per day.
+
+A draft is never read by a match, a statistic or the next-match step. It becomes something only when it is used.
+
+### 7.2 A draft and who is present now
+
+A draft made at 14h is opened at 16h: some of its people went home, others arrived. Nothing is fixed behind anyone's back:
+
+- **Someone in the draft who is not present any more** stays in the draft, and the board's own warning says so ("2 pessoas dos times não estão presentes", with "Tirar", which edits the draft). The list of drafts shows the same count on the draft's row.
+- **Someone present who is in none of its teams** is in the waiting column, as on the board, and the draft's banner counts them ("3 presentes sem time"), so a draft made before they arrived does not look complete.
+- **When it is about to be used**, the question names both: who is left out because they are not present (by name), and how many present people will be without a team. Whoever is not present is left out of the teams of the day, never out of the draft, and never without being named first.
+
+### 7.3 "Usar estes times"
+
+Makes the draft the teams of the day, through `editTeams` and nothing else (compare-and-set against the board as it is seen, so it never overwrites another organizer's move; refused, it says so and nothing changes).
+
+- A draft's team that has the id of a team of the day **is that team**, changed: its shirt keeps its history of the day ("fora há 2", its matches in "Por partida"). A draft started from the teams of the day keeps their ids for this reason. A team of the day that the draft does not have is removed from the board; a team only the draft has is added.
+- **It asks first** whenever the day already has teams or someone would be left out: replacing a board cannot be redone by hand. With no teams yet and nobody to leave out it is one tap.
+- **On a day already in play, or with a match live**, it is allowed and changes only the present: a match's sides are a copy taken at kick-off (section 3.1), so the match being played and every match before it stay as they were, and the next match reads the new board. The question says so ("A partida em andamento não muda").
+- The plan for the next match is left as it is: it is read tolerantly (a team it names that no longer exists is ignored).
+- The draft stays after it is used, to be used again or changed. The list marks a draft whose teams are the teams of the day ("igual aos times de agora").
+- The way back is another draft: before a risky use, "Novo rascunho" copies the teams of the day.
+
+### 7.4 Who sees and changes drafts
+
+Whoever may edit the teams (`board.operate`), and all of them see all of the day's drafts, each with who made it and when: a draft is the organizers' shared scratchpad, and the one picked may be someone else's. Any of them may change, duplicate, rename, use or delete any draft. The rest of the group, people from outside and visitors do not see drafts at all: a sketch is not the teams, and showing it would read as an announcement. (The mock server does not scope reads; the real API returns `teamDrafts` only to who may operate the board.)
+
+A draft can be made on any day that is not cancelled, a finished one included (the board stays editable there too).
+
+### 7.5 Beside "Agora" and "Por partida"
+
+Drafts are not a third view of the switch: the switch is about the teams that exist (now, and in each match), a draft is about teams that do not. They are an entry of their own in the Times toolbar, right after the switch, for who may edit: a button with the number of drafts.
+
+- The button opens **the list of drafts**: a bottom sheet on a phone, a sidebar from the right from tablet width up. Each row is one draft (name, who and when, how many teams and people, what is off about it) and opens it; its menu duplicates or deletes it. The footer starts a new one: from the teams of the day when there are any, or empty.
+- **An open draft takes the place of the board**, in the same tab, at `?rascunho=<id>` (so it can be reopened, linked and left with Back). It is the same board (`BoardEditor`): drag, tap and keyboard through the same domain moves, Quadro and Campo, "Montar times automaticamente", sort, filter. Only where the edits go differs: the draft, not the day.
+- **It cannot be mistaken for the teams of the day**: a banner above the toolbar says "Rascunho", its name (a tap renames it), who made it and when, and has the way out ("Voltar aos times"). The view switch is not drawn while a draft is open; the day strip, the marks of the day, "marcar ausente", adding people to the list from a column, the links to a team's page (which is the real team's) and sharing the lineups are not either, since they are about the real day.
+- **"Usar estes times"** is the main action: in the banner from tablet width up, and on a phone a bar pinned at the foot of the screen, above the navigation, within the thumb's reach.
+- Every edit of a draft is live, as team management is everywhere (architecture.md section 19): no Save. Deleting a draft is one tap and shows the "Desfazer" toast, since it loses real work.
+
+360 wide, a draft open:
+
+```
++----------------------------------------+
+| <  Pelada de sábado            [share] |
++----------------------------------------+
+| RASCUNHO  Rascunho 3            [..][x]|   tap the name = rename; x = Voltar aos times
+| por Leo · há 2 h · 3 presentes sem time|
++----------------------------------------+
+| [Quadro v] [Rascunhos 4]     [mix] [..]|
+| ! 2 pessoas dos times não estão  [Tirar]|
+| +--------------+ +--------------+      |
+| | AZUL         | | LARANJA      |  >   |
+| | ...          | | ...          |      |
++----------------------------------------+
+| [         USAR ESTES TIMES           ] |   pinned above the navigation
++----------------------------------------+
+```
+
+### 7.6 Contract
+
+Five commands, all for `board.operate`, all optimistic (team management), all touching only `teamDrafts`:
+
+| Command | Input | Notes |
+| --- | --- | --- |
+| `createTeamDraft` | `draftId`, `sessionId`, `number`, `name?`, `teams`, `at` | Also how a draft is duplicated. The author is the actor; `at` is the client's time, as for match events. |
+| `changeTeamDraft` | `draftId`, `changes: TeamChange[]` | Compare-and-set per team, exactly as `changeTeams`. |
+| `renameTeamDraft` | `draftId`, `name` or `null` | `null`: back to its number. |
+| `removeTeamDraft` | `draftId` | A tombstone: the row stays, out of every read. |
+| `restoreTeamDraft` | `draftId` | The "Desfazer" of a removal: the draft as it was, author and time included. |
+
+Using a draft is not a command of its own: it is `changeTeams`, sent by `editTeams`.
+
+### 7.7 Decisions made for the product owner
+
+1. **A draft keeps only teams, not who was present when it was made.** *Alternative: store that list too, to say "3 chegaram depois" instead of "3 presentes sem time" (more data for a slightly finer sentence).*
+2. **All organizers share the day's drafts.** *Alternative: a draft is private to who made it until shared.*
+3. **Someone not present is left out when a draft is used, after being named.** *Alternative: put them on the board anyway and let the board's warning handle it.*
+4. **A draft lives in its pelada day.** *Alternative: drafts of the group, usable on any day (they would name people who are not coming much more often).*
+5. **Using a draft is allowed with a match live.** *Alternative: refuse until the match ends.*

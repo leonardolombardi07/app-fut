@@ -1,14 +1,17 @@
-import { type Session } from '@repo/domain'
+import { type Session, type TeamDraftId } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
-import { useSession } from '@/lib/data'
+import { useSession, useTeamDrafts } from '@/lib/data'
 import { NotFound } from '../../../-shared/not-found'
 import { SessionHub } from '../-shared/session-hub'
 import { TeamEditor } from '../-shared/team-editor/team-editor'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay, type SessionDay } from '../-shared/use-session-day'
 import { ByMatch, LiveByMatch } from './-index/by-match/by-match'
+import { DraftEditor } from './-index/drafts/draft-editor'
+import { DraftsButton } from './-index/drafts/drafts-button'
+import { DraftsSheet } from './-index/drafts/drafts-sheet'
 import { TeamLists } from './-index/team-lists'
 import { TeamsSearch, type TeamsView } from './-index/view'
 import { ViewSwitch } from './-index/view-switch'
@@ -89,15 +92,83 @@ function OutsiderTeams({ session }: { session: Session }) {
 function Teams({ session }: { session: Session }) {
   const day = useSessionDay(session)
   const navigate = useNavigate()
-  const { view, lead } = useTeamsView(day)
+  const { view, lead: viewSwitch } = useTeamsView(day)
   const operates = day.can('board.operate') && session.status !== 'cancelled'
-  const board = view === 'agora'
+  /*
+   * Drafts of the teams (design/day-teams.md section 7), for who may edit
+   * them: one open draft takes the board's place, named in the address so it
+   * can be reopened and left with Back.
+   */
+  const { rascunho } = Route.useSearch()
+  const drafts = useTeamDrafts(session.id)
+  const [listing, setListing] = useState(false)
+  const draft = operates ? drafts.find((row) => row.id === rascunho) : undefined
+
+  function openDraft(draftId: TeamDraftId): void {
+    setListing(false)
+    void navigate({
+      to: '/app/pelada/$sessionId/times',
+      params: { sessionId: session.id },
+      search: { rascunho: draftId },
+    })
+  }
+  function closeDraft(): void {
+    void navigate({
+      to: '/app/pelada/$sessionId/times',
+      params: { sessionId: session.id },
+      search: { ver: 'agora' },
+    })
+  }
+
+  const draftsEntry = operates ? (
+    <DraftsButton
+      count={drafts.length}
+      active={draft !== undefined}
+      onOpen={() => {
+        setListing(true)
+      }}
+    />
+  ) : undefined
+  /* The switch is about the teams that exist: it is not drawn over a draft. */
+  const lead =
+    draft !== undefined || viewSwitch === undefined ? (
+      draftsEntry
+    ) : (
+      <>
+        {viewSwitch}
+        {draftsEntry}
+      </>
+    )
+  const board = draft !== undefined || view === 'agora'
   return (
     <SessionHub session={session} tab="teams" squad={day.squad} fill={board}>
       <h2 className="sr-only">
         <FormattedMessage id="hub.teams" />
       </h2>
-      {board ? (
+      {operates ? (
+        <DraftsSheet
+          open={listing}
+          onOpenChange={setListing}
+          sessionId={session.id}
+          drafts={drafts}
+          dayTeams={day.play.teams}
+          squad={day.squad}
+          openId={draft?.id}
+          onOpen={openDraft}
+        />
+      ) : null}
+      {draft !== undefined ? (
+        <DraftEditor
+          /* Another draft is another board: nothing of the last one's state carries over. */
+          key={draft.id}
+          day={day}
+          draft={draft}
+          count={drafts.length}
+          lead={draftsEntry}
+          onClose={closeDraft}
+          onOpen={openDraft}
+        />
+      ) : board ? (
         <TeamEditor
           day={day}
           fill
