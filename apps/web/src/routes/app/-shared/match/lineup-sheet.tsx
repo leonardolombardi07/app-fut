@@ -36,6 +36,7 @@ import { Pitch, type PitchPlace } from '../pitch'
 import { PlayerAvatar } from '../player-avatar'
 import { useSettled } from '../use-settled'
 import { nameOf, type Squad } from '../use-squad'
+import { SideColour } from './side-colour'
 
 /* How far an arrow key moves the selected player, in hundredths of the half; with Shift, further. */
 const nudge = 4
@@ -394,6 +395,8 @@ function Body({
             }}
           />
         </div>
+        {/* Only while it plays: a finished match keeps the shirt it was played in. */}
+        {live ? <SideColour match={match} side={side} sheet={team} /> : null}
         <FieldHelp label={title} help={intl.formatMessage({ id: 'lineupSheet.help' })} />
       </div>
       <div

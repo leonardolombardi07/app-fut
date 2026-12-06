@@ -54,8 +54,11 @@ export function sideTeamNow(match: Match, teamId: TeamId): SideTeam {
   return sideTeamOf(teamId, collections().competitions.get(context.competitionId)?.teams ?? [])
 }
 
-/** Each side's team, live: who the lineup sheet lists as the team's own and who as a reforco. */
-export function useSideTeams(match: Match): Record<Side, SideTeam> {
+/**
+ * The teams a match's sides play for, live: a pelada's board teams or a
+ * championship's. What the lineup sheet repaints a team through.
+ */
+export function useMatchTeams(match: Match): readonly BoardTeam[] {
   useReady('teams', 'competitions')
   const { context } = match
   const sessionId = context.kind === 'session' ? context.sessionId : undefined
@@ -67,7 +70,12 @@ export function useSideTeams(match: Match): Record<Side, SideTeam> {
   const competition = useLiveQuery((q) => q.from({ row: collections().competitions })).data.find(
     (row) => row.id === competitionId,
   )
-  const teams: readonly BoardTeam[] = competition?.teams ?? sessionTeams
+  return competition?.teams ?? sessionTeams
+}
+
+/** Each side's team, live: who the lineup sheet lists as the team's own and who as a reforco. */
+export function useSideTeams(match: Match): Record<Side, SideTeam> {
+  const teams = useMatchTeams(match)
   return {
     home: sideTeamOf(match.homeTeamId, teams),
     away: sideTeamOf(match.awayTeamId, teams),
