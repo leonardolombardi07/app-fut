@@ -466,5 +466,5 @@ export const group = {
   'group.slot.remove': 'Remover dia',
   'group.venues.title': 'Locais',
   'group.venues.hint':
-    'A página de cada local é a mesma para todos os grupos que jogam lá. Quem organiza um desses grupos mantém os dados em dia.',
+    'São os locais dos dias de jogo: para o grupo jogar em outro, adicione um dia lá. A página de cada local é a mesma para todos os grupos que jogam lá, e quem organiza um desses grupos mantém os dados em dia.',
 } as const

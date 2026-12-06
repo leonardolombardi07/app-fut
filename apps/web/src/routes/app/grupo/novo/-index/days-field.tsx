@@ -105,7 +105,7 @@ export function DaysField({
                       <RequiredMark />
                     </legend>
                     {/* Seven across where they fit at a thumb's width; two rows on a narrow phone. */}
-                    <div className="grid grid-cols-4 gap-2 @md:grid-cols-7">
+                    <div className="grid grid-cols-4 gap-2 @sm:grid-cols-7">
                       {weekdays.map((weekday) => (
                         <Chip
                           key={weekday}
@@ -126,7 +126,7 @@ export function DaysField({
                       ))}
                     </div>
                   </fieldset>
-                  <div className="grid grid-cols-1 gap-3 @md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 @sm:grid-cols-3">
                     <TextField
                       label={intl.formatMessage({ id: 'group.slot.time' })}
                       required
@@ -141,7 +141,7 @@ export function DaysField({
                         ? { error: intl.formatMessage({ id: 'newGroup.days.time.error' }) }
                         : {})}
                     />
-                    <div className="@md:col-span-2">
+                    <div className="@sm:col-span-2">
                       <PlaceSelect
                         required
                         venues={places}

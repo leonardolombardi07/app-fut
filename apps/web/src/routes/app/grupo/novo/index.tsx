@@ -83,6 +83,15 @@ function NewGroupScreen() {
   const monthlyFee = priceOf(monthly)
   const shownName = name.trim() || intl.formatMessage({ id: 'newGroup.namePlaceholder' })
 
+  /* Every place has a day and every day a time: nothing chosen here is dropped on the way. */
+  const complete =
+    named.success &&
+    mainDay !== undefined &&
+    dropInFee !== undefined &&
+    monthlyFee !== undefined &&
+    places.every((place) => days.some((day) => day.venueId === place.id)) &&
+    days.every((day) => ClockTime.safeParse(day.startTime).success)
+
   function addPlace(venueId: VenueId): void {
     const venue = venues.find((row) => row.id === venueId)
     if (venue === undefined || placeIds.includes(venueId)) return
@@ -105,16 +114,7 @@ function NewGroupScreen() {
   }
 
   async function submit(): Promise<void> {
-    const everyPlaceUsed = places.every((place) => days.some((day) => day.venueId === place.id))
-    const times = days.every((day) => ClockTime.safeParse(day.startTime).success)
-    if (
-      !named.success ||
-      mainDay === undefined ||
-      !everyPlaceUsed ||
-      !times ||
-      dropInFee === undefined ||
-      monthlyFee === undefined
-    ) {
+    if (!complete) {
       setShowError(true)
       return
     }
@@ -140,15 +140,6 @@ function NewGroupScreen() {
     }
     void navigate({ to: '/app/grupo/$groupId/jogadores', params: { groupId } })
   }
-
-  const incomplete =
-    showError &&
-    (!named.success ||
-      mainDay === undefined ||
-      dropInFee === undefined ||
-      monthlyFee === undefined ||
-      places.some((place) => !days.some((day) => day.venueId === place.id)) ||
-      days.some((day) => !ClockTime.safeParse(day.startTime).success))
 
   return (
     <Screen
@@ -243,7 +234,7 @@ function NewGroupScreen() {
             title={intl.formatMessage({ id: 'newGroup.defaults' })}
             help={intl.formatMessage({ id: 'newGroup.defaults.help' })}
           >
-            <div className="flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
+            <div className="@container flex flex-col gap-4 rounded-2xl border border-border bg-surface p-4">
               <Segmented
                 label={intl.formatMessage({ id: 'newGroup.format' })}
                 help={intl.formatMessage({ id: 'newGroup.format.help' })}
@@ -273,7 +264,7 @@ function NewGroupScreen() {
                 testId="group-size"
                 onValueChange={setPickedSize}
               />
-              <div className="grid grid-cols-1 gap-3 @md/screen:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 @md:grid-cols-2">
                 <TextField
                   label={intl.formatMessage({ id: 'newGroup.dropIn' })}
                   help={intl.formatMessage({ id: 'newGroup.dropIn.help' })}
@@ -310,7 +301,7 @@ function NewGroupScreen() {
 
       {/* Always within reach: over the phone's bar, and at the foot of the window from there up. */}
       <div className="bottom-over-nav sticky z-10 flex flex-col gap-2 rounded-2xl border border-border bg-surface p-3 @2xl/screen:flex-row @2xl/screen:items-center @2xl/screen:justify-end">
-        {incomplete ? (
+        {showError && !complete ? (
           <p role="alert" className="text-sm text-danger" data-testid="group-incomplete">
             <FormattedMessage id="newGroup.incomplete" />
           </p>
