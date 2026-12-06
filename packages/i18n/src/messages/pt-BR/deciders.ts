@@ -7,7 +7,13 @@
 export const deciders = {
   'decider.level.title': 'Empate. E agora?',
   'decider.level.help':
-    'O que aparece primeiro vem da regra da fase (ou da regra de empate da pelada). Você pode escolher outra forma: o que vale é o que aconteceu em campo. Prorrogação: o jogo continua e os gols contam no placar. Gol de ouro: quem marcar primeiro vence. Pênaltis: o placar do jogo não muda, as cobranças aparecem à parte.',
+    'O que aparece primeiro vem da regra da fase (ou da regra de empate da pelada). Você pode escolher outra forma: o que vale é o que aconteceu em campo. Na pelada, terminar empatado segue a regra de empate do dia. Prorrogação: o jogo continua e os gols contam no placar. Gol de ouro: quem marcar primeiro vence. Pênaltis: o placar do jogo não muda, as cobranças aparecem à parte.',
+  'decider.level.draw.leaves': 'Se terminar empatado, sai o {team} pela regra do dia.',
+  'decider.level.draw.bothOut': 'Se terminar empatado, saem os dois times pela regra do dia.',
+  'decider.level.draw.rematch': 'Se terminar empatado, os mesmos times jogam de novo.',
+  'decider.level.draw.asks': 'Se terminar empatado, você escolhe quem fica.',
+  'decider.level.draw.penalties': 'A regra do dia é decidir nos pênaltis.',
+  'decider.level.draw.goldenGoal': 'A regra do dia é gol de ouro.',
   'decider.option.extraTime': 'Prorrogação',
   'decider.option.goldenGoal': 'Gol de ouro',
   'decider.option.shootout': '{style, select, running {Shoot-out} other {Pênaltis}}',

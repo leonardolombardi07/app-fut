@@ -6,18 +6,21 @@ import { type ShootoutDefaults } from '../../../-shared/match/deciders/shootout-
 const peladaBestOf = 3
 
 /**
- * What settles a level match on this day: the day's draw rule, and how a
- * shoot-out starts (best of three, penalties, the running kind offered to a
- * society group).
+ * What settles a level match on this day: the day's draw rule, which only
+ * says what the card at the whistle offers first (every level score is asked
+ * about, with every way a championship game has), and how a shoot-out starts
+ * (best of three, penalties, the running kind offered to a society group).
  */
 export function useSessionDeciders(session: Pick<Session, 'groupId' | 'rotation'>): {
   rule: DeciderRule
   defaults: ShootoutDefaults
+  asksAlways: true
 } {
   const rules = useRotationRules(session)
   const group = useGroup(session.groupId)
   return {
     rule: sessionDeciderRule(rules),
+    asksAlways: true,
     defaults: { bestOf: peladaBestOf, style: 'penalty', society: group?.format === 'society' },
   }
 }
