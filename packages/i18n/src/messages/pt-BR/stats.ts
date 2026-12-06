@@ -6,7 +6,8 @@ export const stats = {
   'stats.tab.overview': 'Visão geral',
   'stats.tab.rankings': 'Rankings',
   'stats.overall.link': 'Ranking geral',
-  'stats.overall.hint': 'A nota geral de cada um, de todos os tempos, sem período nem filtros',
+  'stats.overall.hint': 'A nota geral de cada um, de todos os tempos, com os mesmos filtros',
+  'stats.overall.pelada': 'A nota geral de quem jogou esta pelada, no ranking do grupo',
   'stats.tab.table': 'Tabela',
 
   'stats.tab.me': 'Você',

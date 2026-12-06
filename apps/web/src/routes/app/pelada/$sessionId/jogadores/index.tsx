@@ -13,6 +13,7 @@ import { absoluteUrl } from '@/lib/share'
 import { NotFound } from '../../../-shared/not-found'
 import { useTableReview } from '../../../-shared/reviews/eligibility'
 import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute-table'
+import { OverallLink } from '../../../-shared/stats/overall-link'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { type ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
@@ -169,6 +170,16 @@ function DayNumbers({
         />
       }
       lead={lead}
+      /* The group's Ranking geral, filtered to this pelada: once it is over and counts, for the group's people. */
+      rankingsLead={
+        roster === undefined || session.status !== 'finished' ? undefined : (
+          <OverallLink
+            groupId={session.groupId}
+            search={{ peladas: session.id }}
+            hintId="stats.overall.pelada"
+          />
+        )
+      }
     />
   )
 }

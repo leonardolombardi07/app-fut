@@ -10,6 +10,8 @@ export const homeSections = {
   recent: 'peladas-e-campeonatos',
   todo: 'para-resolver',
   mine: 'seus-numeros',
+  stats: 'estatisticas',
+  places: 'no-grupo',
 } as const
 
 export type HomeSection = keyof typeof homeSections
@@ -19,4 +21,6 @@ export const homeSectionLinks: readonly { section: HomeSection; label: MessageKe
   { section: 'recent', label: 'nav.card.overview.recent' },
   { section: 'todo', label: 'nav.card.overview.todo' },
   { section: 'mine', label: 'nav.card.overview.mine' },
+  { section: 'places', label: 'nav.card.overview.places' },
+  { section: 'stats', label: 'nav.card.overview.stats' },
 ]

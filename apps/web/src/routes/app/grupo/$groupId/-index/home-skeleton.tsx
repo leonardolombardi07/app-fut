@@ -31,6 +31,10 @@ export function HomeSkeleton({
               <Block className="h-72" />
             </SectionSkeleton>
             <Block className="h-24" />
+            {/* The statistics' tiles. */}
+            <SectionSkeleton>
+              <Block className="h-32" />
+            </SectionSkeleton>
             {/* The group's stories, as the home holds their place. */}
             <Block className="h-56" />
           </div>

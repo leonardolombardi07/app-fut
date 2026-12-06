@@ -1,10 +1,8 @@
 import { PlayerId, TeamSize } from '@repo/domain'
 import { z } from 'zod'
 import { CompareFocus } from '../../../../-shared/compare/focus'
-import { GamesParam } from '../../../../-shared/stats/games-filter'
 import { metricIds } from '../../../../-shared/stats/metric-ids'
-import { PeriodParam } from '../../../../-shared/stats/period'
-import { CompetitionsParam, SessionsParam, WeekdaysParam } from '../../../../-shared/stats/scope'
+import { ScopeSearch } from '../../../../-shared/stats/scope-search'
 import { YouView } from './you-view'
 
 /*
@@ -24,17 +22,10 @@ export type StatsTab = z.infer<typeof StatsTab>
 export const PlayersTab = z.enum(['elenco', ...StatsTab.options])
 export type PlayersTab = z.infer<typeof PlayersTab>
 
-/** Everything but the view: what the statistics read from the address. */
-export const StatsSearch = z.object({
+/** Everything but the view: what the statistics read from the address. Who counts is shared with the Ranking geral. */
+export const StatsSearch = ScopeSearch.extend({
   /** Você's own view: its summary or, with `jogos`, the viewer's games one by one. */
   ver: YouView.optional().catch(undefined),
-  periodo: PeriodParam.optional().catch(undefined),
-  /** Which peladas, championships and weekdays count; each left out means all. */
-  peladas: SessionsParam.optional().catch(undefined),
-  campeonatos: CompetitionsParam.optional().catch(undefined),
-  dias: WeekdaysParam.optional().catch(undefined),
-  /** How many games a player needs; without it, the suggested minimum. */
-  jogos: GamesParam.optional().catch(undefined),
   /** The column the table is sorted by, when a ranking opened it. */
   ordem: z.enum(metricIds).optional().catch(undefined),
   /** The two sides of the mano a mano. Without the first, it is the viewer. */

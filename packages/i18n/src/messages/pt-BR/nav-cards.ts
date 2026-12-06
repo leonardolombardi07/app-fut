@@ -11,6 +11,8 @@ export const navCards = {
   'nav.card.overview.recent': 'Peladas e campeonatos',
   'nav.card.overview.todo': 'Para resolver',
   'nav.card.overview.mine': 'Seus números',
+  'nav.card.overview.stats': 'Estatísticas',
+  'nav.card.overview.places': 'No grupo',
   'nav.card.overview.ranking': 'Ranking geral',
   'nav.card.overview.compare': 'Mano a mano',
 
