@@ -586,6 +586,8 @@ Four parallel streams, split by the files each owns:
 
 Merge order: data (then regenerate the api client), shell, players, match-day, with `pnpm check` after each. After the merge the coordinator sweeps the icons outside the nav surfaces and the "Ranking geral" links.
 
+Wave 15 merged 2026-12-06: the four branches merged without conflicts, api client regenerated, `pnpm check` passes. Looked at on a phone and at 1280 wide: filled bottom tab, "Mais" as grouped cards, the peladas and championships pair, Elenco as list (phone) and table (desktop), "Numeros", the list's actions sheet, "Esperando", "Nova partida", the "..." inside game cards, Fut Macacos as a group of the organizer, "Sobre o grupo" and the new group form without a format. The three "Ranking geral" labels now say "Elenco". Not done: the icon sweep outside the nav surfaces (C15.3); not exercised: bulk edits from the list, creating a group through to the end, 768 and 1920 wide.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.

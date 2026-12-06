@@ -13,7 +13,7 @@ export const navCards = {
   'nav.card.overview.mine': 'Você',
   'nav.card.overview.stats': 'Estatísticas',
   'nav.card.overview.places': 'No grupo',
-  'nav.card.overview.ranking': 'Ranking geral',
+  'nav.card.overview.ranking': 'Elenco',
   'nav.card.overview.compare': 'Mano a mano',
 
   'nav.card.sessions.actions': 'Atalhos das peladas',

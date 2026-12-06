@@ -121,7 +121,7 @@ export const home = {
   'home.stats.highlights': 'Destaques',
   'home.stats.rankings': 'Rankings',
   'home.stats.table': 'Tabela',
-  'home.stats.overall': 'Ranking geral',
+  'home.stats.overall': 'Elenco',
   'home.stats.compare': 'Mano a mano',
   'home.places.title': 'No grupo',
   'home.places.players': 'Jogadores',

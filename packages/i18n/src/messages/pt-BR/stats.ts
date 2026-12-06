@@ -5,7 +5,7 @@ export const stats = {
   'roster.tabs': 'Visões dos jogadores',
   'stats.tab.overview': 'Visão geral',
   'stats.tab.rankings': 'Rankings',
-  'stats.overall.link': 'Ranking geral',
+  'stats.overall.link': 'Elenco',
   'stats.overall.hint': 'A nota geral de cada um, na lista do elenco',
   'stats.overall.pelada': 'A nota geral de cada um, na lista do elenco do grupo',
   'stats.tab.table': 'Tabela',
