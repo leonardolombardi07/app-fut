@@ -396,7 +396,13 @@ export function BoardEditor({
                 }}
               >
                 <Check aria-hidden="true" className="size-4" />
-                <FormattedMessage id="teams.use" />
+                {/* A phone's toolbar has no room for the whole sentence beside the view and the tools. */}
+                <span className="sm:hidden">
+                  <FormattedMessage id="teams.use.short" />
+                </span>
+                <span className="max-sm:hidden">
+                  <FormattedMessage id="teams.use" />
+                </span>
               </Button>
             ) : null}
           </div>

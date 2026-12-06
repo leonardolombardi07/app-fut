@@ -2,6 +2,7 @@
 export const teams = {
   'teams.view.board': 'Quadro',
   'teams.use': 'Usar estes times',
+  'teams.use.short': 'Usar times',
 
   'board.card.menu': 'Opções de {name}',
   'board.profile': 'Ver perfil',

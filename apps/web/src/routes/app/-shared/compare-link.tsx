@@ -15,7 +15,10 @@ export function CompareLink({ groupId, playerId }: { groupId: GroupId; playerId:
       className={buttonClass({ variant: 'secondary', size: 'sm' })}
     >
       <CompareIcon className="size-5" />
-      <FormattedMessage id="compare.action" />
+      {/* On a phone the words would push the screen's title out of its header: the icon stays. */}
+      <span className="max-sm:sr-only">
+        <FormattedMessage id="compare.action" />
+      </span>
     </Link>
   )
 }

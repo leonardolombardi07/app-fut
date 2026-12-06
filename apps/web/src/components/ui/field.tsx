@@ -2,7 +2,7 @@ import { Asterisk, CircleHelp } from 'lucide-react'
 import { type ComponentProps, useId } from 'react'
 import { useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { space } from '@/lib/punctuation'
+import { space, wordJoiner } from '@/lib/punctuation'
 import { Popover } from './popover'
 
 export type FieldChrome = {
@@ -125,6 +125,8 @@ export function RequiredMark() {
   const intl = useIntl()
   return (
     <>
+      {/* A word joiner: the mark stays on the line of the label's last word instead of wrapping alone. */}
+      <span aria-hidden="true">{wordJoiner}</span>
       <Asterisk aria-hidden="true" className="mb-1 ml-0.5 inline size-3 text-danger" />
       <span className="sr-only">
         {space}

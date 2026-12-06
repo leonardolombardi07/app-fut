@@ -26,6 +26,9 @@ export function minuteText(minute: number): string {
 /** Between visible text and the hidden or styled text that completes it. */
 export const space = ' '
 
+/** Keeps a mark (the required asterisk) on the line of the word before it. */
+export const wordJoiner = '\u2060'
+
 /** Between a hidden label and the value shown after it: "Ver como: Quadro". */
 export const colon = ': '
 

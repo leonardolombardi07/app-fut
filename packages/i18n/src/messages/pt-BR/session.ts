@@ -108,7 +108,6 @@ export const session = {
   'session.setup.day.waiting': 'Abre com jogadores e times',
   'session.manage.title': 'Organizador',
   'session.manage.board': 'Abrir dia da pelada',
-  'session.manage.boardHint': 'Presença, times, placar e resenha',
   'session.manage.addGuest': 'Adicionar jogador',
   'session.manage.call': 'Pedir reforço na rede',
   'session.manage.called':

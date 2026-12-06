@@ -25,7 +25,12 @@ export function PresenceStep({
   const present = roster.confirmed.filter((attendance) => attendance.present !== false).length
 
   if (roster.confirmed.length === 0) {
-    return <EmptyState title={intl.formatMessage({ id: 'presence.empty' })} />
+    return (
+      <EmptyState
+        title={intl.formatMessage({ id: 'presence.empty' })}
+        description={intl.formatMessage({ id: 'presence.empty.where' })}
+      />
+    )
   }
 
   return (

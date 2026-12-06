@@ -134,19 +134,14 @@ export function QuickActions({
       </div>
       {settingUp ? <SetupSteps day={day} onAddPlayer={onAddGuest} onOpenList={onOpenList} /> : null}
       {manages && open && !settingUp ? (
-        <div className="flex flex-col gap-1">
-          <Link
-            to="/app/pelada/$sessionId/campo"
-            params={{ sessionId }}
-            data-testid="open-board"
-            className={buttonClass({ fullWidth: true, size: 'court' })}
-          >
-            <FormattedMessage id="session.manage.board" />
-          </Link>
-          <p className="text-center text-sm text-text-muted">
-            <FormattedMessage id="session.manage.boardHint" />
-          </p>
-        </div>
+        <Link
+          to="/app/pelada/$sessionId/campo"
+          params={{ sessionId }}
+          data-testid="open-board"
+          className={buttonClass({ fullWidth: true, size: 'court' })}
+        >
+          <FormattedMessage id="session.manage.board" />
+        </Link>
       ) : null}
       <div className="grid grid-cols-1 gap-2 @2xs:grid-cols-2">
         {records && started ? (
