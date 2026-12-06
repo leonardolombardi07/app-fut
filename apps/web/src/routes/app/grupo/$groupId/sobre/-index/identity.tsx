@@ -1,19 +1,23 @@
 import { GroupName, GroupShortName, type Group } from '@repo/domain'
+import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { TextField } from '@/components/ui/field'
 import { setGroupIdentity } from '@/lib/data'
+import { AvatarChoice, type AvatarKind } from '../../../-shared/avatar-choice'
 import { HeaderColourPicker, IconPicker } from '../../../-shared/look-pickers'
 import { AvatarField } from './avatar-field'
 
 type Identity = Omit<Parameters<typeof setGroupIdentity>[0], 'groupId'>
 
 /**
- * How the group shows itself: name, short name, picture, icon and the colour of its header. Live,
+ * How the group shows itself: name, short name, picture or icon, and the colour of its header. Live,
  * like the other settings, and the screen's own header is the preview.
  */
 export function Identity({ group, editable }: { group: Group; editable: boolean }) {
   const intl = useIntl()
+  /* Which of the two controls is out: what stands for the group now, until switched. */
+  const [kind, setKind] = useState<AvatarKind>(group.avatar === undefined ? 'icon' : 'image')
 
   /* One field at a time: a rename and an icon tapped together are two changes. */
   function change(next: Identity): void {
@@ -62,16 +66,36 @@ export function Identity({ group, editable }: { group: Group; editable: boolean 
           if (named.data !== group.shortName) change({ shortName: named.data })
         }}
       />
-      {/* Only who may change it sees the picker; anyone else sees the picture in the header. */}
-      {editable ? <AvatarField group={group} /> : null}
-      <IconPicker
-        name={group.name}
-        value={group.icon ?? null}
-        disabled={!editable}
-        onChange={(icon) => {
-          change({ icon })
-        }}
-      />
+      {/* Only who may change it sees the picture's field; anyone else sees the picture in the header. */}
+      {editable ? (
+        <AvatarChoice
+          kind={kind}
+          onKindChange={setKind}
+          image={<AvatarField group={group} />}
+          icon={
+            <IconPicker
+              name={group.name}
+              legend="hidden"
+              /* With a picture, no icon stands for the group until one is picked. */
+              value={group.avatar === undefined ? (group.icon ?? null) : undefined}
+              onChange={(icon) => {
+                /* An icon replaces the picture: the group is one or the other. */
+                change({ icon, ...(group.avatar === undefined ? {} : { avatar: null }) })
+              }}
+            />
+          }
+        />
+      ) : (
+        /* Disabled for anyone else: the icon is shown, not changed. */
+        <IconPicker
+          name={group.name}
+          value={group.avatar === undefined ? (group.icon ?? null) : undefined}
+          disabled
+          onChange={(icon) => {
+            change({ icon })
+          }}
+        />
+      )}
       <HeaderColourPicker
         value={group.colour ?? null}
         disabled={!editable}

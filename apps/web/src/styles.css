@@ -567,6 +567,25 @@
     cursor: pointer;
   }
 
+  /*
+   * Native date and time boxes have a width of their own on phones, and two
+   * of them side by side in a grid ran over each other at 360 wide. They take
+   * the width their column gives them, their text starting at the left; iOS
+   * only honours that without its own appearance.
+   */
+  input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'], [type='week']) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  input:is([type='date'], [type='time'], [type='datetime-local'])::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:is([type='date'], [type='time'], [type='datetime-local'], [type='month'], [type='week']) {
+      appearance: none;
+    }
+  }
+
   /* One visible focus style everywhere; components do not restyle it. */
   :focus-visible {
     outline: 2px solid var(--token-action);

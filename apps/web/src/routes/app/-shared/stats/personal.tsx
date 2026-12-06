@@ -97,22 +97,28 @@ export function Personal({
   range,
   recent,
   onOpenRanking,
+  own = true,
 }: {
   stats: GroupStats
-  /** The whole history, for the marks coming up: they do not restart with the period. */
-  allTime: GroupStats
+  /**
+   * The whole history, for the marks coming up: they do not restart with the
+   * period. One pelada or championship has none to give, so its marks are left out.
+   */
+  allTime?: GroupStats | undefined
   players: ReadonlyMap<PlayerId, Player>
   playerId: PlayerId
   minGames: number
   /** The highlights' rankings, so a place here is the place there. */
   boards: readonly Board[]
   origin: CardOrigin
-  /** The period's calendar, for the player's days. */
-  range: DayRange
+  /** The period's calendar, for the player's days; one pelada has no days to lay out. */
+  range: DayRange | undefined
   /** Set beside the numbers where there is room, as tall as they are: the last games. */
   recent?: ReactNode
   /** Opens a ranking in the screen's column; without it the numbers open only the days. */
   onOpenRanking?: (ranking: OpenRanking) => void
+  /** The viewer's own numbers, said to them; else another player's, said by name. */
+  own?: boolean
 }) {
   const openSide = useOpenSide()
   const intl = useIntl()
@@ -127,8 +133,14 @@ export function Personal({
   if (!row) {
     return (
       <EmptyState
-        title={intl.formatMessage({ id: 'stats.me.empty' })}
-        description={intl.formatMessage({ id: 'stats.me.empty.hint' })}
+        title={
+          own
+            ? intl.formatMessage({ id: 'stats.me.empty' })
+            : intl.formatMessage({ id: 'stats.me.empty.of' }, { name })
+        }
+        description={intl.formatMessage({
+          id: own ? 'stats.me.empty.hint' : 'stats.me.empty.of.hint',
+        })}
       />
     )
   }
@@ -229,7 +241,9 @@ export function Personal({
   ): void {
     facts.push({
       id: `me-${id}`,
-      title: intl.formatMessage({ id: title }),
+      title: own
+        ? intl.formatMessage({ id: title })
+        : intl.formatMessage({ id: shareTitle }, { name }),
       shareTitle: intl.formatMessage({ id: shareTitle }, { name }),
       subjects,
       value,
@@ -310,7 +324,7 @@ export function Personal({
       people(story.nemeses),
       intl.formatMessage({ id: 'stats.highlight.score' }, { won: nemesis.lost, lost: nemesis.won }),
       intl.formatMessage(
-        { id: 'stats.me.nemesis.detail' },
+        { id: own ? 'stats.me.nemesis.detail' : 'stats.me.nemesis.of.detail' },
         { wins: nemesis.lost, games: nemesis.games },
       ),
       story.nemeses.length,
@@ -325,7 +339,7 @@ export function Personal({
       people(story.victims),
       intl.formatMessage({ id: 'stats.highlight.score' }, victim),
       intl.formatMessage(
-        { id: 'stats.me.victim.detail' },
+        { id: own ? 'stats.me.victim.detail' : 'stats.me.victim.of.detail' },
         { wins: victim.won, games: victim.games },
       ),
       story.victims.length,
@@ -339,7 +353,9 @@ export function Personal({
       'stats.me.feeder.of',
       story.feeders.slice(0, named).map((link) => person(link.assistId)),
       intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: feeder.goals }),
-      intl.formatMessage({ id: 'stats.me.feeder.detail' }),
+      own
+        ? intl.formatMessage({ id: 'stats.me.feeder.detail' })
+        : intl.formatMessage({ id: 'stats.me.feeder.of.detail' }, { name }),
       story.feeders.length,
     )
   }
@@ -351,7 +367,9 @@ export function Personal({
       'stats.me.target.of',
       story.targets.slice(0, named).map((link) => person(link.scorerId)),
       intl.formatMessage({ id: 'stats.highlight.goalsCount' }, { count: target.goals }),
-      intl.formatMessage({ id: 'stats.me.target.detail' }),
+      own
+        ? intl.formatMessage({ id: 'stats.me.target.detail' })
+        : intl.formatMessage({ id: 'stats.me.target.of.detail' }, { name }),
       story.targets.length,
     )
   }
@@ -427,7 +445,7 @@ export function Personal({
     }
   }
 
-  const all = allTime.players.get(playerId)
+  const all = allTime?.players.get(playerId)
   const marks =
     all === undefined
       ? []
@@ -548,7 +566,7 @@ export function Personal({
         </ul>
       )}
 
-      <PlayerDays stats={stats} playerId={playerId} range={range} />
+      {range === undefined ? null : <PlayerDays stats={stats} playerId={playerId} range={range} />}
 
       {marks.length === 0 ? null : (
         <Card className="flex flex-col gap-3" data-testid="me-marks">

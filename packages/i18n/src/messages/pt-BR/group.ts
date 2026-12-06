@@ -307,8 +307,10 @@ export const group = {
   'settings.identity.shortName': 'Nome curto',
   'settings.identity.shortName.hint':
     'Até 10 letras, para onde o nome não cabe, como a barra do celular. Vazio, vai o nome.',
-  'settings.identity.avatar': 'Imagem do grupo',
-  'settings.identity.avatar.hint': 'Aparece no lugar do ícone para todo mundo.',
+  'settings.identity.avatar': 'Avatar',
+  'settings.identity.avatar.hint':
+    'O grupo aparece com uma imagem ou com um ícone, nunca os dois: escolher um tira o outro.',
+  'settings.identity.avatar.image': 'Imagem',
   'settings.identity.icon': 'Ícone',
   'settings.identity.icon.initial': 'Inicial do nome',
   'settings.identity.colour': 'Cor do topo',
@@ -372,9 +374,9 @@ export const group = {
   'newGroup.name': 'Nome do grupo',
   'newGroup.namePlaceholder': 'Pelada de Quinta',
   'newGroup.error': 'Dê um nome ao grupo.',
-  'newGroup.look': 'Ícone e cor',
+  'newGroup.look': 'Avatar e cor',
   'newGroup.look.help':
-    'O ícone aparece enquanto o grupo não tem imagem, e a cor pinta o topo das telas do grupo. Dá para mudar depois, em Sobre o grupo.',
+    'O avatar é uma imagem ou um ícone, e a cor pinta o topo das telas do grupo. Dá para mudar depois, em Sobre o grupo.',
   'newGroup.places': 'Locais',
   'newGroup.places.help':
     'Onde o grupo costuma jogar. Comece por aqui: cada dia de jogo acontece em um destes locais. Dá para adicionar e tirar locais depois, em Sobre o grupo.',

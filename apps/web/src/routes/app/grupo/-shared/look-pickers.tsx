@@ -43,17 +43,21 @@ export function IconPicker({
   value,
   onChange,
   disabled = false,
+  legend = 'shown',
 }: {
   /** The group's name, for the initial. */
   name: string
-  value: GroupIcon | null
+  /** `undefined`: none pressed, as a picture stands for the group instead. */
+  value: GroupIcon | null | undefined
   onChange: (icon: GroupIcon | null) => void
   disabled?: boolean
+  /** `hidden` when what holds the picker already says it is the icon. */
+  legend?: 'shown' | 'hidden'
 }) {
   const intl = useIntl()
   return (
     <fieldset className="flex min-w-0 flex-col gap-2" disabled={disabled}>
-      <legend className="mb-2 text-sm font-semibold">
+      <legend className={cn('mb-2 text-sm font-semibold', legend === 'hidden' && 'sr-only')}>
         <FormattedMessage id="settings.identity.icon" />
       </legend>
       <div className="grid grid-cols-6 gap-2 sm:grid-cols-7 xl:grid-cols-11">

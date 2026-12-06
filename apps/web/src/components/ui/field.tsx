@@ -36,7 +36,8 @@ export function Chrome({
 }: FieldChrome & { id: string; labelId?: string; children: React.ReactNode }) {
   const message = error ?? hint
   return (
-    <div className="flex flex-col gap-1.5">
+    /* Shrinks with its column, so a field in a grid never runs into the next one. */
+    <div className="flex min-w-0 flex-col gap-1.5">
       <div className="flex items-center gap-1">
         <label id={labelId} htmlFor={id} className="text-sm font-semibold">
           {label}

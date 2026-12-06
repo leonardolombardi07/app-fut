@@ -48,12 +48,18 @@ export const stats = {
   'stats.poster.copied': 'Copiada',
   'stats.poster.failed': 'Não deu para gerar',
 
-  'stats.me.title': 'Meus números',
-  'stats.me.empty': 'Você não aparece neste período',
+  'stats.me.title': 'Resumo',
+  'stats.me.empty': 'Você não tem números aqui',
   'stats.me.empty.hint':
-    'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada no período.',
-  'stats.me.place': '{place}º do grupo',
-  'stats.me.fewGames': 'Entra no ranking com {count, plural, one {# pelada} other {# peladas}}',
+    'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada.',
+  'stats.me.empty.of': '{name} não tem números aqui',
+  'stats.me.empty.of.hint':
+    'Os números aparecem quando há um jogo, um gol ou uma presença anotada.',
+  'stats.me.pick': 'Escolher jogador',
+  'stats.me.pick.of': 'Números de {name}',
+  'stats.me.place': '{place}º no ranking',
+  'stats.me.fewGames':
+    'Entra no ranking com {count, plural, one {# dia de jogo} other {# dias de jogo}}',
   'stats.me.noGames': 'Sem jogos registrados',
   'stats.me.days': 'de {total, plural, one {# dia de jogo} other {# dias de jogo}}',
   'stats.me.run.label': 'Maior sequência',
@@ -67,19 +73,25 @@ export const stats = {
   'stats.me.nemesis.of': 'Carrasco de {name}',
   'stats.me.nemesis.detail':
     'Ganhou de você {wins, plural, one {# vez} other {# vezes}} em {games, plural, one {# jogo} other {# jogos}} frente a frente',
+  'stats.me.nemesis.of.detail':
+    'Venceu {wins, plural, one {# vez} other {# vezes}} em {games, plural, one {# jogo} other {# jogos}} frente a frente',
   'stats.me.victim': 'Seu freguês',
   'stats.me.victim.of': 'Freguês de {name}',
   'stats.me.victim.detail':
     'Você ganhou {wins, plural, one {# vez} other {# vezes}} em {games, plural, one {# jogo} other {# jogos}} frente a frente',
+  'stats.me.victim.of.detail':
+    'Perdeu {wins, plural, one {# vez} other {# vezes}} em {games, plural, one {# jogo} other {# jogos}} frente a frente',
   'stats.me.feeder': 'Seu garçom',
   'stats.me.feeder.of': 'Garçom de {name}',
   'stats.me.feeder.detail': 'Gols seus com passe dele',
+  'stats.me.feeder.of.detail': 'Gols de {name} com passe dele',
   'stats.me.target': 'Você serve',
   'stats.me.target.of': '{name} serve',
   'stats.me.target.detail': 'Gols dele com passe seu',
+  'stats.me.target.of.detail': 'Gols dele com passe de {name}',
   'stats.me.bestDay': 'Seu melhor dia',
   'stats.me.bestDay.of': 'Melhor dia de {name}',
-  'stats.me.bestDay.detail': 'Mais gols numa pelada do período',
+  'stats.me.bestDay.detail': 'Mais gols num dia de jogo',
   'stats.me.charm': 'Você como amuleto',
   'stats.me.charm.of': '{name} como amuleto',
   'stats.me.marks': 'Próximas marcas',
@@ -240,6 +252,7 @@ export const stats = {
   'stats.board.open': 'Ver o ranking completo',
   'stats.ranking.search': 'Filtrar por jogador',
   'stats.ranking.mine': 'Só os meus',
+  'stats.ranking.of': 'Só os de {name}',
   'stats.ranking.empty': 'Ninguém com esse nome nesse ranking',
   'stats.rule.goals': 'Todos os gols do período, inclusive os do total do dia',
   'stats.rule.pointsRate':

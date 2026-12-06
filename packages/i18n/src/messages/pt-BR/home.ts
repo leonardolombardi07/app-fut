@@ -29,7 +29,7 @@ export const home = {
     '{count, plural, one {Um grupo te chamou para jogar} other {# grupos te chamaram para jogar}}',
   'home.todo.invited.action': 'Ver',
 
-  'home.mine.title': 'Seus números em {year}',
+  'home.mine.title': 'Você em {year}',
   'home.mine.games': 'Jogos',
   'home.mine.goals': 'Gols',
   'home.mine.assists': 'Assistências',
@@ -112,7 +112,7 @@ export const home = {
   'home.stats.help':
     'Os números do grupo: artilharia, aproveitamento, destaques e a tabela de todos, com filtros de período, peladas e campeonatos.',
   'home.stats.overview': 'Visão geral',
-  'home.stats.me': 'Seus números',
+  'home.stats.me': 'Você',
   'home.stats.highlights': 'Destaques',
   'home.stats.rankings': 'Rankings',
   'home.stats.table': 'Tabela',

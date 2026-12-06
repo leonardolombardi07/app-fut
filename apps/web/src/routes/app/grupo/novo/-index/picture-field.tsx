@@ -1,7 +1,5 @@
 import { initials, type GroupColour, type GroupIcon } from '@repo/domain'
 import { useEffect, useRef } from 'react'
-import { useIntl } from 'react-intl'
-import { FieldHelp } from '@/components/ui/field'
 import { type Crop } from '@/components/ui/image-cropper'
 import { cn } from '@/lib/cn'
 import { GroupPaint, groupIcons } from '../../../-shared/group-mark'
@@ -30,7 +28,6 @@ export function PictureField({
   onChange: (picture: PictureDraft | undefined) => void
   disabled: boolean
 }) {
-  const intl = useIntl()
   /* The preview's address is this field's to free: on a new picture and on leaving. */
   const shown = useRef<string>(undefined)
   useEffect(() => {
@@ -45,19 +42,11 @@ export function PictureField({
   }
 
   const Icon = icon === null ? undefined : groupIcons[icon]
-  const label = intl.formatMessage({ id: 'settings.identity.avatar' })
   return (
     <PhotoField
       initials={initials(name)}
-      label={
-        <span className="inline-flex items-center gap-1 text-sm">
-          {label}
-          <FieldHelp
-            label={label}
-            help={intl.formatMessage({ id: 'settings.identity.avatar.hint' })}
-          />
-        </span>
-      }
+      /* Named by the avatar's switch above it. */
+      label={false}
       fallback={
         <GroupPaint colour={colour ?? undefined} className="size-full rounded-full">
           <span

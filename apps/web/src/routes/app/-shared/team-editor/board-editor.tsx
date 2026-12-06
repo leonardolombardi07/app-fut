@@ -289,6 +289,7 @@ export function BoardEditor({
             options={views}
             about="teams.view"
             testId="teams-view"
+            collapse
           />
           {view === 'pitch' ? (
             <LensMenu
