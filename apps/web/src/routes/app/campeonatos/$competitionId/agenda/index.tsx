@@ -256,7 +256,6 @@ function Schedule({ championship, manages }: { championship: Championship; manag
             championship={championship}
             courts={courts}
             waiting={tray}
-            day={day}
           />
         </>
       ) : null}

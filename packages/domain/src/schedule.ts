@@ -1,8 +1,8 @@
-import { type Availability, type Competition, type CompetitionSettings } from './competition'
+import { type Availability, type CompetitionSettings } from './competition'
 import {
   type BlackoutId,
   type CourtId,
-  Instant,
+  type Instant,
   type MatchId,
   type RefereeId,
   type TeamId,
@@ -193,94 +193,14 @@ export function clashesOf(
   return clashes
 }
 
-/** Where games can go: a day's window on some courts. */
-export type Window = { day: string; from: string; to: string }
-
 export type Placement = { matchId: MatchId; scheduledAt: Instant; courtId: CourtId | null }
-
-/**
- * Put games into the free places of some windows, in order: the earliest
- * free court where neither team is playing, nor resting too little, the court
- * is open and both teams can play. What does not fit is left out, to be placed
- * by hand. A window's times are the venue's wall-clock times, turned into
- * instants by `toInstant`.
- */
-export function autoSchedule(input: {
-  competition: Pick<
-    Competition,
-    'matchMinutes' | 'restMinutes' | 'availability' | 'referees' | 'timeZone'
-  >
-  games: readonly Match[]
-  /** Games already on the schedule, which the new ones work around. */
-  taken: readonly Slot[]
-  windows: readonly Window[]
-  courts: readonly (CourtId | null)[]
-  toInstant: (day: string, time: string) => Instant
-}): Placement[] {
-  const { matchMinutes, restMinutes } = input.competition
-  const step = matchMinutes * minute
-  const busy: { start: number; end: number; courtId: CourtId | null; teams: TeamId[] }[] =
-    input.taken.map((slot) => ({
-      start: slot.start,
-      end: slot.end,
-      courtId: slot.courtId ?? null,
-      teams: teamsOf(slot.match),
-    }))
-  const free: { start: number; courtId: CourtId | null }[] = []
-  for (const window of input.windows) {
-    const from = Date.parse(input.toInstant(window.day, window.from))
-    const to = Date.parse(input.toInstant(window.day, window.to))
-    for (let start = from; start + step <= to; start += step) {
-      for (const courtId of input.courts) free.push({ start, courtId })
-    }
-  }
-  free.sort((a, b) => a.start - b.start)
-
-  const placements: Placement[] = []
-  for (const match of input.games) {
-    const teams = teamsOf(match)
-    const place = free.find((slot) => {
-      const end = slot.start + step
-      const own = placeClashes(input.competition, {
-        start: slot.start,
-        end,
-        courtId: slot.courtId,
-        teams,
-        refereeId: null,
-      })
-      return (
-        own.length === 0 &&
-        busy.every(
-          (other) =>
-            !(
-              (other.courtId !== null &&
-                other.courtId === slot.courtId &&
-                other.start < end &&
-                slot.start < other.end) ||
-              (other.teams.some((id) => teams.includes(id)) &&
-                other.start < end + restMinutes * minute &&
-                slot.start < other.end + restMinutes * minute)
-            ),
-        )
-      )
-    })
-    if (!place) continue
-    busy.push({ start: place.start, end: place.start + step, courtId: place.courtId, teams })
-    placements.push({
-      matchId: match.id,
-      scheduledAt: Instant.parse(new Date(place.start).toISOString()),
-      courtId: place.courtId,
-    })
-  }
-  return placements
-}
 
 export type RefereePlacement = { matchId: MatchId; refereeId: RefereeId }
 
 /**
  * A referee for each game that has a time and none yet: the least used one
  * who is free then and belongs to neither team. Games nobody can take are left
- * out. Only proposes, like auto-scheduling.
+ * out. Only proposes, like assisted scheduling.
  */
 export function assignReferees(input: {
   rules: ScheduleRules
