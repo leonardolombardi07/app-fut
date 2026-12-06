@@ -1,9 +1,10 @@
-import { type MatchLength } from '@repo/domain'
+import { Instant, clockOf, type MatchEvent, type MatchLength } from '@repo/domain'
 import { useEffect, useRef, useState } from 'react'
 
 /*
  * The match clock. How long a match lasts is a setting of the session; the
- * clock itself only derives from when the match started.
+ * clock itself only derives from when the match started and from the stops
+ * in its log.
  */
 
 function format(seconds: number): string {
@@ -36,10 +37,21 @@ export type MatchClock = {
   label: string
   /** The planned length has run out. The match goes on until someone ends it. */
   over: boolean
+  /** Stopped by someone: it does not run until someone starts it again. */
+  paused: boolean
 }
 
-/** Ticks once a second. Sounds the horn at the moment the planned time runs out. */
-export function useMatchClock(startedAt: string | undefined, length: MatchLength): MatchClock {
+/**
+ * Ticks once a second, stopped time left out (`clockOf`). Sounds the horn at
+ * the moment the planned time runs out, unless `silent` (a second screen of
+ * the same match: the pitch's own sounds it).
+ */
+export function useMatchClock(
+  from: Instant | undefined,
+  length: MatchLength,
+  events: readonly MatchEvent[],
+  { silent = false }: { silent?: boolean } = {},
+): MatchClock {
   const [nowMs, setNowMs] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -50,22 +62,24 @@ export function useMatchClock(startedAt: string | undefined, length: MatchLength
     }
   }, [])
 
-  const elapsed =
-    startedAt === undefined
-      ? 0
-      : Math.max(0, Math.floor((nowMs - new Date(startedAt).getTime()) / 1000))
+  const state =
+    from === undefined
+      ? { runMs: 0, paused: false }
+      : clockOf(events, from, Instant.parse(new Date(nowMs).toISOString()))
+  const elapsed = Math.floor(state.runMs / 1000)
   const total = length === null ? undefined : length * 60
   const over = total !== undefined && elapsed >= total
 
   /* Only the change from "running" to "over" sounds the horn, not a reload after it. */
   const wasOver = useRef(over)
   useEffect(() => {
-    if (over && !wasOver.current) soundHorn()
+    if (over && !wasOver.current && !silent) soundHorn()
     wasOver.current = over
-  }, [over])
+  }, [over, silent])
 
   return {
     label: format(total === undefined ? elapsed : Math.max(0, total - elapsed)),
     over,
+    paused: state.paused,
   }
 }

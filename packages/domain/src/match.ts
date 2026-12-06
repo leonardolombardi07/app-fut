@@ -520,6 +520,12 @@ export const MatchEvent = z.discriminatedUnion('type', [
     untracked: z.literal(true).optional(),
   }),
   /*
+   * The running clock stopped (`running` false) or went on (`running` true),
+   * live. Not play: it moves only the clock (`clockOf`). A line that repeats
+   * the clock's state, as two phones tapping at once write, changes nothing.
+   */
+  z.object({ ...eventBase, type: z.literal('clock'), running: z.boolean() }),
+  /*
    * A shoot-out: the latest standing one is the match's. With `score` it is the
    * result as written down, and it has no kicks. Without, its kicks say it.
    */
@@ -556,6 +562,7 @@ export type MomentEvent = Extract<MatchEvent, { type: 'moment' }>
 export type ClaimEvent = Extract<MatchEvent, { type: 'claim' }>
 export type DeciderEvent = Extract<MatchEvent, { type: 'decider' }>
 export type PeriodEvent = Extract<MatchEvent, { type: 'period' }>
+export type ClockEvent = Extract<MatchEvent, { type: 'clock' }>
 export type ShootoutEvent = Extract<MatchEvent, { type: 'shootout' }>
 export type KickEvent = Extract<MatchEvent, { type: 'kick' }>
 /** What happens in play, as opposed to events about other events. */
@@ -700,9 +707,50 @@ export function timedMinutes(match: Pick<Match, 'startedAt' | 'endedAt'>): numbe
   return Number.isFinite(minutes) && minutes > 0 ? minutes : undefined
 }
 
-/** The minute a running match is in. */
-export function minuteAt(startedAt: Instant, at: Instant): MatchMinute {
-  const elapsed = Math.floor((Date.parse(at) - Date.parse(startedAt)) / 60_000)
+/** The clock as the log leaves it at an instant: the time it ran and whether it is stopped. */
+export type ClockState = {
+  /** Milliseconds the clock ran between `from` and `at`, stopped time left out. */
+  runMs: number
+  /** Stopped at `at`. */
+  paused: boolean
+}
+
+/**
+ * The clock of a match from `from` (kick-off, or the start of extra time) to
+ * `at`: the time between, less every stop (`clock` lines) inside it. A stop
+ * still open counts up to `at`; a stop before `from` counts from `from`, so
+ * extra time started while stopped begins stopped. The latest line says
+ * whether it is stopped, even one stamped a moment after `at`. The domain never reads
+ * the clock: `at` is passed in.
+ */
+export function clockOf(events: readonly MatchEvent[], from: Instant, at: Instant): ClockState {
+  const start = Date.parse(from)
+  const end = Math.max(start, Date.parse(at))
+  let stoppedAt: number | undefined
+  let stopped = 0
+  for (const line of standingLines(events, ['clock'])) {
+    /*
+     * A line stamped after `at` (a tick behind the tap, or another phone's
+     * clock ahead) still says whether the clock is stopped, at no cost in time.
+     */
+    const when = Math.min(Date.parse(line.at), end)
+    if (!line.running && stoppedAt === undefined) stoppedAt = when
+    else if (line.running && stoppedAt !== undefined) {
+      stopped += Math.max(0, when - Math.max(stoppedAt, start))
+      stoppedAt = undefined
+    }
+  }
+  if (stoppedAt !== undefined) stopped += Math.max(0, end - Math.max(stoppedAt, start))
+  return { runMs: Math.max(0, end - start - stopped), paused: stoppedAt !== undefined }
+}
+
+/** The minute a running match is in, stopped time left out when its log is given. */
+export function minuteAt(
+  startedAt: Instant,
+  at: Instant,
+  events: readonly MatchEvent[] = [],
+): MatchMinute {
+  const elapsed = Math.floor(clockOf(events, startedAt, at).runMs / 60_000)
   return MatchMinute.parse(Math.min(240, Math.max(1, elapsed + 1)))
 }
 

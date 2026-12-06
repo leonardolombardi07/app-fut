@@ -227,7 +227,7 @@ function initialState(draft: EventDraft, match: Match, events: readonly MatchEve
   /* A running match knows the minute; a finished one never guesses. */
   const clock =
     match.status === 'live' && match.startedAt !== undefined
-      ? minuteAt(match.startedAt, now())
+      ? minuteAt(match.startedAt, now(), events)
       : null
   const base: FormState = {
     kind: start.type,

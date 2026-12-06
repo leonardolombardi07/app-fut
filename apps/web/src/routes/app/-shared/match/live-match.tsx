@@ -15,7 +15,16 @@ import {
   type Side,
   type TeamSheet,
 } from '@repo/domain'
-import { ArrowLeftRight, ChevronDown, Plus, RectangleVertical, Shirt, Undo2 } from 'lucide-react'
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  Pause,
+  Play,
+  Plus,
+  RectangleVertical,
+  Shirt,
+  Undo2,
+} from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { FormattedMessage, useIntl } from 'react-intl'
@@ -29,13 +38,14 @@ import {
   cancelDecider,
   finishMatch,
   recordGoal,
+  setClockRunning,
   startExtraTime,
   undoLastEvent,
   teamPicture,
 } from '@/lib/data'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
-import { scoreText } from '@/lib/punctuation'
+import { scoreText, space } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { type AttachMedia } from '../media/line-media'
 import { nameOf, type Squad } from '../use-squad'
@@ -167,6 +177,7 @@ export function LiveMatch({
   const clock = useMatchClock(
     period?.at ?? match.startedAt,
     period === undefined ? length.matchMinutes : null,
+    events,
   )
   const score = scoreOf(match, events)
   const standing = deciderOf(match, events)
@@ -237,8 +248,9 @@ export function LiveMatch({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    'w-16 shrink-0 text-left font-teletext text-xl text-volt tabular-nums',
-                    clock.over && 'animate-pulse',
+                    'flex w-16 shrink-0 items-center gap-0.5 text-left font-teletext text-xl text-volt tabular-nums',
+                    clock.paused && 'text-on-stage-muted',
+                    clock.over && !clock.paused && 'animate-pulse',
                   )}
                 >
                   {shootout && shootoutScore ? (
@@ -247,7 +259,10 @@ export function LiveMatch({
                       values={{ style: shootout.style, score: scoreText(shootoutScore) }}
                     />
                   ) : (
-                    clock.label
+                    <>
+                      {clock.paused ? <Pause className="size-4 shrink-0" /> : null}
+                      {clock.label}
+                    </>
                   )}
                 </span>
                 <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
@@ -275,6 +290,12 @@ export function LiveMatch({
                 <span aria-hidden="true" className="w-16 shrink-0 max-md:hidden" />
               </span>
               <span className="sr-only">
+                {clock.paused && !shootout ? (
+                  <>
+                    <FormattedMessage id="play.paused" />
+                    {space}
+                  </>
+                ) : null}
                 <FormattedMessage id="play.sticky.back" />
               </span>
             </button>,
@@ -327,7 +348,9 @@ export function LiveMatch({
             </Menu>
           ) : (
             <span className="shrink-0 whitespace-nowrap text-volt">
-              {clock.over ? (
+              {clock.paused ? (
+                <FormattedMessage id="play.paused" />
+              ) : clock.over ? (
                 <FormattedMessage id="play.timeUp" />
               ) : (
                 <FormattedMessage id="play.live" />
@@ -348,17 +371,57 @@ export function LiveMatch({
             {scoreText(shootoutScore)}
           </p>
         ) : (
-          <p
-            role="timer"
-            aria-label={intl.formatMessage({ id: 'play.timer' })}
-            data-testid="clock"
-            className={cn(
-              'text-center font-teletext text-8xl leading-none text-volt',
-              clock.over && 'animate-pulse',
-            )}
-          >
-            {clock.label}
-          </p>
+          <div className="flex flex-col items-center gap-2">
+            <p
+              role="timer"
+              aria-label={intl.formatMessage({ id: 'play.timer' })}
+              data-testid="clock"
+              data-paused={clock.paused}
+              className={cn(
+                'text-center font-teletext text-8xl leading-none text-volt',
+                clock.paused && 'text-on-stage-muted',
+                clock.over && !clock.paused && 'animate-pulse',
+              )}
+            >
+              {clock.label}
+            </p>
+            {/*
+             * Stopped is said in words beside the dimmed digits, and the
+             * button turns into the volt "Continuar": three signs, not a colour.
+             */}
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {clock.paused ? (
+                <span
+                  className="inline-flex min-h-12 items-center gap-1.5 rounded-full border-2 border-dashed border-on-stage-muted px-4 font-teletext text-lg tracking-widest text-on-stage uppercase"
+                  data-testid="clock-paused"
+                >
+                  <Pause aria-hidden="true" className="size-5" />
+                  <FormattedMessage id="play.paused" />
+                </span>
+              ) : null}
+              <button
+                type="button"
+                data-testid="clock-toggle"
+                className={cn(
+                  'inline-flex min-h-12 items-center gap-2 rounded-full border-2 px-5 text-lg font-semibold transition-transform active:scale-95',
+                  clock.paused
+                    ? 'border-volt bg-volt text-on-volt'
+                    : 'border-on-stage text-on-stage',
+                )}
+                onClick={() => {
+                  buzz()
+                  void setClockRunning({ matchId: match.id, running: clock.paused })
+                }}
+              >
+                {clock.paused ? (
+                  <Play aria-hidden="true" className="size-5" />
+                ) : (
+                  <Pause aria-hidden="true" className="size-5" />
+                )}
+                <FormattedMessage id={clock.paused ? 'play.clock.resume' : 'play.clock.pause'} />
+              </button>
+            </div>
+          </div>
         )}
         {/* Narrow, a team's lineup button sits under its name, so the name keeps the width. */}
         <div className="@container">

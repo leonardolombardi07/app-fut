@@ -4439,6 +4439,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     })
   },
 
+  recordClock(ctx, input) {
+    const { match, base } = eventBase(ctx, input)
+    if (match.status !== 'live') refuse('conflict', 'Only a match being played has a running clock')
+    ctx.db.put('matchEvents', { ...base, type: 'clock', running: input.running })
+  },
+
   recordShootout(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     checkShootout(ctx, match, input, new Set([base.id]))

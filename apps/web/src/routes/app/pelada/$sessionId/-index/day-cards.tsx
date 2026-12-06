@@ -34,6 +34,7 @@ import { entriesIn, noFilters, type Filters } from '../../../-shared/ledger/filt
 import { visibleTo } from '../../../-shared/ledger/model'
 import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
+import { StripClock } from '../../../-shared/match/strip-clock'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
 import { DayStrip, type StripSide } from '../-shared/next-match/day-strip'
 import { NextStep } from '../-shared/next-match/next-step'
@@ -453,6 +454,11 @@ export function DayStripCard({ day }: { day: SessionDay }) {
     <div className="flex flex-col gap-1.5" data-testid="overview-day-strip">
       <DayStrip
         now={now}
+        clock={
+          live?.startedAt === undefined ? undefined : (
+            <StripClock match={live} events={events} length={day.session.matchMinutes} />
+          )
+        }
         next={next}
         line={matchUp.line}
         squad={squad}

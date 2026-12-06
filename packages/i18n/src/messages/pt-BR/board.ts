@@ -107,6 +107,9 @@ export const board = {
   'play.ended': 'Fim: {home} {homeScore} x {awayScore} {away}',
   'play.finishSession': 'Encerrar a pelada',
   'play.timer': 'Tempo de jogo',
+  'play.paused': 'Pausado',
+  'play.clock.pause': 'Pausar',
+  'play.clock.resume': 'Continuar',
 
   'wrap.title': 'Fim de pelada',
   'wrap.matches': 'Jogos de hoje',
