@@ -31,13 +31,14 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarClock, CalendarCog, History, Palette, RotateCcw, Trash2 } from 'lucide-react'
+import { CalendarClock, ClipboardList, History, Palette, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { WhileOpen } from '@/components/ui/sheet'
+import { Tooltip } from '@/components/ui/tooltip'
 import {
   competitionTeams,
   discardMatch,
@@ -431,22 +432,30 @@ function Game({
         </p>
         {/* A game ahead moves by its date sheet; one played has its real times. */}
         {editable && started ? <MatchTimesButton match={match} day={match.scheduledAt} /> : null}
+        {/* The date is a calendar; the plan (court, referee, postponement, W.O.) a checklist: never two look-alike icons. */}
         {datable ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="game-date"
-            onClick={() => {
-              setDating(true)
-            }}
+          <Tooltip
+            label={intl.formatMessage({
+              id: match.scheduledAt === undefined ? 'game.page.date.none' : 'game.page.date',
+            })}
           >
-            <CalendarClock aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">
-              <FormattedMessage
-                id={match.scheduledAt === undefined ? 'game.page.date.none' : 'game.page.date'}
-              />
-            </span>
-          </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="game-date"
+              className="max-sm:size-11 max-sm:px-0"
+              onClick={() => {
+                setDating(true)
+              }}
+            >
+              <CalendarClock aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">
+                <FormattedMessage
+                  id={match.scheduledAt === undefined ? 'game.page.date.none' : 'game.page.date'}
+                />
+              </span>
+            </Button>
+          </Tooltip>
         ) : null}
         {editable && started ? (
           <IconButton
@@ -460,19 +469,22 @@ function Game({
           </IconButton>
         ) : null}
         {manages ? (
-          <Button
-            variant="secondary"
-            size="sm"
-            data-testid="game-plan"
-            onClick={() => {
-              setPlanning(true)
-            }}
-          >
-            <CalendarCog aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">
-              <FormattedMessage id="game.page.plan" />
-            </span>
-          </Button>
+          <Tooltip label={intl.formatMessage({ id: 'game.page.plan' })}>
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid="game-plan"
+              className="max-sm:size-11 max-sm:px-0"
+              onClick={() => {
+                setPlanning(true)
+              }}
+            >
+              <ClipboardList aria-hidden="true" className="size-4" />
+              <span className="max-sm:sr-only">
+                <FormattedMessage id="game.page.plan" />
+              </span>
+            </Button>
+          </Tooltip>
         ) : null}
       </div>
 
@@ -747,12 +759,7 @@ function Game({
         />
       ) : null}
       <WhileOpen open={dating}>
-        <DateSheet
-          open={dating}
-          onOpenChange={setDating}
-          competition={competition}
-          match={match}
-        />
+        <DateSheet open={dating} onOpenChange={setDating} competition={competition} match={match} />
       </WhileOpen>
       {manages ? (
         <ResetQuestion open={resetting} onOpenChange={setResetting} match={match} events={events} />
