@@ -500,7 +500,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           <Stepper
             label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
             help={
-              court === undefined
+              court?.format !== draft.format || draft.playersPerTeam !== undefined
                 ? intl.formatMessage({ id: 'championship.new.playersPerTeam.help' })
                 : intl.formatMessage(
                     { id: 'championship.new.playersPerTeam.court' },

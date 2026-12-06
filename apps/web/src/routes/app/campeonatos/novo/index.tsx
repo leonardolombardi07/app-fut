@@ -305,7 +305,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               <Stepper
                 label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
                 help={
-                  court === undefined
+                  court?.format !== format || sizeSet !== undefined
                     ? intl.formatMessage({ id: 'championship.new.playersPerTeam.help' })
                     : intl.formatMessage(
                         { id: 'championship.new.playersPerTeam.court' },

@@ -4,6 +4,7 @@ import {
   type Court,
   type GroupId,
   type Venue,
+  type VenueId,
   type VenueUse,
 } from '@repo/domain'
 import { ChevronRight, MapPin, Plus, X } from 'lucide-react'
@@ -76,7 +77,7 @@ function courtsLine(intl: IntlShape, venue: Venue, use: VenueUse): string {
 }
 
 /** Which place the picker is choosing: one already listed, or one more. */
-type Editing = { kind: 'closed' } | { kind: 'change'; index: number } | { kind: 'add' }
+type Editing = { kind: 'closed' } | { kind: 'change'; venueId: VenueId } | { kind: 'add' }
 
 export function PlacesField({
   groupId,
@@ -98,12 +99,13 @@ export function PlacesField({
     return venue === undefined ? [] : [{ use, venue }]
   })
   const full = value.length >= maxPlaces
-  const current = editing.kind === 'change' ? value[editing.index] : undefined
+  const current =
+    editing.kind === 'change' ? value.find((use) => use.venueId === editing.venueId) : undefined
 
   function pick(place: Place): void {
     const use = useOf(place)
     if (editing.kind === 'change') {
-      onChange(value.map((row, index) => (index === editing.index ? use : row)))
+      onChange(value.map((row) => (row.venueId === editing.venueId ? use : row)))
     } else {
       onChange([...value, use])
     }
@@ -134,7 +136,7 @@ export function PlacesField({
                 data-testid={`championship-place-${String(index + 1)}`}
                 className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl py-2 pl-3 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
                 onClick={() => {
-                  setEditing({ kind: 'change', index })
+                  setEditing({ kind: 'change', venueId: use.venueId })
                 }}
               >
                 <MapPin aria-hidden="true" className="size-5 shrink-0 text-text-muted" />

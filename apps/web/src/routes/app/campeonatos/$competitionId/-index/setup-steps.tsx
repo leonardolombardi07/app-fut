@@ -67,6 +67,9 @@ export function SetupSteps({ championship }: { championship: Championship }) {
   const datesStatus: Status =
     open.length > 0 && undated === 0 ? 'done' : teamsStatus === 'done' ? 'now' : 'later'
   const firstStatus: Status = datesStatus === 'done' && first !== undefined ? 'now' : 'later'
+  /* A dated first game can be opened before every game has a date. */
+  const firstReady =
+    firstStatus === 'now' || (teamsStatus === 'done' && first?.scheduledAt !== undefined)
 
   return (
     <ol className="@container flex flex-col" data-testid="championship-setup">
@@ -194,11 +197,11 @@ export function SetupSteps({ championship }: { championship: Championship }) {
             : intl.formatMessage({ id: 'championship.setup.first.waiting' })
         }
         action={
-          first === undefined || firstStatus === 'later' ? null : (
+          first === undefined ? null : (
             <Link
               to="/app/campeonatos/$competitionId/jogos/$matchId"
               params={{ competitionId, matchId: first.id }}
-              className={buttonClass({ size: 'sm' })}
+              className={buttonClass({ size: 'sm', variant: firstReady ? 'primary' : 'secondary' })}
               data-testid="setup-first"
             >
               <Play aria-hidden="true" className="size-4 shrink-0" />
@@ -313,6 +316,7 @@ function SignUpSide({
           players={waiting}
           taken={rostered}
           hintId="championship.signUp.hint"
+          hintBehindHelp
           onChange={(next) => {
             const now = new Set(next)
             const before = new Set(waiting)

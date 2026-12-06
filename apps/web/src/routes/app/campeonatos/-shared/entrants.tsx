@@ -10,10 +10,11 @@ import {
   type PlayerId,
   type TeamColours,
 } from '@repo/domain'
-import { Ban, Check, Search, UserPlus, X } from 'lucide-react'
+import { Ban, Check, ChevronDown, Search, UserPlus, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { FieldHelp } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
@@ -38,8 +39,9 @@ import { labelText } from '@/lib/team-label'
 
 /**
  * A team being set up. Its key only tells rows apart on screen. A new team
- * has no name and no colours of its own: it is shown as "Time 2" on the
- * page's surface until the organizer says otherwise (C8.9.3).
+ * has no name of its own: it is shown as "Time 2" until the organizer says
+ * otherwise (C8.9.3). It starts in the next shirt nobody wears (C12.38), and
+ * "Sem cor" is still a choice.
  */
 export type DraftTeam = { key: string; name: string; colours: TeamColours | undefined }
 
@@ -83,6 +85,13 @@ export function TeamsField({
   error?: string | undefined
 }) {
   const intl = useIntl()
+  const listId = useId()
+  /*
+   * The names and shirts wait behind one tap: the number is what starts a
+   * championship, and sixteen rows would push the rest of the form off a
+   * phone. Open from the start when a copy brought names along.
+   */
+  const [naming, setNaming] = useState(() => teams.some((team) => team.name.trim() !== ''))
 
   function update(key: string, next: Partial<DraftTeam>): void {
     onChange(teams.map((row) => (row.key === key ? { ...row, ...next } : row)))
@@ -105,7 +114,27 @@ export function TeamsField({
         }}
       />
       {teams.length === 0 ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-mt-2 self-start"
+          aria-expanded={naming}
+          aria-controls={listId}
+          data-testid="championship-teams-naming"
+          onClick={() => {
+            setNaming(!naming)
+          }}
+        >
+          <FormattedMessage id="championship.new.teamsNames" />
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('size-4 transition-transform', naming && 'rotate-180')}
+          />
+        </Button>
+      )}
+      {teams.length === 0 || !naming ? null : (
         <ol
+          id={listId}
           className="grid grid-cols-1 gap-2 @xl:grid-cols-2"
           aria-label={intl.formatMessage({ id: 'championship.new.teamsNames' })}
           data-testid="championship-teams"
@@ -276,6 +305,7 @@ export function PlayersField({
   players: picked,
   taken,
   hintId = 'championship.new.playersHint',
+  hintBehindHelp = false,
   onChange,
 }: {
   groupId: GroupId
@@ -284,6 +314,8 @@ export function PlayersField({
   taken?: ReadonlySet<PlayerId> | undefined
   /** What picking means here. */
   hintId?: 'championship.new.playersHint' | 'championship.signUp.hint'
+  /** The hint behind a "?" beside the heading, as in a sheet or side panel of its own. */
+  hintBehindHelp?: boolean
   onChange: (players: PlayerId[]) => void
 }) {
   const intl = useIntl()
@@ -395,8 +427,16 @@ export function PlayersField({
   return (
     <div className="flex flex-col gap-3" role="group" aria-labelledby={labelId}>
       <div className="flex items-center gap-2">
-        <span id={labelId} className="flex-1 text-sm font-semibold">
-          <FormattedMessage id="championship.new.playersTitle" />
+        <span className="flex min-w-0 flex-1 items-center gap-1">
+          <span id={labelId} className="text-sm font-semibold">
+            <FormattedMessage id="championship.new.playersTitle" />
+          </span>
+          {hintBehindHelp ? (
+            <FieldHelp
+              label={intl.formatMessage({ id: 'championship.new.playersTitle' })}
+              help={intl.formatMessage({ id: hintId })}
+            />
+          ) : null}
         </span>
         <IconButton
           label={intl.formatMessage({
@@ -415,9 +455,11 @@ export function PlayersField({
           <Search aria-hidden="true" className="size-5" />
         </IconButton>
       </div>
-      <p className="-mt-2 text-sm text-text-muted">
-        <FormattedMessage id={hintId} />
-      </p>
+      {hintBehindHelp ? null : (
+        <p className="-mt-2 text-sm text-text-muted">
+          <FormattedMessage id={hintId} />
+        </p>
+      )}
       {searching ? (
         <NameFilter
           value={filter}
