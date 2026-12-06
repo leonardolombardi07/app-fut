@@ -35,7 +35,7 @@ function useDatesText(competition: Competition): string {
  * The line under a championship's name (C14.13). Its status always shows. On
  * a narrow header the rest (format, places, dates, the public page) sits
  * behind one "Detalhes" control, so nothing is cut to an ellipsis; from
- * `@lg/hub` it reads inline, where there is room for it.
+ * `@3xl/hub` it reads inline, where there is room for it.
  */
 export function HubFacts({
   competition,
@@ -61,7 +61,7 @@ export function HubFacts({
       </Badge>
 
       {/* Narrow: one control that opens all of it. */}
-      <span className="@lg/hub:hidden">
+      <span className="@3xl/hub:hidden">
         <Popover
           align="start"
           title={intl.formatMessage({ id: 'championship.details.title' })}
@@ -133,7 +133,7 @@ export function HubFacts({
       </span>
 
       {/* Wide: the same facts in one line, the places apart so "+1" is never cut off. */}
-      <span className="hidden min-w-0 items-center @lg/hub:flex">
+      <span className="hidden min-w-0 items-center @3xl/hub:flex">
         {preset ? (
           <span className="min-w-0 truncate">
             <FormattedMessage id={`preset.${preset}.name`} />

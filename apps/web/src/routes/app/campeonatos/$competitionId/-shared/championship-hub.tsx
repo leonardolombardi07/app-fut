@@ -35,7 +35,7 @@ import { lazySheet } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { useGroups, useMemberships, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
+import { GroupMark } from '../../../-shared/group-mark'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { HubBar, chipIconClass, hubIconClass, type HubBarItem } from '../../../-shared/hub-bar'
@@ -366,10 +366,8 @@ export function ChampionshipHub({
        * The hub lays out for the width it gets, not the window's: a side panel
        * beside it can leave a wide window with a narrow column.
        */}
-      <GroupPaint
-        colour={group?.colour}
-        className="z-20 shrink-0 border-b border-border bg-surface"
-      >
+      {/* Plain in every group, as the group's own header is (C14.1): the group's colour stays in its mark. */}
+      <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
           <div className="flex w-full flex-col md:gap-1 md:pb-2">
             {/*
@@ -393,7 +391,7 @@ export function ChampionshipHub({
                       })}
                 />
               )}
-              {/* A phone keeps the room for the title: the colour already says whose it is. */}
+              {/* A phone keeps the room for the title. */}
               {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
               <div className="hub-title min-w-0 flex-1">
                 <h1 className="col-start-1 row-start-1 line-clamp-2 min-w-0 font-display break-words text-xl leading-tight uppercase @lg/hub:text-2xl">
@@ -547,7 +545,7 @@ export function ChampionshipHub({
             ) : null}
           </div>
         </header>
-      </GroupPaint>
+      </div>
       <main
         data-hub-main=""
         className={cn(

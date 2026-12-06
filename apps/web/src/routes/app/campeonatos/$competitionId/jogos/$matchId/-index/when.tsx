@@ -11,22 +11,21 @@ import { scheduleLabel } from '../../../-shared/game-menu'
 
 /**
  * The page's one main action (C14.14). On a phone it is pinned to the bottom
- * of the screen, in reach of a thumb, with room kept under the page for it;
+ * of the screen, in reach of a thumb, with room kept at the end of the page for it (`mainActionRoom`);
  * from a tablet up it sits in place. The game page has no bottom bar
  * (`data-no-bar`) for it to cover.
  */
+/** The pinned bar's room at the end of the page, so nothing ends under it. */
+export const mainActionRoom = 'max-md:pb-24'
+
 export function MainAction({ children }: { children: ReactNode }) {
   return (
-    <>
-      <div
-        className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-border max-md:bg-surface max-md:px-4 max-md:pt-3 max-md:pb-safe"
-        data-testid="game-main-action"
-      >
-        {children}
-      </div>
-      {/* The pinned bar's room, so the end of the page is never under it. */}
-      <div aria-hidden="true" className="h-16 md:hidden" />
-    </>
+    <div
+      className="max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:border-t max-md:border-border max-md:bg-surface max-md:px-4 max-md:pt-3 max-md:pb-safe"
+      data-testid="game-main-action"
+    >
+      {children}
+    </div>
   )
 }
 

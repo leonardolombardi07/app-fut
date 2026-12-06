@@ -136,7 +136,8 @@ export function Screen({
                       {above}
                     </p>
                   )}
-                  <h1 className="truncate font-display text-2xl leading-tight uppercase">
+                  {/* A long title takes a second line on a phone instead of being cut. */}
+                  <h1 className="line-clamp-2 font-display text-xl leading-tight break-words uppercase sm:text-2xl">
                     {title}
                   </h1>
                 </div>

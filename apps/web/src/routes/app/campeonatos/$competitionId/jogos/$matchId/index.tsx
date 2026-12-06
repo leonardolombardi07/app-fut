@@ -90,7 +90,7 @@ import { NotReady } from './-index/not-ready'
 import { ResetQuestion } from './-index/reset-question'
 import { Rosters } from './-index/rosters'
 import { StillMissing } from './-index/still-missing'
-import { MainAction, When } from './-index/when'
+import { MainAction, mainActionRoom, When } from './-index/when'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/$matchId/')({
   params: { parse: (raw) => ({ matchId: MatchId.parse(raw.matchId) }) },
@@ -428,7 +428,13 @@ function Game({
   )
 
   return (
-    <div className="@container/game flex flex-col gap-4" data-testid="game-page">
+    <div
+      className={cn(
+        '@container/game flex flex-col gap-4',
+        ahead && (undated || readiness.ready) && !recording && mainActionRoom,
+      )}
+      data-testid="game-page"
+    >
       {/* Holds the live board's bar once its scoreboard has scrolled away; takes no room. */}
       <div ref={setBarHost} className="sticky top-0 z-30 -mb-4 h-0" />
       {/* Under the championship's header, whose arrow leads back to the games: no second header (C13.10). */}
@@ -510,12 +516,15 @@ function Game({
               {started && court !== undefined ? (
                 <p className="-mt-2 text-center text-sm text-text-muted">{court}</p>
               ) : null}
-              <MatchTimesLine
-                match={match}
-                day={match.scheduledAt}
-                editable={editable && started}
-                className="-mt-3 self-center"
-              />
+              {/* Ahead, the organizer's "when" line below already says the time. */}
+              {ahead && schedulable ? null : (
+                <MatchTimesLine
+                  match={match}
+                  day={match.scheduledAt}
+                  editable={editable && started}
+                  className="-mt-3 self-center"
+                />
+              )}
             </>
           )}
 
