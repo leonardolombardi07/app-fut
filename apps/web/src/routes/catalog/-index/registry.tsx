@@ -492,7 +492,7 @@ function NumberInputDemo({ initial, disabled }: { initial: number; disabled?: bo
       onValueChange={setValue}
       min={0}
       max={99}
-      className="font-display text-5xl leading-none"
+      className="w-20 font-display text-5xl leading-none"
       {...(disabled === undefined ? {} : { disabled })}
     />
   )
@@ -1531,7 +1531,7 @@ export const catalog: CatalogEntry[] = [
       },
       { name: 'required, with help', render: () => <FieldControlsDemo control="stepper" /> },
       {
-        name: 'two digits (click the number and type)',
+        name: 'two digits (click the number, type, then leave it)',
         render: () => <StepperDemo initial={16} max={99} label="Vagas" />,
       },
       {

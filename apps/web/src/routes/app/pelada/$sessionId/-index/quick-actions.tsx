@@ -109,7 +109,7 @@ export function QuickActions({
    * A pelada just made has nobody and no teams: the next steps lead instead of
    * the day's board, which has nothing to run until both are there.
    */
-  const settingUp = manages && session.status === 'scheduled' && !isSetUp(day)
+  const settingUp = manages && session.status === 'scheduled' && !started && !isSetUp(day)
 
   return (
     /* Sized by its own box: in a narrow column of the overview the tiles stack instead of crushing their labels. */

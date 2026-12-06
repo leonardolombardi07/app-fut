@@ -10,9 +10,10 @@ function widthOf(max: number): string {
 /**
  * The number between a stepper's minus and plus, which can also be typed:
  * selected whole on focus so a new number replaces it, digits only, a numeric
- * keypad on phones. A number in range is kept as it is typed; on leaving (or
- * Enter) whatever is in the box is pulled back into the range, and an empty
- * box goes back to the value. The arrows step it, like the buttons beside it.
+ * keypad on phones. What is typed is kept on leaving the box (or on Enter),
+ * pulled back into the range, so a live setting never receives the "2" on the
+ * way to "20"; an empty box goes back to the value. The arrows step it at
+ * once, like the buttons beside it.
  */
 export function NumberInput({
   value,
@@ -36,7 +37,7 @@ export function NumberInput({
   labelledBy?: string
   /** A name for the number when no visible text names it. */
   label?: string
-  /** Type and colour for the digits; the box keeps its own width and frame. */
+  /** Type and colour for the digits, and a wider box for large ones. */
   className?: string
   testId?: string
 }) {
@@ -89,9 +90,6 @@ export function NumberInput({
       onChange={(event) => {
         const digits = event.target.value.replace(/\D/g, '')
         setDraft(digits)
-        if (digits === '') return
-        const next = Number(digits)
-        if (next >= min && next <= max) save(next)
       }}
       onBlur={commit}
       onKeyDown={(event) => {
