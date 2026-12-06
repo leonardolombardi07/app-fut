@@ -186,10 +186,11 @@ export function SessionHub({
   )
   const until =
     session.endsAt === undefined ? null : (
-      <>
+      /* The end gives way on a narrow hub: the line must leave the icons their room. */
+      <span className="@max-lg/hub:hidden">
         {dot}
         <FormattedMessage id="hub.until" values={{ time: format.time(session.endsAt) }} />
-      </>
+      </span>
     )
 
   return (
@@ -274,7 +275,13 @@ export function SessionHub({
                       <Settings aria-hidden="true" />
                     </IconButton>
                   ) : null}
-                  <div className="flex items-center gap-0.5 @max-lg/hub:hidden">
+                  {/* Someone from outside keeps who comes in sight: they have nothing else to fold. */}
+                  <div
+                    className={cn(
+                      'flex items-center gap-0.5',
+                      (organizer || access === 'member') && '@max-lg/hub:hidden',
+                    )}
+                  >
                     {organizer ? <SessionReview session={session} className={tool} /> : null}
                     <ParticipantsButton session={session} />
                     {manages ? (
@@ -292,7 +299,7 @@ export function SessionHub({
                       <SessionLevel squad={squad} />
                     ) : null}
                   </div>
-                  {organizer || access !== 'visitor' ? (
+                  {organizer || access === 'member' ? (
                     <MoreTools
                       session={session}
                       organizer={organizer}
@@ -309,8 +316,12 @@ export function SessionHub({
                     />
                   ) : null}
                 </div>
+                {/*
+                  An area's actions (the goleiro page's way to Geral) need a
+                  wider row: on a phone the back arrow already goes there.
+                */}
                 {actions === undefined ? null : (
-                  <div className="col-start-2 row-span-2 row-start-1 flex shrink-0 items-center justify-self-end @lg/hub:col-start-3 @lg/hub:row-span-1">
+                  <div className="col-start-3 row-start-1 hidden shrink-0 items-center justify-self-end @lg/hub:flex">
                     {actions}
                   </div>
                 )}
@@ -360,13 +371,13 @@ export function SessionHub({
                         openSettings('times')
                       }}
                       onIntent={settingsSheet.preload}
-                      className="shrink-0"
+                      className="@lg/hub:shrink-0"
                     >
                       {when}
                       {until}
                     </TimesTrigger>
                   ) : (
-                    <span className="shrink-0">
+                    <span className="min-w-0 truncate @lg/hub:shrink-0">
                       {when}
                       {until}
                     </span>

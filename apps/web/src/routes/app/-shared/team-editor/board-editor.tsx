@@ -258,7 +258,7 @@ export function BoardEditor({
       {/*
         One bar, as a Trello board's header: how to look on the left; what
         could be better, what to show and what to do on the right. On a phone
-        it is one row from edge to edge, right under the hub's header
+        it is one row, from edge to edge inside a hub, right under the hub's header
         (`data-lead`, C12.24): the view, making the teams and "..." stay, and
         "..." swaps the row for the less used tools (sharing, suggestions,
         order, what a card shows, the filter). They stay mounted while out of
@@ -266,7 +266,7 @@ export function BoardEditor({
         menu beside its own button.
       */}
       <div
-        className="flex items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5 max-md:-mx-4 max-md:rounded-none max-md:border-b max-md:border-border max-md:px-2 max-md:py-1 md:flex-wrap @2xl/hub:max-md:-mx-8"
+        className="flex items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5 md:flex-wrap @max-2xl/hub:-mx-4 @max-2xl/hub:rounded-none @max-2xl/hub:border-b @max-2xl/hub:border-border @max-2xl/hub:px-2 @max-2xl/hub:py-1"
         data-testid="teams-toolbar"
         data-lead=""
       >
