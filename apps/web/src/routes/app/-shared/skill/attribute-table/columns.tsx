@@ -50,21 +50,8 @@ import {
   type Row,
 } from '@tanstack/react-table'
 import { Link } from '@tanstack/react-router'
-import {
-  Eye,
-  HeartHandshake,
-  MessageSquareHeart,
-  MoreHorizontal,
-  Pencil,
-  SlidersHorizontal,
-  Sparkles,
-  Trophy,
-  UserMinus,
-  UserPen,
-} from 'lucide-react'
+import { Trophy } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { IconButton } from '@/components/ui/icon-button'
-import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { cn } from '@/lib/cn'
 import { now } from '@/lib/data'
 import { useFormat } from '@/lib/format'
@@ -75,6 +62,7 @@ import { ScoreChange } from '../score-change'
 import { ScoreChip } from '../score-chip'
 import { ColumnHeader } from './column-header'
 import { PositionChip } from './position-chip'
+import { RowMenu } from './row-actions'
 import { ScoreInput } from './score-input'
 import {
   standings,
@@ -310,7 +298,7 @@ const headClass = 'sticky top-0 z-2 bg-surface px-0.5 text-xs'
 const medals = ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'] as const
 
 /** A place in the order: a trophy for the first three while the order is best first. */
-function Rank({ rank, podium }: { rank: number | undefined; podium: boolean }) {
+export function Rank({ rank, podium }: { rank: number | undefined; podium: boolean }) {
   const format = useFormat()
   const medal = podium && rank !== undefined ? medals[rank - 1] : undefined
   return (
@@ -339,13 +327,10 @@ function Rank({ rank, podium }: { rank: number | undefined; podium: boolean }) {
  */
 function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
   const peek = usePeek()
-  const intl = useIntl()
   const { player, membership } = row.original
   const meta = table.options.meta
   const rank = meta?.ranks.get(row.id)
   const name = displayName(player)
-  const edits = Boolean(meta?.editable && membership)
-  const reviews = meta?.mayReview?.(player.id) === true
   return (
     <span className="flex w-full min-w-0 items-center gap-1">
       <Rank rank={rank} podium={meta?.podium ?? false} />
@@ -373,134 +358,7 @@ function PlayerCell({ row, table }: CellContext<Features, TableRow>) {
       >
         {name}
       </Link>
-      {edits ? (
-        <Menu
-          align="start"
-          openOnHover
-          trigger={
-            <IconButton
-              label={intl.formatMessage({ id: 'attribute.table.openEditor' }, { player: name })}
-              tooltip={false}
-              data-testid={`edit-menu-${player.id}`}
-              className="size-11 text-text-muted md:size-8"
-            >
-              <Pencil aria-hidden="true" className="size-3.5" />
-            </IconButton>
-          }
-        >
-          <MenuGroup heading={name}>
-            <MenuItem
-              icon={<SlidersHorizontal className="size-4" />}
-              testId={`attributes-${player.id}`}
-              onSelect={() => {
-                meta?.editAttributes(player.id)
-              }}
-            >
-              {intl.formatMessage({ id: 'attribute.table.editAttributes' })}
-            </MenuItem>
-            <MenuItem
-              icon={<Sparkles className="size-4" />}
-              testId={`playstyles-${player.id}`}
-              onSelect={() => {
-                meta?.editPlaystyles(player.id)
-              }}
-            >
-              {intl.formatMessage({ id: 'attribute.table.editPlaystyles' })}
-            </MenuItem>
-            <MenuItem
-              icon={<UserPen className="size-4" />}
-              testId={`player-edit-${player.id}`}
-              onSelect={() => {
-                meta?.editPlayer(player.id)
-              }}
-            >
-              {intl.formatMessage({ id: 'attribute.table.editPlayer' })}
-            </MenuItem>
-            {meta?.editTies ? (
-              <MenuItem
-                icon={<HeartHandshake className="size-4" />}
-                testId={`ties-${player.id}`}
-                onSelect={() => {
-                  meta.editTies?.(player.id)
-                }}
-              >
-                {intl.formatMessage({ id: 'board.ties' })}
-              </MenuItem>
-            ) : null}
-            {reviews ? (
-              <MenuItem
-                icon={<MessageSquareHeart className="size-4" />}
-                testId={`review-${player.id}`}
-                onSelect={() => {
-                  meta.reviewPlayer?.(player.id)
-                }}
-              >
-                {intl.formatMessage({ id: 'review.action.review' })}
-              </MenuItem>
-            ) : null}
-          </MenuGroup>
-          {meta?.removeMember && meta.viewerId !== player.id ? (
-            <MenuItem
-              tone="danger"
-              icon={<UserMinus className="size-4" />}
-              testId={`player-remove-${player.id}`}
-              onSelect={() => {
-                meta.removeMember?.(player.id)
-              }}
-            >
-              {intl.formatMessage({ id: 'member.remove' })}
-            </MenuItem>
-          ) : null}
-        </Menu>
-      ) : reviews ? (
-        /* Reading the scores, and reviewing: two things, so a menu. */
-        <Menu
-          align="start"
-          openOnHover
-          trigger={
-            <IconButton
-              label={intl.formatMessage({ id: 'review.menu.open' }, { player: name })}
-              tooltip={false}
-              data-testid={`row-menu-${player.id}`}
-              className="size-11 text-text-muted md:size-8"
-            >
-              <MoreHorizontal aria-hidden="true" className="size-3.5" />
-            </IconButton>
-          }
-        >
-          <MenuGroup heading={name}>
-            <MenuItem
-              icon={<Eye className="size-4" />}
-              testId={`attributes-${player.id}`}
-              onSelect={() => {
-                meta.editAttributes(player.id)
-              }}
-            >
-              {intl.formatMessage({ id: 'review.menu.details' })}
-            </MenuItem>
-            <MenuItem
-              icon={<MessageSquareHeart className="size-4" />}
-              testId={`review-${player.id}`}
-              onSelect={() => {
-                meta.reviewPlayer?.(player.id)
-              }}
-            >
-              {intl.formatMessage({ id: 'review.action.review' })}
-            </MenuItem>
-          </MenuGroup>
-        </Menu>
-      ) : (
-        <IconButton
-          label={intl.formatMessage({ id: 'attribute.table.openDetails' }, { player: name })}
-          data-testid={`attributes-${player.id}`}
-          className="size-11 text-text-muted md:size-8"
-          onClick={() => {
-            meta?.editAttributes(player.id)
-          }}
-        >
-          <Eye aria-hidden="true" className="size-3.5" />
-        </IconButton>
-      )}
+      {meta ? <RowMenu meta={meta} player={player} membership={membership} /> : null}
     </span>
   )
 }

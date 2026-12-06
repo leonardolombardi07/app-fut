@@ -6,25 +6,25 @@ import { FormattedMessage } from 'react-intl'
 import { type ScopeSearch } from './scope-search'
 
 /**
- * The group's general ranking, by everyone's overall: a page of its own, not
- * one more ranking of the period, so it says what makes it different. From a
- * pelada it opens on that pelada's players, through the ranking's own filters.
+ * The group's general ranking, by everyone's overall: the list view of the
+ * group's Elenco (C15.6), not one more ranking of the period, so it says what
+ * makes it different. It is everyone in the group, from a pelada too: the
+ * list has the roster's filters, not the statistics'.
  */
 export function OverallLink({
   groupId,
-  search = {},
   hintId,
 }: {
   groupId: GroupId
-  /** Who counts when it opens; nothing is the whole group of all time. */
+  /** Who counted where it was opened: not read since the list is the roster's (kept for its callers). */
   search?: ScopeSearch
   hintId: MessageKey
 }) {
   return (
     <Link
-      to="/app/grupo/$groupId/ranking"
+      to="/app/grupo/$groupId/jogadores"
       params={{ groupId }}
-      search={search}
+      search={{ vista: 'lista' }}
       data-testid="stats-overall-ranking"
       className="flex min-h-14 items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 hover:border-text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action @3xl:self-start"
     >

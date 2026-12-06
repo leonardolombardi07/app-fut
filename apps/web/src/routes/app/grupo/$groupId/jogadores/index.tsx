@@ -38,6 +38,7 @@ import {
   type GroupInsights,
 } from '@/lib/data'
 import { useFormat } from '@/lib/format'
+import { cn } from '@/lib/cn'
 import { Held } from '@/lib/held'
 import { dot, space, unknownValue, versus } from '@/lib/punctuation'
 import { absoluteUrl } from '@/lib/share'
@@ -82,7 +83,8 @@ import { pageHead } from '@/lib/head'
 import { onDemand } from '@/lib/on-demand'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { Roster } from './-index/roster'
-import { PlayersSearch, type PlayersTab } from './-index/search'
+import { PlayersSearch, type PlayersTab, type View } from './-index/search'
+import { PhoneViewButton, statsViews, useView, ViewSwitch } from './-index/views'
 import { tabItems } from './-index/tab-items'
 import { AffinityScreen } from './-index/affinity/screen'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
@@ -103,7 +105,17 @@ const preloadDuel = duel.preload
 /** Mano a mano, its radar and its ties load with the tab, not with the screen. */
 const DuelTab = duel.Component
 
-const ranks: ReadonlySet<Tab> = new Set(['destaques', 'rankings', 'tabela'])
+const ranks: ReadonlySet<Tab> = new Set(['destaques', 'rankings'])
+
+/** The tab an address names: the numbers' old table tab is the numbers' tab now, on its table. */
+function tabOf(aba: Tab | undefined): Tab {
+  return aba === 'tabela' ? 'geral' : (aba ?? 'elenco')
+}
+
+/** The view an address asks for, an old link to the numbers' table included. */
+function viewOf(aba: Tab | undefined, vista: View | undefined): View | undefined {
+  return aba === 'tabela' ? 'tabela' : vista
+}
 
 export const Route = createFileRoute('/app/grupo/$groupId/jogadores/')({
   head: () => pageHead({ title: 'meta.group.roster.title' }),
@@ -137,14 +149,15 @@ function PlayersScreen() {
 function Players({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
   const navigate = Route.useNavigate()
-  const { aba } = Route.useSearch()
+  const { aba, vista } = Route.useSearch()
   const viewer = useViewer()
   const { can } = useStanding(groupId, viewer.playerId)
   /* Computed once here and passed down: the table, the panels and every tab read the same history. */
   const insights = useGroupInsights(groupId)
   const seesTies = can('ties.view')
   /* Affinity is the organizers': anyone else asking for it lands on the table. */
-  const tab: Tab = aba === undefined || (aba === 'afinidade' && !seesTies) ? 'elenco' : aba
+  const asked = tabOf(aba)
+  const tab: Tab = asked === 'afinidade' && !seesTies ? 'elenco' : asked
   const drawn = useDeferredValue(tab)
   function onTabChange(next: Tab): void {
     /* The statistics' filters stay in the address, for the way back to them; affinity's go with it. */
@@ -152,6 +165,7 @@ function Players({ groupId }: { groupId: GroupId }) {
       search: (previous) => ({
         ...previous,
         aba: next === 'elenco' ? undefined : next,
+        vista: viewOf(previous.aba, previous.vista),
         ...(next === 'afinidade' ? {} : { nivel: undefined, modo: undefined }),
       }),
       replace: true,
@@ -171,7 +185,22 @@ function Players({ groupId }: { groupId: GroupId }) {
     )
   }
   if (drawn !== 'elenco') return <Stats groupId={groupId} insights={insights} />
-  return <Roster groupId={groupId} insights={insights} tab={tab} onTabChange={onTabChange} />
+  return (
+    <Roster
+      groupId={groupId}
+      insights={insights}
+      tab={tab}
+      onTabChange={onTabChange}
+      vista={viewOf(aba, vista)}
+      onViewChange={(next) => {
+        void navigate({
+          search: (previous) => ({ ...previous, vista: next }),
+          replace: true,
+          resetScroll: false,
+        })
+      }}
+    />
+  )
 }
 
 /** What is open beside the screen: one at a time, so they never stack. */
@@ -222,7 +251,11 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     () => sourcesOf({ peladas, campeonatos, dias }),
     [peladas, campeonatos, dias],
   )
-  const tab: Tab = aba ?? 'elenco'
+  const tab: Tab = tabOf(aba)
+  /* The screen and what opens beside it, so a player or a ranking opened does not switch the view. */
+  const container = useRef<HTMLDivElement>(null)
+  const askedView = viewOf(aba, search.vista)
+  const view = useView(askedView, container)
   /* Stable while the address is, so the statistics are not recomputed on every render. */
   const period = useMemo(() => periodOf(periodo, new Date(now())), [periodo])
   const viewer = useViewer()
@@ -294,10 +327,14 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     [jogadores, formacao, usualSize],
   )
 
-  const ranking = ranks.has(tab)
+  /* The numbers' table ranks; its overview, all cards, does not read who played enough. */
+  const ranking = ranks.has(tab) || (tab === 'geral' && view === 'tabela')
   /* Kept in the address for the tabs that rank, and not read by the others. */
   const gamesFilter = useMemo(() => (ranking ? gamesOf(jogos) : automaticGames), [ranking, jogos])
-  const drawnRanking = ranks.has(drawn.aba ?? 'elenco')
+  const drawnTab = tabOf(drawn.aba)
+  const drawnRanking =
+    ranks.has(drawnTab) ||
+    (drawnTab === 'geral' && (viewOf(drawn.aba, drawn.vista) ?? view) === 'tabela')
   const drawnGames = useMemo(
     () => (drawnRanking ? gamesOf(drawn.jogos) : automaticGames),
     [drawnRanking, drawn.jogos],
@@ -335,6 +372,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
 
   function go(next: {
     aba?: Tab
+    vista?: View
     ver?: YouView
     jogador?: PlayerId
     periodo?: Period
@@ -346,8 +384,9 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     team?: TeamShape
   }): void {
     const nextTab = next.aba ?? tab
+    const nextView = next.vista ?? askedView
     /* A player opened from the table belongs to it. */
-    if (nextTab !== 'tabela') {
+    if (nextTab !== 'geral' || (nextView ?? view) === 'lista') {
       setTableFull(false)
       if (side?.kind === 'player') setSide(undefined)
     }
@@ -361,6 +400,8 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     void navigate({
       search: {
         aba: nextTab === 'elenco' ? undefined : nextTab,
+        /* The person's choice of list or table stays with them from tab to tab. */
+        vista: nextView,
         /* Você's view stays through a change of period or filter, and goes with the tab. */
         ver: nextTab === 'voce' ? youViewParam(next.ver ?? ver ?? 'resumo') : undefined,
         /* Whoever Você was showing stays through a change of period, while they have numbers in it. */
@@ -371,7 +412,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
         periodo: searchOf(next.periodo ?? period, new Date(now())),
         ...sourcesParams(next.sources ?? sources),
         jogos: next.games === undefined ? jogos : gamesParamOf(next.games),
-        ordem: next.ordem ?? (nextTab === 'tabela' ? ordem : undefined),
+        ordem: next.ordem ?? (nextTab === 'geral' ? ordem : undefined),
         a: nextTab === 'duelo' ? sides.a : undefined,
         b: nextTab === 'duelo' ? sides.b : undefined,
         foco: nextTab === 'duelo' ? focusParam(next.focus ?? foco ?? defaultFocus) : undefined,
@@ -591,12 +632,26 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
   /* A player opened from any tab takes this page's column, in place of a ranking. */
   return (
     <PeekProvider peek={openFromPage} side={openView}>
-      <div className="lg:flex lg:items-start">
+      <div ref={container} className="@container/views lg:flex lg:items-start">
         <div className="min-w-0 flex-1">
           <Screen
             group={group}
             title={intl.formatMessage({ id: 'roster.title' })}
             condensed={condensed}
+            {...(tab === 'geral'
+              ? {
+                  actions: (
+                    <PhoneViewButton
+                      names={statsViews}
+                      value={view}
+                      onValueChange={(next) => {
+                        go({ vista: next })
+                      }}
+                      testId="stats-view-phone"
+                    />
+                  ),
+                }
+              : {})}
           >
             <div className="flex flex-col gap-4">
               <Tabs
@@ -628,20 +683,61 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
                     </div>
                   ) : (
                     <>
-                      <TabPanel value="geral" className="flex flex-col gap-6">
-                        <SourcesSplit stats={stats} options={options} />
-                        <Overview
-                          stats={stats}
-                          players={players}
-                          range={range}
-                          periodLabel={periodLabel}
-                          onOpenRanking={(id) => {
-                            setOpened({ kind: 'metric', id })
+                      <TabPanel value="geral" className="flex flex-col gap-4">
+                        <ViewSwitch
+                          names={statsViews}
+                          value={view}
+                          onValueChange={(next) => {
+                            go({ vista: next })
                           }}
-                          onOpenTable={() => {
-                            go({ aba: 'tabela' })
-                          }}
+                          testId="stats-view"
                         />
+                        {/* Before the screen measured itself both are drawn, and its width shows one. */}
+                        {view === 'tabela' ? null : (
+                          <div
+                            className={cn(
+                              'flex flex-col gap-6',
+                              view === undefined && '@3xl/views:hidden',
+                            )}
+                          >
+                            <SourcesSplit stats={stats} options={options} />
+                            <Overview
+                              stats={stats}
+                              players={players}
+                              range={range}
+                              periodLabel={periodLabel}
+                              onOpenRanking={(id) => {
+                                setOpened({ kind: 'metric', id })
+                              }}
+                              onOpenTable={() => {
+                                go({ vista: 'tabela' })
+                              }}
+                            />
+                          </div>
+                        )}
+                        {view === 'lista' ? null : (
+                          <div
+                            className={cn(
+                              'flex flex-col gap-4',
+                              view === undefined && 'hidden @3xl/views:flex',
+                            )}
+                          >
+                            <StatsTable
+                              key={ordem ?? 'goals'}
+                              stats={listed.players}
+                              players={players}
+                              memberships={memberships}
+                              minGames={minGames}
+                              initialSort={ordem ?? 'goals'}
+                              onOpenPlayer={(playerId) => {
+                                setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
+                              }}
+                              openId={openPlayer?.playerId}
+                              fullscreen={tableFull}
+                              onFullscreenChange={setTableFull}
+                            />
+                          </div>
+                        )}
                       </TabPanel>
                       <TabPanel value="voce" className="@container flex flex-col gap-4">
                         <You
@@ -740,22 +836,6 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
                           onOpenRanking={setOpened}
                         />
                       </TabPanel>
-                      <TabPanel value="tabela" className="flex flex-col gap-4">
-                        <StatsTable
-                          key={ordem ?? 'goals'}
-                          stats={listed.players}
-                          players={players}
-                          memberships={memberships}
-                          minGames={minGames}
-                          initialSort={ordem ?? 'goals'}
-                          onOpenPlayer={(playerId) => {
-                            setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
-                          }}
-                          openId={openPlayer?.playerId}
-                          fullscreen={tableFull}
-                          onFullscreenChange={setTableFull}
-                        />
-                      </TabPanel>
                     </>
                   )}
                 </Held>
@@ -796,7 +876,7 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
                   onOpenTable: () => {
                     const id = opened.id
                     setOpened(undefined)
-                    go({ aba: 'tabela', ordem: id })
+                    go({ aba: 'geral', vista: 'tabela', ordem: id })
                   },
                 }
               : {})}

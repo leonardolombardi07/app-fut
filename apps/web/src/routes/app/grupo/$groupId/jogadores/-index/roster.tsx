@@ -10,7 +10,7 @@ import {
   type Rating,
 } from '@repo/domain'
 import { UserPlus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useSplitView } from '@/components/ui/side-panel'
@@ -42,8 +42,9 @@ import { ScoreChip, shownScore } from '../../../../-shared/skill/score-chip'
 import { PlayerPanel, opened, type OpenPlayer } from '../../../../-shared/player-panel'
 import { PeekProvider } from '../../../../-shared/player-peek'
 import { lazySheet } from '@/components/ui/sheet'
-import { type PlayersTab } from './search'
+import { type PlayersTab, type View } from './search'
 import { tabItems } from './tab-items'
+import { PhoneViewButton, rosterViews, useView, ViewSwitch } from './views'
 
 /* Adding someone is a drawer with photo and country pickers: loaded as its button is neared. */
 const addPerson = lazySheet(() =>
@@ -53,16 +54,21 @@ const addPerson = lazySheet(() =>
 type Row = { membership: Membership; player: Player }
 
 /**
- * The group's people, as the attribute table: search, filters, sorting and,
- * for organizers, scores typed in place. Someone from outside keeps the
- * plain list it always had. The first view of Jogadores, under the same row
- * of tabs as the statistics.
+ * The group's people, the first view of Jogadores, under the same row of
+ * tabs as the statistics: as a list, one line each in order of overall (what
+ * the group's "Ranking geral" was), or as the attribute table. Both are the
+ * same table's rows, so search, filters, order and an organizer's draft of
+ * scores carry across. Without a choice in the address, a phone opens on the
+ * list and a wide window on the table. Someone from outside keeps the plain
+ * list it always had.
  */
 export function Roster({
   groupId,
   insights,
   tab,
   onTabChange,
+  vista,
+  onViewChange,
 }: {
   groupId: GroupId
   /** The screen's one read of the group's insights. */
@@ -70,6 +76,9 @@ export function Roster({
   /** The view asked for, which may already be another while it is drawn. */
   tab: PlayersTab
   onTabChange: (tab: PlayersTab) => void
+  /** The view asked for in the address; left out, the width picks. */
+  vista: View | undefined
+  onViewChange: (view: View) => void
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -85,6 +94,10 @@ export function Roster({
   /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
   const [attribute, setAttribute] = useState<AttributeRef>()
   const split = useSplitView()
+  /* The screen and what opens beside it: a player opened does not turn the table into the list. */
+  const container = useRef<HTMLDivElement>(null)
+  const view = useView(vista, container)
+  const outsider = standing === 'outsider'
 
   function openFromPage(playerId: PlayerId): void {
     setAttribute(undefined)
@@ -101,8 +114,17 @@ export function Roster({
     [memberships, players],
   )
 
+  const switchToOther = outsider ? null : (
+    <PhoneViewButton
+      names={rosterViews}
+      value={view}
+      onValueChange={onViewChange}
+      testId="roster-view-phone"
+    />
+  )
   const actions = can('roster.edit') ? (
     <>
+      {switchToOther}
       <HeaderAction
         icon={<UserPlus />}
         label={intl.formatMessage({ id: 'roster.add.title' })}
@@ -125,12 +147,14 @@ export function Roster({
         }}
       />
     </>
-  ) : undefined
+  ) : (
+    (switchToOther ?? undefined)
+  )
 
   /* A player opened from anywhere on the page takes the column beside the table. */
   return (
     <PeekProvider peek={openFromPage}>
-      <div className="lg:flex lg:items-start">
+      <div ref={container} className="@container/views lg:flex lg:items-start">
         <div className="min-w-0 flex-1">
           <Screen
             group={group}
@@ -144,7 +168,7 @@ export function Roster({
               items={tabItems(intl, can('ties.view'))}
             >
               <TabPanel value="elenco" className="flex flex-col gap-4 pt-4">
-                {standing === 'outsider' ? (
+                {outsider ? (
                   <OutsiderRoster
                     rows={everyone}
                     ratings={insights.ratings}
@@ -171,6 +195,15 @@ export function Roster({
                       setOpen(undefined)
                       setAttribute(next)
                     }}
+                    view={view ?? 'auto'}
+                    lead={
+                      <ViewSwitch
+                        names={rosterViews}
+                        value={view}
+                        onValueChange={onViewChange}
+                        testId="roster-view"
+                      />
+                    }
                   />
                 )}
               </TabPanel>
