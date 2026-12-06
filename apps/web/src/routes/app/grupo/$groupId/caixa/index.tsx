@@ -96,8 +96,8 @@ export const Route = createFileRoute('/app/grupo/$groupId/caixa/')({
  * who owes whom for that view. Both panes close and resize. Phones get the
  * views in a sheet and the balances as a tab.
  *
- * Money is the base register: calm, exact, never optimistic and never in the
- * undo history. The app only tracks; it never holds anyone's money.
+ * Money is the base register: calm, exact and never optimistic. The app only
+ * tracks; it never holds anyone's money.
  */
 
 /** Recent past sessions offered even before anything was spent on them. */

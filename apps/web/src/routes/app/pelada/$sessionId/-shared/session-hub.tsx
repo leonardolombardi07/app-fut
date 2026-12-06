@@ -24,7 +24,6 @@ import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
 import { SessionLedgerBadge } from '../../../-shared/ledger/session-badge'
-import { HistoryControls } from '../../../-shared/history-controls'
 import { HubBar, chipIconClass, hubIconClass } from '../../../-shared/hub-bar'
 import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
@@ -309,7 +308,6 @@ export function SessionHub({
                     ) : null}
                   </div>
                   <div className="ml-auto hidden shrink-0 items-center @2xl/hub:flex">
-                    <HistoryControls />
                     {actions}
                   </div>
                 </div>
@@ -381,9 +379,8 @@ export function SessionHub({
                       />
                     </>
                   ) : null}
-                  {/* Undo and redo take the end of this row where the title's has no room. */}
+                  {/* The actions take the end of this row where the title's has no room. */}
                   <div className="ml-auto flex shrink-0 items-center @2xl/hub:hidden">
-                    <HistoryControls />
                     {actions}
                   </div>
                 </div>

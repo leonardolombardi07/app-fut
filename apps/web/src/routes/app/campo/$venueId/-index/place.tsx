@@ -12,7 +12,7 @@ const fallback: GeoPoint = { lat: -22.9068, lng: -43.1729 }
 /**
  * The venue on a map. Whoever may edit moves the pin where it is: a tap on
  * the map, a drag of the pin, or the button that puts it at the map's centre
- * (the way with a keyboard). Each move is saved at once and can be undone.
+ * (the way with a keyboard). Each move is saved at once.
  */
 export function Place({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()

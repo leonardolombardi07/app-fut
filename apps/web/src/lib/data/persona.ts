@@ -1,7 +1,7 @@
 import { PlayerId } from '@repo/domain'
 import { personas, type Persona } from '@repo/mocks/ids'
 import { useSyncExternalStore } from 'react'
-import { clearHistory } from './history'
+import { dismissToast } from './toast-store'
 
 /*
  * Mock-phase stand-in for authentication: the dev screen picks which seeded
@@ -52,7 +52,7 @@ function subscribe(onChange: () => void): () => void {
 }
 
 function write(stored: string): void {
-  if (read() !== stored) clearHistory()
+  if (read() !== stored) dismissToast()
   window.localStorage.setItem(storageKey, stored)
   window.dispatchEvent(new Event(changeEvent))
 }

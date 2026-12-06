@@ -119,7 +119,12 @@ function stripSide(side: PreviewSide): StripSide {
   const { slots } = side.sheet.lineup
   const have = slots.filter((id) => id !== null).length
   /* A side with nobody named is only a shirt: nothing is missing from it. */
-  return { kind: 'team', team: side.sheet, have: have === 0 ? slots.length : have, size: slots.length }
+  return {
+    kind: 'team',
+    team: side.sheet,
+    have: have === 0 ? slots.length : have,
+    size: slots.length,
+  }
 }
 
 /** The next match, both sides and who is outside: the panel's body wherever it opens. */
@@ -204,7 +209,7 @@ function PanelFooter({ panel, onClose }: { panel: Panel; onClose: () => void }) 
 function PanelSide({ store, onClose }: { store: PanelStore; onClose: () => void }) {
   const intl = useIntl()
   const panel = useSyncExternalStore(store.subscribe, store.get, store.get)
-  /* The board left, or the day has no match any more (an undo): nothing to show. */
+  /* The board left, or the day has no match any more (it was discarded): nothing to show. */
   useEffect(() => {
     if (panel === undefined) onClose()
   }, [panel, onClose])
@@ -259,8 +264,7 @@ export function DayBoard({
   const home = live && sideNow(live.match, live.events, 'home')
   const away = live && sideNow(live.match, live.events, 'away')
   const playing = home && away ? { home, away } : undefined
-  const now =
-    live && playing ? { ...playing, score: scoreOf(live.match, live.events) } : undefined
+  const now = live && playing ? { ...playing, score: scoreOf(live.match, live.events) } : undefined
 
   const chosen = matchUp.selected?.choice
   const nextTeams = (['home', 'away'] as const).flatMap((side) => {

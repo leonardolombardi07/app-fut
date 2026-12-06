@@ -9,11 +9,12 @@ import {
   type MatchPlace,
   type PlayedMatch,
 } from '@repo/domain'
+import { Undo2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { setSessionRules, startSessionMatch, useVenues, useViewer } from '@/lib/data'
+import { reopenMatch, setSessionRules, startSessionMatch, useVenues, useViewer } from '@/lib/data'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
@@ -359,21 +360,40 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
           )}
         >
           {lastHome && lastAway && lastScore ? (
-            <p
-              role="status"
-              className="rounded-2xl border-2 border-text p-4 text-center text-xl font-semibold"
-              data-testid="last-result"
-            >
-              <FormattedMessage
-                id="play.ended"
-                values={{
-                  home: teamName(lastHome),
-                  homeScore: lastScore.home,
-                  awayScore: lastScore.away,
-                  away: teamName(lastAway),
-                }}
-              />
-            </p>
+            <div className="flex min-w-0 flex-col items-center gap-2">
+              <p
+                role="status"
+                className="w-full rounded-2xl border-2 border-text p-4 text-center text-xl font-semibold"
+                data-testid="last-result"
+              >
+                <FormattedMessage
+                  id="play.ended"
+                  values={{
+                    home: teamName(lastHome),
+                    homeScore: lastScore.home,
+                    awayScore: lastScore.away,
+                    away: teamName(lastAway),
+                  }}
+                />
+              </p>
+              {/*
+               * "Encerrar jogo" is one big button with no question: until the
+               * next match starts, a slip is put right here, where the result is.
+               */}
+              {last.startedAt !== undefined && session.status === 'live' ? (
+                <Button
+                  variant="ghost"
+                  data-testid="play-reopen"
+                  onClick={() => {
+                    buzz()
+                    void reopenMatch({ matchId: last.id })
+                  }}
+                >
+                  <Undo2 aria-hidden="true" className="size-5" />
+                  <FormattedMessage id="play.reopen" />
+                </Button>
+              ) : null}
+            </div>
           ) : null}
           {/* The match just played stays at hand: a goal tapped in a hurry gets its scorer here. */}
           {last ? (

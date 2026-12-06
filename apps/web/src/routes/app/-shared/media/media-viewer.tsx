@@ -20,12 +20,12 @@ import {
   type RefObject,
 } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { ToastAnchor } from '@/components/ui/toast'
 import { IconButton } from '@/components/ui/icon-button'
 import { useOpenChangeComplete } from '@/components/ui/sheet'
 import { TabPanel, Tabs } from '@/components/ui/tabs'
 import { addMediaNote, editMediaNote, useMediaNotes } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { HistoryControls } from '../history-controls'
 import { DetailsPanel } from './details-panel'
 import { useMediaTitle } from './media-card'
 import { MediaStage, type Spot } from './media-stage'
@@ -83,6 +83,7 @@ export function MediaViewerHost({
           className="fixed inset-0 z-50 flex flex-col bg-stage text-on-stage outline-none lg:flex-row"
           data-testid="media-viewer"
         >
+          <ToastAnchor at="top" />
           {current === undefined ? null : (
             <Viewer
               key={current.id}
@@ -369,8 +370,6 @@ function Viewer({
               />
             </p>
           </div>
-          {/* The shell's undo sits under this full-screen view: it gets its own here. */}
-          <HistoryControls className="**:text-on-stage **:hover:bg-stage-raised" />
           {notes.length > 0 ? (
             <IconButton
               tone="onStage"

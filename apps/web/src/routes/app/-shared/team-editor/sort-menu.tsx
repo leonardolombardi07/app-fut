@@ -62,7 +62,7 @@ function SortUnavailable() {
 /**
  * Orders the board from its header: the teams themselves (best first, by the
  * average each one shows), and the cards of every team at once. Each choice
- * is one step of undo. It orders what the board (Quadro) lists; on the pitch
+ * is one edit. It orders what the board (Quadro) lists; on the pitch
  * (Campo) places decide, so there it is shown switched off.
  */
 export function SortMenu({

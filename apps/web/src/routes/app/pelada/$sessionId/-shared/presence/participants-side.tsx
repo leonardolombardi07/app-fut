@@ -75,7 +75,7 @@ type Row = { player: Player; attendance: Attendance | undefined }
  * Built for filling a pelada: the count and how full it is, a search that
  * puts anyone of the group on the list (or someone new), and a box to tick
  * or untick per person. Ticking is an answer for them, so it is confirmed
- * by the API before it shows and is not undone (architecture.md section 19).
+ * by the API before it shows (architecture.md section 19).
  * Whoever does not run the day sees the same lists without the boxes.
  */
 function Participants({ session, onClose }: { session: Session; onClose: () => void }) {
@@ -194,14 +194,10 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
   async function create(name: string): Promise<boolean> {
     const [firstName = name, ...rest] = name.split(/\s+/)
     const lastName = rest.join(' ')
-    const added = await addPlayers(
-      {
-        groupId: session.groupId,
-        players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }],
-      },
-      /* Their answer follows, and undoing the first of the two would leave half. */
-      { undoable: false },
-    )
+    const added = await addPlayers({
+      groupId: session.groupId,
+      players: [{ firstName, ...(lastName === '' ? {} : { lastName }) }],
+    })
     const playerId = added?.[0]
     if (playerId === undefined) return false
     return answerSession({ sessionId: session.id, playerId, answer: 'in' })
@@ -418,20 +414,16 @@ function Participants({ session, onClose }: { session: Session; onClose: () => v
         open={guestOpen}
         onOpenChange={setGuestOpen}
         onAdd={(guest) => {
-          void addPlayers(
-            {
-              groupId: session.groupId,
-              players: [
-                {
-                  firstName: guest.firstName,
-                  ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
-                  ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
-                },
-              ],
-            },
-            /* Their answer follows, and undoing the first of the two would leave half. */
-            { undoable: false },
-          ).then((added) => {
+          void addPlayers({
+            groupId: session.groupId,
+            players: [
+              {
+                firstName: guest.firstName,
+                ...(guest.lastName === '' ? {} : { lastName: guest.lastName }),
+                ...(guest.goalkeeper ? { position: 'goalkeeper' as const } : {}),
+              },
+            ],
+          }).then((added) => {
             const playerId = added?.[0]
             if (playerId === undefined) return
             setGuestOpen(false)

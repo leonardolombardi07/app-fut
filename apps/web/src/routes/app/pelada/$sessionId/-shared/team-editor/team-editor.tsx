@@ -56,9 +56,7 @@ export function TeamEditor({
       /* A suggestion is not stored yet: its first change stores all of it. */
       before: saved,
       after: edit.teams,
-      label: edit.label,
-      /* What takes something away offers undo where it happened. */
-      announce: edit.teams.length < saved.length,
+      ...(edit.removed === undefined ? {} : { removed: edit.removed }),
     })
   }
 

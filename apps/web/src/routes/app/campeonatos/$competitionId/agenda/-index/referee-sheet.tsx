@@ -20,8 +20,8 @@ export function RefereeSheet(props: ComponentProps<typeof RefereeSheetContent>) 
 
 /**
  * Referees for the games that have a time and none yet: the least used one
- * who is free and has no tie to either team. A proposal, applied as one change
- * and one undo, like auto-scheduling.
+ * who is free and has no tie to either team. A proposal, applied as one
+ * change, like auto-scheduling.
  */
 function RefereeSheetContent({
   open,
@@ -75,7 +75,6 @@ function RefereeSheetContent({
                     ]
                   : []
               }),
-              label: { id: 'change.referees.assigned', values: { count: placements.length } },
             }).then((ok) => {
               setSaving(false)
               if (ok) onOpenChange(false)

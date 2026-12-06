@@ -286,7 +286,7 @@ function TipsBody({ teams, squad, bonds, ties, onEdit }: Tips) {
         size="sm"
         data-testid={`tip-swap-${item.b.id}`}
         onClick={() => {
-          const edit = painted(teamName, teams, item.b, colours)
+          const edit = painted(teams, item.b, colours)
           if (edit) onEdit(edit)
         }}
       >

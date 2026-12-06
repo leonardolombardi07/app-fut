@@ -56,9 +56,6 @@ export const matchEvents = {
     '{card, select, yellow {Amarelos} red {Vermelhos} blue {Azuis} green {Verdes} other {Brancos}}',
   'match.numbers.moments':
     '{kind, select, chance {Chances perdidas} save {Defesas} woodwork {Bolas na trave} penaltyMissed {Pênaltis perdidos} foul {Faltas} injury {Lesões} skill {Lances de efeito} highlight {Destaques} time {Tempo de jogo} other {Comentários}}',
-  'change.ownGoal': 'gol contra',
-  'change.moment': 'lance',
-  'change.eventEdited': 'lance editado',
 
   'markdown.write': 'Escrever',
   'markdown.preview': 'Visualizar',

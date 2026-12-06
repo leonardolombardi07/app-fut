@@ -1,6 +1,7 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Outlet, createFileRoute, useLocation, useParams } from '@tanstack/react-router'
 import { Suspense } from 'react'
+import { ToastAnchor } from '@/components/ui/toast'
 import {
   DataBoundary,
   useLoadGrace,
@@ -13,9 +14,7 @@ import { useAppTheme } from '@/lib/theme'
 import { PeekHost } from './-shared/player-peek'
 import { SkeletonFor } from './-shared/screen-skeleton'
 import { BottomNav } from './-route/bottom-nav'
-import { HistoryNoticeBar } from './-route/history-notice'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
-import { useHistoryKeys } from './-route/use-history-keys'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
 
@@ -75,7 +74,6 @@ function useShownGroupId(viewerId: PlayerId): GroupId | undefined {
 
 function Shell() {
   useLoadGrace()
-  useHistoryKeys()
   const viewer = useViewer()
   const groupId = useShownGroupId(viewer.playerId)
   const { pathname } = useLocation()
@@ -99,13 +97,14 @@ function Shell() {
         {/* A player opened from any screen shows beside it, or over it where it owns the window. */}
         <PeekHost groupId={groupId} full={immersive}>
           <div className="min-w-0 flex-1">
+            {/* Toasts sit at the top of the screen's own column, clear of the rail and a side panel. */}
+            <ToastAnchor at="sticky" />
             <Suspense fallback={<SkeletonFor pathname={pathname} />}>
               <Outlet />
             </Suspense>
           </div>
         </PeekHost>
       </div>
-      {pathname.endsWith('/placar') ? null : <HistoryNoticeBar />}
     </>
   )
 }

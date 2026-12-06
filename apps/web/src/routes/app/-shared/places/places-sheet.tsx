@@ -28,8 +28,7 @@ export type PlacesTarget =
 
 /**
  * The venues and courts a championship uses, edited live: each
- * change is sent as it is made (architecture.md section 19), and undone from
- * the header's history.
+ * change is sent as it is made (architecture.md section 19).
  */
 export function PlacesSheet({
   open,

@@ -7,7 +7,7 @@ import { PhotoField } from './photo-field'
 
 /**
  * An existing player's photo, saved as soon as it is framed, like every other
- * detail, and undoable. A minor has none: the field says so instead.
+ * detail. A minor has none: the field says so instead.
  */
 export function PlayerPhotoField({ player }: { player: Player }) {
   const [pending, setPending] = useState(false)

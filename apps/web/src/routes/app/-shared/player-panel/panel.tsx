@@ -1,3 +1,4 @@
+import { ToastAnchor } from '@/components/ui/toast'
 import { Dialog } from '@base-ui/react/dialog'
 import {
   attributeKey,
@@ -272,6 +273,7 @@ export function Panel({
             className="pt-safe pb-safe fixed inset-0 z-30 flex flex-col bg-surface text-text"
             data-testid="player-panel-full"
           >
+            <ToastAnchor at="top" />
             <div className="flex min-h-16 items-center gap-1 border-b border-border px-4 md:px-8">
               {stacked ? (
                 <IconButton

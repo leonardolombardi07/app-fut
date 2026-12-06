@@ -40,7 +40,7 @@ function changeFor(
 
 /*
  * The player's own contact: each channel, and who sees it. Saved as it is
- * edited (on leaving a field, at once for who sees it), with undo. Only the
+ * edited (on leaving a field, at once for who sees it). Only the
  * player edits it, never an organizer, and a minor is not asked.
  */
 export function ContactEditor({ player }: { player: Player }) {
@@ -59,7 +59,7 @@ export function ContactEditor({ player }: { player: Player }) {
           </p>
         ) : (
           <>
-            {/* Keyed by what is stored, so an undo or another tab's edit resets the field. */}
+            {/* Keyed by what is stored, so another tab's edit resets the field. */}
             {channels.map((channel) => (
               <ChannelRow
                 key={`${channel}:${player.contact?.[channel]?.value ?? ''}`}

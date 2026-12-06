@@ -8,8 +8,6 @@ import {
   effectiveEvents,
   lastUndoable,
   minuteAt,
-  sideStart,
-  reinforcementsOf,
   type CardColour,
   type CardEvent,
   type GoalEvent,
@@ -25,14 +23,14 @@ import {
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
-import { remember, rememberUntilRefused, sameValue, type ChangeLabel } from './history'
 import { currentPlayerId } from './persona'
 import { reportStale, send, sendOptimistic } from './send'
+import { showRemoved } from './toast-store'
 
 /*
- * The match log, append-only: every function here appends. Undoing a line
- * appends a `void`; redoing appends the line again, under a new id. Every line
- * of play is optimistic and in the undo history (architecture.md, section 19).
+ * The match log, append-only: every function here appends. Taking a line
+ * out appends a `void`; putting it back appends the line again, under a new
+ * id. Every line of play is optimistic (architecture.md, section 19).
  */
 
 function eventsOf(matchId: MatchId): MatchEvent[] {
@@ -54,8 +52,9 @@ export function stamp(matchId: MatchId) {
 }
 
 /*
- * An edited or restored line is a new event with a new id. History holds the
- * ids it saw, so it follows them forward to the line that stands today.
+ * An edited or restored line is a new event with a new id. A screen holds the
+ * id it saw (the board names a goal's scorer, then its assist), so it is
+ * followed forward to the line that stands today.
  */
 const replacedBy = new Map<MatchEventId, MatchEventId>()
 
@@ -175,10 +174,8 @@ function putBack(event: PlayEvent): Promise<boolean> {
   return append(copy).saved
 }
 
-function logged(event: PlayEvent, label: ChangeLabel): Promise<unknown> {
-  const { shown, saved } = append(event)
-  rememberUntilRefused({ label, undo: () => takeOut(event.id), redo: () => putBack(event) }, saved)
-  return shown
+function logged(event: PlayEvent): Promise<unknown> {
+  return append(event).shown
 }
 
 /** Optimistic. Resolves to the new event's id as soon as it is on screen. */
@@ -203,7 +200,7 @@ export async function recordGoal(input: {
     ...minuteFor(base.matchId, input.minute),
     ...descriptionOf(input.description),
   }
-  await logged(event, { id: 'change.goal' })
+  await logged(event)
   return event.id
 }
 
@@ -227,7 +224,7 @@ export async function recordOwnGoal(input: {
     ...minuteFor(base.matchId, input.minute),
     ...descriptionOf(input.description),
   }
-  await logged(event, { id: 'change.ownGoal' })
+  await logged(event)
   return event.id
 }
 
@@ -250,7 +247,7 @@ export async function recordCard(input: {
     ...minuteFor(base.matchId, input.minute),
     ...descriptionOf(input.description),
   }
-  await logged(event, { id: 'change.card' })
+  await logged(event)
   return event.id
 }
 
@@ -274,7 +271,7 @@ export async function recordMoment(input: {
     ...minuteFor(base.matchId, input.minute),
     ...descriptionOf(input.description),
   }
-  await logged(event, { id: 'change.moment' })
+  await logged(event)
   return event.id
 }
 
@@ -293,37 +290,28 @@ export async function recordSubstitution(input: {
     change: input.change,
     ...minuteFor(base.matchId, input.minute),
   }
-  await logged(event, { id: 'change.substitution' })
+  await logged(event)
 }
 
-/** Optimistic. Takes one line out of the log. */
+/**
+ * Optimistic. Takes one line out of the log, on one tap of its bin. A goal
+ * with its scorer, assist, minute and words is gone with it, so the toast
+ * offers to put the line back for a few seconds.
+ */
 export function removeEvent(event: PlayEvent): void {
-  rememberUntilRefused(
-    {
-      label: { id: 'change.eventRemoved' },
-      announce: true,
-      undo: () => putBack(event),
-      redo: () => takeOut(event.id),
-    },
-    takeOut(event.id),
-  )
+  void takeOut(event.id).then((taken) => {
+    if (taken) showRemoved({ id: 'removed.event' }, () => putBack(event))
+  })
 }
 
-/** Optimistic. The board's undo: the match's last line. False if there is none. */
+/**
+ * Optimistic. The board's own "Desfazer": takes out the match's last line.
+ * False if there is none. The board says so itself, so there is no toast.
+ */
 export function undoLastEvent(input: { matchId: string }): boolean {
   const target = lastUndoable(eventsOf(MatchId.parse(input.matchId)))
   if (!target) return false
-  const event = effectiveEvents(eventsOf(target.matchId)).find((row) => row.id === target.id)
-  if (!event) return false
-  /* The board says it itself, so no notice over its buttons. */
-  rememberUntilRefused(
-    {
-      label: { id: 'change.eventRemoved' },
-      undo: () => putBack(event),
-      redo: () => takeOut(event.id),
-    },
-    takeOut(event.id),
-  )
+  void takeOut(target.id)
   return true
 }
 
@@ -359,7 +347,7 @@ function replaceLine(original: EditableEvent, content: PlayContent) {
     status: original.status,
   }
   replacedBy.set(original.id, line.id)
-  const { shown, saved } = sendOptimistic(
+  const { shown } = sendOptimistic(
     'amendEvent',
     {
       eventId: base.id,
@@ -376,15 +364,7 @@ function replaceLine(original: EditableEvent, content: PlayContent) {
         line,
       ]),
   )
-  return { line, shown, saved }
-}
-
-function rewrite(id: MatchEventId, content: PlayContent): Promise<boolean> {
-  const current = collections().matchEvents.get(standing(id))
-  const stands =
-    isEditable(current) &&
-    effectiveEvents(eventsOf(current.matchId)).some((event) => event.id === current.id)
-  return stands ? replaceLine(current, content).saved : Promise.resolve(reportStale())
+  return { line, shown }
 }
 
 /**
@@ -397,16 +377,7 @@ export async function amendEvent(input: {
 }): Promise<MatchEventId | undefined> {
   const original = collections().matchEvents.get(standing(MatchEventId.parse(input.eventId)))
   if (!isEditable(original)) return undefined
-  const before = contentOf(original)
-  const { line, shown, saved } = replaceLine(original, input.content)
-  rememberUntilRefused(
-    {
-      label: { id: 'change.eventEdited' },
-      undo: () => rewrite(line.id, before),
-      redo: () => rewrite(line.id, input.content),
-    },
-    saved,
-  )
+  const { line, shown } = replaceLine(original, input.content)
   await shown
   return line.id
 }
@@ -443,44 +414,21 @@ export async function amendGoal(input: {
 
 /**
  * Fix who started, and who of them was a reforco in this match alone.
- * Confirmed first: it changes who gets credit for the match. Undoable while
- * the sides are still as it left them.
+ * Confirmed first: it changes who gets credit for the match.
  */
-export async function correctLineups(input: {
+export function correctLineups(input: {
   matchId: string
   changes: { teamId: string; lineup: Lineup; reinforcements?: PlayerId[] }[]
 }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  function started(): typeof input.changes {
-    const match = collections().matches.get(matchId)
-    if (!match) return []
-    const events = eventsOf(matchId)
-    return input.changes.flatMap(({ teamId }) => {
-      const side = teamId === match.homeTeamId ? 'home' : 'away'
-      const start = sideStart(match, events, side)
-      return start
-        ? [{ teamId, lineup: start.lineup, reinforcements: reinforcementsOf(start) }]
-        : []
-    })
-  }
-  const before = started()
-
-  function write(changes: typeof input.changes): Promise<boolean> {
-    const base = stamp(matchId)
-    return send('correctLineups', {
-      matchId,
-      at: base.at,
-      seq: base.seq,
-      changes: changes.map((change) => ({ ...change, eventId: MatchEventId.parse(newId()) })),
-    })
-  }
-
-  if (!(await write(input.changes))) return false
-  const after = started()
-  remember({
-    label: { id: 'change.lineups' },
-    undo: () => (sameValue(started(), after) ? write(before) : Promise.resolve(reportStale())),
-    redo: () => (sameValue(started(), before) ? write(after) : Promise.resolve(reportStale())),
+  const base = stamp(matchId)
+  return send('correctLineups', {
+    matchId,
+    at: base.at,
+    seq: base.seq,
+    changes: input.changes.map((change) => ({
+      ...change,
+      eventId: MatchEventId.parse(newId()),
+    })),
   })
-  return true
 }

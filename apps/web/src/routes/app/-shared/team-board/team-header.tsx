@@ -212,7 +212,7 @@ function Name({
       className="min-h-9 w-full rounded-lg border border-border bg-surface px-2 text-base"
       onBlur={(event) => {
         setEditing(false)
-        const edit = renamed(teamName, teams, team, event.target.value)
+        const edit = renamed(teams, team, event.target.value)
         if (edit) onEdit(edit)
       }}
       onKeyDown={(event) => {

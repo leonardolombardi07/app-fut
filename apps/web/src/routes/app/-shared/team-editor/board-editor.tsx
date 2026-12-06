@@ -191,7 +191,6 @@ export function BoardEditor({
     }
     void commit({
       teams: [...teams, team],
-      label: { id: 'change.team.add', values: { team: teamName(team) } },
     })
   }
 
@@ -232,7 +231,7 @@ export function BoardEditor({
   }
 
   function duplicate(team: BoardTeam): void {
-    void commit(duplicated(intl, teamName, teams, team, newTeamId()))
+    void commit(duplicated(intl, teams, team, newTeamId()))
   }
   const onDuplicate = editable && room ? duplicate : undefined
 
@@ -363,7 +362,7 @@ export function BoardEditor({
               data-testid="teams-save"
               onClick={() => {
                 setSaving(true)
-                void commit({ teams, label: { id: 'change.team.balance' } }).then(() => {
+                void commit({ teams }).then(() => {
                   setSaving(false)
                 })
               }}
@@ -390,7 +389,6 @@ export function BoardEditor({
                   ...team,
                   lineup: withoutPlayers(team.lineup, gone),
                 })),
-                label: { id: 'change.team.gone' },
               })
             }}
           >
@@ -449,7 +447,7 @@ export function BoardEditor({
               ? (team) => (
                   <FormationPicker
                     team={team}
-                    onChange={(changed) => void commit(reformed(teamName, teams, changed))}
+                    onChange={(changed) => void commit(reformed(teams, changed))}
                   />
                 )
               : undefined
@@ -490,7 +488,7 @@ export function BoardEditor({
               return
             }
             setSaving(true)
-            void commit({ teams, label: { id: 'change.team.balance' } }).then((stored) => {
+            void commit({ teams }).then((stored) => {
               setSaving(false)
               if (stored) next.onNext()
             })
@@ -512,7 +510,7 @@ export function BoardEditor({
         onGenerate={() => {
           const generated = board.generate()
           setGenerating(false)
-          if (generated) void commit({ teams: generated, label: { id: 'change.team.balance' } })
+          if (generated) void commit({ teams: generated })
         }}
       />
       {ties.edit ? (

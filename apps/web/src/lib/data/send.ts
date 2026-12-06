@@ -3,7 +3,6 @@ import { commands, resourceNames, type CommandInput, type CommandName } from '@r
 import { api, ensureBackend } from './backend'
 import { refresh } from './collections'
 import { reportFailure } from './errors'
-import { remember, sameValue, type ChangeLabel } from './history'
 import { beginWrite, inOrder } from './write-queue'
 
 /*
@@ -118,35 +117,8 @@ export function sendOptimistic<Name extends CommandName>(
   return { shown, saved }
 }
 
-/** Say that an undo lost to someone else's change. */
+/** Say that what was on screen is no longer what is stored, so the write was not sent. */
 export function reportStale(): false {
   reportFailure(new ApiRequestError('conflict', 'It changed since'))
   return false
-}
-
-/**
- * A confirmed change of one value that can be put back. The undo is the same
- * command with the old value, and only while the value is still what this
- * change made it.
- */
-export async function reversible<Value>(change: {
-  label: ChangeLabel
-  read: () => Value | undefined
-  write: (value: Value) => Promise<boolean>
-  next: Value
-  announce?: boolean
-}): Promise<boolean> {
-  const { read, write, next, label, announce } = change
-  const before = read()
-  if (!(await write(next))) return false
-  /* As stored, which may be a normalized form of what was sent. */
-  const after = read()
-  if (before === undefined || after === undefined || sameValue(before, after)) return true
-  remember({
-    label,
-    ...(announce === undefined ? {} : { announce }),
-    undo: () => (sameValue(read(), after) ? write(before) : Promise.resolve(reportStale())),
-    redo: () => (sameValue(read(), before) ? write(after) : Promise.resolve(reportStale())),
-  })
-  return true
 }

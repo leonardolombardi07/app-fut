@@ -98,7 +98,7 @@ export function Lineups({
    * formations a correction picks from, only while a side's team still exists.
    */
   teams: readonly BoardTeam[]
-  /** Writes one team's own edit, such as a formation it keeps: live and undoable. */
+  /** Writes one team's own edit, such as a formation it keeps: live. */
   onTeamEdit: (team: BoardTeam, next: BoardTeam) => void
   editable: boolean
   /** Under the sides, asking for a reforco and the list of who is one: by the screen, which knows who may be asked. */

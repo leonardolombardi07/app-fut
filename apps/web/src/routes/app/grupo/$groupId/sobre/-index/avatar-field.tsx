@@ -11,7 +11,7 @@ import { PhotoField } from '../../../../-shared/photo/photo-field'
 /**
  * The group's picture, with the same controls as a player's photo: take,
  * choose, drop or paste one, then frame the square. Kept as one of the group's
- * files and set at once, undoable like its icon. Without one, the field
+ * files and set at once, like its icon. Without one, the field
  * previews the icon (or initial) on the group's colour, as the tile shows it.
  */
 export function AvatarField({ group }: { group: Group }) {

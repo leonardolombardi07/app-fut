@@ -1,3 +1,4 @@
+import { ToastAnchor } from '@/components/ui/toast'
 import { Dialog } from '@base-ui/react/dialog'
 import { ArrowLeft, Maximize2, Minimize2, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
@@ -60,6 +61,7 @@ export function SideView({
             data-testid={testId === undefined ? undefined : `${testId}-full`}
             className="fixed inset-0 z-30 flex flex-col bg-surface text-text"
           >
+            <ToastAnchor at="top" />
             <div className="flex min-h-16 items-center gap-1 border-b border-border px-8">
               {back === undefined ? null : (
                 <IconButton

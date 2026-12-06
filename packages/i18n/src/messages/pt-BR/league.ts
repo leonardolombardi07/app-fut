@@ -52,8 +52,7 @@ export const league = {
   'game.abandon.minute.more': 'Um minuto a mais',
   'game.abandon.minute.unknown': 'Não sei',
   'game.abandon.decision': 'O que vale?',
-  'game.abandon.explain':
-    'Fica no histórico e os times veem. Não entra no desfazer: para mudar, registre outra decisão.',
+  'game.abandon.explain': 'Fica no histórico e os times veem. Para mudar, registre outra decisão.',
   'game.abandon.confirm': 'Registrar',
   'game.abandon.cancel': 'Cancelar',
   'abandon.pending': 'Decidir depois',
@@ -186,9 +185,6 @@ export const league = {
   'rules.series.create': 'Criar liga com divisões',
   'change.settings':
     '{part, select, timing {tempo de jogo} timeZone {fuso horário} discipline {regra de disciplina} registration {inscrições} availability {disponibilidade} other {árbitros}}',
-  'change.game.referee': 'árbitro de {game}',
-  'change.referees.assigned':
-    '{count, plural, one {árbitro em # jogo} other {árbitros em # jogos}}',
 
   'schedule.referees': 'Distribuir árbitros',
   'schedule.referees.title': 'Distribuir árbitros',

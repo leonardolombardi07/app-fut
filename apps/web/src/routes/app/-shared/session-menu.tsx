@@ -66,7 +66,7 @@ export function DeleteSession({
   const attendances = useAttendances(session.id)
   const ledger = useLedger(session.groupId)
   const money = standingEntriesFor(ledger, { sessionId: session.id }).length > 0
-  /* Those who answered a pelada still to come are told: then it is not undone. */
+  /* Those who answered a pelada still to come are told. */
   const told =
     session.status === 'scheduled' && attendances.some((row) => row.playerId !== viewer.playerId)
 

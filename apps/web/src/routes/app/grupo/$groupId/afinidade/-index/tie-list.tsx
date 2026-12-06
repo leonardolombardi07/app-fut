@@ -74,7 +74,7 @@ export function TieList({
     )
   }
 
-  /* What appeared since (an undo, another organizer) joins at the end; nothing already shown moves. */
+  /* What appeared since (another organizer) joins at the end; nothing already shown moves. */
   const kept = new Set(frozen.pairs.map((pair) => pair.key))
   const shown = [
     ...frozen.pairs,

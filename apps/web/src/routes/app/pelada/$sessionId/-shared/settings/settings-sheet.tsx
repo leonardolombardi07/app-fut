@@ -62,8 +62,8 @@ function changesOf(drafts: Drafts, session: Session): Drafts {
 }
 
 /**
- * Sends what changed, each part as its own command (each its own step of
- * undo), and says which parts were saved.
+ * Sends what changed, each part as its own command, and says which parts
+ * were saved.
  */
 async function save(session: Session, changes: Drafts): Promise<Record<keyof Drafts, boolean>> {
   const { rules, times, places } = changes

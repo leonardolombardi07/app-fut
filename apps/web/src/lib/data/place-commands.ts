@@ -12,12 +12,12 @@ import {
   type VenueUse,
 } from '@repo/domain'
 import { collections } from './collections'
-import { reportStale, reversible, send } from './send'
+import { reportStale, send } from './send'
 
 /*
  * Where sessions, championships and matches are played (architecture.md
- * section 18, "Places"). Each is compare-and-set and undoable: the undo is the
- * same command back, and only while nobody changed it since.
+ * section 18, "Places"). Each is compare-and-set: refused if someone changed
+ * the places since they were read.
  */
 
 /** A session's places: its default venue and court, and the other venues and courts in use. */
@@ -41,22 +41,13 @@ export function setSessionPlaces(input: {
   places: SessionPlaceSet
 }): Promise<boolean> {
   const sessionId = SessionId.parse(input.sessionId)
-  function read() {
-    return sessionPlaceSet(sessionId)
-  }
-  return reversible<SessionPlaceSet>({
-    label: { id: 'change.places' },
-    read,
-    write(after) {
-      const before = read()
-      return before === undefined
-        ? Promise.resolve(reportStale())
-        : send('setSessionPlaces', { sessionId, before, after })
-    },
-    next: {
-      main: input.places.main,
-      uses: storedUses({ main: input.places.main, uses: input.places.uses }),
-    },
+  const before = sessionPlaceSet(sessionId)
+  if (before === undefined) return Promise.resolve(reportStale())
+  const { main, uses } = input.places
+  return send('setSessionPlaces', {
+    sessionId,
+    before,
+    after: { main, uses: storedUses({ main, uses }) },
   })
 }
 
@@ -75,41 +66,28 @@ export function setCompetitionPlaces(input: {
   places: CompetitionPlaceSet
 }): Promise<boolean> {
   const competitionId = CompetitionId.parse(input.competitionId)
-  function read() {
-    return competitionPlaceSet(competitionId)
-  }
+  const before = competitionPlaceSet(competitionId)
+  if (before === undefined) return Promise.resolve(reportStale())
   const { main, uses } = input.places
-  return reversible<CompetitionPlaceSet>({
-    label: { id: 'change.places' },
-    read,
-    write(after) {
-      const before = read()
-      return before === undefined
-        ? Promise.resolve(reportStale())
-        : send('setCompetitionPlaces', { competitionId, before, after })
+  return send('setCompetitionPlaces', {
+    competitionId,
+    before,
+    after: {
+      main,
+      uses: storedUses({ main: main === null ? undefined : { venueId: main }, uses }),
     },
-    next: { main, uses: storedUses({ main: main === null ? undefined : { venueId: main }, uses }) },
   })
 }
 
 /** Where one session match was played. */
 export function setMatchPlace(input: { matchId: string; place: MatchPlace }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
-  function read(): MatchPlace | undefined {
-    const match = collections().matches.get(matchId)
-    if (match?.context.kind !== 'session') return undefined
-    const session = collections().sessions.get(match.context.sessionId)
-    return session && placeOfMatch(match, session, collections().venues.toArray)
-  }
-  return reversible<MatchPlace>({
-    label: { id: 'change.match.place' },
-    read,
-    write(after) {
-      const before = read()
-      return before === undefined
-        ? Promise.resolve(reportStale())
-        : send('setMatchPlace', { matchId, before, after })
-    },
-    next: input.place,
-  })
+  const match = collections().matches.get(matchId)
+  const session =
+    match?.context.kind === 'session'
+      ? collections().sessions.get(match.context.sessionId)
+      : undefined
+  const before = match && session && placeOfMatch(match, session, collections().venues.toArray)
+  if (before === undefined) return Promise.resolve(reportStale())
+  return send('setMatchPlace', { matchId, before, after: input.place })
 }

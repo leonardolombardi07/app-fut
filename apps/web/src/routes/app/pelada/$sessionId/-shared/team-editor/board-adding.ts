@@ -27,8 +27,7 @@ type Pending = ReadonlyMap<PlayerId, TeamId | null>
  * Someone who is not playing yet is first confirmed (and someone new first
  * added to the group), and only moved once the day lists them as able to
  * play: a move made before would put them on a team the board then calls
- * gone. Answers and new members are not undone with the move, as on the
- * session's page: undo would be a way around the line.
+ * gone.
  */
 export function useBoardAdding(
   day: SessionDay,
@@ -54,7 +53,6 @@ export function useBoardAdding(
     const target: BoardTarget =
       column === null ? { kind: 'waiting' } : { kind: 'team', teamId: column }
     const edit = moved(
-      teamName,
       [...teams],
       squad,
       { playerId, teamId: teamOf(playerId)?.id ?? null },
@@ -193,8 +191,7 @@ export function useBoardAdding(
     pick,
     ...(takesAnswers && !full
       ? {
-          /* Their answer follows, and undoing the first of the two would leave half. */
-          create: { groupId: session.groupId, undoable: false, place },
+          create: { groupId: session.groupId, place },
         }
       : {}),
   }

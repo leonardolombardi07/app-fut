@@ -10,7 +10,6 @@ import {
   teamRoster,
   type CompetitionSettings,
   type PlayerId,
-  type SettingsPart,
   type TeamId,
 } from '@repo/domain'
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router'
@@ -79,7 +78,7 @@ const timeZones = [
 /**
  * The championship's rules apart from its format: timing, discipline,
  * registration, when courts and teams are free, and referees. Every change
- * applies at once and can be undone, like every management edit.
+ * applies at once, like every management edit.
  */
 function Rules({ championship }: { championship: Championship }) {
   const intl = useIntl()
@@ -90,12 +89,11 @@ function Rules({ championship }: { championship: Championship }) {
     increaseLabel: intl.formatMessage({ id: 'rules.more' }),
   }
 
-  function save(part: SettingsPart, after: CompetitionSettings): void {
+  function save(after: CompetitionSettings): void {
     void changeSettings({
       competitionId: competition.id,
       before: settings,
       after,
-      label: { id: 'change.settings', values: { part } },
     })
   }
 
@@ -115,7 +113,7 @@ function Rules({ championship }: { championship: Championship }) {
               value={settings.matchMinutes}
               testId="rules-minutes"
               onValueChange={(matchMinutes) => {
-                save('timing', { ...settings, matchMinutes })
+                save({ ...settings, matchMinutes })
               }}
             />
             <Stepper
@@ -127,7 +125,7 @@ function Rules({ championship }: { championship: Championship }) {
               step={15}
               value={settings.restMinutes}
               onValueChange={(restMinutes) => {
-                save('timing', { ...settings, restMinutes })
+                save({ ...settings, restMinutes })
               }}
             />
             <Combobox
@@ -140,7 +138,7 @@ function Rules({ championship }: { championship: Championship }) {
                 label: zone.replace('America/', '').replace('_', ' '),
               }))}
               onValueChange={(timeZone) => {
-                save('timeZone', { ...settings, timeZone })
+                save({ ...settings, timeZone })
               }}
             />
           </Card>
@@ -157,7 +155,7 @@ function Rules({ championship }: { championship: Championship }) {
               value={settings.discipline.yellows}
               testId="rules-yellows"
               onValueChange={(yellows) => {
-                save('discipline', { ...settings, discipline: { ...settings.discipline, yellows } })
+                save({ ...settings, discipline: { ...settings.discipline, yellows } })
               }}
             />
             <Stepper
@@ -168,7 +166,7 @@ function Rules({ championship }: { championship: Championship }) {
               max={10}
               value={settings.discipline.yellowGames}
               onValueChange={(yellowGames) => {
-                save('discipline', {
+                save({
                   ...settings,
                   discipline: { ...settings.discipline, yellowGames },
                 })
@@ -182,7 +180,7 @@ function Rules({ championship }: { championship: Championship }) {
               max={10}
               value={settings.discipline.redGames}
               onValueChange={(redGames) => {
-                save('discipline', {
+                save({
                   ...settings,
                   discipline: { ...settings.discipline, redGames },
                 })
@@ -210,7 +208,7 @@ function Card({ children }: { children: ReactNode }) {
 type SectionProps = {
   championship: Championship
   settings: CompetitionSettings
-  save: (part: SettingsPart, after: CompetitionSettings) => void
+  save: (after: CompetitionSettings) => void
 }
 
 function Registration({ championship, settings, save }: SectionProps) {
@@ -229,7 +227,7 @@ function Registration({ championship, settings, save }: SectionProps) {
   }
 
   function limit(key: 'maxPlayers' | 'minPlayers', on: boolean, value: number): void {
-    save('registration', {
+    save({
       ...settings,
       registration: { ...registration, [key]: on ? value : null },
     })
@@ -247,7 +245,7 @@ function Registration({ championship, settings, save }: SectionProps) {
           onCheckedChange={(on) => {
             const end = new Date()
             end.setDate(end.getDate() + 7)
-            save('registration', {
+            save({
               ...settings,
               registration: {
                 ...registration,
@@ -267,7 +265,7 @@ function Registration({ championship, settings, save }: SectionProps) {
               onChange={(event) => {
                 const at = fromLocal(event.target.value, localTime(closesAt))
                 if (at)
-                  save('registration', {
+                  save({
                     ...settings,
                     registration: { ...registration, closesAt: at },
                   })
@@ -281,7 +279,7 @@ function Registration({ championship, settings, save }: SectionProps) {
               onChange={(event) => {
                 const at = fromLocal(localDay(closesAt), event.target.value)
                 if (at)
-                  save('registration', {
+                  save({
                     ...settings,
                     registration: { ...registration, closesAt: at },
                   })
@@ -613,7 +611,7 @@ function Availability({ championship, settings, save }: SectionProps) {
                 <IconButton
                   label={remove(text)}
                   onClick={() => {
-                    save('availability', {
+                    save({
                       ...settings,
                       availability: {
                         ...availability,
@@ -663,7 +661,7 @@ function Availability({ championship, settings, save }: SectionProps) {
               onClick={() => {
                 if (!blackout.from || !blackout.to) return
                 const court = courts.find((row) => row.id === courtId)
-                save('availability', {
+                save({
                   ...settings,
                   availability: {
                     ...availability,
@@ -710,7 +708,7 @@ function Availability({ championship, settings, save }: SectionProps) {
                 <IconButton
                   label={remove(text)}
                   onClick={() => {
-                    save('availability', {
+                    save({
                       ...settings,
                       availability: {
                         ...availability,
@@ -744,7 +742,7 @@ function Availability({ championship, settings, save }: SectionProps) {
               disabled={!absence.valid || absentTeam === undefined}
               onClick={() => {
                 if (!absence.from || !absence.to || !absentTeam) return
-                save('availability', {
+                save({
                   ...settings,
                   availability: {
                     ...availability,
@@ -789,7 +787,7 @@ function Availability({ championship, settings, save }: SectionProps) {
                 <IconButton
                   label={remove(text)}
                   onClick={() => {
-                    save('availability', {
+                    save({
                       ...settings,
                       availability: {
                         ...availability,
@@ -845,7 +843,7 @@ function Availability({ championship, settings, save }: SectionProps) {
               }
               onClick={() => {
                 if (!hoursTeam) return
-                save('availability', {
+                save({
                   ...settings,
                   availability: {
                     ...availability,
@@ -911,7 +909,7 @@ function Referees({ championship, settings, save }: SectionProps) {
               <IconButton
                 label={intl.formatMessage({ id: 'rules.remove' }, { what: referee.name })}
                 onClick={() => {
-                  save('referees', {
+                  save({
                     ...settings,
                     referees: settings.referees.filter((row) => row.id !== referee.id),
                   })
@@ -929,7 +927,7 @@ function Referees({ championship, settings, save }: SectionProps) {
             event.preventDefault()
             if (name.trim() === '') return
             const team = championship.competition.teams.find((row) => row.id === teamId)
-            save('referees', {
+            save({
               ...settings,
               referees: [
                 ...settings.referees,

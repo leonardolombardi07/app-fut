@@ -321,7 +321,7 @@ export const championship = {
   'format.impact.blocked':
     '{count, plural, one {# jogo disputado ficaria sem fase:} other {# jogos disputados ficariam sem fase:}} mantenha a fase em que foram jogados.',
   'format.impact.confirmed':
-    'Os times e a página pública passam a ver o novo formato. Esta mudança não entra no desfazer.',
+    'Os times e a página pública passam a ver o novo formato. Não dá para desfazer.',
   'format.apply': 'Aplicar novo formato',
   'format.discardDraft': 'Descartar mudança',
   'tiebreaker.wins': 'Vitórias',

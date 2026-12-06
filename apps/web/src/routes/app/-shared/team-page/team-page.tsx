@@ -134,15 +134,15 @@ export function TeamPage({
     : undefined
 
   /*
-   * Deleted, the page has nothing left to show: back to the board, where undo
-   * brings it back. A day's board drops the team at once, so it goes now; a
+   * Deleted, the page has nothing left to show: back to the board, where the
+   * toast offers to bring it back. A day's board drops the team at once, so it goes now; a
    * championship's waits for the answer, which refuses a team that has games
    * (it withdraws instead), and then the page stays.
    */
   async function remove(): Promise<void> {
     const saved = commit({
       teams: teams.filter((row) => row.id !== team.id),
-      label: { id: 'change.team.remove', values: { team: teamName(team) } },
+      removed: { id: 'removed.team', values: { team: teamName(team) } },
     })
     if (place.kind === 'session') {
       void navigate({ to: '/app/pelada/$sessionId/times', params: { sessionId: place.sessionId } })
@@ -235,7 +235,7 @@ export function TeamPage({
                 <TeamFormations
                   team={team}
                   onChange={(next) => {
-                    store(reformed(teamName, teams, next))
+                    store(reformed(teams, next))
                   }}
                 />
               </section>
@@ -302,8 +302,13 @@ export function TeamPage({
                     disabled={cardsOf(team).length === 0}
                     data-testid="team-page-empty"
                     onClick={() => {
-                      const edit = emptied(teamName, teams, team)
-                      if (edit) store(edit)
+                      const edit = emptied(teams, team)
+                      if (edit) {
+                        store({
+                          ...edit,
+                          removed: { id: 'removed.team.emptied', values: { team: teamName(team) } },
+                        })
+                      }
                     }}
                   >
                     <UserMinus aria-hidden="true" className="size-4" />

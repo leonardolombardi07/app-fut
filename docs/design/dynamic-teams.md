@@ -160,6 +160,8 @@ After the build: `pnpm --filter @repo/api-client generate`, a handler in `@repo/
 
 ### 3.6 Live editing and undo
 
+> Superseded 2026-12-06 (C12.1): the undo and redo history was removed, so nothing below about undo is built any more. `planNextMatch` is a plain optimistic command, and starting a match no longer brings a plan back (architecture.md section 19).
+
 - `planNextMatch` is **optimistic** (team management, section 19) and must not refetch on success.
 - **Undo**: recorded with `reversible` (the same command backwards, refused if someone changed the plan since). One step per tap.
 - **Starting a match** stays one undo step: discard the match, put the teams back (as today) and put the plan back if none stands. Redo restores the match and clears it again.

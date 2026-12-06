@@ -51,8 +51,7 @@ export function useChampionshipTeams(
       competitionId: competition.id,
       before: competitionTeams(competition.id),
       after: edit.teams,
-      label: edit.label,
-      announce: edit.teams.length < competition.teams.length,
+      ...(edit.removed === undefined ? {} : { removed: edit.removed }),
     })
   }
 

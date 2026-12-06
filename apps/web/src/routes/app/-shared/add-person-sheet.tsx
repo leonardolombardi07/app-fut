@@ -54,8 +54,6 @@ type Props = {
   onEach?: (playerId: PlayerId) => void
   /** A name already typed elsewhere: the first word is the first name, the rest the last. */
   initialName?: string
-  /** `false` where a step follows that is not undone with the adding (an answer, a sign-up). */
-  undoable?: boolean
 }
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
@@ -140,15 +138,7 @@ function splitName(name: string | undefined): { first: string; last: string } {
   return { first, last: rest.join(' ') }
 }
 
-function AddPersonDrawer({
-  groupId,
-  open,
-  onOpenChange,
-  onAdded,
-  onEach,
-  initialName,
-  undoable,
-}: Props) {
+function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initialName }: Props) {
   const intl = useIntl()
   const format = useFormat()
   const formId = useId()
@@ -233,14 +223,11 @@ function AddPersonDrawer({
       ...(rates ? { attributes, playstyles } : {}),
     }
     setSaving(then)
-    const playerId = await addPlayer(
-      {
-        groupId,
-        person,
-        ...(photo === undefined ? {} : { photo: photo.blob }),
-      },
-      { ...(undoable === undefined ? {} : { undoable }) },
-    )
+    const playerId = await addPlayer({
+      groupId,
+      person,
+      ...(photo === undefined ? {} : { photo: photo.blob }),
+    })
     setSaving(undefined)
     if (playerId === undefined) return
     onEach?.(playerId)

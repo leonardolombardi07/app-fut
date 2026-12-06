@@ -118,8 +118,6 @@ function Games({ championship, manages }: { championship: Championship; manages:
         matchId: match.id,
         after: { ...planOf(match), scheduledAt: null, postponed: reason },
       })),
-      label: { id: 'change.round.postponed', values: { count: open.length } },
-      announce: true,
     })
   }
 

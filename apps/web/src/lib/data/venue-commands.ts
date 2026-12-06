@@ -20,21 +20,16 @@ import {
   type OpeningHours,
   type PlayerId,
   type UsualSlot,
-  type Venue,
   type VenueContact,
-  type VenueMedia,
   type VenueStaff,
 } from '@repo/domain'
 import { newId } from './clock'
-import { collections } from './collections'
-import { remember } from './history'
-import { reversible, send } from './send'
+import { send } from './send'
 
 /*
  * Where and when a group usually plays, and the venues themselves. Venues are
  * shared by every group that plays there, so each edit is logged on the
- * server with who made it, and an undo is refused once someone else changed
- * the same thing (the usual compare in `reversible`).
+ * server with who made it.
  */
 
 /* ------------------------------- Usual days -------------------------------- */
@@ -43,49 +38,17 @@ export function newSlotId(): SlotId {
   return SlotId.parse(newId())
 }
 
-function slotOf(groupId: GroupId, slotId: SlotId): UsualSlot | null | undefined {
-  const group = collections().groups.get(groupId)
-  if (!group) return undefined
-  return group.slots.find((slot) => slot.id === slotId) ?? null
-}
-
-function writeSlot(groupId: GroupId, slotId: SlotId, slot: UsualSlot | null): Promise<boolean> {
-  return slot === null
-    ? send('removeGroupSlot', { groupId, slotId })
-    : send('setGroupSlot', { groupId, slot })
-}
-
-/** Add a usual day or change one. Undo puts the old one back, or removes the new one. */
+/** Add a usual day or change one. */
 export function setGroupSlot(input: { groupId: GroupId; slot: UsualSlot }): Promise<boolean> {
-  const { groupId, slot } = input
-  return reversible<UsualSlot | null>({
-    label: { id: 'change.usualDay' },
-    read: () => slotOf(groupId, slot.id),
-    write: (value) => writeSlot(groupId, slot.id, value),
-    next: slot,
-  })
+  return send('setGroupSlot', input)
 }
 
-/** Undo adds it back, at the end of the list. */
 export function removeGroupSlot(input: { groupId: GroupId; slotId: SlotId }): Promise<boolean> {
-  const { groupId, slotId } = input
-  return reversible<UsualSlot | null>({
-    label: { id: 'change.usualDay' },
-    read: () => slotOf(groupId, slotId),
-    write: (value) => writeSlot(groupId, slotId, value),
-    next: null,
-    announce: true,
-  })
+  return send('removeGroupSlot', input)
 }
 
 export function setMainSlot(input: { groupId: GroupId; slotId: SlotId }): Promise<boolean> {
-  const { groupId } = input
-  return reversible<SlotId>({
-    label: { id: 'change.usualDay' },
-    read: () => collections().groups.get(groupId)?.slots[0].id,
-    write: (slotId) => send('setMainSlot', { groupId, slotId }),
-    next: input.slotId,
-  })
+  return send('setMainSlot', input)
 }
 
 /* --------------------------------- Venues ---------------------------------- */
@@ -99,8 +62,7 @@ export function newCourtId(): CourtId {
 }
 
 /**
- * Not undoable: once in the app, another group may already have picked it.
- * Deleting it (`deleteVenue`) is confirmed, and refused while anything uses it.
+ * Once in the app, another group may already have picked it. Deleting it (`deleteVenue`) is confirmed, and refused while anything uses it.
  */
 export async function createVenue(input: {
   name: string
@@ -132,67 +94,19 @@ type VenueEdit = {
   location?: GeoPoint | null
 }
 
-/** What the venue has now for the fields an edit sends, so undo puts back only those. */
-function currentFields(venue: Venue, edit: VenueEdit): VenueEdit {
-  return {
-    ...(edit.name === undefined ? {} : { name: venue.name }),
-    ...(edit.neighborhood === undefined ? {} : { neighborhood: venue.neighborhood }),
-    ...(edit.city === undefined ? {} : { city: venue.city }),
-    ...(edit.address === undefined ? {} : { address: venue.address ?? null }),
-    ...(edit.hours === undefined ? {} : { hours: venue.hours }),
-    ...(edit.amenities === undefined ? {} : { amenities: venue.amenities }),
-    ...(edit.contact === undefined ? {} : { contact: venue.contact }),
-    ...(edit.location === undefined ? {} : { location: venue.location ?? null }),
-  }
-}
-
-/** Only the fields given change. Each write, undo included, is one more line in the venue's log. */
+/** Only the fields given change. Each write is one more line in the venue's log. */
 export function editVenue(input: { venueId: VenueId } & VenueEdit): Promise<boolean> {
-  const { venueId, ...next } = input
-  return reversible<VenueEdit>({
-    label: { id: 'change.venue' },
-    read() {
-      const venue = collections().venues.get(venueId)
-      return venue && currentFields(venue, next)
-    },
-    write: (value) => send('editVenue', { venueId, changeId: changeId(), ...value }),
-    next,
-  })
-}
-
-function courtOf(venueId: VenueId, courtId: CourtId): Court | null | undefined {
-  const venue = collections().venues.get(venueId)
-  if (!venue) return undefined
-  return venue.courts.find((court) => court.id === courtId) ?? null
-}
-
-function writeCourt(venueId: VenueId, courtId: CourtId, court: Court | null): Promise<boolean> {
-  return court === null
-    ? send('removeCourt', { venueId, courtId, changeId: changeId() })
-    : send('setCourt', { venueId, court, changeId: changeId() })
+  return send('editVenue', { ...input, changeId: changeId() })
 }
 
 /** Add a court or change one. */
 export function setCourt(input: { venueId: VenueId; court: Court }): Promise<boolean> {
-  const { venueId, court } = input
-  return reversible<Court | null>({
-    label: { id: 'change.court' },
-    read: () => courtOf(venueId, court.id),
-    write: (value) => writeCourt(venueId, court.id, value),
-    next: court,
-  })
+  return send('setCourt', { ...input, changeId: changeId() })
 }
 
-/** Refused by the server while anything plays on it. Undo adds it back. */
+/** Refused by the server while anything plays on it. */
 export function removeCourt(input: { venueId: VenueId; courtId: CourtId }): Promise<boolean> {
-  const { venueId, courtId } = input
-  return reversible<Court | null>({
-    label: { id: 'change.court' },
-    read: () => courtOf(venueId, courtId),
-    write: (value) => writeCourt(venueId, courtId, value),
-    next: null,
-    announce: true,
-  })
+  return send('removeCourt', { ...input, changeId: changeId() })
 }
 
 /* ---------------------------- People and prices ----------------------------- */
@@ -205,82 +119,29 @@ export function newRateId(): RateId {
   return RateId.parse(newId())
 }
 
-function staffOf(venueId: VenueId, staffId: StaffId): VenueStaff | null | undefined {
-  const venue = collections().venues.get(venueId)
-  if (!venue) return undefined
-  return venue.staff.find((row) => row.id === staffId) ?? null
-}
-
-function writeStaff(venueId: VenueId, staffId: StaffId, staff: VenueStaff | null) {
-  return staff === null
-    ? send('removeVenueStaff', { venueId, staffId, changeId: changeId() })
-    : send('setVenueStaff', { venueId, staff, changeId: changeId() })
-}
-
 /** Add someone who works at the venue, or change them. */
 export function setVenueStaff(input: { venueId: VenueId; staff: VenueStaff }): Promise<boolean> {
-  const { venueId, staff } = input
-  return reversible<VenueStaff | null>({
-    label: { id: 'change.staff' },
-    read: () => staffOf(venueId, staff.id),
-    write: (value) => writeStaff(venueId, staff.id, value),
-    next: staff,
-  })
+  return send('setVenueStaff', { ...input, changeId: changeId() })
 }
 
 export function removeVenueStaff(input: { venueId: VenueId; staffId: StaffId }): Promise<boolean> {
-  const { venueId, staffId } = input
-  return reversible<VenueStaff | null>({
-    label: { id: 'change.staff' },
-    read: () => staffOf(venueId, staffId),
-    write: (value) => writeStaff(venueId, staffId, value),
-    next: null,
-    announce: true,
-  })
-}
-
-function rateOf(venueId: VenueId, rateId: RateId): CourtRate | null | undefined {
-  const venue = collections().venues.get(venueId)
-  if (!venue) return undefined
-  return venue.rates.find((row) => row.id === rateId) ?? null
-}
-
-function writeRate(venueId: VenueId, rateId: RateId, rate: CourtRate | null) {
-  return rate === null
-    ? send('removeCourtRate', { venueId, rateId, changeId: changeId() })
-    : send('setCourtRate', { venueId, rate, changeId: changeId() })
+  return send('removeVenueStaff', { ...input, changeId: changeId() })
 }
 
 /**
  * Add a line to the price list or change one. A setting, like a group's caixa
- * rules, so it can be undone: it prices what is asked for from now on and
- * changes no booking already made.
+ * rules: it prices what is asked for from now on and changes no booking
+ * already made.
  */
 export function setCourtRate(input: { venueId: VenueId; rate: CourtRate }): Promise<boolean> {
-  const { venueId, rate } = input
-  return reversible<CourtRate | null>({
-    label: { id: 'change.rate' },
-    read: () => rateOf(venueId, rate.id),
-    write: (value) => writeRate(venueId, rate.id, value),
-    next: rate,
-  })
+  return send('setCourtRate', { ...input, changeId: changeId() })
 }
 
 export function removeCourtRate(input: { venueId: VenueId; rateId: RateId }): Promise<boolean> {
-  const { venueId, rateId } = input
-  return reversible<CourtRate | null>({
-    label: { id: 'change.rate' },
-    read: () => rateOf(venueId, rateId),
-    write: (value) => writeRate(venueId, rateId, value),
-    next: null,
-    announce: true,
-  })
+  return send('removeCourtRate', { ...input, changeId: changeId() })
 }
 
-/**
- * Not undoable: who manages a club is trust, a statement others act on
- * (architecture.md section 19).
- */
+/** Who manages a club is trust, a statement others act on: confirmed first. */
 export function addClubManager(input: { clubId: ClubId; playerId: PlayerId }): Promise<boolean> {
   return send('addClubManager', input)
 }
@@ -338,16 +199,7 @@ export function cancelBooking(input: {
 
 /* ------------------------------ A venue's media ----------------------------- */
 
-function shown(mediaId: VenueMediaId): boolean | undefined {
-  const media = collections().venueMedia.get(mediaId)
-  return media && media.removedAt === undefined
-}
-
-function show(mediaId: VenueMediaId, value: boolean): Promise<boolean> {
-  return send(value ? 'restoreVenueMedia' : 'removeVenueMedia', { mediaId })
-}
-
-/** Put an uploaded file on the venue's page. Undone by taking it down. */
+/** Put an uploaded file on the venue's page. */
 export async function addVenueMedia(input: {
   venueId: VenueId
   courtId?: CourtId
@@ -355,13 +207,7 @@ export async function addVenueMedia(input: {
   caption?: string
 }): Promise<VenueMediaId | undefined> {
   const mediaId = VenueMediaId.parse(newId())
-  if (!(await send('addVenueMedia', { ...input, mediaId }))) return undefined
-  remember({
-    label: { id: 'change.venueMedia' },
-    undo: () => show(mediaId, false),
-    redo: () => show(mediaId, true),
-  })
-  return mediaId
+  return (await send('addVenueMedia', { ...input, mediaId })) ? mediaId : undefined
 }
 
 /** Which court it shows and what it says. `null` clears either. */
@@ -370,33 +216,10 @@ export function editVenueMedia(input: {
   courtId?: CourtId | null
   caption?: string | null
 }): Promise<boolean> {
-  const { mediaId, ...next } = input
-  type Fields = { courtId?: CourtId | null; caption?: string | null }
-  function current(media: VenueMedia): Fields {
-    return {
-      ...(next.courtId === undefined ? {} : { courtId: media.courtId ?? null }),
-      ...(next.caption === undefined ? {} : { caption: media.caption ?? null }),
-    }
-  }
-  return reversible<Fields>({
-    label: { id: 'change.venueMedia' },
-    read() {
-      const media = collections().venueMedia.get(mediaId)
-      return media && current(media)
-    },
-    write: (value) => send('editVenueMedia', { mediaId, ...value }),
-    next,
-  })
+  return send('editVenueMedia', input)
 }
 
-/** Take it down. Kept, so undo puts it back. */
+/** Take it down. */
 export function removeVenueMedia(input: { mediaId: VenueMediaId }): Promise<boolean> {
-  const { mediaId } = input
-  return reversible<boolean>({
-    label: { id: 'change.venueMedia' },
-    read: () => shown(mediaId),
-    write: (value) => show(mediaId, value),
-    next: false,
-    announce: true,
-  })
+  return send('removeVenueMedia', input)
 }

@@ -12,7 +12,7 @@ import { useTeamName } from '@/lib/team-label'
 
 /**
  * A team's colours, primary first. Live: a preset applies at once, a picked
- * colour once the hand rests, so one drag across the shades is one step of undo.
+ * colour once the hand rests, so one drag across the shades is one command.
  */
 export function TeamColourEditor({
   team,
@@ -96,7 +96,6 @@ export function ColourChoices({
   teams: BoardTeam[]
   onEdit: (edit: Edit) => void
 }) {
-  const teamName = useTeamName()
   const others = teams.filter((row) => row.id !== team.id)
   const base = paletteColour(freePaletteEntry(others))
   return (
@@ -106,7 +105,7 @@ export function ColourChoices({
         base={base}
         testId="team-colours"
         onChange={(colours) => {
-          const edit = painted(teamName, teams, team, colours)
+          const edit = painted(teams, team, colours)
           if (edit) onEdit(edit)
         }}
       />
@@ -116,7 +115,7 @@ export function ColourChoices({
           size="sm"
           data-testid="colour-clear"
           onClick={() => {
-            const edit = painted(teamName, teams, team, undefined)
+            const edit = painted(teams, team, undefined)
             if (edit) onEdit(edit)
           }}
         >

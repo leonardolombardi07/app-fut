@@ -24,7 +24,7 @@ export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheet
 
 /**
  * Fill a day with games that have no date: pick which, the day, the hours and
- * the courts; see where each lands; apply it as one change and one undo.
+ * the courts; see where each lands; apply it as one change.
  * What does not fit stays in the tray.
  */
 function AutoScheduleSheetContent({
@@ -119,8 +119,6 @@ function AutoScheduleSheetContent({
                     ]
                   : []
               }),
-              label: { id: 'change.games.scheduled', values: { count: placements.length } },
-              announce: true,
             }).then((ok) => {
               setSaving(false)
               if (ok) onOpenChange(false)

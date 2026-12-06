@@ -30,7 +30,7 @@ const noMatch = 'none'
 /**
  * What a photo or video is about, beside it: its title and text, the match
  * and lines it shows, who is in it. Who may edit it changes it right here,
- * live, with undo, as everything managed in the app.
+ * live, as everything managed in the app.
  */
 export function DetailsPanel({
   media,
@@ -209,14 +209,14 @@ export function DetailsPanel({
   )
 }
 
-/** The title and the text, saved as they are written: one step of undo per pause. */
+/** The title and the text, saved as they are written: one command per pause. */
 function EditableText({ media }: { media: Media }) {
   const intl = useIntl()
   const [title, setTitle] = useState(media.title ?? '')
   const [description, setDescription] = useState<string>(media.description ?? '')
   const titleField = useRef<HTMLDivElement>(null)
   const descriptionField = useRef<HTMLDivElement>(null)
-  /* An undo, or someone else, changed it: shown unless it is being written here. */
+  /* Someone else changed it: shown unless it is being written here. */
   useEffect(() => {
     if (!titleField.current?.contains(document.activeElement)) setTitle(media.title ?? '')
   }, [media.title])
