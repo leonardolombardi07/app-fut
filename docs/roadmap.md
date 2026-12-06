@@ -486,6 +486,15 @@ Six parallel sessions, merged into main. The sessions could not open a browser; 
 - [ ] Left out as large: a TV scoreboard for a championship game, the night theme on its live board, a share image of a result, a best-of poll, a description card.
 - [ ] Checked by the coordinator only at 360 wide (kick-off block, start, a goal). To look at: who the scorer picker lists for each side.
 
+### Wave 12, phase D: how a match is decided (backlog C12.46 to C12.48, 2026-12-06)
+
+- [x] **Design** (`docs/design/match-deciders.md`): 19 decisions were made for the user while away, each with its alternative in section 5.
+- [x] **Model**: three lines in a match's log that are not play (`period`, `shootout`, `kick`); the score is every goal, extra time included, and a shoot-out reads apart, "2-2 (4-3 pên.)"; a game won on penalties is a draw in statistics and a win for who stays and for a bracket; shoot-out points in table stages are off by default; a pelada's draw rule gains penalties and golden goal.
+- [x] **Screens**: "Empate. E agora?" at the whistle on a level score; extra time and golden goal live; the shoot-out board (kicks in one tap, who kicks next, it says when it is decided, the last kick can be taken back); entering it after the fact; settings per stage; the note on match pages, rows, brackets, tables, `/placar` and share images.
+- [ ] Checked by the coordinator at 360 wide only: a knockout final level at 0-0, the panel, the shoot-out setup, seven kicks to 4-1, ending the game, the note on the game page and the overview. Not checked: extra time, golden goal, after-the-fact entry, the settings, the pelada, `/placar`, brackets, wide screens.
+- [ ] To look at: on a championship, "Fim de jogo" after a decided shoot-out ends the game without asking first, though the game cannot be reopened.
+- [ ] Left out: the "Agregado" line in the quick result, notes in match history and the numbers card.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
