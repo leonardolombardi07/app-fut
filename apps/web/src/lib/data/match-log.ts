@@ -7,9 +7,12 @@ import {
   TeamId,
   deciderOf,
   effectiveEvents,
+  entrantOf,
   lastUndoable,
   minuteAt,
   phaseOf,
+  sideNow,
+  squadOf,
   standingLines,
   type CardColour,
   type CardEvent,
@@ -32,6 +35,7 @@ import {
 import { newId, now } from './clock'
 import { collections } from './collections'
 import { currentPlayerId } from './persona'
+import { isLoan, sideTeamNow } from './side-teams'
 import { reportStale, send, sendOptimistic } from './send'
 import { showRemoved } from './toast-store'
 
@@ -302,7 +306,29 @@ export async function recordMoment(input: {
   return event.id
 }
 
-/** Optimistic. Someone comes in, goes out, or two trade places. */
+/**
+ * A change with whoever it brings in marked as a reforco when they are not of
+ * the side's team at this moment (its board team in a pelada, its roster in a
+ * championship), as a loan is marked at kick-off. Someone already in the
+ * side's squad was settled then and is left as they are.
+ */
+function withLoanMarked(matchId: MatchId, teamId: TeamId, change: LineupChange): LineupChange {
+  if (change.kind !== 'swap' && change.kind !== 'in' && change.kind !== 'join') return change
+  if (change.reinforcement !== undefined) return change
+  const match = collections().matches.get(matchId)
+  if (!match) return change
+  const side = teamId === match.homeTeamId ? 'home' : 'away'
+  const now = sideNow(match, eventsOf(matchId), side)
+  const entrant = entrantOf(change)
+  if (!now || entrant === undefined || squadOf(now.lineup).includes(entrant)) return change
+  return isLoan(sideTeamNow(match, teamId), entrant) ? { ...change, reinforcement: true } : change
+}
+
+/**
+ * Optimistic. A side changes while its match is played: someone comes in,
+ * goes out or joins its bench, two trade places, or the same people are
+ * arranged anew. Never a board move.
+ */
 export async function recordSubstitution(input: {
   matchId: string
   teamId: string
@@ -310,11 +336,12 @@ export async function recordSubstitution(input: {
   minute?: MatchMinute | null
 }): Promise<void> {
   const base = stamp(MatchId.parse(input.matchId))
+  const teamId = TeamId.parse(input.teamId)
   const event: SubstitutionEvent = {
     ...base,
     type: 'substitution',
-    teamId: TeamId.parse(input.teamId),
-    change: input.change,
+    teamId,
+    change: withLoanMarked(base.matchId, teamId, input.change),
     ...minuteFor(base.matchId, input.minute),
   }
   await logged(event)

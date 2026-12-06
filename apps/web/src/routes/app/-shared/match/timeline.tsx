@@ -4,6 +4,7 @@ import {
   type LineMedia,
   type MatchEventId,
   sideStart,
+  formationChanges,
   timelineOf,
   type GoalEvent,
   type Match,
@@ -66,7 +67,15 @@ export function Timeline({
   const away = sideStart(match, events, 'away')
   if (!home || !away) return null
 
-  const lines = timelineOf(events)
+  /* Where someone stands is in the log, not in the story: only who edits the lines sees those. */
+  const told = formationChanges(match, events)
+  const lines = timelineOf(events).filter(
+    (event) =>
+      editable ||
+      event.type !== 'substitution' ||
+      event.change.kind !== 'arrange' ||
+      told.has(event.id),
+  )
   /* Extra-time goals come last (`timelineOf`): a divider says where they start. */
   const firstExtra = lines.findIndex(
     (event) => (event.type === 'goal' || event.type === 'ownGoal') && inExtraTime(event, events),

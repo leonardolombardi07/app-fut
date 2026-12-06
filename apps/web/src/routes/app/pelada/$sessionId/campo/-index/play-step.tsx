@@ -305,6 +305,9 @@ function LiveDay({
             length={session}
             label={<FormattedMessage id="play.match" values={{ number }} />}
             anyone={squad.poolIds}
+            waiting={matchUp.line.flatMap((row) =>
+              row.standing.where === 'playing' ? [] : [row.playerId],
+            )}
             deciders={{ ...deciders, note: drawNote() }}
             wrap={(team, content, className) => (
               <TeamLink

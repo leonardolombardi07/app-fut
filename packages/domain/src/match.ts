@@ -11,7 +11,7 @@ import {
   StageId,
   TeamId,
 } from './ids'
-import { Lineup, squadOf, startersOf } from './lineup'
+import { Formation, Lineup, Spot, outfieldCount, squadOf, startersOf } from './lineup'
 import { Markdown } from './markdown'
 import { MatchPlace } from './place'
 import { TeamSheet, maxReinforcements } from './session'
@@ -218,16 +218,65 @@ export const AbandonDecision = z.enum([
 ])
 export type AbandonDecision = z.infer<typeof AbandonDecision>
 
+/**
+ * Whoever comes in is not of this side's team at that moment (its board team
+ * in a pelada, its roster in a championship): a reforco of this match. Stamped
+ * once by whoever logs it and never re-read from the teams, so the past does
+ * not read the present. Absent: one of the team's own.
+ */
+const reinforcement = z.boolean().optional()
+
+/**
+ * A change to a side while its match is played, carried by a `substitution`
+ * event and replayed over `sideStart` by `sideNow` (design/day-teams.md
+ * section 3). It never touches a session's teams or a championship's roster.
+ */
 export const LineupChange = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('swap'), outId: PlayerId, inId: PlayerId }),
+  z.object({ kind: z.literal('swap'), outId: PlayerId, inId: PlayerId, reinforcement }),
   /** Left with nobody to come in: the team plays one short. */
   z.object({ kind: z.literal('out'), outId: PlayerId }),
   /** Came in to an empty place, e.g. someone who arrived late. */
-  z.object({ kind: z.literal('in'), inId: PlayerId }),
+  z.object({ kind: z.literal('in'), inId: PlayerId, reinforcement }),
   /** Two on the pitch trade places, e.g. the goal. */
   z.object({ kind: z.literal('position'), playerId: PlayerId, withId: PlayerId }),
+  /**
+   * The same people on the pitch, arranged anew: a move to an empty place, a
+   * new formation, people put freely on the pitch. It holds exactly who is on
+   * the pitch when it is logged, else it changes nothing. The bench is not its.
+   */
+  z.object({
+    kind: z.literal('arrange'),
+    formation: Formation,
+    slots: z.array(PlayerId.nullable()).max(11),
+    spots: z.array(Spot).max(11).optional(),
+  }),
+  /** Joins the side's bench: a late arrival on a side that is full. */
+  z.object({ kind: z.literal('join'), inId: PlayerId, reinforcement }),
 ])
 export type LineupChange = z.infer<typeof LineupChange>
+
+/**
+ * Whether a change says who played: someone came in or left the pitch. A
+ * trade of places, a new arrangement and joining the bench do not, so a side
+ * with only those is still read as "the whole squad played".
+ */
+export function isSubstitution(
+  change: LineupChange,
+): change is Extract<LineupChange, { kind: 'swap' | 'out' | 'in' }> {
+  return change.kind === 'swap' || change.kind === 'out' || change.kind === 'in'
+}
+
+/** Who a change brings to the side, if anyone: onto the pitch or onto its bench. */
+export function entrantOf(change: LineupChange): PlayerId | undefined {
+  return change.kind === 'swap' || change.kind === 'in' || change.kind === 'join'
+    ? change.inId
+    : undefined
+}
+
+/** Whether two lists hold the same people, in any order. */
+function samePeople(a: readonly PlayerId[], b: readonly PlayerId[]): boolean {
+  return a.length === b.length && new Set(a).size === a.length && a.every((id) => b.includes(id))
+}
 
 /**
  * Card colours. Yellow and red are the game's; groups add their own, such as a
@@ -730,10 +779,29 @@ export function applyChange(lineup: Lineup, change: LineupChange): Lineup {
       slots[second] = change.playerId
       return { ...lineup, slots }
     }
+    case 'arrange': {
+      const there = change.slots.flatMap((id) => (id === null ? [] : [id]))
+      if (change.slots.length !== 1 + outfieldCount(change.formation)) return lineup
+      if (!samePeople(there, startersOf(lineup))) return lineup
+      /* Spots are of the arrangement they were drawn on: the old ones go with the old shape. */
+      return {
+        formation: change.formation,
+        slots: [...change.slots],
+        bench: lineup.bench,
+        ...(change.spots === undefined ? {} : { spots: change.spots }),
+      }
+    }
+    case 'join': {
+      if (slots.includes(change.inId) || lineup.bench.includes(change.inId)) return lineup
+      return { ...lineup, bench: [...lineup.bench, change.inId] }
+    }
   }
 }
 
-/** A side after every substitution so far. */
+/**
+ * A side after every substitution so far. Whoever came in marked as a reforco
+ * joins the side's `reinforcements`, as a loan made at kick-off does.
+ */
 export function sideNow(
   match: Match,
   events: readonly MatchEvent[],
@@ -742,12 +810,54 @@ export function sideNow(
   const start = sideStart(match, events, side)
   if (!start) return undefined
   let { lineup } = start
+  const lent: PlayerId[] = []
   for (const event of effectiveEvents(events)) {
     if (event.type === 'substitution' && event.teamId === start.id) {
-      lineup = applyChange(lineup, event.change)
+      const { change } = event
+      const after = applyChange(lineup, change)
+      /* Only a change that took: one whose cause was undone marks nobody. */
+      if (after !== lineup && 'reinforcement' in change && change.reinforcement === true) {
+        lent.push(change.inId)
+      }
+      lineup = after
     }
   }
-  return { ...start, lineup }
+  if (lent.length === 0) return { ...start, lineup }
+  return {
+    ...start,
+    lineup,
+    reinforcements: [...new Set([...(start.reinforcements ?? []), ...lent])],
+  }
+}
+
+/**
+ * The arrangements that changed a side's formation: the only ones a match's
+ * story tells ("Azul mudou a formação: 3-2"). A move within the same
+ * formation is in the log, not in the story.
+ */
+export function formationChanges(
+  match: Match,
+  events: readonly MatchEvent[],
+): ReadonlySet<MatchEventId> {
+  const told = new Set<MatchEventId>()
+  for (const side of ['home', 'away'] as const) {
+    const start = sideStart(match, events, side)
+    if (!start) continue
+    let { lineup } = start
+    for (const event of effectiveEvents(events)) {
+      if (event.type !== 'substitution' || event.teamId !== start.id) continue
+      const after = applyChange(lineup, event.change)
+      if (
+        event.change.kind === 'arrange' &&
+        after !== lineup &&
+        after.formation.join('-') !== lineup.formation.join('-')
+      ) {
+        told.add(event.id)
+      }
+      lineup = after
+    }
+  }
+  return told
 }
 
 export type Participants = Record<Side, readonly PlayerId[]>
@@ -755,7 +865,9 @@ export type Participants = Record<Side, readonly PlayerId[]>
 /**
  * Who played. Until someone logs a substitution a side's whole squad played
  * (rolling substitutions that nobody wrote down); once they are logged, only
- * the starters and whoever came in. `rosters` answers for competition teams.
+ * the starters and whoever came in. A trade of places and a new arrangement
+ * say nothing about who played; someone who joined the bench is squad.
+ * `rosters` answers for competition teams.
  */
 export function participantsOf(
   match: Match,
@@ -771,10 +883,13 @@ export function participantsOf(
     const entered: PlayerId[] = []
     let tracked = false
     for (const event of play) {
-      if (event.teamId !== teamId) continue
-      if (event.type === 'substitution' && event.change.kind !== 'position') {
+      if (event.teamId !== teamId || event.type !== 'substitution') continue
+      const { change } = event
+      if (isSubstitution(change)) {
         tracked = true
-        if (event.change.kind !== 'out') entered.push(event.change.inId)
+        if (change.kind !== 'out') entered.push(change.inId)
+      } else if (change.kind === 'join' && !squad.includes(change.inId)) {
+        squad.push(change.inId)
       }
     }
     if (!tracked) return squad

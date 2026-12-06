@@ -12,13 +12,15 @@ import {
   type MatchEvent,
   type MatchEventId,
   type PlayerId,
+  type Side,
   type TeamSheet,
 } from '@repo/domain'
-import { ArrowLeftRight, ChevronDown, Plus, RectangleVertical, Undo2 } from 'lucide-react'
+import { ArrowLeftRight, ChevronDown, Plus, RectangleVertical, Shirt, Undo2 } from 'lucide-react'
 import { useCallback, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { IconButton } from '@/components/ui/icon-button'
 import { StageCard } from '@/components/ui/card'
 import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
 import { Menu, MenuItem } from '@/components/ui/menu'
@@ -44,11 +46,11 @@ import { LevelPanel } from './deciders/level-panel'
 import { ShootoutFlow, type ShootoutDefaults } from './deciders/shootout-flow'
 import { useMatchEnd } from './deciders/use-match-end'
 import { type MatchLength } from './event-sheet'
+import { LineupSheet } from './lineup-sheet'
 import { LogEvent, type LogDraft } from './log-event'
 import { useMatchClock } from './match-clock'
 import { type TeamWrap } from './scoreboard'
 import { ScorerPicker } from './scorer-picker'
-import { SubstitutionSheet } from './substitution-sheet'
 
 type Pending = { eventId: MatchEventId; team: TeamSheet } & (
   { step: 'scorer' } | { step: 'assist'; scorerId: TeamSheet['lineup']['bench'][number] }
@@ -108,6 +110,7 @@ export function LiveMatch({
   length,
   label,
   anyone,
+  waiting,
   wrap = plain,
   onEnd,
   barHost = 'window',
@@ -125,6 +128,8 @@ export function LiveMatch({
   label: ReactNode
   /** Who may be named for a side logged with no lineup: whoever is here, or the rosters. */
   anyone: readonly PlayerId[]
+  /** A pelada's people outside, in the order of the line: who the lineup sheet offers first. */
+  waiting?: readonly PlayerId[] | undefined
   /** A side's badge and name, as a link to its team's page where it has one. */
   wrap?: TeamWrap
   /** "Fim de jogo": ends it at once unless the screen asks first. */
@@ -184,7 +189,8 @@ export function LiveMatch({
   const [pending, setPending] = useState<Pending>()
   const [notice, setNotice] = useState('')
   const [carding, setCarding] = useState(false)
-  const [substituting, setSubstituting] = useState(false)
+  /* The lineup sheet, open on a side: "Troca" opens the home one, a team's own button its own. */
+  const [lineupOf, setLineupOf] = useState<Side>()
   const [logging, setLogging] = useState<LogDraft>()
   const [scoreboard, scrolledAway, backToScore] = useScrolledAway()
   const canUndo = effectiveEvents(events).length > 0
@@ -363,12 +369,30 @@ export function LiveMatch({
             </>,
             'flex min-w-0 items-center gap-2',
           )}
+          <IconButton
+            label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(home) })}
+            data-testid="lineup-open-home"
+            onClick={() => {
+              setLineupOf('home')
+            }}
+          >
+            <Shirt aria-hidden="true" />
+          </IconButton>
           <span
             className="shrink-0 font-display text-6xl leading-none sm:text-7xl"
             data-testid="score"
           >
             {scoreText(score)}
           </span>
+          <IconButton
+            label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(away) })}
+            data-testid="lineup-open-away"
+            onClick={() => {
+              setLineupOf('away')
+            }}
+          >
+            <Shirt aria-hidden="true" />
+          </IconButton>
           {wrap(
             away,
             <>
@@ -532,7 +556,7 @@ export function LiveMatch({
               data-testid="play-sub"
               className={action}
               onClick={() => {
-                setSubstituting(true)
+                setLineupOf('home')
               }}
             >
               <ArrowLeftRight aria-hidden="true" className="size-7" />
@@ -617,12 +641,16 @@ export function LiveMatch({
         session={length}
         onAttach={onAttach}
       />
-      <SubstitutionSheet
-        open={substituting}
-        onOpenChange={setSubstituting}
+      <LineupSheet
+        open={lineupOf !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setLineupOf(undefined)
+        }}
         match={match}
         events={events}
         squad={squad}
+        side={lineupOf}
+        waiting={waiting}
         onLogged={() => {
           setPending(undefined)
           setNotice(intl.formatMessage({ id: 'sub.done' }))

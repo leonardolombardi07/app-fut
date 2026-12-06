@@ -14,7 +14,14 @@ import {
   type Lineup,
   type TeamSize,
 } from './lineup'
-import { sideNow, sideStart, type Match, type MatchEvent, type Side } from './match'
+import {
+  effectiveEvents,
+  sideNow,
+  sideStart,
+  type Match,
+  type MatchEvent,
+  type Side,
+} from './match'
 import { type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
 import { type EntersRule, type LeavesRule, type RotationRules } from './rotation-rules'
@@ -251,8 +258,33 @@ function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | un
     delete worn.colours
     return team.colours === undefined ? worn : { ...worn, colours: team.colours }
   }
-  const lastHome = dressed(sideNow(last.match, last.events, 'home'))
-  const lastAway = dressed(sideNow(last.match, last.events, 'away'))
+  /*
+   * A side as it ended, without whoever a substitution took off: they do not
+   * ride its bench into the next match, they are outside again (and in the
+   * line). Who started on the bench or joined it stays (design/day-teams.md 3.2).
+   */
+  function ended(side: Side): TeamSheet | undefined {
+    if (!last) return undefined
+    const now = sideNow(last.match, last.events, side)
+    const start = sideStart(last.match, last.events, side)
+    if (!now || !start) return now
+    const kept = new Set(start.lineup.bench)
+    for (const event of effectiveEvents(last.events)) {
+      if (
+        event.type === 'substitution' &&
+        event.teamId === now.id &&
+        event.change.kind === 'join'
+      ) {
+        kept.add(event.change.inId)
+      }
+    }
+    const bench = now.lineup.bench.filter((id) => kept.has(id))
+    return bench.length === now.lineup.bench.length
+      ? now
+      : { ...now, lineup: { ...now.lineup, bench } }
+  }
+  const lastHome = dressed(ended('home'))
+  const lastAway = dressed(ended('away'))
   if (!lastHome || !lastAway) return undefined
   const lastSides: Record<Side, TeamSheet> = { home: lastHome, away: lastAway }
   const lastOnes = new Set([...squadOf(lastHome.lineup), ...squadOf(lastAway.lineup)])

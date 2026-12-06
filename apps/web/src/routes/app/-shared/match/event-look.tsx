@@ -1,4 +1,5 @@
 import {
+  formationText,
   type CardColour,
   type GoalEvent,
   type LineupChange,
@@ -18,6 +19,7 @@ import {
   Flag,
   Goal,
   Hand,
+  LayoutGrid,
   MessageSquare,
   Sparkles,
   Star,
@@ -42,7 +44,7 @@ export type Look =
   | { type: 'goal'; penalty: boolean }
   | { type: 'ownGoal' }
   | { type: 'card'; card: CardColour }
-  | { type: 'substitution'; way: 'in' | 'out' | 'both' }
+  | { type: 'substitution'; way: 'in' | 'out' | 'both' | 'shape' }
   | { type: 'moment'; kind: MomentKind }
 
 export const momentIcons: Record<MomentKind, LucideIcon> = {
@@ -82,12 +84,30 @@ export function LookIcon({ look, size = 'base' }: { look: Look; size?: keyof typ
       if (look.way === 'out') {
         return <ArrowDown aria-hidden="true" className={cn(box, 'shrink-0 text-danger')} />
       }
+      if (look.way === 'shape') {
+        return <LayoutGrid aria-hidden="true" className={cn(box, 'shrink-0 text-text-muted')} />
+      }
       return <ArrowLeftRight aria-hidden="true" className={cn(box, 'shrink-0')} />
     }
     case 'moment': {
       const Icon = momentIcons[look.kind]
       return <Icon aria-hidden="true" className={cn(box, 'shrink-0')} />
     }
+  }
+}
+
+function wayOf(change: LineupChange): 'in' | 'out' | 'both' | 'shape' {
+  switch (change.kind) {
+    case 'in':
+    case 'join':
+      return 'in'
+    case 'out':
+      return 'out'
+    case 'arrange':
+      return 'shape'
+    case 'swap':
+    case 'position':
+      return 'both'
   }
 }
 
@@ -102,7 +122,7 @@ export function lookOf(event: PlayEvent): Look {
     case 'substitution':
       return {
         type: 'substitution',
-        way: event.change.kind === 'in' ? 'in' : event.change.kind === 'out' ? 'out' : 'both',
+        way: wayOf(event.change),
       }
     case 'moment':
       return { type: 'moment', kind: event.kind }
@@ -186,7 +206,12 @@ export function describe(
         detail: undefined,
       }
     case 'substitution':
-      return describeChange(intl, name, event.change)
+      return describeChange(
+        intl,
+        name,
+        event.change,
+        context.teamName(event.teamId === context.home.id ? context.home : context.away),
+      )
     case 'moment': {
       const [first, ...rest] = event.players
       return {
@@ -213,6 +238,7 @@ function describeChange(
   intl: IntlShape,
   name: (id: PlayerId) => ReactNode,
   change: LineupChange,
+  team: string,
 ): { title: ReactNode; detail: ReactNode } {
   switch (change.kind) {
     case 'swap':
@@ -236,6 +262,19 @@ function describeChange(
           { id: 'event.sub.position' },
           { a: name(change.playerId), b: name(change.withId) },
         ),
+        detail: undefined,
+      }
+    case 'arrange':
+      return {
+        title: intl.formatMessage(
+          { id: 'timeline.arrange' },
+          { team, formation: formationText(change.formation) },
+        ),
+        detail: undefined,
+      }
+    case 'join':
+      return {
+        title: intl.formatMessage({ id: 'timeline.join' }, { name: name(change.inId) }),
         detail: undefined,
       }
   }
