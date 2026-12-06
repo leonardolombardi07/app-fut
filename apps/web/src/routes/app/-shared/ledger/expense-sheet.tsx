@@ -312,30 +312,33 @@ function ExpenseSheetContent({
             }}
             data-testid="expense-title"
           />
-          <div className="grid grid-cols-2 gap-3">
-            <TextField
-              label={intl.formatMessage({ id: 'ledger.expense.amount' })}
-              required
-              inputMode="decimal"
-              value={draft.amount}
-              onChange={(event) => {
-                update({ amount: event.target.value })
-              }}
-              data-testid="expense-amount"
-              {...(showErrors && amountError
-                ? { error: intl.formatMessage({ id: 'ledger.expense.error.amount' }) }
-                : {})}
-            />
-            <TextField
-              label={intl.formatMessage({ id: 'ledger.expense.date' })}
-              type="date"
-              value={draft.date}
-              required
-              onChange={(event) => {
-                if (event.target.value !== '') update({ date: event.target.value })
-              }}
-              data-testid="expense-date"
-            />
+          {/* A phone's native date box does not fit beside the amount: they pair up once there is room. */}
+          <div className="@container">
+            <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+              <TextField
+                label={intl.formatMessage({ id: 'ledger.expense.amount' })}
+                required
+                inputMode="decimal"
+                value={draft.amount}
+                onChange={(event) => {
+                  update({ amount: event.target.value })
+                }}
+                data-testid="expense-amount"
+                {...(showErrors && amountError
+                  ? { error: intl.formatMessage({ id: 'ledger.expense.error.amount' }) }
+                  : {})}
+              />
+              <TextField
+                label={intl.formatMessage({ id: 'ledger.expense.date' })}
+                type="date"
+                value={draft.date}
+                required
+                onChange={(event) => {
+                  if (event.target.value !== '') update({ date: event.target.value })
+                }}
+                data-testid="expense-date"
+              />
+            </div>
           </div>
           {sessions.length + competitions.length + pools.length === 0 ? null : (
             <Combobox

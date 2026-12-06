@@ -140,27 +140,30 @@ export function TimesForm({
     return (
       <fieldset className="flex flex-col gap-2" disabled={!editable}>
         <legend className="mb-2 text-sm font-semibold">{label}</legend>
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label={intl.formatMessage({ id: 'session.times.day' })}
-            type="date"
-            value={typed.day}
-            required={field === 'startsAt'}
-            data-testid={`times-${field}-day`}
-            onChange={(event) => {
-              change(field, { day: event.target.value })
-            }}
-          />
-          <TextField
-            label={intl.formatMessage({ id: 'session.times.time' })}
-            type="time"
-            value={typed.time}
-            required={field === 'startsAt'}
-            data-testid={`times-${field}-time`}
-            onChange={(event) => {
-              change(field, { time: event.target.value })
-            }}
-          />
+        {/* A phone's native date and time boxes do not fit side by side: they pair up once there is room. */}
+        <div className="@container">
+          <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+            <TextField
+              label={intl.formatMessage({ id: 'session.times.day' })}
+              type="date"
+              value={typed.day}
+              required={field === 'startsAt'}
+              data-testid={`times-${field}-day`}
+              onChange={(event) => {
+                change(field, { day: event.target.value })
+              }}
+            />
+            <TextField
+              label={intl.formatMessage({ id: 'session.times.time' })}
+              type="time"
+              value={typed.time}
+              required={field === 'startsAt'}
+              data-testid={`times-${field}-time`}
+              onChange={(event) => {
+                change(field, { time: event.target.value })
+              }}
+            />
+          </div>
         </div>
       </fieldset>
     )
