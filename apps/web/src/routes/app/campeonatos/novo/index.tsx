@@ -19,7 +19,7 @@ import { Blocks, Check } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { TextField } from '@/components/ui/field'
+import { FieldHelp, TextField } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
@@ -200,7 +200,10 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             </div>
           </Section>
 
-          <Section title={intl.formatMessage({ id: 'championship.new.format' })}>
+          <Section
+            title={intl.formatMessage({ id: 'championship.new.format' })}
+            {...(preset === 'custom' ? { help: intl.formatMessage({ id: 'builder.hint' }) } : {})}
+          >
             <div
               role="radiogroup"
               aria-label={intl.formatMessage({ id: 'championship.new.format' })}
@@ -220,35 +223,40 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                   }}
                 />
               ))}
-              <button
-                type="button"
-                role="radio"
-                aria-checked={preset === 'custom'}
-                data-testid="preset-custom"
-                onClick={() => {
-                  setPreset('custom')
-                  if (custom.length === 0) {
-                    setCustom(
-                      stages && stages.length > 0 ? stages : [newStage('league', [], names)],
-                    )
-                  }
-                }}
-                className={cn(
-                  'flex min-h-32 flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-colors',
-                  preset === 'custom' ? 'border-text' : 'border-border hover:border-text-muted',
-                )}
-              >
-                <span className="flex items-center gap-3">
-                  <Blocks aria-hidden="true" className="size-5" />
-                  <span className="min-w-0 flex-1 font-semibold">
-                    <FormattedMessage id="preset.custom.name" />
+              <div className="relative flex">
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={preset === 'custom'}
+                  data-testid="preset-custom"
+                  onClick={() => {
+                    setPreset('custom')
+                    if (custom.length === 0) {
+                      setCustom(
+                        stages && stages.length > 0 ? stages : [newStage('league', [], names)],
+                      )
+                    }
+                  }}
+                  className={cn(
+                    'flex min-h-32 w-full flex-col gap-2 rounded-2xl border-2 p-4 pr-12 text-left transition-colors',
+                    preset === 'custom' ? 'border-text' : 'border-border hover:border-text-muted',
+                  )}
+                >
+                  <span className="flex items-center gap-3">
+                    <Blocks aria-hidden="true" className="size-5" />
+                    <span className="min-w-0 flex-1 font-semibold">
+                      <FormattedMessage id="preset.custom.name" />
+                    </span>
+                    {preset === 'custom' ? <Check aria-hidden="true" className="size-5" /> : null}
                   </span>
-                  {preset === 'custom' ? <Check aria-hidden="true" className="size-5" /> : null}
+                </button>
+                <span className="absolute top-3 right-3 inline-flex size-8 items-center justify-center">
+                  <FieldHelp
+                    label={intl.formatMessage({ id: 'preset.custom.name' })}
+                    help={intl.formatMessage({ id: 'preset.custom.description' })}
+                  />
                 </span>
-                <span className="text-sm text-text-muted">
-                  <FormattedMessage id="preset.custom.description" />
-                </span>
-              </button>
+              </div>
             </div>
             {preset === 'custom' ? (
               <StageBuilder stages={custom} teams={teamCount} names={names} onChange={setCustom} />
@@ -270,7 +278,10 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             ) : null}
           </Section>
 
-          <Section title={intl.formatMessage({ id: 'championship.new.details' })}>
+          <Section
+            title={intl.formatMessage({ id: 'championship.new.details' })}
+            help={intl.formatMessage({ id: 'championship.new.later' })}
+          >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
                 <PlacesField
@@ -389,9 +400,6 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
               <FormattedMessage id="championship.new.misfit" />
             </p>
           )}
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="championship.new.later" />
-          </p>
           <Button
             fullWidth
             pending={saving}

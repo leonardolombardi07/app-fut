@@ -382,7 +382,7 @@ function LateEntrySheet({
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: 'rules.registration.late.title' })}
-      description={intl.formatMessage({ id: 'rules.registration.late.description' })}
+      help={intl.formatMessage({ id: 'rules.registration.late.description' })}
     >
       {open ? <LateEntryForm championship={championship} onDone={onClose} /> : null}
     </Sheet>
@@ -1036,7 +1036,7 @@ function SeriesLink({ championship }: { championship: Championship }) {
         open={creating}
         onOpenChange={setCreating}
         title={intl.formatMessage({ id: 'series.create.title' })}
-        description={intl.formatMessage({ id: 'series.create.description' })}
+        help={intl.formatMessage({ id: 'series.create.description' })}
       >
         {creating ? (
           <CreateSeries

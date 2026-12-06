@@ -316,7 +316,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       onOpenChange={onOpenChange}
       size="wide"
       title={intl.formatMessage({ id: 'competitions.create.title' })}
-      description={intl.formatMessage({ id: 'create.championship.description' })}
+      help={intl.formatMessage({ id: 'create.championship.description' })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="new-championship-sheet"
       footer={
@@ -686,7 +686,7 @@ function FormatPicker({
       onOpenChange={onOpenChange}
       size="wide"
       title={intl.formatMessage({ id: 'create.championship.format.title' })}
-      description={intl.formatMessage({ id: 'create.championship.format.description' }, { teams })}
+      help={intl.formatMessage({ id: 'create.championship.format.description' }, { teams })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="championship-format-picker"
     >
@@ -707,35 +707,43 @@ function FormatPicker({
         className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3"
       >
         {handBuilt === undefined ? null : (
-          <button
-            type="button"
-            role="radio"
-            aria-checked={choice.kind === 'copied'}
-            data-testid="preset-copied"
-            onClick={() => {
-              onChoose({ kind: 'copied', stages: handBuilt.stages, from: handBuilt.name })
-            }}
-            className={cn(
-              'flex min-h-32 flex-col gap-2 rounded-2xl border-2 p-4 text-left transition-colors',
-              choice.kind === 'copied' ? 'border-text' : 'border-border hover:border-text-muted',
-            )}
-          >
-            <span className="flex items-center gap-3">
-              {handBuiltFits ? <FormatPreview stages={handBuilt.stages} teams={teams} /> : null}
-              <span className="min-w-0 flex-1 font-semibold">
-                <FormattedMessage
-                  id="create.championship.copied"
-                  values={{ name: handBuilt.name }}
-                />
+          <div className="relative flex">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={choice.kind === 'copied'}
+              data-testid="preset-copied"
+              onClick={() => {
+                onChoose({ kind: 'copied', stages: handBuilt.stages, from: handBuilt.name })
+              }}
+              className={cn(
+                'flex min-h-32 w-full flex-col gap-2 rounded-2xl border-2 p-4 pr-12 text-left transition-colors',
+                choice.kind === 'copied' ? 'border-text' : 'border-border hover:border-text-muted',
+              )}
+            >
+              <span className="flex items-center gap-3">
+                {handBuiltFits ? <FormatPreview stages={handBuilt.stages} teams={teams} /> : null}
+                <span className="min-w-0 flex-1 font-semibold">
+                  <FormattedMessage
+                    id="create.championship.copied"
+                    values={{ name: handBuilt.name }}
+                  />
+                </span>
+                {choice.kind === 'copied' ? (
+                  <Check aria-hidden="true" className="size-5 shrink-0" />
+                ) : null}
               </span>
-              {choice.kind === 'copied' ? (
-                <Check aria-hidden="true" className="size-5 shrink-0" />
-              ) : null}
+            </button>
+            <span className="absolute top-3 right-3 inline-flex size-8 items-center justify-center">
+              <FieldHelp
+                label={intl.formatMessage(
+                  { id: 'create.championship.copied' },
+                  { name: handBuilt.name },
+                )}
+                help={intl.formatMessage({ id: 'create.championship.copied.description' })}
+              />
             </span>
-            <span className="text-sm text-text-muted">
-              <FormattedMessage id="create.championship.copied.description" />
-            </span>
-          </button>
+          </div>
         )}
         {shown.map((id) => (
           <FormatCard

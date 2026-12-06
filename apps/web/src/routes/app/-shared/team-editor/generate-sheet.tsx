@@ -1,4 +1,4 @@
-import { type ComponentProps, type ReactNode } from 'react'
+import { type ComponentProps } from 'react'
 import { type TeamSetup } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -35,8 +35,11 @@ function GenerateSheetContent({
   onKindChange: (kind: TeamSetup['kind']) => void
   friendship: Friendship
   onFriendshipChange: (friendship: Friendship) => void
-  /** In place of the choice of how the day plays, where there is one way only. */
-  about?: ReactNode
+  /**
+   * Where there is one way only, how the teams are made: behind the sheet's
+   * "?", in place of the choice of how the day plays.
+   */
+  about?: string | undefined
   onGenerate: () => void
 }) {
   const intl = useIntl()
@@ -46,7 +49,7 @@ function GenerateSheetContent({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'teams.generate' })}
-      description={intl.formatMessage({ id: 'teams.generate.description' })}
+      help={about ?? intl.formatMessage({ id: 'teams.generate.description' })}
       footer={
         <Button fullWidth data-testid="generate-submit" onClick={onGenerate}>
           <FormattedMessage id="teams.generate.submit" />
@@ -54,24 +57,20 @@ function GenerateSheetContent({
       }
     >
       <div className="flex flex-col gap-4">
-        {about ?? <SetupChoices setups={setups} value={kind} onValueChange={onKindChange} />}
-        <div className="flex flex-col gap-1.5">
-          <p className="text-sm font-semibold">
-            <FormattedMessage id="teams.friendship" />
-          </p>
-          <Segmented
-            label={intl.formatMessage({ id: 'teams.friendship' })}
-            value={friendship}
-            onValueChange={onFriendshipChange}
-            options={friendships.map((value) => ({
-              value,
-              label: intl.formatMessage({ id: `teams.friendship.${value}` }),
-            }))}
-          />
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id={`teams.friendship.${friendship}.hint`} />
-          </p>
-        </div>
+        {about === undefined ? (
+          <SetupChoices setups={setups} value={kind} onValueChange={onKindChange} />
+        ) : null}
+        <Segmented
+          label={intl.formatMessage({ id: 'teams.friendship' })}
+          showLabel
+          help={intl.formatMessage({ id: `teams.friendship.${friendship}.hint` })}
+          value={friendship}
+          onValueChange={onFriendshipChange}
+          options={friendships.map((value) => ({
+            value,
+            label: intl.formatMessage({ id: `teams.friendship.${value}` }),
+          }))}
+        />
       </div>
     </Sheet>
   )

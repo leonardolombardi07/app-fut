@@ -79,7 +79,7 @@ function AddGameSheetContent({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'games.add.title' })}
-      description={intl.formatMessage({ id: 'games.add.description' })}
+      help={intl.formatMessage({ id: 'games.add.description' })}
       footer={
         <Button
           fullWidth

@@ -120,14 +120,10 @@ function Teams({
             now: at,
           })}
           generates={generates}
-          generateAbout={
-            <p className="text-sm text-text-muted">
-              <FormattedMessage
-                id="championship.teams.generate.about"
-                values={{ count, size: competition.playersPerTeam }}
-              />
-            </p>
-          }
+          generateAbout={intl.formatMessage(
+            { id: 'championship.teams.generate.about' },
+            { count, size: competition.playersPerTeam },
+          )}
           adding={adding}
           onParticipants={openSignedUp}
           ties={{ view: data.can('ties.view'), edit: data.can('ties.edit') }}

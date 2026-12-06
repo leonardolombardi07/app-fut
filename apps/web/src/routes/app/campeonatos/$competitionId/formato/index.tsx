@@ -105,7 +105,10 @@ function Format({ championship }: { championship: Championship }) {
   return (
     <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-3">
       <div className="flex min-w-0 flex-col gap-8 xl:col-span-2">
-        <Section title={intl.formatMessage({ id: draft ? 'format.draft' : 'format.current' })}>
+        <Section
+          title={intl.formatMessage({ id: draft ? 'format.draft' : 'format.current' })}
+          help={intl.formatMessage({ id: 'builder.hint' })}
+        >
           <StageBuilder stages={shown} teams={teams} names={names} onChange={setDraft} />
         </Section>
 

@@ -3,6 +3,7 @@ import { CloudLightning } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { FieldHelp } from '@/components/ui/field'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { abandonGame } from '@/lib/data'
@@ -53,12 +54,15 @@ export function AbandonPanel({
       className="flex flex-col gap-3 rounded-2xl border border-border p-4"
       data-testid="abandon-panel"
     >
-      <h4 id={heading} className="font-semibold">
-        <FormattedMessage id="game.abandon.title" />
-      </h4>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="game.abandon.description" />
-      </p>
+      <div className="flex items-center gap-1">
+        <h4 id={heading} className="font-semibold">
+          <FormattedMessage id="game.abandon.title" />
+        </h4>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'game.abandon.title' })}
+          help={intl.formatMessage({ id: 'game.abandon.description' })}
+        />
+      </div>
       {decided ? null : (
         <div className="flex flex-col gap-2">
           <Switch

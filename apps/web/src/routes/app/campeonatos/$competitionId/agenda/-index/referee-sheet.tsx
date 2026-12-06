@@ -54,7 +54,7 @@ function RefereeSheetContent({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'schedule.referees.title' })}
-      description={intl.formatMessage({ id: 'schedule.referees.description' })}
+      help={intl.formatMessage({ id: 'schedule.referees.description' })}
       footer={
         <Button
           pending={saving}

@@ -1,7 +1,7 @@
 import { teamRoster, type GroupId, type PlayerId, type ReviewAbout } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useGroupInsights, useMemberships, usePlayers, useStanding, useViewer } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
@@ -65,10 +65,12 @@ function Players({ championship, groupId }: { championship: Championship; groupI
   const title = intl.formatMessage({ id: 'competition.players.title' })
 
   return (
-    <Section title={title}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id={can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view'} />
-      </p>
+    <Section
+      title={title}
+      help={intl.formatMessage({
+        id: can('ratings.edit') ? 'players.hint.edit' : 'players.hint.view',
+      })}
+    >
       {rows.length === 0 ? (
         <EmptyState title={intl.formatMessage({ id: 'competition.players.empty' })} />
       ) : (

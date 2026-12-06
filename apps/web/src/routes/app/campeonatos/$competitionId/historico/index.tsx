@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useState } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
+import { useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
@@ -54,10 +54,10 @@ function History({ championship }: { championship: Championship }) {
     }
   })
   return (
-    <Section title={intl.formatMessage({ id: 'history.title' })}>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="history.visible" />
-      </p>
+    <Section
+      title={intl.formatMessage({ id: 'history.title' })}
+      help={intl.formatMessage({ id: 'history.visible' })}
+    >
       <div className="flex flex-wrap items-end gap-3">
         <div className="min-w-64">
           <Segmented

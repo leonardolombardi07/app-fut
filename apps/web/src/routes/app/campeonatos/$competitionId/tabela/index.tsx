@@ -39,7 +39,13 @@ function Tables({ championship, manages }: { championship: Championship; manages
   return (
     <div className="flex flex-col gap-8">
       {states.map((state) => (
-        <Section key={state.stage.id} title={state.stage.name}>
+        <Section
+          key={state.stage.id}
+          title={state.stage.name}
+          {...(state.stage.kind === 'swiss'
+            ? { help: intl.formatMessage({ id: 'swiss.next' }) }
+            : {})}
+        >
           {state.entrants === undefined ? (
             <EmptyState
               title={intl.formatMessage({ id: 'stage.pending' })}
@@ -94,7 +100,7 @@ function Tables({ championship, manages }: { championship: Championship; manages
   )
 }
 
-/** Where a Swiss stage stands: the round being played, who rested, and how pairing works. */
+/** Where a Swiss stage stands: the round being played and who rested. How pairing works is behind the stage's "?". */
 function SwissNotes({
   championship,
   state,
@@ -122,9 +128,6 @@ function SwissNotes({
           </p>
         ) : null,
       )}
-      <p className="text-text-muted">
-        <FormattedMessage id="swiss.next" />
-      </p>
     </div>
   )
 }
@@ -179,7 +182,7 @@ function Lots({
         open={open}
         onOpenChange={setOpen}
         title={intl.formatMessage({ id: 'lots.title' })}
-        description={intl.formatMessage({ id: 'lots.description' })}
+        help={intl.formatMessage({ id: 'lots.description' })}
         footer={
           <Button
             pending={saving}

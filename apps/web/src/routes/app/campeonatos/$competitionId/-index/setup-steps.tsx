@@ -328,7 +328,6 @@ function SignUpSide({
           players={waiting}
           taken={rostered}
           hintId="championship.signUp.hint"
-          hintBehindHelp
           onChange={(next) => {
             const now = new Set(next)
             const before = new Set(waiting)

@@ -7,6 +7,7 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { FieldHelp } from '@/components/ui/field'
 import { BracketView } from './bracket-view'
 
 /**
@@ -47,9 +48,18 @@ export function StageBracket({
           {parts.map(({ part, id, rounds }) =>
             rounds.length === 0 ? null : (
               <div key={part} className="flex flex-col gap-2">
-                <h3 className="font-semibold">
-                  <FormattedMessage id={id} />
-                </h3>
+                <div className="flex items-center gap-1">
+                  <h3 className="font-semibold">
+                    <FormattedMessage id={id} />
+                  </h3>
+                  {/* Why a second final was played, behind the "?" beside it. */}
+                  {part === 'final' && state.grandFinal.length > 1 ? (
+                    <FieldHelp
+                      label={intl.formatMessage({ id })}
+                      help={intl.formatMessage({ id: 'bracket.grandFinal.resetWhy' })}
+                    />
+                  ) : null}
+                </div>
                 <BracketView
                   stage={stage}
                   part={part}
@@ -60,11 +70,6 @@ export function StageBracket({
                   bracket={rounds}
                   {...shared}
                 />
-                {part === 'final' && state.grandFinal.length > 1 ? (
-                  <p className="text-sm text-text-muted">
-                    <FormattedMessage id="bracket.grandFinal.resetWhy" />
-                  </p>
-                ) : null}
               </div>
             ),
           )}

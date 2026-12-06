@@ -298,7 +298,7 @@ function AdjustSheet({
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: 'discipline.adjust.title' })}
-      description={intl.formatMessage({ id: 'discipline.adjust.description' })}
+      help={intl.formatMessage({ id: 'discipline.adjust.description' })}
     >
       {adjusting ? (
         <AdjustForm championship={championship} start={adjusting} onDone={onClose} />
