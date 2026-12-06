@@ -1,8 +1,8 @@
 import { type GroupId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Hash, ListOrdered } from 'lucide-react'
+import { Hash } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { CompareIcon } from '../-shared/compare-icon'
+import { CompareIcon, OverallIcon } from '../-shared/destination-icons'
 import { homeSectionLinks, homeSections } from '../-shared/home-sections'
 import { actionClass, actionIconClass } from './card-actions'
 
@@ -40,7 +40,7 @@ export function OverviewMenu({ groupId }: { groupId: GroupId }) {
             data-testid="nav-overview-ranking"
             className={actionClass}
           >
-            <ListOrdered aria-hidden="true" className={actionIconClass} />
+            <OverallIcon aria-hidden="true" className={actionIconClass} />
             <span className="truncate">
               <FormattedMessage id="nav.card.overview.ranking" />
             </span>

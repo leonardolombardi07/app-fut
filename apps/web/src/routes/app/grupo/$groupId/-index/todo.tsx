@@ -21,13 +21,12 @@ import { Link, type LinkProps } from '@tanstack/react-router'
 import {
   CheckCircle2,
   ClipboardList,
-  CircleDollarSign,
   Megaphone,
-  Trophy,
   UserPlus,
   Vote,
   type LucideIcon,
 } from 'lucide-react'
+import { CompetitionsIcon, LedgerIcon } from '../../../-shared/destination-icons'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
@@ -107,7 +106,7 @@ export function useTodos({
       if (summary.outstanding > 0) {
         todos.push({
           id: 'owed',
-          icon: CircleDollarSign,
+          icon: LedgerIcon,
           text: intl.formatMessage(
             { id: 'home.todo.owed' },
             { amount: format.money(summary.outstanding), count: summary.debtors },
@@ -124,7 +123,7 @@ export function useTodos({
       if (someoneMonthly && !chargedPeriods(ledger).has(month)) {
         todos.push({
           id: 'monthly',
-          icon: CircleDollarSign,
+          icon: LedgerIcon,
           text: intl.formatMessage({ id: 'home.todo.monthly' }, { month: monthName(month) }),
           action: 'home.todo.monthly.action',
           link: { to: '/app/grupo/$groupId/caixa', params: { groupId } },
@@ -248,7 +247,7 @@ export function useTodos({
       if (first?.context.kind === 'competition') {
         todos.push({
           id: 'results',
-          icon: Trophy,
+          icon: CompetitionsIcon,
           text: intl.formatMessage({ id: 'home.todo.results' }, { count: late.length }),
           action: 'home.todo.results.action',
           link: {

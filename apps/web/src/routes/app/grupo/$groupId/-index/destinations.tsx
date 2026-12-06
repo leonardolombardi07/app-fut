@@ -1,23 +1,23 @@
 import { type GroupId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import {
-  CalendarDays,
-  Info,
-  Layers,
-  LayoutDashboard,
-  ListOrdered,
-  Medal,
-  Sparkles,
-  Table2,
-  Trophy,
-  UserRound,
-  Wallet,
-} from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { SlideTackle } from '@/components/icons/slide-tackle'
-import { CompareIcon } from '../../../-shared/compare-icon'
+import {
+  AboutIcon,
+  AbilitiesIcon,
+  CompareIcon,
+  CompetitionsIcon,
+  LedgerIcon,
+  OverallIcon,
+  PlayersIcon,
+  SessionsIcon,
+  StatsHighlightsIcon,
+  StatsMeIcon,
+  StatsOverviewIcon,
+  StatsRankingsIcon,
+  StatsTableIcon,
+} from '../../../-shared/destination-icons'
 import { homeSections } from '../../../-shared/home-sections'
 import { Section } from '../../../-shared/screen'
 
@@ -69,7 +69,7 @@ const statsTiles: readonly Tile[] = [
   {
     id: 'overview',
     label: 'home.stats.overview',
-    icon: <LayoutDashboard aria-hidden="true" className={iconClass} />,
+    icon: <StatsOverviewIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link
         to="/app/grupo/$groupId/jogadores"
@@ -84,7 +84,7 @@ const statsTiles: readonly Tile[] = [
   {
     id: 'me',
     label: 'home.stats.me',
-    icon: <UserRound aria-hidden="true" className={iconClass} />,
+    icon: <StatsMeIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link
         to="/app/grupo/$groupId/jogadores"
@@ -99,7 +99,7 @@ const statsTiles: readonly Tile[] = [
   {
     id: 'rankings',
     label: 'home.stats.rankings',
-    icon: <Trophy aria-hidden="true" className={iconClass} />,
+    icon: <StatsRankingsIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link
         to="/app/grupo/$groupId/jogadores"
@@ -114,7 +114,7 @@ const statsTiles: readonly Tile[] = [
   {
     id: 'overall',
     label: 'home.stats.overall',
-    icon: <ListOrdered aria-hidden="true" className={iconClass} />,
+    icon: <OverallIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/ranking" params={{ groupId }} className={className}>
         {content}
@@ -124,7 +124,7 @@ const statsTiles: readonly Tile[] = [
   {
     id: 'highlights',
     label: 'home.stats.highlights',
-    icon: <Sparkles aria-hidden="true" className={iconClass} />,
+    icon: <StatsHighlightsIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link
         to="/app/grupo/$groupId/jogadores"
@@ -139,7 +139,7 @@ const statsTiles: readonly Tile[] = [
   {
     id: 'table',
     label: 'home.stats.table',
-    icon: <Table2 aria-hidden="true" className={iconClass} />,
+    icon: <StatsTableIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link
         to="/app/grupo/$groupId/jogadores"
@@ -180,7 +180,7 @@ export function StatsSection({ groupId }: { groupId: GroupId }) {
 const ledgerTile: Tile = {
   id: 'ledger',
   label: 'home.places.ledger',
-  icon: <Wallet aria-hidden="true" className={iconClass} />,
+  icon: <LedgerIcon aria-hidden="true" className={iconClass} />,
   link: (groupId, className, content) => (
     <Link to="/app/grupo/$groupId/caixa" params={{ groupId }} className={className}>
       {content}
@@ -192,7 +192,7 @@ const placeTiles: readonly Tile[] = [
   {
     id: 'players',
     label: 'home.places.players',
-    icon: <SlideTackle aria-hidden="true" className={iconClass} />,
+    icon: <PlayersIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/jogadores" params={{ groupId }} className={className}>
         {content}
@@ -202,7 +202,7 @@ const placeTiles: readonly Tile[] = [
   {
     id: 'sessions',
     label: 'home.places.sessions',
-    icon: <CalendarDays aria-hidden="true" className={iconClass} />,
+    icon: <SessionsIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/peladas" params={{ groupId }} className={className}>
         {content}
@@ -212,7 +212,7 @@ const placeTiles: readonly Tile[] = [
   {
     id: 'competitions',
     label: 'home.places.competitions',
-    icon: <Medal aria-hidden="true" className={iconClass} />,
+    icon: <CompetitionsIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/campeonatos" params={{ groupId }} className={className}>
         {content}
@@ -222,7 +222,7 @@ const placeTiles: readonly Tile[] = [
   {
     id: 'deck',
     label: 'home.places.deck',
-    icon: <Layers aria-hidden="true" className={iconClass} />,
+    icon: <AbilitiesIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/habilidades" params={{ groupId }} className={className}>
         {content}
@@ -232,7 +232,7 @@ const placeTiles: readonly Tile[] = [
   {
     id: 'about',
     label: 'home.places.about',
-    icon: <Info aria-hidden="true" className={iconClass} />,
+    icon: <AboutIcon aria-hidden="true" className={iconClass} />,
     link: (groupId, className, content) => (
       <Link to="/app/grupo/$groupId/sobre" params={{ groupId }} className={className}>
         {content}

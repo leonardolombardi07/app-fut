@@ -1,24 +1,10 @@
 import { fullName, initials, shortNameOf, type GroupId, type PlayerId } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, useLocation, useRouter, type LinkProps } from '@tanstack/react-router'
-import {
-  ArrowLeftRight,
-  ChevronsUpDown,
-  CircleDollarSign,
-  Compass,
-  Ellipsis,
-  Info,
-  LayoutDashboard,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Trophy,
-} from 'lucide-react'
+import { ChevronsUpDown, Ellipsis, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { lazy, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { SlideTackle } from '@/components/icons/slide-tackle'
-import { SoccerBall } from '@/components/icons/soccer-ball'
 import { Avatar } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -26,8 +12,23 @@ import { usePlayer } from '@/lib/data'
 import { useIdlePrefetch } from '@/lib/prefetch'
 import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
-import { GroupSwitcherSheet } from '../-shared/group-switcher'
-import { BarGlyph, BarPill, barItemClass } from '../-shared/hub-bar'
+import {
+  AboutIcon,
+  CompetitionsIcon,
+  DiscoverIcon,
+  LedgerIcon,
+  OverviewIcon,
+  PlayersIcon,
+  SessionsIcon,
+} from '../-shared/destination-icons'
+import {
+  GroupSwitcherSheet,
+  GroupsCard,
+  RowIcon,
+  sheetCardClass,
+  sheetRowClass,
+} from '../-shared/group-switcher'
+import { BarGlyph, BarPill, barItemClass, barToneClass } from '../-shared/hub-bar'
 import { useMyGroups } from '../-shared/my-groups'
 import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { NavDebt } from './nav-debt'
@@ -87,6 +88,8 @@ type Item = {
     /** While the card's code arrives, when its content has a shape worth holding. */
     fallback?: ReactNode
   }
+  /** In a row of the phone's "Mais", where a face has more room than an icon. */
+  rowGlyph?: ReactNode
   /** Something the person must act on, drawn on the icon's corner and at the end of an open row. */
   badge?: (place: 'corner' | 'end') => ReactNode
 }
@@ -135,7 +138,6 @@ export function BottomNav({
   const [switching, setSwitching] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const group = mine.find((each) => each.group.id === groupId)?.group
-  const several = mine.length > 1
   const mineInitials = player ? initials(fullName(player)) : ''
   const toggleLabel = intl.formatMessage({ id: rail.open ? 'nav.rail.close' : 'nav.rail.open' })
   const switchLabel = intl.formatMessage({ id: 'groups.switch.label' })
@@ -159,6 +161,7 @@ export function BottomNav({
     ) : (
       <Avatar initials="" size="sm" className={tileClass} />
     ),
+    rowGlyph: player ? <PlayerAvatar player={player} zoomable={false} /> : undefined,
     link: { to: '/app/voce' },
     place: personal,
     nested: ['/app/perfil'],
@@ -169,7 +172,7 @@ export function BottomNav({
     {
       id: 'nav-discover',
       label: text('nav.discover'),
-      glyph: <Compass aria-hidden="true" className={iconClass} />,
+      glyph: <DiscoverIcon aria-hidden="true" className={iconClass} />,
       link: { to: '/app/descobrir' },
       place: personal,
       path: '/app/descobrir',
@@ -191,9 +194,12 @@ export function BottomNav({
         link: { to: '/app/grupo/$groupId', params },
         place: 'bar',
         exact: true,
-        /* Already home: a second tap on the group is asking for another one. */
+        /*
+         * Already home: a second tap on the group is asking for another one,
+         * or for a new one when there is no other, so it works for everyone.
+         */
         onClick(event) {
-          if (several && (pathname === home || pathname === `${home}/`)) {
+          if (pathname === home || pathname === `${home}/`) {
             event.preventDefault()
             setSwitching(true)
           }
@@ -202,7 +208,7 @@ export function BottomNav({
       {
         id: 'nav-overview',
         label: text('nav.overview'),
-        glyph: <LayoutDashboard aria-hidden="true" className={iconClass} />,
+        glyph: <OverviewIcon aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId', params },
         place: 'rail',
         exact: true,
@@ -211,7 +217,7 @@ export function BottomNav({
       {
         id: 'nav-sessions',
         label: text('nav.sessions'),
-        glyph: <SoccerBall aria-hidden="true" className={iconClass} />,
+        glyph: <SessionsIcon aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/peladas', params },
         place: 'both',
         preview: {
@@ -224,7 +230,7 @@ export function BottomNav({
       {
         id: 'nav-competitions',
         label: text('nav.competitions'),
-        glyph: <Trophy aria-hidden="true" className={iconClass} />,
+        glyph: <CompetitionsIcon aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/campeonatos', params },
         place: 'rail',
         path: `${home}/campeonatos`,
@@ -238,7 +244,7 @@ export function BottomNav({
       {
         id: 'nav-ledger',
         label: text('nav.ledger'),
-        glyph: <CircleDollarSign aria-hidden="true" className={iconClass} />,
+        glyph: <LedgerIcon aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/caixa', params },
         place: 'both',
         preview: {
@@ -253,7 +259,7 @@ export function BottomNav({
         /* The people and their numbers, one place (architecture.md, "Jogadores"). */
         id: 'nav-roster',
         label: text('nav.roster'),
-        glyph: <SlideTackle aria-hidden="true" className={iconClass} />,
+        glyph: <PlayersIcon aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/jogadores', params },
         place: 'both',
         preview: {
@@ -264,7 +270,7 @@ export function BottomNav({
       {
         id: 'nav-about',
         label: text('nav.about'),
-        glyph: <Info aria-hidden="true" className={iconClass} />,
+        glyph: <AboutIcon aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/sobre', params },
         place: 'rail',
         path: `${home}/sobre`,
@@ -276,6 +282,9 @@ export function BottomNav({
     ]
   }
 
+  /* The phone's fill and its ink (`barToneClass`); the rail's quieter row from a tablet up. */
+  const openClass = cn(barToneClass(true), 'md:bg-surface-muted md:text-text')
+
   function renderItem(item: Item, className?: string) {
     const inside = item.nested?.some((path) => pathname.startsWith(path)) ?? false
     const link = (
@@ -283,11 +292,11 @@ export function BottomNav({
         key={item.id}
         {...item.link}
         activeOptions={{ exact: item.exact ?? false, includeSearch: false }}
-        activeProps={{ className: 'text-text md:bg-surface-muted' }}
-        inactiveProps={{ className: inside ? 'text-text md:bg-surface-muted' : 'text-text-muted' }}
+        activeProps={{ className: openClass }}
+        inactiveProps={{ className: inside ? openClass : barToneClass(false) }}
         data-testid={item.id}
         className={cn(
-          'min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs leading-tight font-semibold',
+          barItemClass,
           'md:min-h-11 md:flex-none md:px-0 md:hover:bg-surface-muted',
           rail.open && 'md:flex-row md:justify-start md:gap-3 md:px-3 md:text-sm',
           placeClass[item.place],
@@ -297,15 +306,10 @@ export function BottomNav({
       >
         {({ isActive }) => (
           <>
-            {/* On a phone the open tab's icon sits on a filled pill; the rail marks the whole row. */}
-            <span
-              className={cn(
-                'relative inline-flex',
-                (isActive || inside) && 'max-md:text-on-action',
-              )}
-            >
-              <BarPill active={isActive || inside} className="md:hidden" />
-              <span className="relative inline-flex">{item.glyph}</span>
+            {/* On a phone the open tab is filled as a whole, as the hubs' bars (`BarPill`); the rail marks the row. */}
+            <BarPill active={isActive || inside} className="md:hidden" />
+            <span className="relative inline-flex">
+              {item.glyph}
               {item.badge?.('corner')}
             </span>
             {/* Closed, the name is still there for screen readers, and in a tooltip. */}
@@ -351,19 +355,45 @@ export function BottomNav({
 
   /*
    * A phone's bar with a group ends in "Mais" (C14.6), as a hub's bar does
-   * (`HubBar`): the group's areas the bar has no room for, under a line the
-   * person's own block, and in the sheet's foot the way to another group. It
+   * (`HubBar`). Its sheet is an account switcher's (C15.4): grouped cards of
+   * rows. First the groups, the one on screen with its mark, name and a check
+   * and the others a tap away, ending with the way to one more; then the
+   * group's screens the bar has no room for; then the person's own. The tab
    * wears the name and icon of the screen open now when it holds it, so the
-   * place is never lost. From tablets up the rail shows all of it.
+   * place is never lost. From tablets up the rail shows the screens, and its
+   * head opens the same groups card (`GroupSwitcherSheet`).
    */
   function renderMore(shown: NonNullable<typeof group>) {
-    const sections = [
-      /* The overview is the group's own tab in the bar. */
-      areasOf(shown).filter((item) => item.place === 'rail' && item.id !== 'nav-overview'),
-      own,
-    ]
-    const current = sections.flat().find(opens)
+    /* The overview is the group's own tab in the bar. */
+    const screens = areasOf(shown).filter(
+      (item) => item.place === 'rail' && item.id !== 'nav-overview',
+    )
+    const current = [...screens, ...own].find(opens)
     const moreLabel = text('common.more')
+    function close() {
+      setMoreOpen(false)
+    }
+    function rows(items: readonly Item[], label: string, testId: string) {
+      return (
+        <ul className={sheetCardClass} aria-label={label} data-testid={testId}>
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link
+                {...item.link}
+                aria-current={opens(item) ? 'page' : undefined}
+                data-testid={`${item.id}-more`}
+                onClick={close}
+                className={cn(sheetRowClass, opens(item) && 'bg-surface-muted')}
+              >
+                {item.rowGlyph ?? <RowIcon>{item.glyph}</RowIcon>}
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                {item.badge?.('end')}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )
+    }
     return (
       <>
         <button
@@ -374,16 +404,12 @@ export function BottomNav({
           onClick={() => {
             setMoreOpen(true)
           }}
-          className={cn(
-            barItemClass,
-            'md:hidden',
-            current === undefined ? 'text-text-muted' : 'text-text',
-          )}
+          className={cn(barItemClass, 'md:hidden', barToneClass(current !== undefined))}
         >
+          <BarPill active={current !== undefined} />
           <BarGlyph
             icon={current?.glyph ?? <Ellipsis aria-hidden="true" className={iconClass} />}
             badge={undefined}
-            active={current !== undefined}
             end
           />
           <span className="max-w-full truncate">{current?.label ?? moreLabel}</span>
@@ -396,54 +422,23 @@ export function BottomNav({
             title={moreLabel}
             labels={{ close: text('common.close') }}
             testId="nav-more-sheet"
-            footer={
-              <Button
-                variant="secondary"
-                fullWidth
-                data-testid="nav-more-switch"
-                onClick={() => {
-                  setMoreOpen(false)
-                  setSwitching(true)
-                }}
-              >
-                <ArrowLeftRight aria-hidden="true" className="size-4" />
-                {switchLabel}
-              </Button>
-            }
           >
-            <ul className="flex flex-col px-3">
-              {sections.map((items, index) =>
-                items.map((item, at) => (
-                  <li
-                    key={item.id}
-                    className={cn(index > 0 && at === 0 && 'mt-1 border-t border-border pt-1')}
-                  >
-                    <Link
-                      {...item.link}
-                      aria-current={opens(item) ? 'page' : undefined}
-                      data-testid={`${item.id}-more`}
-                      onClick={() => {
-                        setMoreOpen(false)
-                      }}
-                      className={cn(
-                        'flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-muted',
-                        opens(item) && 'bg-surface-muted',
-                      )}
-                    >
-                      {item.glyph}
-                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    </Link>
-                  </li>
-                )),
-              )}
-            </ul>
+            <div className="flex flex-col gap-4">
+              <GroupsCard groups={mine} currentId={shown.id} onPick={close} />
+              {rows(screens, shown.name, 'nav-more-group')}
+              {rows(own, text('nav.allGroups'), 'nav-more-own')}
+            </div>
           </Sheet>
         </WhileOpen>
       </>
     )
   }
 
-  /* The rail's head: whose areas these are. For someone in several groups, the switcher. */
+  /*
+   * The rail's head: whose areas these are, and the switcher, showing the
+   * group it switches from. For someone in one group too: the sheet is also
+   * the way to a new one.
+   */
   function renderGroupHead(shown: NonNullable<typeof group>) {
     const headClass = cn(
       'mb-1 hidden min-h-12 items-center gap-3 rounded-xl border border-border text-left md:flex',
@@ -457,14 +452,6 @@ export function BottomNav({
       </span>
     )
     const mark = <GroupMark group={shown} size="sm" />
-    if (!several) {
-      return (
-        <div className={headClass} data-testid="nav-group-head">
-          {mark}
-          {name}
-        </div>
-      )
-    }
     return (
       <Tooltip label={switchLabel} side="right">
         <button

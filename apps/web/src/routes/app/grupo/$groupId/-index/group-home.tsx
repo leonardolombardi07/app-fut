@@ -5,8 +5,10 @@ import {
   rosterOf,
   type Group,
   type Match,
+  type Competition,
   type GroupId,
   type PlayerId,
+  type Session,
 } from '@repo/domain'
 import { Link, useRouter } from '@tanstack/react-router'
 import { Share2, Timer } from 'lucide-react'
@@ -56,6 +58,7 @@ import { Block } from '../../../-shared/screen-skeleton'
 import { deckOf } from '../-shared/abilities/deck'
 import { AffinitySection } from './affinity-section'
 import { PlacesSection, StatsSection } from './destinations'
+import { pairFirst, type PairFirst } from './pair-order'
 
 /* The group's stories need its pairs and rivalries, the costly part of the statistics: their own chunk. */
 function loadPulse() {
@@ -106,11 +109,18 @@ const abilitiesSkeleton = <Block className="h-80" />
 
 const noMatches: readonly Match[] = []
 
-/** Holds the peladas' place while the group's days arrive. */
-const recentSkeleton = <Block className="h-72" />
-
-/** Holds the championships' place meanwhile: at least the height of the empty section. */
-const competitionsSkeleton = <Block className="h-24" />
+/**
+ * Holds the peladas' and championships' place while the group's days arrive:
+ * the two blocks, side by side where the pair will be.
+ */
+const recentSkeleton = (
+  <div className="@container/pair">
+    <div className="grid grid-cols-1 gap-6 @3xl/pair:grid-cols-2">
+      <Block className="h-72" />
+      <Block className="h-24 @3xl/pair:h-72" />
+    </div>
+  </div>
+)
 
 const shortcutClass =
   'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
@@ -184,14 +194,16 @@ function NextSession({
 
 /**
  * The home of one group, for whoever is looking at it. It answers three things
- * in order: what needs me now (the next pelada and my answer, then a list of
- * what is waiting on me, which is an organizer's desk and a player's short
- * reminder), where to go (the group's places and its statistics' views as
- * tiles, the only way in on a phone, which has no rail), and what is going on
- * (my numbers, the championships, the stories, the last recap, the ranking,
- * then the card of the day and the organizers' affinities). Each important
- * place has a section or a tile here. Every group has the same blocks in the
- * same order: one with nothing in it yet says so, and offers its first action
+ * in order: what needs me now (the peladas, with the next one and my answer,
+ * paired with the championships, then a list of what is waiting on me, which
+ * is an organizer's desk and a player's short reminder), where to go (the
+ * group's places and its statistics' views as tiles, the only way in on a
+ * phone, which has no rail), and what is going on (my numbers, the stories,
+ * the last recap, the ranking, then the card of the day and the organizers'
+ * affinities). Each important place has a section or a tile here. Every group
+ * has the same blocks in the same order, but for the one exception of the
+ * pair, whose block with the nearest date leads (`pairFirst`). A block with
+ * nothing in it yet says so, and offers its first action
  * to whoever may take it, instead of leaving the home (a new group's is as
  * whole as an old one's). Only what is about the person and not the group
  * comes and goes: a debt to settle, a goalkeeper's card, an organizer's
@@ -229,7 +241,15 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
    * played. The same rule picks the pelada the home leads with, the last one
    * played and the one never recorded, so the block and the to-do list agree.
    */
-  const { lead, next, last, unrecorded, sessions, competitions } = useMemo(() => {
+  const { lead, next, last, unrecorded, sessions, competitions, first } = useMemo((): {
+    lead: RecentSession | undefined
+    next: Session | undefined
+    last: Session | undefined
+    unrecorded: Session | undefined
+    sessions: Session[]
+    competitions: Competition[]
+    first: PairFirst
+  } => {
     if (source.status === 'loading') {
       return {
         lead: undefined,
@@ -238,6 +258,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
         unrecorded: undefined,
         sessions: [],
         competitions: [],
+        first: 'sessions',
       }
     }
     const { ordered } = source
@@ -252,6 +273,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       /* The lead pelada has its own card; the rest are the peladas screen's cards. */
       sessions: source.sessions.filter((item) => item !== lead).map((item) => item.session),
       competitions: source.competitions.map((item) => item.competition),
+      first: pairFirst(ordered, source.competitions),
     }
   }, [source])
   const leadItems = useMemo(() => (lead === undefined ? [] : [lead]), [lead])
@@ -312,6 +334,44 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
     keeper: isKeeper,
   })
 
+  const sessionsBlock = (
+    <Sessions
+      groupId={groupId}
+      sessions={sessions}
+      insights={insights}
+      onSchedule={
+        manages
+          ? () => {
+              quick.open('session')
+            }
+          : undefined
+      }
+    >
+      {lead === undefined ? null : (
+        <NextSession
+          item={lead}
+          facts={leadFacts.get(keyOf(lead))}
+          viewerId={viewerId}
+          insights={insights}
+          manages={manages}
+        />
+      )}
+    </Sessions>
+  )
+  const competitionsBlock = (
+    <Competitions
+      groupId={groupId}
+      competitions={competitions}
+      onCreate={
+        can('competition.manage')
+          ? () => {
+              quick.open('championship')
+            }
+          : undefined
+      }
+    />
+  )
+
   return (
     <Screen
       group={group}
@@ -338,33 +398,26 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 <DebtBanner groupId={groupId} owed={owed} />
               </div>
             ) : null}
-            {/* Always there, even empty: the rail's Resumo card lands on it. */}
+            {/*
+             * The peladas and the championships are one pair: side by side where
+             * the column is wide, one right under the other when not. The one with
+             * the nearest date ahead comes first (`pairFirst`). Always there, even
+             * empty: the rail's Resumo card lands on it.
+             */}
             <div id={homeSections.recent} className="order-1 scroll-mt-24 @3xl/screen:order-none">
               {source.status === 'loading' ? (
                 recentSkeleton
               ) : (
-                <Sessions
-                  groupId={groupId}
-                  sessions={sessions}
-                  insights={insights}
-                  onSchedule={
-                    manages
-                      ? () => {
-                          quick.open('session')
-                        }
-                      : undefined
-                  }
-                >
-                  {lead === undefined ? null : (
-                    <NextSession
-                      item={lead}
-                      facts={leadFacts.get(keyOf(lead))}
-                      viewerId={viewerId}
-                      insights={insights}
-                      manages={manages}
-                    />
-                  )}
-                </Sessions>
+                <div className="@container/pair">
+                  <div
+                    className="grid grid-cols-1 gap-6 @3xl/pair:grid-cols-2 @3xl/pair:items-start"
+                    data-testid="home-pair"
+                    data-first={first}
+                  >
+                    {first === 'sessions' ? sessionsBlock : competitionsBlock}
+                    {first === 'sessions' ? competitionsBlock : sessionsBlock}
+                  </div>
+                </div>
               )}
             </div>
             <div className="order-2 @3xl/screen:order-none">
@@ -372,23 +425,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             </div>
             <div className="order-5 @3xl/screen:order-none">
               <StatsSection groupId={groupId} />
-            </div>
-            <div className="order-6 @3xl/screen:order-none">
-              {source.status === 'loading' ? (
-                competitionsSkeleton
-              ) : (
-                <Competitions
-                  groupId={groupId}
-                  competitions={competitions}
-                  onCreate={
-                    can('competition.manage')
-                      ? () => {
-                          quick.open('championship')
-                        }
-                      : undefined
-                  }
-                />
-              )}
             </div>
             {/* A group with no finished day has no stories yet: the section says so, without their code. */}
             <div className="order-7 @3xl/screen:order-none">

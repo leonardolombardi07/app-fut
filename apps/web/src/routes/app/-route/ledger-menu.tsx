@@ -1,12 +1,13 @@
 import { balances, ledgerAccess, summarize, type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { CircleCheck, CircleDollarSign, Plus, ReceiptText } from 'lucide-react'
+import { CircleCheck, Plus, ReceiptText } from 'lucide-react'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { cn } from '@/lib/cn'
 import { useGroup, useLedger, useStanding } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
+import { LedgerIcon } from '../-shared/destination-icons'
 
 /*
  * The Caixa card, loaded the first time it opens. What the viewer owes comes
@@ -37,7 +38,7 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
           className="flex flex-col gap-2 rounded-xl border-2 border-danger p-3"
         >
           <p className="flex items-center gap-2 text-lg font-semibold text-danger">
-            <CircleDollarSign aria-hidden="true" className="size-6 shrink-0" />
+            <LedgerIcon aria-hidden="true" className="size-6 shrink-0" />
             <FormattedMessage id="nav.card.ledger.owe" values={{ amount: format.money(owed) }} />
           </p>
           <p className="text-sm text-text-muted">
@@ -61,7 +62,7 @@ export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: 
           )}
         >
           {owed < 0 ? (
-            <CircleDollarSign aria-hidden="true" className="size-5 shrink-0" />
+            <LedgerIcon aria-hidden="true" className="size-5 shrink-0" />
           ) : (
             <CircleCheck aria-hidden="true" className="size-5 shrink-0 text-positive" />
           )}
