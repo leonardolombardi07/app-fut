@@ -132,8 +132,8 @@ export function LiveMatch({
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 @2xl/play:max-w-none">
       {/*
        * Follows the scroll once the scoreboard is out of sight: score, clock and
-       * sides in one thin bar, which leads back to the scoreboard. The numbers
-       * are read out by the scoreboard itself, so the bar adds only its action.
+       * sides in one thin bar, which leads back to the scoreboard. Its name
+       * is the sides and the score it shows; the ticking clock stays out of it.
        * On the body: a named container may hold what is fixed inside it, and
        * the board's theme is on the document.
        */}
@@ -155,10 +155,7 @@ export function LiveMatch({
                 >
                   {clock.label}
                 </span>
-                <span
-                  aria-hidden="true"
-                  className="flex min-w-0 flex-1 items-center justify-end gap-2"
-                >
+                <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
                   <span className="min-w-0 truncate text-sm font-semibold">{teamName(home)}</span>
                   <TeamBadge
                     colours={home.colours}
@@ -167,10 +164,10 @@ export function LiveMatch({
                     size="sm"
                   />
                 </span>
-                <span aria-hidden="true" className="shrink-0 font-display text-3xl leading-none">
+                <span className="shrink-0 font-display text-3xl leading-none">
                   {scoreText(score)}
                 </span>
-                <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
+                <span className="flex min-w-0 flex-1 items-center gap-2">
                   <TeamBadge
                     colours={away.colours}
                     picture={teamPicture(away)}

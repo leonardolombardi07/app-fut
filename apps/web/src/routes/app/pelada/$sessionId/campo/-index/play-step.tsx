@@ -57,6 +57,8 @@ function LengthPicker({ day }: { day: SessionDay }) {
   const { id, matchMinutes } = day.session
   /* Asked for by hand, so the minutes stay open while they pass through a usual length. */
   const [other, setOther] = useState(false)
+  /* The minutes as stepped here: each tap counts from the last, not from what the API has confirmed so far. */
+  const [stepped, setStepped] = useState<number>()
   const value =
     matchMinutes === null
       ? 'free'
@@ -75,6 +77,7 @@ function LengthPicker({ day }: { day: SessionDay }) {
         value={value}
         onValueChange={(next) => {
           setOther(next === 'other')
+          setStepped(undefined)
           if (next === 'other') {
             if (matchMinutes === null) write(otherLength)
             return
@@ -95,11 +98,14 @@ function LengthPicker({ day }: { day: SessionDay }) {
           label={intl.formatMessage({ id: 'play.length.custom' })}
           decreaseLabel={intl.formatMessage({ id: 'play.length.less' })}
           increaseLabel={intl.formatMessage({ id: 'play.length.more' })}
-          value={matchMinutes}
+          value={stepped ?? matchMinutes}
           min={1}
           max={180}
           testId="play-length-custom"
-          onValueChange={write}
+          onValueChange={(minutes) => {
+            setStepped(minutes)
+            write(minutes)
+          }}
         />
       ) : null}
     </div>

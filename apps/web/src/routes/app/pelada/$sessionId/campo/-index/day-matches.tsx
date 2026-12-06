@@ -14,7 +14,7 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
 import { setMatchPlace, teamPicture, useVenues } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { scoreText } from '@/lib/punctuation'
+import { dot } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
@@ -77,35 +77,33 @@ export function DayMatches({
                 }}
                 className="flex min-h-16 min-w-0 flex-1 items-center gap-2 rounded-2xl px-3 text-left active:bg-surface-muted"
               >
-                <span className="flex min-w-0 flex-1 flex-col">
+                {/* One side a line, as the day's match cards: at 360 a name keeps its room. */}
+                <span className="flex min-w-0 flex-1 flex-col gap-1 py-2">
                   <span className="text-xs font-semibold tracking-wide text-text-muted uppercase">
                     {title}
-                  </span>
-                  <span className="flex min-w-0 items-center gap-2 font-semibold">
-                    <TeamBadge
-                      colours={home.colours}
-                      picture={teamPicture(home)}
-                      name={teamName(home)}
-                      size="sm"
-                    />
-                    <span className="min-w-0 truncate">{teamName(home)}</span>
-                    <span className="shrink-0 font-display text-2xl leading-none">
-                      {scoreText(score)}
-                    </span>
-                    <span className="min-w-0 truncate">{teamName(away)}</span>
-                    <TeamBadge
-                      colours={away.colours}
-                      picture={teamPicture(away)}
-                      name={teamName(away)}
-                      size="sm"
-                    />
-                  </span>
-                  <span className="text-sm text-text-muted">
+                    {dot}
                     <FormattedMessage
                       id="dataReview.day.lines"
                       values={{ count: timelineOf(events).length }}
                     />
                   </span>
+                  {[
+                    { side: home, goals: score.home },
+                    { side: away, goals: score.away },
+                  ].map(({ side, goals }) => (
+                    <span key={side.id} className="flex min-w-0 items-center gap-2 font-semibold">
+                      <TeamBadge
+                        colours={side.colours}
+                        picture={teamPicture(side)}
+                        name={teamName(side)}
+                        size="sm"
+                      />
+                      <span className="min-w-0 flex-1 truncate">{teamName(side)}</span>
+                      <span className="w-8 shrink-0 text-right font-display text-2xl leading-none">
+                        {goals}
+                      </span>
+                    </span>
+                  ))}
                 </span>
                 <ChevronDown
                   aria-hidden="true"
