@@ -197,6 +197,21 @@ export function useNextMatch(sessionId: SessionId) {
 }
 
 /**
+ * The drafts of a session's teams, oldest first (design/day-teams.md section
+ * 7). Only who may edit the teams is shown them.
+ */
+export function useTeamDrafts(sessionId: SessionId) {
+  useReady('teamDrafts')
+  const rows = useLiveQuery((q) =>
+    q.from({ row: collections().teamDrafts }).where(({ row }) => eq(row.sessionId, sessionId)),
+  ).data
+  return useMemo(
+    () => [...rows].sort((a, b) => a.number - b.number || a.id.localeCompare(b.id)),
+    [rows],
+  )
+}
+
+/**
  * The rules a day prepares its next match by: its own, else its group's,
  * else the defaults (`rotationRulesOf`). Takes the session the screen already
  * read, so a change to the day's rules shows at once.

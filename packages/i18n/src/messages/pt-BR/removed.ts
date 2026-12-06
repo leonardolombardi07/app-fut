@@ -4,4 +4,5 @@ export const removed = {
   'removed.team': 'Time {team} excluído',
   'removed.team.emptied': 'Time {team} esvaziado',
   'removed.media': 'Arquivo excluído',
+  'removed.draft': '{name} excluído',
 } as const

@@ -682,6 +682,17 @@ Teams change during a day: a short team borrows to play, the winner stays, peopl
 
 **The Times tab has two views** (2026-12-06, C13.7, `design/day-teams.md` section 1): "Agora" is the board as it stands (the present, editable, with the day strip), and "Por partida" is every match's two teams as they played, read-only. The second is a projection, `dayTeams` in `day-line.ts`, over the matches' own sides: by match and by shirt, with who came in and who left since the shirt's match before (a match with no lineup says nothing and is skipped as "the match before"). Nothing new is stored, and who was outside during a past match is not shown, because presence has no times. The switch (`?ver=agora|partidas`, in the pelada's wrapper, never in `BoardEditor`) appears with the day's first match; once the day is over the tab opens on "Por partida" and the board is labelled "Como terminou". A day with only a tally has no matches and shows only the board. A side that has no column (picked by hand for one match, or a team since deleted) can be kept as a team by whoever runs the board ("Guardar como time"): an ordinary `editTeams`.
 
+### Team drafts (2026-12-06, C14.11)
+
+A draft is a sketch of a day's teams that is kept: someone makes ten and at some point picks the fifth. The design is `docs/design/day-teams.md` section 7.
+
+- **It is stored, and it is only teams** (`TeamDraft` in `team-draft.ts`, resource `teamDrafts`): `BoardTeam[]`, a number given once, an optional name, who made it and when. Who waits is never stored: it is whoever is present now and in none of its teams. Nothing reads a draft but the Times tab: not a match, not a statistic, not the next match.
+- **Using a draft is `editTeams`**, compare-and-set against the board as seen, and nothing else: there is no "apply" command. A draft's team with the id of a team of the day is that team changed (a draft started from the day's teams keeps their ids, so a shirt keeps its day); the rest is removed or added. It is allowed with a match live: sides are a copy, so only the present changes.
+- **Nobody is dropped silently.** People of a draft who are not present stay in it, are counted on its row and on the board's own warning, and are named in the question before it is used; they are left out of the day's teams, never out of the draft (`checkDraft`, `draftForDay`).
+- **Shared by who may operate the board** (`board.operate`): they see and change every draft of the day; nobody else is shown any. The mock server does not scope reads; the real API must.
+- **Live, like all team management**: `createTeamDraft`, `changeTeamDraft` (compare-and-set per team, as `changeTeams`), `renameTeamDraft`, `removeTeamDraft` and `restoreTeamDraft` are optimistic and never refetch on success. Removing is a tombstone, so the "Desfazer" toast puts the draft back as it was.
+- **On the screen** an open draft takes the board's place at `?rascunho=<id>`, on the same `BoardEditor`, under a banner that says it is a draft. What is about the real day (the day strip, the day's marks, marking absent, adding people from a column) is not drawn over a draft.
+
 ### Rotation rules (2026-12-06, C12.37, C12.31)
 
 A group says once how it usually changes match, and a pelada may differ. The design is `docs/design/next-match-rules.md` (its section 8 holds the product owner's answers, which win over its recommendations).

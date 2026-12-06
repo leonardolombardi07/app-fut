@@ -43,7 +43,7 @@ const Snapshot = z.object({
   deleted: z
     .array(
       z.object({
-        kind: z.enum(['session', 'competition', 'group', 'venue']),
+        kind: z.enum(['session', 'competition', 'group', 'venue', 'teamDraft']),
         id: z.string(),
         by: PlayerId,
         at: Instant,

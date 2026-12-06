@@ -128,6 +128,10 @@ import {
   reinforcementsOf,
   sameNextPlan,
   isEmptyNextPlan,
+  draftTeamsAfter,
+  namedDraft,
+  maxTeamDrafts,
+  type TeamDraft,
   type Side,
   sideStart,
   outfieldCount,
@@ -715,6 +719,40 @@ function mayPlay(ctx: Context, session: Session, playerIds: readonly PlayerId[])
     for (const id of squadOf(team.lineup)) known.add(id)
   }
   if (playerIds.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this session')
+}
+
+/** A session's drafts that were not taken away. */
+function draftsOf(ctx: Context, sessionId: SessionId): TeamDraft[] {
+  return ctx.db
+    .rows('teamDrafts')
+    .filter((draft) => draft.sessionId === sessionId && !ctx.db.deletion('teamDraft', draft.id))
+}
+
+/** A draft someone who may operate its session's board is about to change. */
+function standingDraft(ctx: Context, draftId: string): { draft: TeamDraft; session: Session } {
+  const draft = found(ctx.db.get('teamDrafts', draftId), 'Draft')
+  if (ctx.db.deletion('teamDraft', draft.id)) refuse('notFound', 'Draft not found')
+  const session = found(ctx.db.get('sessions', draft.sessionId), 'Session')
+  allow(ctx, session.groupId, 'board.operate')
+  if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
+  return { draft, session }
+}
+
+/**
+ * Who a draft may name: whoever may play the day, and whoever one of the
+ * day's drafts already names (a copy of a draft keeps who has left since).
+ */
+function mayBeDrafted(ctx: Context, session: Session, playerIds: readonly PlayerId[]): void {
+  const drafted = new Set(
+    draftsOf(ctx, session.id).flatMap((draft) =>
+      draft.teams.flatMap((team) => squadOf(team.lineup)),
+    ),
+  )
+  mayPlay(
+    ctx,
+    session,
+    playerIds.filter((id) => !drafted.has(id)),
+  )
 }
 
 /** Validate and build a session match. The sides are copied into it. */
@@ -2454,6 +2492,72 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     /* Read tolerantly when resolved, so nothing in it is checked against the day here. */
     if (after === null || isEmptyNextPlan(after)) ctx.db.remove('nextMatches', session.id)
     else ctx.db.put('nextMatches', after)
+  },
+
+  /* Team drafts (design/day-teams.md section 7): sketches, so only who is named is checked. */
+  createTeamDraft(ctx, input) {
+    const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
+    const actor = allow(ctx, session.groupId, 'board.operate')
+    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session has no teams')
+    if (ctx.db.get('teamDrafts', input.draftId)) refuse('conflict', 'This draft id is taken')
+    if (draftsOf(ctx, session.id).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
+    const ids = new Set(input.teams.map((team) => team.id))
+    if (ids.size !== input.teams.length) refuse('invalid', 'A team is in a draft once')
+    mayBeDrafted(
+      ctx,
+      session,
+      input.teams.flatMap((team) => squadOf(team.lineup)),
+    )
+    const added = input.teams.map((team) => ({ teamId: team.id, before: null, after: team }))
+    for (const change of added) teamAvatar(ctx, session.groupId, change)
+    ctx.db.put('teamDrafts', {
+      id: input.draftId,
+      sessionId: session.id,
+      number: input.number,
+      ...(input.name === undefined ? {} : { name: input.name }),
+      teams: draftTeamsAfter([], added) ?? [],
+      createdBy: actor,
+      createdAt: input.at,
+    })
+  },
+
+  changeTeamDraft(ctx, input) {
+    const { draft, session } = standingDraft(ctx, input.draftId)
+    for (const change of input.changes) teamAvatar(ctx, session.groupId, change)
+    const teams = draftTeamsAfter(draft.teams, input.changes)
+    if (teams === undefined) refuse('conflict', 'Someone changed this draft')
+    if (teams.length > maxBoardTeams) refuse('conflict', 'Too many teams')
+    /* Only who joins is checked, as on the board. */
+    const joining = input.changes.flatMap((change) => {
+      if (change.after === null) return []
+      const before = new Set(change.before ? squadOf(change.before.lineup) : [])
+      return squadOf(change.after.lineup).filter((id) => !before.has(id))
+    })
+    mayBeDrafted(ctx, session, joining)
+    ctx.db.put('teamDrafts', { ...draft, teams })
+  },
+
+  renameTeamDraft(ctx, input) {
+    const { draft } = standingDraft(ctx, input.draftId)
+    ctx.db.put('teamDrafts', namedDraft(draft, input.name))
+  },
+
+  removeTeamDraft(ctx, input) {
+    const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
+    const session = found(ctx.db.get('sessions', draft.sessionId), 'Session')
+    const actor = allow(ctx, session.groupId, 'board.operate')
+    /* Twice is once: a retry, or two organizers at the same time. */
+    if (ctx.db.deletion('teamDraft', draft.id)) return
+    ctx.db.markDeleted({ kind: 'teamDraft', id: draft.id, by: actor, at: ctx.now })
+  },
+
+  restoreTeamDraft(ctx, input) {
+    const draft = found(ctx.db.get('teamDrafts', input.draftId), 'Draft')
+    const session = found(ctx.db.get('sessions', draft.sessionId), 'Session')
+    allow(ctx, session.groupId, 'board.operate')
+    if (!ctx.db.deletion('teamDraft', draft.id)) return
+    if (draftsOf(ctx, session.id).length >= maxTeamDrafts) refuse('conflict', 'Too many drafts')
+    ctx.db.unmarkDeleted('teamDraft', draft.id)
   },
 
   startSessionMatch(ctx, input) {

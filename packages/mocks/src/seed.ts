@@ -23,6 +23,7 @@ import {
   Match,
   MatchEvent,
   NextMatchPlan,
+  TeamDraft,
   Membership,
   NoticesSeen,
   OpenCall,
@@ -107,6 +108,8 @@ export const Seed = z.object({
   teams: z.array(SessionTeam),
   /* No day is seeded with something said about its next match. */
   nextMatches: z.array(NextMatchPlan).default([]),
+  /* No day is seeded with drafts of its teams. */
+  teamDrafts: z.array(TeamDraft).default([]),
   tallies: z.array(SessionTally),
   ties: z.array(Tie),
   matches: z.array(Match),

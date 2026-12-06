@@ -83,6 +83,7 @@ import {
   SlotId,
   TallyId,
   TeamId,
+  TeamDraftId,
   VenueChangeId,
   VenueId,
   VouchId,
@@ -171,6 +172,7 @@ import {
   BirthDate,
 } from './player'
 import { NextMatchPlan } from './next-match'
+import { TeamDraft, TeamDraftName } from './team-draft'
 import { RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
 import {
@@ -225,6 +227,8 @@ export const resources = {
   teams: SessionTeam,
   /** What was said about a session's next match: at most one per session, keyed by it. */
   nextMatches: NextMatchPlan,
+  /** Sketches of a session's teams, for who may edit them (design/day-teams.md section 7). */
+  teamDrafts: TeamDraft,
   tallies: SessionTally,
   ties: Tie,
   matches: Match,
@@ -350,6 +354,7 @@ const groupScoped = [
   'attendances',
   'teams',
   'nextMatches',
+  'teamDrafts',
   'tallies',
   'ties',
   'matches',
@@ -942,6 +947,57 @@ export const commands = {
       after: NextMatchPlan.nullable(),
     }),
     touches: ['nextMatches'],
+  }),
+
+  /*
+   * Team drafts (design/day-teams.md section 7): sketches of a session's
+   * teams, for who may operate its board. Using one is `changeTeams`.
+   */
+  /**
+   * A new draft, or a copy of one. The author is the actor; `at` is the
+   * client's time. Refused past `maxTeamDrafts` a day and on a cancelled session.
+   */
+  createTeamDraft: command({
+    input: z.object({
+      draftId: TeamDraftId,
+      sessionId: SessionId,
+      number: TeamDraft.shape.number,
+      name: TeamDraftName.optional(),
+      teams: TeamDraft.shape.teams,
+      at: Instant,
+    }),
+    touches: ['teamDrafts'],
+  }),
+  /** Edit a draft's teams, compare-and-set per team, exactly as `changeTeams`. */
+  changeTeamDraft: command({
+    input: z.object({
+      draftId: TeamDraftId,
+      changes: z
+        .array(TeamChange)
+        .min(1)
+        .max(maxBoardTeams)
+        .refine(
+          (changes) => new Set(changes.map((change) => change.teamId)).size === changes.length,
+          {
+            message: 'A team changes once',
+          },
+        ),
+    }),
+    touches: ['teamDrafts'],
+  }),
+  /** `null`: the draft goes back to being called by its number. */
+  renameTeamDraft: command({
+    input: z.object({ draftId: TeamDraftId, name: TeamDraftName.nullable() }),
+    touches: ['teamDrafts'],
+  }),
+  /** A tombstone: the draft leaves every read, and `restoreTeamDraft` brings it back as it was. */
+  removeTeamDraft: command({
+    input: z.object({ draftId: TeamDraftId }),
+    touches: ['teamDrafts'],
+  }),
+  restoreTeamDraft: command({
+    input: z.object({ draftId: TeamDraftId }),
+    touches: ['teamDrafts'],
   }),
 
   /* Matches and their append-only log */
@@ -1845,6 +1901,7 @@ export const commands = {
       'attendances',
       'teams',
       'nextMatches',
+      'teamDrafts',
       'tallies',
       'matches',
       'matchEvents',
@@ -1864,6 +1921,7 @@ export const commands = {
       'attendances',
       'teams',
       'nextMatches',
+      'teamDrafts',
       'tallies',
       'matches',
       'matchEvents',

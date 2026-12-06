@@ -93,6 +93,8 @@ export function BoardEditor({
   next,
   above,
   lead,
+  foot,
+  sketch = false,
   status,
   help,
   floatingActions = false,
@@ -101,6 +103,13 @@ export function BoardEditor({
   above?: ReactNode
   /** The owner's own control at the start of the toolbar, before the view. */
   lead?: ReactNode
+  /** The owner's own row under the teams: what is done with them as a whole. */
+  foot?: ReactNode
+  /**
+   * The teams are a sketch, not the place's own (a draft): nothing leads to a
+   * team's page, which is the real team's, and they are not shared as lineups.
+   */
+  sketch?: boolean
   /** Read-only marks on columns and cards for what is going on. Absent: only the teams. */
   status?: BoardStatus | undefined
   /** What there is to know about these teams, behind a "?" in the toolbar (`FieldHelp`). */
@@ -159,6 +168,8 @@ export function BoardEditor({
   const [waitingOrder, setWaitingOrder] = useState<WaitingOrder>('confirmed')
   const zoom = useBoardZoom()
   const sessionId = sessionOf(place)
+  /* Where a team's page lives. A sketch's teams have none. */
+  const pages = sketch ? undefined : place
 
   const gone = useMemo(
     () =>
@@ -328,10 +339,12 @@ export function BoardEditor({
         </div>
         <div className="ml-auto flex shrink-0 items-center justify-end gap-1 max-md:gap-0 md:min-w-0 md:shrink md:flex-wrap">
           <div className={cn('contents', !toolsOpen && 'max-md:hidden')} data-testid="teams-tools">
-            <ShareLineups
-              source={{ kind: 'board', place, teams: unsaved ? [] : teams }}
-              className="md:size-9"
-            />
+            {sketch ? null : (
+              <ShareLineups
+                source={{ kind: 'board', place, teams: unsaved ? [] : teams }}
+                className="md:size-9"
+              />
+            )}
             <ZoomControls />
             <span aria-hidden="true" className="mx-1 h-6 w-px bg-border max-md:hidden" />
             <SuggestionsPanel
@@ -458,7 +471,7 @@ export function BoardEditor({
       {view === 'board' ? (
         <TeamBoard
           groupId={groupId}
-          place={place}
+          place={pages}
           teams={teams}
           fill={fill}
           squad={squad}
@@ -510,7 +523,13 @@ export function BoardEditor({
                 )
               : undefined
           }
-          teamName={(team) => <TeamLink team={team} place={place} />}
+          teamName={(team) =>
+            pages === undefined ? (
+              <span className="truncate">{teamName(team)}</span>
+            ) : (
+              <TeamLink team={team} place={pages} />
+            )
+          }
           onParticipants={onParticipants}
           adding={editable ? adding : undefined}
           contentClass={zoomClass[zoom]}
@@ -527,7 +546,7 @@ export function BoardEditor({
                     team={team}
                     teams={teams}
                     squad={squad}
-                    place={place}
+                    place={pages}
                     groupId={groupId}
                     onEdit={(edit) => void commit(edit)}
                     onDuplicate={onDuplicate}
@@ -539,6 +558,8 @@ export function BoardEditor({
           }
         />
       )}
+
+      {foot}
 
       {next ? (
         <Button
