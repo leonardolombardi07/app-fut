@@ -1,5 +1,5 @@
 import { effectiveEntries, splitEvenly, type Group } from '@repo/domain'
-import { Pencil } from 'lucide-react'
+import { ClipboardList, Hash, Pencil } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -10,7 +10,8 @@ import { DayTableCard } from '../../-shared/day-table'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { ReviewList } from '../../-shared/review/review-list'
 import { useSessionReview } from '../../-shared/review/use-session-review'
-import { TallySheet } from '../../-shared/tally-sheet'
+import { useRecording } from '../../-shared/recording/use-recording'
+import { NewMatchWay, Shortcut, shortcutClass } from '../../-shared/recording/ways'
 import { useTeamPages } from '../../-shared/team-link'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { useLineMedia } from '../../../../-shared/media/line-media'
@@ -36,7 +37,7 @@ export function WrapStep({
   onPresence: () => void
   onFinished: () => void
 }) {
-  const { session, roster, play, squad } = day
+  const { session, roster, play } = day
   const sessionId = session.id
   const intl = useIntl()
   const review = useSessionReview(session, play, roster, true)
@@ -62,7 +63,7 @@ export function WrapStep({
 
   const finished = play.matches.filter((match) => match.status === 'finished')
   const playing = play.matches.some((match) => match.status === 'live')
-  const [tallying, setTallying] = useState(false)
+  const recording = useRecording(day)
   const dropIns = useMemo(() => {
     const billing = new Set(
       memberships.filter((m) => m.billing === 'dropIn').map((m) => m.playerId),
@@ -113,22 +114,33 @@ export function WrapStep({
       </section>
 
       <DayTableCard table={play.table} sessionId={sessionId} pages={teamPages} />
-      <Button
-        variant="secondary"
-        data-testid="wrap-tally"
-        onClick={() => {
-          setTallying(true)
-        }}
-      >
-        <FormattedMessage id="matches.way.tally" />
-      </Button>
-      <TallySheet
-        open={tallying}
-        onOpenChange={setTallying}
-        sessionId={sessionId}
-        play={play}
-        squad={squad}
-      />
+      {/*
+        A match left out is added here, while everyone is still around:
+        "Nova partida" first, as everywhere a match is added (C15.11),
+        outlined: finishing the day is this step's filled button.
+      */}
+      <section className="@container flex flex-col gap-2" data-testid="wrap-record">
+        <NewMatchWay onClick={recording.match} quiet />
+        <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+          <button
+            type="button"
+            data-testid="wrap-result"
+            className={shortcutClass}
+            onClick={recording.result}
+          >
+            <Shortcut icon={ClipboardList} titleId="matches.way.result" />
+          </button>
+          <button
+            type="button"
+            data-testid="wrap-tally"
+            className={shortcutClass}
+            onClick={recording.tally}
+          >
+            <Shortcut icon={Hash} titleId="matches.way.tally" />
+          </button>
+        </div>
+        {recording.sheets}
+      </section>
 
       {/* Money: base register, even on the board. */}
       <Card className="@container flex flex-col gap-2">

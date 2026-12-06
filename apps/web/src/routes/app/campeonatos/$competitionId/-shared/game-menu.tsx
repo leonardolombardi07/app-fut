@@ -98,7 +98,8 @@ export function GameMenu({
     <MoreMenu
       label={intl.formatMessage({ id: 'games.more' }, { home, away })}
       testId={`game-more-${match.id}`}
-      className="shrink-0"
+      /* Inside the card, a button of its own to see at a glance, not a faint icon (C15.12). */
+      className="border border-border bg-surface shadow-sm hover:bg-surface-muted"
     >
       {edits.has('schedule') ? (
         <MenuItem

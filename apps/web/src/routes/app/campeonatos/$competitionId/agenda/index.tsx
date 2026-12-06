@@ -227,7 +227,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
           {[...live]
             .sort((a, b) => (a.scheduledAt ?? '~').localeCompare(b.scheduledAt ?? '~'))
             .map((match) => (
-              <li key={match.id} className="flex min-w-0 items-start gap-1">
+              <li key={match.id} className="min-w-0">
                 <FixtureRow
                   match={match}
                   home={teams.get(match.homeTeamId)}
@@ -239,21 +239,23 @@ function Schedule({ championship, manages }: { championship: Championship; manag
                   courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
                   clashes={clashes.get(match.id)?.length ?? 0}
                   page={{ competitionId: competition.id }}
+                  menu={
+                    manages ? (
+                      <GameMenu
+                        championship={championship}
+                        match={match}
+                        home={teamNameById(teamName, teams, match.homeTeamId)}
+                        away={teamNameById(teamName, teams, match.awayTeamId)}
+                        onSchedule={() => {
+                          gameSheets.schedule(match)
+                        }}
+                        onEdit={() => {
+                          gameSheets.edit(match)
+                        }}
+                      />
+                    ) : undefined
+                  }
                 />
-                {manages ? (
-                  <GameMenu
-                    championship={championship}
-                    match={match}
-                    home={teamNameById(teamName, teams, match.homeTeamId)}
-                    away={teamNameById(teamName, teams, match.awayTeamId)}
-                    onSchedule={() => {
-                      gameSheets.schedule(match)
-                    }}
-                    onEdit={() => {
-                      gameSheets.edit(match)
-                    }}
-                  />
-                ) : null}
               </li>
             ))}
         </ol>

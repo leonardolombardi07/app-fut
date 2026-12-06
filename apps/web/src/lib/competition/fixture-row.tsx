@@ -10,6 +10,7 @@ import {
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
+import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { teamPicture } from '@/lib/data'
@@ -64,7 +65,14 @@ export function FixtureRow({
   page,
   events,
   tie,
+  menu,
 }: {
+  /**
+   * An organizer's "..." for the game. It sits inside the card, in its top
+   * right corner, as a sibling over the link: the rest of the card still opens
+   * the game (C15.12).
+   */
+  menu?: ReactNode
   match: Match
   home: CompetitionTeam | undefined
   away: CompetitionTeam | undefined
@@ -162,14 +170,42 @@ export function FixtureRow({
   )
   const className = cn(
     'flex w-full min-w-0 flex-col gap-1.5 rounded-2xl border border-border p-3 text-left',
+    /* The menu's corner is kept clear: nothing of the card runs under it. */
+    menu !== undefined && 'min-h-16 pr-15',
     match.status === 'discarded' && 'opacity-60',
   )
-  if (onOpen === undefined && page !== undefined) {
-    return (
-      <Link
-        to="/app/campeonatos/$competitionId/jogos/$matchId"
-        params={{ competitionId: page.competitionId, matchId: match.id }}
+  const card = cardOf()
+  return menu === undefined ? (
+    card
+  ) : (
+    <div className="relative w-full min-w-0">
+      {card}
+      <div className="absolute top-2 right-2">{menu}</div>
+    </div>
+  )
+
+  function cardOf(): ReactNode {
+    if (onOpen === undefined && page !== undefined) {
+      return (
+        <Link
+          to="/app/campeonatos/$competitionId/jogos/$matchId"
+          params={{ competitionId: page.competitionId, matchId: match.id }}
+          data-testid={`game-${match.id}`}
+          className={cn(className, 'hover:bg-surface-muted')}
+        >
+          <span className="sr-only">
+            <FormattedMessage id="game.open" />
+            {space}
+          </span>
+          {body}
+        </Link>
+      )
+    }
+    return onOpen ? (
+      <button
+        type="button"
         data-testid={`game-${match.id}`}
+        onClick={onOpen}
         className={cn(className, 'hover:bg-surface-muted')}
       >
         <span className="sr-only">
@@ -177,25 +213,11 @@ export function FixtureRow({
           {space}
         </span>
         {body}
-      </Link>
+      </button>
+    ) : (
+      <div className={className} data-testid={`game-${match.id}`}>
+        {body}
+      </div>
     )
   }
-  return onOpen ? (
-    <button
-      type="button"
-      data-testid={`game-${match.id}`}
-      onClick={onOpen}
-      className={cn(className, 'hover:bg-surface-muted')}
-    >
-      <span className="sr-only">
-        <FormattedMessage id="game.open" />
-        {space}
-      </span>
-      {body}
-    </button>
-  ) : (
-    <div className={className} data-testid={`game-${match.id}`}>
-      {body}
-    </div>
-  )
 }

@@ -129,7 +129,7 @@ function Overview({ championship, manages }: { championship: Championship; manag
 
   function row(match: (typeof matches)[number]) {
     return (
-      <li key={match.id} className="flex min-w-0 items-start gap-1">
+      <li key={match.id} className="min-w-0">
         <FixtureRow
           match={match}
           home={teams.get(match.homeTeamId)}
@@ -140,21 +140,23 @@ function Overview({ championship, manages }: { championship: Championship; manag
           tie={settled.get(match.id)}
           courtName={courtName(match)}
           page={{ competitionId: competition.id }}
+          menu={
+            manages ? (
+              <GameMenu
+                championship={championship}
+                match={match}
+                home={teamNameById(teamName, teams, match.homeTeamId)}
+                away={teamNameById(teamName, teams, match.awayTeamId)}
+                onSchedule={() => {
+                  gameSheets.schedule(match)
+                }}
+                onEdit={() => {
+                  gameSheets.edit(match)
+                }}
+              />
+            ) : undefined
+          }
         />
-        {manages ? (
-          <GameMenu
-            championship={championship}
-            match={match}
-            home={teamNameById(teamName, teams, match.homeTeamId)}
-            away={teamNameById(teamName, teams, match.awayTeamId)}
-            onSchedule={() => {
-              gameSheets.schedule(match)
-            }}
-            onEdit={() => {
-              gameSheets.edit(match)
-            }}
-          />
-        ) : null}
       </li>
     )
   }

@@ -20,6 +20,7 @@ import { useFormat } from '@/lib/format'
 import { cn } from '@/lib/cn'
 import { OpenCallSheet } from '../../../-shared/hiring/open-call-sheet'
 import { type Recording } from '../-shared/recording/use-recording'
+import { NewMatchWay } from '../-shared/recording/ways'
 import { useKeeperCalls } from '../-shared/use-keeper-calls'
 import { type SessionDay } from '../-shared/use-session-day'
 import { QuickExpense } from './quick-expense'
@@ -142,6 +143,14 @@ export function QuickActions({
         >
           <FormattedMessage id="session.manage.board" />
         </Link>
+      ) : null}
+      {/*
+        "Nova partida" leads the ways of logging, as wherever a match is added
+        (C15.11). Under the board's button it is outlined, so the card never
+        holds two filled buttons.
+      */}
+      {records && started ? (
+        <NewMatchWay onClick={recording.match} quiet={manages && open && !settingUp} />
       ) : null}
       <div className="grid grid-cols-1 gap-2 @2xs:grid-cols-2">
         {records && started ? (

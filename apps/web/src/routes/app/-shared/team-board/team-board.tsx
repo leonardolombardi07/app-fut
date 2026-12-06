@@ -542,6 +542,11 @@ export function TeamBoard({
           held === undefined && 'snap-x snap-mandatory scroll-px-4 md:snap-none',
         )}
       >
+        {/*
+          One width always (C15.10): empty, one person or twenty, the column
+          never grows, shrinks or makes the teams jump while someone is
+          dragged in or out of it.
+        */}
         {waiting.length > 0 || editable ? (
           <section
             data-column={waitingColumn}
@@ -551,8 +556,6 @@ export function TeamBoard({
               columnClass,
               size.column,
               'md:max-h-full',
-              /* With nobody in it, a phone's first screen is for the teams. */
-              waiting.length === 0 && 'max-md:w-40',
               cardDrop?.teamId === null && 'bg-drop',
             )}
           >
