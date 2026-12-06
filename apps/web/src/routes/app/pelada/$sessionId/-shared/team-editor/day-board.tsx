@@ -2,89 +2,32 @@ import {
   matchResultOf,
   sideNow,
   teamLine,
-  type Bonds,
   type Match,
   type MatchEvent,
   type MatchLength,
   type PlayerId,
   type PreviewSide,
-  type Session,
   type TeamId,
-  type TeamSheet,
 } from '@repo/domain'
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
-import { Sheet } from '@/components/ui/sheet'
-import { startSessionMatch } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
-import { useOpenSide } from '../../../../-shared/player-peek'
-import { SideView } from '../../../../-shared/side-view'
 import { type BoardStatus, type CardMark } from '../../../../-shared/team-board/board-status'
-import { type Squad } from '../../../../-shared/use-squad'
 import { useLiveMatchUp } from '../match-up/use-live-match-up'
-import { type MatchUp } from '../match-up/use-match-up'
 import { DayStrip, type StripSide } from '../next-match/day-strip'
-import { FillPlace, type FillTarget } from '../next-match/fill-place'
-import { NextMatchPanel } from '../next-match/next-match-panel'
-import { OutsideLine } from '../next-match/outside-line'
-import { StartLabel } from '../next-match/start-label'
+import { NextStep } from '../next-match/next-step'
 import { type SessionDay } from '../use-session-day'
 
 /*
  * A pelada's board while its day is being played (design/dynamic-teams.md,
- * 4.1 and 4.2): the day strip above the board, the next match beside it and
- * read-only marks on columns and cards. Mounted only once the day has a
+ * 4.1 and 4.2): the day strip above the board, which opens the next match's
+ * full-screen step (design/day-teams.md section 2), and read-only marks on
+ * columns and cards. Mounted only once the day has a
  * match, so a day whose teams are still being made is the plain board.
  */
 
 /** What the board's owner adds to the board on a day being played. */
 export type DaySlots = { above: ReactNode; status: BoardStatus }
-
-/** What the panel shows, as it is now. */
-type Panel = {
-  session: Session
-  matchUp: MatchUp
-  squad: Squad
-  bonds: Bonds
-  /** May run the board: change the next match and start it. */
-  operates: boolean
-  /** The sides of the match being played. */
-  playing: { home: TeamSheet; away: TeamSheet } | undefined
-  /** Goes to where the match is played. Absent: nowhere to go from here. */
-  onPlay: (() => void) | undefined
-}
-
-/*
- * The panel is drawn by the shell, beside the board, and keeps what it was
- * opened with: what it shows reaches it through this store, so it follows the
- * next match as it changes. `undefined` once the board that opened it is gone.
- */
-type PanelStore = {
-  get: () => Panel | undefined
-  set: (panel: Panel | undefined) => void
-  subscribe: (listener: () => void) => () => void
-}
-
-function panelStore(): PanelStore {
-  let current: Panel | undefined
-  const listeners = new Set<() => void>()
-  return {
-    get() {
-      return current
-    },
-    set(panel) {
-      current = panel
-      for (const listener of listeners) listener()
-    },
-    subscribe(listener) {
-      listeners.add(listener)
-      return function unsubscribe() {
-        listeners.delete(listener)
-      }
-    },
-  }
-}
 
 function clockText(seconds: number): string {
   const mm = String(Math.floor(seconds / 60)).padStart(2, '0')
@@ -128,109 +71,6 @@ function stripSide(side: PreviewSide): StripSide {
   }
 }
 
-/** The next match, both sides and who is outside: the panel's body wherever it opens. */
-function PanelBody({ panel }: { panel: Panel }) {
-  const { matchUp, squad, bonds, operates } = panel
-  const [asked, setAsked] = useState<FillTarget>()
-  return (
-    <div className="flex flex-col gap-4">
-      <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} readOnly={!operates} />
-      <OutsideLine
-        line={matchUp.line}
-        squad={squad}
-        resting={matchUp.resting}
-        onPick={
-          operates
-            ? (playerId) => {
-                setAsked({ kind: 'outside', playerId })
-              }
-            : undefined
-        }
-      />
-      <FillPlace
-        target={asked}
-        onClose={() => {
-          setAsked(undefined)
-        }}
-        matchUp={matchUp}
-        squad={squad}
-      />
-    </div>
-  )
-}
-
-/**
- * The panel's one action, in sight while its body scrolls: the way to the
- * match while one is played, the whistle between matches.
- */
-function PanelFooter({ panel, onClose }: { panel: Panel; onClose: () => void }) {
-  const teamName = useTeamName()
-  const [starting, setStarting] = useState(false)
-  const { session, matchUp, playing, onPlay } = panel
-  if (onPlay === undefined) return null
-
-  function leave(): void {
-    onClose()
-    onPlay?.()
-  }
-
-  if (playing) {
-    return (
-      <div className="flex items-center gap-3">
-        <p className="min-w-0 flex-1 truncate text-sm text-text-muted">
-          <FormattedMessage
-            id="dayStrip.playing"
-            values={{ home: teamName(playing.home), away: teamName(playing.away) }}
-          />
-        </p>
-        <Button data-testid="next-to-match" onClick={leave}>
-          <FormattedMessage id="dayStrip.toMatch" />
-        </Button>
-      </div>
-    )
-  }
-  return (
-    <Button
-      fullWidth
-      pending={starting}
-      disabled={!matchUp.startable}
-      data-testid="next-start"
-      onClick={() => {
-        setStarting(true)
-        void startSessionMatch({ sessionId: session.id, ...matchUp.pair }).then((started) => {
-          setStarting(false)
-          if (started !== undefined) leave()
-        })
-      }}
-    >
-      <StartLabel matchUp={matchUp} start="dayStrip.start" />
-    </Button>
-  )
-}
-
-function PanelSide({ store, onClose }: { store: PanelStore; onClose: () => void }) {
-  const intl = useIntl()
-  const panel = useSyncExternalStore(store.subscribe, store.get, store.get)
-  /* The board left, or the day has no match any more (it was discarded): nothing to show. */
-  useEffect(() => {
-    if (panel === undefined) onClose()
-  }, [panel, onClose])
-  if (panel === undefined) return null
-  return (
-    <SideView
-      title={intl.formatMessage({ id: 'nextMatch.title' })}
-      onClose={onClose}
-      testId="next-match-side"
-      column
-      {...(panel.operates && panel.onPlay !== undefined
-        ? { footer: <PanelFooter panel={panel} onClose={onClose} /> }
-        : {})}
-    >
-      <PanelBody panel={panel} />
-    </SideView>
-  )
-}
-
 /**
  * The slots a day being played fills on the board. `children` draws the board
  * with them.
@@ -243,18 +83,15 @@ export function DayBoard({
 }: {
   day: SessionDay
   operates: boolean
-  /** Goes to where the match is played, after a start and from "Ir pro jogo". */
+  /** Goes to where the match is played, after a start. Absent: no start from here. */
   onPlay: (() => void) | undefined
   children: (slots: DaySlots) => ReactNode
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const openSide = useOpenSide()
   const { session, play, squad, bonds } = day
   const matchUp = useLiveMatchUp(day)
-  const [store] = useState(panelStore)
-  /* Where the shell has no column to open (outside the signed-in app): a sheet. */
-  const [sheetOpen, setSheetOpen] = useState(false)
+  const [step, setStep] = useState(false)
 
   const played: { match: Match; events: readonly MatchEvent[] }[] = []
   let live: { match: Match; events: readonly MatchEvent[] } | undefined
@@ -348,24 +185,6 @@ export function DayBoard({
       : {}),
   }
 
-  const panel: Panel = { session, matchUp, squad, bonds, operates, playing, onPlay }
-  useEffect(() => {
-    store.set(panel)
-  })
-  useEffect(() => {
-    return function gone() {
-      store.set(undefined)
-    }
-  }, [store])
-
-  function open(): void {
-    if (openSide === undefined) {
-      setSheetOpen(true)
-      return
-    }
-    openSide('next-match', (close) => <PanelSide store={store} onClose={close} />)
-  }
-
   const next =
     chosen === undefined
       ? undefined
@@ -389,34 +208,22 @@ export function DayBoard({
             next={next}
             line={matchUp.line}
             squad={squad}
-            onOpen={open}
+            onOpen={() => {
+              setStep(true)
+            }}
           />
         ),
         status,
       })}
-      {openSide === undefined ? (
-        <Sheet
-          open={sheetOpen}
-          onOpenChange={setSheetOpen}
-          title={intl.formatMessage({ id: 'nextMatch.title' })}
-          labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-          testId="next-match-sheet"
-          {...(operates && onPlay !== undefined
-            ? {
-                footer: (
-                  <PanelFooter
-                    panel={panel}
-                    onClose={() => {
-                      setSheetOpen(false)
-                    }}
-                  />
-                ),
-              }
-            : {})}
-        >
-          <PanelBody panel={panel} />
-        </Sheet>
-      ) : null}
+      <NextStep
+        open={step}
+        onOpenChange={setStep}
+        matchUp={matchUp}
+        squad={squad}
+        bonds={bonds}
+        readOnly={!operates}
+        start={onPlay === undefined ? undefined : { onStarted: onPlay }}
+      />
     </>
   )
 }

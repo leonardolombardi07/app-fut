@@ -88,7 +88,8 @@ function Row({
   children,
 }: {
   testId: string
-  heading: ReactNode
+  /** Absent: whoever draws the row names it. */
+  heading: ReactNode | undefined
   /** What is owed, or which criterion listed the names. */
   detail?: ReactNode
   action?: ReactNode
@@ -96,15 +97,19 @@ function Row({
 }) {
   return (
     <section className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
-      <div className="flex min-h-6 items-center gap-2">
-        <h3 className="shrink-0 text-xs font-semibold tracking-wide text-text-muted uppercase">
-          {heading}
-        </h3>
-        {detail === undefined ? null : (
-          <p className="min-w-0 flex-1 truncate text-sm font-semibold">{detail}</p>
-        )}
-        {action}
-      </div>
+      {heading === undefined && detail === undefined && action === undefined ? null : (
+        <div className="flex min-h-6 items-center gap-2">
+          {heading === undefined ? null : (
+            <h3 className="shrink-0 text-xs font-semibold tracking-wide text-text-muted uppercase">
+              {heading}
+            </h3>
+          )}
+          {detail === undefined ? null : (
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold">{detail}</p>
+          )}
+          {action}
+        </div>
+      )}
       <div className="flex flex-wrap gap-1.5">{children}</div>
     </section>
   )
@@ -123,7 +128,10 @@ export function ChangeRows({
   matchUp,
   squad,
   onAsk,
+  bare = false,
 }: {
+  /** Inside a block that already asks the question and says what is owed: only the answer. */
+  bare?: boolean
   part: 'leaves' | 'enters'
   matchUp: MatchUp
   squad: Squad
@@ -132,7 +140,7 @@ export function ChangeRows({
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
-  const { changes, needs, rules, sheetAt, resting } = matchUp
+  const { changes, needs, criteria, lots, sheetAt, resting } = matchUp
   const readOnly = onAsk === undefined
   /* With a place still to fill, the people leaving are named: any of them may be the one to play on. */
   const placesOpen = needs.some((need) => need.kind === 'enters')
@@ -153,36 +161,47 @@ export function ChangeRows({
     })
     if (leaving.length === 0 && (owed.length === 0 || readOnly)) return null
     const count = leaving.reduce((sum, change) => sum + change.out.length, 0)
-    /* Listed by the day's criterion: of a team that plays on, and not sent out by hand. */
+    /* Listed by the criterion: of a team that plays on, and not sent out by hand. */
     const byCriterion =
-      rules.leaves !== 'byHand' &&
+      criteria.leaves !== 'byHand' &&
       leaving.some(
         (change) => change.side !== undefined && change.out.some((id) => !resting.has(id)),
       )
-    const detail = readOnly ? undefined : owed.length > 0 ? (
-      intl.formatList(
-        owed.map((row) =>
-          intl.formatMessage({ id: 'nextMatch.leaves.owed' }, { count: row.count, team: row.team }),
-        ),
-        { type: 'unit', style: 'narrow' },
-      )
-    ) : byCriterion ? (
-      <span className="font-normal text-text-muted">
-        {dot}
-        <FormattedMessage
-          id={
-            rules.leaves === 'random'
-              ? 'nextMatch.leaves.by.random'
-              : 'nextMatch.leaves.by.mostPlayed'
-          }
-        />
-      </span>
-    ) : undefined
+    const drawn = lots.leaves
+    const detail =
+      readOnly || bare ? (
+        bare && byCriterion && drawn !== undefined ? (
+          <span className="font-normal text-text-muted">
+            <FormattedMessage id="nextStep.lots" values={{ count: drawn }} />
+          </span>
+        ) : undefined
+      ) : owed.length > 0 ? (
+        intl.formatList(
+          owed.map((row) =>
+            intl.formatMessage(
+              { id: 'nextMatch.leaves.owed' },
+              { count: row.count, team: row.team },
+            ),
+          ),
+          { type: 'unit', style: 'narrow' },
+        )
+      ) : byCriterion && criteria.leaves !== 'byHand' ? (
+        <span className="font-normal text-text-muted">
+          {dot}
+          <FormattedMessage id={`nextMatch.leaves.by.${criteria.leaves}`} />
+          {drawn === undefined ? null : (
+            <>
+              {dot}
+              <FormattedMessage id="nextStep.lots" values={{ count: drawn }} />
+            </>
+          )}
+        </span>
+      ) : undefined
     return (
       <Row
         testId="next-leaves"
         heading={
-          count === 0 ? (
+          bare ? undefined : count === 0 ? (
             <FormattedMessage id="nextMatch.leaves" />
           ) : (
             <FormattedMessage id="nextMatch.leaves.count" values={{ count }} />
@@ -190,7 +209,7 @@ export function ChangeRows({
         }
         {...(detail === undefined ? {} : { detail })}
         action={
-          !readOnly && byCriterion && rules.leaves === 'random' ? (
+          !readOnly && byCriterion && drawn !== undefined ? (
             <IconButton
               label={intl.formatMessage({ id: 'nextMatch.leaves.again' })}
               data-testid="next-draw-again"
@@ -242,11 +261,34 @@ export function ChangeRows({
     <Row
       testId="next-enters"
       heading={
-        count === 0 ? (
+        bare ? undefined : count === 0 ? (
           <FormattedMessage id="nextMatch.enters" />
         ) : (
           <FormattedMessage id="nextMatch.enters.count" values={{ count }} />
         )
+      }
+      {...(lots.enters === undefined
+        ? {}
+        : {
+            detail: (
+              <span className="font-normal text-text-muted">
+                <FormattedMessage id="nextStep.lots" values={{ count: lots.enters }} />
+              </span>
+            ),
+          })}
+      action={
+        !readOnly && lots.enters !== undefined ? (
+          <IconButton
+            label={intl.formatMessage({ id: 'nextMatch.leaves.again' })}
+            data-testid="next-draw-again-enters"
+            className="ml-auto"
+            onClick={() => {
+              matchUp.drawAgain()
+            }}
+          >
+            <Dices aria-hidden="true" />
+          </IconButton>
+        ) : undefined
       }
     >
       {coming.map((change) =>

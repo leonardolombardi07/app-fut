@@ -22,6 +22,7 @@ import { colon } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { nameOf } from '../../../../../-shared/use-squad'
 import { useLiveMatchUp } from '../../../-shared/match-up/use-live-match-up'
+import { NextStep } from '../../../-shared/next-match/next-step'
 import { useResenhaSide } from '../../../-shared/side-views'
 import { useTeamPages } from '../../../-shared/team-link'
 import { type SessionDay } from '../../../-shared/use-session-day'
@@ -32,21 +33,20 @@ import { ShirtsTable, type Upcoming } from './shirts-table'
 /**
  * "Por partida" on a day being played, for the group: it also knows the next
  * match as it stands and who is outside now (the stored plan and the day's
- * rules are the group's to read).
+ * rules are the group's to read). The next match opens its step, read-only
+ * for whoever may not run the board.
  */
 export function LiveByMatch({
   day,
   lead,
   operates,
-  onOpenNext,
 }: {
   day: SessionDay
   lead: ReactNode
   operates: boolean
-  /** Opens the next match. Absent: only read. */
-  onOpenNext?: (() => void) | undefined
 }) {
   const matchUp = useLiveMatchUp(day)
+  const [step, setStep] = useState(false)
   const { line, shown, selected } = matchUp
   const upcoming: Upcoming | undefined =
     line.length === 0 || selected?.choice.kind === 'bare'
@@ -59,9 +59,23 @@ export function LiveByMatch({
           outsideNext: line.flatMap((row) =>
             row.standing.where === 'outside' ? [row.playerId] : [],
           ),
-          onOpen: onOpenNext,
+          onOpen: () => {
+            setStep(true)
+          },
         }
-  return <ByMatch day={day} lead={lead} operates={operates} upcoming={upcoming} />
+  return (
+    <>
+      <ByMatch day={day} lead={lead} operates={operates} upcoming={upcoming} />
+      <NextStep
+        open={step}
+        onOpenChange={setStep}
+        matchUp={matchUp}
+        squad={day.squad}
+        bonds={day.bonds}
+        readOnly={!operates}
+      />
+    </>
+  )
 }
 
 /**

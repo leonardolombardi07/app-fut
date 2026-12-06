@@ -99,7 +99,7 @@ function teamOption(teamName: TeamNamer, team: BoardTeam): ComboboxOption<TeamId
 /**
  * Who played a match written down afterwards: one list of the ways to put it
  * together, then a preview of both squads, editable by hand. At the pitch the
- * next match is `NextMatchPanel` instead.
+ * next match is `NextStep` instead.
  */
 export function MatchUpPicker({
   matchUp,

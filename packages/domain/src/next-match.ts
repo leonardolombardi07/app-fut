@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { PlayerId, SessionId, TeamId } from './ids'
+import { EntersRule, LeavesRule } from './rotation-rules'
 import { TeamSheet } from './session'
 
 /*
@@ -42,6 +43,16 @@ export const NextMatchPlan = z.object({
    * leaves by draw, so every device lists the same people again.
    */
   draw: z.number().int().min(0).max(99).optional(),
+  /** This match's criterion for who gives a place. Absent: the day's (`RotationRules.leaves`). */
+  leaves: LeavesRule.optional(),
+  /** This match's criterion for who takes a place. Absent: the day's (`RotationRules.enters`). */
+  enters: EntersRule.optional(),
+  /**
+   * How many of the people outside the criterion brings in. Absent: as many
+   * as fit. Read tolerantly: a count above what fits is what fits. Someone
+   * named by hand (`picks`) is never counted.
+   */
+  count: z.number().int().min(0).max(22).optional(),
   /** Both sides spelled out by hand ("Escolher times" then edited): wins over everything above. */
   sides: z.object({ home: TeamSheet, away: TeamSheet, keepAsTeams: z.boolean() }).optional(),
 })
@@ -54,6 +65,9 @@ export function isEmptyNextPlan(plan: NextMatchPlan): boolean {
     plan.stays === undefined &&
     plan.sides === undefined &&
     plan.outside === undefined &&
+    plan.leaves === undefined &&
+    plan.enters === undefined &&
+    plan.count === undefined &&
     (plan.draw ?? 0) === 0 &&
     (plan.entering?.length ?? 0) === 0 &&
     (plan.picks?.length ?? 0) === 0 &&

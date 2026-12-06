@@ -1392,14 +1392,17 @@
                                 "enum": [
                                   "byHand",
                                   "mostPlayed",
-                                  "random"
+                                  "random",
+                                  "longestOn"
                                 ]
                               },
                               "enters": {
                                 "type": "string",
                                 "enum": [
                                   "line",
-                                  "byHand"
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
                                 ]
                               }
                             },
@@ -3824,14 +3827,17 @@
                                 "enum": [
                                   "byHand",
                                   "mostPlayed",
-                                  "random"
+                                  "random",
+                                  "longestOn"
                                 ]
                               },
                               "enters": {
                                 "type": "string",
                                 "enum": [
                                   "line",
-                                  "byHand"
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
                                 ]
                               }
                             },
@@ -4373,6 +4379,29 @@
                             "type": "integer",
                             "minimum": 0,
                             "maximum": 99
+                          },
+                          "leaves": {
+                            "type": "string",
+                            "enum": [
+                              "byHand",
+                              "mostPlayed",
+                              "random",
+                              "longestOn"
+                            ]
+                          },
+                          "enters": {
+                            "type": "string",
+                            "enum": [
+                              "line",
+                              "byHand",
+                              "leastPlayed",
+                              "random"
+                            ]
+                          },
+                          "count": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 22
                           },
                           "sides": {
                             "type": "object",
@@ -18919,14 +18948,17 @@
                             "enum": [
                               "byHand",
                               "mostPlayed",
-                              "random"
+                              "random",
+                              "longestOn"
                             ]
                           },
                           "enters": {
                             "type": "string",
                             "enum": [
                               "line",
-                              "byHand"
+                              "byHand",
+                              "leastPlayed",
+                              "random"
                             ]
                           }
                         },
@@ -27141,14 +27173,17 @@
                                 "enum": [
                                   "byHand",
                                   "mostPlayed",
-                                  "random"
+                                  "random",
+                                  "longestOn"
                                 ]
                               },
                               "enters": {
                                 "type": "string",
                                 "enum": [
                                   "line",
-                                  "byHand"
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
                                 ]
                               }
                             },
@@ -30038,6 +30073,29 @@
                                 "minimum": 0,
                                 "maximum": 99
                               },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random",
+                                  "longestOn"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 22
+                              },
                               "sides": {
                                 "type": "object",
                                 "properties": {
@@ -30336,6 +30394,29 @@
                                 "type": "integer",
                                 "minimum": 0,
                                 "maximum": 99
+                              },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random",
+                                  "longestOn"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand",
+                                  "leastPlayed",
+                                  "random"
+                                ]
+                              },
+                              "count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 22
                               },
                               "sides": {
                                 "type": "object",

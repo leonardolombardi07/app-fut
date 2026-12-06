@@ -74,12 +74,10 @@ export function byTurn(played: readonly PlayedMatch[]): (a: PlayerId, b: PlayerI
 }
 
 /**
- * Who gives a place first under "quem jogou mais partidas": most games today,
- * then most matches in a row on the pitch, then a coin that is the same on
- * every device. The reverse of it is who plays on.
+ * Matches in a row each person has been on the pitch, up to the last of those
+ * given: what "ha mais tempo em campo" compares. Absent: not in the last one.
  */
-export function byMostPlayed(played: readonly PlayedMatch[]): (a: PlayerId, b: PlayerId) => number {
-  const activity = activityOf(played)
+export function runsOf(played: readonly PlayedMatch[]): Map<PlayerId, number> {
   const run = new Map<PlayerId, number>()
   const still = new Set<PlayerId>()
   ;[...played].reverse().forEach(({ match, events }, index) => {
@@ -91,13 +89,7 @@ export function byMostPlayed(played: readonly PlayedMatch[]): (a: PlayerId, b: P
       else still.delete(id)
     }
   })
-  return function compare(a, b) {
-    return (
-      (activity.get(b)?.games ?? 0) - (activity.get(a)?.games ?? 0) ||
-      (run.get(b) ?? 0) - (run.get(a) ?? 0) ||
-      stableHash(`${a}:${played.length}:${a}`) - stableHash(`${b}:${played.length}:${b}`)
-    )
-  }
+  return run
 }
 
 export type LineStanding =
@@ -114,6 +106,8 @@ export type DayLineRow = {
   games: number
   /** Matches in a row not played, the one being played included; 0 when just played or playing. */
   outsideFor: number
+  /** Matches in a row on the pitch, the one being played included; 0 when outside. */
+  onFor: number
   /** Their team on the board, when they have one. */
   teamId?: TeamId
   /** Playing, or next, for a team that is not theirs. */
@@ -165,6 +159,7 @@ export function dayLine(input: DayLineInput): DayLineRow[] {
   const activity = activityOf(sequence)
   const finished = activityOf(played)
   const compare = byTurn(sequence)
+  const runs = runsOf(sequence)
 
   const people = new Set<PlayerId>(input.players.map((player) => player.id))
   for (const sides of [playing, next]) {
@@ -191,6 +186,7 @@ export function dayLine(input: DayLineInput): DayLineRow[] {
       playerId,
       games: finished.get(playerId)?.games ?? 0,
       outsideFor: sequence.length - 1 - (activity.get(playerId)?.last ?? -1),
+      onFor: runs.get(playerId) ?? 0,
     }
     const teamId = teamOf(playerId)
     const own = teamId === undefined ? {} : { teamId }
@@ -231,6 +227,7 @@ export function dayLine(input: DayLineInput): DayLineRow[] {
       standing: { where: 'outside', turn: index + 1 },
       games: finished.get(playerId)?.games ?? 0,
       outsideFor: sequence.length - 1 - (activity.get(playerId)?.last ?? -1),
+      onFor: runs.get(playerId) ?? 0,
       ...(teamId === undefined ? {} : { teamId }),
     })
   })

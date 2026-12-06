@@ -36,6 +36,7 @@ import { viewTotals } from '../../../-shared/ledger/totals'
 import { MatchRow } from '../-shared/match-row'
 import { useLiveMatchUp } from '../-shared/match-up/use-live-match-up'
 import { DayStrip, type StripSide } from '../-shared/next-match/day-strip'
+import { NextStep } from '../-shared/next-match/next-step'
 import { pickableMatches } from '../-shared/recording/match-picker-sheet'
 import { type TeamPages } from '../-shared/team-link'
 import { type SessionDay } from '../-shared/use-session-day'
@@ -434,7 +435,8 @@ function stripSide(side: PreviewSide): StripSide {
  */
 export function DayStripCard({ day }: { day: SessionDay }) {
   const matchUp = useLiveMatchUp(day)
-  const { play, squad } = day
+  const [step, setStep] = useState(false)
+  const { play, squad, bonds } = day
   const live = play.matches.find((match) => match.status === 'live')
   const events = live ? (play.eventsByMatch.get(live.id) ?? []) : []
   const home = live && sideStart(live, events, 'home')
@@ -449,7 +451,24 @@ export function DayStripCard({ day }: { day: SessionDay }) {
   }
   return (
     <div className="flex flex-col gap-1.5" data-testid="overview-day-strip">
-      <DayStrip now={now} next={next} line={matchUp.line} squad={squad} />
+      <DayStrip
+        now={now}
+        next={next}
+        line={matchUp.line}
+        squad={squad}
+        onOpen={() => {
+          setStep(true)
+        }}
+      />
+      {/* The same step the pitch opens; whoever may not run the board only reads it. */}
+      <NextStep
+        open={step}
+        onOpenChange={setStep}
+        matchUp={matchUp}
+        squad={squad}
+        bonds={bonds}
+        readOnly={!day.can('board.operate')}
+      />
     </div>
   )
 }
