@@ -255,36 +255,38 @@ function Registration({ championship, settings, save }: SectionProps) {
           }}
         />
         {closesAt ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <TextField
-              type="date"
-              label={intl.formatMessage({ id: 'game.day' })}
-              required
-              value={localDay(closesAt)}
-              data-testid="rules-closes-day"
-              onChange={(event) => {
-                const at = fromLocal(event.target.value, localTime(closesAt))
-                if (at)
-                  save({
-                    ...settings,
-                    registration: { ...registration, closesAt: at },
-                  })
-              }}
-            />
-            <TextField
-              type="time"
-              label={intl.formatMessage({ id: 'game.time' })}
-              required
-              value={localTime(closesAt)}
-              onChange={(event) => {
-                const at = fromLocal(localDay(closesAt), event.target.value)
-                if (at)
-                  save({
-                    ...settings,
-                    registration: { ...registration, closesAt: at },
-                  })
-              }}
-            />
+          <div className="@container">
+            <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+              <TextField
+                type="date"
+                label={intl.formatMessage({ id: 'game.day' })}
+                required
+                value={localDay(closesAt)}
+                data-testid="rules-closes-day"
+                onChange={(event) => {
+                  const at = fromLocal(event.target.value, localTime(closesAt))
+                  if (at)
+                    save({
+                      ...settings,
+                      registration: { ...registration, closesAt: at },
+                    })
+                }}
+              />
+              <TextField
+                type="time"
+                label={intl.formatMessage({ id: 'game.time' })}
+                required
+                value={localTime(closesAt)}
+                onChange={(event) => {
+                  const at = fromLocal(localDay(closesAt), event.target.value)
+                  if (at)
+                    save({
+                      ...settings,
+                      registration: { ...registration, closesAt: at },
+                    })
+                }}
+              />
+            </div>
           </div>
         ) : null}
         {!registrationOpen(competition, at) && closesAt ? (
@@ -494,48 +496,51 @@ function PeriodFields({ period }: { period: ReturnType<typeof usePeriod> }) {
   const intl = useIntl()
   const { fields } = period
   return (
-    <div className="grid grid-cols-2 gap-3">
-      <TextField
-        type="date"
-        label={intl.formatMessage({ id: 'rules.period.from' })}
-        required
-        value={fields.fromDay}
-        onChange={(event) => {
-          fields.setFromDay(event.target.value)
-        }}
-      />
-      <TextField
-        type="time"
-        label={intl.formatMessage({ id: 'game.time' })}
-        required
-        value={fields.fromTime}
-        onChange={(event) => {
-          fields.setFromTime(event.target.value)
-        }}
-      />
-      <TextField
-        type="date"
-        label={intl.formatMessage({ id: 'rules.period.to' })}
-        required
-        value={fields.toDay}
-        onChange={(event) => {
-          fields.setToDay(event.target.value)
-        }}
-      />
-      <TextField
-        type="time"
-        label={intl.formatMessage({ id: 'game.time' })}
-        required
-        value={fields.toTime}
-        onChange={(event) => {
-          fields.setToTime(event.target.value)
-        }}
-      />
-      {period.valid ? null : (
-        <p role="alert" className="col-span-2 text-sm text-danger">
-          <FormattedMessage id="rules.period.invalid" />
-        </p>
-      )}
+    /* Native date and time boxes do not fit side by side on a phone: they pair up once there is room. */
+    <div className="@container">
+      <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+        <TextField
+          type="date"
+          label={intl.formatMessage({ id: 'rules.period.from' })}
+          required
+          value={fields.fromDay}
+          onChange={(event) => {
+            fields.setFromDay(event.target.value)
+          }}
+        />
+        <TextField
+          type="time"
+          label={intl.formatMessage({ id: 'game.time' })}
+          required
+          value={fields.fromTime}
+          onChange={(event) => {
+            fields.setFromTime(event.target.value)
+          }}
+        />
+        <TextField
+          type="date"
+          label={intl.formatMessage({ id: 'rules.period.to' })}
+          required
+          value={fields.toDay}
+          onChange={(event) => {
+            fields.setToDay(event.target.value)
+          }}
+        />
+        <TextField
+          type="time"
+          label={intl.formatMessage({ id: 'game.time' })}
+          required
+          value={fields.toTime}
+          onChange={(event) => {
+            fields.setToTime(event.target.value)
+          }}
+        />
+        {period.valid ? null : (
+          <p role="alert" className="text-sm text-danger @sm:col-span-2">
+            <FormattedMessage id="rules.period.invalid" />
+          </p>
+        )}
+      </div>
     </div>
   )
 }

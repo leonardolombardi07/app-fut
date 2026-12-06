@@ -277,25 +277,28 @@ export function FilterBar({
       </div>
 
       {custom || period === 'custom' ? (
-        <div className="grid max-w-md grid-cols-2 gap-2">
-          <TextField
-            label={intl.formatMessage({ id: 'ledger.filter.from' })}
-            type="date"
-            value={filters.from ?? ''}
-            onChange={(event) => {
-              set({ from: event.target.value === '' ? undefined : event.target.value })
-            }}
-            data-testid="filter-from"
-          />
-          <TextField
-            label={intl.formatMessage({ id: 'ledger.filter.to' })}
-            type="date"
-            value={filters.to ?? ''}
-            onChange={(event) => {
-              set({ to: event.target.value === '' ? undefined : event.target.value })
-            }}
-            data-testid="filter-to"
-          />
+        /* Two native date boxes do not fit side by side on a phone: they pair up once there is room. */
+        <div className="@container max-w-md">
+          <div className="grid grid-cols-1 gap-2 @sm:grid-cols-2">
+            <TextField
+              label={intl.formatMessage({ id: 'ledger.filter.from' })}
+              type="date"
+              value={filters.from ?? ''}
+              onChange={(event) => {
+                set({ from: event.target.value === '' ? undefined : event.target.value })
+              }}
+              data-testid="filter-from"
+            />
+            <TextField
+              label={intl.formatMessage({ id: 'ledger.filter.to' })}
+              type="date"
+              value={filters.to ?? ''}
+              onChange={(event) => {
+                set({ to: event.target.value === '' ? undefined : event.target.value })
+              }}
+              data-testid="filter-to"
+            />
+          </div>
         </div>
       ) : null}
     </div>

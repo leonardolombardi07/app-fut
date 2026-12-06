@@ -100,28 +100,31 @@ function Form({
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField
-          type="date"
-          label={intl.formatMessage({ id: 'stats.period.from' })}
-          value={from}
-          max={todayKey}
-          data-testid="stats-period-from"
-          onChange={(event) => {
-            setFrom(event.target.value)
-          }}
-        />
-        <TextField
-          type="date"
-          label={intl.formatMessage({ id: 'stats.period.to' })}
-          value={to}
-          max={todayKey}
-          data-testid="stats-period-to"
-          {...(backwards ? { error: intl.formatMessage({ id: 'stats.period.backwards' }) } : {})}
-          onChange={(event) => {
-            setTo(event.target.value)
-          }}
-        />
+      {/* Two native date boxes pair up by the sheet's width, not the window's. */}
+      <div className="@container">
+        <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
+          <TextField
+            type="date"
+            label={intl.formatMessage({ id: 'stats.period.from' })}
+            value={from}
+            max={todayKey}
+            data-testid="stats-period-from"
+            onChange={(event) => {
+              setFrom(event.target.value)
+            }}
+          />
+          <TextField
+            type="date"
+            label={intl.formatMessage({ id: 'stats.period.to' })}
+            value={to}
+            max={todayKey}
+            data-testid="stats-period-to"
+            {...(backwards ? { error: intl.formatMessage({ id: 'stats.period.backwards' }) } : {})}
+            onChange={(event) => {
+              setTo(event.target.value)
+            }}
+          />
+        </div>
       </div>
       <SheetFooter>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
