@@ -25,12 +25,16 @@ import {
   type TeamColours,
   type TeamSize,
   type VenueUse,
+  type CompetitionDates,
+  datesOf,
+  sameDates,
+  type LocalDate,
 } from '@repo/domain'
 import { newId, now } from './clock'
 import { collections } from './collections'
 import { saveDecider, type DeciderInput } from './commands'
 import { stamp } from './match-log'
-import { send } from './send'
+import { reportStale, send } from './send'
 import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
@@ -51,6 +55,9 @@ export async function createChampionship(input: {
   preset?: string
   stages: Stage[]
   playersPerTeam: TeamSize
+  /** The first and last day of play, both included. */
+  startsOn: LocalDate
+  endsOn: LocalDate
   matchMinutes: number
   restMinutes: number
   /** Absent: the server's default. Given when copied from another championship. */
@@ -277,6 +284,25 @@ export function changeSettings(input: {
   const { competitionId, before, after } = input
   if (sameSettings(before, after)) return Promise.resolve(true)
   return send('changeCompetitionSettings', { competitionId, before, after })
+}
+
+/**
+ * The first and last day of play: a live edit, compare-and-set. Refused while
+ * a planned game would fall outside them.
+ */
+export function setCompetitionDates(input: {
+  competitionId: CompetitionId
+  after: CompetitionDates
+}): Promise<boolean> {
+  const competition = collections().competitions.get(input.competitionId)
+  if (!competition) return Promise.resolve(reportStale())
+  const before = datesOf(competition)
+  if (sameDates(before, input.after)) return Promise.resolve(true)
+  return send('setCompetitionDates', {
+    competitionId: input.competitionId,
+    before,
+    after: input.after,
+  })
 }
 
 /** The viewer read a championship's notices. It changes nothing shared. */

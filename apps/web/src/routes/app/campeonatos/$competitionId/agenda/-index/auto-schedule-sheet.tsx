@@ -155,6 +155,8 @@ function AutoScheduleSheetContent({
             label={intl.formatMessage({ id: 'game.day' })}
             required
             value={date}
+            min={competition.startsOn}
+            max={competition.endsOn}
             onChange={(event) => {
               setDate(event.target.value)
             }}

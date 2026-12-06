@@ -1,6 +1,9 @@
 import {
   Instant,
+  LocalDate,
   Membership,
+  calendarDay,
+  derivedDates,
   PlayerId,
   resourceNames,
   resources,
@@ -115,6 +118,56 @@ function withEveryTable(value: unknown): unknown {
   }
 }
 
+/** What the upgrade below reads of a stored row, loosely: the rest is checked by the parse. */
+const StoredCompetition = z.looseObject({
+  id: z.string(),
+  timeZone: z.string().optional(),
+  startsOn: z.string().optional(),
+})
+const StoredGame = z.looseObject({
+  context: z.looseObject({ competitionId: z.string().optional() }),
+  scheduledAt: z.string().optional(),
+  startedAt: z.string().optional(),
+})
+
+/**
+ * A blob saved before championships had dates (C13.13): each gets them from
+ * its games, from the first planned one to two months after the last (or
+ * today), so every game it has is inside and what is left can still be planned.
+ */
+function withCompetitionDates(value: unknown, today: LocalDate): unknown {
+  const parsed = z
+    .looseObject({
+      tables: z.looseObject({ competitions: z.array(z.unknown()), matches: z.array(z.unknown()) }),
+    })
+    .safeParse(value)
+  if (!parsed.success) return value
+  const { tables } = parsed.data
+  const games = tables.matches.flatMap((row) => {
+    const game = StoredGame.safeParse(row)
+    return game.success ? [game.data] : []
+  })
+  const competitions = tables.competitions.map((row) => {
+    const competition = StoredCompetition.safeParse(row)
+    if (!competition.success || competition.data.startsOn !== undefined) return row
+    const { id, timeZone = 'America/Sao_Paulo' } = competition.data
+    const own = games.flatMap((game) =>
+      game.context.competitionId === id
+        ? [
+            {
+              ...(game.scheduledAt === undefined
+                ? {}
+                : { scheduledAt: Instant.parse(game.scheduledAt) }),
+              ...(game.startedAt === undefined ? {} : { startedAt: Instant.parse(game.startedAt) }),
+            },
+          ]
+        : [],
+    )
+    return { ...competition.data, ...derivedDates(own, timeZone, today) }
+  })
+  return { ...parsed.data, tables: { ...tables, competitions } }
+}
+
 function deletionKey(kind: DeletionKind, id: string): string {
   return `${kind}:${id}`
 }
@@ -140,7 +193,12 @@ export function createDb(options: { seed: () => Seed; storage?: BlobStorage }): 
   function read(blob: string): boolean {
     let snapshot: z.infer<typeof Snapshot>
     try {
-      snapshot = Snapshot.parse(withEveryTable(upgraded(JSON.parse(blob))))
+      snapshot = Snapshot.parse(
+        withCompetitionDates(
+          withEveryTable(upgraded(JSON.parse(blob))),
+          LocalDate.parse(calendarDay(Date.now(), 'America/Sao_Paulo')),
+        ),
+      )
     } catch {
       return false
     }

@@ -301,6 +301,7 @@ Played games are facts and never change. A change of stages is applied with **an
 ### Scheduling
 
 - Courts are the venue's. A schedule shows games by court and time; games with no time wait in a tray.
+- **A championship has a first and a last day** (2026-12-06, C13.13): `startsOn` and `endsOn`, calendar days in its time zone, both included, required on `createCompetition` and changed live by `setCompetitionDates` (compare-and-set, in Regras under "Datas e tempo de jogo"). Every planned game falls between them: `planMatches` and `scheduleCompetitionMatch` refuse a new date outside (a game kept where it was, or postponed, is not checked again), and a change of dates that would leave a planned game outside is refused until the game moves. `competition-dates.ts` holds the rule (`gameDateProblem`, `gameDayProblem`, `gamesOutside`) and `allowedGameDays(competition)`, the `min` and `max` for any game's date input. A blob saved before them gets them from its games on load (`derivedDates`: from the first planned game, or today, to two months after the last); a new season keeps its source's length from today.
 - `clashesOf` warns, never refuses: a team in two games at once, a court used twice, or less rest than the competition asks.
 - Auto-scheduling is a pure function that fills slots (days, a time window, courts) with a round's games, and is applied as one command.
 

@@ -40,6 +40,7 @@ import { FormatCard } from './format-card'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { FormatCheck, useFormatCheck } from './stage-builder'
 import { ParticipantsField } from './participants-field'
+import { DatesField, defaultDates, parsedDates, todayOf, type DatesDraft } from './dates-field'
 import { PlacesField, courtSize, mainCourt } from './places-field'
 
 /** The organizer's two most asked-for changes to any format, applied to its knockouts. */
@@ -81,6 +82,8 @@ type Draft = {
   restMinutes: number
   /** Where it is played, the main place first; each with the courts it uses (none: all). */
   places: VenueUse[]
+  /** The first and last day of play. */
+  dates: DatesDraft
   /** What only a copy carries: kept as the source had it. */
   copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
 }
@@ -121,6 +124,8 @@ function draftFrom(
   names: StageNames,
   /** Who is in the group now: someone who left does not come back with the copy. */
   members: ReadonlySet<PlayerId>,
+  /** The days already typed: a copy is a new edition, never the source's dates. */
+  dates: DatesDraft,
 ): Draft {
   const preset = presetOf(source, names)
   const knockouts = source.stages.filter((stage) => stage.kind === 'knockout')
@@ -148,6 +153,7 @@ function draftFrom(
       main: source.venueId === undefined ? undefined : { venueId: source.venueId },
       uses: source.places ?? [],
     }),
+    dates,
     copied: {
       source,
       discipline: source.discipline,
@@ -213,6 +219,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     matchMinutes: 40,
     restMinutes: 0,
     places: [{ venueId: mainSlot(group).venueId, courtIds: [] }],
+    dates: defaultDates(todayOf(at)),
     copied: undefined,
   }
   const [draft, setDraft] = useState<Draft>(blank)
@@ -258,9 +265,10 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const hasKnockout = choice.kind === 'preset' && Boolean(presetStages?.some(isBracketStage))
   const nameError = draft.name.trim().length < 2
   const fewTeams = teamCount < fewest
+  const dates = parsedDates(draft.dates)
 
   async function submit(): Promise<void> {
-    if (nameError || fewTeams || !stages || !usable) {
+    if (nameError || fewTeams || !stages || !usable || dates === undefined) {
       setShowErrors(true)
       return
     }
@@ -280,6 +288,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       ...(choice.kind === 'preset' ? { preset: choice.preset } : {}),
       stages,
       playersPerTeam: TeamSize.parse(playersPerTeam),
+      ...dates,
       matchMinutes: draft.matchMinutes,
       restMinutes: draft.restMinutes,
       ...(draft.copied === undefined
@@ -369,8 +378,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
                       setChosen(id)
                       setDraft(
                         source
-                          ? draftFrom(source, draft.name, names, members)
-                          : { ...blank, name: draft.name },
+                          ? draftFrom(source, draft.name, names, members, draft.dates)
+                          : { ...blank, name: draft.name, dates: draft.dates },
                       )
                     }}
                     className={cn(
@@ -471,6 +480,15 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
                     : { places, format: next.format, playersPerTeam: undefined },
               )
             }}
+          />
+          <DatesField
+            value={draft.dates}
+            onChange={(next) => {
+              change({ dates: next })
+            }}
+            {...(showErrors && dates === undefined
+              ? { error: intl.formatMessage({ id: 'championship.dates.error' }) }
+              : {})}
           />
         </div>
 

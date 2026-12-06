@@ -120,7 +120,7 @@ export const league = {
     '{player} ({team}): {games, number, ::sign-always} {games, plural, one {jogo} other {jogos}} de suspensão',
   'ruling.lateEntry': '{player} inscrito fora do prazo no {team}',
 
-  'rules.timing': 'Tempo de jogo',
+  'rules.timing': 'Datas e tempo de jogo',
   'rules.timeZone': 'Fuso horário',
   'rules.timeZone.hint': 'Os horários de cada time e a agenda automática seguem este fuso.',
   'rules.discipline': 'Disciplina',

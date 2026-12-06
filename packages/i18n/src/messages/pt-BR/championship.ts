@@ -397,6 +397,15 @@ export const championship = {
   'championship.new.participants.open': 'Abrir a lista de participantes',
   'championship.new.participants.done': 'Pronto',
   'championship.new.places': 'Locais',
+  'championship.dates': 'Datas',
+  'championship.dates.start': 'Começa em',
+  'championship.dates.end': 'Termina em',
+  'championship.dates.help':
+    'O primeiro e o último dia de jogos, os dois incluídos. Todo jogo é marcado entre eles, e o agendamento automático só propõe dias dentro deles.',
+  'championship.dates.dayOutside': 'Escolha um dia entre {start} e {end}.',
+  'championship.dates.error': 'O fim vem no dia do início ou depois, em até dois anos.',
+  'championship.dates.outside':
+    '{count, plural, one {# jogo marcado fica fora dessas datas: mude-o antes.} other {# jogos marcados ficam fora dessas datas: mude-os antes.}}',
   'championship.new.places.help':
     'Onde os jogos acontecem: um local ou vários, cada um com os campos em uso. O primeiro é o principal, e o número de jogadores por time segue o campo dele.',
   'championship.new.places.change': 'Trocar o local',

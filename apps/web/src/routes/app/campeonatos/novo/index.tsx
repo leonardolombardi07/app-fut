@@ -26,6 +26,7 @@ import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import {
   createChampionship,
+  useNow,
   useGroup,
   useHomeGroupId,
   useStanding,
@@ -37,6 +38,13 @@ import { Screen, Section } from '../../-shared/screen'
 import { FormatCard } from '../-shared/format-card'
 import { type DraftTeam, TeamsField, teamsOfCount } from '../-shared/entrants'
 import { ParticipantsField } from '../-shared/participants-field'
+import {
+  DatesField,
+  defaultDates,
+  parsedDates,
+  todayOf,
+  type DatesDraft,
+} from '../-shared/dates-field'
 import { PlacesField, courtSize, mainCourt } from '../-shared/places-field'
 import { adjusted } from '../-shared/new-championship-sheet'
 import { FormatCheck, StageBuilder, newStage, useFormatCheck } from '../-shared/stage-builder'
@@ -95,6 +103,9 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       : format === group?.format
         ? group.playersPerTeam
         : formatTeamSize[format])
+  const at = useNow()
+  const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))
+  const parsed = parsedDates(dates)
   const [matchMinutes, setMatchMinutes] = useState(40)
   const [restMinutes, setRestMinutes] = useState(0)
   const [saving, setSaving] = useState(false)
@@ -117,7 +128,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const nameError = name.trim().length < 2
 
   async function create(): Promise<void> {
-    if (nameError || fewTeams || !stages || !usable) {
+    if (nameError || fewTeams || !stages || !usable || parsed === undefined) {
       setShowErrors(true)
       return
     }
@@ -137,6 +148,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
       ...(preset === 'custom' ? {} : { preset }),
       stages,
       playersPerTeam: TeamSize.parse(playersPerTeam),
+      ...parsed,
       matchMinutes,
       restMinutes,
       teams: draftTeams.map((team) => {
@@ -273,6 +285,15 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                       if (nextCourt !== undefined) setFormat(nextCourt.format)
                     }
                   }}
+                />
+              </div>
+              <div className="md:col-span-2">
+                <DatesField
+                  value={dates}
+                  onChange={setDates}
+                  {...(showErrors && parsed === undefined
+                    ? { error: intl.formatMessage({ id: 'championship.dates.error' }) }
+                    : {})}
                 />
               </div>
               <TextField

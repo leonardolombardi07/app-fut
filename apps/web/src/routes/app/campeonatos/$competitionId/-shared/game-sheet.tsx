@@ -2,6 +2,8 @@ import {
   fullName,
   PostponeReason,
   abandonmentOf,
+  allowedGameDays,
+  gameDayProblem,
   clashesOf,
   matchEdits,
   planOf,
@@ -17,6 +19,7 @@ import {
 import { Link } from '@tanstack/react-router'
 import { CalendarX2, CloudLightning, Flag, Play, RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { useFormat } from '@/lib/format'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -96,6 +99,7 @@ function GameBody({
   onClose: () => void
 }) {
   const intl = useIntl()
+  const format = useFormat()
   const teamName = useTeamName()
   const { competition, teams, events, view } = championship
   const log = events.get(match.id) ?? []
@@ -147,8 +151,13 @@ function GameBody({
 
   function schedule(nextDay: string, nextTime: string): void {
     const at = fromLocal(nextDay, nextTime)
-    if (at) change({ scheduledAt: at, postponed: null })
+    /* A day outside the championship's dates is said under the field, never sent. */
+    if (at && gameDayProblem(competition, nextDay) === undefined) {
+      change({ scheduledAt: at, postponed: null })
+    }
   }
+  const allowed = allowedGameDays(competition)
+  const dayProblem = day === '' ? undefined : gameDayProblem(competition, day)
 
   const teamOptions = competition.teams.map((team) => ({ value: team.id, label: teamName(team) }))
 
@@ -253,6 +262,19 @@ function GameBody({
               type="date"
               label={intl.formatMessage({ id: 'game.day' })}
               value={day}
+              min={allowed.min}
+              max={allowed.max}
+              {...(dayProblem === undefined
+                ? {}
+                : {
+                    error: intl.formatMessage(
+                      { id: 'championship.dates.dayOutside' },
+                      {
+                        start: format.date(`${allowed.min}T12:00:00`),
+                        end: format.date(`${allowed.max}T12:00:00`),
+                      },
+                    ),
+                  })}
               data-testid="game-day"
               onChange={(event) => {
                 setDay(event.target.value)

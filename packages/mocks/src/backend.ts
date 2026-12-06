@@ -66,6 +66,13 @@ import {
   competitionPlayers,
   balances,
   calendarDay,
+  addDays,
+  daysBetween,
+  datesOf,
+  gameDateProblem,
+  gamesOutside,
+  sameDates,
+  CompetitionDates,
   can,
   effectiveEntries,
   standingEntriesFor,
@@ -3656,6 +3663,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('conflict', 'This competition id is taken')
     }
     const size = input.playersPerTeam ?? formatTeamSize[input.format]
+    if (!CompetitionDates.safeParse(input).success) {
+      refuse('invalid', 'It ends on or after the day it starts, within two years')
+    }
     if (input.places !== undefined && input.places.length > 0 && input.venueId === undefined) {
       refuse('invalid', 'More venues need a main one')
     }
@@ -3684,6 +3694,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         cardOrder: [],
       })),
       playersPerTeam: size,
+      startsOn: input.startsOn,
+      endsOn: input.endsOn,
       ...defaultSettings,
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
@@ -3781,6 +3793,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     if (ctx.db.get('matches', input.matchId)) refuse('conflict', 'This match id is taken')
     planFits(ctx, competition, input.plan)
+    if (input.plan.scheduledAt !== null) gameDateFits(competition, input.plan.scheduledAt)
     ctx.db.put('matches', {
       id: input.matchId,
       context: {
@@ -3819,6 +3832,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         !samePlan({ ...before, reinforcements: after.reinforcements }, before)
       if (moved && !edits.has('schedule')) refuse('conflict', 'This game was played')
       planFits(ctx, competition, after)
+      /* Only a new date is checked: a game kept where it was, or postponed, stays as it is. */
+      if (after.scheduledAt !== null && after.scheduledAt !== before.scheduledAt) {
+        gameDateFits(competition, after.scheduledAt)
+      }
       return { match, after }
     })
     for (const { match, after } of games) applyPlan(ctx, match, after)
@@ -4004,6 +4021,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('competitions', { ...competition, ...after })
   },
 
+  setCompetitionDates(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    if (!sameDates(datesOf(competition), input.before)) {
+      refuse('conflict', 'Someone changed these dates')
+    }
+    if (
+      gamesOutside(competition, input.after, competitionMatches(ctx, competition.id)).length > 0
+    ) {
+      refuse('conflict', 'A planned game falls outside these dates: move it first')
+    }
+    ctx.db.put('competitions', { ...competition, ...input.after })
+  },
+
   setCompetitionPlaces(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
     const { before, after } = input
@@ -4107,6 +4137,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
           return team ? [{ ...team, order: Math.min(order, 99) }] : []
         }),
         series: { seriesId: series.id, season: input.season, division: division.division },
+        /* A new season runs as long as the last one did, from today. */
+        ...seasonDates(ctx, source),
         /* Only who was waiting carries over: a team's players move with their team. */
         players: competitionPlayers(source).filter(
           (id) => !source.teams.some((team) => teamRoster(team).includes(id)),
@@ -4551,6 +4583,22 @@ function planFits(ctx: Context, competition: Competition, plan: MatchPlan): void
   if (!competitionCourts(ctx, competition).has(plan.courtId)) {
     refuse('invalid', 'Not a court of this venue')
   }
+}
+
+/** The dates of a new season: as long as the one it follows, from today. */
+function seasonDates(ctx: Context, source: Competition): CompetitionDates {
+  const startsOn = LocalDate.parse(calendarDay(Date.parse(ctx.now), source.timeZone))
+  return {
+    startsOn,
+    endsOn: LocalDate.parse(addDays(startsOn, daysBetween(source.startsOn, source.endsOn))),
+  }
+}
+
+/** Refuse a game planned on a day outside the championship's dates. */
+function gameDateFits(competition: Competition, at: Instant): void {
+  const problem = gameDateProblem(competition, at)
+  if (problem === 'beforeStart') refuse('invalid', 'This day is before the championship starts')
+  if (problem === 'afterEnd') refuse('invalid', 'This day is after the championship ends')
 }
 
 /**
