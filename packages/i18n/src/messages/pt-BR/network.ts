@@ -385,6 +385,15 @@ export const network = {
 
   'me.title': 'Meu perfil',
   'me.view': 'Ver meu perfil no grupo',
+  'me.code.title': 'Seu código',
+  'me.code.help':
+    'Passe este código para o organizador de um grupo encontrar e convidar você. Fora dos seus grupos, só quem tem o código encontra você, e você ainda decide se aceita o convite. Gere um novo quando quiser: o antigo deixa de funcionar.',
+  'me.code.none': 'Você ainda não tem um código.',
+  'me.code.create': 'Criar código',
+  'me.code.copy': 'Copiar',
+  'me.code.copied': 'Copiado',
+  'me.code.renew': 'Gerar novo',
+  'me.code.needsAccount': 'Confirme seu celular para ter um código.',
   'me.verify.title': 'Verificações',
   'me.verify.phone': 'Celular',
   'me.verify.phone.done': 'Confirmado',

@@ -1,0 +1,235 @@
+import { z } from 'zod'
+import { MemberRole, type Membership } from './group'
+import { GroupId, GroupInvitationId, Instant, MembershipId, PlayerId } from './ids'
+import { shownPhoto } from './photo'
+import { PlayerCode, fullName, playerCodeAlphabet, playerCodeLength, type Player } from './player'
+
+/*
+ * People belong to the app, not to a group: one `Player`, a `Membership` per
+ * group. So an organizer can bring into their group someone who is already in
+ * the app. This file is who they may find, what they are shown of them, and
+ * how that person comes in (architecture.md section 6, "One person, many
+ * groups").
+ */
+
+/**
+ * How an organizer came to someone outside their group:
+ * - `groups`: they already share a group, so the organizer sees them there anyway.
+ * - `code`: the person handed over their code.
+ */
+export type Reach = 'groups' | 'code'
+
+/**
+ * Whether someone may find a person, and how. A minor is never found, by
+ * either way: an adult adds them by hand or their guardian brings them.
+ * Nobody else is: a name alone never reaches a stranger.
+ */
+export function reachOf(input: {
+  /** Groups the one searching is in. */
+  viewerGroups: ReadonlySet<GroupId>
+  /** Groups the person is in. */
+  playerGroups: ReadonlySet<GroupId>
+  player: Pick<Player, 'ageBand' | 'code'>
+  /** The code typed, if one was. */
+  code?: PlayerCode | undefined
+}): Reach | undefined {
+  if (input.player.ageBand === 'teen') return undefined
+  for (const group of input.playerGroups) if (input.viewerGroups.has(group)) return 'groups'
+  if (input.code !== undefined && input.player.code === input.code) return 'code'
+  return undefined
+}
+
+/**
+ * How someone already in the app comes into a group. A profile nobody claimed
+ * has nobody to ask, so it is added at once. Someone with an account is asked
+ * (`GroupInvitation`): a membership opens their contact to the group and lets
+ * its organizers rate them, so it is theirs to accept.
+ */
+export function joinWayOf(player: Pick<Player, 'account'>): 'now' | 'invitation' {
+  return player.account.kind === 'guest' ? 'now' : 'invitation'
+}
+
+/**
+ * What an organizer is shown of someone before that person is in their group:
+ * enough to recognise the right one and nothing else. Never contact, birth
+ * date, country, club, body measurements, position, ratings, playstyles,
+ * numbers, or the groups the two do not share.
+ */
+export type PersonCard = Pick<Player, 'firstName' | 'lastName' | 'nickname' | 'photo'> & {
+  playerId: PlayerId
+  /** Only adults are ever on a card. */
+  ageBand: 'adult'
+  /** Whether there is someone to ask. */
+  account: Player['account']['kind']
+  reach: Reach
+  /** Groups the organizer and the person are both in. Empty when found by code. */
+  groupsInCommon: GroupId[]
+}
+
+function personCardOf(player: Player, reach: Reach, groupsInCommon: GroupId[]): PersonCard {
+  const photo = shownPhoto(player)
+  return {
+    playerId: player.id,
+    firstName: player.firstName,
+    ...(player.lastName === undefined ? {} : { lastName: player.lastName }),
+    ...(player.nickname === undefined ? {} : { nickname: player.nickname }),
+    ...(photo === undefined ? {} : { photo }),
+    ageBand: 'adult',
+    account: player.account.kind,
+    reach,
+    groupsInCommon,
+  }
+}
+
+/** Without case or accents: "João" is found by "joao". */
+function folded(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .trim()
+}
+
+/**
+ * The code in what was typed or pasted: the code itself, however it was
+ * spaced or hyphenated, or the end of a link that carries it.
+ */
+export function codeIn(text: string): PlayerCode | undefined {
+  const whole = PlayerCode.safeParse(text.replace(/[\s-]/g, '').toUpperCase())
+  if (whole.success) return whole.data
+  const tail =
+    text
+      .trim()
+      .split(/[/=#?&\s]+/)
+      .at(-1) ?? ''
+  const parsed = PlayerCode.safeParse(tail.replace(/-/g, '').toUpperCase())
+  return parsed.success ? parsed.data : undefined
+}
+
+/**
+ * A code from random numbers, one per character. The domain has no
+ * randomness: the caller brings it. The real API mints codes itself.
+ */
+export function playerCodeFrom(numbers: readonly number[]): PlayerCode {
+  let code = ''
+  for (let index = 0; index < playerCodeLength; index++) {
+    const number = Math.abs(Math.trunc(numbers[index] ?? 0))
+    code += playerCodeAlphabet.charAt(number % playerCodeAlphabet.length)
+  }
+  return PlayerCode.parse(code)
+}
+
+/** "ABCD-2345": easier to read out and to type. */
+export function formatPlayerCode(code: PlayerCode): string {
+  const half = playerCodeLength / 2
+  return `${code.slice(0, half)}-${code.slice(half)}`
+}
+
+/** A name shorter than this finds nobody: one letter would list a whole group. */
+export const peopleQueryMin = 2
+
+/** How many people a search lists; typing more narrows it. */
+export const peopleSearchLimit = 20
+
+/**
+ * Who an organizer finds for a group by typing a name or a code: people not in
+ * that group whom they may reach (`reachOf`). By name, only those they share
+ * another group with; by code, the one person it belongs to. Sorted by name.
+ *
+ * The mock runs this over every row on the client; the real API runs it and
+ * returns the cards alone (architecture.md, "What the mock fakes").
+ */
+export function findPeople(input: {
+  query: string
+  viewerId: PlayerId
+  /** The group they would join. */
+  groupId: GroupId
+  players: Iterable<Player>
+  memberships: readonly Pick<Membership, 'groupId' | 'playerId'>[]
+}): PersonCard[] {
+  const text = folded(input.query)
+  if (text.length < peopleQueryMin) return []
+  const words = text.split(/\s+/)
+  const code = codeIn(input.query)
+
+  const groupsOf = new Map<PlayerId, Set<GroupId>>()
+  for (const { playerId, groupId } of input.memberships) {
+    const groups = groupsOf.get(playerId)
+    if (groups) groups.add(groupId)
+    else groupsOf.set(playerId, new Set([groupId]))
+  }
+  const none: ReadonlySet<GroupId> = new Set()
+  const viewerGroups = groupsOf.get(input.viewerId) ?? none
+
+  const cards: PersonCard[] = []
+  for (const player of input.players) {
+    if (player.id === input.viewerId) continue
+    const playerGroups = groupsOf.get(player.id) ?? none
+    if (playerGroups.has(input.groupId)) continue
+    const reach = reachOf({ viewerGroups, playerGroups, player, code })
+    if (reach === undefined) continue
+    const byCode = code !== undefined && player.code === code
+    if (!byCode) {
+      const names = folded(`${player.nickname ?? ''} ${fullName(player)}`)
+      if (!words.every((word) => names.includes(word))) continue
+    }
+    cards.push(
+      personCardOf(
+        player,
+        reach,
+        [...playerGroups].filter((group) => viewerGroups.has(group)),
+      ),
+    )
+  }
+  return cards
+    .sort((a, b) => fullName(a).localeCompare(fullName(b), 'pt-BR'))
+    .slice(0, peopleSearchLimit)
+}
+
+/**
+ * A group asking someone who has an account to join it. It is not a
+ * membership: until it is accepted the group sees and may do nothing more
+ * with the person than before, and no roster, list or balance knows of it.
+ * Rows are kept once answered, so a refusal is remembered.
+ */
+export const GroupInvitation = z.object({
+  id: GroupInvitationId,
+  groupId: GroupId,
+  playerId: PlayerId,
+  /** The membership it becomes when accepted: made by the caller, like every id. */
+  membershipId: MembershipId,
+  /** The role offered. The person sees it before answering. */
+  role: MemberRole,
+  invitedBy: PlayerId,
+  invitedAt: Instant,
+  status: z.enum(['pending', 'accepted', 'declined', 'withdrawn']),
+  /** When it was answered or withdrawn. Absent while pending. */
+  closedAt: Instant.optional(),
+})
+export type GroupInvitation = z.infer<typeof GroupInvitation>
+
+/** After a refusal, how long a group waits before it may ask the same person again. */
+export const reinviteAfterDays = 30
+
+const dayMs = 24 * 60 * 60 * 1000
+
+/**
+ * Why a group may not invite someone now: it already asked and waits, or they
+ * said no less than `reinviteAfterDays` ago. `undefined`: it may ask.
+ */
+export function invitationBlock(
+  invitations: readonly Pick<GroupInvitation, 'groupId' | 'playerId' | 'status' | 'closedAt'>[],
+  pair: { groupId: GroupId; playerId: PlayerId },
+  now: Instant,
+): 'pending' | 'declined' | undefined {
+  const theirs = invitations.filter(
+    (row) => row.groupId === pair.groupId && row.playerId === pair.playerId,
+  )
+  if (theirs.some((row) => row.status === 'pending')) return 'pending'
+  const since = Date.parse(now) - reinviteAfterDays * dayMs
+  const refused = theirs.some(
+    (row) =>
+      row.status === 'declined' && row.closedAt !== undefined && Date.parse(row.closedAt) > since,
+  )
+  return refused ? 'declined' : undefined
+}

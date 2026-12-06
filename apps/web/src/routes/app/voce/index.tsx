@@ -14,6 +14,7 @@ import { KeeperCard } from '../-shared/keeper-card'
 import { useMyGroups } from '../-shared/my-groups'
 import { Screen, Section } from '../-shared/screen'
 import { Beyond } from './-index/beyond'
+import { Invitations } from './-index/invitations'
 import { Numbers } from './-index/numbers'
 import { Reviews } from './-index/reviews'
 import { Week } from './-index/week'
@@ -75,6 +76,8 @@ function YouScreen() {
       {/* On a phone one column in priority order; from desktop, the rest sits beside the week. */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start lg:gap-8">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+          {/* A group asking them in comes before everything: it waits on their answer. */}
+          <Invitations viewerId={viewer.playerId} />
           {mine.length === 0 ? (
             <EmptyState
               title={intl.formatMessage({ id: 'home.noGroup.title' })}

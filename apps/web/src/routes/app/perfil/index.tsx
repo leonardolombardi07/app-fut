@@ -17,6 +17,7 @@ import { NotFound } from '../-shared/not-found'
 import { Screen, Section } from '../-shared/screen'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { pageHead } from '@/lib/head'
+import { CodeCard } from './-index/code-card'
 
 export const Route = createFileRoute('/app/perfil/')({
   head: () => pageHead({ title: 'meta.profile.title' }),
@@ -112,6 +113,8 @@ function MeScreen() {
               </div>
             </Card>
           </Section>
+
+          <CodeCard player={player} />
 
           <DetailsEditor player={player} />
           <ContactEditor player={player} />

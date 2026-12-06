@@ -97,6 +97,7 @@ import {
   RateId,
   StaffId,
   VenueMediaId,
+  GroupInvitationId,
 } from './ids'
 import {
   BillingPeriod,
@@ -126,6 +127,7 @@ import {
   momentIsEmpty,
 } from './match'
 import { Markdown } from './markdown'
+import { GroupInvitation } from './people'
 import { Photo } from './photo'
 import {
   Fraction,
@@ -151,6 +153,7 @@ import {
   HeightCm,
   PersonName,
   Player,
+  PlayerCode,
   Position,
   SkillMoves,
   WeakFoot,
@@ -235,6 +238,8 @@ export const resources = {
   availabilities: PlayerAvailability,
   reviews: Review,
   overrides: PolicyOverride,
+  /** Groups asking account holders to join: to the group's organizers and to the person asked. */
+  groupInvitations: GroupInvitation,
 } as const
 
 export type ResourceName = keyof typeof resources
@@ -1838,6 +1843,65 @@ export const commands = {
   setSessionCourtCost: command({
     input: z.object({ sessionId: SessionId, courtCost: Centavos }),
     touches: ['sessions'],
+  }),
+
+  /* People already in the app (people.ts; architecture.md section 6) */
+  /**
+   * Bring into a group a profile nobody claimed: there is nobody to ask, so
+   * the membership starts at once, with the group's own view of them empty
+   * (no attributes, no playstyles, billed per pelada). Refused for someone
+   * with an account (`inviteToGroup`), for a minor, and for anyone the actor
+   * may not reach (`reachOf`).
+   */
+  addExistingPlayer: command({
+    input: z.object({
+      groupId: GroupId,
+      playerId: PlayerId,
+      membershipId: MembershipId,
+      /** Absent: a guest. */
+      role: MemberRole.optional(),
+      /** The code they were found by, when that is how. */
+      code: PlayerCode.optional(),
+    }),
+    touches: ['memberships'],
+  }),
+  /**
+   * Ask someone who has an account to join a group. Nothing of theirs opens
+   * to the group until they accept. Refused for a minor, for anyone the actor
+   * may not reach, while an earlier invitation waits, and for
+   * `reinviteAfterDays` after they said no.
+   */
+  inviteToGroup: command({
+    input: z.object({
+      invitationId: GroupInvitationId,
+      groupId: GroupId,
+      playerId: PlayerId,
+      /** The membership it becomes if accepted. */
+      membershipId: MembershipId,
+      role: MemberRole.optional(),
+      code: PlayerCode.optional(),
+    }),
+    touches: ['groupInvitations'],
+  }),
+  /** By the person invited. Accepting starts the membership. */
+  answerGroupInvitation: command({
+    input: z.object({ invitationId: GroupInvitationId, accept: z.boolean() }),
+    touches: ['groupInvitations', 'memberships'],
+  }),
+  /** By an organizer of the group, while it waits. */
+  withdrawGroupInvitation: command({
+    input: z.object({ invitationId: GroupInvitationId }),
+    touches: ['groupInvitations'],
+  }),
+  /**
+   * The actor's own code, to hand to an organizer. A new one ends the old;
+   * `null` leaves them with none. Adults with an account only. The caller
+   * brings the code as it brings ids in this contract; the real API should
+   * mint it itself and refuse one that is taken.
+   */
+  setPlayerCode: command({
+    input: z.object({ code: PlayerCode.nullable() }),
+    touches: ['players'],
   }),
 } as const
 

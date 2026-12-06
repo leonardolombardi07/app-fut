@@ -75,6 +75,20 @@ export const PersonName = z.string().trim().min(1).max(40)
 /** The name the group calls someone by, e.g. "Rafa". Absent: their first name. */
 export const DisplayName = z.string().trim().min(1).max(24)
 
+/** The letters and digits a person's code is made of: none that reads as another (no 0, O, 1 or I). */
+export const playerCodeAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+export const playerCodeLength = 8
+
+/**
+ * The code a person hands to an organizer to be found (`people.ts`): short,
+ * random, and replaced whenever they like, which ends the old one.
+ */
+export const PlayerCode = z
+  .string()
+  .regex(new RegExp(`^[${playerCodeAlphabet}]{${String(playerCodeLength)}}$`), 'A person code')
+  .brand<'PlayerCode'>()
+export type PlayerCode = z.infer<typeof PlayerCode>
+
 /** How good a player is at tricks and moves, 1 to 5, as stars. */
 export const SkillMoves = z.number().int().min(1).max(5)
 export type SkillMoves = z.infer<typeof SkillMoves>
@@ -172,6 +186,12 @@ export const Player = z.object({
   contact: PlayerContact.optional(),
   /** Their picture, a square `Photo`. Read through `shownPhoto`: a minor's is never shown. */
   photo: PhotoId.optional(),
+  /**
+   * What they give an organizer to be found by. Absent: they made none, and
+   * nobody outside their groups finds them. Theirs alone to set
+   * (`setPlayerCode`); never a minor's. Read it only through `reachOf`.
+   */
+  code: PlayerCode.optional(),
 })
 export type Player = z.infer<typeof Player>
 
