@@ -351,7 +351,8 @@ function nudgeUntil<Key>(
 /**
  * Set a group as the link says. With `keep`, the other rated groups of the
  * position move the other way until the overall is back where it was; groups
- * nobody rated stay unrated. When they cannot (all at an end), the overall
+ * nobody rated stay unrated, and rating one for the first time moves nothing
+ * else. When they cannot (all at an end), the overall
  * moves by what is left.
  */
 export function editGroup(
@@ -363,7 +364,18 @@ export function editGroup(
 ): Attributes {
   const moved = setGroup(attributes, group, target)
   const before = overallOf(attributes, position)
-  if (link === 'follow' || before === null || !canKeepOverall(position)) return moved
+  /*
+   * Rating a group nobody rated yet is adding to the overall, not moving
+   * within it: the others stay put, or a first rating would drag them.
+   */
+  if (
+    link === 'follow' ||
+    before === null ||
+    groupValue(attributes, group) === null ||
+    !canKeepOverall(position)
+  ) {
+    return moved
+  }
   const others = groupsFor(position).filter(
     (other) => other !== group && groupValue(attributes, other) !== null,
   )

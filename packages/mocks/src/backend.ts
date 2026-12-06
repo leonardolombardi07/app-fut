@@ -55,7 +55,6 @@ import {
   OverrideId,
   birthDateParts,
   competitionTeamsProblem,
-  defaultPosition,
   emptyLineup,
   formatTeamSize,
   matchEdits,
@@ -1922,7 +1921,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       id: input.playerId,
       firstName: input.firstName,
       ...(input.lastName === undefined ? {} : { lastName: input.lastName }),
-      position: defaultPosition(input.goalkeeper),
+      /* Only a goalkeeper says where they play here: anyone else has no position yet. */
+      ...(input.goalkeeper ? { position: 'goalkeeper' as const } : {}),
       account: input.phoneConfirmed
         ? { kind: 'claimed', identityVerified: false }
         : { kind: 'guest' },

@@ -32,7 +32,7 @@ import {
 } from '@/lib/data'
 import { normalize } from '@/lib/search'
 import { Comparison } from './add-person/comparison'
-import { CopyButton, type CopySection } from './add-person/copy-button'
+import { CopyFrom, hasSection, type CopySection } from './add-person/copy-button'
 import { StartFrom, type Source } from './add-person/start-from'
 import { DetailsFields, type Details, type DetailsChange } from './details-editor'
 import { PhotoField, type PhotoValue } from './photo/photo-field'
@@ -248,6 +248,12 @@ function AddPersonDrawer({
     setCopied({ section, name })
   }
 
+  /** Copy a section from someone picked beside it, who becomes the starting player too. */
+  function copyPicked(section: CopySection, from: Source): void {
+    setSourceId(from.membership.id)
+    copy(section, from)
+  }
+
   /** All of how they play; playstyles and attributes only for whoever rates. */
   function copyAll(from: Source): void {
     const main = from.player.position
@@ -302,7 +308,8 @@ function AddPersonDrawer({
       onAdded?.(playerId)
       return
     }
-    /* Ready for the next one: same role and position, nothing else carried over. */
+    /* Ready for the next one: same role and position, nothing else carried over. Organizer is never carried: it is chosen for one person. */
+    if (role === 'admin') setRole('guest')
     setAdded(called === '' ? first : called)
     setNickname('')
     setFirstName('')
@@ -496,20 +503,17 @@ function AddPersonDrawer({
                   choosePosition(next === '' ? undefined : next)
                 }}
               />
-              {source === undefined || sourceName === undefined ? null : (
-                <div className="flex flex-col gap-1">
-                  <span className="self-start">
-                    <CopyButton
-                      section="position"
-                      name={sourceName}
-                      onCopy={() => {
-                        copy('position', source)
-                      }}
-                    />
-                  </span>
-                  {copiedNote('position')}
-                </div>
-              )}
+              <div className="flex flex-col gap-1">
+                <CopyFrom
+                  section="position"
+                  source={source}
+                  members={members}
+                  onCopy={(from) => {
+                    copyPicked('position', from)
+                  }}
+                />
+                {copiedNote('position')}
+              </div>
             </div>
           </form>
 
@@ -525,20 +529,17 @@ function AddPersonDrawer({
               />
             </summary>
             <div className="flex flex-col gap-4 border-t border-border p-3">
-              {source === undefined || sourceName === undefined ? null : (
-                <div className="flex flex-col gap-1">
-                  <span className="self-start">
-                    <CopyButton
-                      section="details"
-                      name={sourceName}
-                      onCopy={() => {
-                        copy('details', source)
-                      }}
-                    />
-                  </span>
-                  {copiedNote('details')}
-                </div>
-              )}
+              <div className="flex flex-col gap-1">
+                <CopyFrom
+                  section="details"
+                  source={source}
+                  members={members}
+                  onCopy={(from) => {
+                    copyPicked('details', from)
+                  }}
+                />
+                {copiedNote('details')}
+              </div>
               <DetailsFields
                 details={{
                   ...known,
@@ -564,22 +565,17 @@ function AddPersonDrawer({
                 hintId="create.player.playstyles.hint"
                 testId="person-playstyles"
               />
-              {source === undefined ||
-              sourceName === undefined ||
-              (source.membership.playstyles ?? []).length === 0 ? null : (
-                <div className="flex flex-col gap-1">
-                  <span className="self-start">
-                    <CopyButton
-                      section="playstyles"
-                      name={sourceName}
-                      onCopy={() => {
-                        copy('playstyles', source)
-                      }}
-                    />
-                  </span>
-                  {copiedNote('playstyles')}
-                </div>
-              )}
+              <div className="flex flex-col gap-1">
+                <CopyFrom
+                  section="playstyles"
+                  source={source}
+                  members={members}
+                  onCopy={(from) => {
+                    copyPicked('playstyles', from)
+                  }}
+                />
+                {copiedNote('playstyles')}
+              </div>
             </section>
           ) : null}
         </div>
@@ -596,7 +592,16 @@ function AddPersonDrawer({
             </h3>
             {source === undefined ||
             sourceName === undefined ||
-            Object.keys(source.membership.attributes).length === 0 ? null : (
+            !hasSection('attributes', source) ? (
+              <CopyFrom
+                section="attributes"
+                source={undefined}
+                members={members}
+                onCopy={(from) => {
+                  copyPicked('attributes', from)
+                }}
+              />
+            ) : (
               <Comparison
                 name={sourceName}
                 theirs={source.membership.attributes}

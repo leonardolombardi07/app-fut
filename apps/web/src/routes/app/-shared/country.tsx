@@ -85,18 +85,16 @@ function useOwnCountry(): CountryCode {
 export function useCountryOptions(): readonly { code: CountryCode; name: string }[] {
   const intl = useIntl()
   const own = useOwnCountry()
-  return useMemo(
-    () =>
-      countryCodes
-        .map((value) => {
-          const code = CountryCode.parse(value)
-          return { code, name: intl.formatDisplayName(code, { type: 'region' }) ?? code }
-        })
-        .sort(
-          (a, b) =>
-            Number(b.code === own) - Number(a.code === own) ||
-            a.name.localeCompare(b.name, intl.locale),
-        ),
-    [intl, own],
-  )
+  return useMemo(() => {
+    /* The reader's own country first, then Brazil, where most groups play. */
+    function rank(code: CountryCode): number {
+      return code === own ? 2 : code === homeCountry ? 1 : 0
+    }
+    return countryCodes
+      .map((value) => {
+        const code = CountryCode.parse(value)
+        return { code, name: intl.formatDisplayName(code, { type: 'region' }) ?? code }
+      })
+      .sort((a, b) => rank(b.code) - rank(a.code) || a.name.localeCompare(b.name, intl.locale))
+  }, [intl, own])
 }
