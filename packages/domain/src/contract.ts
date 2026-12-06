@@ -1008,6 +1008,21 @@ export const commands = {
     touches: ['matches', 'competitions', 'competitionLog'],
   }),
   /**
+   * A championship game back to before kick-off, to be played or entered
+   * again: every line that stands is voided (`voids`, one per line, ids made
+   * by the caller), and the game is scheduled again with no sides. Its date,
+   * court and asked reinforcements stay. Refused when the lines named are not
+   * exactly those standing now (someone logged meanwhile).
+   */
+  resetGame: command({
+    input: z.object({
+      matchId: MatchId,
+      at: Instant,
+      voids: z.array(z.object({ eventId: MatchEventId, targetId: MatchEventId })).max(500),
+    }),
+    touches: ['matches', 'matchEvents', 'competitions', 'competitionLog'],
+  }),
+  /**
    * The colours one side wore in this match, such as other shirts in a clash.
    * Written on the match's copy of the side, so the team keeps its own.
    * `null`: no colours of its own in this match. Only a match that has its sides (a championship

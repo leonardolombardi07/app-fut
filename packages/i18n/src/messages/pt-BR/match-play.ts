@@ -48,6 +48,33 @@ export const matchPlay = {
   'match.sides.swap': 'Trocar mando',
   'game.page.back': 'Jogos',
   'game.page.plan': 'Planejar jogo',
+  'game.page.date': 'Data e hora',
+  'game.page.date.none': 'Marcar data',
+  'game.date.title': 'Data do jogo',
+  'game.date.help':
+    'Só a data e a hora deste jogo. Quadra, árbitro, adiamento e W.O. ficam em "Planejar jogo".',
+  'game.date.save': 'Salvar data',
+  'game.date.missing': 'Escolha o dia e a hora.',
+  'game.reset': 'Resetar jogo',
+  'game.reset.title': 'Resetar este jogo?',
+  'game.reset.description':
+    'O jogo volta a antes do início, para ser jogado ou lançado de novo. Deixa de valer: {lost}. A classificação, a chave e os números deixam de contar este jogo até ele ter um novo resultado. Não dá para desfazer.',
+  'game.reset.lost.goals': '{count, plural, one {# gol} other {# gols}}',
+  'game.reset.lost.cards': '{count, plural, one {# cartão} other {# cartões}}',
+  'game.reset.lost.others': '{count, plural, one {# outro lance} other {# outros lances}}',
+  'game.reset.lost.lineups': 'as escalações',
+  'game.reset.lost.walkover': 'o W.O.',
+  'game.reset.lost.abandoned': 'a interrupção',
+  'game.reset.lost.decider': 'quem venceu no desempate',
+  'game.reset.lost.result': 'o placar',
+  'game.reset.confirm': 'Resetar jogo',
+  'game.reset.keep': 'Manter como está',
+  'game.page.notReady.title': 'Monte os times primeiro',
+  'game.page.notReady':
+    '{teams} ainda {count, plural, one {não tem jogadores} other {não têm jogadores}}: o jogo começa depois que os dois times estiverem montados.',
+  'game.page.notReady.help':
+    'Gols, passes e cartões de um jogo vão só para quem está nos dois times dele. Por isso o campeonato pede os times montados antes de começar o jogo ou lançar o placar.',
+  'game.page.notReady.action': 'Montar times',
   'game.page.lineups.ahead':
     'As escalações saem quando o jogo começa. Até lá, cada time joga com o seu elenco:',
   'game.page.timeline.ahead': 'Os lances ficam para quando o jogo começar.',

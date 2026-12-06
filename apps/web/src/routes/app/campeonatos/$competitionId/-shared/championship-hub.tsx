@@ -484,7 +484,11 @@ export function ChampionshipHub({
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}
               /* On a phone the tabs are the bottom bar (`HubBar`); five tabs and "Mais" fit from a tablet up. */
-              className="scroll-strip hidden gap-1.5 overflow-x-auto px-4 md:flex md:flex-wrap @2xl/hub:px-8"
+              /* A game's page has one header: its arrow back to the games, no tabs over it (C13.10). */
+              className={cn(
+                'scroll-strip hidden gap-1.5 overflow-x-auto px-4 @2xl/hub:px-8',
+                !deep && 'md:flex md:flex-wrap',
+              )}
             >
               {shownTabs.map((item) => {
                 const active = item === currentTab
@@ -544,7 +548,7 @@ export function ChampionshipHub({
                 </Menu>
               )}
             </nav>
-            {currentTab && currentTab.links.length > 1 ? (
+            {!deep && currentTab && currentTab.links.length > 1 ? (
               <nav
                 aria-label={intl.formatMessage({ id: currentTab.label })}
                 className="scroll-strip flex gap-4 overflow-x-auto px-4 md:-mb-2 @2xl/hub:px-8"

@@ -52,11 +52,14 @@ export function GameSheet({
   matchId,
   courts,
   onClose,
+  dated = true,
 }: {
   championship: Championship
   matchId: Match['id'] | undefined
   courts: readonly Court[]
   onClose: () => void
+  /** Whether the day and time are here: a game's page moves its date in a sheet of its own (C13.8). */
+  dated?: boolean
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -74,7 +77,13 @@ export function GameSheet({
       footer={match ? gameFooter(championship, match) : undefined}
     >
       {match ? (
-        <GameBody championship={championship} match={match} courts={courts} onClose={onClose} />
+        <GameBody
+          championship={championship}
+          match={match}
+          courts={courts}
+          onClose={onClose}
+          dated={dated}
+        />
       ) : null}
     </Sheet>
   )
@@ -91,10 +100,12 @@ function GameBody({
   match,
   courts,
   onClose,
+  dated,
 }: {
   championship: Championship
   match: Match
   courts: readonly Court[]
+  dated: boolean
   /** Leaving for the game's page closes the sheet, also when it is that page that opened it. */
   onClose: () => void
 }) {
@@ -258,42 +269,46 @@ function GameBody({
         </h3>
         {edits.has('schedule') ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <TextField
-              type="date"
-              label={intl.formatMessage({ id: 'game.day' })}
-              value={day}
-              min={allowed.min}
-              max={allowed.max}
-              {...(dayProblem === undefined
-                ? {}
-                : {
-                    error: intl.formatMessage(
-                      { id: 'championship.dates.dayOutside' },
-                      {
-                        start: format.date(`${allowed.min}T12:00:00`),
-                        end: format.date(`${allowed.max}T12:00:00`),
-                      },
-                    ),
-                  })}
-              data-testid="game-day"
-              onChange={(event) => {
-                setDay(event.target.value)
-                schedule(event.target.value, time || '20:00')
-              }}
-            />
-            <TextField
-              type="time"
-              label={intl.formatMessage({ id: 'game.time' })}
-              value={time}
-              step={300}
-              data-testid="game-time"
-              onChange={(event) => {
-                setTime(event.target.value)
-              }}
-              onBlur={() => {
-                if (day && time) schedule(day, time)
-              }}
-            />
+            {dated ? (
+              <>
+                <TextField
+                  type="date"
+                  label={intl.formatMessage({ id: 'game.day' })}
+                  value={day}
+                  min={allowed.min}
+                  max={allowed.max}
+                  {...(dayProblem === undefined
+                    ? {}
+                    : {
+                        error: intl.formatMessage(
+                          { id: 'championship.dates.dayOutside' },
+                          {
+                            start: format.date(`${allowed.min}T12:00:00`),
+                            end: format.date(`${allowed.max}T12:00:00`),
+                          },
+                        ),
+                      })}
+                  data-testid="game-day"
+                  onChange={(event) => {
+                    setDay(event.target.value)
+                    schedule(event.target.value, time || '20:00')
+                  }}
+                />
+                <TextField
+                  type="time"
+                  label={intl.formatMessage({ id: 'game.time' })}
+                  value={time}
+                  step={300}
+                  data-testid="game-time"
+                  onChange={(event) => {
+                    setTime(event.target.value)
+                  }}
+                  onBlur={() => {
+                    if (day && time) schedule(day, time)
+                  }}
+                />
+              </>
+            ) : null}
             <Combobox
               label={intl.formatMessage({ id: 'game.court' })}
               value={plan.courtId ?? ''}
