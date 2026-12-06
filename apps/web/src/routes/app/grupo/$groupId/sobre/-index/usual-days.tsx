@@ -25,12 +25,15 @@ export function UsualDays({
   group,
   editable,
   title,
+  help,
   footer,
 }: {
   group: Group
   editable: boolean
   title: string
-  /** Under the list: a hint, a link. */
+  /** What the days are for, behind the "?" beside the title. */
+  help?: string
+  /** Under the list: a link. */
   footer?: ReactNode
 }) {
   const venues = useVenues()
@@ -43,6 +46,7 @@ export function UsualDays({
   return (
     <Section
       title={title}
+      {...(help === undefined ? {} : { help })}
       action={
         editable ? (
           <Button

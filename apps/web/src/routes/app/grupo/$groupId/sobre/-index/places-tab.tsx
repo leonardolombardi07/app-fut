@@ -23,14 +23,13 @@ export function PlacesTab({ group, editable }: { group: Group; editable: boolean
         group={group}
         editable={editable}
         title={intl.formatMessage({ id: 'group.slots.title' })}
-        footer={
-          <p className="text-sm text-text-muted">
-            <FormattedMessage id="group.slots.hint" />
-          </p>
-        }
+        help={intl.formatMessage({ id: 'group.slots.hint' })}
       />
 
-      <Section title={intl.formatMessage({ id: 'group.venues.title' })}>
+      <Section
+        title={intl.formatMessage({ id: 'group.venues.title' })}
+        help={intl.formatMessage({ id: 'group.venues.hint' })}
+      >
         <ul className="grid grid-cols-1 gap-2" data-testid="group-venues">
           {usual.map((venue) => (
             <li key={venue.id}>
@@ -38,9 +37,6 @@ export function PlacesTab({ group, editable }: { group: Group; editable: boolean
             </li>
           ))}
         </ul>
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="group.venues.hint" />
-        </p>
       </Section>
     </div>
   )

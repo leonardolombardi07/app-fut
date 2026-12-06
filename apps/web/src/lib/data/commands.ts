@@ -51,6 +51,7 @@ import {
   type TeamColours,
   type TeamSheet,
   type Tie,
+  type UsualSlots,
   type WeakFoot,
   type VenueUse,
 } from '@repo/domain'
@@ -84,16 +85,14 @@ export async function createGroup(input: {
   playersPerTeam: number
   dropInFee: number
   monthlyFee: number
-  /** The first usual day; more are added on the group's page. */
-  slot: { weekday: number; startTime: string; venueId: string }
+  /** The usual days, the main one first. Their ids are the caller's (`newSlotId`). */
+  slots: UsualSlots
 }): Promise<GroupId | undefined> {
   const groupId = GroupId.parse(newId())
-  const { slot, ...group } = input
   const applied = await send('createGroup', {
-    ...group,
+    ...input,
     groupId,
     membershipId: newId(),
-    slots: [{ ...slot, id: newId() }],
   })
   return applied ? groupId : undefined
 }
