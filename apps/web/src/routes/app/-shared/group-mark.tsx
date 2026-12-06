@@ -96,8 +96,9 @@ const sizes = {
 
 /**
  * The group's picture, else its icon, else its initial, in a tile. Decorative:
- * the group's name is always next to it. In a list the tile carries the
- * group's colour; in its own painted header it is a shade lifted from it.
+ * the group's name is always next to it. The tile carries the group's colour,
+ * in a list and in a screen's header alike: the header itself is the same in
+ * every group. `onHeader` is for the one header still painted in the colour.
  * The picture lies over the icon and fades in, so the tile has its size and
  * something in it from the start; one that fails to load leaves the icon.
  */

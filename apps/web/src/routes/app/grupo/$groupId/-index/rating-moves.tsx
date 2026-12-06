@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { now, usePlayers, type GroupInsights } from '@/lib/data'
 import { PlayerRow } from '../../../-shared/player-row'
+import { EmptyBlock } from './empty-block'
 import { Section } from '../../../-shared/screen'
 import { ScoreChange } from '../../../-shared/skill/score-change'
 import { useFormat } from '@/lib/format'
@@ -31,8 +32,8 @@ function picked(moves: Move[]): Move[] {
 
 /**
  * Who the organizers moved up or down lately, like the rating update of a
- * football game: each player's overall now and how far it moved. Nothing
- * when nobody's overall moved in the last month.
+ * football game: each player's overall now and how far it moved. When
+ * nobody's overall moved in the last month the section stays and says so.
  */
 export function RatingMoves({ groupId, insights }: { groupId: GroupId; insights: GroupInsights }) {
   const intl = useIntl()
@@ -48,7 +49,6 @@ export function RatingMoves({ groupId, insights }: { groupId: GroupId; insights:
     )
   }, [insights.overallChanges, players])
 
-  if (moves.length === 0) return null
   return (
     <Section
       title={intl.formatMessage({ id: 'home.moves.title' })}
@@ -62,41 +62,47 @@ export function RatingMoves({ groupId, insights }: { groupId: GroupId; insights:
         </Link>
       }
     >
-      <ol
-        className="divide-y divide-border"
-        aria-label={intl.formatMessage({ id: 'home.moves.list' })}
-        data-testid="rating-moves"
-      >
-        {moves.map(({ player, change }) => (
-          <PlayerRow
-            key={player.id}
-            player={player}
-            detail={
-              <FormattedMessage
-                id="home.moves.when"
-                values={{
-                  date: intl.formatDate(change.at, { day: 'numeric', month: 'short' }),
-                }}
-              />
-            }
-            trailing={
-              <span className="flex items-center gap-3">
-                <ScoreChange change={change} className="w-10 justify-end" />
-                {/* The organizers' overall, not the rating: a plain number, unlike the ranking's box. */}
-                <span className="flex w-12 flex-col items-end leading-none">
-                  <span className="text-xs text-text-muted">
-                    <FormattedMessage id="attribute.table.general" />
-                    <span className="sr-only">{space}</span>
-                  </span>
-                  <span className="font-display text-2xl tabular-nums">
-                    {format.score(change.to)}
+      {moves.length === 0 ? (
+        <EmptyBlock testId="rating-moves-empty">
+          <FormattedMessage id="home.moves.empty" />
+        </EmptyBlock>
+      ) : (
+        <ol
+          className="divide-y divide-border"
+          aria-label={intl.formatMessage({ id: 'home.moves.list' })}
+          data-testid="rating-moves"
+        >
+          {moves.map(({ player, change }) => (
+            <PlayerRow
+              key={player.id}
+              player={player}
+              detail={
+                <FormattedMessage
+                  id="home.moves.when"
+                  values={{
+                    date: intl.formatDate(change.at, { day: 'numeric', month: 'short' }),
+                  }}
+                />
+              }
+              trailing={
+                <span className="flex items-center gap-3">
+                  <ScoreChange change={change} className="w-10 justify-end" />
+                  {/* The organizers' overall, not the rating: a plain number, unlike the ranking's box. */}
+                  <span className="flex w-12 flex-col items-end leading-none">
+                    <span className="text-xs text-text-muted">
+                      <FormattedMessage id="attribute.table.general" />
+                      <span className="sr-only">{space}</span>
+                    </span>
+                    <span className="font-display text-2xl tabular-nums">
+                      {format.score(change.to)}
+                    </span>
                   </span>
                 </span>
-              </span>
-            }
-          />
-        ))}
-      </ol>
+              }
+            />
+          ))}
+        </ol>
+      )}
     </Section>
   )
 }

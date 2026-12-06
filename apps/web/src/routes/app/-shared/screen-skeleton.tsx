@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
-import { GroupMark, GroupPaint, type GroupLook } from './group-mark'
+import { GroupMark, type GroupLook } from './group-mark'
 
 /*
  * What a screen shows while its own reads arrive: the frame of `Screen` (a
@@ -28,7 +28,7 @@ export function ScreenSkeleton({
   title,
   children,
 }: {
-  /** The group the screen belongs to, when already known: its colour and mark fill the header. */
+  /** The group the screen belongs to, when already known: its mark and name lead the header. */
   group?: GroupLook | undefined
   /** The screen's title, when it does not depend on what is loading. */
   title?: string | undefined
@@ -40,7 +40,7 @@ export function ScreenSkeleton({
       <span className="sr-only">
         <FormattedMessage id="data.loading" />
       </span>
-      <GroupPaint colour={group?.colour} className="border-b border-border bg-surface">
+      <div className="border-b border-border bg-surface">
         <div
           aria-hidden="true"
           className={cn(
@@ -48,7 +48,7 @@ export function ScreenSkeleton({
             group && '@2xl/screen:gap-3',
           )}
         >
-          {group ? <GroupMark group={group} onHeader /> : null}
+          {group ? <GroupMark group={group} /> : null}
           <div className="min-w-0 flex-1">
             {group ? (
               <p className="truncate text-xs font-semibold tracking-wide text-text-muted uppercase">
@@ -62,7 +62,7 @@ export function ScreenSkeleton({
             )}
           </div>
         </div>
-      </GroupPaint>
+      </div>
       <div
         aria-hidden="true"
         className="pb-nav flex min-h-dvh w-full flex-col gap-4 px-4 pt-4 @2xl/screen:gap-6 @2xl/screen:px-8 @2xl/screen:pt-6 md:pb-10"
@@ -91,14 +91,14 @@ export function HubSkeleton({
         <span className="sr-only">
           <FormattedMessage id="data.loading" />
         </span>
-        <GroupPaint colour={group?.colour} className="border-b border-border bg-surface">
+        <div className="border-b border-border bg-surface">
           <div
             aria-hidden="true"
             className="flex w-full flex-col gap-1 pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8"
           >
             <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
               <Bar className="size-11 shrink-0 rounded-full" />
-              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+              {group ? <GroupMark group={group} className="@max-lg/hub:hidden" /> : null}
               <div className="min-w-0 flex-1">
                 {title === undefined ? (
                   <Bar className="my-1 h-6 w-48 max-w-full" />
@@ -115,7 +115,7 @@ export function HubSkeleton({
               ))}
             </div>
           </div>
-        </GroupPaint>
+        </div>
         <div
           aria-hidden="true"
           className="pb-nav flex min-h-dvh w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10"

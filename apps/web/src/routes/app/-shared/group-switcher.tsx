@@ -1,7 +1,7 @@
 import { type ComponentProps } from 'react'
 import { type GroupId, type PlayerId } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { Check, ChevronRight, PlusCircle } from 'lucide-react'
+import { Check, ChevronRight, PlusCircle, Search } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
@@ -13,6 +13,10 @@ import { useMyGroups, useNextSessions } from './my-groups'
 
 const rowClass =
   'flex min-h-14 w-full items-center gap-3 rounded-2xl border px-3 py-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
+
+/** A quieter row under the groups: a way to one more. */
+const moreClass =
+  'flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
 /**
  * The groups a person is in, each a way into its home with its next pelada
@@ -95,7 +99,9 @@ export function GroupSwitcherSheet(props: ComponentProps<typeof GroupSwitcherShe
 /**
  * Switching group is going to that group's home: the address says which group
  * the app shows, so there is nothing else to set. Below the groups, the way to
- * everything that is the person's and not one group's.
+ * everything that is the person's and not one group's, then to another group:
+ * one to create, or one to find. The same sheet for someone in one group as
+ * for someone in many.
  */
 function GroupSwitcherSheetContent({
   viewerId,
@@ -144,11 +150,20 @@ function GroupSwitcherSheetContent({
         <Link
           to="/app/grupo/novo"
           data-testid="group-switch-new"
-          className="flex min-h-11 items-center gap-3 rounded-2xl px-3 text-sm font-semibold hover:bg-surface-muted"
+          className={moreClass}
           onClick={close}
         >
           <PlusCircle aria-hidden="true" className="size-5 shrink-0" />
           <FormattedMessage id="you.newGroup" />
+        </Link>
+        <Link
+          to="/app/descobrir"
+          data-testid="group-switch-discover"
+          className={moreClass}
+          onClick={close}
+        >
+          <Search aria-hidden="true" className="size-5 shrink-0" />
+          <FormattedMessage id="you.discover" />
         </Link>
       </div>
     </Sheet>

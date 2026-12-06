@@ -20,7 +20,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { lazySheet } from '@/components/ui/sheet'
 import { useGroup, useStanding, useVenues, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { GroupMark, GroupPaint } from '../../../-shared/group-mark'
+import { GroupMark } from '../../../-shared/group-mark'
 import { useFormat } from '@/lib/format'
 import { dot } from '@/lib/punctuation'
 import { BackLink } from '../../../-shared/back-link'
@@ -196,10 +196,8 @@ export function SessionHub({
   return (
     <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
       {/* On a phone it scrolls away: with its chips it is too tall to keep. */}
-      <GroupPaint
-        colour={group?.colour}
-        className="z-20 shrink-0 border-b border-border bg-surface"
-      >
+      {/* The same plain header in every group: the group's colour is on its mark (C14.1). */}
+      <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
           <div className="flex w-full flex-col md:gap-1 md:pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
             {/*
@@ -224,8 +222,8 @@ export function SessionHub({
                     : { to: '/app' as const })}
                 />
               )}
-              {/* A phone keeps the room for the title: the colour already says whose it is. */}
-              {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
+              {/* A phone keeps the room for the title. */}
+              {group ? <GroupMark group={group} className="@max-lg/hub:hidden" /> : null}
               <div className="hub-title min-w-0 flex-1">
                 <h1
                   className={cn(
@@ -427,7 +425,7 @@ export function SessionHub({
             </nav>
           </div>
         </header>
-      </GroupPaint>
+      </div>
       <main
         data-hub-main=""
         className={cn(

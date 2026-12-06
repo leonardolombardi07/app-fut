@@ -30,13 +30,19 @@ export function PlacesTab({ group, editable }: { group: Group; editable: boolean
         title={intl.formatMessage({ id: 'group.venues.title' })}
         help={intl.formatMessage({ id: 'group.venues.hint' })}
       >
-        <ul className="grid grid-cols-1 gap-2" data-testid="group-venues">
-          {usual.map((venue) => (
-            <li key={venue.id}>
-              <VenueCard venue={venue} />
-            </li>
-          ))}
-        </ul>
+        {usual.length === 0 ? (
+          <p className="text-sm text-text-muted" data-testid="group-venues-empty">
+            <FormattedMessage id="group.venues.empty" />
+          </p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-2" data-testid="group-venues">
+            {usual.map((venue) => (
+              <li key={venue.id}>
+                <VenueCard venue={venue} />
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
     </div>
   )
