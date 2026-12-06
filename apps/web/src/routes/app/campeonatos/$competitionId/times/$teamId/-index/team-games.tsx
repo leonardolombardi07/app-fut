@@ -1,4 +1,5 @@
 import { scoreOf, sideStart, type BoardTeam, type Side } from '@repo/domain'
+import { Link } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
@@ -9,7 +10,7 @@ import { useTeamName } from '@/lib/team-label'
 /**
  * The team's games in the championship, played and to play. Who played a
  * game is what it kept when it started (`sideStart`); a game still to play
- * names the team that holds its place now.
+ * names the team that holds its place now. Each opens its page.
  */
 export function TeamGames({ team, championship }: { team: BoardTeam; championship: Championship }) {
   const teamName = useTeamName()
@@ -33,27 +34,35 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
   ) : (
     <ul className="max-w-xl divide-y divide-border" data-testid="team-matches">
       {games.map(({ match, round, home, away, played, events }) => (
-        <li key={match.id} className="flex min-h-12 items-center gap-2 text-sm">
-          <span className="w-20 shrink-0 text-text-muted">
-            <FormattedMessage id="competition.round" values={{ round }} />
-          </span>
-          <TeamBadge
-            colours={home.colours}
-            picture={teamPicture(home)}
-            name={teamName(home)}
-            size="sm"
-          />
-          <span className="sr-only">{teamName(home)}</span>
-          <span className="font-display text-xl">
-            {played ? scoreText(scoreOf(match, events)) : versus}
-          </span>
-          <TeamBadge
-            colours={away.colours}
-            picture={teamPicture(away)}
-            name={teamName(away)}
-            size="sm"
-          />
-          <span className="sr-only">{teamName(away)}</span>
+        <li key={match.id}>
+          {/* The whole row opens the game's page, as a pelada team's matches open theirs. */}
+          <Link
+            to="/app/campeonatos/$competitionId/jogos/$matchId"
+            params={{ competitionId: championship.competition.id, matchId: match.id }}
+            data-testid={`team-game-${match.id}`}
+            className="flex min-h-12 items-center gap-2 rounded-lg text-sm hover:bg-surface-muted"
+          >
+            <span className="w-20 shrink-0 text-text-muted">
+              <FormattedMessage id="competition.round" values={{ round }} />
+            </span>
+            <TeamBadge
+              colours={home.colours}
+              picture={teamPicture(home)}
+              name={teamName(home)}
+              size="sm"
+            />
+            <span className="sr-only">{teamName(home)}</span>
+            <span className="font-display text-xl">
+              {played ? scoreText(scoreOf(match, events)) : versus}
+            </span>
+            <TeamBadge
+              colours={away.colours}
+              picture={teamPicture(away)}
+              name={teamName(away)}
+              size="sm"
+            />
+            <span className="sr-only">{teamName(away)}</span>
+          </Link>
         </li>
       ))}
     </ul>

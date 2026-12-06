@@ -170,8 +170,8 @@ export function LiveMatch({
               data-testid="live-bar"
               onClick={backToScore}
               className={cn(
-                'border-b border-stage-line bg-stage text-on-stage',
-                barHost === 'window' ? 'pt-safe fixed inset-x-0 top-0 z-30' : 'w-full',
+                'pt-safe border-b border-stage-line bg-stage text-on-stage',
+                barHost === 'window' ? 'fixed inset-x-0 top-0 z-30' : 'w-full',
               )}
             >
               <span className="mx-auto flex min-h-12 w-full max-w-5xl items-center gap-2 px-3">
@@ -248,11 +248,7 @@ export function LiveMatch({
           {wrap(
             home,
             <>
-              <TeamBadge
-                colours={home.colours}
-                picture={teamPicture(home)}
-                name={teamName(home)}
-              />
+              <TeamBadge colours={home.colours} picture={teamPicture(home)} name={teamName(home)} />
               <span className="truncate font-semibold">{teamName(home)}</span>
             </>,
             'flex min-w-0 items-center gap-2',
@@ -264,11 +260,7 @@ export function LiveMatch({
             away,
             <>
               <span className="truncate font-semibold">{teamName(away)}</span>
-              <TeamBadge
-                colours={away.colours}
-                picture={teamPicture(away)}
-                name={teamName(away)}
-              />
+              <TeamBadge colours={away.colours} picture={teamPicture(away)} name={teamName(away)} />
             </>,
             'flex min-w-0 items-center gap-2',
           )}

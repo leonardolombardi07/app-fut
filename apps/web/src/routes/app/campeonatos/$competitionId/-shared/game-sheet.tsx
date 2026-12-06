@@ -13,45 +13,34 @@ import {
   type Court,
   type Match,
   type MatchPlan,
-  type TeamId,
 } from '@repo/domain'
-import { CalendarX2, CloudLightning, Flag, RotateCcw, Trash2 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
+import { CalendarX2, CloudLightning, Flag, Play, RotateCcw, Trash2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonClass } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { TextField } from '@/components/ui/field'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { Stepper } from '@/components/ui/stepper'
-import {
-  discardMatch,
-  finishMatch,
-  planGames,
-  recordDecider,
-  recordGoal,
-  recordResult,
-  recordWalkover,
-  restoreGame,
-  startMatch,
-  teamPicture,
-  undoLastEvent,
-} from '@/lib/data'
+import { discardMatch, planGames, recordWalkover, restoreGame } from '@/lib/data'
 import { ClashText } from '@/lib/competition/clash-text'
 import { type Championship } from '@/lib/competition/use-championship'
 import { usePlayers } from '@/lib/data'
 import { AbandonPanel } from './abandon-panel'
+import { Decider } from './decider'
 import { GameHiring } from './game-hiring'
-import { ScoreSides } from '../../../-shared/match/score-sides'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /**
  * Everything about one game, for an organizer: when and where, between whom,
- * postponing, W.O., the result, and taking it out or back. Each change applies
- * at once; a field that cannot change says why.
+ * postponing, W.O., what decides a level tie, and taking it out or back. Each
+ * change applies at once; a field that cannot change says why. The game itself
+ * is played on its page, which this sheet leads to.
  */
 export function GameSheet({
   championship,
@@ -79,7 +68,9 @@ export function GameSheet({
       {...(match ? { description: describe(teamName, championship, match) } : {})}
       footer={match ? gameFooter(championship, match) : undefined}
     >
-      {match ? <GameBody championship={championship} match={match} courts={courts} /> : null}
+      {match ? (
+        <GameBody championship={championship} match={match} courts={courts} onClose={onClose} />
+      ) : null}
     </Sheet>
   )
 }
@@ -94,10 +85,13 @@ function GameBody({
   championship,
   match,
   courts,
+  onClose,
 }: {
   championship: Championship
   match: Match
   courts: readonly Court[]
+  /** Leaving for the game's page closes the sheet, also when it is that page that opened it. */
+  onClose: () => void
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -119,17 +113,11 @@ function GameBody({
   const [time, setTime] = useState(() =>
     match.scheduledAt ? localTime(new Date(match.scheduledAt)) : '',
   )
-  const [quick, setQuick] = useState({ home: 0, away: 0 })
-  const [saving, setSaving] = useState(false)
 
   const clashes =
     clashesOf(slotsOf(championship.matches, competition.matchMinutes), competition).get(match.id) ??
     []
 
-  /* The tie this game decides, when it is a knockout's last leg and level. */
-  const tie = view.stages
-    .flatMap((state) => [...state.bracket.flat(), ...state.lower.flat(), ...state.grandFinal])
-    .find((row) => row.legs.at(-1)?.id === match.id)
   const abandoned = abandonmentOf(log)
   const stoppedAt = log
     .flatMap((event) => (event.type === 'abandoned' && event.minute ? [event.minute] : []))
@@ -147,7 +135,6 @@ function GameBody({
     match.status !== 'discarded' &&
     walkoverOf(log) === undefined &&
     (match.status === 'live' || match.status === 'finished' || abandoned !== undefined)
-  const needsDecider = tie?.aggregate !== undefined && tie.winner === undefined
 
   function change(after: Partial<MatchPlan>) {
     void planGames({
@@ -159,12 +146,6 @@ function GameBody({
   function schedule(nextDay: string, nextTime: string): void {
     const at = fromLocal(nextDay, nextTime)
     if (at) change({ scheduledAt: at, postponed: null })
-  }
-
-  async function quickResult(): Promise<void> {
-    setSaving(true)
-    await recordResult({ matchId: match.id, home: quick.home, away: quick.away })
-    setSaving(false)
   }
 
   const teamOptions = competition.teams.map((team) => ({ value: team.id, label: teamName(team) }))
@@ -416,126 +397,26 @@ function GameBody({
           <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
             <FormattedMessage id="game.result" />
           </h3>
-          {match.status === 'live' ? (
-            <>
-              <div className="grid grid-cols-2 gap-2">
-                {[home, away].map((team) =>
-                  team ? (
-                    <Button
-                      key={team.id}
-                      variant="secondary"
-                      size="court"
-                      data-testid={`sheet-goal-${team.id}`}
-                      onClick={() => {
-                        void recordGoal({ matchId: match.id, teamId: team.id })
-                      }}
-                    >
-                      <FormattedMessage
-                        id="competition.match.goal"
-                        values={{ team: teamName(team) }}
-                      />
-                    </Button>
-                  ) : null,
-                )}
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    undoLastEvent({ matchId: match.id })
-                  }}
-                >
-                  <FormattedMessage id="competition.match.undo" />
-                </Button>
-                <Button
-                  className="ml-auto"
-                  data-testid="sheet-finish"
-                  onClick={() => {
-                    void finishMatch({ matchId: match.id })
-                  }}
-                >
-                  <FormattedMessage id="competition.match.finish" />
-                </Button>
-              </div>
-            </>
-          ) : null}
-          {match.status === 'scheduled' && !played ? (
-            <div className="flex flex-col gap-3">
-              {/* The same two counters as a pelada's match entered afterwards. */}
-              <ScoreSides
-                label={intl.formatMessage({ id: 'game.result' })}
-                home={{
-                  name: homeName,
-                  colours: home?.colours,
-                  picture: home === undefined ? undefined : teamPicture(home),
-                  value: quick.home,
-                  min: 0,
-                  max: 30,
-                  decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: homeName }),
-                  increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: homeName }),
-                  testId: 'quick-home',
-                }}
-                away={{
-                  name: awayName,
-                  colours: away?.colours,
-                  picture: away === undefined ? undefined : teamPicture(away),
-                  value: quick.away,
-                  min: 0,
-                  max: 30,
-                  decreaseLabel: intl.formatMessage({ id: 'game.goal.less' }, { team: awayName }),
-                  increaseLabel: intl.formatMessage({ id: 'game.goal.more' }, { team: awayName }),
-                  testId: 'quick-away',
-                }}
-                onChange={(side, value) => {
-                  setQuick({ ...quick, [side]: value })
-                }}
-              />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  pending={saving}
-                  data-testid="quick-result"
-                  onClick={() => {
-                    void quickResult()
-                  }}
-                >
-                  <FormattedMessage id="game.quickResult" />
-                </Button>
-                <Button
-                  variant="secondary"
-                  data-testid="sheet-start"
-                  onClick={() => {
-                    void startMatch({ matchId: match.id })
-                  }}
-                >
-                  <FormattedMessage id="competition.match.start" />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          {needsDecider && tie.home && tie.away ? (
-            <div
-              className="flex flex-col gap-2 rounded-2xl border border-border p-3"
-              data-testid="game-decider"
+          {/*
+           * A game is started, played and given its result on its own page, as
+           * a pelada's match on Dia do jogo: every goal with its scorer and
+           * minute, the bare score a step away there.
+           */}
+          {match.status === 'live' || (match.status === 'scheduled' && !played) ? (
+            <Link
+              to="/app/campeonatos/$competitionId/jogos/$matchId"
+              params={{ competitionId: competition.id, matchId: match.id }}
+              data-testid="sheet-play"
+              className={buttonClass({ fullWidth: true })}
+              onClick={onClose}
             >
-              <p className="font-semibold">
-                <FormattedMessage id="competition.decider.title" />
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                {[tie.home, tie.away].map((teamId: TeamId) => (
-                  <Button
-                    key={teamId}
-                    variant="secondary"
-                    data-testid={`decider-${teamId}`}
-                    onClick={() => {
-                      void recordDecider({ matchId: match.id, teamId })
-                    }}
-                  >
-                    {teamNameById(teamName, teams, teamId)}
-                  </Button>
-                ))}
-              </div>
-            </div>
+              <Play aria-hidden="true" className="size-5" />
+              <FormattedMessage
+                id={match.status === 'live' ? 'game.sheet.openLive' : 'game.sheet.openToPlay'}
+              />
+            </Link>
           ) : null}
+          <Decider championship={championship} match={match} />
           {mayAbandon ? (
             <AbandonPanel match={match} home={homeName} away={awayName} decided={abandoned} />
           ) : null}

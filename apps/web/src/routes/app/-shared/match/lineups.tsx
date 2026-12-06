@@ -87,6 +87,7 @@ export function Lineups({
   onColours,
   teamName,
   reinforcements,
+  editRequest,
 }: {
   match: Match
   events: readonly MatchEvent[]
@@ -109,6 +110,8 @@ export function Lineups({
   onColours?: (() => void) | undefined
   /** Outsiders see what happened in the match, never the group's numbers. */
   member: boolean
+  /** Each new value opens the editor, as its own button does: a nudge elsewhere on the page. */
+  editRequest?: number | undefined
 }) {
   const intl = useIntl()
   const called = useTeamName()
@@ -122,6 +125,15 @@ export function Lineups({
 
   const startHome = sideStart(match, events, 'home')
   const startAway = sideStart(match, events, 'away')
+  /* Asked from elsewhere on the page ("Escalar"): open the editor once per ask. */
+  const [askedEdit, setAskedEdit] = useState(editRequest)
+  if (editRequest !== askedEdit) {
+    setAskedEdit(editRequest)
+    if (editable && startHome && startAway) {
+      setMoment('start')
+      setDraft([startHome, startAway])
+    }
+  }
   const sideAt = moment === 'start' ? sideStart : sideNow
   const home = sideAt(match, events, 'home')
   const away = sideAt(match, events, 'away')

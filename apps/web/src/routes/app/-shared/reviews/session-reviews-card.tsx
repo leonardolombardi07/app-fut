@@ -1,4 +1,11 @@
-import { displayName, sameAbout, type ReviewAbout, type Session } from '@repo/domain'
+import {
+  displayName,
+  sameAbout,
+  type AboutHistory,
+  type GroupId,
+  type ReviewAbout,
+  type Session,
+} from '@repo/domain'
 import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -21,16 +28,45 @@ export function SessionReviewsCard({
   session: Session
   insights: GroupInsights
 }) {
-  const intl = useIntl()
-  const viewer = useViewer()
-  const players = usePlayers()
-  const refusal = useReviewRefusal(session.groupId, insights)
-  const mine = useMyReviews(session.groupId, viewer.playerId)
-  const [open, setOpen] = useState(false)
   const about = useMemo<ReviewAbout>(
     () => ({ kind: 'session', sessionId: session.id }),
     [session.id],
   )
+  return (
+    <ReviewsCard
+      groupId={session.groupId}
+      about={about}
+      insights={insights}
+      allDone="review.session.allDone"
+    />
+  )
+}
+
+/**
+ * The same card about anything a review may be about: a pelada, or one
+ * championship game (C12.45), whose facts need the championships' history.
+ */
+export function ReviewsCard({
+  groupId,
+  about,
+  insights,
+  history,
+  allDone,
+}: {
+  groupId: GroupId
+  about: ReviewAbout
+  insights: GroupInsights
+  /** Championship links need it (`useAboutHistory`); a pelada's are read without. */
+  history?: AboutHistory | undefined
+  /** Said once everyone was reviewed: "desta pelada", "deste jogo". */
+  allDone: 'review.session.allDone' | 'review.game.allDone'
+}) {
+  const intl = useIntl()
+  const viewer = useViewer()
+  const players = usePlayers()
+  const refusal = useReviewRefusal(groupId, insights, history)
+  const mine = useMyReviews(groupId, viewer.playerId)
+  const [open, setOpen] = useState(false)
 
   const { candidates, pending } = useMemo(() => {
     const reviewed = new Set(
@@ -62,7 +98,7 @@ export function SessionReviewsCard({
       </div>
       {pending.length === 0 ? (
         <p className="text-sm text-text-muted">
-          <FormattedMessage id="review.session.allDone" />
+          <FormattedMessage id={allDone} />
         </p>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -87,7 +123,7 @@ export function SessionReviewsCard({
       <reviewSheet.Sheet
         open={open}
         onOpenChange={setOpen}
-        groupId={session.groupId}
+        groupId={groupId}
         playerIds={candidates}
         about={about}
       />

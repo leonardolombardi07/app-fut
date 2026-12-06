@@ -3,6 +3,8 @@ import {
   askedReinforcements,
   competitionPlayers,
   effectiveEvents,
+  matchEdits,
+  mediaOfMatch,
   planOf,
   reinforcementsOf,
   walkoverOf,
@@ -19,12 +21,14 @@ import {
   type Match,
   type MatchEventId,
   type MatchEvent,
+  type Media,
   type PlayerId,
+  type ReviewAbout,
   type Side,
   type TeamSheet,
 } from '@repo/domain'
-import { createFileRoute } from '@tanstack/react-router'
-import { CalendarCog, Palette } from 'lucide-react'
+import { Link, createFileRoute } from '@tanstack/react-router'
+import { CalendarCog, Palette, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -32,11 +36,16 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import {
   competitionTeams,
+  discardMatch,
   editCompetitionTeams,
   planGames,
+  restoreGame,
   useBonds,
   useGroupInsights,
+  useMediaOfMatch,
   useMemberships,
+  useStanding,
+  useViewer,
   type GroupInsights,
 } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
@@ -47,19 +56,30 @@ import { pageHead } from '@/lib/head'
 import { BackLink } from '../../../../-shared/back-link'
 import { NotFound } from '../../../../-shared/not-found'
 import { Lineups } from '../../../../-shared/match/lineups'
+import { LiveMatch } from '../../../../-shared/match/live-match'
 import { MatchColoursSheet } from '../../../../-shared/match/match-colours'
 import { MatchNumbers } from '../../../../-shared/match/match-numbers'
 import { MatchTimesButton, MatchTimesLine } from '../../../../-shared/match/match-times'
 import { dropFromMatch, reinforceMatch } from '../../../../-shared/match/reinforce'
 import { Reinforcements, type ReinforcementScope } from '../../../../-shared/match/reinforcements'
-import { Scoreboard } from '../../../../-shared/match/scoreboard'
+import { Scoreboard, type TeamWrap } from '../../../../-shared/match/scoreboard'
 import { Timeline } from '../../../../-shared/match/timeline'
+import { useLineMedia, type AttachMedia } from '../../../../-shared/media/line-media'
+import { MediaHighlights } from '../../../../-shared/media/media-highlights'
+import { type MediaScope } from '../../../../-shared/media/scope'
+import { useAboutHistory } from '../../../../-shared/reviews/eligibility'
+import { ReviewsCard } from '../../../../-shared/reviews/session-reviews-card'
 import { useGroupSquad, type Squad } from '../../../../-shared/use-squad'
 import { useCourts } from '../../-shared/championship-hub'
 import { ChampionshipScreen } from '../../-shared/championship-screen'
 import { useCompetitionSquad } from '../../-shared/competition-squad'
+import { Decider } from '../../-shared/decider'
 import { GameSheet } from '../../-shared/game-sheet'
+import { useChampionshipMediaScope } from '../../-shared/media-scope'
+import { EndQuestion } from './-index/end-question'
+import { KickOff } from './-index/kick-off'
 import { Rosters } from './-index/rosters'
+import { StillMissing } from './-index/still-missing'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/$matchId/')({
   params: { parse: (raw) => ({ matchId: MatchId.parse(raw.matchId) }) },
@@ -70,11 +90,33 @@ export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/$mat
 const views = ['timeline', 'lineups', 'numbers'] as const
 type View = (typeof views)[number]
 
+/** The championship's photos and videos of this game, where it keeps any. */
+type GameMedia = {
+  scope: MediaScope
+  items: readonly Media[]
+  onAttach: AttachMedia | undefined
+  sheet: ReactNode
+}
+
+type GameProps = {
+  championship: Championship
+  match: Match
+  manages: boolean
+  squad: Squad
+  group: { id: GroupId; insights: GroupInsights; bonds: Bonds } | undefined
+  candidates: readonly PlayerId[]
+  /** The group's people: team pages and the group's numbers are theirs. */
+  member: boolean
+  media: GameMedia | undefined
+}
+
 /**
- * A championship game with the pelada match's page (C7.9.3): the score and
- * who did what, the lines with their minutes, the lineups and their
- * formations, the numbers, reforcos and dates. The plan (when, where,
- * between whom, a W.O.) stays in the game sheet, opened from here.
+ * A championship game, played and read as a pelada's match (C12.43, C12.44):
+ * ahead, the start is the way in and the bare score a step aside; live, the
+ * pelada's live board (the clock, a tap per goal, then who scored and who
+ * passed, any line, the bar that follows the scroll); afterwards, the
+ * pelada's match page, with what is still missing one tap from being added.
+ * The plan (when, where, between whom, a W.O.) stays in the game sheet.
  */
 function GameScreen() {
   const { competitionId, matchId } = Route.useParams()
@@ -99,7 +141,7 @@ function GameScreen() {
   )
 }
 
-/** The group's people, with what the lenses and the lineup editor read of them. */
+/** The group's people, with what the lenses, the lineup editor and the media read of them. */
 function WithGroup({
   championship,
   match,
@@ -115,20 +157,39 @@ function WithGroup({
   const squad = useGroupSquad(groupId, insights)
   const bonds = useBonds(groupId, insights, false)
   const members = useMemberships(groupId)
+  const viewer = useViewer()
+  const { standing } = useStanding(groupId, viewer.playerId)
+  const scope = useChampionshipMediaScope(championship)
+  const items = useMediaOfMatch(groupId, match.id)
   const candidates = useMemo(
     () => [...competitionPlayers(championship.competition), ...members.map((row) => row.playerId)],
     [championship.competition, members],
   )
-  return (
-    <Game
-      championship={championship}
-      match={match}
-      manages={manages}
-      squad={squad}
-      group={{ insights, bonds }}
-      candidates={candidates}
-    />
+  const props: GameProps = {
+    championship,
+    match,
+    manages,
+    squad,
+    group: { id: groupId, insights, bonds },
+    candidates,
+    member: standing !== 'outsider',
+    media: undefined,
+  }
+  return scope === undefined ? (
+    <Game {...props} />
+  ) : (
+    <WithMedia {...props} scope={scope} items={items} />
   )
+}
+
+/** Photos and videos logged with a line: the upload sheet that follows the line. */
+function WithMedia({
+  scope,
+  items,
+  ...props
+}: GameProps & { scope: MediaScope; items: readonly Media[] }) {
+  const lineMedia = useLineMedia(scope)
+  return <Game {...props} media={{ scope, items, ...lineMedia }} />
 }
 
 /** A championship with no group: who did what, without the group's numbers. */
@@ -142,6 +203,8 @@ function WithoutGroup({ championship, match }: { championship: Championship; mat
       squad={squad}
       group={undefined}
       candidates={[]}
+      member={false}
+      media={undefined}
     />
   )
 }
@@ -160,6 +223,31 @@ function sidesOf(competition: Competition, match: Match, events: readonly MatchE
   return home && away ? { home, away } : undefined
 }
 
+const teamLinkClass =
+  'rounded-lg underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text'
+
+/**
+ * A side's badge and name leading to its team's page in the championship,
+ * for the group's people, while the team is still in it; plain text otherwise.
+ */
+function teamWrap(competition: Competition, linked: boolean): TeamWrap {
+  return function wrap(team, content, className) {
+    if (!linked || !competition.teams.some((row) => row.id === team.id)) {
+      return <span className={className}>{content}</span>
+    }
+    return (
+      <Link
+        to="/app/campeonatos/$competitionId/times/$teamId"
+        params={{ competitionId: competition.id, teamId: team.id }}
+        data-testid={`team-link-${team.id}`}
+        className={cn(teamLinkClass, className)}
+      >
+        {content}
+      </Link>
+    )
+  }
+}
+
 function Game({
   championship,
   match,
@@ -167,20 +255,23 @@ function Game({
   squad,
   group,
   candidates,
-}: {
-  championship: Championship
-  match: Match
-  manages: boolean
-  squad: Squad
-  group: { insights: GroupInsights; bonds: Bonds } | undefined
-  candidates: readonly PlayerId[]
-}) {
+  member,
+  media,
+}: GameProps) {
   const intl = useIntl()
   const format = useFormat()
   const courts = useCourts(championship.competition)
   const [view, setView] = useState<View>('timeline')
   const [colouring, setColouring] = useState(false)
   const [planning, setPlanning] = useState(false)
+  const [ending, setEnding] = useState(false)
+  /* A bare score is a start, its goals and an end, each confirmed: no live board meanwhile. */
+  const [recording, setRecording] = useState(false)
+  /* Each ask from "Escalar" opens the lineup editor. */
+  const [lineupAsks, setLineupAsks] = useState(0)
+  /* Where the live board's bar sticks: the top of this page's column, under nothing of the hub. */
+  const [barHost, setBarHost] = useState<HTMLElement | null>(null)
+  const [lineupsSection, setLineupsSection] = useState<HTMLElement | null>(null)
   const { competition, view: table } = championship
   const events = championship.events.get(match.id) ?? []
   const sides = sidesOf(competition, match, events)
@@ -192,12 +283,20 @@ function Game({
   const outcome = table.outcomes.get(match.id)
   const result = outcome === 'annulled' ? undefined : outcome
   const editable = manages && match.status !== 'discarded' && outcome !== 'annulled'
+  const walkover = walkoverOf(events)
+  const played = championship.played(match)
+  const edits = matchEdits(competition, match, played)
   const counted = effectiveEvents(events).length > 0
   const offered = views.filter((value) => value !== 'numbers' || counted)
   const shown = offered.includes(view) ? view : 'timeline'
   const stage = stageOfMatch(competition, match)
   const plan = planOf(match)
   const court = courts.find((row) => row.id === plan.courtId)?.name
+  const wrap = teamWrap(competition, member)
+  /* Played here as on Dia do jogo: only for whoever runs it, and not while a bare score is saved. */
+  const playing = editable && match.status === 'live' && walkover === undefined && !recording
+  const ahead = editable && match.status === 'scheduled' && !played && walkover === undefined
+  const finished = editable && match.status === 'finished' && walkover === undefined && !recording
   /* A W.O., an award or a stopped game scores apart from its lines; a game ahead has none yet. */
   const score =
     result && (result.absent !== undefined || !started)
@@ -215,6 +314,7 @@ function Game({
   ]
     .filter(Boolean)
     .join(dot)
+  const mediaByLine = media ? mediaOfMatch(media.items, events, match.id).byLine : noMedia
 
   async function ask(side: Side, playerId: PlayerId, scope: ReinforcementScope): Promise<boolean> {
     const sheet = side === 'home' ? home : away
@@ -272,13 +372,19 @@ function Game({
     })
   }
 
+  function openLineups(): void {
+    setView('lineups')
+    setLineupAsks((count) => count + 1)
+    lineupsSection?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }
+
   const reinforcements = (
     <Reinforcements
       home={home}
       away={away}
       squad={squad}
       candidates={candidates}
-      editable={editable && walkoverOf(events) === undefined}
+      editable={editable && walkover === undefined}
       words={{ match: 'reinforcement.scope.game', whole: 'reinforcement.scope.championship' }}
       whole={(side) =>
         competition.status !== 'finished' &&
@@ -291,6 +397,8 @@ function Game({
 
   return (
     <div className="@container/game flex flex-col gap-4" data-testid="game-page">
+      {/* Holds the live board's bar once its scoreboard has scrolled away; takes no room. */}
+      <div ref={setBarHost} className="sticky top-0 z-30 -mb-4 h-0" />
       <div className="flex items-center gap-1">
         <BackLink
           to="/app/campeonatos/$competitionId/jogos"
@@ -331,28 +439,89 @@ function Game({
       {/* One column on a phone, tabs picking a part; where there is room the lines go beside. */}
       <div className="flex flex-col gap-6 @4xl/game:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-4">
-          <Scoreboard
-            match={match}
-            events={events}
-            home={home}
-            away={away}
-            squad={squad}
-            score={score}
-            status={
-              started || (when === undefined && court === undefined)
-                ? undefined
-                : [when, court].filter(Boolean).join(dot)
-            }
-          />
-          {started && court !== undefined ? (
-            <p className="-mt-2 text-center text-sm text-text-muted">{court}</p>
+          {playing ? (
+            /* Capped and centred on a wide screen: two goal buttons half a monitor wide read as banners. */
+            <div className="@container/play w-full max-w-3xl self-center">
+              <LiveMatch
+                key={match.id}
+                match={match}
+                events={events}
+                squad={squad}
+                length={competition}
+                label={court ?? kicker}
+                anyone={competitionPlayers(competition)}
+                wrap={wrap}
+                barHost={barHost}
+                onEnd={() => {
+                  setEnding(true)
+                }}
+                onAttach={media?.onAttach}
+              />
+            </div>
+          ) : (
+            <>
+              <Scoreboard
+                match={match}
+                events={events}
+                home={home}
+                away={away}
+                squad={squad}
+                wrap={wrap}
+                score={score}
+                status={
+                  started || (when === undefined && court === undefined)
+                    ? undefined
+                    : [when, court].filter(Boolean).join(dot)
+                }
+              />
+              {started && court !== undefined ? (
+                <p className="-mt-2 text-center text-sm text-text-muted">{court}</p>
+              ) : null}
+              <MatchTimesLine
+                match={match}
+                day={match.scheduledAt}
+                editable={editable}
+                className="-mt-3 self-center"
+              />
+            </>
+          )}
+
+          {/* Kept while a bare score is saved, so its sheet waits for the last write. */}
+          {ahead || (editable && recording) ? (
+            <KickOff match={match} home={home} away={away} onRecording={setRecording} />
           ) : null}
-          <MatchTimesLine
-            match={match}
-            day={match.scheduledAt}
-            editable={editable}
-            className="-mt-3 self-center"
-          />
+          {editable && match.status === 'finished' ? (
+            <Decider championship={championship} match={match} />
+          ) : null}
+          {finished ? (
+            <StillMissing
+              match={match}
+              events={events}
+              squad={squad}
+              length={competition}
+              onLineups={openLineups}
+              onAttach={media?.onAttach}
+            />
+          ) : null}
+
+          {/* Right after a game is when people remember how everyone played, as after a pelada. */}
+          {group && member && match.status === 'finished' && walkover === undefined ? (
+            <GameReviews groupId={group.id} matchId={match.id} insights={group.insights} />
+          ) : null}
+
+          {media ? (
+            <MediaHighlights
+              scope={media.scope}
+              media={media.items}
+              title={intl.formatMessage({ id: 'media.match.title' })}
+              all={{
+                to: '/app/campeonatos/$competitionId/midia',
+                params: { competitionId: competition.id },
+              }}
+              matchId={match.id}
+              offerWhenEmpty={match.status !== 'scheduled'}
+            />
+          ) : null}
 
           <div className="@4xl/game:hidden">
             <Segmented
@@ -367,8 +536,12 @@ function Game({
           </div>
 
           <section
+            ref={setLineupsSection}
             aria-labelledby="game-lineups-heading"
-            className={cn('flex-col gap-3', shown === 'lineups' ? 'flex' : 'hidden @4xl/game:flex')}
+            className={cn(
+              'scroll-mt-16 flex-col gap-3',
+              shown === 'lineups' ? 'flex' : 'hidden @4xl/game:flex',
+            )}
           >
             <Heading id="game-lineups-heading" view="lineups" />
             {started && group ? (
@@ -389,8 +562,9 @@ function Game({
                   })
                 }}
                 editable={editable}
-                member
+                member={member}
                 reinforcements={reinforcements}
+                editRequest={lineupAsks}
                 onColours={
                   editable
                     ? () => {
@@ -422,6 +596,37 @@ function Game({
               <MatchNumbers match={match} events={events} />
             </section>
           ) : null}
+
+          {/* Also in words at the end, where a page's delete is looked for, as on a pelada's match. */}
+          {manages && (edits.has('discard') || edits.has('restore')) ? (
+            <div className="border-t border-border pt-4">
+              {edits.has('discard') ? (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  data-testid="game-discard-bottom"
+                  onClick={() => {
+                    void discardMatch({ matchId: match.id })
+                  }}
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="game.discard" />
+                </Button>
+              ) : (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="game-restore-bottom"
+                  onClick={() => {
+                    void restoreGame({ matchId: match.id })
+                  }}
+                >
+                  <RotateCcw aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="game.restore" />
+                </Button>
+              )}
+            </div>
+          ) : null}
         </div>
 
         <aside
@@ -440,7 +645,8 @@ function Game({
               squad={squad}
               session={competition}
               editable={editable}
-              mediaByLine={noMedia}
+              mediaByLine={mediaByLine}
+              onAttach={media?.onAttach}
             />
           ) : (
             <p className="rounded-2xl border border-dashed border-border p-6 text-center text-text-muted">
@@ -449,6 +655,7 @@ function Game({
           )}
         </aside>
       </div>
+      {media?.sheet}
 
       {editable && started ? (
         <MatchColoursSheet
@@ -458,6 +665,16 @@ function Game({
           home={home}
           away={away}
           teams={competition.teams}
+        />
+      ) : null}
+      {playing ? (
+        <EndQuestion
+          open={ending}
+          onOpenChange={setEnding}
+          match={match}
+          events={events}
+          home={home}
+          away={away}
         />
       ) : null}
       {manages ? (
@@ -474,7 +691,33 @@ function Game({
   )
 }
 
-/** Photos and videos are the championship's media area's. */
+/**
+ * "Avalie quem jogou" about this game: who the viewer may review from it.
+ * Its own component, so the championships' history it reads is read only here.
+ */
+function GameReviews({
+  groupId,
+  matchId,
+  insights,
+}: {
+  groupId: GroupId
+  matchId: Match['id']
+  insights: GroupInsights
+}) {
+  const history = useAboutHistory(groupId, insights)
+  const about = useMemo<ReviewAbout>(() => ({ kind: 'match', matchId }), [matchId])
+  return (
+    <ReviewsCard
+      groupId={groupId}
+      about={about}
+      insights={insights}
+      history={history}
+      allDone="review.game.allDone"
+    />
+  )
+}
+
+/** A championship with no group keeps no photos or videos. */
 const noMedia: ReadonlyMap<MatchEventId, readonly LineMedia[]> = new Map()
 
 /**

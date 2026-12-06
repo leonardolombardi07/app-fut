@@ -15,10 +15,10 @@ const noEvents: readonly MatchEvent[] = []
 
 /*
  * A championship's review: no day total and no presence, and no lineups to
- * judge, since a game takes its sides from the rosters at kick-off and has
- * no lineup editor yet. Claims are confirmed on a pelada's match page, which
- * a championship game does not have, so they are left out too: every item
- * leads to where it is fixed.
+ * judge, since a game takes its sides from the rosters at kick-off (a game's
+ * page says when a side has nobody, in its "Complete o jogo" card). Claims
+ * are not offered on a championship game, so they are left out too: every
+ * item leads to where it is fixed.
  */
 export function useChampionshipReview(
   competition: Competition,
