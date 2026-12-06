@@ -48,7 +48,7 @@ export const stats = {
   'stats.poster.copied': 'Copiada',
   'stats.poster.failed': 'Não deu para gerar',
 
-  'stats.me.title': 'Meus números',
+  'stats.me.title': 'Resumo',
   'stats.me.empty': 'Você não aparece neste período',
   'stats.me.empty.hint':
     'Seus números aparecem quando há um jogo, um gol ou uma presença sua anotada no período.',

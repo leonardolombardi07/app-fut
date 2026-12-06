@@ -4,7 +4,7 @@
  * person, never a ranking.
  */
 export const history = {
-  'matchHistory.view': 'O que ver dos seus números',
+  'matchHistory.view': 'Resumo ou jogos',
   'matchHistory.view.summary': 'Resumo',
   'matchHistory.view.games': 'Jogos',
 
@@ -76,8 +76,8 @@ export const history = {
     'Quando uma pelada ou um campeonato seu terminar, seus números aparecem aqui, somando todos os grupos.',
   'career.period.empty': 'Nada seu neste período',
 
-  'you.numbers.title': 'Seus números',
-  'you.numbers.hint': 'Somando todos os grupos, desde o primeiro jogo',
+  'you.numbers.title': 'Em todos os grupos',
+  'you.numbers.hint': 'Desde o primeiro jogo',
   'you.numbers.open': 'Estatísticas',
   'you.numbers.games': 'Jogos',
   'you.numbers.none': 'Seus números aparecem aqui depois da primeira pelada terminada.',
