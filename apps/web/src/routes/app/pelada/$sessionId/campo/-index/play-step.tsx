@@ -293,7 +293,7 @@ function LiveDay({
               onAttach={onAttach}
             />
           </div>
-          {finished.length === 0 ? null : (
+          {day.play.matches.every((match) => match.status !== 'finished') ? null : (
             <div className="mx-auto w-full max-w-md @2xl/play:max-w-none">
               <DayMatchesSection day={day} onAttach={onAttach} />
             </div>
