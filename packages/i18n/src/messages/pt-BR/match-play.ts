@@ -47,14 +47,16 @@ export const matchPlay = {
   'match.sides.away': 'Visitante',
   'match.sides.swap': 'Trocar mando',
   'game.page.back': 'Jogos',
-  'game.page.plan': 'Planejar jogo',
-  'game.page.date': 'Data e hora',
-  'game.page.date.none': 'Marcar data',
-  'game.date.title': 'Data do jogo',
-  'game.date.help':
-    'Só a data e a hora deste jogo. Quadra, árbitro, adiamento e W.O. ficam em "Planejar jogo".',
-  'game.date.save': 'Salvar data',
   'game.date.missing': 'Escolha o dia e a hora.',
+  'game.schedule': 'Agendar',
+  'game.reschedule': 'Reagendar',
+  'game.schedule.title': 'Agendar jogo',
+  'game.schedule.save': 'Salvar',
+  'game.schedule.help':
+    'O dia e o horário do jogo, entre o início e o fim do campeonato. Agendar não começa o jogo: ele começa na página dele, na hora.',
+  'game.edit': 'Editar jogo',
+  'game.page.unscheduled.help':
+    'Este jogo ainda não tem dia nem horário. Agende para ele entrar na agenda; se ele já vai acontecer agora, dá para começar sem data.',
   'game.reset': 'Resetar jogo',
   'game.reset.title': 'Resetar este jogo?',
   'game.reset.description':
@@ -79,10 +81,7 @@ export const matchPlay = {
     'As escalações saem quando o jogo começa. Até lá, cada time joga com o seu elenco:',
   'game.page.timeline.ahead': 'Os lances ficam para quando o jogo começar.',
   'game.page.noLineups': 'Este jogo foi registrado sem escalações.',
-  'game.sheet.openLive': 'Abrir o jogo ao vivo',
-  'game.sheet.openToPlay': 'Começar o jogo ou lançar o placar',
   'game.page.start': 'Começar jogo',
-  'game.page.start.title': 'Hora do jogo',
   'game.page.start.help':
     'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e quem deu o passe, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
   'game.page.scoreOnly': 'Só o placar',

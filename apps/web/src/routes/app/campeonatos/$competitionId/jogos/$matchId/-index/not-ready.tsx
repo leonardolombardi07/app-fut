@@ -17,9 +17,12 @@ import { type Championship } from '@/lib/competition/use-championship'
 export function NotReady({
   championship,
   empty,
+  main,
 }: {
   championship: Championship
   empty: readonly TeamId[]
+  /** The page's main action; a game with no date has "Agendar" as its main one (C14.14). */
+  main: boolean
 }) {
   const intl = useIntl()
   const teamName = useTeamName()
@@ -29,7 +32,10 @@ export function NotReady({
   const [only] = empty
   const one =
     empty.length === 1 && only !== undefined && competition.teams.some((row) => row.id === only)
-  const linkClass = cn(buttonClass({ fullWidth: true }), '@2xl/game:w-auto @2xl/game:self-start')
+  const linkClass = cn(
+    buttonClass({ fullWidth: true, variant: main ? 'primary' : 'secondary' }),
+    '@2xl/game:w-auto @2xl/game:self-start',
+  )
   return (
     <Card className="flex flex-col gap-3" data-testid="game-not-ready">
       <div className="flex items-center gap-1">

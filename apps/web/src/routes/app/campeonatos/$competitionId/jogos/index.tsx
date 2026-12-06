@@ -25,10 +25,9 @@ import { type Championship } from '@/lib/competition/use-championship'
 import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
-import { GameSheet } from '../-shared/game-sheet'
 import { groupLetter } from '../-shared/group-letter'
 import { AddGameSheet } from './-index/add-game-sheet'
-import { GameMenu } from './-index/game-menu'
+import { GameMenu, useGameSheets } from '../-shared/game-menu'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { TeamMark } from '../-shared/team-mark'
@@ -65,7 +64,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
   const [shown, setShown] = useState<GamesView>('all')
   const [stageId, setStageId] = useState<string>('all')
   const [teamId, setTeamId] = useState<string>('all')
-  const [openId, setOpenId] = useState<string>()
+  const gameSheets = useGameSheets(championship)
   const [adding, setAdding] = useState(false)
   const clashes = useMemo(
     () => clashesOf(slotsOf(matches, competition.matchMinutes), competition),
@@ -279,8 +278,11 @@ function Games({ championship, manages }: { championship: Championship; manages:
                       match={match}
                       home={teamNameById(teamName, teams, match.homeTeamId)}
                       away={teamNameById(teamName, teams, match.awayTeamId)}
-                      onPlan={() => {
-                        setOpenId(match.id)
+                      onSchedule={() => {
+                        gameSheets.schedule(match)
+                      }}
+                      onEdit={() => {
+                        gameSheets.edit(match)
                       }}
                     />
                   ) : null}
@@ -293,14 +295,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
 
       {manages ? (
         <>
-          <GameSheet
-            championship={championship}
-            matchId={matches.find((match) => match.id === openId)?.id}
-            courts={courts}
-            onClose={() => {
-              setOpenId(undefined)
-            }}
-          />
+          {gameSheets.sheets}
           <AddGameSheet
             open={adding}
             onOpenChange={setAdding}

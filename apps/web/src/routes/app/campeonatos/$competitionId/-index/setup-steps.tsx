@@ -8,7 +8,7 @@ import {
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
-import { CalendarDays, Check, Play, UserPlus, Users } from 'lucide-react'
+import { CalendarClock, Check, Play, UserPlus, Users } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
@@ -179,7 +179,7 @@ export function SetupSteps({ championship }: { championship: Championship }) {
               })}
               data-testid="setup-dates"
             >
-              <CalendarDays aria-hidden="true" className="size-4 shrink-0" />
+              <CalendarClock aria-hidden="true" className="size-4 shrink-0" />
               <FormattedMessage id="championship.setup.dates.open" />
             </Link>
           )
@@ -216,8 +216,11 @@ export function SetupSteps({ championship }: { championship: Championship }) {
               className={buttonClass({ size: 'sm', variant: firstReady ? 'primary' : 'secondary' })}
               data-testid="setup-first"
             >
-              <Play aria-hidden="true" className="size-4 shrink-0" />
-              <FormattedMessage id="championship.setup.first.open" />
+              {/* Starting is offered in its own words only once the game can start (C14.14). */}
+              {firstReady ? <Play aria-hidden="true" className="size-4 shrink-0" /> : null}
+              <FormattedMessage
+                id={firstReady ? 'game.page.start' : 'championship.setup.first.open'}
+              />
             </Link>
           )
         }
