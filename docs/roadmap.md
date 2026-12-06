@@ -558,6 +558,19 @@ Phase 13a merged 2026-12-06 (C13.1 to C13.4, C13.8 to C13.20, all `needs_review`
 
 Phases 13b and 13c merged 2026-12-06 (C13.5-7, C13.21-23): the Times tab has the views "Agora" and "Por partida" (option A of `docs/design/day-teams.md`), the next match is a full-screen step, a lineup is changed during a match from the "Escalacao" sheet, and championships got team avatars, explanations behind "?", clickable teams, players and games, and a review list in automatic scheduling. Checked in the browser at 360 and 1280 on a pelada with two teams: both Times views, the lineup sheet, the next match step, the championship overview, agenda, table and the scheduling sheet. Not checked: the who-leaves and who-comes-in choices with a team waiting, 768 and 1920, a side panel open. Seen and left open: at 360 the scoreboard cuts team names to one letter beside the lineup buttons, and "Por partida" wraps to two lines in the view switch.
 
+### Wave 14: one experience in every group, shell on phones, match day details, team drafts (backlog C14.1 to C14.17, planned 2026-12-06)
+
+Six parallel streams, split by the files each owns:
+
+- **consistency** (C14.1, Fable): the group home and group chrome look the same in every group.
+- **shell** (C14.2-6): team page back and no bottom nav, active bottom tab, top tabs against the header, "Mais" in the main bottom nav.
+- **match-day** (C14.7-10): pause the clock, shoot-out end button, "Assistencia", team colour during a match.
+- **times** (C14.11-12, Fable): team drafts and the collapsed view switch.
+- **championship** (C14.13-14): lean phone header; scheduling and starting a game apart.
+- **players** (C14.15-17): profile header, scroll kept between tabs, affinity as a tab.
+
+Merge order: shell, players, championship, consistency, match-day, times. match-day and times both add to the contract: merge one, then the other, and regenerate the api client.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
