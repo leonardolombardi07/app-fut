@@ -4,7 +4,9 @@ import {
   type CompetitionId,
   type CompetitionTeam,
   type GameOutcome,
+  type KnockoutTie,
   type Match,
+  type MatchEvent,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { AlertTriangle } from 'lucide-react'
@@ -14,6 +16,7 @@ import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
+import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { dot, scoreText, space, versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 
@@ -59,6 +62,8 @@ export function FixtureRow({
   clashes = 0,
   onOpen,
   page,
+  events,
+  tie,
 }: {
   match: Match
   home: CompetitionTeam | undefined
@@ -73,8 +78,13 @@ export function FixtureRow({
   onOpen?: () => void
   /** The game's own page, where it leads when it opens no sheet: its championship. */
   page?: { competitionId: CompetitionId } | undefined
+  /** The game's log, for how a level result was settled. */
+  events: readonly MatchEvent[]
+  /** The knockout tie this game is the last leg of. */
+  tie?: KnockoutTie | undefined
 }) {
   const format = useFormat()
+  const teamName = useTeamName()
   const plan = planOf(match)
   const result = outcome === 'annulled' ? undefined : outcome
   const when =
@@ -140,6 +150,14 @@ export function FixtureRow({
         </span>
         <Side team={away} align="end" />
       </span>
+      {result && !result.absent && home && away ? (
+        <ResultNote
+          result={gameResultOf(match, events, tie)}
+          names={{ home: teamName(home), away: teamName(away) }}
+          tie={tie}
+          className="self-center"
+        />
+      ) : null}
     </>
   )
   const className = cn(

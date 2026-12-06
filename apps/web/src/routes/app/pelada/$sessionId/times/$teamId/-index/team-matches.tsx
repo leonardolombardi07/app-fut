@@ -1,6 +1,6 @@
 import {
   reinforcementsOf,
-  scoreOf,
+  matchResultOf,
   sideStart,
   teamStory,
   type BoardTeam,
@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { FieldHelp } from '@/components/ui/field'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
+import { ResultNote } from '@/lib/match-result'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
@@ -32,6 +33,7 @@ type Row = {
 function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['session']['id'] }) {
   const teamName = useTeamName()
   const { match, number, events, home, away } = row
+  const result = matchResultOf(match, events)
   return (
     <Link
       to="/app/pelada/$sessionId/partidas/$matchId"
@@ -49,7 +51,7 @@ function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['sessio
       />
       <span className="sr-only">{teamName(home)}</span>
       <span className="font-display text-xl">
-        {match.status === 'scheduled' ? versus : scoreText(scoreOf(match, events))}
+        {match.status === 'scheduled' ? versus : scoreText(result.score)}
       </span>
       <TeamBadge
         colours={away.colours}
@@ -58,6 +60,13 @@ function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['sessio
         size="sm"
       />
       <span className="sr-only">{teamName(away)}</span>
+      {match.status === 'scheduled' ? null : (
+        <ResultNote
+          result={result}
+          names={{ home: teamName(home), away: teamName(away) }}
+          className="min-w-0 truncate"
+        />
+      )}
     </Link>
   )
 }

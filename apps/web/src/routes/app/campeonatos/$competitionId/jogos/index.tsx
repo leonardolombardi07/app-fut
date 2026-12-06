@@ -20,6 +20,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { planGames, useNow } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
+import { settledTies } from '@/lib/competition/tie-of'
 import { type Championship } from '@/lib/competition/use-championship'
 import { ViewMenu, type ViewOption } from '../../../-shared/view-menu'
 import { useCourts } from '../-shared/championship-hub'
@@ -58,6 +59,7 @@ function Games({ championship, manages }: { championship: Championship; manages:
   const intl = useIntl()
   const nowMs = Date.parse(useNow())
   const { competition, matches, view, teams } = championship
+  const settled = settledTies(view)
   const courts = useCourts(competition)
   const [shown, setShown] = useState<GamesView>('all')
   const [stageId, setStageId] = useState<string>('all')
@@ -250,6 +252,8 @@ function Games({ championship, manages }: { championship: Championship; manages:
                     away={teams.get(match.awayTeamId)}
                     outcome={view.outcomes.get(match.id)}
                     abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+                    events={championship.events.get(match.id) ?? []}
+                    tie={settled.get(match.id)}
                     courtName={
                       courts.find(
                         (court) =>

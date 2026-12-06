@@ -1,6 +1,7 @@
 import {
   abandonmentOf,
   clashesOf,
+  isTableStage,
   planOf,
   playedWhileSuspended,
   shortRosters,
@@ -59,12 +60,32 @@ export function attentionOf(championship: Championship, nowMs: number): Attentio
     }
   }
 
-  const deciders = view.stages.flatMap((state) =>
+  const ties = view.stages.flatMap((state) =>
     [...state.bracket.flat(), ...state.lower.flat(), ...state.grandFinal].flatMap((tie) => {
       const last = tie.legs.at(-1)
       return tie.aggregate !== undefined && tie.winner === undefined && last ? [last] : []
     }),
   )
+  /* A table stage that gives points for a shoot-out waits on every level game's. */
+  const shootoutStages = new Set(
+    view.stages.flatMap((state) =>
+      isTableStage(state.stage) && state.stage.shootout !== undefined ? [state.stage.id] : [],
+    ),
+  )
+  const tableDraws = matches.filter((match) => {
+    if (match.context.kind !== 'competition' || !shootoutStages.has(match.context.stageId)) {
+      return false
+    }
+    const outcome = view.outcomes.get(match.id)
+    return (
+      outcome !== undefined &&
+      outcome !== 'annulled' &&
+      outcome.absent === undefined &&
+      outcome.home === outcome.away &&
+      outcome.shootout === undefined
+    )
+  })
+  const deciders = [...ties, ...tableDraws]
   if (deciders.length > 0) items.push({ kind: 'decider', games: deciders })
 
   const clashes = clashesOf(slotsOf(matches, competition.matchMinutes), competition)

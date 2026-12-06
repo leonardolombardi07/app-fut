@@ -1,4 +1,5 @@
 import {
+  extraTimeOf,
   ownResult,
   type BracketStage,
   type CompetitionTeam,
@@ -13,7 +14,7 @@ import { FormattedMessage } from 'react-intl'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { dot, scoreText, space } from '@/lib/punctuation'
+import { dot, scoreText, space, withKicks } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 
 const fromFinal: Record<number, MessageKey> = {
@@ -30,12 +31,15 @@ function TeamLine({
   slot,
   won,
   goals,
+  kicks,
 }: {
   team: CompetitionTeam | undefined
   /** `null`: nobody; `undefined`: not known yet. */
   slot: TeamId | null | undefined
   won: boolean
   goals: number | undefined
+  /** The shoot-out's kicks scored, beside the goals: "2 (4)". */
+  kicks: number | undefined
 }) {
   const teamName = useTeamName()
   return (
@@ -56,7 +60,9 @@ function TeamLine({
         </span>
       )}
       {goals === undefined ? null : (
-        <span className="font-display text-2xl tabular-nums">{goals}</span>
+        <span className="font-display text-2xl tabular-nums">
+          {kicks === undefined ? goals : withKicks(goals, kicks)}
+        </span>
       )}
       {won ? (
         <span className="sr-only">
@@ -94,7 +100,10 @@ function roundName(
   }
 }
 
-/** "Ida 2-1 · Volta 0-0": each leg from the better seed's side. */
+/**
+ * "Ida 2-1 · Volta 0-0 · pror. · Sorteio": each leg from the better seed's
+ * side, then how a level tie was settled when the team lines cannot say it.
+ */
 function LegScores({
   tie,
   events,
@@ -104,29 +113,62 @@ function LegScores({
   events: ReadonlyMap<MatchId, readonly MatchEvent[]>
   stage: BracketStage
 }) {
-  if (tie.rule.legs === 1) return null
-  const parts = tie.legs.flatMap((leg, index) => {
-    if (!leg) return []
-    const result = ownResult(leg, events.get(leg.id) ?? noEvents, stage.walkover)
-    if (!result) return []
-    const homeSide = leg.homeTeamId === tie.home
-    const score = homeSide ? result : { home: result.away, away: result.home }
-    return [{ index, score }]
-  })
+  const legs =
+    tie.rule.legs === 1
+      ? []
+      : tie.legs.flatMap((leg, index) => {
+          if (!leg) return []
+          const result = ownResult(leg, events.get(leg.id) ?? noEvents, stage.walkover)
+          if (!result) return []
+          const homeSide = leg.homeTeamId === tie.home
+          const score = homeSide ? result : { home: result.away, away: result.home }
+          return [
+            {
+              key: `leg-${String(index)}`,
+              part: (
+                <FormattedMessage
+                  id={index === 0 ? 'bracket.leg.first' : 'bracket.leg.second'}
+                  values={{ score: scoreText(score) }}
+                />
+              ),
+            },
+          ]
+        })
+  const last = tie.legs.at(-1)
+  const extra = last !== undefined && extraTimeOf(events.get(last.id) ?? noEvents) !== undefined
+  const decided = decidedPart(tie)
+  const parts = [
+    ...legs,
+    ...(extra ? [{ key: 'extra', part: <FormattedMessage id="result.note.extraTime" /> }] : []),
+    ...(decided ? [{ key: 'decided', part: decided }] : []),
+  ]
   if (parts.length === 0) return null
   return (
-    <p className="text-xs text-text-muted">
-      {parts.map(({ index, score }, position) => (
-        <span key={index}>
+    <p className="text-xs text-text-muted" data-testid="tie-note">
+      {parts.map(({ key, part }, position) => (
+        <span key={key}>
           {position > 0 ? dot : null}
-          <FormattedMessage
-            id={index === 0 ? 'bracket.leg.first' : 'bracket.leg.second'}
-            values={{ score: scoreText(score) }}
-          />
+          {part}
         </span>
       ))}
     </p>
   )
+}
+
+/** A level tie's settling, unless the team lines carry it as "2 (4)". */
+function decidedPart(tie: KnockoutTie) {
+  const { decided } = tie
+  if (decided === undefined) return null
+  switch (decided.by) {
+    case 'shootout':
+      return decided.score === null ? <FormattedMessage id="deciderFields.by.penalties" /> : null
+    case 'penalties':
+      return <FormattedMessage id="deciderFields.by.penalties" />
+    case 'lots':
+      return <FormattedMessage id="bracket.decided.lots" />
+    case 'betterPlaced':
+      return <FormattedMessage id="bracket.decided.betterPlaced" />
+  }
 }
 
 /**
@@ -194,12 +236,14 @@ export function BracketView({
                             slot={tie.home}
                             won={tie.winner !== undefined && tie.winner === tie.home}
                             goals={tie.aggregate?.home}
+                            kicks={tie.decided?.score?.home}
                           />
                           <TeamLine
                             team={tie.away ? teams.get(tie.away) : undefined}
                             slot={tie.away}
                             won={tie.winner !== undefined && tie.winner === tie.away}
                             goals={tie.aggregate?.away}
+                            kicks={tie.decided?.score?.away}
                           />
                           <LegScores tie={tie} events={events} stage={stage} />
                         </>

@@ -19,6 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Segmented } from '@/components/ui/segmented'
 import { StageBracket } from '@/lib/competition/stage-bracket'
 import { FixtureRow } from '@/lib/competition/fixture-row'
+import { settledTies } from '@/lib/competition/tie-of'
 import { StandingsTable } from '@/lib/competition/standings-table'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { useZonesFor } from '@/lib/competition/zones'
@@ -146,6 +147,7 @@ function PublicTab({ championship, tab }: { championship: Championship; tab: Tab
   const players = usePlayers()
   const venues = useVenues()
   const { competition, view, teams, matches, events } = championship
+  const settled = settledTies(view)
   const zonesFor = useZonesFor(competition)
   /* Every venue's courts, named with their venue when there is more than one (section 18). */
   const listed = placeCourts(venues, competitionPlaces(competition))
@@ -170,6 +172,7 @@ function PublicTab({ championship, tab }: { championship: Championship; tab: Tab
                   zones={zonesFor(state.stage.id)}
                   caption={state.stage.name}
                   testId={`public-standings-${String(group)}`}
+                  shootouts={isTableStage(state.stage) && state.stage.shootout !== undefined}
                 />
               ))}
             </section>
@@ -207,6 +210,8 @@ function PublicTab({ championship, tab }: { championship: Championship; tab: Tab
                 away={teams.get(match.awayTeamId)}
                 outcome={view.outcomes.get(match.id)}
                 abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+                events={championship.events.get(match.id) ?? []}
+                tie={settled.get(match.id)}
                 courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
               />
             </li>

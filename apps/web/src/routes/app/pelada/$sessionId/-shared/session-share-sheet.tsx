@@ -2,7 +2,7 @@ import {
   dayStats,
   displayName,
   rankDay,
-  scoreOf,
+  matchResultOf,
   sideStart,
   type DayPlayerRow,
   type DayStat,
@@ -13,7 +13,7 @@ import { type MessageKey } from '@repo/i18n'
 import { useIntl, type IntlShape } from 'react-intl'
 import { createInvite, useGroup, useInvites, usePlayers, useStanding, useViewer } from '@/lib/data'
 import { useFormat } from '@/lib/format'
-import { scoreText } from '@/lib/punctuation'
+import { resultText } from '@/lib/match-result'
 import { absoluteUrl } from '@/lib/share'
 import { sessionWhen } from '../../../-shared/session-panel'
 import { plain } from '../../../-shared/share/send'
@@ -161,7 +161,10 @@ function dayMessage({
             {
               home: plain(sideName(intl, home)),
               away: plain(sideName(intl, away)),
-              score: scoreText(scoreOf(match, events)),
+              score: resultText(intl, matchResultOf(match, events), {
+                home: plain(sideName(intl, home)),
+                away: plain(sideName(intl, away)),
+              }),
             },
           )
         }),
@@ -236,14 +239,14 @@ function dayCard({
       title: intl.formatMessage({ id: 'share.part.matches' }),
       matches: matches.map((match) => {
         const events = play.eventsByMatch.get(match.id) ?? []
+        const names = {
+          home: sideName(intl, sideStart(match, events, 'home')),
+          away: sideName(intl, sideStart(match, events, 'away')),
+        }
         return {
           line: intl.formatMessage(
             { id: 'share.text.match.row' },
-            {
-              home: sideName(intl, sideStart(match, events, 'home')),
-              away: sideName(intl, sideStart(match, events, 'away')),
-              score: scoreText(scoreOf(match, events)),
-            },
+            { ...names, score: resultText(intl, matchResultOf(match, events), names) },
           ),
           live: match.status === 'live',
         }

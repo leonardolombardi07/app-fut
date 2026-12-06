@@ -77,6 +77,7 @@ function Tables({ championship, manages }: { championship: Championship; manages
                         zones={zonesFor(state.stage.id)}
                         caption={caption}
                         testId={`standings-${String(group)}`}
+                        shootouts={isTableStage(state.stage) && state.stage.shootout !== undefined}
                       />
                       {manages && state.complete ? (
                         <Lots championship={championship} state={state} group={group} rows={rows} />

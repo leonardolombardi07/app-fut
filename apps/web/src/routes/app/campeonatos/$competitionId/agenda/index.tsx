@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { planGames, useNow } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
+import { settledTies } from '@/lib/competition/tie-of'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
@@ -52,6 +53,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
   const format = useFormat()
   const at = useNow()
   const { competition, matches, teams, view } = championship
+  const settled = settledTies(view)
   const courts = useCourts(competition)
   const [shown, setShown] = useState<ScheduleView>(() =>
     window.matchMedia('(min-width: 30rem)').matches ? 'courts' : 'list',
@@ -205,6 +207,8 @@ function Schedule({ championship, manages }: { championship: Championship; manag
                   away={teams.get(match.awayTeamId)}
                   outcome={view.outcomes.get(match.id)}
                   abandoned={abandonmentOf(championship.events.get(match.id) ?? [])}
+                  events={championship.events.get(match.id) ?? []}
+                  tie={settled.get(match.id)}
                   courtName={courts.find((court) => court.id === planOf(match).courtId)?.name}
                   clashes={clashes.get(match.id)?.length ?? 0}
                   {...(manages

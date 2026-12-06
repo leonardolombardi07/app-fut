@@ -25,3 +25,15 @@ export function tieSettledBy(
   const tie = tieOf(view, matchId)
   return tie?.legs.at(-1)?.id === matchId ? tie : undefined
 }
+
+/** Each tie by the game that settles it, for a list of games: one pass, not one per row. */
+export function settledTies(
+  view: Pick<ChampionshipView, 'stages'>,
+): ReadonlyMap<MatchId, KnockoutTie> {
+  const byLast = new Map<MatchId, KnockoutTie>()
+  for (const tie of tiesOf(view)) {
+    const last = tie.legs.at(-1)
+    if (last) byLast.set(last.id, tie)
+  }
+  return byLast
+}

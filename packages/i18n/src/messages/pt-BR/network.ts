@@ -153,6 +153,8 @@ export const network = {
   'competition.table.wonShort': 'V',
   'competition.table.drawn': 'Empates',
   'competition.table.drawnShort': 'E',
+  'competition.table.shootoutWon': 'Vitórias nos pênaltis',
+  'competition.table.shootoutWonShort': 'VP',
   'competition.table.lost': 'Derrotas',
   'competition.table.lostShort': 'D',
   'competition.table.goalDifference': 'Saldo de gols',
@@ -172,7 +174,7 @@ export const network = {
   'competition.table.formShort': 'Últimas {count}',
   'competition.table.form.none': 'Sem jogos ainda',
   'competition.table.form.game':
-    '{outcome, select, win {Vitória} draw {Empate} other {Derrota}} por {goalsFor} a {goalsAgainst} contra {opponent}',
+    '{outcome, select, win {Vitória} draw {Empate} other {Derrota}} por {goalsFor} a {goalsAgainst} contra {opponent}{shootout, select, won {, venceu nos pênaltis} lost {, perdeu nos pênaltis} other {}}',
   'competition.table.form.latest': 'Último jogo',
   'competition.round': 'Rodada {round}',
   'competition.match.scheduled': 'A jogar',
