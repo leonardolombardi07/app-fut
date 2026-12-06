@@ -45,7 +45,19 @@ const itemClass =
  * rejected: a tab bar that hides tabs off its edge is not one a thumb trusts.
  * Fewer than two areas draw nothing, and the app's bar stays.
  */
-export function HubBar({ label, items }: { label: string; items: readonly HubBarItem[] }) {
+export function HubBar({
+  label,
+  items,
+  leave,
+}: {
+  label: string
+  items: readonly HubBarItem[]
+  /**
+   * The way out to what the hub belongs to ("Voltar ao grupo"), last in
+   * "Mais" under a line: it is not one of the hub's areas (C12.25).
+   */
+  leave?: { label: string; icon: ReactNode; link: HubBarItem['link'] } | undefined
+}) {
   const intl = useIntl()
   const [moreOpen, setMoreOpen] = useState(false)
   if (items.length < 2) return null
@@ -132,6 +144,22 @@ export function HubBar({ label, items }: { label: string; items: readonly HubBar
               </Link>
             </li>
           ))}
+          {leave === undefined ? null : (
+            <li className="mt-1 border-t border-border pt-1">
+              {/* A step of its own, not a switch between areas: the browser's back returns here. */}
+              <Link
+                {...leave.link}
+                data-testid="bar-more-leave"
+                onClick={() => {
+                  setMoreOpen(false)
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-muted"
+              >
+                {leave.icon}
+                <span className="min-w-0 flex-1 truncate">{leave.label}</span>
+              </Link>
+            </li>
+          )}
         </ul>
       </Sheet>
     </nav>,

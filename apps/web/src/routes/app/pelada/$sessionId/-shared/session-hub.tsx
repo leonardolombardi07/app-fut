@@ -3,6 +3,7 @@ import { type MessageKey } from '@repo/i18n'
 import { Link } from '@tanstack/react-router'
 import {
   CircleDollarSign,
+  CornerUpLeft,
   Images,
   LayoutDashboard,
   ListOrdered,
@@ -162,7 +163,8 @@ export function SessionHub({
     section: 'general',
   })
   const access = useSessionAccess(session)
-  const manages = can('session.manage') && session.status !== 'cancelled'
+  const organizer = can('session.manage')
+  const manages = organizer && session.status !== 'cancelled'
   const shownTabs = tabs.filter(
     (item) => areasSeen[access].includes(item.tab) && opens(item.tab, session, access),
   )
@@ -198,13 +200,15 @@ export function SessionHub({
         className="z-20 shrink-0 border-b border-border bg-surface"
       >
         <header>
-          <div className="flex w-full flex-col gap-1 pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
+          <div className="flex w-full flex-col md:gap-1 md:pb-2 @6xl/hub:flex-row @6xl/hub:items-center @6xl/hub:gap-6 @6xl/hub:py-2 @6xl/hub:pr-8">
             {/*
-              Two rows at most, at every width (C10.3): the title with the
-              day's tools right beside it, then when and where. How it is
-              played (team size, match length) lives in the settings.
+              One row on a phone (C12.24): the title over its facts, and at
+              the end only sharing and "...", which holds the rest. From
+              `@lg/hub` the day's tools sit right beside the title and the
+              facts run under them all (`hub-title`). How it is played (team
+              size, match length) lives in the settings.
             */}
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 py-1 @2xl/hub:px-8">
+            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
               {/* A page reached from an area (hiring a goalkeeper) goes back to it; an area leaves the pelada. */}
               {tab === null ? (
                 <BackLink to="/app/pelada/$sessionId" params={{ sessionId: session.id }} />
@@ -221,85 +225,66 @@ export function SessionHub({
               )}
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
               {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-0.5">
-                  <h1
-                    className={cn(
-                      'min-w-0 font-display text-xl leading-tight uppercase @lg/hub:text-2xl',
-                      /*
-                        A name may take two lines where the tools leave it
-                        little room, rather than be cut to a word; the date as
-                        a trigger truncates inside, so its hit area is not
-                        clipped.
-                      */
-                      session.name === undefined
-                        ? !manages && 'truncate'
-                        : 'line-clamp-2 break-words @lg/hub:line-clamp-1',
-                    )}
-                    data-testid="hub-title"
-                  >
-                    {/* An unnamed day is named by its date; its hours go under it, so a phone shows it whole. */}
-                    {session.name ??
-                      (manages ? (
-                        <TimesTrigger
-                          onOpen={() => {
-                            openSettings('times')
-                          }}
-                          onIntent={settingsSheet.preload}
-                        >
-                          {format.date(session.startsAt)}
-                        </TimesTrigger>
-                      ) : (
-                        format.date(session.startsAt)
-                      ))}
-                  </h1>
-                  {/*
-                    The day's tools, all at one small size, beside the title
-                    that names it: sharing, its settings (where deleting it is
-                    too), the data assistant, who comes, where, how strong.
-                  */}
-                  <div className="flex shrink-0 items-center gap-0.5" data-testid="hub-tools">
-                    <ShareSession session={session} />
-                    {/* A called-off day keeps its cog: deleting it is in there. */}
-                    {can('session.manage') ? (
-                      <IconButton
-                        label={intl.formatMessage({ id: 'rules.title' })}
-                        data-testid="session-rules"
-                        className={tool}
-                        {...settingsSheet.intent}
-                        onClick={() => {
-                          openSettings('general')
+              <div className="hub-title min-w-0 flex-1">
+                <h1
+                  className={cn(
+                    'col-start-1 row-start-1 min-w-0 font-display text-xl leading-tight uppercase @lg/hub:text-2xl',
+                    /* The date as a trigger truncates inside, so its hit area is not clipped. */
+                    (session.name !== undefined || !manages) && 'truncate',
+                  )}
+                  data-testid="hub-title"
+                >
+                  {/* An unnamed day is named by its date; its hours go under it, so a phone shows it whole. */}
+                  {session.name ??
+                    (manages ? (
+                      <TimesTrigger
+                        onOpen={() => {
+                          openSettings('times')
                         }}
+                        onIntent={settingsSheet.preload}
                       >
-                        <Settings aria-hidden="true" />
-                      </IconButton>
-                    ) : null}
-                    {/* Where the row is narrow, an organizer's other tools fold into one menu. */}
-                    <div
-                      className={cn('flex items-center gap-0.5', manages && '@max-lg/hub:hidden')}
+                        {format.date(session.startsAt)}
+                      </TimesTrigger>
+                    ) : (
+                      format.date(session.startsAt)
+                    ))}
+                </h1>
+                {/*
+                  The day's tools: sharing, its settings (where deleting it is
+                  too), the data assistant, who comes, where, how strong. On a
+                  narrow hub all but sharing fold into "..." and sit at the
+                  row's end, touching, so they read as one group.
+                */}
+                <div
+                  className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
+                  data-testid="hub-tools"
+                >
+                  <ShareSession session={session} />
+                  {/* A called-off day keeps its cog: deleting it is in there. */}
+                  {organizer ? (
+                    <IconButton
+                      label={intl.formatMessage({ id: 'rules.title' })}
+                      data-testid="session-rules"
+                      className={cn(tool, '@max-lg/hub:hidden')}
+                      {...settingsSheet.intent}
+                      onClick={() => {
+                        openSettings('general')
+                      }}
                     >
-                      {can('session.manage') ? (
-                        <SessionReview session={session} className={tool} />
-                      ) : null}
-                      <ParticipantsButton session={session} />
-                      {manages ? (
-                        <PlacesButton
-                          target={{ kind: 'session', session }}
-                          open={{
-                            onOpen: () => {
-                              openSettings('places')
-                            },
-                            onIntent: settingsSheet.preload,
-                          }}
-                        />
-                      ) : null}
-                    </div>
+                      <Settings aria-hidden="true" />
+                    </IconButton>
+                  ) : null}
+                  <div className="flex items-center gap-0.5 @max-lg/hub:hidden">
+                    {organizer ? <SessionReview session={session} className={tool} /> : null}
+                    <ParticipantsButton session={session} />
                     {manages ? (
-                      <MoreTools
-                        session={session}
-                        className="@lg/hub:hidden"
-                        onPlaces={() => {
-                          openSettings('places')
+                      <PlacesButton
+                        target={{ kind: 'session', session }}
+                        open={{
+                          onOpen: () => {
+                            openSettings('places')
+                          },
+                          onIntent: settingsSheet.preload,
                         }}
                       />
                     ) : null}
@@ -307,13 +292,31 @@ export function SessionHub({
                       <SessionLevel squad={squad} />
                     ) : null}
                   </div>
-                  <div className="ml-auto hidden shrink-0 items-center @2xl/hub:flex">
+                  {organizer || access !== 'visitor' ? (
+                    <MoreTools
+                      session={session}
+                      organizer={organizer}
+                      manages={manages}
+                      squad={squad}
+                      member={access === 'member'}
+                      className="@lg/hub:hidden"
+                      onSettings={() => {
+                        openSettings('general')
+                      }}
+                      onPlaces={() => {
+                        openSettings('places')
+                      }}
+                    />
+                  ) : null}
+                </div>
+                {actions === undefined ? null : (
+                  <div className="col-start-2 row-span-2 row-start-1 flex shrink-0 items-center justify-self-end @lg/hub:col-start-3 @lg/hub:row-span-1">
                     {actions}
                   </div>
-                </div>
+                )}
                 {/* One line: where it does not fit, the places give way (their full list is a tap away). */}
                 <div
-                  className="flex min-h-5 min-w-0 items-center text-xs text-text-muted"
+                  className="col-start-1 row-start-2 flex min-h-5 min-w-0 items-center text-xs text-text-muted @lg/hub:col-span-3"
                   data-testid="hub-facts"
                 >
                   {/* Once the day started, where it stands leads: the overview no longer repeats it. */}
@@ -379,10 +382,6 @@ export function SessionHub({
                       />
                     </>
                   ) : null}
-                  {/* The actions take the end of this row where the title's has no room. */}
-                  <div className="ml-auto flex shrink-0 items-center @2xl/hub:hidden">
-                    {actions}
-                  </div>
                 </div>
               </div>
             </div>
@@ -419,6 +418,7 @@ export function SessionHub({
         </header>
       </GroupPaint>
       <main
+        data-hub-main=""
         className={cn(
           'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
           fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
@@ -437,6 +437,15 @@ export function SessionHub({
           current: item.tab === tab,
           ...(item.tab === 'ledger' ? { badge: ledgerBadge } : {}),
         }))}
+        leave={
+          access === 'member'
+            ? {
+                label: intl.formatMessage({ id: 'hub.group.back' }),
+                icon: <CornerUpLeft aria-hidden="true" className={hubIconClass} />,
+                link: { to: '/app/grupo/$groupId', params: { groupId: session.groupId } },
+              }
+            : undefined
+        }
       />
       <settingsSheet.Sheet
         open={settings.open}

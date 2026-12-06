@@ -14,6 +14,7 @@ import { Link } from '@tanstack/react-router'
 import {
   ChevronDown,
   CircleDollarSign,
+  CornerUpLeft,
   Globe,
   History,
   Images,
@@ -44,7 +45,7 @@ import { PlacesButton } from '../../../-shared/places/places-button'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
 import { ScrollTop } from '../../../-shared/scroll-top'
 import { CompetitionMenu } from '../../../-shared/competition-menu'
-import { ChampionshipReview } from './review/championship-review'
+import { ChampionshipReview, ChampionshipReviewItem } from './review/championship-review'
 
 /* The championship's venues and courts, opened from the pin or, on a narrow header, its menu. */
 const placesSheet = lazySheet(() =>
@@ -360,7 +361,11 @@ export function ChampionshipHub({
   const [placesOpen, setPlacesOpen] = useState(false)
 
   return (
-    <div className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}>
+    <div
+      className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}
+      /* A game is worked on from its back arrow: no bottom bar under it on a phone (C12.26). */
+      {...(deep ? { 'data-no-bar': '' } : {})}
+    >
       {/*
        * The hub lays out for the width it gets, not the window's: a side panel
        * beside it can leave a wide window with a narrow column.
@@ -370,14 +375,15 @@ export function ChampionshipHub({
         className="z-20 shrink-0 border-b border-border bg-surface"
       >
         <header>
-          <div className="flex w-full flex-col gap-1 pb-2">
+          <div className="flex w-full flex-col md:gap-1 md:pb-2">
             {/*
-              Two rows at most, as in a pelada's header (C10.3): the name with
-              the tools right beside it, then what kind of championship it is,
-              where it stands and where it is played. How it is played lives
-              in its rules.
+              The pelada's header (C12.24, C12.27): one row on a phone, the
+              name over what kind of championship it is, where it stands and
+              where it is played, and at the end only its public page and
+              "...". From `@lg/hub` the tools sit right beside the name
+              (`hub-title`). How it is played lives in its rules.
             */}
-            <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 py-1 @2xl/hub:px-8">
+            <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
               {deep ? (
                 <BackLink to={areaLinks[area].to} params={params} />
               ) : (
@@ -393,60 +399,61 @@ export function ChampionshipHub({
               )}
               {/* A phone keeps the room for the title: the colour already says whose it is. */}
               {group ? <GroupMark group={group} onHeader className="@max-lg/hub:hidden" /> : null}
-              <div className="min-w-0 flex-1">
-                <div className="flex min-w-0 items-center gap-0.5">
-                  {/* The name may take two lines where the tools leave it little room, rather than be cut. */}
-                  <h1 className="line-clamp-2 min-w-0 font-display text-xl leading-tight break-words uppercase @lg/hub:line-clamp-1 @lg/hub:text-2xl">
-                    {competition.name}
-                  </h1>
-                  <div className="flex shrink-0 items-center gap-0.5" data-testid="hub-tools">
-                    {manages ? <ChampionshipReview competition={competition} /> : null}
-                    {/* Where the row is narrow, the places are in the menu beside it. */}
-                    {manages ? (
-                      <span className="flex @max-lg/hub:hidden">
-                        <PlacesButton
-                          target={{ kind: 'competition', competition }}
-                          open={{
-                            onOpen: () => {
-                              setPlacesOpen(true)
-                            },
-                            onIntent: placesSheet.preload,
-                          }}
-                        />
-                      </span>
-                    ) : null}
-                    <Tooltip label={publicLabel}>
-                      <Link
-                        to="/c/$competitionId"
-                        params={{ competitionId: competition.id }}
-                        aria-label={publicLabel}
-                        data-testid="competition-public"
-                        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted"
-                      >
-                        <Globe aria-hidden="true" />
-                      </Link>
-                    </Tooltip>
-                    {manages && competition.groupId !== undefined ? (
-                      <CompetitionMenu
-                        competition={competition}
-                        groupId={competition.groupId}
-                        leave
-                      >
-                        <MenuItem
-                          testId="competition-places"
-                          icon={<MapPin className="size-4" />}
-                          onSelect={() => {
+              <div className="hub-title min-w-0 flex-1">
+                <h1 className="col-start-1 row-start-1 min-w-0 truncate font-display text-xl leading-tight uppercase @lg/hub:text-2xl">
+                  {competition.name}
+                </h1>
+                {/*
+                  On a narrow hub the tools sit at the row's end, touching, so
+                  they read as one group; the assistant and the places fold into
+                  "..." there.
+                */}
+                <div
+                  className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
+                  data-testid="hub-tools"
+                >
+                  {manages ? (
+                    <span className="flex items-center gap-0.5 @max-lg/hub:hidden">
+                      <ChampionshipReview competition={competition} />
+                      <PlacesButton
+                        target={{ kind: 'competition', competition }}
+                        open={{
+                          onOpen: () => {
                             setPlacesOpen(true)
-                          }}
-                        >
-                          <FormattedMessage id="places.open" />
-                        </MenuItem>
-                      </CompetitionMenu>
-                    ) : null}
-                  </div>
+                          },
+                          onIntent: placesSheet.preload,
+                        }}
+                      />
+                    </span>
+                  ) : null}
+                  <Tooltip label={publicLabel}>
+                    <Link
+                      to="/c/$competitionId"
+                      params={{ competitionId: competition.id }}
+                      aria-label={publicLabel}
+                      data-testid="competition-public"
+                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-surface-muted sm:size-9 [&>svg]:size-4.5"
+                    >
+                      <Globe aria-hidden="true" />
+                    </Link>
+                  </Tooltip>
+                  {manages && competition.groupId !== undefined ? (
+                    <CompetitionMenu competition={competition} groupId={competition.groupId} leave>
+                      <ChampionshipReviewItem competition={competition} />
+                      <MenuItem
+                        testId="competition-places"
+                        icon={<MapPin className="size-4" />}
+                        onSelect={() => {
+                          setPlacesOpen(true)
+                        }}
+                      >
+                        <FormattedMessage id="places.open" />
+                      </MenuItem>
+                    </CompetitionMenu>
+                  ) : null}
                 </div>
                 <div
-                  className="flex min-h-5 min-w-0 items-center text-xs text-text-muted"
+                  className="col-start-1 row-start-2 flex min-h-5 min-w-0 items-center text-xs text-text-muted @lg/hub:col-span-3"
                   data-testid="hub-facts"
                 >
                   <Badge
@@ -540,7 +547,7 @@ export function ChampionshipHub({
             {currentTab && currentTab.links.length > 1 ? (
               <nav
                 aria-label={intl.formatMessage({ id: currentTab.label })}
-                className="scroll-strip -mb-2 flex gap-4 overflow-x-auto px-4 @2xl/hub:px-8"
+                className="scroll-strip flex gap-4 overflow-x-auto px-4 md:-mb-2 @2xl/hub:px-8"
               >
                 {currentTab.links.map((link) => (
                   <Link
@@ -567,6 +574,7 @@ export function ChampionshipHub({
         </header>
       </GroupPaint>
       <main
+        data-hub-main=""
         className={cn(
           'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/hub:px-8 md:pb-10',
           fill && 'md:min-h-0 md:flex-1 md:overflow-y-auto md:pb-3',
@@ -575,7 +583,21 @@ export function ChampionshipHub({
         {children}
       </main>
       {fill ? null : <ScrollTop />}
-      <HubBar label={intl.formatMessage({ id: 'championship.areas' })} items={barItems} />
+      {deep ? null : (
+        <HubBar
+          label={intl.formatMessage({ id: 'championship.areas' })}
+          items={barItems}
+          leave={
+            inGroup && competition.groupId !== undefined
+              ? {
+                  label: intl.formatMessage({ id: 'championship.group.back' }),
+                  icon: <CornerUpLeft aria-hidden="true" className={hubIconClass} />,
+                  link: { to: '/app/grupo/$groupId', params: { groupId: competition.groupId } },
+                }
+              : undefined
+          }
+        />
+      )}
       {manages ? (
         <placesSheet.Sheet
           open={placesOpen}

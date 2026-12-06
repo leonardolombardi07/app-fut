@@ -53,6 +53,7 @@ export const pelada = {
   'hub.size': '{size} por time',
   'hub.minutes': '{minutes} min',
   'hub.tools.more': 'Mais da pelada',
+  'hub.group.back': 'Voltar ao grupo',
 
   'session.howWasIt.finish': 'Encerrar pelada',
 
@@ -385,6 +386,7 @@ export const pelada = {
   'session.times.error.incomplete': 'Preencha o dia e o horário, ou deixe os dois em branco.',
   'session.times.error.endWhileLive': 'O fim real fica para quando a pelada for encerrada.',
   'session.level': 'Nível médio dos confirmados',
+  'session.level.open': 'Nível médio: {level}',
   'session.level.count': '{count, plural, one {# confirmado} other {# confirmados}}',
   'session.level.unknown': '{count, plural, one {# sem nota} other {# sem nota}}',
 } as const

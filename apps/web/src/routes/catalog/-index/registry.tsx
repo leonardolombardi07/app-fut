@@ -28,6 +28,7 @@ import {
   MenuLink,
   MenuRadioGroup,
   MenuRadioItem,
+  MenuSeparator,
   MenuSubmenu,
 } from '@/components/ui/menu'
 import { Meter } from '@/components/ui/meter'
@@ -1303,7 +1304,7 @@ export const catalog: CatalogEntry[] = [
     title: 'Menu',
     states: [
       {
-        name: 'trigger, with items, a group, a link, disabled and danger',
+        name: 'trigger, with items, a group, a link, disabled, a separator and danger',
         render: () => (
           <Menu trigger={<Button variant="secondary">Opções</Button>}>
             <MenuItem onSelect={() => undefined}>Comparar</MenuItem>
@@ -1314,6 +1315,7 @@ export const catalog: CatalogEntry[] = [
                 Laranja
               </MenuItem>
             </MenuGroup>
+            <MenuSeparator />
             <MenuItem tone="danger" onSelect={() => undefined}>
               Remover
             </MenuItem>
