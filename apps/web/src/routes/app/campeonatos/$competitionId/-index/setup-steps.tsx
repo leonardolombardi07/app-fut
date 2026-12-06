@@ -1,5 +1,6 @@
 import {
   competitionPlayers,
+  gameReadiness,
   teamRoster,
   type Competition,
   type CompetitionId,
@@ -70,10 +71,12 @@ export function SetupSteps({ championship }: { championship: Championship }) {
   const teamsStatus: Status = allFull || placed ? 'done' : signed > 0 ? 'now' : 'later'
   const datesStatus: Status =
     open.length > 0 && undated === 0 ? 'done' : teamsStatus === 'done' ? 'now' : 'later'
-  const firstStatus: Status = datesStatus === 'done' && first !== undefined ? 'now' : 'later'
+  /* A game starts only once its two teams have people (C13.11): the teams come before it. */
+  const firstPlayable =
+    teamsStatus === 'done' && first !== undefined && gameReadiness(competition, first).ready
+  const firstStatus: Status = datesStatus === 'done' && firstPlayable ? 'now' : 'later'
   /* A dated first game can be opened before every game has a date. */
-  const firstReady =
-    firstStatus === 'now' || (teamsStatus === 'done' && first?.scheduledAt !== undefined)
+  const firstReady = firstStatus === 'now' || (firstPlayable && first.scheduledAt !== undefined)
 
   return (
     <ol className="@container flex flex-col" data-testid="championship-setup">

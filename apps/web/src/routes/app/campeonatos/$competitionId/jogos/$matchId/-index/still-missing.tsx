@@ -1,5 +1,6 @@
 import {
   creditedGoals,
+  resetTargets,
   scoringEvents,
   sideStart,
   squadOf,
@@ -60,10 +61,7 @@ export function StillMissing({
   const guessed =
     unlined === 0 &&
     timedMinutes(match) === undefined &&
-    !events.some(
-      (event) =>
-        event.status === 'official' && (event.type === 'lineup' || event.type === 'substitution'),
-    )
+    !resetTargets(events).some((event) => event.type === 'lineup' || event.type === 'substitution')
   if (unnamed.length + untimed.length + unlined === 0 && !guessed) return null
   const title = intl.formatMessage({ id: 'game.page.missing.title' })
 

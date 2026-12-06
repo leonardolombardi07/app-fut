@@ -109,6 +109,9 @@ import {
   sharedPlayers,
   showUpHistory,
   sideNow,
+  gameReadiness,
+  mayResetGame,
+  resetTargets,
   sideOf,
   sessionTeamOrdinal,
   competitionTeamOrdinal,
@@ -2641,6 +2644,53 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     ctx.db.put('matches', { ...match, status: 'discarded' })
   },
 
+  resetGame(ctx, input) {
+    const match = found(ctx.db.get('matches', input.matchId), 'Match')
+    const recordedBy = allowMatch(ctx, match)
+    if (match.context.kind !== 'competition') refuse('conflict', 'Only a championship game resets')
+    const competition = found(
+      ctx.db.get('competitions', match.context.competitionId),
+      'Competition',
+    )
+    const log = matchLog(ctx, match.id)
+    if (!mayResetGame(competition, match, log)) refuse('conflict', 'This game cannot be reset')
+    /* Exactly the lines standing now: a line logged meanwhile would survive the reset. */
+    const standing = new Set(resetTargets(log).map((event) => event.id))
+    const named = new Set(input.voids.map((row) => row.targetId))
+    if (
+      named.size !== input.voids.length ||
+      named.size !== standing.size ||
+      [...named].some((id) => !standing.has(id))
+    ) {
+      refuse('conflict', 'Someone logged in this game meanwhile')
+    }
+    const ids = new Set(input.voids.map((row) => row.eventId))
+    if (ids.size !== input.voids.length || [...ids].some((id) => ctx.db.get('matchEvents', id))) {
+      refuse('conflict', 'This event id is taken')
+    }
+    /* Append-only: every line is voided, none deleted; the log keeps the game as it was. */
+    const first = log.reduce((max, event) => Math.max(max, event.seq), -1) + 1
+    input.voids.forEach((row, index) => {
+      ctx.db.put('matchEvents', {
+        id: row.eventId,
+        matchId: match.id,
+        at: input.at,
+        seq: first + index,
+        recordedBy,
+        source: 'admin',
+        status: 'official',
+        type: 'void',
+        targetId: row.targetId,
+      })
+    })
+    const context = { ...match.context }
+    delete context.sides
+    const reset: Match = { ...match, context, status: 'scheduled' }
+    delete reset.startedAt
+    delete reset.endedAt
+    ctx.db.put('matches', reset)
+  },
+
   setMatchColours(ctx, input) {
     const match = found(ctx.db.get('matches', input.matchId), 'Match')
     allowMatch(ctx, match)
@@ -2821,6 +2871,10 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         ctx.db.get('competitions', match.context.competitionId),
         'Competition',
       )
+      /* Its two teams first: the people a game credits are theirs (C13.11). */
+      if (!gameReadiness(competition, match).ready) {
+        refuse('conflict', 'Both teams of this game need people before it starts')
+      }
       ctx.db.put('matches', {
         ...match,
         context: { ...match.context, sides: sidesOf(competition, match) },
@@ -2856,6 +2910,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   recordGoal(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     inMatch(match, input.teamId)
+    namedInGame(ctx, match, [input.scorerId, input.assistId])
     ctx.db.put('matchEvents', {
       ...base,
       type: 'goal',
@@ -2872,6 +2927,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   recordOwnGoal(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     inMatch(match, input.teamId)
+    namedInGame(ctx, match, [input.playerId])
     ctx.db.put('matchEvents', {
       ...base,
       type: 'ownGoal',
@@ -2886,6 +2942,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   recordMoment(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     if (input.teamId !== undefined) inMatch(match, input.teamId)
+    namedInGame(ctx, match, input.players)
     ctx.db.put('matchEvents', {
       ...base,
       type: 'moment',
@@ -2900,6 +2957,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   recordCard(ctx, input) {
     const { match, base } = eventBase(ctx, input)
     inMatch(match, input.teamId)
+    namedInGame(ctx, match, [input.playerId])
     ctx.db.put('matchEvents', {
       ...base,
       type: 'card',
@@ -2932,6 +2990,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const { match, base } = eventBase(ctx, input)
     const { content } = input
     if (content.teamId !== undefined) inMatch(match, content.teamId)
+    namedInGame(ctx, match, namedBy(content))
     const original = found(ctx.db.get('matchEvents', input.targetId), 'Event')
     if (
       original.matchId !== match.id ||
@@ -4584,6 +4643,37 @@ function mayPlayFor(ctx: Context, competition: Competition, playerIds: readonly 
   if (playerIds.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this competition')
 }
 
+/**
+ * A championship game credits only its own people (C13.11): whoever scores,
+ * passes, is booked or is named in a moment is on one of its two sides. A
+ * line that names nobody is always fine. Session matches keep their rules.
+ */
+function namedInGame(ctx: Context, match: Match, named: readonly (PlayerId | undefined)[]): void {
+  if (match.context.kind !== 'competition') return
+  const ids = named.filter((id) => id !== undefined)
+  if (ids.length === 0) return
+  const events = matchLog(ctx, match.id)
+  const people = new Set(
+    (['home', 'away'] as const).flatMap((side) => {
+      const sheet = sideNow(match, events, side)
+      return sheet === undefined ? [] : squadOf(sheet.lineup)
+    }),
+  )
+  if (ids.some((id) => !people.has(id))) {
+    refuse('invalid', 'Only the people of the two teams of this game can be named')
+  }
+}
+
+/** The people a line of play names, of any kind. */
+function namedBy(line: CommandData<'amendEvent'>['content']): (PlayerId | undefined)[] {
+  return [
+    'scorerId' in line ? line.scorerId : undefined,
+    'assistId' in line ? line.assistId : undefined,
+    'playerId' in line ? line.playerId : undefined,
+    ...('players' in line ? line.players : []),
+  ]
+}
+
 /** Every court the games may use, across the competition's places. */
 function competitionCourts(ctx: Context, competition: Competition): Set<CourtId> {
   return new Set(
@@ -4699,6 +4789,7 @@ const historied = [
   'recordDecider',
   'voidEvent',
   'discardMatch',
+  'resetGame',
   'restoreMatch',
   'issueRuling',
   'changeStages',
@@ -4812,6 +4903,11 @@ function historyOf(name: Historied, ctx: Context, data: unknown, before: Before)
     }
     case 'voidEvent': {
       const { matchId } = commands.voidEvent.input.parse(input)
+      return matchEntry(matchId, { kind: 'voided', matchId })
+    }
+    case 'resetGame': {
+      /* Every line taken back at once: one "voided" line in the history. */
+      const { matchId } = commands.resetGame.input.parse(input)
       return matchEntry(matchId, { kind: 'voided', matchId })
     }
     case 'discardMatch': {

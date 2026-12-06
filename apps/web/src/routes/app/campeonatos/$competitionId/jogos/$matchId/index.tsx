@@ -3,7 +3,9 @@ import {
   askedReinforcements,
   competitionPlayers,
   effectiveEvents,
+  gameReadiness,
   matchEdits,
+  mayResetGame,
   mediaOfMatch,
   planOf,
   reinforcementsOf,
@@ -29,12 +31,13 @@ import {
   type TeamSheet,
 } from '@repo/domain'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { CalendarCog, Palette, RotateCcw, Trash2 } from 'lucide-react'
+import { CalendarClock, CalendarCog, History, Palette, RotateCcw, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
+import { WhileOpen } from '@/components/ui/sheet'
 import {
   competitionTeams,
   discardMatch,
@@ -56,7 +59,6 @@ import { useFormat } from '@/lib/format'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
-import { BackLink } from '../../../../-shared/back-link'
 import { NotFound } from '../../../../-shared/not-found'
 import { Lineups } from '../../../../-shared/match/lineups'
 import { LiveMatch } from '../../../../-shared/match/live-match'
@@ -80,8 +82,11 @@ import { Decider } from '../../-shared/decider'
 import { gameDeciders } from '../../-shared/game-deciders'
 import { GameSheet } from '../../-shared/game-sheet'
 import { useChampionshipMediaScope } from '../../-shared/media-scope'
+import { DateSheet } from './-index/date-sheet'
 import { EndQuestion } from './-index/end-question'
 import { KickOff } from './-index/kick-off'
+import { NotReady } from './-index/not-ready'
+import { ResetQuestion } from './-index/reset-question'
 import { Rosters } from './-index/rosters'
 import { StillMissing } from './-index/still-missing'
 
@@ -269,6 +274,8 @@ function Game({
   const [view, setView] = useState<View>('timeline')
   const [colouring, setColouring] = useState(false)
   const [planning, setPlanning] = useState(false)
+  const [dating, setDating] = useState(false)
+  const [resetting, setResetting] = useState(false)
   const [ending, setEnding] = useState(false)
   /* A bare score is a start, its goals and an end, each confirmed: no live board meanwhile. */
   const [recording, setRecording] = useState(false)
@@ -293,6 +300,15 @@ function Game({
   const edits = matchEdits(competition, match, played)
   const counted = effectiveEvents(events).length > 0
   const offered = views.filter((value) => value !== 'numbers' || counted)
+  /* Its own sheet for the date, apart from the plan and the start (C13.8). */
+  const datable = manages && edits.has('schedule')
+  const resettable = manages && mayResetGame(competition, match, events)
+  const readiness = gameReadiness(competition, match)
+  /*
+   * Only this game's people are named for its lines (C13.11): a side with no
+   * lineup offers nobody, never the whole group.
+   */
+  const gameSquad: Squad = { ...squad, pool: [], poolIds: [] }
   const shown = offered.includes(view) ? view : 'timeline'
   const stage = stageOfMatch(competition, match)
   const plan = planOf(match)
@@ -408,15 +424,30 @@ function Game({
     <div className="@container/game flex flex-col gap-4" data-testid="game-page">
       {/* Holds the live board's bar once its scoreboard has scrolled away; takes no room. */}
       <div ref={setBarHost} className="sticky top-0 z-30 -mb-4 h-0" />
-      <div className="flex items-center gap-1">
-        <BackLink
-          to="/app/campeonatos/$competitionId/jogos"
-          params={{ competitionId: competition.id }}
-        />
+      {/* Under the championship's header, whose arrow leads back to the games: no second header (C13.10). */}
+      <div className="flex min-h-11 items-center gap-1" data-testid="game-toolbar">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text-muted">
           {kicker === '' ? <FormattedMessage id="game.page.back" /> : kicker}
         </p>
-        {editable ? <MatchTimesButton match={match} day={match.scheduledAt} /> : null}
+        {/* A game ahead moves by its date sheet; one played has its real times. */}
+        {editable && started ? <MatchTimesButton match={match} day={match.scheduledAt} /> : null}
+        {datable ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="game-date"
+            onClick={() => {
+              setDating(true)
+            }}
+          >
+            <CalendarClock aria-hidden="true" className="size-4" />
+            <span className="max-sm:sr-only">
+              <FormattedMessage
+                id={match.scheduledAt === undefined ? 'game.page.date.none' : 'game.page.date'}
+              />
+            </span>
+          </Button>
+        ) : null}
         {editable && started ? (
           <IconButton
             label={intl.formatMessage({ id: 'match.colours' })}
@@ -458,7 +489,7 @@ function Game({
                 squad={squad}
                 length={competition}
                 label={court ?? kicker}
-                anyone={competitionPlayers(competition)}
+                anyone={noOne}
                 wrap={wrap}
                 barHost={barHost}
                 onEnd={() => {
@@ -496,14 +527,16 @@ function Game({
               <MatchTimesLine
                 match={match}
                 day={match.scheduledAt}
-                editable={editable}
+                editable={editable && started}
                 className="-mt-3 self-center"
               />
             </>
           )}
 
           {/* Kept while a bare score is saved, so its sheet waits for the last write. */}
-          {ahead || (editable && recording) ? (
+          {ahead && !readiness.ready && !recording ? (
+            <NotReady championship={championship} empty={readiness.empty} />
+          ) : ahead || (editable && recording) ? (
             <KickOff
               match={match}
               home={home}
@@ -520,7 +553,7 @@ function Game({
             <StillMissing
               match={match}
               events={events}
-              squad={squad}
+              squad={gameSquad}
               length={competition}
               onLineups={openLineups}
               onAttach={media?.onAttach}
@@ -621,8 +654,21 @@ function Game({
           ) : null}
 
           {/* Also in words at the end, where a page's delete is looked for, as on a pelada's match. */}
-          {manages && (edits.has('discard') || edits.has('restore')) ? (
-            <div className="border-t border-border pt-4">
+          {resettable || (manages && (edits.has('discard') || edits.has('restore'))) ? (
+            <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+              {resettable ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  data-testid="game-reset"
+                  onClick={() => {
+                    setResetting(true)
+                  }}
+                >
+                  <History aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="game.reset" />
+                </Button>
+              ) : null}
               {edits.has('discard') ? (
                 <Button
                   variant="danger"
@@ -635,7 +681,7 @@ function Game({
                   <Trash2 aria-hidden="true" className="size-4" />
                   <FormattedMessage id="game.discard" />
                 </Button>
-              ) : (
+              ) : edits.has('restore') ? (
                 <Button
                   variant="secondary"
                   size="sm"
@@ -647,7 +693,7 @@ function Game({
                   <RotateCcw aria-hidden="true" className="size-4" />
                   <FormattedMessage id="game.restore" />
                 </Button>
-              )}
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -665,7 +711,7 @@ function Game({
             <Timeline
               match={match}
               events={events}
-              squad={squad}
+              squad={gameSquad}
               session={competition}
               editable={editable}
               mediaByLine={mediaByLine}
@@ -700,6 +746,17 @@ function Game({
           away={away}
         />
       ) : null}
+      <WhileOpen open={dating}>
+        <DateSheet
+          open={dating}
+          onOpenChange={setDating}
+          competitionId={competition.id}
+          match={match}
+        />
+      </WhileOpen>
+      {manages ? (
+        <ResetQuestion open={resetting} onOpenChange={setResetting} match={match} events={events} />
+      ) : null}
       {manages ? (
         <GameSheet
           championship={championship}
@@ -708,6 +765,7 @@ function Game({
           onClose={() => {
             setPlanning(false)
           }}
+          dated={false}
         />
       ) : null}
     </div>
@@ -739,6 +797,9 @@ function GameReviews({
     />
   )
 }
+
+/** A side with no lineup offers nobody to name: a championship game credits only its own people. */
+const noOne: readonly PlayerId[] = []
 
 /** A championship with no group keeps no photos or videos. */
 const noMedia: ReadonlyMap<MatchEventId, readonly LineMedia[]> = new Map()

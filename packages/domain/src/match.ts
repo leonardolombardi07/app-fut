@@ -678,9 +678,19 @@ export function sideStart(
   const snapshot = match.context.sides?.[side]
   if (!snapshot) return undefined
   const id = side === 'home' ? match.homeTeamId : match.awayTeamId
+  /* A reset voids the lineups fixed before it: the next start begins from the rosters again. */
+  const voided = new Set(
+    events.flatMap((event) =>
+      event.type === 'void' && event.status === 'official' ? [event.targetId] : [],
+    ),
+  )
   const fix = inOrder(
     events.filter(
-      (event) => event.type === 'lineup' && event.teamId === id && event.status === 'official',
+      (event) =>
+        event.type === 'lineup' &&
+        event.teamId === id &&
+        event.status === 'official' &&
+        !voided.has(event.id),
     ),
   ).at(-1)
   if (fix?.type !== 'lineup') return { ...snapshot, id }

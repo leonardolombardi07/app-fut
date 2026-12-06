@@ -1,7 +1,9 @@
 import {
   CompetitionId,
+  MatchEventId,
   MatchId,
   RulingId,
+  resetTargets,
   SeriesId,
   TeamId,
   planOf,
@@ -186,6 +188,22 @@ export function changeStages(input: {
 /** A discarded game back in play. */
 export function restoreGame(input: { matchId: MatchId }): Promise<boolean> {
   return send('restoreMatch', input)
+}
+
+/**
+ * A game back to before kick-off, to start its Dia do jogo again (C13.9):
+ * every line that stands now is voided in one write, never deleted, and the
+ * table, bracket and numbers follow. Confirmed first; the screen asks before.
+ */
+export function resetGame(input: { matchId: MatchId }): Promise<boolean> {
+  const lines = resetTargets(
+    collections().matchEvents.toArray.filter((event) => event.matchId === input.matchId),
+  )
+  return send('resetGame', {
+    matchId: input.matchId,
+    at: now(),
+    voids: lines.map((line) => ({ eventId: MatchEventId.parse(newId()), targetId: line.id })),
+  })
 }
 
 /**

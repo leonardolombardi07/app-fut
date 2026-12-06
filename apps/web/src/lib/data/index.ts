@@ -49,6 +49,7 @@ export {
   planGames,
   recordWalkover,
   recordResult,
+  resetGame,
   restoreGame,
   startSeason,
 } from './competition-commands'
