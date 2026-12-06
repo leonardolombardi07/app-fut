@@ -467,6 +467,18 @@ Six parallel sessions, merged into main. The sessions could not open a browser; 
 - [x] **Design** (C12.23): `docs/design/next-match-rules.md`, with the user's answers in its section 8.
 - [ ] Not checked in a browser: the place picker's map, the reservation return, the country order, toasts at each viewport, 768 and 1920 wide.
 
+### Wave 12, phase B (backlog C12.24 to C12.42, 2026-12-06)
+
+Six parallel sessions, merged into main. The sessions could not open a browser; the coordinator clicked through at 360 wide as organizer.
+
+- [x] **Hub shell** (C12.24 to C12.27): the pelada header and the Times toolbar are one row on phones, less used tools behind "..."; "Voltar ao grupo" in Mais; no bottom tab on a match; the championship header and back button follow the pelada's.
+- [x] **Dia do jogo** (C12.28 to C12.30, C12.32 to C12.34): finished matches of the day are listed and editable; the court is an icon, editable per match; any match length; an assist on a goal; any kind of event; a sticky match header; the day's court cost can be changed (`setSessionCourtCost`).
+- [x] **Campo view** (C12.35, C12.36): who waits stays within reach, a free place can be tapped first; a small floating actions button on a championship's phones; the hint behind "?".
+- [x] **Next-match rules** (C12.37, C12.31): built from `docs/design/next-match-rules.md` with the user's answers: "Preparar próxima partida", "Entra" and "Sai" chosen by hand by default, rules on the group with each pelada's own, draw and win-limit rules, no personal call-out, sides that fit a phone.
+- [x] **New championship** (C12.38 to C12.41): a number of teams is enough; participants in a second dialog; players a side from the court; several places; next steps after creating.
+- [x] **People already in the app** (C12.42): players were already app-wide; the add-player form finds existing people by name or code; someone with an account is invited, not added.
+- [ ] Not checked in a browser: adding an existing person, the rules settings screens, a draw and the win limit, the Campo view's dock, the sticky match header, the court cost, 768 to 1920 wide.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
