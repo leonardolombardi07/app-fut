@@ -34,7 +34,6 @@ export function ColumnAdd({
   buttonClass,
   testId,
   defaultOpen = false,
-  onClose,
 }: {
   /** Asked only once the box is open, so a closed one costs nothing. */
   groups: () => readonly CandidateGroup[]
@@ -46,8 +45,6 @@ export function ColumnAdd({
   testId: string
   /** The search box from the start, where the button that opens it was already pressed. */
   defaultOpen?: boolean
-  /** The box was closed, by its X or Escape. */
-  onClose?: (() => void) | undefined
 }) {
   const intl = useIntl()
   const [composing, setComposing] = useState(defaultOpen)
@@ -62,7 +59,6 @@ export function ColumnAdd({
   function close(): void {
     setComposing(false)
     setQuery('')
-    onClose?.()
   }
 
   const name = query.trim()
