@@ -571,6 +571,8 @@ Six parallel streams, split by the files each owns:
 
 Merge order: shell, players, championship, consistency, match-day, times. match-day and times both add to the contract: merge one, then the other, and regenerate the api client.
 
+Wave 14 merged 2026-12-06 (C14.1-17, six branches, no conflicts, api client regenerated, `pnpm check` 7/7). Checked in the browser at 360: the group home in Fut Macacos and Pelada de Quinta (same header and switcher), the main bottom nav with "Mais" and its sheet, the active tab pill, the players screen, a player profile header, the drafts sheet in Times, the pause button on match day, the championship header with "Detalhes", and a game page with and without a date ("Agendar" first, then "Comecar jogo"). Also the group home at 768 and Times at 1920. Not checked: creating and using a draft, pausing through extra time and on the TV scoreboard, the assist step, the team colour change, the team page back button, the scroll kept between profile tabs, the affinity tab, a side panel open. Seen and left open: the game page of a game not started leaves an empty band between the date and the tabs at 360.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
