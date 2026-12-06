@@ -1,4 +1,4 @@
-import { LayoutDashboard, Sparkles, Table2, Trophy } from 'lucide-react'
+import { LayoutDashboard, Sparkles, Table2, Trophy, UserRound } from 'lucide-react'
 import {
   capPlayers,
   everyDayGame,
@@ -7,6 +7,7 @@ import {
   type DayGamesFilter,
   type GamesFilter,
   type GroupStats,
+  type GroupStatsInput,
   type Membership,
   type Player,
   type PlayerId,
@@ -37,11 +38,15 @@ import { type MetricId } from './metrics'
 import { Overview, type DayRange } from './overview'
 import { StatsFilters } from './stats-filters'
 import { RankingPanel, type OpenRanking } from './ranking-panel'
+import { Personal } from './personal'
 import { type Sample } from './sample'
 import { StatsTable } from './stats-table/stats-table'
 import { useBoards, useMetricBoard } from './use-boards'
+import { You } from './you'
+import { type YouView } from './you-view'
 
-/** The tabs of one pelada's or one championship's statistics, as in the address. */
+/** The tabs that rank: only they read who has played enough. */
+const ranks: ReadonlySet<string> = new Set<ScopedStatsTab>(['destaques', 'rankings', 'tabela'])
 
 /**
  * The statistics of one subject (a pelada, a championship) with the same
@@ -51,6 +56,9 @@ import { useBoards, useMetricBoard } from './use-boards'
  */
 export function ScopedStats<Lead extends string = never>({
   stats,
+  input,
+  youView,
+  onYouViewChange,
   players,
   memberships,
   viewerId,
@@ -65,6 +73,11 @@ export function ScopedStats<Lead extends string = never>({
   rankingsLead,
 }: {
   stats: GroupStats
+  /** What `stats` was computed from, for one player's games on the Você tab. */
+  input: GroupStatsInput
+  /** The Você tab's view: its summary or the player's games. */
+  youView: YouView
+  onYouViewChange: (view: YouView) => void
   players: ReadonlyMap<PlayerId, Player>
   /** The group's people, so the table tells members from outsiders; none for an open championship. */
   memberships: readonly Membership[]
@@ -96,8 +109,12 @@ export function ScopedStats<Lead extends string = never>({
   const intl = useIntl()
   const navigate = useNavigate()
   const peek = usePeek()
-  const [games, setGames] = useState<GamesFilter>(automaticGames)
-  const [dayGames, setDayGames] = useState<DayGamesFilter>(everyDayGame)
+  const [chosenGames, setGames] = useState<GamesFilter>(automaticGames)
+  const [chosenDayGames, setDayGames] = useState<DayGamesFilter>(everyDayGame)
+  /* Off the tabs that rank there is no cap, so "Você" never loses its own player. */
+  const ranking = ranks.has(tab)
+  const games = ranking ? chosenGames : automaticGames
+  const dayGames = ranking ? chosenDayGames : everyDayGame
   const needed = useMemo(() => gamesRange(games, stats), [games, stats])
   const listed = useMemo(
     () => (oneDay ? playersByGames(stats, dayGames) : capPlayers(stats, needed.max)),
@@ -181,6 +198,12 @@ export function ScopedStats<Lead extends string = never>({
       label: intl.formatMessage({ id: 'stats.tab.overview' }),
       icon: <LayoutDashboard className="size-4" />,
       testId: 'scoped-stats-tab-overview',
+    },
+    {
+      value: 'voce',
+      label: intl.formatMessage({ id: 'stats.tab.me' }),
+      icon: <UserRound className="size-4" />,
+      testId: 'scoped-stats-tab-me',
     },
     {
       value: 'destaques',
@@ -273,6 +296,28 @@ export function ScopedStats<Lead extends string = never>({
                 </SideProvider>
               )}
             </TabPanel>
+            <TabPanel value="voce" className="@container flex flex-col gap-4">
+              <You
+                view={youView}
+                onViewChange={onYouViewChange}
+                input={input}
+                row={stats.players.get(viewerId)}
+              >
+                {(recent) => (
+                  <Personal
+                    stats={stats}
+                    players={players}
+                    playerId={viewerId}
+                    minGames={needed.min}
+                    boards={boards}
+                    origin={origin}
+                    range={range}
+                    recent={recent}
+                    onOpenRanking={setOpened}
+                  />
+                )}
+              </You>
+            </TabPanel>
             {/* Cards count columns by the room they get, which a ranking open beside them halves. */}
             <TabPanel value="destaques" className="@container flex flex-col gap-4">
               {gamesControl()}
@@ -359,6 +404,7 @@ export function ScopedStats<Lead extends string = never>({
             board={openBoard}
             viewerId={viewerId}
             periodLabel={listsOrigin.periodLabel}
+            mine={opened?.kind === 'highlight' && opened.mine === true}
             onClose={() => {
               setOpened(undefined)
             }}

@@ -1,8 +1,8 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { z } from 'zod'
 import { ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
+import { YouSearch } from '../../../-shared/stats/you-search'
 
-const Search = z.object({ aba: ScopedStatsTab.optional().catch(undefined) })
+const Search = YouSearch.extend({ aba: ScopedStatsTab.optional().catch(undefined) })
 
 /*
  * A pelada's numbers are a view of its Jogadores now (the people and their
@@ -15,7 +15,7 @@ export const Route = createFileRoute('/app/pelada/$sessionId/estatisticas/')({
     throw redirect({
       to: '/app/pelada/$sessionId/jogadores',
       params,
-      search: { aba: search.aba ?? 'geral' },
+      search: { ...search, aba: search.aba ?? 'geral' },
       replace: true,
     })
   },

@@ -99,16 +99,19 @@ export function Personal({
   onOpenRanking,
 }: {
   stats: GroupStats
-  /** The whole history, for the marks coming up: they do not restart with the period. */
-  allTime: GroupStats
+  /**
+   * The whole history, for the marks coming up: they do not restart with the
+   * period. One pelada or championship has none to give, so its marks are left out.
+   */
+  allTime?: GroupStats | undefined
   players: ReadonlyMap<PlayerId, Player>
   playerId: PlayerId
   minGames: number
   /** The highlights' rankings, so a place here is the place there. */
   boards: readonly Board[]
   origin: CardOrigin
-  /** The period's calendar, for the player's days. */
-  range: DayRange
+  /** The period's calendar, for the player's days; one pelada has no days to lay out. */
+  range: DayRange | undefined
   /** Set beside the numbers where there is room, as tall as they are: the last games. */
   recent?: ReactNode
   /** Opens a ranking in the screen's column; without it the numbers open only the days. */
@@ -427,7 +430,7 @@ export function Personal({
     }
   }
 
-  const all = allTime.players.get(playerId)
+  const all = allTime?.players.get(playerId)
   const marks =
     all === undefined
       ? []
@@ -548,7 +551,7 @@ export function Personal({
         </ul>
       )}
 
-      <PlayerDays stats={stats} playerId={playerId} range={range} />
+      {range === undefined ? null : <PlayerDays stats={stats} playerId={playerId} range={range} />}
 
       {marks.length === 0 ? null : (
         <Card className="flex flex-col gap-3" data-testid="me-marks">

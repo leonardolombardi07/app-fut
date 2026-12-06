@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { CompareFocus } from '../../../../-shared/compare/focus'
 import { metricIds } from '../../../../-shared/stats/metric-ids'
 import { ScopeSearch } from '../../../../-shared/stats/scope-search'
-import { YouView } from './you-view'
+import { YouSearch } from '../../../../-shared/stats/you-search'
 
 /*
  * Apart from the screen, so the route's search schema stays small in the
@@ -24,8 +24,7 @@ export type PlayersTab = z.infer<typeof PlayersTab>
 
 /** Everything but the view: what the statistics read from the address. Who counts is shared with the Ranking geral. */
 export const StatsSearch = ScopeSearch.extend({
-  /** Você's own view: its summary or, with `jogos`, the viewer's games one by one. */
-  ver: YouView.optional().catch(undefined),
+  ...YouSearch.shape,
   /** The column the table is sorted by, when a ranking opened it. */
   ordem: z.enum(metricIds).optional().catch(undefined),
   /** The two sides of the mano a mano. Without the first, it is the viewer. */

@@ -16,6 +16,7 @@ import { AttributeTable } from '../../../-shared/skill/attribute-table/attribute
 import { OverallLink } from '../../../-shared/stats/overall-link'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { type ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
+import { youViewParam } from '../../../-shared/stats/you-view'
 import { useSessionStats } from '../../../-shared/stats/use-subject-stats'
 import { NobodyYet } from '../-shared/presence/nobody-yet'
 import { SessionHub } from '../-shared/session-hub'
@@ -118,11 +119,11 @@ function DayNumbers({
   const intl = useIntl()
   const format = useFormat()
   const navigate = Route.useNavigate()
-  const { aba } = Route.useSearch()
+  const { aba, ver } = Route.useSearch()
   const group = useGroup(session.groupId)
   const viewer = useViewer()
   const players = usePlayers()
-  const stats = useSessionStats(session)
+  const { stats, input } = useSessionStats(session)
   const label = `${format.shortDay(session.startsAt)}${session.name === undefined ? '' : `${dot}${session.name}`}`
   /* The table leads for the group's people; anyone else starts at the numbers. */
   const first: PlayersView = roster === undefined ? 'geral' : 'elenco'
@@ -144,6 +145,15 @@ function DayNumbers({
   return (
     <ScopedStats<'elenco'>
       stats={stats}
+      input={input}
+      youView={ver ?? 'resumo'}
+      onYouViewChange={(next) => {
+        void navigate({
+          search: (previous) => ({ ...previous, ver: youViewParam(next) }),
+          replace: true,
+          resetScroll: false,
+        })
+      }}
       players={players}
       memberships={memberships}
       viewerId={viewer.playerId}
@@ -153,7 +163,12 @@ function DayNumbers({
       tab={shown}
       onTabChange={(next: ScopedStatsTab | 'elenco') => {
         void navigate({
-          search: { aba: next === first ? undefined : next },
+          /* Você's own view goes with it, for the way back. */
+          search: (previous) => ({
+            ...previous,
+            aba: next === first ? undefined : next,
+            ver: next === 'voce' ? previous.ver : undefined,
+          }),
           replace: true,
           resetScroll: false,
         })

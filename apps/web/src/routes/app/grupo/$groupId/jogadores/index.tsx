@@ -84,8 +84,8 @@ import { Roster } from './-index/roster'
 import { PlayersSearch, type PlayersTab } from './-index/search'
 import { tabItems } from './-index/tab-items'
 import { TabHeader, useScrolledPast } from './-index/tab-header'
-import { You } from './-index/you'
-import { type YouView, youViewParam } from './-index/you-view'
+import { You } from '../../../-shared/stats/you'
+import { type YouView, youViewParam } from '../../../-shared/stats/you-view'
 import { StatsSkeleton } from './-index/stats-skeleton'
 
 type Tab = PlayersTab

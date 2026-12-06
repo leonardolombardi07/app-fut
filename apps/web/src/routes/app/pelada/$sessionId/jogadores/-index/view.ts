@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ScopedStatsTab } from '../../../../-shared/stats/scoped-stats-tab'
+import { YouSearch } from '../../../../-shared/stats/you-search'
 
 /*
  * Apart from the screen, so the route's search schema stays small in the
@@ -13,4 +14,4 @@ import { ScopedStatsTab } from '../../../../-shared/stats/scoped-stats-tab'
 export const PlayersView = z.enum(['elenco', ...ScopedStatsTab.options])
 export type PlayersView = z.infer<typeof PlayersView>
 
-export const PlayersSearch = z.object({ aba: PlayersView.optional().catch(undefined) })
+export const PlayersSearch = YouSearch.extend({ aba: PlayersView.optional().catch(undefined) })

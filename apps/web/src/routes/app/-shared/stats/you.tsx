@@ -2,7 +2,7 @@ import { playerHistory, type GroupStatsInput, type PlayerStats } from '@repo/dom
 import { useMemo, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { Segmented } from '@/components/ui/segmented'
-import { MatchHistory, RecentMatches } from '../../../../-shared/stats/match-history'
+import { MatchHistory, RecentMatches } from './match-history'
 import { YouView } from './you-view'
 
 /**

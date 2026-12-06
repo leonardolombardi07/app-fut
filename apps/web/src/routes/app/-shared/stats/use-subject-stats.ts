@@ -3,6 +3,7 @@ import {
   groupStats,
   type Competition,
   type GroupStats,
+  type GroupStatsInput,
   type Match,
   type MatchEvent,
   type MatchId,
@@ -24,8 +25,19 @@ import {
  * on the pelada's page and in the group's table never disagree.
  */
 
+/**
+ * A subject's statistics and what they were computed from: a finer reading of
+ * the same games (one player's, `playerHistory`) takes the input, so it counts
+ * what the statistics did.
+ */
+export type SubjectStats = { stats: GroupStats; input: GroupStatsInput }
+
+function statsOf(input: GroupStatsInput): SubjectStats {
+  return { stats: groupStats(input), input }
+}
+
 /** One pelada's statistics, finished matches only, while it is played and after. */
-export function useSessionStats(session: Session): GroupStats {
+export function useSessionStats(session: Session): SubjectStats {
   const ids = useMemo(() => [session.id], [session.id])
   const allMatches = useMatches()
   const matches = useMemo(
@@ -45,7 +57,7 @@ export function useSessionStats(session: Session): GroupStats {
   const polls = usePollsOfSessions(ids)
   return useMemo(
     () =>
-      groupStats({
+      statsOf({
         sessions: [session],
         competitions: [],
         matches,
@@ -63,10 +75,10 @@ export function useCompetitionStats(
   competition: Competition,
   matches: readonly Match[],
   events: ReadonlyMap<MatchId, readonly MatchEvent[]>,
-): GroupStats {
+): SubjectStats {
   return useMemo(
     () =>
-      groupStats({
+      statsOf({
         sessions: [],
         competitions: [competition],
         matches,

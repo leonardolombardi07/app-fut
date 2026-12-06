@@ -2,18 +2,19 @@ import { GroupId } from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { useIntl } from 'react-intl'
-import { z } from 'zod'
 import { EmptyState } from '@/components/ui/empty-state'
 import { useGroups, useMemberships, usePlayers, useViewer } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { absoluteUrl } from '@/lib/share'
 import { ScopedStats } from '../../../-shared/stats/scoped-stats'
 import { ScopedStatsTab } from '../../../-shared/stats/scoped-stats-tab'
+import { YouSearch } from '../../../-shared/stats/you-search'
+import { youViewParam } from '../../../-shared/stats/you-view'
 import { useCompetitionStats } from '../../../-shared/stats/use-subject-stats'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { pageHead } from '@/lib/head'
 
-const Search = z.object({ aba: ScopedStatsTab.optional().catch(undefined) })
+const Search = YouSearch.extend({ aba: ScopedStatsTab.optional().catch(undefined) })
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/estatisticas/')({
   head: () => pageHead({ title: 'meta.competition.stats.title' }),
@@ -41,7 +42,7 @@ const noGroup = GroupId.parse('none')
 function Stats({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const navigate = Route.useNavigate()
-  const { aba } = Route.useSearch()
+  const { aba, ver } = Route.useSearch()
   const { competition } = championship
   const viewer = useViewer()
   const players = usePlayers()
@@ -50,7 +51,11 @@ function Stats({ championship }: { championship: Championship }) {
   /* How the group files its people is for its people: others see the championship only. */
   const inGroup = groupMemberships.some((row) => row.playerId === viewer.playerId)
   const memberships = inGroup ? groupMemberships : []
-  const stats = useCompetitionStats(competition, championship.matches, championship.events)
+  const { stats, input } = useCompetitionStats(
+    competition,
+    championship.matches,
+    championship.events,
+  )
   /* The days the games span, for the calendar and the bars. */
   const range = useMemo(() => {
     const dated = stats.days.flatMap((day) => (day.startsAt === null ? [] : [day.startsAt]))
@@ -64,6 +69,15 @@ function Stats({ championship }: { championship: Championship }) {
   return (
     <ScopedStats
       stats={stats}
+      input={input}
+      youView={ver ?? 'resumo'}
+      onYouViewChange={(next) => {
+        void navigate({
+          search: (previous) => ({ ...previous, ver: youViewParam(next) }),
+          replace: true,
+          resetScroll: false,
+        })
+      }}
       players={players}
       memberships={memberships}
       viewerId={viewer.playerId}
@@ -72,7 +86,11 @@ function Stats({ championship }: { championship: Championship }) {
       tab={aba ?? 'geral'}
       onTabChange={(next) => {
         void navigate({
-          search: { aba: next === 'geral' ? undefined : next },
+          search: (previous) => ({
+            ...previous,
+            aba: next === 'geral' ? undefined : next,
+            ver: next === 'voce' ? previous.ver : undefined,
+          }),
           replace: true,
           resetScroll: false,
         })
