@@ -575,6 +575,17 @@ Wave 14 merged 2026-12-06 (C14.1-17, six branches, no conflicts, api client rege
 
 Visual sweep 2026-12-06 after wave 14: 42 screens loaded at 360, 768, 1280 and 1920 and probed for horizontal overflow (none), text cut to an ellipsis and overlapping controls, then looked at by eye. Fixed: the championship game page no longer leaves an empty band above its tabs on a phone nor says the time twice; the championship header is plain in every group and keeps its facts behind "Detalhes" until the header is 768 wide; a long screen title takes a second line on a phone. Left as is: on a screen held by the main nav's "Mais" (Voce, Campeonatos) the last item shows that screen's name, as the hubs do; the pelada header still cuts its place on a phone; an undated game can still be started, as a secondary action.
 
+### Wave 15: filled nav item, "Mais" as a switcher, one Elenco, format on the court (backlog C15.1 to C15.12, planned 2026-12-06)
+
+Four parallel streams, split by the files each owns:
+
+- **shell** (C15.1-5): filled active bottom tab, group home pair of peladas and championships, one icon per destination on nav surfaces, "Mais" as grouped cards with the current group.
+- **players** (C15.6, C15.9): ranking and roster become one Elenco with two views; overview and table too; the list edits as well as the table.
+- **data** (C15.7-8, Fable): Fut Macacos as one more group of the organizer; format and team size leave the group for the court; "Sobre o grupo" shows all a group has set.
+- **match-day** (C15.10-12): "Esperando" width and phone header on Times, "Nova partida" as the main card, "..." inside championship game cards.
+
+Merge order: data (then regenerate the api client), shell, players, match-day, with `pnpm check` after each. After the merge the coordinator sweeps the icons outside the nav surfaces and the "Ranking geral" links.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
