@@ -3,6 +3,7 @@ import {
   matchPlaceAt,
   placeOfMatch,
   sessionPlaces,
+  sideNow,
   type Match,
   type MatchEvent,
   type MatchPlace,
@@ -241,7 +242,7 @@ function LiveDay({
   onAttach: Parameters<typeof MatchLines>[0]['onAttach']
 }) {
   const intl = useIntl()
-  const { session, squad, bonds, play } = day
+  const { session, squad, bonds } = day
   const venues = useVenues()
   const teamPages = useTeamPages(session)
   /* One instance for the row, its sheet and the columns: they show and change the same plan. */
@@ -257,7 +258,10 @@ function LiveDay({
       case undefined:
         return undefined
       case 'leaves': {
-        const team = play.teams.find((row) => row.id === verdict.teamId)
+        /* The shirt as the match has it: a team made up of the people outside is on no board. */
+        const team = (['home', 'away'] as const)
+          .map((side) => sideNow(live, events, side))
+          .find((row) => row?.id === verdict.teamId)
         return team === undefined
           ? undefined
           : intl.formatMessage({ id: 'decider.level.draw.leaves' }, { team: teamName(team) })
