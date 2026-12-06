@@ -286,10 +286,11 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
       ? { id: subject, name: displayName(subjectPlayer) }
       : undefined
 
-  /* How many a side the group's usual court is played with: a group has no size of its own. */
-  const usualSize = useGroupPlay(groupId).playersPerTeam
+  /* A group has no team size of its own: its usual court's (C15.8). */
+  const usualPlay = useGroupPlay(groupId)
+  const usualSize = group === undefined ? undefined : usualPlay.playersPerTeam
   const teamShape = useMemo(
-    () => shapeOf(jogadores ?? usualSize, formacao),
+    () => (usualSize === undefined ? undefined : shapeOf(jogadores ?? usualSize, formacao)),
     [jogadores, formacao, usualSize],
   )
 
@@ -353,7 +354,10 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
     const sides = next.duel ?? { a, b }
     const team = next.team ?? teamShape
     /* The usual team leaves the address clean; the highlights' own search goes with the tab. */
-    const custom = nextTab === 'destaques' ? searchOfShape(team, usualSize) : {}
+    const custom =
+      nextTab === 'destaques' && team !== undefined && usualSize !== undefined
+        ? searchOfShape(team, usualSize)
+        : {}
     void navigate({
       search: {
         aba: nextTab === 'elenco' ? undefined : nextTab,
@@ -706,19 +710,21 @@ function Stats({ groupId, insights }: { groupId: GroupId; insights: GroupInsight
                           onOpenRanking={setOpened}
                           origin={originOf('destaques')}
                         >
-                          <BestTeam
-                            stats={listed}
-                            players={players}
-                            shape={teamShape}
-                            onShapeChange={(team) => {
-                              go({ team })
-                            }}
-                            minGames={minGames}
-                            origin={originOf('destaques')}
-                            onOpenRanking={() => {
-                              setOpened({ kind: 'highlight', id: teamBoardId })
-                            }}
-                          />
+                          {teamShape === undefined ? null : (
+                            <BestTeam
+                              stats={listed}
+                              players={players}
+                              shape={teamShape}
+                              onShapeChange={(team) => {
+                                go({ team })
+                              }}
+                              minGames={minGames}
+                              origin={originOf('destaques')}
+                              onOpenRanking={() => {
+                                setOpened({ kind: 'highlight', id: teamBoardId })
+                              }}
+                            />
+                          )}
                         </Highlights>
                         <Historic stats={stats} players={players} origin={originOf('destaques')} />
                       </TabPanel>

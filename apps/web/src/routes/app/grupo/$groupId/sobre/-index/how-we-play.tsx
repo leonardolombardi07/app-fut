@@ -3,6 +3,7 @@ import {
   courtPlayedOn,
   parseCentavos,
   rotationRulesOf,
+  shortNameOf,
   type Centavos,
   type Court,
   type Group,
@@ -115,30 +116,25 @@ export function HowWePlay({ group, can }: { group: Group; can: Can }) {
         help={intl.formatMessage({ id: 'rotation.about.text' })}
       >
         <Card data-testid="overview-rotation">
-          {defaults ? (
-            <RotationRulesFields
-              testId="group-rotation"
-              value={rotation}
-              onChange={(next) => {
-                void setGroupRotation({ groupId: group.id, rotation: next })
-              }}
-            />
-          ) : (
-            <p className="text-sm text-text-muted">
-              <FormattedMessage
-                id="rotation.summary"
-                values={{
-                  rule: intl.formatMessage({ id: `rotation.rule.${rotation.rule}` }),
-                  draw: intl.formatMessage({ id: `rotation.draw.${rotation.draw}` }),
-                }}
-              />
-            </p>
-          )}
+          {/* All five rules for everyone; only who manages peladas changes them. */}
+          <RotationRulesFields
+            testId="group-rotation"
+            value={rotation}
+            disabled={!defaults}
+            onChange={(next) => {
+              void setGroupRotation({ groupId: group.id, rotation: next })
+            }}
+          />
         </Card>
       </Section>
 
       <Section title={intl.formatMessage({ id: 'group.overview.about' })}>
         <Card className="flex flex-col gap-2" data-testid="overview-about">
+          {/* What the group is called where its name does not fit; set with its look, in the settings. */}
+          <p className="flex justify-between gap-3">
+            <FormattedMessage id="settings.identity.shortName" />
+            <span className="truncate font-semibold">{shortNameOf(group)}</span>
+          </p>
           <p className="flex justify-between gap-3">
             <FormattedMessage id="group.overview.members" />
             <span className="font-semibold tabular-nums">{regulars}</span>

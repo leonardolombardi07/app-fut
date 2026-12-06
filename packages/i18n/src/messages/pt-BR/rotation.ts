@@ -9,7 +9,6 @@ export const rotation = {
   'rotation.about': 'Sobre o rodízio',
   'rotation.about.text':
     'Estas regras só preparam a próxima partida: quem aparece escolhido quando você abre a tela. Nada começa sozinho, e na hora dá para mudar tudo com um toque.',
-  'rotation.summary': '{rule} · empate: {draw}',
   'rotation.followGroup': 'Seguir as regras do grupo',
   'rotation.followGroup.help':
     'Desligue para a pelada de hoje ter regras próprias. As do grupo não mudam.',

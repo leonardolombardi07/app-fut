@@ -167,7 +167,8 @@ function SlotCard({
         </p>
         {played === undefined ? null : (
           <p className="truncate text-sm text-text-muted" data-testid="slot-court-facts">
-            {courtFacts(intl, played).join(dot)}
+            {/* A day that names no court is read from the venue's first: say which. */}
+            {[...(court === undefined ? [played.name] : []), ...courtFacts(intl, played)].join(dot)}
           </p>
         )}
       </div>
