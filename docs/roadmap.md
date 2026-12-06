@@ -554,6 +554,8 @@ Planned from the user's review of wave 12. Streams are split by the files they o
 
 Merge: `pelada-match-end`, `championship-match` and `places-schedule` may all touch `contract.ts`, the mock backend and the generated api-client, so they merge one at a time, each rebased on `main`, with the client regenerated instead of resolved by hand.
 
+Phase 13a merged 2026-12-06 (C13.1 to C13.4, C13.8 to C13.20, all `needs_review`). The five branches merged with one conflict (`game-sheet.tsx`: the date fields behind "dated" and inside the championship interval); the game date sheet now takes the interval too. Checked at 360 on data stored before the change (it still loads): automatic scheduling, the game date sheet, reset of a played game (table back to zero), the one-line last match card, "Empate. E agora?" and extra time in a pelada, the "Voce" tab with its player picker, the collapsed Quadro/Campo. Checked at 1280: the "Voce" tab and Dia da pelada. Not checked: the place and court pickers, the group avatar choice, golden goal and shoot-out in a pelada, 768 and 1920, the side panel. Open: automatic scheduling applied one game with no review step shown; the game page has two look-alike calendar buttons ("Data e hora", "Planejar jogo").
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
