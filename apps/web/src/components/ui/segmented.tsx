@@ -57,7 +57,7 @@ export function Segmented<Value extends string>({
           <label
             key={option.value}
             className={cn(
-              'flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-center text-sm font-semibold sm:px-3',
+              'flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-center text-sm font-semibold whitespace-nowrap sm:px-3',
               'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-action',
               option.value === value ? 'bg-action text-on-action' : 'text-text',
               disabled && 'cursor-default opacity-60',

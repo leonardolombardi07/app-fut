@@ -360,47 +360,64 @@ export function LiveMatch({
             {clock.label}
           </p>
         )}
-        <div className="flex items-center justify-between gap-2">
-          {wrap(
-            home,
-            <>
-              <TeamBadge colours={home.colours} picture={teamPicture(home)} name={teamName(home)} />
-              <span className="truncate font-semibold">{teamName(home)}</span>
-            </>,
-            'flex min-w-0 items-center gap-2',
-          )}
-          <IconButton
-            label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(home) })}
-            data-testid="lineup-open-home"
-            onClick={() => {
-              setLineupOf('home')
-            }}
-          >
-            <Shirt aria-hidden="true" />
-          </IconButton>
-          <span
-            className="shrink-0 font-display text-6xl leading-none sm:text-7xl"
-            data-testid="score"
-          >
-            {scoreText(score)}
-          </span>
-          <IconButton
-            label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(away) })}
-            data-testid="lineup-open-away"
-            onClick={() => {
-              setLineupOf('away')
-            }}
-          >
-            <Shirt aria-hidden="true" />
-          </IconButton>
-          {wrap(
-            away,
-            <>
-              <span className="truncate font-semibold">{teamName(away)}</span>
-              <TeamBadge colours={away.colours} picture={teamPicture(away)} name={teamName(away)} />
-            </>,
-            'flex min-w-0 items-center gap-2',
-          )}
+        {/* Narrow, a team's lineup button sits under its name, so the name keeps the width. */}
+        <div className="@container">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-1 @md:flex-row @md:items-center @md:gap-2">
+              {wrap(
+                home,
+                <>
+                  <TeamBadge
+                    colours={home.colours}
+                    picture={teamPicture(home)}
+                    name={teamName(home)}
+                  />
+                  <span className="truncate font-semibold">{teamName(home)}</span>
+                </>,
+                'flex max-w-full min-w-0 items-center gap-2',
+              )}
+              <IconButton
+                label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(home) })}
+                tone="onStage"
+                data-testid="lineup-open-home"
+                onClick={() => {
+                  setLineupOf('home')
+                }}
+              >
+                <Shirt aria-hidden="true" />
+              </IconButton>
+            </div>
+            <span
+              className="shrink-0 font-display text-6xl leading-none sm:text-7xl"
+              data-testid="score"
+            >
+              {scoreText(score)}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col-reverse items-end gap-1 @md:flex-row @md:items-center @md:justify-end @md:gap-2">
+              <IconButton
+                label={intl.formatMessage({ id: 'lineupSheet.open' }, { team: teamName(away) })}
+                tone="onStage"
+                data-testid="lineup-open-away"
+                onClick={() => {
+                  setLineupOf('away')
+                }}
+              >
+                <Shirt aria-hidden="true" />
+              </IconButton>
+              {wrap(
+                away,
+                <>
+                  <span className="truncate font-semibold">{teamName(away)}</span>
+                  <TeamBadge
+                    colours={away.colours}
+                    picture={teamPicture(away)}
+                    name={teamName(away)}
+                  />
+                </>,
+                'flex max-w-full min-w-0 items-center gap-2',
+              )}
+            </div>
+          </div>
         </div>
         {/* Screen readers hear the score change; the big digits are for the eyes. */}
         <p className="sr-only" role="status" aria-live="polite">
