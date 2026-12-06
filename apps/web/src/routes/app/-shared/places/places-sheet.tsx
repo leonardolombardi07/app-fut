@@ -1,5 +1,6 @@
 import {
   courtsInUse,
+  maxPlaces,
   placeList,
   type Competition,
   type CourtId,
@@ -15,12 +16,13 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
-import { Combobox, ComboboxMenu } from '@/components/ui/combobox'
+import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet } from '@/components/ui/sheet'
 import { setCompetitionPlaces, setSessionPlaces, useVenues } from '@/lib/data'
+import { CourtChips } from './court-chips'
 import { placeKey, placeLabel } from './place-label'
+import { PlacePickerSheet } from './place-picker'
 
 /** What the places are edited for. */
 export type PlacesTarget =
@@ -91,6 +93,9 @@ export function PlacesEditor({
   const [draft, setDraft] = useState<Draft>()
   const value = form?.value ?? draft ?? storedPlaces(target)
   const { list, main } = value
+  const [adding, setAdding] = useState(false)
+  /* The group's venues come first in the picker. */
+  const groupId = target.kind === 'session' ? target.session.groupId : target.competition.groupId
   /* The default moves only before the day: a match already played keeps its place. */
   const mainLocked = target.kind === 'session' && target.session.status !== 'scheduled'
 
@@ -132,14 +137,10 @@ export function PlacesEditor({
     }
   }
 
-  function setCourts(venue: Venue, use: VenueUse, courtIds: CourtId[]): void {
-    /* All of them is said as none listed: a court added later is in use too. */
-    const all = venue.courts.every((court) => courtIds.includes(court.id))
-    const next = { venueId: use.venueId, courtIds: all ? [] : courtIds }
+  function setCourts(use: VenueUse, courtIds: CourtId[]): void {
+    const next = { venueId: use.venueId, courtIds }
     change({ ...value, list: list.map((row) => (row.venueId === use.venueId ? next : row)) })
   }
-
-  const unused = venues.filter((venue) => !list.some((use) => use.venueId === venue.id))
 
   return (
     <div className="flex flex-col gap-4 pb-2" data-testid="places-editor">
@@ -165,7 +166,6 @@ export function PlacesEditor({
         {list.map((use, index) => {
           const venue = venues.find((row) => row.id === use.venueId)
           if (venue === undefined) return null
-          const inUse = courtsInUse(venue, use).map((court) => court.id)
           const isMain = index === 0
           return (
             <li
@@ -209,93 +209,57 @@ export function PlacesEditor({
                   </>
                 )}
               </div>
-              <div
-                role="group"
-                aria-label={intl.formatMessage({ id: 'places.courts' }, { venue: venue.name })}
-                className="flex flex-wrap gap-1.5"
-              >
-                {venue.courts.map((court) => {
-                  const active = inUse.includes(court.id)
-                  const isDefault =
-                    target.kind === 'session' &&
-                    main?.venueId === venue.id &&
-                    main.courtId === court.id
-                  /* The default court and the last one in use stay: shown on, not greyed as off. */
-                  const fixed = active && (isDefault || inUse.length === 1)
-                  return (
-                    <Chip
-                      key={court.id}
-                      active={active}
-                      aria-disabled={fixed || undefined}
-                      className={fixed ? 'cursor-default' : undefined}
-                      data-testid={`places-court-${court.id}`}
-                      onClick={() => {
-                        if (fixed) return
-                        setCourts(
-                          venue,
-                          use,
-                          active
-                            ? inUse.filter((id) => id !== court.id)
-                            : venue.courts
-                                .map((row) => row.id)
-                                .filter((id) => id === court.id || inUse.includes(id)),
-                        )
-                      }}
-                    >
-                      {isDefault ? <Star aria-hidden="true" className="size-4" /> : null}
-                      {court.name}
-                      {isDefault ? (
-                        <span className="sr-only">
-                          <FormattedMessage id="places.isDefault" />
-                        </span>
-                      ) : null}
-                    </Chip>
-                  )
-                })}
-              </div>
-              <p className="text-xs text-text-muted">
-                {use.courtIds.length === 0 ? (
-                  <FormattedMessage id="places.courts.all" />
-                ) : (
-                  <FormattedMessage
-                    id="places.courts.some"
-                    values={{ count: inUse.length, total: venue.courts.length }}
-                  />
-                )}
-              </p>
+              <CourtChips
+                venue={venue}
+                testId={`places-court-${venue.id}`}
+                selection={{
+                  kind: 'many',
+                  value: use.courtIds,
+                  /* The default court stays in use while it is the default. */
+                  fixed:
+                    target.kind === 'session' && main?.venueId === venue.id
+                      ? main.courtId
+                      : undefined,
+                  onChange: (courtIds) => {
+                    setCourts(use, courtIds)
+                  },
+                }}
+              />
             </li>
           )
         })}
       </ul>
 
-      {unused.length === 0 ? (
-        <p className="text-sm text-text-muted">
-          <FormattedMessage id="places.add.none" />
-        </p>
-      ) : (
-        <ComboboxMenu
-          label={intl.formatMessage({ id: 'places.add' })}
-          options={unused.map((venue) => ({ value: venue.id, label: venue.name }))}
-          value={undefined}
-          testId="places-add"
-          onValueChange={(venueId) => {
-            const venue = unused.find((row) => row.id === venueId)
-            if (venue === undefined) return
-            const next = [...list, { venueId: venue.id, courtIds: [] }]
-            change(
-              target.kind === 'session'
-                ? { ...value, list: next }
-                : withMain(next, main ?? { venueId: venue.id }),
-            )
+      {list.length >= maxPlaces ? null : (
+        <Button
+          variant="secondary"
+          className="self-start"
+          data-testid="places-add"
+          onClick={() => {
+            setAdding(true)
           }}
-          trigger={
-            <Button variant="secondary" data-testid="places-add">
-              <Plus aria-hidden="true" className="size-4" />
-              <FormattedMessage id="places.add" />
-            </Button>
-          }
-        />
+        >
+          <Plus aria-hidden="true" className="size-4" />
+          <FormattedMessage id={list.length === 0 ? 'places.add' : 'places.add.other'} />
+        </Button>
       )}
+      <PlacePickerSheet
+        open={adding}
+        onOpenChange={setAdding}
+        groupId={groupId}
+        value={undefined}
+        title={intl.formatMessage({ id: list.length === 0 ? 'places.add' : 'places.add.other' })}
+        exclude={list.map((use) => use.venueId)}
+        onPick={(use) => {
+          setAdding(false)
+          const next = [...list, use]
+          change(
+            target.kind === 'session'
+              ? { ...value, list: next }
+              : withMain(next, main ?? { venueId: use.venueId }),
+          )
+        }}
+      />
     </div>
   )
 }

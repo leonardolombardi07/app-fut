@@ -42,6 +42,7 @@ import { NotFound } from '../../../-shared/not-found'
 import { Section } from '../../../-shared/screen'
 import { useCourts } from '../-shared/championship-hub'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { Dates } from './-index/dates'
 import { pageHead } from '@/lib/head'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 
@@ -102,6 +103,7 @@ function Rules({ championship }: { championship: Championship }) {
       <div className="flex min-w-0 flex-col gap-8">
         <Section title={intl.formatMessage({ id: 'rules.timing' })}>
           <Card>
+            <Dates championship={championship} />
             <Stepper
               label={intl.formatMessage({ id: 'championship.new.minutes' })}
               required

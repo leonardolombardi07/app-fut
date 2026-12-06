@@ -13,6 +13,8 @@ import {
   Pool,
   Competition,
   calendarDay,
+  addDays,
+  LocalDate,
   Group,
   Instant,
   Invite,
@@ -1442,9 +1444,16 @@ export function createSeed(now: Date): Seed {
       points === undefined
         ? fit.stages
         : fit.stages.map((stage) => (isTableStage(stage) ? { ...stage, shootout: points } : stage))
+    /* Round 1's day opens it; the last day is set once the games are, below. */
+    const startsOn = calendarDay(
+      Math.floor(nowMs / day) * day + input.firstRound * day + 19 * hour,
+      'America/Sao_Paulo',
+    )
     const row = Competition.parse({
       id: input.id,
       name: input.name,
+      startsOn,
+      endsOn: addDays(startsOn, 700),
       groupId: seedIds.group,
       venueId: 'venue-aterro',
       format: 'society',
@@ -1588,6 +1597,16 @@ export function createSeed(now: Date): Seed {
     const view = championshipOf(row, own, log, [])
     matches.push(...reconcile(row, own, log, view).create)
     if (view.champion !== undefined) row.status = 'finished'
+    /* Four weeks after its last planned game: room for the rounds the results still open. */
+    const lastDay = own
+      .flatMap((game) =>
+        game.scheduledAt === undefined
+          ? []
+          : [calendarDay(Date.parse(game.scheduledAt), 'America/Sao_Paulo')],
+      )
+      .sort()
+      .at(-1)
+    row.endsOn = LocalDate.parse(addDays(lastDay ?? startsOn, 28))
   }
 
   /* A six-team league: two rounds played, the rest on the calendar. */

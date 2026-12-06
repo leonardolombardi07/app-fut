@@ -39,6 +39,7 @@ export {
   addGame,
   changeCompetitionPlayers,
   changeSettings,
+  setCompetitionDates,
   changeStages,
   competitionTeams,
   createChampionship,

@@ -35,7 +35,8 @@ function NewVenueSheetContent({
   onOpenChange: (open: boolean) => void
   /** A venue the group knows, to start the city from. */
   near: VenueId | undefined
-  onCreated: (venueId: VenueId, courtId: CourtId | undefined) => void
+  /** The venue, and the court it was put in with. */
+  onCreated: (venueId: VenueId, courtId: CourtId) => void
 }) {
   const intl = useIntl()
   /* The name is what everyone types first. */
@@ -46,6 +47,9 @@ function NewVenueSheetContent({
   const [neighborhood, setNeighborhood] = useState('')
   const [city, setCity] = useState<string>()
   const [address, setAddress] = useState('')
+  const [courtName, setCourtName] = useState(() =>
+    intl.formatMessage({ id: 'venue.new.courtName' }),
+  )
   const [format, setFormat] = useState<GameFormat>('society')
   const [size, setSize] = useState<number>()
   const [showError, setShowError] = useState(false)
@@ -53,7 +57,11 @@ function NewVenueSheetContent({
 
   const shownCity = city ?? nearby?.city ?? ''
   const named = VenueName.safeParse(name)
-  const valid = named.success && neighborhood.trim() !== '' && shownCity.trim() !== ''
+  const valid =
+    named.success &&
+    neighborhood.trim() !== '' &&
+    shownCity.trim() !== '' &&
+    courtName.trim() !== ''
 
   function error(bad: boolean): { error?: string } {
     return showError && bad ? { error: intl.formatMessage({ id: 'venue.new.required' }) } : {}
@@ -96,13 +104,13 @@ function NewVenueSheetContent({
             city: shownCity.trim(),
             ...(address.trim() === '' ? {} : { address: address.trim() }),
             court: {
-              name: intl.formatMessage({ id: 'venue.new.courtName' }),
+              name: courtName.trim(),
               format,
               playersPerTeam: courtSize,
             },
-          }).then((venueId) => {
+          }).then((created) => {
             setSending(false)
-            if (venueId !== undefined) onCreated(venueId, undefined)
+            if (created !== undefined) onCreated(created.venueId, created.courtId)
           })
         }}
       >
@@ -147,6 +155,21 @@ function NewVenueSheetContent({
           onChange={(event) => {
             setAddress(event.target.value)
           }}
+        />
+        {/* A venue holds courts: the first one comes with it, the others from its page or a picker. */}
+        <h3 className="border-t border-border pt-4 text-sm font-semibold">
+          <FormattedMessage id="venue.new.court" />
+        </h3>
+        <TextField
+          label={intl.formatMessage({ id: 'places.court.new.name' })}
+          required
+          value={courtName}
+          maxLength={40}
+          data-testid="venue-new-court-name"
+          onChange={(event) => {
+            setCourtName(event.target.value)
+          }}
+          {...error(courtName.trim() === '')}
         />
         <Segmented
           label={intl.formatMessage({ id: 'venue.court.format' })}

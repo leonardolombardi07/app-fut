@@ -1,6 +1,7 @@
 import { type Court, type Venue } from '@repo/domain'
 import { useIntl } from 'react-intl'
 import { Combobox } from '@/components/ui/combobox'
+import { CourtChips } from './places/court-chips'
 
 export type Place = { venueId: Venue['id']; courtId?: Court['id'] }
 
@@ -14,11 +15,11 @@ export function courtOf(
     ?.courts.find((court) => court.id === place.courtId)
 }
 
-function keyOf(place: Place): string {
-  return `${place.venueId}/${place.courtId ?? ''}`
-}
-
-/** Venue and court as one choice, so a court can never belong to another venue. */
+/**
+ * A venue, then a court there, as two fields: the venue from a list, its
+ * courts as chips under it ("a definir" first), so a court can never belong
+ * to another venue and a missing one can be put in right here.
+ */
 export function PlaceSelect({
   venues,
   value,
@@ -32,38 +33,47 @@ export function PlaceSelect({
   required?: boolean
 }) {
   const intl = useIntl()
-  const options = venues.flatMap((venue) => [
-    ...venue.courts.map((court) => ({
-      venue,
-      court,
-      place: { venueId: venue.id, courtId: court.id },
-    })),
-    { venue, court: undefined, place: { venueId: venue.id } },
-  ])
+  const venue = venues.find((row) => row.id === value.venueId)
 
   return (
-    <Combobox
-      label={intl.formatMessage({ id: 'place.label' })}
-      required={required}
-      value={keyOf(value)}
-      data-testid="place-select"
-      options={options.map(({ venue, court, place }) => ({
-        value: keyOf(place),
-        group: venue.name,
-        label:
-          court === undefined
-            ? intl.formatMessage({ id: 'place.anyCourt' }, { venue: venue.name })
-            : court.playersPerTeam === undefined
-              ? intl.formatMessage({ id: 'place.court' }, { venue: venue.name, court: court.name })
-              : intl.formatMessage(
-                  { id: 'place.courtSize' },
-                  { venue: venue.name, court: court.name, size: court.playersPerTeam },
-                ),
-      }))}
-      onValueChange={(key) => {
-        const chosen = options.find((option) => keyOf(option.place) === key)
-        if (chosen) onValueChange(chosen.place, chosen.court)
-      }}
-    />
+    <div className="flex flex-col gap-3">
+      <Combobox
+        label={intl.formatMessage({ id: 'place.label' })}
+        required={required}
+        value={value.venueId}
+        data-testid="place-select"
+        options={venues.map((row) => ({
+          value: row.id,
+          label: row.name,
+          detail: intl.formatMessage({ id: 'places.picker.courts' }, { count: row.courts.length }),
+        }))}
+        onValueChange={(venueId) => {
+          const next = venues.find((row) => row.id === venueId)
+          if (next === undefined) return
+          /* A venue with one court has no court to choose. */
+          const [only, ...rest] = next.courts
+          const courtId = only !== undefined && rest.length === 0 ? only.id : undefined
+          onValueChange(
+            courtId === undefined ? { venueId } : { venueId, courtId },
+            courtId === undefined ? undefined : only,
+          )
+        }}
+      />
+      {venue === undefined ? null : (
+        <CourtChips
+          venue={venue}
+          testId="place-select-court"
+          selection={{
+            kind: 'one',
+            value: value.courtId,
+            onChange: (courtId) => {
+              const place =
+                courtId === undefined ? { venueId: venue.id } : { venueId: venue.id, courtId }
+              onValueChange(place, courtOf(venues, place))
+            },
+          }}
+        />
+      )}
+    </div>
   )
 }

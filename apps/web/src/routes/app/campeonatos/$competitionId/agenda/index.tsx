@@ -1,4 +1,12 @@
-import { abandonmentOf, clashesOf, matchEdits, planOf, slotsOf, type Match } from '@repo/domain'
+import {
+  abandonmentOf,
+  clashesOf,
+  gameDayProblem,
+  matchEdits,
+  planOf,
+  slotsOf,
+  type Match,
+} from '@repo/domain'
 import { createFileRoute } from '@tanstack/react-router'
 import { CalendarClock, GanttChart, List, UserCheck, Wand2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -78,7 +86,14 @@ function Schedule({ championship, manages }: { championship: Championship; manag
     }
     return [...counts.values()].sort((a, b) => a.day.getTime() - b.day.getTime())
   }, [live])
-  const today = midnight(at)
+  /* Today, kept inside the championship's dates: a day shown is a day games can go to. */
+  const now = midnight(at)
+  const today =
+    gameDayProblem(competition, localDay(now)) === 'beforeStart'
+      ? midnight(`${competition.startsOn}T12:00:00`)
+      : gameDayProblem(competition, localDay(now)) === 'afterEnd'
+        ? midnight(`${competition.endsOn}T12:00:00`)
+        : now
   const firstUpcoming = days.find((entry) => entry.day.getTime() >= today.getTime()) ?? days.at(-1)
   const [chosenDay, setChosenDay] = useState<string>()
   const day =
@@ -241,7 +256,6 @@ function Schedule({ championship, manages }: { championship: Championship; manag
             championship={championship}
             courts={courts}
             waiting={tray}
-            day={day}
           />
         </>
       ) : null}

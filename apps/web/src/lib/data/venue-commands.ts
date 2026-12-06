@@ -70,15 +70,16 @@ export async function createVenue(input: {
   city: string
   address?: string
   court: Omit<Court, 'id'>
-}): Promise<VenueId | undefined> {
+}): Promise<{ venueId: VenueId; courtId: CourtId } | undefined> {
   const venueId = VenueId.parse(newId())
+  const courtId = newCourtId()
   const applied = await send('createVenue', {
     ...input,
     venueId,
     changeId: changeId(),
-    court: { ...input.court, id: newCourtId() },
+    court: { ...input.court, id: courtId },
   })
-  return applied ? venueId : undefined
+  return applied ? { venueId, courtId } : undefined
 }
 
 type VenueEdit = {

@@ -1,13 +1,16 @@
 import {
   SessionName,
   defaultTeamSize,
+  placeList,
+  sessionPlaces,
+  storedUses,
   parseCentavos,
   type Group,
   type MatchLength,
   type Session,
   type UsualSlot,
   type Venue,
-  type VenueId,
+  type VenueUse,
 } from '@repo/domain'
 import { useNavigate } from '@tanstack/react-router'
 import { useId, useMemo, useState, type ComponentProps } from 'react'
@@ -23,9 +26,8 @@ import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space } from '@/lib/punctuation'
 import { asWeekday } from '@/lib/weekday'
-import { courtOf, type Place } from './place-select'
-import { PlacePicker } from './places/place-picker'
-import { MoreVenues } from './places/more-venues'
+import { courtOf } from './place-select'
+import { VenueUsesField } from './places/venue-uses-field'
 import { WhileOpen } from '@/components/ui/sheet'
 import { SourceCarousel } from './source-carousel'
 
@@ -89,9 +91,11 @@ type Places = { kind: 'follow' } | { kind: 'set'; places: number } | { kind: 'op
 type Draft = {
   day: string
   time: string
-  place: Place
-  /** Venues also played at, with all their courts. */
-  others: VenueId[]
+  /**
+   * Where: the main venue first, each with the courts used there. The first
+   * court of the main venue is the day's default, where each match starts.
+   */
+  places: VenueUse[]
   size: number | undefined
   matchMinutes: MatchLength
   capacity: Places
@@ -111,7 +115,7 @@ function pastSources(sessions: readonly Session[]): Session[] {
       localTime(start),
       session.venueId,
       session.courtId ?? '',
-      (session.places ?? []).map((use) => use.venueId).join(','),
+      (session.places ?? []).map((use) => `${use.venueId}:${use.courtIds.join('+')}`).join(','),
       session.playersPerTeam,
       session.matchMinutes ?? '',
       session.capacity,
@@ -146,13 +150,15 @@ function draftFrom(
     return {
       day: localDay(start),
       time: localTime(start),
-      place: {
-        venueId: session.venueId,
-        ...(session.courtId === undefined ? {} : { courtId: session.courtId }),
-      },
-      others: (session.places ?? [])
-        .map((use) => use.venueId)
-        .filter((id) => id !== session.venueId),
+      places: placeList(sessionPlaces(session)).map((use) =>
+        /* The main venue's default court comes first, as it is read back. */
+        use.venueId === session.venueId && session.courtId !== undefined
+          ? {
+              venueId: use.venueId,
+              courtIds: [session.courtId, ...use.courtIds.filter((id) => id !== session.courtId)],
+            }
+          : use,
+      ),
       size: session.playersPerTeam,
       matchMinutes: session.matchMinutes,
       capacity:
@@ -176,8 +182,7 @@ function draftFrom(
   return {
     day: localDay(start),
     time: localTime(start),
-    place: { venueId: slot.venueId, ...(courtId === undefined ? {} : { courtId }) },
-    others: [],
+    places: [{ venueId: slot.venueId, courtIds: courtId === undefined ? [] : [courtId] }],
     size: undefined,
     matchMinutes: usualMinutes(context.sessions),
     capacity: { kind: 'follow' },
@@ -255,7 +260,16 @@ function ScheduleDrawer({
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
 
-  const size = draft.size ?? defaultTeamSize(group, courtOf(venues, draft.place))
+  const [main] = draft.places
+  const mainCourtId = main?.courtIds[0]
+  const size =
+    draft.size ??
+    defaultTeamSize(
+      group,
+      main === undefined
+        ? undefined
+        : courtOf(venues, { venueId: main.venueId, courtId: mainCourtId }),
+    )
   /* Two reserves over two full teams, following the size until set. */
   const capacity =
     draft.capacity.kind === 'open'
@@ -273,19 +287,22 @@ function ScheduleDrawer({
   }
 
   async function submit(): Promise<void> {
-    if (!whenValid || cost === undefined) {
+    if (!whenValid || cost === undefined || main === undefined) {
       setShowErrors(true)
       return
     }
+    const uses = storedUses({
+      main: { venueId: main.venueId, courtId: mainCourtId },
+      uses: draft.places,
+    })
     const named = SessionName.safeParse(draft.name)
     setSaving(true)
     const created = await createSession({
       groupId: group.id,
       ...(named.success ? { name: named.data } : {}),
-      ...draft.place,
-      ...(draft.others.length === 0
-        ? {}
-        : { places: draft.others.map((venueId) => ({ venueId, courtIds: [] })) }),
+      venueId: main.venueId,
+      ...(mainCourtId === undefined ? {} : { courtId: mainCourtId }),
+      ...(uses.length === 0 ? {} : { places: uses }),
       playersPerTeam: size,
       matchMinutes: draft.matchMinutes,
       startsAt,
@@ -444,30 +461,22 @@ function ScheduleDrawer({
             <FormattedMessage id="schedule.error" />
           </p>
         ) : null}
-        {/* The main place, then any other the day also plays at. */}
-        <div className="flex flex-col gap-2">
-          <PlacePicker
-            required
-            groupId={group.id}
-            value={draft.place}
-            onValueChange={(place) => {
-              /* Another court, another usual size; the main venue is not one of the others. */
-              change({
-                place,
-                size: undefined,
-                others: draft.others.filter((id) => id !== place.venueId),
-              })
-            }}
-          />
-          <MoreVenues
-            venues={venues}
-            main={draft.place.venueId}
-            value={draft.others}
-            onChange={(others) => {
-              change({ others })
-            }}
-          />
-        </div>
+        {/* The main place and its court, then any other court or venue the day also uses. */}
+        <VenueUsesField
+          groupId={group.id}
+          value={draft.places}
+          onChange={(places) => {
+            /* Another court, another usual size. */
+            change({ places, size: undefined })
+          }}
+          label={intl.formatMessage({ id: 'places.picker.label' })}
+          help={intl.formatMessage({ id: 'places.session.help' })}
+          main={intl.formatMessage({ id: 'places.isDefault' })}
+          {...(showErrors && main === undefined
+            ? { error: intl.formatMessage({ id: 'places.session.required' }) }
+            : {})}
+          testId="schedule-place"
+        />
 
         <section className="flex flex-col gap-3 border-t border-border pt-4">
           <div className="flex items-center gap-1">

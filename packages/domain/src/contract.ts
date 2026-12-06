@@ -25,6 +25,7 @@ import {
   maxCompetitionTeams,
   stagesProblem,
 } from './competition'
+import { CompetitionDates } from './competition-dates'
 import { LogEntry, NoticesSeen, noticesSeenKey } from './competition-log'
 import { MatchPlace, VenueUses } from './place'
 import { Series } from './series'
@@ -1511,6 +1512,12 @@ export const commands = {
       places: VenueUses.optional(),
       /** Defaults to the format's usual size. */
       playersPerTeam: TeamSize.optional(),
+      /**
+       * The first and last day of play, both included: every game is planned
+       * between them. In order, at most two years apart (`CompetitionDates`).
+       */
+      startsOn: LocalDate,
+      endsOn: LocalDate,
       /** Defaults to 40. */
       matchMinutes: z.number().int().min(5).max(180).optional(),
       /** Least rest between two games of a team. Defaults to none. */
@@ -1681,6 +1688,18 @@ export const commands = {
    * The venues and courts the games use, the main venue first (`null`: none
    * yet). Compare-and-set. A game keeps its court: the court names its venue.
    */
+  /**
+   * The first and last day of play, compare-and-set. Refused while a planned
+   * game would fall outside: it is moved first.
+   */
+  setCompetitionDates: command({
+    input: z.object({
+      competitionId: CompetitionId,
+      before: CompetitionDates,
+      after: CompetitionDates,
+    }),
+    touches: ['competitions'],
+  }),
   setCompetitionPlaces: command({
     input: z.object({
       competitionId: CompetitionId,

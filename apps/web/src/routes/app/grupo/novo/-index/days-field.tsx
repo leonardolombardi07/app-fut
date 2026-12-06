@@ -141,7 +141,7 @@ export function DaysField({
                         ? { error: intl.formatMessage({ id: 'newGroup.days.time.error' }) }
                         : {})}
                     />
-                    <div className="@sm:col-span-2">
+                    <div className="@sm:col-span-3">
                       <PlaceSelect
                         required
                         venues={places}
