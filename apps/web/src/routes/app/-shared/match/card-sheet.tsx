@@ -1,11 +1,11 @@
-import { squadOf, type Match, type TeamSheet } from '@repo/domain'
+import { squadOf, type Match, type PlayerId, type TeamSheet } from '@repo/domain'
 import { useState, type ComponentProps } from 'react'
 import { useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { recordCard } from '@/lib/data'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { nameOf, type Squad } from '../use-squad'
 import { buzz } from './buzz'
 import { useTeamName } from '@/lib/team-label'
 
@@ -26,6 +26,7 @@ function CardSheetContent({
   home,
   away,
   squad,
+  anyone,
   onLogged,
 }: {
   open: boolean
@@ -34,6 +35,8 @@ function CardSheetContent({
   home: TeamSheet
   away: TeamSheet
   squad: Squad
+  /** Who may be named for a side logged with no lineup. */
+  anyone: readonly PlayerId[]
   /** Called with the carded player's name and the colour. */
   onLogged: (name: string, card: 'yellow' | 'red') => void
 }) {
@@ -43,7 +46,7 @@ function CardSheetContent({
   const [side, setSide] = useState<'home' | 'away'>('home')
   const team = side === 'home' ? home : away
   const members = squadOf(team.lineup)
-  const people = members.length > 0 ? members : squad.poolIds
+  const people = members.length > 0 ? members : anyone
 
   return (
     <Sheet

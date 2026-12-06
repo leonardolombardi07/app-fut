@@ -31,15 +31,15 @@ import { StartLabel } from '../../-shared/next-match/start-label'
 import { OutsideLine } from '../../-shared/next-match/outside-line'
 import { useLiveMatchUp } from '../../-shared/match-up/use-live-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
-import { buzz } from './buzz'
-import { LiveMatch } from './live-match'
+import { buzz } from '../../../../-shared/match/buzz'
+import { LiveMatch } from '../../../../-shared/match/live-match'
 import { DayMatches } from './day-matches'
 import { MatchLines } from './match-lines'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { useSessionMediaScope } from '../../-shared/media-scope'
 import { cn } from '@/lib/cn'
 import { useTeamName } from '@/lib/team-label'
-import { useTeamPages } from '../../-shared/team-link'
+import { TeamLink, useTeamPages } from '../../-shared/team-link'
 
 const usualLengths = [7, 10, 15]
 /** What "Outro" starts from when the match had no length. */
@@ -249,6 +249,7 @@ function LiveDay({
   const intl = useIntl()
   const { session, squad, bonds } = day
   const venues = useVenues()
+  const teamPages = useTeamPages(session)
   /* One instance for the row, its sheet and the columns: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)
   const [asked, setAsked] = useState<FillTarget>()
@@ -259,11 +260,22 @@ function LiveDay({
         <div className="flex min-w-0 flex-col gap-6 @4xl/play:col-span-5">
           <LiveMatch
             key={live.id}
-            session={session}
             match={live}
-            number={number}
             events={events}
             squad={squad}
+            length={session}
+            label={<FormattedMessage id="play.match" values={{ number }} />}
+            anyone={squad.poolIds}
+            wrap={(team, content, className) => (
+              <TeamLink
+                sessionId={session.id}
+                teamId={team.id}
+                pages={teamPages}
+                className={className}
+              >
+                {content}
+              </TeamLink>
+            )}
             onAttach={onAttach}
             place={
               <MatchPlaceLine

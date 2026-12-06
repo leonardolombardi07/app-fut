@@ -15,7 +15,7 @@ import { useTeamPages } from '../../-shared/team-link'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { ReviewSummary } from '../../../../-shared/review/review-summary'
-import { buzz } from './buzz'
+import { buzz } from '../../../../-shared/match/buzz'
 import { CourtCostSheet } from './court-cost-sheet'
 import { DayMatches } from './day-matches'
 
