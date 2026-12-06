@@ -2,24 +2,23 @@ import {
   matchPlaceAt,
   scoreOf,
   sessionPlaces,
-  sideNow,
   sideStart,
   type Match,
   type MatchEvent,
   type MatchPlace,
-  type PlayedMatch,
 } from '@repo/domain'
 import { Undo2 } from 'lucide-react'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Segmented } from '@/components/ui/segmented'
-import { reopenMatch, setSessionRules, startSessionMatch, useVenues, useViewer } from '@/lib/data'
+import { reopenMatch, setSessionRules, startSessionMatch, useVenues } from '@/lib/data'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
 import { NextMatchPanel } from '../../-shared/next-match/next-match-panel'
-import { CallOut, liveHintOf, NextRow } from '../../-shared/next-match/next-row'
+import { NextRow } from '../../-shared/next-match/next-row'
+import { StartLabel } from '../../-shared/next-match/start-label'
 import { OutsideLine } from '../../-shared/next-match/outside-line'
 import { useLiveMatchUp } from '../../-shared/match-up/use-live-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
@@ -81,7 +80,6 @@ function NextMatchSetup({
   first: boolean
 }) {
   const { session, squad, bonds } = day
-  const viewer = useViewer()
   const matchUp = useLiveMatchUp(day)
   const [starting, setStarting] = useState(false)
   const [asked, setAsked] = useState<FillTarget>()
@@ -104,6 +102,7 @@ function NextMatchSetup({
           size="court"
           fullWidth
           pending={starting}
+          disabled={!matchUp.startable}
           data-testid="play-start"
           className="@4xl/play:order-2"
           onClick={() => {
@@ -118,7 +117,7 @@ function NextMatchSetup({
             })
           }}
         >
-          <FormattedMessage id="play.start" />
+          <StartLabel matchUp={matchUp} start="play.start" />
         </Button>
         {/* Above the lineups on a phone, so starting the obvious match never needs a scroll. */}
         <div className="flex flex-col gap-4 @4xl/play:order-1">
@@ -131,12 +130,6 @@ function NextMatchSetup({
             testId="play-place"
           />
         </div>
-        <CallOut
-          line={matchUp.line}
-          viewerId={viewer.playerId}
-          shown={matchUp.shown}
-          resting={matchUp.resting}
-        />
         <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} />
       </div>
       <div
@@ -191,27 +184,19 @@ function LiveDay({
   live,
   number,
   events,
-  finished,
   onAttach,
 }: {
   day: SessionDay
   live: Match
   number: number
   events: readonly MatchEvent[]
-  finished: readonly PlayedMatch[]
   onAttach: Parameters<typeof MatchLines>[0]['onAttach']
 }) {
   const intl = useIntl()
   const { session, squad, bonds } = day
-  const viewer = useViewer()
   /* One instance for the row, its sheet and the columns: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)
   const [asked, setAsked] = useState<FillTarget>()
-  const home = sideNow(live, events, 'home')
-  const away = sideNow(live, events, 'away')
-  const now = home && away ? { home, away } : undefined
-  const hint = useMemo(() => liveHintOf(finished, now ? [now.home, now.away] : []), [finished, now])
-  const panelUp = hint === undefined ? matchUp : { ...matchUp, hint }
 
   return (
     <div className="@container/play">
@@ -226,14 +211,7 @@ function LiveDay({
             squad={squad}
             after={
               <div className="@2xl/play:hidden">
-                <NextRow
-                  matchUp={matchUp}
-                  squad={squad}
-                  bonds={bonds}
-                  viewerId={viewer.playerId}
-                  now={now}
-                  hint={hint}
-                />
+                <NextRow matchUp={matchUp} squad={squad} bonds={bonds} />
               </div>
             }
           />
@@ -254,14 +232,7 @@ function LiveDay({
           <h2 className="font-display text-3xl leading-none uppercase">
             <FormattedMessage id="nextMatch.title" />
           </h2>
-          <CallOut
-            line={matchUp.line}
-            viewerId={viewer.playerId}
-            shown={matchUp.shown}
-            now={now}
-            resting={matchUp.resting}
-          />
-          <NextMatchPanel matchUp={panelUp} squad={squad} bonds={bonds} />
+          <NextMatchPanel matchUp={matchUp} squad={squad} bonds={bonds} />
           {/* Under the next match until there is room for a column of its own. */}
           <div className="@4xl/play:hidden">
             <OutsideLine
@@ -309,13 +280,6 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
   const live = play.matches.find((match) => match.status === 'live')
   const finished = play.matches.filter((match) => match.status === 'finished')
   const lineMedia = useLineMedia(useSessionMediaScope(session, play))
-  const played = useMemo<PlayedMatch[]>(
-    () =>
-      play.matches
-        .filter((match) => match.status === 'finished')
-        .map((match) => ({ match, events: play.eventsByMatch.get(match.id) ?? [] })),
-    [play.matches, play.eventsByMatch],
-  )
 
   if (live) {
     return (
@@ -325,7 +289,6 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
           live={live}
           number={finished.length + 1}
           events={play.eventsByMatch.get(live.id) ?? []}
-          finished={played}
           onAttach={lineMedia.onAttach}
         />
         {lineMedia.sheet}

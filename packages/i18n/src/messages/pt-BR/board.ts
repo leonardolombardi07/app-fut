@@ -26,7 +26,7 @@ export const board = {
   'teams.few': 'São precisos pelo menos 4 presentes para montar times.',
   'teams.few.hint': 'Confirme quem vai na lista de participantes, e os times saem daqui.',
 
-  'play.pick': 'Quem joga agora?',
+  'play.pick': 'Preparar próxima partida',
   'play.length': 'Tempo de jogo',
   'play.length.minutes': '{minutes} min',
   'play.length.free': 'Livre',

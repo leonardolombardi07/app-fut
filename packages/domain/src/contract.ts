@@ -159,6 +159,7 @@ import {
   BirthDate,
 } from './player'
 import { NextMatchPlan } from './next-match'
+import { RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
 import {
   Attendance,
@@ -502,6 +503,8 @@ export const commands = {
       groupId: GroupId,
       format: GameFormat.optional(),
       playersPerTeam: TeamSize.optional(),
+      /** How the group usually decides its next match: all five rules at once. */
+      rotation: RotationRules.optional(),
     }),
     touches: ['groups'],
   }),
@@ -777,6 +780,8 @@ export const commands = {
       matchMinutes: MatchLength.optional(),
       /** `null` lifts the limit on places; absent leaves it. */
       capacity: z.number().int().min(2).nullable().optional(),
+      /** This day's own rules for its next match; `null` returns it to the group's; absent leaves it. */
+      rotation: RotationRules.nullable().optional(),
     }),
     touches: ['sessions'],
   }),

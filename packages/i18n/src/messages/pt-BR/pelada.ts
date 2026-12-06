@@ -100,6 +100,7 @@ export const pelada = {
   'rules.section.general': 'Geral',
   'rules.section.times': 'Datas',
   'rules.section.places': 'Locais e campos',
+  'rules.section.rotation': 'Rodízio',
   'rules.danger': 'Cancelar ou excluir',
   'rules.save': 'Salvar',
   'rules.saving': 'Salvando…',

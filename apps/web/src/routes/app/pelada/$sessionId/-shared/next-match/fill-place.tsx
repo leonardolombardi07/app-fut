@@ -1,5 +1,5 @@
 import { isReinforcement, squadOf, type PlayerId, type Side } from '@repo/domain'
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
 import { TeamBadge } from '@/components/ui/team-badge'
@@ -19,6 +19,8 @@ export type FillTarget =
   | { kind: 'outside'; playerId: PlayerId }
   /** The name of a side that comes in. */
   | { kind: 'team'; side: Side }
+  /** A side with nobody of the goal in goal. */
+  | { kind: 'keeper'; side: Side }
 
 function Row({
   onPick,
@@ -65,6 +67,9 @@ function Heading({ children }: { children: ReactNode }) {
  * What a tap on a place, a player, someone outside or a side's name opens:
  * the candidates in the order of the line, one tap to choose. Every choice is
  * one change to what was said about the next match.
+ *
+ * Someone outside with only one side to go to (a place free, or a place owed)
+ * comes in on that tap: nothing opens. The sheet asks only which side.
  */
 export function FillPlace({
   target: asked,
@@ -81,10 +86,19 @@ export function FillPlace({
   const intl = useIntl()
   const teamName = useTeamName()
   const { line, sheetAt } = matchUp
+  const atOnce =
+    asked?.kind === 'outside' && matchUp.entersAtOnce(asked.playerId) ? asked.playerId : undefined
+  const comeIn = matchUp.comeIn
+  useEffect(() => {
+    if (atOnce === undefined) return
+    comeIn(atOnce)
+    onClose()
+  }, [atOnce, comeIn, onClose])
+  const question = atOnce === undefined ? asked : undefined
   /* What was asked stays on screen while the sheet slides away. */
-  const [shown, setShown] = useState(asked)
-  if (asked !== undefined && asked !== shown) setShown(asked)
-  const target = asked ?? shown
+  const [shown, setShown] = useState(question)
+  if (question !== undefined && question !== shown) setShown(question)
+  const target = question ?? shown
 
   function person(playerId: PlayerId, onPick: () => void) {
     const row = line.find((entry) => entry.playerId === playerId)
@@ -230,6 +244,52 @@ export function FillPlace({
         ),
       }
     }
+    if (target.kind === 'keeper') {
+      const { side } = target
+      const team = sheetAt(side)
+      if (!team) return closed
+      const inGoal = team.lineup.slots[0] ?? null
+      function keeps(playerId: PlayerId): boolean {
+        return squad.byId.get(playerId)?.position === 'goalkeeper'
+      }
+      const own = squadOf(team.lineup).filter((id) => id !== inGoal)
+      /* Into an empty goal a goalkeeper from outside goes by themself. */
+      const outside =
+        inGoal === null
+          ? line.filter((row) => row.standing.where === 'outside' && keeps(row.playerId))
+          : []
+      return {
+        title: intl.formatMessage({ id: 'nextMatch.keeper.pick' }),
+        body: (
+          <>
+            {outside.length === 0 ? null : (
+              <>
+                <Heading>
+                  <FormattedMessage id="nextMatch.fill.fromOutside" />
+                </Heading>
+                <ul>
+                  {outside.map((row) =>
+                    person(row.playerId, () => {
+                      matchUp.fill(side, row.playerId)
+                    }),
+                  )}
+                </ul>
+              </>
+            )}
+            <Heading>
+              <FormattedMessage id="nextMatch.keeper.inTeam" />
+            </Heading>
+            <ul>
+              {[...own.filter(keeps), ...own.filter((id) => !keeps(id))].map((playerId) =>
+                person(playerId, () => {
+                  matchUp.intoGoal(side, playerId)
+                }),
+              )}
+            </ul>
+          </>
+        ),
+      }
+    }
     if (target.kind === 'outside') {
       const { playerId } = target
       const resting = matchUp.resting.has(playerId)
@@ -240,6 +300,9 @@ export function FillPlace({
         ),
         body: (
           <ul>
+            <li className="px-2 pb-1 text-sm text-text-muted">
+              <FormattedMessage id="nextMatch.whichSide" />
+            </li>
             {(['home', 'away'] as const).map((side) => {
               const team = sheetAt(side)
               return team ? (
@@ -330,7 +393,7 @@ export function FillPlace({
   const { title, body } = content()
   return (
     <Sheet
-      open={asked !== undefined}
+      open={question !== undefined}
       onOpenChange={(open) => {
         if (!open) onClose()
       }}

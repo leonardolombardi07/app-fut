@@ -1,11 +1,14 @@
 import { balanceTeams, type BalancerInput, type BalancerPlayer } from './balancer'
-import { byTurn, habitOf } from './day-line'
+import { byMostPlayed, byTurn, streakOf } from './day-line'
+import { stableHash } from './hash'
 import { type MatchId, type PlayerId, type TeamId } from './ids'
 import {
   arrangeLineup,
   emptyLineup,
   sharedPlayers,
   squadOf,
+  startersOf,
+  substituteInto,
   withoutPlayers,
   type Lineup,
   type TeamSize,
@@ -19,8 +22,9 @@ import {
   type MatchEvent,
   type Side,
 } from './match'
-import { type NextMatchPlan, type NextPick, type NextRule } from './next-match'
+import { type NextMatchPlan, type NextPick } from './next-match'
 import { reinforcementsOf, withReinforcement } from './reinforcement'
+import { type RotationRules } from './rotation-rules'
 import {
   freePaletteEntry,
   maxReinforcements,
@@ -44,6 +48,40 @@ export type NextPlan =
   | { kind: 'remix' }
   | { kind: 'repeat'; matchId: MatchId }
 
+/** What the screen still asks before the next match can be what it shows. */
+export type NextNeed =
+  /** A draw with nobody named to stay. Holds the start. */
+  | { kind: 'stays'; between: readonly [TeamId, TeamId] }
+  /** People listed to come in on a side wait for as many of it to leave. Holds the start. */
+  | { kind: 'leaves'; side: Side; count: number }
+  /** A side has places free and people who could take them. A short side may play. */
+  | { kind: 'enters'; side: Side; count: number }
+  /** Nobody of the goal in goal while a goalkeeper is free. Does not hold the start. */
+  | { kind: 'keeper'; side: Side }
+
+/** A rule that decided something, or could not, said in one line. */
+export type NextNote =
+  | { kind: 'winLimit'; teamId: TeamId; wins: number }
+  | { kind: 'draw'; rule: 'longerLeaves' | 'newerLeaves' | 'bothOut' }
+  /** A rule that could not apply, and why. */
+  | { kind: 'skipped'; rule: 'bothOut' | 'drawBothOut'; why: 'oneTeamWaiting' }
+
+/** What changes for one shirt between the last match and the next: "Sai" and "Entra". */
+export type NextChange = {
+  /** The shirt: a side of the next match, or one of the last that leaves. */
+  team: TeamSheet
+  /** The side it plays next. Absent: the shirt leaves the pitch. */
+  side?: Side
+  /** Who wore it and is in neither side of the next match. */
+  out: PlayerId[]
+  /** Who plays for it next without having worn it in the last match. */
+  in: PlayerId[]
+  /** Who is listed to come in on it and waits for someone to leave. */
+  queued: PlayerId[]
+  /** The whole team leaves, or comes in as itself: one line, not a list of names. */
+  wholeTeam: boolean
+}
+
 export type NextMatch = {
   plan: NextPlan
   home: TeamSheet
@@ -56,6 +94,9 @@ export type NextMatch = {
   keepAsTeams: boolean
   entering: PlayerId[]
   leaving: PlayerId[]
+  changes: NextChange[]
+  /** What this way of playing still asks; never a draw's question, which is the decision's. */
+  needs: NextNeed[]
 }
 
 /** A finished (or live) match with its log. */
@@ -69,6 +110,8 @@ export type RotationInput = {
   /** Finished matches of the session, oldest first. */
   played: readonly PlayedMatch[]
   playersPerTeam: TeamSize
+  /** How the day usually decides its next match (`rotationRulesOf`). */
+  rules: RotationRules
   balance?: Pick<BalancerInput, 'keepApart' | 'prefer'>
   /**
    * The id a team made of the people with no team would take ("Time de
@@ -88,6 +131,8 @@ export type NextOverrides = {
   picks?: readonly NextPick[]
   /** People kept out of this match. */
   out?: readonly PlayerId[]
+  /** How many times the draw of who leaves was asked again. */
+  draw?: number
 }
 
 /**
@@ -148,18 +193,38 @@ export function outsideTeamNeeds(playersPerTeam: number): number {
 /** How the board follows a match: not at all, a new team joins it, or both sides are a mix. */
 type Follow = 'none' | 'new' | 'mix'
 
+type Outcome = Side | 'draw'
+
+/** What the rules make of a result: the proposal to show, what they said, and whether a draw still asks. */
+type Decision = { chosen: NextMatch | undefined; notes: NextNote[]; asks: boolean }
+
+type Survey = {
+  /** Every way to play the next match, the rules' own first. */
+  proposals: NextMatch[]
+  /** The last match's result as it stands. */
+  outcome: Outcome
+  /** The two shirts of the last match. */
+  between: readonly [TeamId, TeamId]
+  /** What the rules make of a result of the last match; `rule` overrides the day's usual one. */
+  decide: (outcome: Outcome, rule?: RotationRules['rule']) => Decision
+}
+
 /**
- * Proposals for the next match, the likeliest first: the day's habit
- * (`habitOf`), else winner stays. Empty before the first match and when the
- * last one recorded no lineups: then teams are simply picked.
+ * Proposals for the next match, the one the day's rules ask for first. Empty
+ * before the first match and when the last one recorded no lineups: then teams
+ * are simply picked.
  */
 export function proposeNextMatches(
   input: RotationInput,
   overrides: NextOverrides = {},
 ): NextMatch[] {
-  const { played, playersPerTeam, teams } = input
+  return surveyNext(input, overrides)?.proposals ?? []
+}
+
+function surveyNext(input: RotationInput, overrides: NextOverrides): Survey | undefined {
+  const { played, playersPerTeam, teams, rules } = input
   const last = played.at(-1)
-  if (!last) return []
+  if (!last) return undefined
   /*
    * A side wears its team's colours now, not what it wore last time: a
    * match's own colours (other shirts in a clash) were for that match only.
@@ -173,9 +238,10 @@ export function proposeNextMatches(
   }
   const lastHome = dressed(sideNow(last.match, last.events, 'home'))
   const lastAway = dressed(sideNow(last.match, last.events, 'away'))
-  if (!lastHome || !lastAway) return []
+  if (!lastHome || !lastAway) return undefined
+  const lastSides: Record<Side, TeamSheet> = { home: lastHome, away: lastAway }
   const lastOnes = new Set([...squadOf(lastHome.lineup), ...squadOf(lastAway.lineup)])
-  if (lastOnes.size === 0) return []
+  if (lastOnes.size === 0) return undefined
 
   const byId = new Map(input.players.map((player) => [player.id, player]))
   const board = new Map(teams.map((team) => [team.id, team]))
@@ -199,19 +265,44 @@ export function proposeNextMatches(
   }
   /** Who deserves a place most: rested longest, then played least, then a fair coin. */
   const byPriority = byTurn(played)
+  /** A coin that is the same on every device, and another one each time it is asked again. */
+  function coin(id: PlayerId): number {
+    /* The id on both ends: this hash keeps the order of texts that share an ending or a start. */
+    return stableHash(`${id}:${played.length}:${overrides.draw ?? 0}:${id}`)
+  }
+  function byCoin(a: PlayerId, b: PlayerId): number {
+    return coin(a) - coin(b)
+  }
 
   const everyone = input.players.map((player) => player.id).filter((id) => !sitting.has(id))
   const waiting = everyone.filter((id) => !lastOnes.has(id)).sort(byPriority)
   const justPlayed = everyone.filter((id) => lastOnes.has(id)).sort(byPriority)
-  /*
-   * Who completes a short side, in order: people outside with no team, people
-   * of teams that are outside, then those who just played, fewest games first.
-   */
-  const queue = [
+  /* The people outside, in the line's order: those with no team, then those of teams outside. */
+  const outsiders = [
     ...waiting.filter((id) => !hasTeam(id)),
     ...waiting.filter((id) => hasTeam(id)),
-    ...justPlayed,
   ]
+  /* Everyone who could make a team of the people with no team, the line first. */
+  const line = [...outsiders, ...justPlayed]
+  /*
+   * Who takes a free place without being asked. The people outside, when who
+   * enters follows the line; then those who just played, when who leaves
+   * follows a criterion: the reverse of it says who plays on. Under "by hand"
+   * neither is chosen and the place stays open.
+   */
+  const auto = [
+    ...(rules.enters === 'line' ? outsiders : []),
+    ...(rules.leaves === 'byHand'
+      ? []
+      : rules.leaves === 'random'
+        ? [...justPlayed].sort(byCoin)
+        : justPlayed),
+  ]
+  /** Who gives a place first under the day's criterion; a goalkeeper last. */
+  function leaversFirst(ids: readonly PlayerId[]): PlayerId[] {
+    const sorted = [...ids].sort(rules.leaves === 'random' ? byCoin : byMostPlayed(played))
+    return [...sorted.filter((id) => !isKeeper(id)), ...sorted.filter(isKeeper)]
+  }
 
   /** The last word on each person named: the side they play for. */
   const picked = new Map<PlayerId, TeamId>()
@@ -239,23 +330,35 @@ export function proposeNextMatches(
   }
 
   /**
-   * Who a side coming in is made of: whoever was named for it, its own people
-   * wherever they just played, then the queue. Never someone taken by the
-   * other side or named for it.
+   * People coming in on a side that stays itself: each takes a free place, in
+   * the position of whoever left it. For those with no place, someone of the
+   * side leaves by the day's criterion; under "by hand" nobody is chosen and
+   * they wait (`queued`), which is what the screen asks the organizer.
    */
-  function membersOf(
+  function seat(
+    lineup: Lineup,
+    entrants: readonly PlayerId[],
     teamId: TeamId,
-    otherId: TeamId,
-    own: readonly PlayerId[],
-    size: number,
-    taken: ReadonlySet<PlayerId>,
-  ): PlayerId[] {
-    function free(id: PlayerId): boolean {
-      return !taken.has(id) && picked.get(id) !== otherId
+  ): { lineup: Lineup; queued: PlayerId[] } {
+    const coming = entrants.filter((id) => !squadOf(lineup).includes(id))
+    if (coming.length === 0) return { lineup, queued: [] }
+    const free = lineup.slots.filter((id) => id === null).length
+    let base = lineup
+    if (coming.length > free && rules.leaves !== 'byHand') {
+      /* Someone the organizer put back ("fica") is not chosen again. */
+      const candidates = startersOf(lineup).filter((id) => picked.get(id) !== teamId)
+      const leaving = new Set(leaversFirst(candidates).slice(0, coming.length - free))
+      /* The place is left as it is, for who comes in: nobody of the bench moves up. */
+      base = {
+        ...lineup,
+        slots: lineup.slots.map((id) => (id !== null && leaving.has(id) ? null : id)),
+      }
     }
-    const named = pickedFor(teamId).filter(free)
-    const base = [...named, ...own.filter((id) => free(id) && !named.includes(id))]
-    return topUp(base, queue.filter(free), size)
+    const seated = substituteInto(
+      base,
+      coming.map((id) => ({ id, position: byId.get(id)?.position })),
+    )
+    return { lineup: seated.lineup, queued: seated.left }
   }
 
   function lineupFor(members: readonly PlayerId[], size: number, from?: Lineup): Lineup {
@@ -271,12 +374,39 @@ export function proposeNextMatches(
       .reduce((lineup, id) => withReinforcement({ lineup }, id).lineup, arranged)
   }
 
-  /** Into the first empty place, else the bench: nobody already placed moves. */
-  function joining(lineup: Lineup, ids: readonly PlayerId[]): Lineup {
-    return ids.reduce((result, id) => withReinforcement({ lineup: result }, id).lineup, lineup)
+  /**
+   * A side coming in: whoever was named for it, its own people wherever they
+   * just played, then whoever takes a free place without being asked. Never
+   * someone taken by the other side or named for it. Someone named for a
+   * team that is already whole waits for a place like anyone else.
+   */
+  function comingIn(
+    teamId: TeamId,
+    otherId: TeamId,
+    own: readonly PlayerId[],
+    size: number,
+    taken: ReadonlySet<PlayerId>,
+    from: Lineup | undefined,
+  ): { lineup: Lineup; queued: PlayerId[] } {
+    function free(id: PlayerId): boolean {
+      return !taken.has(id) && picked.get(id) !== otherId
+    }
+    const named = pickedFor(teamId).filter(free)
+    const theirs = own.filter((id) => free(id) && !named.includes(id))
+    if (named.length + theirs.length > size) {
+      return seat(lineupFor(theirs, size, from), named, teamId)
+    }
+    const members = topUp([...named, ...theirs], auto.filter(free), size)
+    return { lineup: lineupFor(members, size, from), queued: [] }
   }
 
-  function proposal(plan: NextPlan, home: TeamSheet, away: TeamSheet, follow: Follow): NextMatch {
+  function proposal(
+    plan: NextPlan,
+    home: TeamSheet,
+    away: TeamSheet,
+    follow: Follow,
+    queued: Record<Side, readonly PlayerId[]> = { home: [], away: [] },
+  ): NextMatch {
     const overlap = new Set(sharedPlayers(home.lineup, away.lineup))
     const fairAway =
       overlap.size === 0 ? away : { ...away, lineup: withoutPlayers(away.lineup, overlap) }
@@ -286,14 +416,73 @@ export function proposeNextMatches(
       (follow === 'new' &&
         loansOf(home, teams).length === 0 &&
         loansOf(fairAway, teams).length === 0)
-    const next = new Set([...squadOf(home.lineup), ...squadOf(fairAway.lineup)])
-    return {
-      plan,
+    const sides: Record<Side, TeamSheet> = {
       home: withLoansMarked(home, teams, keepAsTeams),
       away: withLoansMarked(fairAway, teams, keepAsTeams),
+    }
+    const next = new Set([...squadOf(home.lineup), ...squadOf(fairAway.lineup)])
+    const waits = new Set([...queued.home, ...queued.away])
+
+    const changes: NextChange[] = []
+    for (const side of ['home', 'away'] as const) {
+      const sheet = sides[side]
+      const before = [lastHome, lastAway].find((row) => row?.id === sheet.id)
+      const wore = new Set(before ? squadOf(before.lineup) : [])
+      const change: NextChange = {
+        team: sheet,
+        side,
+        out: [...wore].filter((id) => byId.has(id) && !next.has(id)),
+        in: squadOf(sheet.lineup).filter((id) => !wore.has(id)),
+        queued: [...queued[side]],
+        wholeTeam: before === undefined && loansOf(sheet, teams).length === 0,
+      }
+      if (change.out.length + change.in.length + change.queued.length > 0) changes.push(change)
+    }
+    for (const before of [lastHome, lastAway]) {
+      if (!before || before.id === sides.home.id || before.id === sides.away.id) continue
+      const wore = squadOf(before.lineup).filter((id) => byId.has(id))
+      const out = wore.filter((id) => !next.has(id))
+      if (out.length > 0) {
+        changes.push({
+          team: before,
+          out,
+          in: [],
+          queued: [],
+          wholeTeam: out.length === wore.length,
+        })
+      }
+    }
+
+    const needs: NextNeed[] = []
+    /* Who could still take a place: here, in neither side, not told to rest, not already listed. */
+    const spare = everyone.filter((id) => !next.has(id) && !waits.has(id))
+    for (const side of ['home', 'away'] as const) {
+      const { lineup } = sides[side]
+      if (queued[side].length > 0) needs.push({ kind: 'leaves', side, count: queued[side].length })
+      if (squadOf(lineup).length === 0) continue
+      const open = lineup.slots.filter((id) => id === null).length
+      if (open > 0 && queued[side].length === 0 && spare.length > 0) {
+        needs.push({ kind: 'enters', side, count: Math.min(open, spare.length) })
+      }
+      const inGoal = lineup.slots[0] ?? null
+      if (inGoal === null || !isKeeper(inGoal)) {
+        const other = sides[side === 'home' ? 'away' : 'home'].lineup
+        const elsewhere = new Set(squadOf(other))
+        if (everyone.some((id) => isKeeper(id) && !elsewhere.has(id))) {
+          needs.push({ kind: 'keeper', side })
+        }
+      }
+    }
+
+    return {
+      plan,
+      home: sides.home,
+      away: sides.away,
       keepAsTeams,
       entering: [...next].filter((id) => !lastOnes.has(id)),
       leaving: [...lastOnes].filter((id) => !next.has(id)),
+      changes,
+      needs,
     }
   }
 
@@ -327,7 +516,7 @@ export function proposeNextMatches(
       outsideTeamId !== lastHome?.id &&
       outsideTeamId !== lastAway?.id
     ) {
-      const own = queue.filter((id) => !hasTeam(id) && !busy.has(id)).slice(0, playersPerTeam)
+      const own = line.filter((id) => !hasTeam(id) && !busy.has(id)).slice(0, playersPerTeam)
       if (own.length >= outsideTeamNeeds(playersPerTeam)) {
         list.push({
           team: {
@@ -346,9 +535,9 @@ export function proposeNextMatches(
     return [...named, ...list.filter((entrant) => !named.includes(entrant))]
   }
 
-  function stays(side: 'home' | 'away'): NextMatch | undefined {
-    if (!lastHome || !lastAway) return undefined
-    const [staying, outgoing] = side === 'home' ? [lastHome, lastAway] : [lastAway, lastHome]
+  function stays(side: Side): NextMatch | undefined {
+    const staying = lastSides[side]
+    const outgoing = lastSides[side === 'home' ? 'away' : 'home']
     const stayingTeam = board.get(staying.id)
     const stayingOwn = new Set(squadOf((stayingTeam ?? staying).lineup))
     /* Who stays whatever comes in: the side's own people who are here. */
@@ -370,33 +559,68 @@ export function proposeNextMatches(
           (theirs.has(id) && !stayingOwn.has(id) && picked.get(id) !== staying.id),
       ),
     )
-    let lineup = withoutPlayers(staying.lineup, leaving)
-    const size = staying.lineup.slots.length
-    const kept = squadOf(lineup)
+    const base = withoutPlayers(staying.lineup, leaving)
+    const kept = squadOf(base)
     const reserved = new Set([...theirs].filter((id) => !kept.includes(id)))
     const named = pickedFor(staying.id).filter((id) => !kept.includes(id))
-    if (named.length > 0 || lineup.slots.includes(null)) {
-      const filled = topUp(
-        [...kept, ...named],
-        queue.filter((id) => !reserved.has(id) && picked.get(id) !== incomingId),
-        Math.max(size, kept.length + named.length),
+    /* Its free places first: whoever was named, then whoever comes in without being asked. */
+    const open = base.slots.filter((id) => id === null).length
+    const theirOwn = new Set(squadOf(outgoing.lineup))
+    const filled = topUp(
+      [...kept, ...named],
+      auto.filter(
+        (id) =>
+          !reserved.has(id) &&
+          picked.get(id) !== incomingId &&
+          /* With no team coming in, the other side keeps its people. */
+          (entrant !== undefined || !theirOwn.has(id)),
+      ),
+      kept.length + Math.max(open, named.length),
+    )
+    const stayed = seat(
+      base,
+      filled.filter((id) => !kept.includes(id)),
+      staying.id,
+    )
+    const taken = new Set([...squadOf(stayed.lineup), ...stayed.queued])
+
+    let incoming: { lineup: Lineup; queued: PlayerId[] }
+    if (entrant) {
+      incoming = comingIn(
+        incomingId,
+        staying.id,
+        entrant.own,
+        entrant.team.lineup.slots.length,
+        taken,
+        entrant.team.lineup,
       )
-      lineup = joining(
-        lineup,
-        filled.filter((id) => !kept.includes(id)),
+    } else {
+      /*
+       * No team to come in: the side that gives places stays itself. Its own
+       * people, less who leaves, plus who enters: the people outside by the
+       * line, each for one of the side who leaves.
+       */
+      const gone = new Set(
+        squadOf(outgoing.lineup).filter(
+          (id) => !here(id) || taken.has(id) || picked.get(id) === staying.id,
+        ),
+      )
+      const theirBase = withoutPlayers(outgoing.lineup, gone)
+      const asked = pickedFor(outgoing.id).filter((id) => !taken.has(id))
+      const fromLine =
+        rules.enters === 'line'
+          ? outsiders.filter(
+              (id) => !taken.has(id) && picked.get(id) !== staying.id && !asked.includes(id),
+            )
+          : []
+      /* More people outside than a side can take: the first by the line. */
+      incoming = seat(
+        theirBase,
+        [...asked, ...fromLine].slice(0, theirBase.slots.length),
+        outgoing.id,
       )
     }
-
-    const taken = new Set(squadOf(lineup))
-    const members = membersOf(
-      incomingId,
-      staying.id,
-      entrant?.own ?? [],
-      entrant?.team.lineup.slots.length ?? size,
-      taken,
-    )
-    if (members.length === 0) return undefined
-    /* With no team to come in, the line and the losers wear the shirt that goes out. */
+    if (squadOf(incoming.lineup).length === 0) return undefined
     const identity = entrant?.team ?? outgoing
     /*
      * A team that would wear the stayer's shirt changes into an alternative of
@@ -405,57 +629,52 @@ export function proposeNextMatches(
     const own = wornAgainst(identity.colours, staying.colours)
     const clash = own?.[0] !== undefined && own[0] === staying.colours?.[0]
     const dress = clash ? outgoing : { ...identity, ...(own === undefined ? {} : { colours: own }) }
-    const incoming: TeamSheet = {
+    const incomingSheet: TeamSheet = {
       id: identity.id,
       ...(identity.name === undefined ? {} : { name: identity.name }),
       ...(identity.avatar === undefined ? {} : { avatar: identity.avatar }),
       ...(dress.colours === undefined ? {} : { colours: dress.colours }),
-      lineup: lineupFor(
-        members,
-        identity.lineup.slots.length,
-        entrant ? entrant.team.lineup : outgoing.lineup,
-      ),
+      lineup: incoming.lineup,
     }
-    const stayed = { ...staying, lineup }
+    const stayedSheet = { ...staying, lineup: stayed.lineup }
     return proposal(
       { kind: 'stays', teamId: staying.id },
-      side === 'home' ? stayed : incoming,
-      side === 'home' ? incoming : stayed,
+      side === 'home' ? stayedSheet : incomingSheet,
+      side === 'home' ? incomingSheet : stayedSheet,
       entrant?.fresh === true ? 'new' : 'none',
+      side === 'home'
+        ? { home: stayed.queued, away: incoming.queued }
+        : { home: incoming.queued, away: stayed.queued },
     )
   }
 
   function bothOut(): NextMatch | undefined {
-    if (!lastHome || !lastAway) return undefined
     const [first, second] = entrants(new Set())
     if (first && second) {
       /* Someone of both teams (a shared goalkeeper) plays this one for the first. */
       const reserved = new Set(second.own.filter((id) => !first.own.includes(id)))
-      const homeIds = membersOf(
+      const home = comingIn(
         first.team.id,
         second.team.id,
         first.own,
         first.team.lineup.slots.length,
         reserved,
+        first.team.lineup,
       )
-      const awayIds = membersOf(
+      const away = comingIn(
         second.team.id,
         first.team.id,
         second.own,
         second.team.lineup.slots.length,
-        new Set(homeIds),
+        new Set([...squadOf(home.lineup), ...home.queued]),
+        second.team.lineup,
       )
       return proposal(
         { kind: 'bothOut' },
-        {
-          ...first.team,
-          lineup: lineupFor(homeIds, first.team.lineup.slots.length, first.team.lineup),
-        },
-        {
-          ...second.team,
-          lineup: lineupFor(awayIds, second.team.lineup.slots.length, second.team.lineup),
-        },
+        { ...first.team, lineup: home.lineup },
+        { ...second.team, lineup: away.lineup },
         first.fresh || second.fresh ? 'new' : 'none',
+        { home: home.queued, away: away.queued },
       )
     }
     if (waiting.length < playersPerTeam * 2) return undefined
@@ -463,7 +682,7 @@ export function proposeNextMatches(
   }
 
   function balanced(plan: NextPlan, ids: readonly PlayerId[]): NextMatch | undefined {
-    if (!lastHome || !lastAway || ids.length < 4) return undefined
+    if (ids.length < 4) return undefined
     const result = balanceTeams({
       players: known(ids),
       teamCount: 2,
@@ -475,8 +694,8 @@ export function proposeNextMatches(
     const size = Math.max(2, Math.min(playersPerTeam, Math.ceil(ids.length / 2)))
     return proposal(
       plan,
-      { ...lastHome, lineup: arrangeLineup(known(first.playerIds), size) },
-      { ...lastAway, lineup: arrangeLineup(known(second.playerIds), size) },
+      { ...lastSides.home, lineup: arrangeLineup(known(first.playerIds), size) },
+      { ...lastSides.away, lineup: arrangeLineup(known(second.playerIds), size) },
       'mix',
     )
   }
@@ -484,97 +703,156 @@ export function proposeNextMatches(
   function remix(): NextMatch | undefined {
     /* Nobody waited, everybody was in a squad: mix the benches in too. */
     if (waiting.length === 0) return balanced({ kind: 'remix' }, justPlayed)
-    const line = [...waiting, ...justPlayed]
-    const keepers = line.filter(isKeeper).slice(0, 2)
-    const field = line.filter((id) => !keepers.includes(id))
+    const everybody = [...waiting, ...justPlayed]
+    const keepers = everybody.filter(isKeeper).slice(0, 2)
+    const field = everybody.filter((id) => !keepers.includes(id))
     return balanced({ kind: 'remix' }, [
       ...keepers,
       ...field.slice(0, playersPerTeam * 2 - keepers.length),
     ])
   }
 
+  const outcome: Outcome = outcomeOf(scoreOf(last.match, last.events))
+
   /**
    * The same two again. The board is read for teams that still exist, so a
    * swap made on it between the two matches is in the rematch; the last side
    * is read only for people the board places in neither team (a loan stays
-   * while its team stays on).
+   * while its team stays on). The people outside take turns: each comes in
+   * for their own team, the others for each side in turn, the loser first,
+   * and each for one of the side who leaves ("the same teams" is the same
+   * number of people, never seven against five).
    */
-  function again(side: TeamSheet, other: TeamSheet): TeamSheet {
-    const team = board.get(side.id)
-    const mine = new Set(team ? squadOf(team.lineup) : [])
-    const theirs = new Set(squadOf(board.get(other.id)?.lineup ?? emptyLineup(2)))
-    const leaving = new Set(
-      squadOf(side.lineup).filter(
-        (id) => !here(id) || picked.get(id) === other.id || (theirs.has(id) && !mine.has(id)),
-      ),
+  function again(): NextMatch {
+    const order: readonly Side[] = outcome === 'home' ? ['away', 'home'] : ['home', 'away']
+    const base: Record<Side, Lineup> = { home: lastSides.home.lineup, away: lastSides.away.lineup }
+    const coming: Record<Side, PlayerId[]> = { home: [], away: [] }
+    for (const side of order) {
+      const sheet = lastSides[side]
+      const other = lastSides[side === 'home' ? 'away' : 'home']
+      const mine = new Set(squadOf(board.get(sheet.id)?.lineup ?? emptyLineup(2)))
+      const theirs = new Set(squadOf(board.get(other.id)?.lineup ?? emptyLineup(2)))
+      const leaving = new Set(
+        squadOf(sheet.lineup).filter(
+          (id) => !here(id) || picked.get(id) === other.id || (theirs.has(id) && !mine.has(id)),
+        ),
+      )
+      const lineup = withoutPlayers(sheet.lineup, leaving)
+      const kept = squadOf(lineup)
+      const named = pickedFor(sheet.id).filter((id) => !kept.includes(id))
+      const own = [...mine].filter(
+        (id) =>
+          here(id) && !kept.includes(id) && !named.includes(id) && picked.get(id) !== other.id,
+      )
+      /* Someone moved here from the other side on the board comes with the move. */
+      const moved = own.filter((id) => lastOnes.has(id))
+      const back = rules.enters === 'line' ? own.filter((id) => !lastOnes.has(id)) : []
+      base[side] = lineup
+      coming[side] = [...named, ...moved, ...back]
+    }
+    if (rules.enters === 'line') {
+      const spoken = new Set([...coming.home, ...coming.away])
+      const turns = outsiders.filter((id) => !spoken.has(id) && !picked.has(id))
+      turns.forEach((id, index) => {
+        const side = order[index % 2]
+        if (side !== undefined) coming[side].push(id)
+      })
+    }
+    const home = seat(base.home, coming.home.slice(0, base.home.slots.length), lastSides.home.id)
+    const away = seat(base.away, coming.away.slice(0, base.away.slots.length), lastSides.away.id)
+    return proposal(
+      { kind: 'rematch' },
+      { ...lastSides.home, lineup: home.lineup },
+      { ...lastSides.away, lineup: away.lineup },
+      'none',
+      { home: home.queued, away: away.queued },
     )
-    const lineup = withoutPlayers(side.lineup, leaving)
-    const kept = squadOf(lineup)
-    const named = pickedFor(side.id).filter((id) => !kept.includes(id))
-    const own = [...mine].filter(
-      (id) => here(id) && !kept.includes(id) && !named.includes(id) && picked.get(id) !== other.id,
-    )
-    /*
-     * Someone moved here from the other side comes with the move. One of the
-     * team who sat the last match out only takes a place that is free: with a
-     * loan in it, "the same teams" is the same people, not seven against five.
-     */
-    const moved = own.filter((id) => lastOnes.has(id))
-    const room = Math.max(0, squadOf(side.lineup).length - kept.length - named.length - moved.length)
-    const back = own.filter((id) => !lastOnes.has(id)).slice(0, room)
-    return { ...side, lineup: joining(lineup, [...named, ...moved, ...back]) }
   }
-  const rematch = proposal(
-    { kind: 'rematch' },
-    again(lastHome, lastAway),
-    again(lastAway, lastHome),
-    'none',
-  )
+  const rematch = again()
 
-  const outcome = outcomeOf(scoreOf(last.match, last.events))
+  const teamsOutside = entrants(new Set())
   /* With nobody resting, "winner stays" would only be a rematch. */
-  const nobodyRests = waiting.length === 0 && entrants(new Set()).length === 0
-  const staying = nobodyRests
-    ? []
-    : outcome === 'draw'
-      ? [stays('home'), stays('away')]
-      : [stays(outcome)]
-  /* Against the rule: the side that lost stays. Offered last. */
-  const upset =
-    nobodyRests || outcome === 'draw' ? [] : [stays(outcome === 'home' ? 'away' : 'home')]
-  const ordered = (
-    staying.length === 0
-      ? [rematch, remix(), bothOut()]
-      : [...staying, bothOut(), remix(), rematch, ...upset]
-  ).filter((option) => option !== undefined)
-  /* The day's habit goes first: what the last change of match was is the rule until it changes. */
-  const habit = habitOf(played)
-  const usual =
-    habit === undefined || habit === 'winnerStays'
-      ? undefined
-      : ordered.find((option) => option.plan.kind === habit)
-  return usual ? [usual, ...ordered.filter((option) => option !== usual)] : ordered
-}
+  const nobodyRests = waiting.length === 0 && teamsOutside.length === 0
+  const staying: Record<Side, NextMatch | undefined> = nobodyRests
+    ? { home: undefined, away: undefined }
+    : { home: stays('home'), away: stays('away') }
+  const both = bothOut()
+  const mixed = remix()
+  const between = [lastHome.id, lastAway.id] as const
 
-/** The proposal a rule and a named stayer ask for; the likeliest when neither is said. */
-export function chooseProposal(
-  proposals: readonly NextMatch[],
-  choice: { rule?: NextRule | undefined; stays?: TeamId | undefined },
-): NextMatch | undefined {
-  const { rule, stays } = choice
-  const kept =
-    stays === undefined
-      ? undefined
-      : proposals.find(({ plan }) => plan.kind === 'stays' && plan.teamId === stays)
-  if (kept) return kept
-  if (rule === 'winnerStays') {
-    const staying = proposals.find(({ plan }) => plan.kind === 'stays')
-    if (staying) return staying
-  } else if (rule !== undefined) {
-    const asked = proposals.find(({ plan }) => plan.kind === rule)
-    if (asked) return asked
+  /** Which of the two shirts was already on the pitch in the match before, when only one was. */
+  function onLonger(): Side | undefined {
+    const before = played.at(-2)
+    if (!before) return undefined
+    const then = new Set([before.match.homeTeamId, before.match.awayTeamId])
+    const home = then.has(between[0])
+    const away = then.has(between[1])
+    return home === away ? undefined : home ? 'home' : 'away'
   }
-  return proposals[0]
+
+  function winnerStays(result: Outcome, notes: NextNote[]): Decision {
+    /* Nobody to give the pitch to: the same teams, and no rule has anything to decide. */
+    if (!staying.home && !staying.away) return { chosen: rematch, notes: [], asks: false }
+    const ask: Decision = { chosen: staying.home ?? staying.away, notes, asks: true }
+    if (result === 'draw') {
+      if (rules.draw === 'ask') return ask
+      if (rules.draw === 'bothOut') {
+        if (both) {
+          return { chosen: both, notes: [...notes, { kind: 'draw', rule: 'bothOut' }], asks: false }
+        }
+        return {
+          ...ask,
+          notes: [...notes, { kind: 'skipped', rule: 'drawBothOut', why: 'oneTeamWaiting' }],
+        }
+      }
+      /* Both came in together (the first match, or after both out): nothing to go by. */
+      const longer = onLonger()
+      if (longer === undefined) return ask
+      const newer = longer === 'home' ? 'away' : 'home'
+      const stayer = staying[rules.draw === 'longerLeaves' ? newer : longer]
+      if (!stayer) return ask
+      return { chosen: stayer, notes: [...notes, { kind: 'draw', rule: rules.draw }], asks: false }
+    }
+    const loser = result === 'home' ? 'away' : 'home'
+    /* A limit of wins in a row: the winner leaves, whoever lost stays for the next in line. */
+    if (rules.winLimit !== undefined && teamsOutside.some((entrant) => !entrant.fresh)) {
+      const teamId = between[result === 'home' ? 0 : 1]
+      const wins = streakOf(played.slice(0, -1), teamId) + 1
+      const upset = staying[loser]
+      if (wins >= rules.winLimit && upset) {
+        return { chosen: upset, notes: [...notes, { kind: 'winLimit', teamId, wins }], asks: false }
+      }
+    }
+    return { chosen: staying[result] ?? staying[loser], notes, asks: false }
+  }
+
+  function decide(result: Outcome, rule: RotationRules['rule'] = rules.rule): Decision {
+    if (rule === 'rematch') return { chosen: rematch, notes: [], asks: false }
+    if (rule === 'bothOut') {
+      if (both) return { chosen: both, notes: [], asks: false }
+      /* One team outside: the winner stays against it, and the screen says why. */
+      const someoneRests = staying.home !== undefined || staying.away !== undefined
+      return winnerStays(
+        result,
+        someoneRests ? [{ kind: 'skipped', rule: 'bothOut', why: 'oneTeamWaiting' }] : [],
+      )
+    }
+    return winnerStays(result, [])
+  }
+
+  const winner = outcome === 'draw' ? [staying.home, staying.away] : [staying[outcome]]
+  /* Against the rule: the side that lost stays. Offered last. */
+  const upset = outcome === 'draw' ? [] : [staying[outcome === 'home' ? 'away' : 'home']]
+  const ordered = (
+    nobodyRests ? [rematch, mixed, both] : [...winner, both, mixed, rematch, ...upset]
+  ).filter((option) => option !== undefined)
+  const usual = decide(outcome).chosen
+  return {
+    proposals: usual ? [usual, ...ordered.filter((option) => option !== usual)] : ordered,
+    outcome,
+    between,
+    decide,
+  }
 }
 
 /** The lineups an earlier match started with, less whoever left. */
@@ -596,6 +874,8 @@ export function repeatMatch(
     keepAsTeams: false,
     entering: [],
     leaving: [],
+    changes: [],
+    needs: [],
   }
 }
 
@@ -607,9 +887,9 @@ export type PreviewSide =
   | { kind: 'winner'; of: readonly [TeamSheet, TeamSheet] }
 
 export type NextPreview = {
-  /** The ways to put the next match together, the likeliest first, as the plan's picks shape them. */
+  /** The ways to put the next match together, the rules' own first, as the plan's picks shape them. */
   proposals: NextMatch[]
-  /** The one the plan asks for. Absent with both sides by hand, or with nothing to propose. */
+  /** The one the plan, or else the day's rules, ask for. Absent with both sides by hand. */
   chosen: NextMatch | undefined
   /** Both sides were spelled out by hand. */
   byHand: boolean
@@ -618,6 +898,19 @@ export type NextPreview = {
   keepAsTeams: boolean
   /** Nothing in it waits for a result: `home` and `away` are teams with no open place. */
   settled: boolean
+  /** What the screen still asks. Empty while a match is being played: nothing is owed before it ends. */
+  needs: NextNeed[]
+  /** The rules that decided something, or could not. */
+  notes: NextNote[]
+  /** Who leaves and who comes in, by shirt. */
+  changes: NextChange[]
+  /**
+   * The match can be started as shown: nothing waits for a result, a draw was
+   * decided and nobody listed to come in waits for someone to leave. Both are
+   * questions the screen asks, never states a stored plan can cause: with
+   * nobody listed, every side is a lineup that can play.
+   */
+  startable: boolean
 }
 
 export type ResolveInput = RotationInput & {
@@ -631,17 +924,25 @@ function overridesOf(plan: NextMatchPlan | null | undefined): NextOverrides {
     ...(plan?.entering === undefined ? {} : { entering: plan.entering }),
     ...(plan?.picks === undefined ? {} : { picks: plan.picks }),
     ...(plan?.out === undefined ? {} : { out: plan.out }),
+    ...(plan?.draw === undefined ? {} : { draw: plan.draw }),
   }
 }
 
+/** Whether a need holds the start until one tap answers it. */
+export function holdsStart(need: NextNeed): boolean {
+  return need.kind === 'stays' || need.kind === 'leaves'
+}
+
 /**
- * The next match as the plan and the facts put it, resolved late. Between
- * matches it is concrete. While one is being played, "winner stays" has an
- * open side (whoever wins) and the team coming in may have open places (to be
- * filled from whoever loses); every other rule, a named stayer and sides by
- * hand are already concrete. Read tolerantly: nothing in a plan can make the
- * next match unstartable. `undefined` when there is nothing to go by (no match
- * yet, or none with lineups) and no sides by hand.
+ * The next match as the plan, the day's rules and the facts put it, resolved
+ * late. The plan wins over the rules: a named stayer, a rule chip, both sides
+ * by hand. Between matches it is concrete. While one is being played it is
+ * resolved for each result (either side winning, and a draw the rules can
+ * decide): what all of them share is known, and where they differ one side is
+ * "whoever wins" and the team coming in may have places for whoever loses.
+ * Read tolerantly: nothing in a plan can make the next match unstartable.
+ * `undefined` when there is nothing to go by (no match yet, or none with
+ * lineups) and no sides by hand.
  */
 export function resolveNext(
   plan: NextMatchPlan | null | undefined,
@@ -655,10 +956,12 @@ export function resolveNext(
     teams: input.teams,
     played,
     playersPerTeam: input.playersPerTeam,
+    rules: input.rules,
     ...(input.balance === undefined ? {} : { balance: input.balance }),
     ...(outsideTeamId === undefined ? {} : { outsideTeamId }),
   }
-  const proposals = proposeNextMatches(rotation, overridesOf(plan))
+  const survey = surveyNext(rotation, overridesOf(plan))
+  const proposals = survey?.proposals ?? []
 
   if (plan?.sides) {
     /* Whoever left since is out; with nobody marked present the day is being written up. */
@@ -684,37 +987,96 @@ export function resolveNext(
       away: { kind: 'team', sheet: cleaned(plan.sides.away), open: 0 },
       keepAsTeams,
       settled: true,
+      needs: [],
+      notes: [],
+      changes: [],
+      startable: !live,
+    }
+  }
+  if (!survey) return undefined
+  const { between } = survey
+
+  /* What the plan itself names, which no rule and no result changes. */
+  const kept =
+    plan?.stays === undefined
+      ? undefined
+      : proposals.find(({ plan: way }) => way.kind === 'stays' && way.teamId === plan.stays)
+  const asked =
+    kept ??
+    (plan?.rule === undefined || plan.rule === 'winnerStays'
+      ? undefined
+      : proposals.find(({ plan: way }) => way.kind === plan.rule))
+  /* "Quem ganha fica" tapped for this match: the day's draw rule and win limit are still read. */
+  const rule = plan?.rule === 'winnerStays' ? 'winnerStays' : undefined
+
+  function concrete(decision: Decision): NextPreview | undefined {
+    const { chosen } = decision
+    if (!chosen) return undefined
+    const needs: NextNeed[] = live
+      ? []
+      : [...(decision.asks ? [{ kind: 'stays' as const, between }] : []), ...chosen.needs]
+    return {
+      proposals,
+      chosen,
+      byHand: false,
+      home: { kind: 'team', sheet: chosen.home, open: 0 },
+      away: { kind: 'team', sheet: chosen.away, open: 0 },
+      keepAsTeams: chosen.keepAsTeams,
+      settled: true,
+      needs,
+      notes: decision.notes,
+      changes: chosen.changes,
+      startable: !live && !needs.some(holdsStart),
     }
   }
 
-  const chosen = chooseProposal(proposals, { rule: plan?.rule, stays: plan?.stays })
-  if (!chosen) return undefined
-  const concrete: NextPreview = {
-    proposals,
-    chosen,
-    byHand: false,
-    home: { kind: 'team', sheet: chosen.home, open: 0 },
-    away: { kind: 'team', sheet: chosen.away, open: 0 },
-    keepAsTeams: chosen.keepAsTeams,
-    settled: true,
-  }
-  /* Only "winner stays" with nobody named to stay waits for the result. */
-  if (!live || chosen.plan.kind !== 'stays' || plan?.stays !== undefined) return concrete
-  const homeId = live.match.homeTeamId
-  const awayId = live.match.awayTeamId
-  function ifStays(teamId: TeamId): { stayer: TeamSheet; incoming: TeamSheet } | undefined {
-    const option = proposals.find(
-      (proposal) => proposal.plan.kind === 'stays' && proposal.plan.teamId === teamId,
+  if (asked) return concrete({ chosen: asked, notes: [], asks: false })
+  const now = survey.decide(survey.outcome, rule)
+  if (!live) return concrete(now)
+
+  /* Before the whistle: what each result would make of it. A draw that would only ask says nothing. */
+  const ifHome = survey.decide('home', rule)
+  const ifAway = survey.decide('away', rule)
+  const ifDraw = survey.decide('draw', rule)
+  const results = [ifHome, ifAway, ...(ifDraw.asks ? [] : [ifDraw])]
+  if (results.every((result) => result.chosen === ifHome.chosen)) {
+    /* Whatever happens, the same match: only what every result says is said. */
+    const said = ifHome.notes.filter((note) =>
+      results.every((result) =>
+        result.notes.some((other) => JSON.stringify(other) === JSON.stringify(note)),
+      ),
     )
-    if (!option) return undefined
-    return option.home.id === teamId
+    return concrete({ chosen: ifHome.chosen, notes: said, asks: false })
+  }
+  function parts(decision: Decision): { stayer: TeamSheet; incoming: TeamSheet } | undefined {
+    const option = decision.chosen
+    if (option?.plan.kind !== 'stays') return undefined
+    return option.home.id === option.plan.teamId
       ? { stayer: option.home, incoming: option.away }
       : { stayer: option.away, incoming: option.home }
   }
-  const first = ifStays(homeId)
-  const second = ifStays(awayId)
-  if (!first || !second) return concrete
-  if (first.incoming.id !== second.incoming.id) return concrete
+  const first = parts(ifHome)
+  const second = parts(ifAway)
+  if (!first || !second) return concrete(now)
+  if (first.incoming.id !== second.incoming.id) {
+    /*
+     * No team comes in: the same two shirts play, and who gives places to the
+     * people outside is whoever loses. Both are shown whole until then.
+     */
+    return {
+      proposals,
+      chosen: now.chosen,
+      byHand: false,
+      home: { kind: 'team', sheet: first.stayer, open: 0 },
+      away: { kind: 'team', sheet: second.stayer, open: 0 },
+      keepAsTeams: false,
+      settled: false,
+      needs: [],
+      notes: [],
+      changes: [],
+      startable: false,
+    }
+  }
   /* Who comes in whoever wins is known now; the rest are places for whoever loses. */
   const either = new Set(squadOf(second.incoming.lineup))
   const known = squadOf(first.incoming.lineup).filter((id) => either.has(id))
@@ -739,12 +1101,16 @@ export function resolveNext(
   )
   return {
     proposals,
-    chosen,
+    chosen: now.chosen,
     byHand: false,
     home: { kind: 'winner', of: [first.stayer, second.stayer] },
     away: { kind: 'team', sheet, open },
     keepAsTeams: false,
     settled: false,
+    needs: [],
+    notes: [],
+    changes: [],
+    startable: false,
   }
 }
 

@@ -1356,6 +1356,54 @@
                             "minimum": 2,
                             "maximum": 11
                           },
+                          "rotation": {
+                            "type": "object",
+                            "properties": {
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch"
+                                ]
+                              },
+                              "draw": {
+                                "type": "string",
+                                "enum": [
+                                  "longerLeaves",
+                                  "newerLeaves",
+                                  "bothOut",
+                                  "ask"
+                                ]
+                              },
+                              "winLimit": {
+                                "type": "integer",
+                                "minimum": 2,
+                                "maximum": 9
+                              },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rule",
+                              "draw",
+                              "leaves",
+                              "enters"
+                            ]
+                          },
                           "slots": {
                             "type": "array",
                             "prefixItems": [
@@ -3738,6 +3786,54 @@
                               }
                             ]
                           },
+                          "rotation": {
+                            "type": "object",
+                            "properties": {
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch"
+                                ]
+                              },
+                              "draw": {
+                                "type": "string",
+                                "enum": [
+                                  "longerLeaves",
+                                  "newerLeaves",
+                                  "bothOut",
+                                  "ask"
+                                ]
+                              },
+                              "winLimit": {
+                                "type": "integer",
+                                "minimum": 2,
+                                "maximum": 9
+                              },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rule",
+                              "draw",
+                              "leaves",
+                              "enters"
+                            ]
+                          },
                           "capacity": {
                             "type": "integer",
                             "exclusiveMinimum": 0,
@@ -4264,6 +4360,11 @@
                               "type": "string",
                               "minLength": 1
                             }
+                          },
+                          "draw": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 99
                           },
                           "sides": {
                             "type": "object",
@@ -18283,6 +18384,54 @@
                         "type": "integer",
                         "minimum": 2,
                         "maximum": 11
+                      },
+                      "rotation": {
+                        "type": "object",
+                        "properties": {
+                          "rule": {
+                            "type": "string",
+                            "enum": [
+                              "winnerStays",
+                              "bothOut",
+                              "rematch"
+                            ]
+                          },
+                          "draw": {
+                            "type": "string",
+                            "enum": [
+                              "longerLeaves",
+                              "newerLeaves",
+                              "bothOut",
+                              "ask"
+                            ]
+                          },
+                          "winLimit": {
+                            "type": "integer",
+                            "minimum": 2,
+                            "maximum": 9
+                          },
+                          "leaves": {
+                            "type": "string",
+                            "enum": [
+                              "byHand",
+                              "mostPlayed",
+                              "random"
+                            ]
+                          },
+                          "enters": {
+                            "type": "string",
+                            "enum": [
+                              "line",
+                              "byHand"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "rule",
+                          "draw",
+                          "leaves",
+                          "enters"
+                        ]
                       }
                     },
                     "required": [
@@ -26453,6 +26602,61 @@
                             "type": "null"
                           }
                         ]
+                      },
+                      "rotation": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "rule": {
+                                "type": "string",
+                                "enum": [
+                                  "winnerStays",
+                                  "bothOut",
+                                  "rematch"
+                                ]
+                              },
+                              "draw": {
+                                "type": "string",
+                                "enum": [
+                                  "longerLeaves",
+                                  "newerLeaves",
+                                  "bothOut",
+                                  "ask"
+                                ]
+                              },
+                              "winLimit": {
+                                "type": "integer",
+                                "minimum": 2,
+                                "maximum": 9
+                              },
+                              "leaves": {
+                                "type": "string",
+                                "enum": [
+                                  "byHand",
+                                  "mostPlayed",
+                                  "random"
+                                ]
+                              },
+                              "enters": {
+                                "type": "string",
+                                "enum": [
+                                  "line",
+                                  "byHand"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "rule",
+                              "draw",
+                              "leaves",
+                              "enters"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
@@ -29323,6 +29527,11 @@
                                   "minLength": 1
                                 }
                               },
+                              "draw": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
+                              },
                               "sides": {
                                 "type": "object",
                                 "properties": {
@@ -29616,6 +29825,11 @@
                                   "type": "string",
                                   "minLength": 1
                                 }
+                              },
+                              "draw": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 99
                               },
                               "sides": {
                                 "type": "object",

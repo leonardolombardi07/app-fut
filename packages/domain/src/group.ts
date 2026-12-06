@@ -16,6 +16,7 @@ import {
 import { LedgerSettings, defaultLedgerSettings } from './ledger'
 import { TeamSize } from './lineup'
 import { Centavos } from './money'
+import { RotationRules } from './rotation-rules'
 import { Playstyles } from './playstyle'
 import { EntryRule } from './trust'
 
@@ -105,6 +106,11 @@ export const Group = z.object({
   format: GameFormat,
   /** Players on court per team, goalkeeper included. The default when the court has none. */
   playersPerTeam: TeamSize,
+  /**
+   * How the group usually decides its next match. Absent: `defaultRotationRules`.
+   * Read only through `rotationRulesOf`.
+   */
+  rotation: RotationRules.optional(),
   /**
    * When and where the group usually plays, first the main one. A group that
    * plays twice a week, or at two venues, has two.

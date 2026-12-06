@@ -28,6 +28,7 @@ import { DayStrip, type StripSide } from '../next-match/day-strip'
 import { FillPlace, type FillTarget } from '../next-match/fill-place'
 import { NextMatchPanel } from '../next-match/next-match-panel'
 import { OutsideLine } from '../next-match/outside-line'
+import { StartLabel } from '../next-match/start-label'
 import { type SessionDay } from '../use-session-day'
 
 /*
@@ -192,6 +193,7 @@ function PanelFooter({ panel, onClose }: { panel: Panel; onClose: () => void }) 
     <Button
       fullWidth
       pending={starting}
+      disabled={!matchUp.startable}
       data-testid="next-start"
       onClick={() => {
         setStarting(true)
@@ -201,7 +203,7 @@ function PanelFooter({ panel, onClose }: { panel: Panel; onClose: () => void }) 
         })
       }}
     >
-      <FormattedMessage id="dayStrip.start" />
+      <StartLabel matchUp={matchUp} start="dayStrip.start" />
     </Button>
   )
 }

@@ -1550,6 +1550,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       ...group,
       ...(input.format === undefined ? {} : { format: input.format }),
       ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
+      ...(input.rotation === undefined ? {} : { rotation: input.rotation }),
     })
   },
 
@@ -2063,14 +2064,17 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
     if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const { capacity: was, ...rest } = session
+    const { capacity: was, rotation: rules, ...rest } = session
     /* `null` lifts the limit; absent keeps it. */
     const capacity = input.capacity === undefined ? was : (input.capacity ?? undefined)
+    /* `null` returns the day to its group's rules; absent keeps what it has. */
+    const rotation = input.rotation === undefined ? rules : (input.rotation ?? undefined)
     ctx.db.put('sessions', {
       ...rest,
       ...(input.playersPerTeam === undefined ? {} : { playersPerTeam: input.playersPerTeam }),
       ...(input.matchMinutes === undefined ? {} : { matchMinutes: input.matchMinutes }),
       ...(capacity === undefined ? {} : { capacity }),
+      ...(rotation === undefined ? {} : { rotation }),
     })
   },
 
