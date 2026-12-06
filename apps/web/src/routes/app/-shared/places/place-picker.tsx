@@ -1,10 +1,9 @@
-import { type Court, type GroupId, type Venue, type VenueId } from '@repo/domain'
-import { ChevronRight, MapPin, Plus, Search, X } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { type CourtId, type GroupId, type Venue, type VenueId, type VenueUse } from '@repo/domain'
+import { MapPin, Plus, Search, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
-import { Chrome, control } from '@/components/ui/field'
+import { control } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
@@ -12,7 +11,7 @@ import { cn } from '@/lib/cn'
 import { useGroup, useSessions, useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
-import { courtOf, type Place } from '../place-select'
+import { CourtChips } from './court-chips'
 import { NewVenueSheet } from './new-venue-sheet'
 import { VenuesMap, type VenuePin } from './venues-map'
 
@@ -54,142 +53,38 @@ function matches(venue: Venue, needles: readonly string[]): boolean {
   return needles.every((needle) => text.includes(needle))
 }
 
-type PlacePickerProps = {
-  /** The group the place is for: its places are offered first. */
-  groupId: GroupId
-  /** `undefined`: nothing picked yet. */
-  value: Place | undefined
-  onValueChange: (place: Place, court: Court | undefined) => void
-  /** Names the field. Default "Local". */
-  label?: string
-  /** An explanation behind a "?" beside the label. */
-  help?: string
-  required?: boolean
-  error?: string
-  /** Venues not to offer, e.g. those already chosen elsewhere in the form. */
-  exclude?: readonly VenueId[]
-  /** Whether a court is picked too, or only the venue. Default true. */
-  courts?: boolean
-  testId?: string
-}
-
-/**
- * Where something is played: a field that shows the place, and opens a
- * picker with the group's places first, a search over every venue, a map of
- * their pins and a way to put a new one in the app. A side sheet from tablet
- * width up, a full-screen sheet on phones.
- */
-export function PlacePicker({
-  groupId,
-  value,
-  onValueChange,
-  label,
-  help,
-  required = false,
-  error,
-  exclude,
-  courts = true,
-  testId = 'place-picker',
-}: PlacePickerProps) {
-  const intl = useIntl()
-  const id = useId()
-  const labelId = useId()
-  const valueId = useId()
-  const venues = useVenues()
-  const [open, setOpen] = useState(false)
-  const venue = value === undefined ? undefined : venues.find((row) => row.id === value.venueId)
-  const court = value === undefined ? undefined : courtOf(venues, value)
-  const shownLabel = label ?? intl.formatMessage({ id: 'place.label' })
-
-  return (
-    <>
-      <Chrome
-        id={id}
-        labelId={labelId}
-        label={shownLabel}
-        required={required}
-        {...(help === undefined ? {} : { help })}
-        {...(error === undefined ? {} : { error })}
-      >
-        <button
-          id={id}
-          type="button"
-          aria-haspopup="dialog"
-          aria-labelledby={`${labelId} ${valueId}`}
-          aria-invalid={error !== undefined || undefined}
-          data-testid={testId}
-          className={cn(
-            control,
-            'flex min-h-14 cursor-pointer items-center gap-3 py-2 text-left hover:border-text-muted',
-            'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
-          )}
-          onClick={() => {
-            setOpen(true)
-          }}
-        >
-          <MapPin aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-          <span id={valueId} className="flex min-w-0 flex-1 flex-col">
-            {venue === undefined ? (
-              <span className="text-text-muted">
-                <FormattedMessage id="places.picker.placeholder" />
-              </span>
-            ) : (
-              <>
-                <span className="truncate font-semibold">{venue.name}</span>
-                <span className="truncate text-sm text-text-muted">
-                  {[
-                    courts
-                      ? court === undefined
-                        ? intl.formatMessage({ id: 'places.picker.anyCourtLine' })
-                        : court.name
-                      : undefined,
-                    whereOf(venue),
-                  ]
-                    .filter(Boolean)
-                    .join(dot)}
-                </span>
-              </>
-            )}
-          </span>
-          <ChevronRight aria-hidden="true" className="size-5 shrink-0 text-text-muted" />
-        </button>
-      </Chrome>
-      <PlacePickerSheet
-        open={open}
-        onOpenChange={setOpen}
-        groupId={groupId}
-        value={value}
-        courts={courts}
-        {...(exclude === undefined ? {} : { exclude })}
-        title={shownLabel}
-        onPick={(place, picked) => {
-          setOpen(false)
-          onValueChange(place, picked)
-        }}
-      />
-    </>
-  )
-}
-
 /** Drawn only while open or closing: closed, it costs the form nothing. */
 export function PlacePickerSheet(props: PlacePickerSheetProps) {
+  const { groupId } = props
   return (
     <WhileOpen open={props.open}>
-      <PickerSheet {...props} />
+      {groupId === undefined ? (
+        <PickerSheet {...props} known={[]} />
+      ) : (
+        <GroupPickerSheet {...props} groupId={groupId} />
+      )}
     </WhileOpen>
   )
+}
+
+/** The picker for a group: its venues first. */
+function GroupPickerSheet(props: PlacePickerSheetProps & { groupId: GroupId }) {
+  const known = useGroupVenues(props.groupId)
+  return <PickerSheet {...props} known={known} />
 }
 
 type PlacePickerSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  groupId: GroupId
-  value: Place | undefined
-  onPick: (place: Place, court: Court | undefined) => void
+  /** The group the place is for: its places are offered first. None for a championship of no group. */
+  groupId: GroupId | undefined
   /** The sheet's title. Default "Escolher local". */
   title?: string
   exclude?: readonly VenueId[]
-  courts?: boolean
+  /** The venue and courts already chosen, when changing them. */
+  value: VenueUse | undefined
+  /** A venue and the courts used there, none listed meaning all of them. */
+  onPick: (use: VenueUse) => void
 }
 
 type View = 'list' | 'map'
@@ -197,27 +92,34 @@ type View = 'list' | 'map'
 /**
  * The picker itself, for a form with its own way to open it (e.g. "Adicionar
  * outro local"). On a phone the list and the map take turns; with room they
- * sit side by side and follow each other.
+ * sit side by side and follow each other. The venue comes first, then the
+ * courts used there as chips under it.
  */
 function PickerSheet({
   open,
   onOpenChange,
-  groupId,
-  value,
-  onPick,
   title,
   exclude,
-  courts = true,
-}: PlacePickerSheetProps) {
+  known,
+  value,
+  onPick,
+}: PlacePickerSheetProps & { known: readonly VenueId[] }) {
   const intl = useIntl()
   const venues = useVenues()
-  const known = useGroupVenues(groupId)
   const [query, setQuery] = useState('')
   const [view, setView] = useState<View>('list')
   /* The map's code and tiles load only once it is to be seen. */
   const [wide] = useState(() => window.matchMedia('(min-width: 48rem)').matches)
-  const [picked, setPicked] = useState<Place | undefined>(value)
+  const [picked, setPicked] = useState<VenueUse | undefined>(value)
   const [adding, setAdding] = useState(false)
+
+  function pickCourts(venueId: VenueId, courtIds: CourtId[]): void {
+    setPicked({ venueId, courtIds })
+  }
+
+  function use(): void {
+    if (picked !== undefined) onPick(picked)
+  }
 
   const needles = needlesOf(query)
   const offered = venues.filter((venue) => !(exclude ?? []).includes(venue.id))
@@ -234,13 +136,8 @@ function PickerSheet({
 
   function pick(venue: Venue): void {
     if (picked?.venueId === venue.id) return
-    /* A venue with one court has no court to choose. */
-    const [only, ...rest] = venue.courts
-    setPicked(
-      courts && only !== undefined && rest.length === 0
-        ? { venueId: venue.id, courtId: only.id }
-        : { venueId: venue.id },
-    )
+    /* Every court to start with: a venue with one court has nothing more to choose. */
+    pickCourts(venue.id, [])
   }
 
   function pickId(venueId: VenueId): void {
@@ -254,12 +151,11 @@ function PickerSheet({
         key={venue.id}
         venue={venue}
         picked={picked?.venueId === venue.id ? picked : undefined}
-        courts={courts}
         onPick={() => {
           pick(venue)
         }}
-        onCourt={(courtId) => {
-          setPicked(courtId === undefined ? { venueId: venue.id } : { venueId: venue.id, courtId })
+        onCourts={(courtIds) => {
+          pickCourts(venue.id, courtIds)
         }}
       />
     )
@@ -337,14 +233,7 @@ function PickerSheet({
               <Plus aria-hidden="true" className="size-4" />
               <FormattedMessage id="places.picker.new" />
             </Button>
-            <Button
-              disabled={picked === undefined}
-              data-testid="place-picker-use"
-              onClick={() => {
-                if (picked === undefined) return
-                onPick(picked, courtOf(venues, picked))
-              }}
-            >
+            <Button disabled={picked === undefined} data-testid="place-picker-use" onClick={use}>
               <FormattedMessage id="places.picker.use" />
             </Button>
           </div>
@@ -413,14 +302,9 @@ function PickerSheet({
                   <VenueRow
                     venue={chosen}
                     picked={picked}
-                    courts={courts}
                     onPick={() => undefined}
-                    onCourt={(courtId) => {
-                      setPicked(
-                        courtId === undefined
-                          ? { venueId: chosen.id }
-                          : { venueId: chosen.id, courtId },
-                      )
+                    onCourts={(courtIds) => {
+                      pickCourts(chosen.id, courtIds)
                     }}
                   />
                 </ul>
@@ -436,7 +320,7 @@ function PickerSheet({
         onCreated={(venueId, courtId) => {
           setAdding(false)
           setQuery('')
-          setPicked(courtId === undefined ? { venueId } : { venueId, courtId })
+          pickCourts(venueId, [courtId])
         }}
       />
     </>
@@ -445,25 +329,22 @@ function PickerSheet({
 
 /**
  * One venue in the list: the whole row picks it. Picked, it opens its courts
- * as chips, "to be decided" first.
+ * as chips, "all of them" first.
  */
 function VenueRow({
   venue,
   picked,
-  courts,
   onPick,
-  onCourt,
+  onCourts,
 }: {
   venue: Venue
-  /** The place, when this venue is the one picked. */
-  picked: Place | undefined
-  courts: boolean
+  /** The venue and courts, when this venue is the one picked. */
+  picked: VenueUse | undefined
   onPick: () => void
-  onCourt: (courtId: Court['id'] | undefined) => void
+  onCourts: (courtIds: CourtId[]) => void
 }) {
   const intl = useIntl()
   const active = picked !== undefined
-  const courtsId = useId()
   return (
     <li
       className={cn(
@@ -492,38 +373,13 @@ function VenueRow({
           </span>
         </span>
       </button>
-      {active && courts ? (
-        <div className="flex flex-col gap-2 px-3 pb-3">
-          <span id={courtsId} className="text-sm font-semibold">
-            <FormattedMessage id="places.picker.court" values={{ venue: venue.name }} />
-          </span>
-          <div role="group" aria-labelledby={courtsId} className="flex flex-wrap gap-2">
-            <Chip
-              active={picked.courtId === undefined}
-              onClick={() => {
-                onCourt(undefined)
-              }}
-            >
-              <FormattedMessage id="places.picker.anyCourt" />
-            </Chip>
-            {venue.courts.map((court) => (
-              <Chip
-                key={court.id}
-                active={picked.courtId === court.id}
-                data-testid={`place-picker-court-${court.id}`}
-                onClick={() => {
-                  onCourt(court.id)
-                }}
-              >
-                {court.playersPerTeam === undefined
-                  ? court.name
-                  : intl.formatMessage(
-                      { id: 'places.picker.courtSize' },
-                      { court: court.name, size: court.playersPerTeam },
-                    )}
-              </Chip>
-            ))}
-          </div>
+      {active ? (
+        <div className="px-3 pb-3">
+          <CourtChips
+            venue={venue}
+            testId="place-picker-court"
+            selection={{ kind: 'many', value: picked.courtIds, onChange: onCourts }}
+          />
         </div>
       ) : null}
     </li>

@@ -169,9 +169,9 @@ export function SlotSheet({
         open={adding}
         onOpenChange={setAdding}
         near={value.venueId}
-        onCreated={(venueId) => {
+        onCreated={(venueId, courtId) => {
           setAdding(false)
-          change(withPlace({ venueId }))
+          change(withPlace({ venueId, courtId }))
         }}
       />
     </>
