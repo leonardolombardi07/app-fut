@@ -17,6 +17,7 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -249,9 +250,15 @@ function LinesFix({
         const context = { squad, match, home, away, teamName, credited }
         return (
           <div key={row.matchId} className="flex flex-col">
-            <p className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+            {/* The game's page, where the rest of it is completed. */}
+            <Link
+              to="/app/campeonatos/$competitionId/jogos/$matchId"
+              params={{ competitionId: championship.competition.id, matchId: match.id }}
+              data-testid="review-game"
+              className="self-start text-xs font-semibold tracking-wide text-text-muted uppercase underline-offset-4 hover:underline"
+            >
               {gameName(teamName, championship, match.id)}
-            </p>
+            </Link>
             <ul className="divide-y divide-border">
               {lines.map((event) => {
                 const { title } = describe(intl, context, event)

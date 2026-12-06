@@ -212,7 +212,6 @@ export const championship = {
   'game.result': 'Resultado',
   'game.goal.less': 'Um gol a menos para {team}',
   'game.goal.more': 'Um gol a mais para {team}',
-  'game.quickResult': 'Lançar resultado',
   'game.walkover': 'W.O.',
   'game.walkover.record': 'Registrar W.O.',
   'game.walkover.who': 'Quem não veio?',

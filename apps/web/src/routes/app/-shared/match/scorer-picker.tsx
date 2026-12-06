@@ -1,8 +1,8 @@
 import { type PlayerId } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { PlayerAvatar } from '../../../../-shared/player-avatar'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { PlayerAvatar } from '../player-avatar'
+import { nameOf, type Squad } from '../use-squad'
 
 /**
  * Optional detail after a goal: who scored, then who passed. It never blocks:

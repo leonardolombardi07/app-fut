@@ -81,8 +81,10 @@ export function useChampionshipMediaScope(championship: Championship): MediaScop
               ),
           lines: lineChoices(intl, nameOf, events),
           players: [...sides.home, ...sides.away],
-          /* A championship game has no page of its own. */
-          link: undefined,
+          link: {
+            to: '/app/campeonatos/$competitionId/jogos/$matchId',
+            params: { competitionId: competition.id, matchId: match.id },
+          },
         },
       ]
     })

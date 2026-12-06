@@ -109,6 +109,7 @@ export const review = {
     '{done, plural, =0 {Você não avaliou ninguém} one {Você avaliou #} other {Você avaliou #}} de {total}',
   'review.session.start': 'Avaliar',
   'review.session.allDone': 'Você avaliou todo mundo desta pelada.',
+  'review.game.allDone': 'Você avaliou todo mundo deste jogo.',
 
   'review.you.title': 'Avaliações',
   'review.you.body':

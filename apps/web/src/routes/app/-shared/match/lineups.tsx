@@ -87,6 +87,7 @@ export function Lineups({
   onColours,
   teamName,
   reinforcements,
+  editRequest,
 }: {
   match: Match
   events: readonly MatchEvent[]
@@ -109,6 +110,8 @@ export function Lineups({
   onColours?: (() => void) | undefined
   /** Outsiders see what happened in the match, never the group's numbers. */
   member: boolean
+  /** Each new value opens the editor, as its own button does: a nudge elsewhere on the page. */
+  editRequest?: number | undefined
 }) {
   const intl = useIntl()
   const called = useTeamName()
@@ -122,6 +125,18 @@ export function Lineups({
 
   const startHome = sideStart(match, events, 'home')
   const startAway = sideStart(match, events, 'away')
+  /* Asked from elsewhere on the page ("Escalar"): open the editor once per ask. */
+  const [askedEdit, setAskedEdit] = useState(editRequest)
+  /* Opened to check who played: saving says so even when nothing moved. */
+  const [confirming, setConfirming] = useState(false)
+  if (editRequest !== askedEdit) {
+    setAskedEdit(editRequest)
+    if (editable && startHome && startAway) {
+      setMoment('start')
+      setDraft([startHome, startAway])
+      setConfirming(true)
+    }
+  }
   const sideAt = moment === 'start' ? sideStart : sideNow
   const home = sideAt(match, events, 'home')
   const away = sideAt(match, events, 'away')
@@ -173,7 +188,7 @@ export function Lineups({
             data-testid="lineups-save"
             onClick={() => {
               setSaving(true)
-              void saveLineups(match, original, draft).then((saved) => {
+              void saveLineups(match, original, draft, confirming).then((saved) => {
                 setSaving(false)
                 if (saved) setDraft(undefined)
               })
@@ -358,6 +373,7 @@ export function Lineups({
           onClick={() => {
             setMoment('start')
             setDraft(original)
+            setConfirming(false)
           }}
         >
           <Pencil aria-hidden="true" className="size-4" />
@@ -397,15 +413,20 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
   )
 }
 
-/** Only the sides that changed, in one command. Reforcos stay marked while they stay in the side. */
+/**
+ * Only the sides that changed, in one command, or both when the lineups were
+ * opened to confirm who played: then an unchanged side is said to be right.
+ * Reforcos stay marked while they stay in the side.
+ */
 function saveLineups(
   match: Match,
   original: readonly TeamSheet[],
   next: readonly TeamSheet[],
+  confirm: boolean,
 ): Promise<boolean> {
   const changes = next.flatMap((side) => {
     const before = original.find((row) => row.id === side.id)?.lineup
-    return JSON.stringify(before) === JSON.stringify(side.lineup)
+    return !confirm && JSON.stringify(before) === JSON.stringify(side.lineup)
       ? []
       : [{ teamId: side.id, lineup: side.lineup, reinforcements: reinforcementsOf(side) }]
   })

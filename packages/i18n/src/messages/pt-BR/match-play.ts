@@ -52,4 +52,31 @@ export const matchPlay = {
     'As escalações saem quando o jogo começa. Até lá, cada time joga com o seu elenco:',
   'game.page.timeline.ahead': 'Os lances ficam para quando o jogo começar.',
   'game.page.noLineups': 'Este jogo foi registrado sem escalações.',
+  'game.sheet.openLive': 'Abrir o jogo ao vivo',
+  'game.sheet.openToPlay': 'Começar o jogo ou lançar o placar',
+  'game.page.start': 'Começar jogo',
+  'game.page.start.title': 'Hora do jogo',
+  'game.page.start.help':
+    'Com o jogo começado, o relógio corre e cada gol é um toque: depois dele, quem marcou e quem deu o passe, com o minuto do relógio. Cartões, substituições e qualquer outro lance também. "Só o placar" lança o resultado sem nada disso; dá para completar depois.',
+  'game.page.scoreOnly': 'Só o placar',
+  'game.page.scoreOnly.save': 'Salvar placar',
+  'game.page.end.title': 'Encerrar o jogo?',
+  'game.page.end.description':
+    '{home} {homeScore} x {awayScore} {away}. O placar passa a contar na classificação e o jogo não volta a ficar ao vivo. Os lances ainda podem ser corrigidos depois.',
+  'game.page.end.confirm': 'Encerrar jogo',
+  'game.page.end.keep': 'Continuar jogando',
+  'game.page.missing.title': 'Complete o jogo',
+  'game.page.missing.help':
+    'O placar já conta. Cada detalhe a mais melhora a artilharia, as estatísticas, as avaliações e o histórico de cada jogador. Tudo é opcional.',
+  'game.page.missing.scorers': '{count, plural, one {# gol sem autor} other {# gols sem autor}}',
+  'game.page.missing.scorers.action': 'Dizer quem marcou',
+  'game.page.missing.minutes': '{count, plural, one {# gol sem minuto} other {# gols sem minuto}}',
+  'game.page.missing.minutes.action': 'Pôr o minuto',
+  'game.page.missing.lineups':
+    '{count, plural, one {Um time sem escalação} other {Os dois times sem escalação}}',
+  'game.page.missing.lineups.action': 'Escalar',
+  'game.page.missing.whoPlayed': 'Quem jogou? Hoje contam os elencos inteiros',
+  'game.page.missing.whoPlayed.action': 'Conferir',
+  'game.page.missing.more': 'Cartões, defesas e outros lances',
+  'game.page.missing.more.action': 'Adicionar lance',
 }

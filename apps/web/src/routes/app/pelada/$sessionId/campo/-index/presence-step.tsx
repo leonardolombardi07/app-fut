@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { markPresence } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { buzz } from './buzz'
+import { buzz } from '../../../../-shared/match/buzz'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
 /**

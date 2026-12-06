@@ -6,7 +6,7 @@ import {
   type Match,
   type MatchEvent,
   type MatchEventId,
-  type Session,
+  type PlayerId,
   type TeamSheet,
 } from '@repo/domain'
 import { ArrowLeftRight, Plus, RectangleVertical, Undo2 } from 'lucide-react'
@@ -20,16 +20,17 @@ import { amendGoal, finishMatch, recordGoal, undoLastEvent, teamPicture } from '
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { scoreText } from '@/lib/punctuation'
-import { useMatchClock } from '../../-shared/match-clock'
-import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
-import { type AttachMedia } from '../../../../-shared/media/line-media'
-import { SubstitutionSheet } from '../../../../-shared/match/substitution-sheet'
-import { TeamLink, useTeamPages } from '../../-shared/team-link'
-import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { useTeamName } from '@/lib/team-label'
+import { type AttachMedia } from '../media/line-media'
+import { nameOf, type Squad } from '../use-squad'
 import { buzz } from './buzz'
 import { CardSheet } from './card-sheet'
+import { type MatchLength } from './event-sheet'
+import { LogEvent, type LogDraft } from './log-event'
+import { useMatchClock } from './match-clock'
+import { type TeamWrap } from './scoreboard'
 import { ScorerPicker } from './scorer-picker'
-import { useTeamName } from '@/lib/team-label'
+import { SubstitutionSheet } from './substitution-sheet'
 
 type Pending = { eventId: MatchEventId; team: TeamSheet } & (
   { step: 'scorer' } | { step: 'assist'; scorerId: TeamSheet['lineup']['bench'][number] }
@@ -73,22 +74,48 @@ function useScrolledAway(): [(element: HTMLElement | null) => () => void, boolea
 const action =
   'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-text px-1 text-sm font-semibold active:bg-surface-muted disabled:opacity-40'
 
-/** A match being played: huge clock and score, one tap per goal, optional detail. */
+function plain(_team: TeamSheet, content: ReactNode, className: string): ReactNode {
+  return <span className={className}>{content}</span>
+}
+
+/**
+ * A match being played: huge clock and score, one tap per goal, optional
+ * detail. The pelada's Dia do jogo and a championship's game page both play
+ * their matches here; what differs comes in as props.
+ */
 export function LiveMatch({
-  session,
   match,
-  number,
   events,
   squad,
+  length,
+  label,
+  anyone,
+  wrap = plain,
+  onEnd,
+  barHost = 'window',
   after,
   place,
   onAttach,
 }: {
-  session: Session
   match: Match
-  number: number
   events: readonly MatchEvent[]
   squad: Squad
+  /** How long it is meant to last: the pelada's or the championship's. */
+  length: MatchLength
+  /** Which match, in the scoreboard's corner: "Jogo 3", a round. */
+  label: ReactNode
+  /** Who may be named for a side logged with no lineup: whoever is here, or the rosters. */
+  anyone: readonly PlayerId[]
+  /** A side's badge and name, as a link to its team's page where it has one. */
+  wrap?: TeamWrap
+  /** "Fim de jogo": ends it at once unless the screen asks first. */
+  onEnd?: (() => void) | undefined
+  /**
+   * Where the bar that follows the scroll goes: over the window, where the
+   * screen owns it, or into an element the screen keeps stuck at the top of
+   * its own column (`null` until it is mounted).
+   */
+  barHost?: HTMLElement | null | 'window'
   /** Right under "Encerrar jogo", in the thumb zone: the next match's row. */
   after?: ReactNode
   /** Where it is played, as a small control in the scoreboard's corner. */
@@ -98,8 +125,7 @@ export function LiveMatch({
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
-  const clock = useMatchClock(match.startedAt, session.matchMinutes)
-  const teamPages = useTeamPages(session)
+  const clock = useMatchClock(match.startedAt, length.matchMinutes)
   const score = scoreOf(match, events)
   /* The goal just logged, waiting for optional detail. */
   const [pending, setPending] = useState<Pending>()
@@ -114,10 +140,10 @@ export function LiveMatch({
   const away = sideNow(match, events, 'away')
   if (!home || !away) return null
 
-  function peopleOf(team: TeamSheet) {
+  function peopleOf(team: TeamSheet): readonly PlayerId[] {
     const members = squadOf(team.lineup)
-    /* Score only, no lineup: anyone who is here. */
-    return members.length > 0 ? members : squad.poolIds
+    /* Score only, no lineup: anyone who may have played. */
+    return members.length > 0 ? members : anyone
   }
 
   function goal(team: TeamSheet) {
@@ -137,13 +163,16 @@ export function LiveMatch({
        * On the body: a named container may hold what is fixed inside it, and
        * the board's theme is on the document.
        */}
-      {scrolledAway
+      {scrolledAway && barHost !== null
         ? createPortal(
             <button
               type="button"
               data-testid="live-bar"
               onClick={backToScore}
-              className="pt-safe fixed inset-x-0 top-0 z-30 border-b border-stage-line bg-stage text-on-stage"
+              className={cn(
+                'pt-safe border-b border-stage-line bg-stage text-on-stage',
+                barHost === 'window' ? 'fixed inset-x-0 top-0 z-30' : 'w-full',
+              )}
             >
               <span className="mx-auto flex min-h-12 w-full max-w-5xl items-center gap-2 px-3">
                 <span
@@ -183,7 +212,7 @@ export function LiveMatch({
                 <FormattedMessage id="play.sticky.back" />
               </span>
             </button>,
-            document.body,
+            barHost === 'window' ? document.body : barHost,
           )
         : null}
       <StageCard
@@ -199,8 +228,8 @@ export function LiveMatch({
               <FormattedMessage id="play.live" />
             )}
           </span>
-          <span className="flex items-center gap-1 text-on-stage-muted">
-            <FormattedMessage id="play.match" values={{ number }} />
+          <span className="flex min-w-0 items-center gap-1 text-on-stage-muted">
+            <span className="min-w-0 truncate">{label}</span>
             {place}
           </span>
         </div>
@@ -216,27 +245,25 @@ export function LiveMatch({
           {clock.label}
         </p>
         <div className="flex items-center justify-between gap-2">
-          <TeamLink
-            sessionId={session.id}
-            teamId={home.id}
-            pages={teamPages}
-            className="flex min-w-0 items-center gap-2"
-          >
-            <TeamBadge colours={home.colours} picture={teamPicture(home)} name={teamName(home)} />
-            <span className="truncate font-semibold">{teamName(home)}</span>
-          </TeamLink>
+          {wrap(
+            home,
+            <>
+              <TeamBadge colours={home.colours} picture={teamPicture(home)} name={teamName(home)} />
+              <span className="truncate font-semibold">{teamName(home)}</span>
+            </>,
+            'flex min-w-0 items-center gap-2',
+          )}
           <span className="shrink-0 font-display text-7xl leading-none" data-testid="score">
             {scoreText(score)}
           </span>
-          <TeamLink
-            sessionId={session.id}
-            teamId={away.id}
-            pages={teamPages}
-            className="flex min-w-0 items-center gap-2"
-          >
-            <span className="truncate font-semibold">{teamName(away)}</span>
-            <TeamBadge colours={away.colours} picture={teamPicture(away)} name={teamName(away)} />
-          </TeamLink>
+          {wrap(
+            away,
+            <>
+              <span className="truncate font-semibold">{teamName(away)}</span>
+              <TeamBadge colours={away.colours} picture={teamPicture(away)} name={teamName(away)} />
+            </>,
+            'flex min-w-0 items-center gap-2',
+          )}
         </div>
         {/* Screen readers hear the score change; the big digits are for the eyes. */}
         <p className="sr-only" role="status" aria-live="polite">
@@ -377,7 +404,8 @@ export function LiveMatch({
         data-testid="play-end"
         onClick={() => {
           buzz([60, 40, 60])
-          void finishMatch({ matchId: match.id })
+          if (onEnd) onEnd()
+          else void finishMatch({ matchId: match.id })
         }}
       >
         <FormattedMessage id="play.end" />
@@ -391,6 +419,7 @@ export function LiveMatch({
         home={home}
         away={away}
         squad={squad}
+        anyone={anyone}
         onLogged={(name, card) => {
           setPending(undefined)
           setNotice(intl.formatMessage({ id: `play.card.done.${card}` }, { name }))
@@ -406,7 +435,7 @@ export function LiveMatch({
         match={match}
         events={events}
         squad={squad}
-        session={session}
+        session={length}
         onAttach={onAttach}
       />
       <SubstitutionSheet
