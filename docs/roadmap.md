@@ -479,6 +479,13 @@ Six parallel sessions, merged into main. The sessions could not open a browser; 
 - [x] **People already in the app** (C12.42): players were already app-wide; the add-player form finds existing people by name or code; someone with an account is invited, not added.
 - [ ] Not checked in a browser: adding an existing person, the rules settings screens, a draw and the win limit, the Campo view's dock, the sticky match header, the court cost, 768 to 1920 wide.
 
+### Wave 12, phase C (backlog C12.43 to C12.45, 2026-12-06)
+
+- [x] **A championship game is played like a pelada's**: the live board (clock, goal buttons, scorer and assist, any event, sticky bar) is one shared component in `-shared/match/`; a game's page offers "Começar jogo" first and "Só o placar" second, and after a bare score a "Complete o jogo" card lists what is missing. "Fim de jogo" asks first, because a championship game cannot be reopened.
+- [x] The game page follows the pelada's match page: "Avalie quem jogou" per game, media, team links, discard at the foot. The game sheet keeps the plan and leads to the page.
+- [ ] Left out as large: a TV scoreboard for a championship game, the night theme on its live board, a share image of a result, a best-of poll, a description card.
+- [ ] Checked by the coordinator only at 360 wide (kick-off block, start, a goal). To look at: who the scorer picker lists for each side.
+
 Known gaps to close in depth, by slice:
 
 - **1**: edit or remove a member; edit or cancel a session; group switcher for people in several groups; admin override of the entry policy for one person; merging two profiles of the same person (architecture.md says this command exists from the start; it is not built).
