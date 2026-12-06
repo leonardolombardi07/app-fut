@@ -48,6 +48,33 @@ export const board = {
   'wrap.split.action': 'Ratear no caixa',
   'wrap.split.done': 'Rateio lançado',
   'wrap.split.none': 'Sem custo de campo nesta pelada.',
+  'wrap.split.edit': 'Editar valor',
+  'wrap.split.set': 'Informar valor do campo',
+  'wrap.split.recorded':
+    'Rateio já lançado no caixa: {cost}. Para mudar, estorne o lançamento no caixa.',
+  'wrap.split.sheet.title': 'Valor do rateio',
+  'wrap.split.sheet.help':
+    'O valor do campo é dividido igualmente entre quem está presente. Mude o total ou quanto cada um paga: um ajusta o outro. Vale até o rateio ser lançado no caixa.',
+  'wrap.split.sheet.total': 'Valor do campo',
+  'wrap.split.sheet.share': 'Cada um paga',
+  'wrap.split.sheet.shareHelp':
+    'Entre {count, plural, one {# presente} other {# presentes}}. O total é este valor vezes os presentes.',
+  'wrap.split.sheet.error': 'Informe um valor como 300,00',
+  'wrap.split.sheet.save': 'Salvar valor',
+  'play.length.other': 'Outro',
+  'play.length.custom': 'Minutos de jogo',
+  'play.length.less': 'Um minuto a menos',
+  'play.length.more': 'Um minuto a mais',
+  'play.action.undo': 'Desfazer',
+  'play.action.sub': 'Troca',
+  'play.action.card': 'Cartão',
+  'play.action.event': 'Lance',
+  'play.action.eventHint': 'Adicionar qualquer lance',
+  'play.sticky.back': 'Voltar ao placar',
+  'play.day.title': 'Partidas do dia',
+  'play.day.help':
+    'Toque numa partida para ver, corrigir ou adicionar lances: o placar sai dos gols. O alfinete muda o campo, e a prancheta abre a página da partida, com as escalações.',
+  'play.day.open': 'Abrir a partida {number}: escalações e tudo mais',
   'claims.title': 'De quem foi o gol?',
   'claims.hint':
     'Gol que ficou sem autor pode ser reivindicado. Vale quando alguém que estava no jogo, ou quem organiza, confirma.',

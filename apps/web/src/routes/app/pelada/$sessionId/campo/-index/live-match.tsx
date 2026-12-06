@@ -9,18 +9,20 @@ import {
   type Session,
   type TeamSheet,
 } from '@repo/domain'
-import { ArrowLeftRight, RectangleVertical, Undo2 } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { ArrowLeftRight, Plus, RectangleVertical, Undo2 } from 'lucide-react'
+import { useCallback, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
-import { IconButton } from '@/components/ui/icon-button'
 import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
 import { amendGoal, finishMatch, recordGoal, undoLastEvent, teamPicture } from '@/lib/data'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { scoreText } from '@/lib/punctuation'
 import { useMatchClock } from '../../-shared/match-clock'
+import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
+import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { SubstitutionSheet } from '../../../../-shared/match/substitution-sheet'
 import { TeamLink, useTeamPages } from '../../-shared/team-link'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
@@ -33,6 +35,44 @@ type Pending = { eventId: MatchEventId; team: TeamSheet } & (
   { step: 'scorer' } | { step: 'assist'; scorerId: TeamSheet['lineup']['bench'][number] }
 )
 
+/* The bar that follows the scroll is about this tall: the scoreboard counts as gone once it is that far up. */
+const barRoom = '48px 0px 0px 0px'
+
+/**
+ * Whether the scoreboard has scrolled out of sight, and the way back to it.
+ * The board scrolls the document, so the window is what it is measured against.
+ */
+function useScrolledAway(): [(element: HTMLElement | null) => () => void, boolean, () => void] {
+  const [away, setAway] = useState(false)
+  const target = useRef<HTMLElement | null>(null)
+  const watch = useCallback((element: HTMLElement | null) => {
+    target.current = element
+    if (!element) return () => undefined
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry) setAway(!entry.isIntersecting && entry.boundingClientRect.top < 0)
+      },
+      { rootMargin: barRoom },
+    )
+    observer.observe(element)
+    return () => {
+      observer.disconnect()
+      target.current = null
+    }
+  }, [])
+  return [
+    watch,
+    away,
+    () => {
+      target.current?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    },
+  ]
+}
+
+/* An action under the goal buttons: an icon and one word, so nothing has to be guessed. */
+const action =
+  'flex min-h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-text px-1 text-sm font-semibold active:bg-surface-muted disabled:opacity-40'
+
 /** A match being played: huge clock and score, one tap per goal, optional detail. */
 export function LiveMatch({
   session,
@@ -41,6 +81,8 @@ export function LiveMatch({
   events,
   squad,
   after,
+  place,
+  onAttach,
 }: {
   session: Session
   match: Match
@@ -49,6 +91,10 @@ export function LiveMatch({
   squad: Squad
   /** Right under "Encerrar jogo", in the thumb zone: the next match's row. */
   after?: ReactNode
+  /** Where it is played, as a small control in the scoreboard's corner. */
+  place?: ReactNode
+  /** Offers photos and videos with a line logged from "Lance". */
+  onAttach?: AttachMedia | undefined
 }) {
   const teamName = useTeamName()
   const intl = useIntl()
@@ -60,6 +106,8 @@ export function LiveMatch({
   const [notice, setNotice] = useState('')
   const [carding, setCarding] = useState(false)
   const [substituting, setSubstituting] = useState(false)
+  const [logging, setLogging] = useState<LogDraft>()
+  const [scoreboard, scrolledAway, backToScore] = useScrolledAway()
   const canUndo = effectiveEvents(events).length > 0
 
   const home = sideNow(match, events, 'home')
@@ -82,8 +130,71 @@ export function LiveMatch({
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col gap-4 @2xl/play:max-w-none">
-      <StageCard className="flex flex-col gap-3" data-testid="scoreboard">
-        <div className="flex items-center justify-between font-teletext text-xl tracking-widest uppercase">
+      {/*
+       * Follows the scroll once the scoreboard is out of sight: score, clock and
+       * sides in one thin bar, which leads back to the scoreboard. The numbers
+       * are read out by the scoreboard itself, so the bar adds only its action.
+       * On the body: a named container may hold what is fixed inside it, and
+       * the board's theme is on the document.
+       */}
+      {scrolledAway
+        ? createPortal(
+            <button
+              type="button"
+              data-testid="live-bar"
+              onClick={backToScore}
+              className="pt-safe fixed inset-x-0 top-0 z-30 border-b border-stage-line bg-stage text-on-stage"
+            >
+              <span className="mx-auto flex min-h-12 w-full max-w-5xl items-center gap-2 px-3">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'w-16 shrink-0 text-left font-teletext text-xl text-volt tabular-nums',
+                    clock.over && 'animate-pulse',
+                  )}
+                >
+                  {clock.label}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="flex min-w-0 flex-1 items-center justify-end gap-2"
+                >
+                  <span className="min-w-0 truncate text-sm font-semibold">{teamName(home)}</span>
+                  <TeamBadge
+                    colours={home.colours}
+                    picture={teamPicture(home)}
+                    name={teamName(home)}
+                    size="sm"
+                  />
+                </span>
+                <span aria-hidden="true" className="shrink-0 font-display text-3xl leading-none">
+                  {scoreText(score)}
+                </span>
+                <span aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-2">
+                  <TeamBadge
+                    colours={away.colours}
+                    picture={teamPicture(away)}
+                    name={teamName(away)}
+                    size="sm"
+                  />
+                  <span className="min-w-0 truncate text-sm font-semibold">{teamName(away)}</span>
+                </span>
+                {/* As wide as the clock, so the score stays in the middle. */}
+                <span aria-hidden="true" className="w-16 shrink-0 max-md:hidden" />
+              </span>
+              <span className="sr-only">
+                <FormattedMessage id="play.sticky.back" />
+              </span>
+            </button>,
+            document.body,
+          )
+        : null}
+      <StageCard
+        ref={scoreboard}
+        className="flex scroll-mt-4 flex-col gap-3"
+        data-testid="scoreboard"
+      >
+        <div className="flex min-h-11 items-center justify-between gap-2 font-teletext text-xl tracking-widest uppercase">
           <span className="text-volt">
             {clock.over ? (
               <FormattedMessage id="play.timeUp" />
@@ -91,8 +202,9 @@ export function LiveMatch({
               <FormattedMessage id="play.live" />
             )}
           </span>
-          <span className="text-on-stage-muted">
+          <span className="flex items-center gap-1 text-on-stage-muted">
             <FormattedMessage id="play.match" values={{ number }} />
+            {place}
           </span>
         </div>
         <p
@@ -209,12 +321,13 @@ export function LiveMatch({
         {notice}
       </p>
 
-      <div className="flex items-center justify-center gap-3">
-        <IconButton
-          label={intl.formatMessage({ id: 'play.undo' })}
+      <div className="grid grid-cols-4 gap-2">
+        <button
+          type="button"
           disabled={!canUndo}
           data-testid="play-undo"
-          className="size-16 border-2 border-text"
+          title={intl.formatMessage({ id: 'play.undo' })}
+          className={action}
           onClick={() => {
             buzz()
             if (!undoLastEvent({ matchId: match.id })) return
@@ -223,27 +336,43 @@ export function LiveMatch({
           }}
         >
           <Undo2 aria-hidden="true" className="size-7" />
-        </IconButton>
-        <IconButton
-          label={intl.formatMessage({ id: 'sub.title' })}
+          <FormattedMessage id="play.action.undo" />
+        </button>
+        <button
+          type="button"
           data-testid="play-sub"
-          className="size-16 border-2 border-text"
+          className={action}
           onClick={() => {
             setSubstituting(true)
           }}
         >
           <ArrowLeftRight aria-hidden="true" className="size-7" />
-        </IconButton>
-        <IconButton
-          label={intl.formatMessage({ id: 'play.card.title' })}
+          <FormattedMessage id="play.action.sub" />
+        </button>
+        <button
+          type="button"
           data-testid="play-card"
-          className="size-16 border-2 border-text"
+          className={action}
           onClick={() => {
             setCarding(true)
           }}
         >
           <RectangleVertical aria-hidden="true" className="size-7" />
-        </IconButton>
+          <FormattedMessage id="play.action.card" />
+        </button>
+        {/* Anything else that happened: a save, a missed penalty, an own goal, a moment. */}
+        <button
+          type="button"
+          data-testid="play-event"
+          title={intl.formatMessage({ id: 'play.action.eventHint' })}
+          className={action}
+          onClick={() => {
+            setLogging({ step: 'pick' })
+          }}
+        >
+          <Plus aria-hidden="true" className="size-7" />
+          <FormattedMessage id="play.action.event" />
+        </button>
       </div>
       <Button
         size="court"
@@ -269,6 +398,19 @@ export function LiveMatch({
           setPending(undefined)
           setNotice(intl.formatMessage({ id: `play.card.done.${card}` }, { name }))
         }}
+      />
+      <LogEvent
+        draft={logging}
+        onDraftChange={(draft) => {
+          /* Whatever is logged here is not the goal waiting for its scorer. */
+          if (draft === undefined) setPending(undefined)
+          setLogging(draft)
+        }}
+        match={match}
+        events={events}
+        squad={squad}
+        session={session}
+        onAttach={onAttach}
       />
       <SubstitutionSheet
         open={substituting}

@@ -1825,6 +1825,15 @@ export const commands = {
     input: z.object({ inviteId: InviteId }),
     touches: ['invites'],
   }),
+  /**
+   * What the day's court costs, which those present share (C12.34). It changes until the day is
+   * called off or its court expense stands in the caixa: from then on the caixa is the record,
+   * and the way to another amount is reversing that entry there. Zero means no cost.
+   */
+  setSessionCourtCost: command({
+    input: z.object({ sessionId: SessionId, courtCost: Centavos }),
+    touches: ['sessions'],
+  }),
 } as const
 
 export type CommandName = keyof typeof commands

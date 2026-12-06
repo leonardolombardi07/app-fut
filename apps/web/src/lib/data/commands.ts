@@ -985,3 +985,19 @@ export function setMemberPosition(input: {
     position: input.position,
   })
 }
+
+/* ------------------------------ Court cost (C12.34) ------------------------- */
+
+/**
+ * What the day's court costs, shared by those present. Money: confirmed first,
+ * never optimistic. Refused once the court expense stands in the caixa.
+ */
+export function setSessionCourtCost(input: {
+  sessionId: string
+  courtCost: Centavos
+}): Promise<boolean> {
+  return send('setSessionCourtCost', {
+    sessionId: SessionId.parse(input.sessionId),
+    courtCost: input.courtCost,
+  })
+}

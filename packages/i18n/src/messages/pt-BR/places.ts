@@ -35,6 +35,7 @@ export const places = {
   'places.match.label': 'Onde',
   'places.match.change': 'Mudar onde a partida é: {place}',
   'places.match.unknown': 'Local não informado',
+  'places.match.at': 'Onde a partida é: {place}',
   'places.match.edit': 'Editar locais',
   'places.picker.title': 'Escolher local',
   'places.picker.placeholder': 'Escolher um local',

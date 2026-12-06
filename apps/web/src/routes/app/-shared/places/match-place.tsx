@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useIntl } from 'react-intl'
 import { ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { lazySheet } from '@/components/ui/sheet'
+import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { placeKey, placeLabel } from './place-label'
 import { type PlacesTarget } from './places-sheet'
@@ -32,6 +33,7 @@ export function MatchPlaceLine({
   onChange,
   className,
   edit,
+  compact = false,
   testId = 'match-place',
 }: {
   venues: readonly Venue[]
@@ -46,6 +48,11 @@ export function MatchPlaceLine({
    * may change them. With it the list opens even with one place to choose.
    */
   edit?: PlacesTarget | undefined
+  /**
+   * The pin alone, named by where the match is, for a screen with no room for
+   * the words (Dia do jogo). Ringed when the match is not at the default.
+   */
+  compact?: boolean
   testId?: string
 }) {
   const intl = useIntl()
@@ -75,6 +82,27 @@ export function MatchPlaceLine({
     isDefault ? 'text-text-muted' : 'font-semibold text-text',
     className,
   )
+
+  const compactLook = cn(
+    'inline-flex size-11 shrink-0 items-center justify-center rounded-full',
+    !isDefault && 'border-2 border-current',
+    className,
+  )
+
+  if (!changeable && compact) {
+    return (
+      <Tooltip label={text}>
+        <button
+          type="button"
+          data-testid={testId}
+          aria-label={intl.formatMessage({ id: 'places.match.at' }, { place: text })}
+          className={compactLook}
+        >
+          <MapPin aria-hidden="true" className="size-5" />
+        </button>
+      </Tooltip>
+    )
+  }
 
   if (!changeable) {
     return (
@@ -137,19 +165,32 @@ export function MatchPlaceLine({
           if (place !== undefined && !samePlace(place, value)) onChange(place)
         }}
         trigger={
-          <button
-            type="button"
-            data-testid={testId}
-            aria-label={intl.formatMessage({ id: 'places.match.change' }, { place: text })}
-            {...(edit === undefined ? {} : editor.intent)}
-            className={cn(
-              look,
-              '-mx-2 min-h-11 rounded-full px-2 hover:bg-surface-muted md:min-h-9',
-            )}
-          >
-            {line}
-            <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-          </button>
+          compact ? (
+            <button
+              type="button"
+              data-testid={testId}
+              aria-label={intl.formatMessage({ id: 'places.match.change' }, { place: text })}
+              title={text}
+              {...(edit === undefined ? {} : editor.intent)}
+              className={compactLook}
+            >
+              <MapPin aria-hidden="true" className="size-5" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid={testId}
+              aria-label={intl.formatMessage({ id: 'places.match.change' }, { place: text })}
+              {...(edit === undefined ? {} : editor.intent)}
+              className={cn(
+                look,
+                '-mx-2 min-h-11 rounded-full px-2 hover:bg-surface-muted md:min-h-9',
+              )}
+            >
+              {line}
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </button>
+          )
         }
       />
       {edit === undefined ? null : (

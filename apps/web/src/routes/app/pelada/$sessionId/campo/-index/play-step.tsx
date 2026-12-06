@@ -1,5 +1,6 @@
 import {
   matchPlaceAt,
+  placeOfMatch,
   scoreOf,
   sessionPlaces,
   sideNow,
@@ -13,8 +14,17 @@ import { Undo2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { FieldHelp } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
-import { reopenMatch, setSessionRules, startSessionMatch, useVenues, useViewer } from '@/lib/data'
+import { Stepper } from '@/components/ui/stepper'
+import {
+  reopenMatch,
+  setMatchPlace,
+  setSessionRules,
+  startSessionMatch,
+  useVenues,
+  useViewer,
+} from '@/lib/data'
 import { DayTableCard } from '../../-shared/day-table'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { FillPlace, type FillTarget } from '../../-shared/next-match/fill-place'
@@ -25,6 +35,7 @@ import { useLiveMatchUp } from '../../-shared/match-up/use-live-match-up'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { buzz } from './buzz'
 import { LiveMatch } from './live-match'
+import { DayMatches } from './day-matches'
 import { MatchLines } from './match-lines'
 import { useLineMedia } from '../../../../-shared/media/line-media'
 import { useSessionMediaScope } from '../../-shared/media-scope'
@@ -33,33 +44,65 @@ import { useTeamName } from '@/lib/team-label'
 import { useTeamPages } from '../../-shared/team-link'
 
 const usualLengths = [7, 10, 15]
+/** What "Outro" starts from when the match had no length. */
+const otherLength = 12
 
-/** How long the next match lasts. The session's setting, so every device agrees. */
+/**
+ * How long the next match lasts. The session's setting, so every device
+ * agrees. The usual lengths are one tap; "Outro" opens the minutes to step or
+ * type, for any length.
+ */
 function LengthPicker({ day }: { day: SessionDay }) {
   const intl = useIntl()
   const { id, matchMinutes } = day.session
-  const lengths =
-    matchMinutes === null || usualLengths.includes(matchMinutes)
-      ? usualLengths
-      : [...usualLengths, matchMinutes].sort((a, b) => a - b)
+  /* Asked for by hand, so the minutes stay open while they pass through a usual length. */
+  const [other, setOther] = useState(false)
+  const value =
+    matchMinutes === null
+      ? 'free'
+      : other || !usualLengths.includes(matchMinutes)
+        ? 'other'
+        : String(matchMinutes)
+
+  function write(minutes: number | null): void {
+    void setSessionRules({ sessionId: id, matchMinutes: minutes })
+  }
+
   return (
-    <Segmented
-      label={intl.formatMessage({ id: 'play.length' })}
-      value={matchMinutes === null ? 'free' : String(matchMinutes)}
-      onValueChange={(value) => {
-        void setSessionRules({
-          sessionId: id,
-          matchMinutes: value === 'free' ? null : Number(value),
-        })
-      }}
-      options={[
-        ...lengths.map((minutes) => ({
-          value: String(minutes),
-          label: intl.formatMessage({ id: 'play.length.minutes' }, { minutes }),
-        })),
-        { value: 'free', label: intl.formatMessage({ id: 'play.length.free' }) },
-      ]}
-    />
+    <div className="flex flex-col gap-2">
+      <Segmented
+        label={intl.formatMessage({ id: 'play.length' })}
+        value={value}
+        onValueChange={(next) => {
+          setOther(next === 'other')
+          if (next === 'other') {
+            if (matchMinutes === null) write(otherLength)
+            return
+          }
+          write(next === 'free' ? null : Number(next))
+        }}
+        options={[
+          ...usualLengths.map((minutes) => ({
+            value: String(minutes),
+            label: intl.formatMessage({ id: 'play.length.minutes' }, { minutes }),
+          })),
+          { value: 'other', label: intl.formatMessage({ id: 'play.length.other' }) },
+          { value: 'free', label: intl.formatMessage({ id: 'play.length.free' }) },
+        ]}
+      />
+      {value === 'other' && matchMinutes !== null ? (
+        <Stepper
+          label={intl.formatMessage({ id: 'play.length.custom' })}
+          decreaseLabel={intl.formatMessage({ id: 'play.length.less' })}
+          increaseLabel={intl.formatMessage({ id: 'play.length.more' })}
+          value={matchMinutes}
+          min={1}
+          max={180}
+          testId="play-length-custom"
+          onValueChange={write}
+        />
+      ) : null}
+    </div>
   )
 }
 
@@ -88,6 +131,7 @@ function NextMatchSetup({
   const venues = useVenues()
   /* The default until said otherwise, which the server stamps: the common case costs nothing. */
   const [place, setPlace] = useState<MatchPlace>()
+  const mayEditPlaces = day.can('session.manage')
 
   return (
     <>
@@ -97,9 +141,21 @@ function NextMatchSetup({
           first ? '@4xl/play:col-span-7' : '@4xl/play:col-span-5',
         )}
       >
-        <h2 className="font-display text-4xl leading-none uppercase">
-          <FormattedMessage id="play.pick" />
-        </h2>
+        {/* Where it is played is a pin beside the title: one tap to change, nothing to read past. */}
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="min-w-0 font-display text-4xl leading-none uppercase">
+            <FormattedMessage id="play.pick" />
+          </h2>
+          <MatchPlaceLine
+            compact
+            venues={venues}
+            places={sessionPlaces(session)}
+            value={place ?? matchPlaceAt(session.venueId, session.courtId)}
+            onChange={setPlace}
+            edit={mayEditPlaces ? { kind: 'session', session } : undefined}
+            testId="play-place"
+          />
+        </div>
         <Button
           size="court"
           fullWidth
@@ -123,13 +179,6 @@ function NextMatchSetup({
         {/* Above the lineups on a phone, so starting the obvious match never needs a scroll. */}
         <div className="flex flex-col gap-4 @4xl/play:order-1">
           <LengthPicker day={day} />
-          <MatchPlaceLine
-            venues={venues}
-            places={sessionPlaces(session)}
-            value={place ?? matchPlaceAt(session.venueId, session.courtId)}
-            onChange={setPlace}
-            testId="play-place"
-          />
         </div>
         <CallOut
           line={matchUp.line}
@@ -204,6 +253,7 @@ function LiveDay({
   const intl = useIntl()
   const { session, squad, bonds } = day
   const viewer = useViewer()
+  const venues = useVenues()
   /* One instance for the row, its sheet and the columns: they show and change the same plan. */
   const matchUp = useLiveMatchUp(day)
   const [asked, setAsked] = useState<FillTarget>()
@@ -224,6 +274,20 @@ function LiveDay({
             number={number}
             events={events}
             squad={squad}
+            onAttach={onAttach}
+            place={
+              <MatchPlaceLine
+                compact
+                venues={venues}
+                places={sessionPlaces(session)}
+                value={placeOfMatch(live, session, venues)}
+                onChange={(place) => {
+                  void setMatchPlace({ matchId: live.id, place })
+                }}
+                edit={day.can('session.manage') ? { kind: 'session', session } : undefined}
+                testId="live-place"
+              />
+            }
             after={
               <div className="@2xl/play:hidden">
                 <NextRow
@@ -246,6 +310,11 @@ function LiveDay({
               onAttach={onAttach}
             />
           </div>
+          {finished.length === 0 ? null : (
+            <div className="mx-auto w-full max-w-md @2xl/play:max-w-none">
+              <DayMatchesSection day={day} onAttach={onAttach} />
+            </div>
+          )}
         </div>
         <section
           className="hidden min-w-0 flex-col gap-4 @2xl/play:flex @4xl/play:col-span-4"
@@ -297,13 +366,27 @@ function LiveDay({
   )
 }
 
+/** The day's matches already played, under their heading, with what can be done behind a "?". */
+function DayMatchesSection(props: Parameters<typeof DayMatches>[0]) {
+  const intl = useIntl()
+  const title = intl.formatMessage({ id: 'play.day.title' })
+  return (
+    <section className="flex min-w-0 flex-col gap-2" data-testid="play-day-matches">
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-semibold tracking-wide uppercase">{title}</h3>
+        <FieldHelp label={title} help={intl.formatMessage({ id: 'play.day.help' })} />
+      </div>
+      <DayMatches {...props} />
+    </section>
+  )
+}
+
 /**
  * Step 3: the live match, or setting up the next one from those already played.
  * The rules of a pelada are proposals: nothing starts by itself.
  */
 export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void }) {
   const teamName = useTeamName()
-  const intl = useIntl()
   const { session, play } = day
   const teamPages = useTeamPages(session)
   const live = play.matches.find((match) => match.status === 'live')
@@ -395,15 +478,18 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
               ) : null}
             </div>
           ) : null}
-          {/* The match just played stays at hand: a goal tapped in a hurry gets its scorer here. */}
+          {/*
+           * Every match of the day stays at hand, the one just played open: a
+           * goal tapped in a hurry gets its scorer here, and an earlier match
+           * is one tap from being fixed.
+           */}
           {last ? (
             <div className="min-w-0 @max-4xl/play:order-3">
-              <MatchLines
-                match={last}
-                events={lastEvents}
+              <DayMatchesSection
                 day={day}
-                title={intl.formatMessage({ id: 'match.title' }, { number: finished.length })}
                 onAttach={lineMedia.onAttach}
+                newestFirst
+                opened={last.id}
               />
             </div>
           ) : null}
