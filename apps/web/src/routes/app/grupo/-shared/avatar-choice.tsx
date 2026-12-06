@@ -1,13 +1,14 @@
 import { type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
 import { Segmented } from '@/components/ui/segmented'
+import { cn } from '@/lib/cn'
 
 /** What stands for the group: a picture of its own, or one of the icons (or its initial). */
 export type AvatarKind = 'image' | 'icon'
 
 /**
  * The group's avatar as one choice: an image or an icon, never both. The
- * switch only shows one of the two controls; what is saved changes when a
+ * switch only shows one of the two controls (the other is kept, hidden); what is saved changes when a
  * picture is set or an icon picked there, and each replaces the other.
  */
 export function AvatarChoice({
@@ -39,7 +40,9 @@ export function AvatarChoice({
           ]}
         />
       </div>
-      {kind === 'image' ? image : icon}
+      {/* Both stay mounted: a picture being framed, or its preview, survives a look at the icons. */}
+      <div className={cn(kind !== 'image' && 'hidden')}>{image}</div>
+      <div className={cn(kind !== 'icon' && 'hidden')}>{icon}</div>
     </div>
   )
 }
