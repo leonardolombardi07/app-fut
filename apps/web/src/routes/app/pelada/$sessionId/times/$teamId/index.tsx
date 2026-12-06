@@ -71,6 +71,10 @@ function Team({ session, teamId }: { session: Session; teamId: TeamId }) {
           { day: format.date(session.startsAt), time: format.time(session.startsAt) },
         )}
         back={{ to: '/app/pelada/$sessionId/times', params: { sessionId: session.id } }}
+        /* Back leaves the team pages in one tap, whatever was opened inside them (C14.2). */
+        leave={`/app/pelada/${session.id}/times/`}
+        /* A page of its own, under the day's Times: no bottom bar on a phone (C14.3). */
+        bottomBar={false}
         actions={
           <ShareLineups
             source={{ kind: 'team', place: { kind: 'session', sessionId: session.id }, team }}

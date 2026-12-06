@@ -37,6 +37,11 @@ type ScreenProps = {
    */
   back?: Pick<LinkProps, 'to' | 'params' | 'search'>
   /**
+   * The paths the back arrow leaves in one step, however many of them were
+   * opened since (`BackLink`'s `leave`), such as every page of one team.
+   */
+  leave?: string
+  /**
    * The screen is also on the desktop rail, so from tablets up the rail is the
    * way out and the back arrow only shows on phones.
    */
@@ -77,6 +82,7 @@ export function Screen({
   group,
   mark,
   back,
+  leave,
   backOnPhone = false,
   actions,
   children,
@@ -107,7 +113,11 @@ export function Screen({
             )}
           >
             {back === undefined ? null : (
-              <BackLink {...back} className={cn(backOnPhone && 'md:hidden')} />
+              <BackLink
+                {...back}
+                {...(leave === undefined ? {} : { leave })}
+                className={cn(backOnPhone && 'md:hidden')}
+              />
             )}
             <div className="flex min-w-0 flex-1">
               {/* Only as wide as what it shows: the switcher's target stops where the title does. */}
@@ -149,6 +159,8 @@ export function Screen({
         )}
       </div>
       <main
+        /* Tabs leading the screen sit right under the header on a phone (styles.css, `data-lead`). */
+        data-screen-main=""
         className={cn(
           'pb-nav flex w-full flex-col gap-4 px-4 pt-4 @2xl/screen:gap-6 @2xl/screen:px-8 @2xl/screen:pt-6 md:pb-10',
           widths[width],

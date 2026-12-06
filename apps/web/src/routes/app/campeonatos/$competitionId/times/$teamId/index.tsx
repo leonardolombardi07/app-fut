@@ -80,6 +80,10 @@ function Team({
           to: '/app/campeonatos/$competitionId/times',
           params: { competitionId: competition.id },
         }}
+        /* Back leaves the team pages in one tap, whatever was opened inside them (C14.2). */
+        leave={`/app/campeonatos/${competition.id}/times/`}
+        /* A page of its own, under the championship's Times: no bottom bar on a phone (C14.3). */
+        bottomBar={false}
         actions={<ShareLineups source={{ kind: 'team', place: data.place, team }} />}
       >
         <TeamPage

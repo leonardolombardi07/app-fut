@@ -2,9 +2,11 @@ import { fullName, initials, shortNameOf, type GroupId, type PlayerId } from '@r
 import { type MessageKey } from '@repo/i18n'
 import { Link, useLocation, useRouter, type LinkProps } from '@tanstack/react-router'
 import {
+  ArrowLeftRight,
   ChevronsUpDown,
   CircleDollarSign,
   Compass,
+  Ellipsis,
   Info,
   LayoutDashboard,
   PanelLeftClose,
@@ -16,6 +18,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { SlideTackle } from '@/components/icons/slide-tackle'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { usePlayer } from '@/lib/data'
@@ -23,6 +27,7 @@ import { useIdlePrefetch } from '@/lib/prefetch'
 import { Brand } from '../-shared/brand'
 import { GroupMark } from '../-shared/group-mark'
 import { GroupSwitcherSheet } from '../-shared/group-switcher'
+import { BarGlyph, BarPill, barItemClass } from '../-shared/hub-bar'
 import { useMyGroups } from '../-shared/my-groups'
 import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { NavDebt } from './nav-debt'
@@ -49,8 +54,7 @@ const AboutMenu = lazy(() =>
 
 /**
  * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
- * the rail (on phones it is reached from the group's home or the person's own
- * screen), `bar` only in the phone's bar.
+ * the rail (on phones it is in the bar's "Mais"), `bar` only in the phone's bar.
  */
 type Place = 'both' | 'rail' | 'bar'
 
@@ -66,6 +70,8 @@ type Item = {
   exact?: boolean
   /** Screens nested under this item that live at their own path, such as Você's profile. */
   nested?: readonly string[]
+  /** Where the item leads, for the phone's "Mais" to tell whether it holds the screen open now. */
+  path?: string
   /** Runs before the link is followed; may cancel it. */
   onClick?: (event: { preventDefault: () => void }) => void
   /**
@@ -110,7 +116,7 @@ const tileClass = 'size-6 rounded-md text-xs'
  * and its areas, led by the group itself, which is also where someone in
  * several groups switches. The person's: Você, and what is not one group's.
  * A thumb-zone bar at the bottom on phones (the group, three of its areas,
- * Você); a side rail from tablets up that opens to show labels or closes to
+ * and "Mais" with the rest, Você among them); a side rail from tablets up that opens to show labels or closes to
  * icons, as each person prefers on each device.
  */
 export function BottomNav({
@@ -127,11 +133,19 @@ export function BottomNav({
   const player = usePlayer(viewerId)
   const mine = useMyGroups(viewerId)
   const [switching, setSwitching] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const group = mine.find((each) => each.group.id === groupId)?.group
   const several = mine.length > 1
   const mineInitials = player ? initials(fullName(player)) : ''
   const toggleLabel = intl.formatMessage({ id: rail.open ? 'nav.rail.close' : 'nav.rail.open' })
   const switchLabel = intl.formatMessage({ id: 'groups.switch.label' })
+
+  /*
+   * With no group the person's block is the whole navigation, so it is all in
+   * the bar. With one, a phone's bar is the group's (C14.6) and the person's
+   * block is in its "Mais".
+   */
+  const personal: Place = group === undefined ? 'both' : 'rail'
 
   function text(id: MessageKey) {
     return intl.formatMessage({ id })
@@ -146,11 +160,10 @@ export function BottomNav({
       <Avatar initials="" size="sm" className={tileClass} />
     ),
     link: { to: '/app/voce' },
-    place: 'both',
+    place: personal,
     nested: ['/app/perfil'],
+    path: '/app/voce',
   }
-  /* With no group the person's block is the whole navigation, so it is all in the bar. */
-  const personal: Place = group === undefined ? 'both' : 'rail'
   const own: Item[] = [
     you,
     {
@@ -159,6 +172,7 @@ export function BottomNav({
       glyph: <Compass aria-hidden="true" className={iconClass} />,
       link: { to: '/app/descobrir' },
       place: personal,
+      path: '/app/descobrir',
     },
   ]
 
@@ -213,6 +227,7 @@ export function BottomNav({
         glyph: <Trophy aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/campeonatos', params },
         place: 'rail',
+        path: `${home}/campeonatos`,
         preview: {
           path: `${home}/campeonatos`,
           content: () => <CompetitionsMenu groupId={shown.id} />,
@@ -252,6 +267,7 @@ export function BottomNav({
         glyph: <Info aria-hidden="true" className={iconClass} />,
         link: { to: '/app/grupo/$groupId/sobre', params },
         place: 'rail',
+        path: `${home}/sobre`,
         preview: {
           path: `${home}/sobre`,
           content: () => <AboutMenu groupId={shown.id} />,
@@ -279,17 +295,26 @@ export function BottomNav({
         )}
         {...(item.onClick === undefined ? {} : { onClick: item.onClick })}
       >
-        {item.badge === undefined ? (
-          item.glyph
-        ) : (
-          <span className="relative inline-flex">
-            {item.glyph}
-            {item.badge('corner')}
-          </span>
+        {({ isActive }) => (
+          <>
+            {/* On a phone the open tab's icon sits on a filled pill; the rail marks the whole row. */}
+            <span
+              className={cn(
+                'relative inline-flex',
+                (isActive || inside) && 'max-md:text-on-action',
+              )}
+            >
+              <BarPill active={isActive || inside} className="md:hidden" />
+              <span className="relative inline-flex">{item.glyph}</span>
+              {item.badge?.('corner')}
+            </span>
+            {/* Closed, the name is still there for screen readers, and in a tooltip. */}
+            <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>
+              {item.label}
+            </span>
+            {item.badge?.('end')}
+          </>
         )}
-        {/* Closed, the name is still there for screen readers, and in a tooltip. */}
-        <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>{item.label}</span>
-        {item.badge?.('end')}
       </Link>
     )
     const preview =
@@ -314,6 +339,107 @@ export function BottomNav({
       <Tooltip key={item.id} label={item.label} side="right">
         {link}
       </Tooltip>
+    )
+  }
+
+  /** Whether the screen open now is one the item leads to. */
+  function opens(item: Item): boolean {
+    return [item.path, ...(item.nested ?? [])].some(
+      (path) => path !== undefined && (pathname === path || pathname.startsWith(`${path}/`)),
+    )
+  }
+
+  /*
+   * A phone's bar with a group ends in "Mais" (C14.6), as a hub's bar does
+   * (`HubBar`): the group's areas the bar has no room for, under a line the
+   * person's own block, and in the sheet's foot the way to another group. It
+   * wears the name and icon of the screen open now when it holds it, so the
+   * place is never lost. From tablets up the rail shows all of it.
+   */
+  function renderMore(shown: NonNullable<typeof group>) {
+    const sections = [
+      /* The overview is the group's own tab in the bar. */
+      areasOf(shown).filter((item) => item.place === 'rail' && item.id !== 'nav-overview'),
+      own,
+    ]
+    const current = sections.flat().find(opens)
+    const moreLabel = text('common.more')
+    return (
+      <>
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-current={current === undefined ? undefined : 'true'}
+          data-testid="nav-more"
+          onClick={() => {
+            setMoreOpen(true)
+          }}
+          className={cn(
+            barItemClass,
+            'md:hidden',
+            current === undefined ? 'text-text-muted' : 'text-text',
+          )}
+        >
+          <BarGlyph
+            icon={current?.glyph ?? <Ellipsis aria-hidden="true" className={iconClass} />}
+            badge={undefined}
+            active={current !== undefined}
+            end
+          />
+          <span className="max-w-full truncate">{current?.label ?? moreLabel}</span>
+          {current === undefined ? null : <span className="sr-only">{moreLabel}</span>}
+        </button>
+        <WhileOpen open={moreOpen}>
+          <Sheet
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            title={moreLabel}
+            labels={{ close: text('common.close') }}
+            testId="nav-more-sheet"
+            footer={
+              <Button
+                variant="secondary"
+                fullWidth
+                data-testid="nav-more-switch"
+                onClick={() => {
+                  setMoreOpen(false)
+                  setSwitching(true)
+                }}
+              >
+                <ArrowLeftRight aria-hidden="true" className="size-4" />
+                {switchLabel}
+              </Button>
+            }
+          >
+            <ul className="flex flex-col px-3">
+              {sections.map((items, index) =>
+                items.map((item, at) => (
+                  <li
+                    key={item.id}
+                    className={cn(index > 0 && at === 0 && 'mt-1 border-t border-border pt-1')}
+                  >
+                    <Link
+                      {...item.link}
+                      aria-current={opens(item) ? 'page' : undefined}
+                      data-testid={`${item.id}-more`}
+                      onClick={() => {
+                        setMoreOpen(false)
+                      }}
+                      className={cn(
+                        'flex min-h-12 items-center gap-3 rounded-xl px-3 font-semibold hover:bg-surface-muted',
+                        opens(item) && 'bg-surface-muted',
+                      )}
+                    >
+                      {item.glyph}
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                    </Link>
+                  </li>
+                )),
+              )}
+            </ul>
+          </Sheet>
+        </WhileOpen>
+      </>
     )
   }
 
@@ -467,6 +593,7 @@ export function BottomNav({
         <UserSwitcher look="icon" className={cn('hidden md:flex', !rail.open && 'self-center')} />
       </div>
       {own.slice(1).map((item) => renderItem(item))}
+      {group === undefined ? null : renderMore(group)}
       {renderBrand()}
       <GroupSwitcherSheet
         viewerId={viewerId}

@@ -61,6 +61,7 @@ export function CompareWith({
             teamId={team.id}
             compareWith={chosen ? undefined : row.id}
             tab={tab}
+            replace
             aria-current={chosen ? 'true' : undefined}
             data-testid={`team-compare-${row.id}`}
             className={cn(chipClass(chosen), 'shrink-0')}

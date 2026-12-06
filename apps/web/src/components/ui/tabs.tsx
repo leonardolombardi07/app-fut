@@ -88,6 +88,8 @@ export function Tabs<Value extends string>({
         if (item) onValueChange(item.value)
       }}
       className={cn('flex min-w-0 flex-col', className)}
+      /* Tabs that open a screen sit right under its header on a phone (styles.css, C14.5). */
+      data-lead=""
     >
       <BaseTabs.List
         ref={list}

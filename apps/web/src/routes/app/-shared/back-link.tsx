@@ -23,7 +23,10 @@ export function BackLink({
   ...to
 }: Pick<LinkProps, 'to' | 'params' | 'search'> & {
   className?: string | undefined
-  /** The path of the area this arrow leaves, such as `/app/pelada/<id>`. */
+  /**
+   * The path of the area this arrow leaves, such as `/app/pelada/<id>`; ending
+   * in `/`, only the pages under it, such as a day's team pages.
+   */
   leave?: string
 }) {
   const intl = useIntl()

@@ -32,7 +32,7 @@ export const chipIconClass = 'hidden size-4 shrink-0 @4xl/hub:block'
 /** The most a phone's bar holds side by side, as a native tab bar: past it, four and "Mais". */
 const slots = 5
 
-const itemClass =
+export const barItemClass =
   'relative flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-center text-xs leading-tight font-semibold'
 
 /**
@@ -88,9 +88,14 @@ export function HubBar({
           activeOptions={{ exact: true }}
           aria-current={item.current ? 'page' : undefined}
           data-testid={`bar-${item.id}`}
-          className={cn(itemClass, item.current ? 'text-text' : 'text-text-muted')}
+          className={cn(barItemClass, item.current ? 'text-text' : 'text-text-muted')}
         >
-          <Glyph icon={item.icon} badge={item.badge} end={fits && item === shown.at(-1)} />
+          <BarGlyph
+            icon={item.icon}
+            badge={item.badge}
+            active={item.current}
+            end={fits && item === shown.at(-1)}
+          />
           <span className="max-w-full truncate">{item.label}</span>
         </Link>
       ))}
@@ -103,10 +108,11 @@ export function HubBar({
           onClick={() => {
             setMoreOpen(true)
           }}
-          className={cn(itemClass, restCurrent === undefined ? 'text-text-muted' : 'text-text')}
+          className={cn(barItemClass, restCurrent === undefined ? 'text-text-muted' : 'text-text')}
         >
-          <Glyph
+          <BarGlyph
             icon={restCurrent?.icon ?? <Ellipsis aria-hidden="true" className={hubIconClass} />}
+            active={restCurrent !== undefined}
             /* What waits inside is told on the way in: the caixa's badge rides on "Mais". */
             badge={restBadges.length === 0 ? undefined : restBadges}
             end
@@ -169,23 +175,57 @@ export function HubBar({
 }
 
 /**
- * The icon, with a badge on its corner when there is one. The last slot sits
+ * A bottom bar's icon, on the active pill when its tab is open (`BarPill`),
+ * with a badge on its corner when there is one. The last slot sits
  * against the screen's edge: there a wide badge ("R$ 270") grows inwards, a
  * little higher so it clears the icon, instead of being cut by the edge.
  */
-function Glyph({ icon, badge, end = false }: { icon: ReactNode; badge: ReactNode; end?: boolean }) {
-  if (badge === undefined) return icon
+export function BarGlyph({
+  icon,
+  badge,
+  active,
+  end = false,
+}: {
+  icon: ReactNode
+  badge: ReactNode
+  active: boolean
+  end?: boolean
+}) {
   return (
-    <span className="relative inline-flex">
-      {icon}
-      <span
-        className={cn(
-          'absolute flex whitespace-nowrap',
-          end ? '-top-2.5 -right-5' : '-top-1.5 left-3.5',
-        )}
-      >
-        {badge}
-      </span>
+    <span className={cn('relative inline-flex', active && 'text-on-action')}>
+      <BarPill active={active} />
+      <span className="relative inline-flex">{icon}</span>
+      {badge === undefined ? null : (
+        <span
+          className={cn(
+            'absolute flex whitespace-nowrap',
+            end ? '-top-2.5 -right-5' : '-top-1.5 left-3.5',
+          )}
+        >
+          {badge}
+        </span>
+      )}
     </span>
+  )
+}
+
+/**
+ * What says which tab of a bottom bar is open, at a glance: a filled pill
+ * behind its icon, in the action's colour (black, white at night), as a
+ * native tab bar's indicator. Drawn around the icon without taking room, so
+ * the bar keeps its height (`--nav-bar`). Put it first in a positioned box
+ * around the icon, and the icon after it in a positioned box of its own, so
+ * it paints over the pill; the box takes `text-on-action` while active.
+ */
+export function BarPill({ active, className }: { active: boolean; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        'absolute -inset-x-4 -inset-y-0.5 rounded-full transition-colors',
+        active ? 'bg-action' : 'bg-transparent',
+        className,
+      )}
+    />
   )
 }
