@@ -704,9 +704,12 @@ export function LineupEditor<Team extends TeamSheet>({
 
   return (
     <div className="@container/lineup flex flex-col gap-3" data-testid="lineup-editor">
-      {insights && shownLens === undefined ? (
+      {/* A host that drives the lens (the board's pitch) holds the view's controls itself. */}
+      {shownLens === undefined ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
+          {insights ? (
+            <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
+          ) : null}
           <FacesToggle />
         </div>
       ) : null}
