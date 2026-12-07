@@ -90,8 +90,10 @@ export function deployment(): {
   environment: string
 } {
   const env = process.env
+  /* Set but empty for a deployment made from a build on another machine: then the build knows. */
+  const vercelCommit = env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12)
   return {
-    commit: env.VERCEL_GIT_COMMIT_SHA?.slice(0, 12) ?? buildCommit,
+    commit: vercelCommit === undefined || vercelCommit === '' ? buildCommit : vercelCommit,
     deployment: env.VERCEL_DEPLOYMENT_ID,
     region: env.VERCEL_REGION,
     environment: env.VERCEL_ENV ?? 'local',

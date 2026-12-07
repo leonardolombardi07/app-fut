@@ -1,0 +1,72 @@
+name: Seed the preview database
+
+# Rebuilds the Neon branch `preview`, the parent of every pull request's
+# database: emptied, migrated, and filled with the prototype's sample data
+# through the store's own write path (docs/operations.md, "Previews").
+# Run by hand: after a migration lands, or when the sample data changed.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: seed-preview
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+    steps:
+      - name: Can it run
+        id: gate
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ] || [ -z "$ADMIN_TOKEN" ]; then
+            echo "::notice::Skipped: NEON_API_KEY, NEON_PROJECT_ID or PREVIEW_ADMIN_TOKEN is not set (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.gate.outputs.ready == 'true'
+      - name: Build the real API
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          VITE_PROTOTYPE: '0'
+        run: pnpm exec turbo run build --filter=@repo/web
+      - name: Empty, migrate and seed `preview`
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          # The branch is made by the owner, once, while `production` holds nothing (switch-over).
+          direct=$(npx --yes neonctl@9.15.0 connection-string preview --project-id "$NEON_PROJECT_ID")
+          pooled=$(npx --yes neonctl@9.15.0 connection-string preview --project-id "$NEON_PROJECT_ID" --pooled)
+          echo "::add-mask::$direct"
+          echo "::add-mask::$pooled"
+          psql "$direct" -v ON_ERROR_STOP=1 -c 'DROP SCHEMA IF EXISTS drizzle CASCADE' -c 'DROP SCHEMA public CASCADE' -c 'CREATE SCHEMA public'
+          DATABASE_URL_UNPOOLED="$direct" node apps/web/scripts/migrate.mjs
+          cd apps/web
+          PORT=3210 DATABASE_URL="$pooled" SEED_ALLOWED=1 node .output/server/index.mjs > server.log 2>&1 &
+          server=$!
+          trap 'kill $server' EXIT
+          export APP_URL=http://localhost:3210
+          for attempt in $(seq 1 30); do
+            if node scripts/backend.mjs health > /dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          node scripts/backend.mjs health --expect current
+          # The seed's sign-in link is of no use to anyone: previews make their own.
+          node scripts/backend.mjs seed | grep -v 'sign-in'

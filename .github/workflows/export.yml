@@ -1,0 +1,65 @@
+name: Export
+
+# The copy no vendor holds: every night the whole store (rows, the command
+# log, uploads, sessions) is taken out through the API and put in a bucket
+# (docs/operations.md, "Export and import"). Skipped, with a notice, until
+# the owner has chosen a bucket and set the secrets.
+on:
+  schedule:
+    # 06:20 UTC: 03:20 in Sao Paulo, when nobody plays.
+    - cron: '20 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: export
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      APP_URL: ${{ vars.PRODUCTION_URL }}
+      ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      # Any S3-compatible bucket (S3, R2, Backblaze): private, versioned or with a lifecycle rule.
+      EXPORT_BUCKET: ${{ vars.EXPORT_BUCKET }}
+      EXPORT_ENDPOINT: ${{ vars.EXPORT_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.EXPORT_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.EXPORT_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: auto
+    steps:
+      - name: Can it run
+        id: gate
+        run: |
+          missing=""
+          for name in APP_URL ADMIN_TOKEN EXPORT_BUCKET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Export skipped: not set:$missing (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          node-version: 24
+      - name: Export and store
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          # The script needs no package: it only talks to the API.
+          node apps/web/scripts/backend.mjs export --out export.ndjson
+          gzip -9 export.ndjson
+          name="store-$(date -u +%Y-%m-%dT%H%MZ).ndjson.gz"
+          if [ -n "$EXPORT_ENDPOINT" ]; then
+            aws s3 cp export.ndjson.gz "s3://$EXPORT_BUCKET/$name" --endpoint-url "$EXPORT_ENDPOINT" --only-show-errors
+          else
+            aws s3 cp export.ndjson.gz "s3://$EXPORT_BUCKET/$name" --only-show-errors
+          fi
+          echo "::notice::Stored $name ($(stat -c %s export.ndjson.gz) bytes)."

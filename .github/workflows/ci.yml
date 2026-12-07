@@ -1,13 +1,17 @@
 name: CI
 
+# Every pull request: the checks, and for one that carries a migration the
+# lint and the rehearsal (docs/backend.md, "Migrations and rollback").
+# `main` is checked by the release job (release.yml), which is never cancelled.
 on:
-  push:
-    branches: [main]
   pull_request:
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   check:
@@ -26,3 +30,97 @@ jobs:
       # no tests for now"). Add `test` back here, and restore the browser
       # suite from commit 1ef24ab, before a real release.
       - run: pnpm exec turbo run build typecheck
+      # Two branches whose migrations do not commute are refused here.
+      - run: pnpm db:check
+
+  migrations:
+    # Only for a pull request that adds migration files.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      # Short and unique: a pull request and its commit.
+      REHEARSAL: rehearsal/pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Which migrations are new
+        id: new
+        run: |
+          base="${{ github.event.pull_request.base.sha }}"
+          files=$(git diff --name-only --diff-filter=A "$base" HEAD -- 'apps/web/migrations/*/migration.sql' | tr '\n' ' ')
+          changed=$(git diff --name-only --diff-filter=MDR "$base" HEAD -- 'apps/web/migrations/' | tr '\n' ' ')
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          if [ -n "$changed" ]; then
+            echo "::error::A migration never changes once written (rule 4); a mistake is a new file. Changed: $changed"
+            exit 1
+          fi
+          if [ -z "$files" ]; then echo "::notice::No new migration in this pull request: nothing to lint or rehearse."; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.new.outputs.files != ''
+      - uses: actions/setup-node@v4
+        if: steps.new.outputs.files != ''
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.new.outputs.files != ''
+      - name: Squawk (what locks or rewrites a table)
+        if: steps.new.outputs.files != ''
+        run: |
+          for file in ${{ steps.new.outputs.files }}; do
+            # A file that runs outside a transaction is linted as one.
+            if head -n 1 "$file" | grep -q '^-- migrate:no-transaction'; then
+              npx --yes squawk-cli@2.75.0 --config .squawk.toml --no-assume-in-transaction "$file"
+            else
+              npx --yes squawk-cli@2.75.0 --config .squawk.toml "$file"
+            fi
+          done
+      - name: Can the rehearsal run
+        id: gate
+        if: steps.new.outputs.files != ''
+        run: |
+          if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
+            echo "::notice::Rehearsal skipped: the secret NEON_API_KEY or the variable NEON_PROJECT_ID is not set (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Rehearse on a copy of production
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          expires=$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
+          npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
+            --name "$REHEARSAL" --parent production --expires-at "$expires" --no-secrets --output json > /dev/null
+          url=$(npx --yes neonctl@9.15.0 connection-string "$REHEARSAL" --project-id "$NEON_PROJECT_ID")
+          echo "::add-mask::$url"
+          # Real data, real sizes, real timings: the same migrator production gets.
+          DATABASE_URL_UNPOOLED="$url" node apps/web/scripts/migrate.mjs | tee rehearsal.log
+          {
+            echo '### Migration rehearsal on a copy of `production`'
+            echo
+            echo '```'
+            cat rehearsal.log
+            echo '```'
+            echo
+            echo '<details><summary>Schema diff (production -> with this pull request)</summary>'
+            echo
+            echo '```diff'
+            npx --yes neonctl@9.15.0 branches schema-diff production "$REHEARSAL" --project-id "$NEON_PROJECT_ID" | head -c 60000
+            echo '```'
+            echo
+            echo '</details>'
+          } > comment.md
+      - name: Post the result on the pull request
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none
+      - name: Delete the rehearsal branch
+        if: always() && steps.gate.outputs.ready == 'true'
+        run: npx --yes neonctl@9.15.0 branches delete "$REHEARSAL" --project-id "$NEON_PROJECT_ID" || true

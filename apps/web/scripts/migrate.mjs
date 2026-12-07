@@ -85,7 +85,13 @@ async function upgrade() {
   try {
     response = await fetch(`${site}/api/admin/upgrades`, {
       method: 'POST',
-      headers: { authorization: `Bearer ${token}` },
+      headers: {
+        authorization: `Bearer ${token}`,
+        /* A release not yet promoted sits behind Vercel's deployment protection. */
+        ...(process.env.VERCEL_AUTOMATION_BYPASS_SECRET
+          ? { 'x-vercel-protection-bypass': process.env.VERCEL_AUTOMATION_BYPASS_SECRET }
+          : {}),
+      },
     })
   } catch (error) {
     fail('upgrade.failed', { error: messageOf(error) })

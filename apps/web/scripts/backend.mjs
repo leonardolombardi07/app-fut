@@ -3,6 +3,9 @@
  * The operator's commands for the real API, over `/api/admin/*`.
  *
  *   node scripts/backend.mjs health                   what /api/health says (no token needed)
+ *       [--expect current] [--commit <sha>]           and fail unless it is a finished release:
+ *                                                     that status, that build, no row upgrade
+ *                                                     pending, rows writable (the release job)
  *   node scripts/backend.mjs setup                    make sure of the store's row, clear old events
  *                                                     (the tables are made by scripts/migrate.mjs)
  *   node scripts/backend.mjs person <first> [last]    add a person; prints their sign-in link
@@ -36,6 +39,8 @@
  *
  * The site comes from `--url <origin>` or `APP_URL`; the token from
  * `ADMIN_TOKEN`, never from an argument, so it stays out of the shell's history.
+ * A deployment behind Vercel's protection (a preview, a release not yet
+ * promoted) is reached with `VERCEL_AUTOMATION_BYPASS_SECRET` set.
  */
 
 import { Buffer } from 'node:buffer'
@@ -63,6 +68,9 @@ for (let index = 0; index < args.length; index += 1) {
 }
 const site = (options.get('url') ?? process.env.APP_URL ?? '').replace(/\/+$/, '')
 const token = process.env.ADMIN_TOKEN ?? ''
+const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? ''
+/** Sent with every request: lets automation through Vercel's deployment protection. */
+const passage = bypass === '' ? {} : { 'x-vercel-protection-bypass': bypass }
 const [action, ...rest] = positional
 const asJson = options.get('json') === true
 
@@ -91,7 +99,7 @@ async function ask(method, path, init = {}) {
     return await fetch(`${site}/api/admin/${path}`, {
       method,
       ...init,
-      headers: { authorization: `Bearer ${token}`, ...init.headers },
+      headers: { authorization: `Bearer ${token}`, ...passage, ...init.headers },
     })
   } catch (error) {
     stop(`Could not reach ${site}: ${error instanceof Error ? error.message : String(error)}`)
@@ -492,12 +500,35 @@ async function replayAction(file) {
 if (action === 'health') {
   let response
   try {
-    response = await fetch(`${site}/api/health`)
+    response = await fetch(`${site}/api/health`, { headers: passage })
   } catch (error) {
     stop(`Could not reach ${site}: ${error instanceof Error ? error.message : String(error)}`)
   }
-  console.log(`${String(response.status)} ${await response.text()}`)
+  const text = await response.text()
+  console.log(`${String(response.status)} ${text}`)
   if (!response.ok) process.exitCode = 1
+  const expected = options.get('expect')
+  if (typeof expected === 'string') {
+    let said
+    try {
+      said = JSON.parse(text)
+    } catch {
+      stop('The answer is not the health report: is the deployment behind a login?')
+    }
+    const wanted = String(options.get('commit') ?? '')
+    const problems = [
+      said.status === expected ? '' : `status is ${String(said.status)}, not ${expected}`,
+      /* The server reports twelve characters of the commit. */
+      wanted === '' || (Boolean(said.commit) && wanted.startsWith(String(said.commit)))
+        ? ''
+        : `it is build ${String(said.commit)}, not ${wanted}`,
+      (said.upgrades?.pending ?? []).length === 0
+        ? ''
+        : `row upgrades pending: ${said.upgrades.pending.join(', ')}`,
+      said.rows?.writable === true ? '' : 'the build refuses writes (rows.writable is not true)',
+    ].filter((problem) => problem !== '')
+    if (problems.length > 0) stop(`Not a finished release: ${problems.join('; ')}`)
+  }
 } else if (action === 'setup') {
   await call('POST', 'setup')
   console.log('The store is ready.')

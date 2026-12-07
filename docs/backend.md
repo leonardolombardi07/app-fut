@@ -42,7 +42,8 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
   writes, each command run by the prototype's handler on a private copy and stored as a diff in one
   transaction, with a command log and a change feed. Correct for a few groups; replaced by typed
   tables, per-scope locks and scoped reads (architecture.md section 8) without changing the
-  contract. `GET /api/admin/export` is the lossless way out.
+  contract. `backend.mjs export` (paged `GET /api/admin/export`) is the lossless way out, and
+  `import` the way in (`transfer.ts`).
 - **Sessions** (`session.ts`): **interim**. Operator-made sign-in links, an opaque token in an
   HTTP-only cookie, only its hash stored. Replaced by Better Auth (phone code, guests that claim,
   OAuth for agents).
@@ -61,13 +62,17 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
 | `actorOf(request)` in `session.ts` | sign-in link cookie | Better Auth session or OAuth token |
 | `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
 | `wire.ts` | cookie and header names shared by client and server | same |
+| `migrate.mjs` + `apps/web/migrations` | the only way a table changes | same; Drizzle's query builder joins with the typed store |
+| `upgrades.ts` | the only way stored rows are reshaped | same |
+| the export format (`transfer.ts`, `exportFormat`) | NDJSON: meta, rows, commands, sessions, files | the way data moves into the typed store |
 
 ## Migrations and rollback
 
 Added on 2026-12-07 at the owner's request: the best tools there are, and a way back from every
-kind of mistake. Facts were checked that day against the vendors' own pages. What is marked
-**to prove** is decided in direction but has not run yet; package 3 proves it on a Neon branch
-and corrects this section where reality differs.
+kind of mistake. Facts were checked that day against the vendors' own pages. Package 3 built it
+and ran it on PGlite and on a Neon branch; this section says what was built, and "Status" says
+what was seen. The GitHub Actions side is written and has never run: it is marked **not yet
+run** where that matters.
 
 ### Four things change, each with its own way forward and back
 
@@ -86,17 +91,28 @@ and corrects this section where reality differs.
   `drizzle-kit check` refuses two branches whose migrations do not commute. The v1 line is used,
   pinned to an exact version (its folder format has no shared journal file, so two pull requests
   do not conflict). Queries stay on the `Database` seam; Drizzle's query builder arrives with the
-  typed store (package 7). **To prove**: the v1 release candidate on PGlite and on Neon.
-- **One migrator**, `apps/web/scripts/migrate.mjs`, for every environment. It wraps Drizzle's
-  migrator, which takes no lock and has no timeouts: it connects through
-  `DATABASE_URL_UNPOOLED` (session locks and `SET` do not survive the pooler), holds
-  `pg_advisory_lock` so two runs can never overlap, sets `lock_timeout` (5 s) and
-  `statement_timeout` so a migration waits behind nobody for long and fails instead of blocking
-  the app, prints one JSON line per file applied, and does nothing when no database is
-  configured (the prototype deployment). The same files apply to a `pglite://` folder.
+  typed store (package 7). It is `1.0.0-rc.6` of both packages, and `schema.ts` is read by Kit
+  only, never by the server. The first migration is exactly what `createTables` made (compared
+  on PGlite, catalog entry by entry); Kit's files are kept with LF line ends (`.gitattributes`),
+  because a file's hash is part of its record.
+- **One migrator**, `apps/web/scripts/migrate.mjs`, for every environment. It reads the files
+  with Drizzle's reader and records them in Drizzle's table (`drizzle.__drizzle_migrations`), so
+  Kit and the migrator agree; the applying is its own, because Drizzle's migrator runs every
+  pending file in one transaction, takes no lock and sets no timeouts. It connects through
+  `DATABASE_URL_UNPOOLED` (session locks and `SET` do not survive the pooler), takes
+  `pg_advisory_lock` so two runs can never overlap (the second waits up to `MIGRATE_LOCK_WAIT`,
+  600 s, then finds nothing to do), sets `lock_timeout` (5 s) and `statement_timeout` (60 s) so a
+  migration waits behind nobody for long and fails instead of blocking the app, runs one
+  transaction per file, prints one JSON line per file applied, refuses to go on when a file
+  already applied has changed, and does nothing when no database is configured (the prototype
+  deployment). The same files apply to a `pglite://` folder (with no server open on it: PGlite
+  is one process). `status` changes nothing; `upgrade` asks the deployed build to run its row
+  upgrades (rule 3).
 - **Squawk** lints every new migration file in CI and fails the pull request on what locks or
   rewrites a table (an index built without `CONCURRENTLY`, a constraint without `NOT VALID`, a
-  column dropped or renamed in one step).
+  column dropped or renamed in one step). Configured in `.squawk.toml`. **Not yet run**: it
+  could not be downloaded on the machine that built this, so its version, flags and the rules
+  it raises on these files are unchecked until the first pull request with a migration.
 - **Neon** gives what no migration tool does: a copy of production in seconds to rehearse on, a
   schema diff between branches posted on the pull request, a branch per preview, and instant
   restore of a branch to any moment in its history window.
@@ -123,20 +139,33 @@ and corrects this section where reality differs.
    lacks is a 500. Therefore: a new contract field is optional or has a default until every row
    has it; a field ships in two releases, first the one that knows it, then the one that writes
    it (else a rollback silently strips it from every row it rewrites); a removal goes the other
-   way round, stop writing, then stop knowing. A guard makes a mistake loud instead of silent:
-   `store_meta` carries the row shape's number, each build carries the one it was built for, and
-   a build older than the store answers writes with 503 instead of stripping. The number is
-   raised by the release that starts writing a field, not by the one that learns it, so rolling
-   back to a release that already knows the field stays fully writable.
-3. **Row upgrades go through the store.** Filling a new field in old rows, or reshaping them, is a
-   function run by the migrator through `operate` (`store.ts`): it takes the write lock, gets a
-   `seq`, lands in the change feed, so warm instances and open browsers learn of it. It is
-   written to be run twice without harm and is recorded like a migration.
+   way round, stop writing, then stop knowing. A guard makes a mistake loud instead of silent.
+   A build carries two numbers (`rowShape` in `store.ts`): `reads`, the newest row shape it
+   understands, raised by the release that learns a field; and `writes`, the shape its commands
+   produce, raised by the release that starts writing it. `store_meta.shape` is the newest
+   shape ever written: every write raises it to the build's `writes` in its own transaction
+   (no migration, so it rises exactly when the first such row exists). A build whose `reads`
+   is below the store's `shape` answers writes with 503 `outdated` and still reads. So rolling
+   back to a release that already knows the field stays fully writable, and rolling back past
+   it is refused instead of stripping. Both numbers are raised by hand, in the pull request
+   that changes the contract.
+3. **Row upgrades go through the store.** Filling a new field in old rows, or reshaping them, is
+   an entry in `upgrades.ts` (`{ name, run }`), code of the release. It runs in the deployed
+   build, after the deploy and before the release is promoted (`migrate.mjs upgrade`, which
+   calls `POST /api/admin/upgrades`): under the write lock, with a `seq`, in the change feed, so
+   warm instances and open browsers learn of it, and recorded in `store_upgrades` in the same
+   transaction, so it runs once. It is still written to be run twice without harm. Health
+   lists the ones not yet run, and the release job does not promote while any is pending.
 4. **A migration file never changes once on `main`.** A mistake is a new file.
 5. **Every pull request with a migration says how it is undone** (which later migration, or
    "restore") and passes the rehearsal below before review.
-6. **What cannot run in a transaction** (`CREATE INDEX CONCURRENTLY`) is its own step, outside the
-   transactional run. **To prove** with Drizzle's migrator.
+6. **What cannot run in a transaction** (`CREATE INDEX CONCURRENTLY`) is a migration file of its
+   own whose first line is `-- migrate:no-transaction` (made with `drizzle-kit generate
+   --custom`). The migrator runs it statement by statement in autocommit, with no statement
+   timeout, and records it after the last one; a failure in the middle leaves what ran, so
+   every statement in such a file is written to run again (`IF NOT EXISTS`, and a `DROP INDEX
+   CONCURRENTLY IF EXISTS` first, since a failed concurrent build leaves an invalid index).
+   `CONCURRENTLY` in a file without the marker is refused before anything runs.
 
 ### The store must notice a restore
 
@@ -144,32 +173,52 @@ The instance cache moves only forward (`catchUp` reads `seq > cache.seq`). A res
 store back while warm instances remember a later one, and their next write would be a diff
 against rows that no longer exist. So `store_meta` gets an `epoch`; every catch-up reads it with
 the rows; a different epoch, or a head `seq` below the cache's, drops the cache and loads again.
-The restore steps end by changing the epoch. Browsers already handle it: a cursor ahead of the
-store is answered "everything changed".
+The restore steps end by changing the epoch (`backend.mjs epoch`, `POST /api/admin/epoch`: a new
+random value, set under the write lock). The change feed's answer carries the epoch, and a
+browser that sees it change reads every list again (`signals.ts`); a cursor ahead of the store
+is answered "everything changed" as before. An import ends with a new epoch too.
+
+Seen on Neon: until the epoch changes, a warm instance goes on showing what it remembered from
+before the restore whenever the restored-and-replayed store has reached the same `seq` again,
+which is exactly what a replay does. The epoch step is not optional.
 
 ### Pipeline
 
-- **Local**: PGlite. `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:check`. `createTables` and
-  the DDL of `setup` go away; the first migration is exactly today's tables.
-- **Pull request** (CI): `pnpm check`; `drizzle-kit check`; Squawk; a **rehearsal**: a branch of
-  `production` that expires in a day, the migrator run on it (real data, real sizes, real
-  timings), the schema diff posted on the pull request, the branch deleted.
-- **Preview deployment**: its own Neon branch, migrated in the Vercel build, deleted when the pull
-  request closes. It is cut from a `preview` branch that holds seed data only: previews are
-  opened by more people than production data should reach (there are minors in it). **To
-  prove**: Neon's Vercel integration parents previews from the project's default branch, so
-  either that default is the seed branch or the branch is made by Neon's GitHub Action.
-- **`main`**: one job, never two at once: check; when the release carries a migration or a row
-  upgrade, a branch of `production` named for the commit, expiring in 7 days (the state before
-  it, to inspect or restore from; only then, because a project holds 10 branches); migrate
-  `production`; deploy; ask `/api/health`, which reports the migration applied against the one the
-  build expects; anything but "current" rolls the deployment back and fails the job. Vercel's
-  own deploy of `main` is turned off, so no release goes out ahead of its migration. **To
-  prove**; the fallback is the migrator in the Vercel build under the same lock.
+- **Local**: PGlite. `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:status`, `pnpm db:check`,
+  `pnpm db:upgrade`. `createTables` and the DDL of `setup` are gone; `setup` only makes sure of
+  the store's one row and clears old events.
+- **Pull request** (`.github/workflows/ci.yml`): `pnpm check`'s parts; `drizzle-kit check`; for
+  a pull request that adds migration files: a changed or deleted old file fails it (rule 4),
+  Squawk on the new ones, and a **rehearsal**: a branch of `production` that expires in a day,
+  the migrator run on it (real data, real sizes, real timings), its lines and the schema diff
+  posted on the pull request, the branch deleted. **Not yet run.**
+- **Preview deployment** (`preview.yml`): its own Neon branch `preview/pr-N`, made and migrated
+  by the workflow, which then builds with `VITE_PROTOTYPE=0` and deploys to Vercel with that
+  branch's address; deleted when the pull request closes. It is cut from a `preview` branch
+  that holds seed data only (`seed-preview.yml` rebuilds it): previews are opened by more
+  people than production data should reach (there are minors in it). The workflow makes the
+  branch instead of Neon's Vercel integration, which parents previews from the project's
+  default branch (`production`). **Not yet run.**
+- **`main`** (`release.yml`): one job, never two at once and never cancelled: check; when the
+  release carries a migration or a row upgrade, a branch of `production` named for the commit,
+  expiring in 7 days (the state before it, to inspect or restore from; only then, because a
+  project holds 10 branches); migrate `production`; build and deploy without giving it the
+  address (`vercel deploy --prebuilt --prod --skip-domain`); run its row upgrades; ask its
+  `/api/health`, which must say `current`, be this commit, have no upgrade pending and be
+  writable, or the job fails with production untouched; promote; ask the public address the
+  same, and roll back if it does not answer so. Vercel's own deploy of `main` is turned off at
+  the switch-over (`docs/operations.md`), so no release goes out ahead of its migration.
+  **Not yet run**; the fallback, should the Vercel CLI flow not hold, is the migrator in the
+  Vercel build under the same lock.
+- Every job that needs a secret skips with a notice naming what is not set, so the workflows
+  are safe to merge before the switch-over.
 - **A database behind its build** (a migration the build expects is not applied) makes the build
-  answer 503 `behind` instead of running on tables that are not there. **A database ahead of its
-  build** is normal, the state between "migrate" and "deploy" and after every Instant Rollback:
-  the build serves, and health says `ahead`, which is not a failure.
+  answer 503 `behind` instead of running on tables that are not there; it asks again at most
+  every 2 s and serves as soon as the migration is there. **A database ahead of its build** is
+  normal, the state between "migrate" and "deploy" and after every Instant Rollback: the build
+  serves, and health says `ahead`, which is not a failure. The build knows what it expects
+  because the names of the migration folders are compiled into it (`VITE_BUILD_MIGRATIONS`,
+  set in `vite.config.ts`); the comparison is by name, as a set.
 
 ### When something goes wrong
 
@@ -178,15 +227,29 @@ store is answered "everything changed".
 | A release misbehaves | Instant Rollback. Rules 1 and 2 make it safe. |
 | A migration failed | Nothing was applied. Fix it in a new commit. |
 | A migration applied and was wrong | A new migration forward. If rows were damaged, restore. |
-| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); read the commands after that minute from the kept branch's `store_commands` and send again the ones that should stand (a command id is applied once); change the epoch. **To prove**: a command sent again must get the ids the server made for it the first time (kept in `minted`), or later commands that name them fail. |
-| The database provider is gone | The export, loaded into any Postgres. It must first cover uploads and sessions (open since package 1). |
+| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); export the kept branch; `backend.mjs replay` sends again the commands after that minute that should stand, each as its actor, at its time, with the ids the server made for it the first time (`minted`), and a command id is applied once; change the epoch. The steps are in `docs/operations.md`. |
+| The database provider is gone | The export (rows, the command log, uploads, sessions), loaded into any migrated Postgres with `backend.mjs import`. |
+
+What a replay cannot bring back: anything that is not a command. People added by the operator,
+sign-in links and sessions made after the moment, and uploaded photos are not in
+`store_commands`; they are in the kept branch, and are re-made by hand or copied from its
+export. Package 6 (real sign-in) and the typed store shrink that list.
+
+Restoring on Neon, as it really goes (seen on the `dev` branch): the kept branch has no compute
+until one is added (`neon branches add-compute`), so it cannot be read before that; and the
+kept branch becomes the **parent** of the restored one, so it cannot be deleted while the
+restored branch lives. Every restore therefore spends one of the project's 10 branches for
+good, until the branch is reset or recreated from an export. On Windows the CLI's `^self` is
+eaten by the shell: name the branch itself (`production@<time>`).
 
 ### What it costs and what the owner decides
 
 - Neon's Free plan keeps **6 hours** of history (1 GB of changes) and one manual snapshot; Launch
   keeps up to **7 days**; Scale 30. Both Free and Launch allow 10 branches a project. Before real
   people's data is in `production`, move to Launch: six hours is shorter than a night.
-- A scheduled export to object storage is the backup outside Neon; it comes with package 3.
+- A scheduled export to object storage is the backup outside Neon: `.github/workflows/export.yml`
+  runs it nightly once the owner has chosen a bucket (any S3-compatible one) and set its secrets.
+  Until then it skips, and the only copy outside Neon is one made by hand.
 - No database holds data worth keeping today (`production` was never set up, local folders are
   disposable), so there is no baseline to take: the first migration starts from nothing.
 
@@ -246,9 +309,17 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `VITE_PROTOTYPE` | build | `0` = talk to the real API. Unset = prototype in the browser. |
 | `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
-| `ADMIN_TOKEN` | server | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
+| `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
+| `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
+| `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
+| `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to. |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
 | `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` | build and server, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`). Off Vercel the commit comes from `git`. |
+
+`.env.example` at the root names every one, with the secrets and variables GitHub Actions needs.
+The build also compiles in `VITE_BUILD_COMMIT` and `VITE_BUILD_MIGRATIONS` (`vite.config.ts`);
+neither is set by hand.
 
 ## Status
 
@@ -331,6 +402,70 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 - 2026-12-07: packages 1 and 2 are merged into `main` (`pnpm check` green on each merge), not
   pushed. "Migrations and rollback" added to this plan and folded into package 3, which now runs
   before package 4 so that the first contract change (`slug`) lands under its rules.
+- 2026-12-07: **package 3 done** (migrations, the store's own safety, the driver on Neon, CI
+  files). How to operate it: `docs/operations.md`. Branch `claude/objective-dirac-d532a1`, not
+  pushed.
+  - Built: Drizzle Kit and ORM `1.0.0-rc.6`; `schema.ts` as Drizzle declarations; two migrations
+    (`first_store`, exactly the old `createTables`; `epoch_shape_upgrades`); `migrate.mjs`;
+    `migrations.ts` (behind and ahead), `upgrades.ts`, `transfer.ts` (export and import); in
+    `store.ts` the row-shape guard, the epoch, `runUpgrades`, `replay`, `changeEpoch`; health
+    with `current`, `ahead`, `behind`; `backend.mjs health`, `seed`, `export`, `import`,
+    `upgrades`, `replay`, `epoch`; the five workflows, `.squawk.toml`, `.env.example`.
+  - **A real bug found by the first run on Neon**: `json_to_recordset($1::json)` works on PGlite
+    and fails on the `postgres` driver, which JSON-encodes a parameter cast to `json` (the
+    database then sees a JSON string, "cannot call json_to_recordset on a scalar"). Every command
+    would have failed in production. A JSON parameter now goes as `($1::text)::json`.
+  - Seen on PGlite: old `createTables` and migration 1 give the same catalog (87 entries, no
+    difference); migrate twice (2 files, then 0); the main flow; export, import, export again
+    identical; a failing migration and a no-transaction file.
+  - Seen on Neon (branch `dev`, through the `postgres` driver, a production build with
+    `VITE_PROTOTYPE=0`): migrate; health `current`; `setup`; the seed (1347 rows); a person made
+    by the operator; a venue, a group, a championship with six games whose ids the server made,
+    players placed, a game started, three goals, finished. Another client's feed named
+    `matches`, `matchEvents`, `competitions`, `competitionLog`; the writer's named nothing; the
+    feed carries the epoch. A repeated command id landed once; a refused command (404) stored
+    nothing and `find <code>` returned it. A row upgrade ran once through `migrate.mjs upgrade`
+    (one row, a `seq`, `players` in the feed), the second run did nothing, and without a token
+    it is skipped. The request lines carry `dbMs`, `dbQueries`, `lockWaitMs`, the actor and
+    `changeSeq`: the request context reaches the driver's transactions. No connection string or
+    token in any log.
+  - Seen on Neon, on a second short-lived branch (deleted): a photo uploaded; export (1389 rows,
+    13 commands, 3 sessions, 1 file) imported into the empty branch and exported again: the
+    same 1408 records; the same session cookie and the photo work there; a second import 409.
+    A store one row shape ahead of the build: write 503 `outdated`, read 200, health
+    `rows.writable: false`. A migration failing at its second statement: exit 1, the table of
+    its first statement absent, nothing recorded. `CONCURRENTLY` in a transactional file refused
+    before running; the same in a marked file applied. A database with migrations the build
+    does not know: health 200 `ahead`, a command 204. A migration record removed: a new
+    instance answers 503 `behind` on health, the API and admin; put back, the same instance
+    serves within 2.5 s; and migrating under a warm `behind` instance brings it to `current`.
+  - Seen on Neon, two migrators at once: the first applied three files (one sleeping 4 s), the
+    second printed `migrate.waiting` and then applied 0. With `MIGRATE_LOCK_WAIT=1` the second
+    exits 1 naming the lock and the first is unharmed. `MIGRATE_STATEMENT_TIMEOUT=1s` cancels a
+    slow file and leaves nothing.
+  - Seen on Neon, restore: `dev` restored to a moment before a "bad" command with a server warm;
+    the kept branch given a compute and exported; `replay --after <seq> --skip <bad>` applied
+    the six commands that should stand with the ids they had the first time (the games' ids
+    identical), a second replay changed nothing; before `epoch` the warm instance still showed
+    the bad goal and not a new one; after it, the right state, writes working, no error logged,
+    and a feed asked from the old cursor carries the new epoch.
+  - `.output/public` has neither `pg_advisory_xact_lock` nor `store_rows`. First script (gzip,
+    root preloads, 23 files, four builds with only `signals.ts` differing, which gained the
+    epoch check): prototype 229,355 -> 229,345 B, real 229,611 -> 229,607 B. It did not grow.
+    (Package 2's figures above were taken with another script and are not comparable.)
+  - **Not exercised**: Squawk (the download was refused on this machine); every workflow, and so
+    the Vercel CLI flow (build, deploy without the address, promote, roll back), the rehearsal,
+    the schema diff comment, the preview and its seed, the scheduled export; an older *build*
+    against a newer database (`ahead` was produced by adding migrations the build does not know,
+    not by building package 2); the browser's reaction to a new epoch (the server side was
+    seen); `production`, which was never touched and has no tables.
+  - **Open, for the owner**: the switch-over steps in `docs/operations.md` (secrets, turning
+    off Vercel's deploy of `main`, the `preview` branch, the Launch plan, a bucket for the
+    export). `/api/health` says `current` where it said `ok`: point any check at the status
+    code. A replay brings back commands only, not operator changes, sessions or uploads made
+    after the moment. Each restore keeps one branch for good. `dev` was deleted and made again
+    from `production` at the end (its restore parents could not be deleted otherwise) and
+    migrated; it holds no data. Next: package 4.
 
 ## Running it locally
 
@@ -346,12 +481,21 @@ In a second terminal, with the same `ADMIN_TOKEN`:
 
 ```
 $env:APP_URL = 'http://localhost:3187'
+node scripts/backend.mjs health               # 503 `behind` until the migrations are applied
 node scripts/backend.mjs setup
 node scripts/backend.mjs person Ana Silva     # prints her sign-in link
 node scripts/backend.mjs people
 node scripts/backend.mjs link <playerId>      # a new link for someone
-node scripts/backend.mjs export > backup.json
+node scripts/backend.mjs export --out backup.ndjson
+```
+
+The tables come from the migrations. PGlite is one process, so migrate **before** starting the
+server (or stop it first), with the same `DATABASE_URL`:
+
+```
+$env:DATABASE_URL = 'pglite://./.data/pglite'; node scripts/migrate.mjs
 ```
 
 Opening a sign-in link signs that browser in. `.data/` is ignored by git; deleting the folder
-starts over. Stop the server when done.
+starts over. Stop the server when done. After changing `schema.ts`: `pnpm db:generate` (from the
+root), read the SQL it wrote, `pnpm db:migrate`.

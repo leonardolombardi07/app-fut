@@ -1,0 +1,9 @@
+# Squawk lints every new migration in a pull request (.github/workflows/ci.yml).
+# The migrator runs each file in one transaction unless it starts with
+# "-- migrate:no-transaction"; CI passes --no-assume-in-transaction for those.
+pg_version = "17.0"
+assume_in_transaction = true
+
+# The store keeps documents in jsonb and its ids are text made by the caller:
+# these two rules argue with decisions docs/backend.md already made.
+excluded_rules = ["prefer-bigint-over-int", "prefer-identity"]

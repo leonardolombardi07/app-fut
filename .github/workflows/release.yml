@@ -1,0 +1,125 @@
+name: Release
+
+# The only thing that migrates and deploys production (docs/backend.md,
+# "Migrations and rollback"; docs/operations.md, "Deploying").
+#
+# Until the secrets below exist it only checks `main`, as CI did before, and
+# Vercel's own deploy of `main` goes on as today. The switch-over is a list of
+# steps in docs/operations.md.
+on:
+  push:
+    branches: [main]
+
+# One release at a time, and a running one is never cancelled: a migration cut
+# short is the worst moment to stop. A newer push waits; if several wait, only
+# the newest runs, which is fine because migrations are cumulative.
+concurrency:
+  group: production-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+      DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+      ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # The public address, for the last look after the release is promoted.
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm exec turbo run build typecheck
+      - run: pnpm db:check
+
+      - name: Is this repository switched over to released deploys
+        id: gate
+        run: |
+          missing=""
+          for name in NEON_API_KEY NEON_PROJECT_ID DATABASE_URL_UNPOOLED ADMIN_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PRODUCTION_URL; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Release skipped (checks only): not set:$missing. Vercel's own deploy of main is still what ships (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Does this release change the database
+        id: carries
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          status=$(node apps/web/scripts/migrate.mjs status)
+          echo "$status"
+          pending=$(echo "$status" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=s.trim().split('\n').map(x=>JSON.parse(x)).find(x=>x.event==='migrate.status');console.log(l?l.pending.length:0)})")
+          upgrades=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- apps/web/src/lib/server/upgrades.ts | wc -l)
+          if [ "$pending" -gt 0 ] || [ "$upgrades" -gt 0 ]; then echo "database=true" >> "$GITHUB_OUTPUT"; else echo "database=false" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Keep the state before it (a branch, for 7 days)
+        # Only for a release that carries a migration or a row upgrade: a project holds 10 branches.
+        if: steps.carries.outputs.database == 'true'
+        run: |
+          expires=$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)
+          npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
+            --name "pre-release/${GITHUB_SHA::12}" --parent production --expires-at "$expires" --no-secrets --output json > /dev/null
+          echo "::notice::The state before this release is the Neon branch pre-release/${GITHUB_SHA::12}, kept for 7 days."
+
+      - name: Migrate production
+        if: steps.gate.outputs.ready == 'true'
+        run: node apps/web/scripts/migrate.mjs
+
+      - name: Build and deploy, without the address yet
+        id: deploy
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@68.7.0 build --prod --token="$VERCEL_TOKEN"
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Deployed, not yet promoted: $url"
+
+      - name: Row upgrades, by the new build
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ steps.deploy.outputs.url }}
+        run: node apps/web/scripts/migrate.mjs upgrade
+
+      - name: The new build must say it is current
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          APP_URL: ${{ steps.deploy.outputs.url }}
+        # Anything else and the job fails here: the release was never given the address.
+        run: node apps/web/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"
+
+      - name: Promote
+        if: steps.gate.outputs.ready == 'true'
+        run: npx --yes vercel@68.7.0 promote "${{ steps.deploy.outputs.url }}" --yes --token="$VERCEL_TOKEN"
+
+      - name: The address must say the same, or the release is rolled back
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if APP_URL="$PRODUCTION_URL" node apps/web/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::Production does not report this release as current: rolling back to the deployment before it."
+          npx --yes vercel@68.7.0 rollback --yes --token="$VERCEL_TOKEN"
+          exit 1
