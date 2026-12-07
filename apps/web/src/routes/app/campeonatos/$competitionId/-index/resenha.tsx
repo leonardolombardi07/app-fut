@@ -1,5 +1,8 @@
 import {
+  awardVoteDays,
   awardVoting,
+  bestOf,
+  bestOfWinner,
   competitionAwards,
   displayName,
   type ChampionshipNumbers,
@@ -9,15 +12,23 @@ import {
   type TeamId,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { Trophy } from 'lucide-react'
-import { useMemo, type ReactNode } from 'react'
+import { Lock, Trophy } from 'lucide-react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { StageCard } from '@/components/ui/card'
-import { submitCompetitionBallot, useCompetitionPolls, usePlayers, useViewer } from '@/lib/data'
+import {
+  closeCompetitionVote,
+  submitCompetitionBallot,
+  useCompetitionPolls,
+  useNow,
+  usePlayers,
+  useViewer,
+} from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { dot } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { BestOfCard } from '../../../-shared/best-of/best-of-card'
+import { ConfirmDelete } from '../../../-shared/confirm-delete'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { Section } from '../../../-shared/screen'
 import { TeamLink } from '../-shared/team-link'
@@ -67,7 +78,9 @@ function leaders<Row>(
  * went by its numbers (the champion and the podium, the top scorer, the best
  * attack and defence) and the vote for its awards, the pelada's ranked ballot
  * about the whole championship. Voting opens when the championship ends;
- * until then each award says so.
+ * until then each award says so. It closes by itself after `awardVoteDays`,
+ * or when an organizer closes it (asked first: nothing reopens it); closed,
+ * the card names who won each award and nobody votes.
  */
 export function Resenha({
   championship,
@@ -86,15 +99,30 @@ export function Resenha({
   const players = usePlayers()
   const { competition, matches, events, view, teams, scorers } = championship
   const polls = useCompetitionPolls(competition.id)
+  const now = useNow()
+  const [closing, setClosing] = useState(false)
   const voting = useMemo(
     () =>
       awardVoting({
         competition,
+        now,
         matches,
         eventsByMatch: events,
         positionOf: (playerId) => players.get(playerId)?.position,
       }),
-    [competition, matches, events, players],
+    [competition, now, matches, events, players],
+  )
+  const vote = voting.vote
+  /* Who each award crowned: a level top, or no ballot, crowns nobody. */
+  const crowned = useMemo(
+    () =>
+      competitionAwards.map((award) => ({
+        award,
+        winner: bestOfWinner(
+          bestOf(polls.find((row) => row.award === award)?.ballots ?? []).standings,
+        ),
+      })),
+    [polls],
   )
 
   const champion = view.champion
@@ -153,7 +181,7 @@ export function Resenha({
   return (
     <Section
       title={intl.formatMessage({ id: 'championship.recap.title' })}
-      help={intl.formatMessage({ id: 'championship.recap.help' })}
+      help={intl.formatMessage({ id: 'championship.recap.help' }, { days: awardVoteDays })}
     >
       <div
         className="grid grid-cols-1 items-start gap-6 @3xl/hub:grid-cols-2 @6xl/hub:grid-cols-3"
@@ -238,6 +266,23 @@ export function Resenha({
                   <FormattedMessage id="championship.recap.conceded" values={{ count: fewest }} />
                 </Fact>
               ) : null}
+              {vote.kind === 'closed'
+                ? crowned.map(({ award, winner }) => (
+                    <Fact
+                      key={award}
+                      label={<FormattedMessage id={awardWords[award].title} />}
+                      testId={`recap-${award}`}
+                    >
+                      {winner === null ? (
+                        <span className="font-normal text-on-stage-muted">
+                          <FormattedMessage id="championship.award.level" />
+                        </span>
+                      ) : (
+                        <span className="text-volt">{names([winner])}</span>
+                      )}
+                    </Fact>
+                  ))
+                : null}
               <Fact label={<FormattedMessage id="championship.recap.games" />} testId="recap-games">
                 {intl.formatNumber(numbers.games)}
               </Fact>
@@ -251,6 +296,45 @@ export function Resenha({
               )}
             </dl>
           )}
+          {vote.kind === 'open' ? (
+            <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-stage-line pt-3">
+              <p
+                className="min-w-0 flex-1 text-sm text-on-stage-muted"
+                data-testid="award-vote-until"
+              >
+                {vote.closesAt === undefined ? (
+                  <FormattedMessage id="championship.award.open" />
+                ) : (
+                  <FormattedMessage
+                    id="championship.award.openUntil"
+                    values={{
+                      date: intl.formatDate(vote.closesAt, {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        timeZone: competition.timeZone,
+                      }),
+                    }}
+                  />
+                )}
+              </p>
+              {manages ? (
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full border border-stage-line px-4 text-sm font-semibold text-on-stage hover:border-volt focus-visible:outline-2 focus-visible:outline-volt"
+                  data-testid="award-vote-close"
+                  onClick={() => {
+                    setClosing(true)
+                  }}
+                >
+                  <Lock aria-hidden="true" className="size-4" />
+                  <FormattedMessage id="championship.award.close" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </StageCard>
         {competitionAwards.map((award) => {
           const poll = polls.find((row) => row.award === award)
@@ -262,11 +346,13 @@ export function Resenha({
                 title: <FormattedMessage id={awardWords[award].title} />,
                 ballot: intl.formatMessage({ id: awardWords[award].ballot }),
                 cannot: <FormattedMessage id="championship.award.cannot" />,
-                ...(voting.open
-                  ? {}
-                  : { waiting: <FormattedMessage id="championship.award.waiting" /> }),
+                ...(vote.kind === 'waiting'
+                  ? { waiting: <FormattedMessage id="championship.award.waiting" /> }
+                  : {}),
+                open: <FormattedMessage id="championship.award.ranking" />,
               }}
               poll={poll}
+              closed={vote.kind === 'closed'}
               candidates={voting.candidates[award]}
               players={players}
               viewerId={viewer.playerId}
@@ -279,6 +365,15 @@ export function Resenha({
           )
         })}
       </div>
+      <ConfirmDelete
+        open={closing}
+        onOpenChange={setClosing}
+        title={intl.formatMessage({ id: 'championship.award.close.title' })}
+        description={intl.formatMessage({ id: 'championship.award.close.description' })}
+        confirm={intl.formatMessage({ id: 'championship.award.close' })}
+        testId="award-vote-close-dialog"
+        onConfirm={() => closeCompetitionVote({ competitionId: competition.id })}
+      />
     </Section>
   )
 }

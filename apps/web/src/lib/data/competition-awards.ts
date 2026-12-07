@@ -39,6 +39,14 @@ export function setCompetitionDescription(input: {
 }
 
 /**
+ * Close the awards' vote before its days run out. Nothing reopens it, so the
+ * screen asks first.
+ */
+export function closeCompetitionVote(input: { competitionId: string }): Promise<boolean> {
+  return send('closeCompetitionVote', { competitionId: CompetitionId.parse(input.competitionId) })
+}
+
+/**
  * The viewer's ranking for one award of a championship, sent whole, as a
  * pelada's is (`submitBallot`). An empty ranking takes it back.
  */

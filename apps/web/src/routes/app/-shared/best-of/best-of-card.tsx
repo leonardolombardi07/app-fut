@@ -30,6 +30,8 @@ export type BestOfWords = {
   cannot: ReactNode
   /** Said in place of the vote while it has not opened; absent, it is open. */
   waiting?: ReactNode
+  /** Said while it is open, in place of the pelada's line: until when, for one with a deadline. */
+  open?: ReactNode
 }
 
 /**
@@ -46,12 +48,15 @@ export function BestOfCard({
   players,
   viewerId,
   mayVote,
+  closed: closedByCaller,
   testId = 'best-of',
 }: {
   words: BestOfWords
   onSubmit: SubmitRanking
   /** The poll's ballots and state; none until the first ballot. */
-  poll: Pick<BestPlayerPoll, 'ballots' | 'status'> | undefined
+  poll: (Pick<BestPlayerPoll, 'ballots'> & { status?: BestPlayerPoll['status'] }) | undefined
+  /** For a vote whose closing is not the poll's own state (a championship's): overrides it. */
+  closed?: boolean
   candidates: readonly PlayerId[]
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
@@ -67,7 +72,7 @@ export function BestOfCard({
     () => ballots.find((ballot) => ballot.voterId === viewerId)?.ranking ?? [],
     [ballots, viewerId],
   )
-  const closed = poll?.status === 'closed'
+  const closed = closedByCaller ?? poll?.status === 'closed'
   const standings =
     view === 'all'
       ? result.standings
@@ -99,7 +104,7 @@ export function BestOfCard({
             ) : words.waiting !== undefined ? (
               words.waiting
             ) : (
-              <FormattedMessage id="recap.best.open" />
+              (words.open ?? <FormattedMessage id="recap.best.open" />)
             )}
           </p>
         </div>

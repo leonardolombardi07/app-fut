@@ -476,6 +476,15 @@ export const Competition = z
     series: SeriesPlace.optional(),
     /** What the organizers wrote about it, shown in "Sobre o campeonato" (`setCompetitionDescription`). */
     description: Markdown.optional(),
+    /**
+     * When its champion became known, stamped by the server; gone again if a
+     * corrected result leaves it running. The awards' vote counts its days
+     * from here (`awardVote`). Absent on one that ended before the stamp
+     * existed: its vote has no deadline.
+     */
+    finishedAt: Instant.optional(),
+    /** When an organizer closed the awards' vote (`closeCompetitionVote`); gone with `finishedAt`. */
+    voteClosedAt: Instant.optional(),
   })
   .refine(
     (competition) => stagesProblem(competition.stages) === undefined,

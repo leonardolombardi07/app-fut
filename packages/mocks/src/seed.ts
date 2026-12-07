@@ -1428,6 +1428,11 @@ export function createSeed(now: Date): Seed {
     referees?: { id: string; name: string; teamId: string | null }[]
     /** More venues the games use. */
     places?: { venueId: string; courtIds: string[] }[]
+    /**
+     * Days since its last result was written down, when that was later than
+     * the game: the awards' vote counts from there, so this one is still open.
+     */
+    settledDaysAgo?: number
     /** Points for the winner and the loser of a level game's shoot-out, in every table stage. */
     shootoutPoints?: { win: number; loss: number }
     /**
@@ -1595,7 +1600,17 @@ export function createSeed(now: Date): Seed {
     )
     const view = championshipOf(row, own, log, [])
     matches.push(...reconcile(row, own, log, view).create)
-    if (view.champion !== undefined) row.status = 'finished'
+    if (view.champion !== undefined) {
+      row.status = 'finished'
+      /* It ended with its last game: the awards' vote counts its days from there. */
+      const ended = own
+        .flatMap((game) => (game.endedAt === undefined ? [] : [game.endedAt]))
+        .sort()
+        .at(-1)
+      if (input.settledDaysAgo !== undefined) {
+        row.finishedAt = Instant.parse(iso(nowMs - input.settledDaysAgo * day))
+      } else if (ended !== undefined) row.finishedAt = ended
+    }
     /* Four weeks after its last planned game: room for the rounds the results still open. */
     const lastDay = own
       .flatMap((game) =>
@@ -1921,6 +1936,8 @@ export function createSeed(now: Date): Seed {
     firstRound: -60,
     results: 'favourite',
     series: { seriesId: seedIds.series, season: 1, division: 2 },
+    /* Its vote is open; the first division's days have run out. */
+    settledDaysAgo: 2,
     teams: [
       { id: 'lb-flamengo', name: 'Flamengo Praia', colour: 'red' },
       { id: 'lb-laranjeiras', name: 'Laranjeiras', colour: 'white' },

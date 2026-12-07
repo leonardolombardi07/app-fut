@@ -560,7 +560,7 @@ export const championship = {
     'Este campeonato não é de um grupo: ninguém o organiza por aqui.',
   'championship.recap.title': 'Resenha do campeonato',
   'championship.recap.help':
-    'O campeonato contado pelos números e pelo voto: quem jogou e a organização montam o ranking do craque e do melhor goleiro quando ele termina.',
+    'O campeonato contado pelos números e pelo voto: quem jogou e a organização montam o ranking do craque e do melhor goleiro quando ele termina. A votação fica aberta por {days, plural, one {# dia} other {# dias}}, ou até a organização encerrar; depois o resultado não muda.',
   'championship.recap.kicker': '[ Resenha ] {name}',
   'championship.recap.running': 'Em disputa',
   'championship.recap.ahead': 'A bola ainda não rolou',
@@ -583,4 +583,12 @@ export const championship = {
   'championship.award.bestKeeper.ballot': 'Ranquear o melhor goleiro',
   'championship.award.cannot': 'Só quem jogou o campeonato monta um ranking.',
   'championship.award.waiting': 'A votação abre quando o campeonato terminar.',
+  'championship.award.ranking': 'Cada um monta seu ranking. Dá para mudar até a votação encerrar.',
+  'championship.award.open': 'Votação aberta até a organização encerrar.',
+  'championship.award.openUntil': 'Votação aberta até {date}.',
+  'championship.award.close': 'Encerrar votação',
+  'championship.award.close.title': 'Encerrar a votação dos melhores do campeonato?',
+  'championship.award.close.description':
+    'O resultado fica como está e ninguém mais vota no craque nem no melhor goleiro. Não dá para reabrir.',
+  'championship.award.level': 'Sem vencedor',
 } as const
