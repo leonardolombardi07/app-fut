@@ -11,7 +11,7 @@ import { needlesOf, normalize } from '@/lib/search'
 import { CountBadge } from '../data-table/count-badge'
 import { ExpandingSearch } from '../data-table/expanding-search'
 import { PlayerPanel, opened, type OpenPlayer } from '../player-panel'
-import { PeekProvider } from '../player-peek'
+import { PeekProvider, useCloseSide } from '../player-peek'
 import { PlayerRow } from '../player-row'
 import { rosterSectionTitle, rosterSections, sectionOf } from '../roster-section'
 import { HeaderAction, Section } from '../screen'
@@ -126,6 +126,7 @@ function MemberRoster({
   /* One column beside the table at a time: an attribute asked about from a header replaces the player. */
   const [attribute, setAttribute] = useState<AttributeRef>()
   const split = useSplitView()
+  const closeSide = useCloseSide()
   /* The screen and what opens beside it: a player opened does not turn the table into the list. */
   const view = useView(routing.search.vista, container)
   /* Adding to the group is the group's page; a pelada and a championship add from their own boards. */
@@ -136,6 +137,8 @@ function MemberRoster({
     routing.onSearch({ vista: next })
   }
   function openFromPage(playerId: PlayerId): void {
+    /* Inside a hub the shell's own column goes, so the two never stack. */
+    if (place.scope !== 'group') closeSide?.()
     setAttribute(undefined)
     setOpen(opened(open, playerId))
   }
@@ -243,6 +246,7 @@ function MemberRoster({
               onOpenPlayer={openFromPage}
               openId={open?.playerId}
               onAttributeInfo={(next) => {
+                if (place.scope !== 'group') closeSide?.()
                 setOpen(undefined)
                 setAttribute(next)
               }}

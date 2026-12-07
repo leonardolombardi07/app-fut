@@ -177,6 +177,7 @@ function Scoped({
     ownerName: group?.name ?? competition.name,
     path: `/app/campeonatos/${competition.id}/jogadores`,
     member,
+    memberships: member?.memberships ?? [],
     people,
     sections,
     tiesAmong: among,

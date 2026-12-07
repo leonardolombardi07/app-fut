@@ -107,6 +107,7 @@ function GroupPlayers({ groupId }: { groupId: GroupId }) {
     ownerName: group?.name ?? '',
     path: `/app/grupo/${groupId}/jogadores`,
     member,
+    memberships,
     people,
   }
   function onSearch(next: Partial<PlayersAddress>): void {

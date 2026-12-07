@@ -54,6 +54,12 @@ export type PlayersPlace = {
   /** The address of this screen, for a shared card's link: `/app/.../jogadores`. */
   path: string
   member: PlayersMember | undefined
+  /**
+   * The group's people, for the numbers' table to tell members from guests:
+   * the group's page shows them to anyone; a pelada's guest and someone from
+   * outside a championship get none.
+   */
+  memberships: readonly Membership[]
   /** The people of the scope: the group's, who comes to the pelada, who plays the championship. */
   people: readonly PlayersPerson[]
   /** How someone from outside reads them: in blocks (by team), else one list. */

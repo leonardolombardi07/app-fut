@@ -219,15 +219,23 @@ export function Numbers({
    */
   function peek(playerId: PlayerId, options: PeekOptions = {}): void {
     if (member !== undefined) {
+      own()
       setSide({ kind: 'player', open: nextOpen(openPlayer, playerId) })
       return
     }
     setSide(undefined)
     outerPeek?.(playerId, { ...options, full: tableFull || options.full === true })
   }
+  /*
+   * Inside a hub the shell may show a player or a view beside the screen:
+   * what opens in this screen's column replaces it, so the two never stack.
+   */
+  function own(): void {
+    if (place.scope !== 'group') closeSide?.()
+  }
   function setOpened(ranking: OpenRanking | undefined): void {
     /* The ranking takes this screen's column: whatever the shell shows beside it goes. */
-    if (ranking !== undefined && member === undefined) closeSide?.()
+    if (ranking !== undefined) own()
     setSide(ranking === undefined ? undefined : { kind: 'ranking', ranking })
   }
   function openView(key: string, render: SideRender): void {
@@ -236,6 +244,7 @@ export function Numbers({
       openSide(key, render)
       return
     }
+    own()
     setSide({ kind: 'view', key, render })
   }
 
@@ -267,9 +276,14 @@ export function Numbers({
   /* Off the tabs that rank there is no cap, so "Você" never loses its own player. */
   const dayGames = drawnRanking ? chosenDayGames : everyDayGame
   const needed = useMemo(() => gamesRange(drawnGames, stats), [drawnGames, stats])
-  /* On one pelada who counts is said in the day's matches: the one asked for, else any. */
-  const minGames = oneDay ? (dayGames.min ?? 1) : needed.min
-  const sample: Sample | undefined = oneDay ? { unit: 'matches', count: minGames } : undefined
+  /*
+   * Who has played enough is counted in days, as everywhere; on one pelada it
+   * is said in the day's matches: the one asked for, else any.
+   */
+  const minGames = needed.min
+  const sample: Sample | undefined = oneDay
+    ? { unit: 'matches', count: dayGames.min ?? 1 }
+    : undefined
   /* The lists' statistics: without whoever the maximum leaves out. */
   const listed = useMemo(
     () => (oneDay ? playersByGames(stats, dayGames) : capPlayers(stats, needed.max)),
@@ -497,7 +511,18 @@ export function Numbers({
   if (blank !== undefined) {
     return (
       <PlayersFrame place={place} containerRef={container}>
-        {tabsOf(<div className="pt-4">{blank}</div>)}
+        {tabsOf(
+          <div className="flex flex-col gap-4 pt-4">
+            {blank}
+            {/* What a scope adds to its rankings does not wait for a game: a championship's rule of cards. */}
+            {tab === 'rankings' ? (
+              <>
+                {extras.rankingsLead}
+                {extras.rankingsTail}
+              </>
+            ) : null}
+          </div>,
+        )}
       </PlayersFrame>
     )
   }
@@ -637,7 +662,7 @@ export function Numbers({
                 key={ordem ?? 'goals'}
                 stats={listed.players}
                 players={players}
-                memberships={member?.memberships ?? []}
+                memberships={place.memberships}
                 minGames={minGames}
                 {...(sample === undefined ? {} : { sample })}
                 initialSort={ordem ?? 'goals'}

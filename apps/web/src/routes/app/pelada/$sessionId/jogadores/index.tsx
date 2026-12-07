@@ -111,6 +111,7 @@ function SessionPlayers({
     ownerName: group?.name ?? '',
     path: `/app/pelada/${session.id}/jogadores`,
     member,
+    memberships: member?.memberships ?? [],
     people,
     tiesAmong: among,
     affinityFirst: squad.poolIds,
