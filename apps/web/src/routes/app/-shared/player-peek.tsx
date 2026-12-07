@@ -232,7 +232,7 @@ export function PeekHost({
 }) {
   const [shown, setShown] = useState<Shown>()
   const [side, setSide] = useState<{ key: string; render: SideRender }>()
-  const { pathname } = useLocation()
+  const pathname = useLocation({ select: (location) => location.pathname })
   useEffect(() => {
     setShown(undefined)
     setSide(undefined)

@@ -39,7 +39,7 @@ function AppLayout() {
   useAppTheme()
   /* Outside the data's boundary, so no step is missed while the shell loads. */
   useHistoryTrail()
-  const { pathname } = useLocation()
+  const pathname = useLocation({ select: (location) => location.pathname })
   return (
     /*
      * Progressive: the shell shows once its own reads are in, and each screen
@@ -76,7 +76,7 @@ function Shell() {
   useLoadGrace()
   const viewer = useViewer()
   const groupId = useShownGroupId(viewer.playerId)
-  const { pathname } = useLocation()
+  const pathname = useLocation({ select: (location) => location.pathname })
   const immersive = isImmersive(pathname)
 
   return (
