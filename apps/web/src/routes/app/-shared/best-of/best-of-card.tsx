@@ -8,37 +8,55 @@ import {
   type PlayerId,
 } from '@repo/domain'
 import { Info, ListOrdered, Trophy } from 'lucide-react'
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
-import { PlayerLink } from '../../../../-shared/player-peek'
-import { BallotSheet, Place } from './ballot-sheet'
+import { PlayerLink } from '../player-peek'
+import { BallotSheet, Place, type SubmitRanking } from './ballot-sheet'
 
 type View = 'all' | 'organizer' | 'player'
 const views: readonly View[] = ['all', 'organizer', 'player']
 
+/** What a best-of card says about itself: a pelada's, or one award of a championship. */
+export type BestOfWords = {
+  /** The card's heading: "Melhores da pelada", "Craque do campeonato". */
+  title: ReactNode
+  /** The ballot sheet's title. */
+  ballot: string
+  /** Said to someone who may not vote. */
+  cannot: ReactNode
+  /** Said in place of the vote while it has not opened; absent, it is open. */
+  waiting?: ReactNode
+}
+
 /**
- * "Melhores da pelada": the combined ranking, and the organizers' and the
- * players' own, each with its share. Celebration register: a ranking.
+ * "Melhores da pelada", and each award of a championship: the combined
+ * ranking, and the organizers' and the players' own, each with its share.
+ * Celebration register: a ranking. What is voted on is the caller's: it gives
+ * the ballots, who can be named, the words and how a ranking is sent.
  */
 export function BestOfCard({
-  sessionId,
+  words,
+  onSubmit,
   poll,
   candidates,
   players,
   viewerId,
   mayVote,
+  testId = 'best-of',
 }: {
-  sessionId: string
-  /** The session's poll; none until the first ballot of a session finished before polls. */
-  poll: BestPlayerPoll | undefined
+  words: BestOfWords
+  onSubmit: SubmitRanking
+  /** The poll's ballots and state; none until the first ballot. */
+  poll: Pick<BestPlayerPoll, 'ballots' | 'status'> | undefined
   candidates: readonly PlayerId[]
   players: ReadonlyMap<PlayerId, Player>
   viewerId: PlayerId
   mayVote: boolean
+  testId?: string
 }) {
   const name = useId()
   const [view, setView] = useState<View>('all')
@@ -68,16 +86,18 @@ export function BestOfCard({
   )
 
   return (
-    <StageCard data-testid="best-of" className="p-0">
+    <StageCard data-testid={testId} className="p-0">
       <header className="flex items-start gap-3 p-4 pb-3">
         <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 font-stencil text-4xl leading-none uppercase">
-            <FormattedMessage id="recap.best.title" />
+            {words.title}
             <Trophy aria-hidden="true" className="size-7 shrink-0 text-volt" />
           </h2>
           <p className="mt-1 text-sm text-on-stage-muted">
             {closed ? (
               <FormattedMessage id="recap.best.closed" />
+            ) : words.waiting !== undefined ? (
+              words.waiting
             ) : (
               <FormattedMessage id="recap.best.open" />
             )}
@@ -156,11 +176,11 @@ export function BestOfCard({
       )}
 
       <div className="p-4">
-        {mayVote && !closed ? (
+        {words.waiting !== undefined ? null : mayVote && !closed ? (
           <Button
             fullWidth
             className="bg-volt text-on-volt"
-            data-testid="best-of-rank"
+            data-testid={`${testId}-rank`}
             onClick={() => {
               setOpen(true)
             }}
@@ -173,16 +193,15 @@ export function BestOfCard({
             )}
           </Button>
         ) : closed ? null : (
-          <p className="text-sm text-on-stage-muted">
-            <FormattedMessage id="recap.best.cannot" />
-          </p>
+          <p className="text-sm text-on-stage-muted">{words.cannot}</p>
         )}
       </div>
 
       <BallotSheet
         open={open}
         onOpenChange={setOpen}
-        sessionId={sessionId}
+        title={words.ballot}
+        onSubmit={onSubmit}
         candidates={others}
         players={players}
         mine={mine}

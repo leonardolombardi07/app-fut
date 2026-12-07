@@ -258,12 +258,18 @@ export function useCourts(competition: Competition): readonly Court[] {
 export function ChampionshipHub({
   competition,
   area,
+  standings,
   fill = false,
   deep = false,
   children,
 }: {
   competition: Competition
   area: ChampionshipArea
+  /**
+   * The view of the phase being played, where the standings tab leads: a
+   * format with tables and brackets opens the one people are following.
+   */
+  standings?: 'table' | 'bracket' | undefined
   /** A page under the area (a game): back returns to the area instead of leaving the championship. */
   deep?: boolean
   /** The area takes exactly the screen's height on wide screens, as a board does. */
@@ -313,7 +319,10 @@ export function ChampionshipHub({
   }
   const shownTabs = tabs.flatMap((item) => {
     const links: AreaLink[] = item.areas.filter(visible).map((each) => areaLinks[each])
-    const first = links[0]
+    const first =
+      (item.tab === 'standings'
+        ? links.find((link) => link.area === area || link.area === standings)
+        : undefined) ?? links[0]
     return first === undefined ? [] : [{ ...item, first, links }]
   })
   const moreAreas = more.filter(visible)
@@ -324,7 +333,10 @@ export function ChampionshipHub({
   const params = { competitionId: competition.id }
   /** A tab's icon; standings that are only a bracket show one. */
   function iconOf(item: (typeof shownTabs)[number], className: string): ReactNode {
-    const Icon = item.tab === 'standings' && item.first.area === 'bracket' ? Network : item.Icon
+    const Icon =
+      item.tab === 'standings' && item.links.length === 1 && item.first.area === 'bracket'
+        ? Network
+        : item.Icon
     return <Icon aria-hidden="true" className={className} />
   }
   const barItems: HubBarItem[] = [
@@ -517,7 +529,11 @@ export function ChampionshipHub({
                 </Menu>
               )}
             </nav>
-            {!deep && currentTab && currentTab.links.length > 1 ? (
+            {/* The standings' views are its phases, named on the screen itself (`PhaseNav`, C16.21). */}
+            {!deep &&
+            currentTab &&
+            currentTab.tab !== 'standings' &&
+            currentTab.links.length > 1 ? (
               <nav
                 aria-label={intl.formatMessage({ id: currentTab.label })}
                 className="scroll-strip flex gap-4 overflow-x-auto px-4 md:-mb-2 @2xl/hub:px-8"

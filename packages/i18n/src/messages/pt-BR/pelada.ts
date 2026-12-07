@@ -45,7 +45,7 @@ export const pelada = {
   'hub.at': 'Às {time}',
   'hub.span': '{start} às {end}',
   'hub.areas': 'Áreas da pelada',
-  'hub.overview': 'Geral',
+  'hub.overview': 'Visão geral',
   'hub.matches': 'Partidas',
   'hub.teams': 'Times',
   'teamsDay.view': 'Ver os times',

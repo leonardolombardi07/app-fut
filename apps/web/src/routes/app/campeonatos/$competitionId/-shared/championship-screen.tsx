@@ -1,5 +1,5 @@
-import { CompetitionId } from '@repo/domain'
-import { type ReactNode } from 'react'
+import { CompetitionId, currentPhase, phasesOf } from '@repo/domain'
+import { useMemo, type ReactNode } from 'react'
 import { useCompetition } from '@/lib/data'
 import { useChampionship, type Championship } from '@/lib/competition/use-championship'
 import { NotFound } from '../../../-shared/not-found'
@@ -49,9 +49,18 @@ function Loaded({
 }) {
   const championship = useChampionship(competition)
   const manages = useManages(competition)
+  const { view, matches } = championship
+  /* The standings tab opens the phase being played, whichever its view. */
+  const standings = useMemo(() => currentPhase(phasesOf(view, matches))?.shape, [view, matches])
   return (
     <TeamNamesProvider place={{ kind: 'competition', competition }}>
-      <ChampionshipHub competition={competition} area={area} fill={fill} deep={deep}>
+      <ChampionshipHub
+        competition={competition}
+        area={area}
+        standings={standings}
+        fill={fill}
+        deep={deep}
+      >
         {children(championship, manages)}
       </ChampionshipHub>
     </TeamNamesProvider>

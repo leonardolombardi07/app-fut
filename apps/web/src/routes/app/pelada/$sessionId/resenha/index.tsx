@@ -22,6 +22,7 @@ import { StageCard } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import {
   castVote,
+  submitBallot,
   useGroup,
   usePlayers,
   usePolls,
@@ -39,7 +40,7 @@ import { SessionHub } from '../-shared/session-hub'
 import { useTeamPages } from '../-shared/team-link'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useSessionPlay } from '../-shared/use-session-play'
-import { BestOfCard } from './-index/best-of-card'
+import { BestOfCard } from '../../../-shared/best-of/best-of-card'
 import { Claims } from './-index/claims'
 import { LeaderFact } from './-index/leader-fact'
 import { useResenhaSide } from '../-shared/side-views'
@@ -450,7 +451,12 @@ function Recap({ session }: { session: Session }) {
             <DayTableCard table={table} leaders={leaders} sessionId={sessionId} pages={teamPages} />
           ) : null}
           <BestOfCard
-            sessionId={sessionId}
+            words={{
+              title: <FormattedMessage id="recap.best.title" />,
+              ballot: intl.formatMessage({ id: 'ballot.title' }),
+              cannot: <FormattedMessage id="recap.best.cannot" />,
+            }}
+            onSubmit={(ranking) => submitBallot({ sessionId, ranking })}
             poll={best?.kind === 'bestPlayer' ? best : undefined}
             candidates={summary.candidates}
             players={players}

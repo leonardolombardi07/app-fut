@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import {
   addPlayers,
   answerSession,
+  setSessionDescription,
   useGroup,
   useInvites,
   useMemberships,
@@ -18,6 +19,7 @@ import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { NotFound } from '../../-shared/not-found'
 import { SessionReviewsCard } from '../../-shared/reviews/session-reviews-card'
 import { Section } from '../../-shared/screen'
+import { AboutCard } from '../../-shared/about/about-card'
 import { AnswerPanel } from '../../-shared/session-panel'
 import { AttributeTable } from '../../-shared/skill/attribute-table/attribute-table'
 import { DaySummaryCard } from './-shared/day-summary'
@@ -32,13 +34,7 @@ import { useSessionDay } from './-shared/use-session-day'
 import { AddGuestSheet } from './-shared/presence/add-guest-sheet'
 import { NobodyYet } from './-shared/presence/nobody-yet'
 import { SessionSkeleton } from './-index/session-skeleton'
-import {
-  AboutCard,
-  AreaLink,
-  DayStripCard,
-  LatestMatchesCard,
-  LedgerCard,
-} from './-index/day-cards'
+import { AreaLink, DayStripCard, LatestMatchesCard, LedgerCard } from './-index/day-cards'
 import { useOpenParticipants } from './-shared/presence/participants-side'
 import { PresenceButton, unansweredCount } from './-shared/presence/presence'
 import { QuickActions, hasQuickActions } from './-index/quick-actions'
@@ -220,7 +216,19 @@ function SessionDetail({ session }: { session: Session }) {
   const writesAbout = manages
   const about =
     seesDay && (session.description !== undefined || writesAbout) ? (
-      <AboutCard key="about" session={session} editable={writesAbout} />
+      <AboutCard
+        key="about"
+        description={session.description}
+        editable={writesAbout}
+        words={{
+          title: intl.formatMessage({ id: 'session.about.title' }),
+          help: intl.formatMessage({ id: 'session.about.empty' }),
+          placeholder: intl.formatMessage({ id: 'session.about.placeholder' }),
+        }}
+        onSave={(description) => {
+          void setSessionDescription({ sessionId, description })
+        }}
+      />
     ) : null
 
   /*

@@ -14,6 +14,8 @@ import { useZonesFor } from '@/lib/competition/zones'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
 import { groupLetter } from '../-shared/group-letter'
+import { PhaseNav, shownPhase, usePhases } from '../-shared/phase-nav'
+import { StageSearch } from '../-shared/stage-search'
 import { TeamMark } from '../-shared/team-mark'
 import { TeamLink } from '../-shared/team-link'
 import { pageHead } from '@/lib/head'
@@ -21,25 +23,44 @@ import { teamNameById, useTeamName } from '@/lib/team-label'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/tabela/')({
   head: () => pageHead({ title: 'meta.competition.table.title' }),
+  validateSearch: StageSearch,
   component: TablesScreen,
 })
 
 function TablesScreen() {
   const { competitionId } = Route.useParams()
+  const { fase } = Route.useSearch()
   return (
     <ChampionshipScreen competitionId={competitionId} area="table">
-      {(championship, manages) => <Tables championship={championship} manages={manages} />}
+      {(championship, manages) => (
+        <Tables championship={championship} manages={manages} stageId={fase} />
+      )}
     </ChampionshipScreen>
   )
 }
 
-function Tables({ championship, manages }: { championship: Championship; manages: boolean }) {
+/** One phase's table (or its groups' tables), under the way between the phases. */
+function Tables({
+  championship,
+  manages,
+  stageId,
+}: {
+  championship: Championship
+  manages: boolean
+  /** The phase the address names, if any. */
+  stageId: string | undefined
+}) {
   const intl = useIntl()
   const { view, competition } = championship
   const zonesFor = useZonesFor(competition)
-  const states = view.stages.filter((state) => isTableStage(state.stage))
+  const phases = usePhases(championship)
+  const shown = shownPhase(phases, 'table', stageId)
+  const states = view.stages.filter(
+    (state) => isTableStage(state.stage) && state.stage.id === shown?.stage.id,
+  )
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
+      <PhaseNav championship={championship} phases={phases} shown={shown} />
       {states.map((state) => (
         <Section
           key={state.stage.id}

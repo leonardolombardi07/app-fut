@@ -6,7 +6,7 @@ import {
   type ReviewAbout,
   type Session,
 } from '@repo/domain'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -43,8 +43,9 @@ export function SessionReviewsCard({
 }
 
 /**
- * The same card about anything a review may be about: a pelada, or one
- * championship game (C12.45), whose facts need the championships' history.
+ * The same card about anything a review may be about: a pelada, one
+ * championship game (C12.45) or a whole championship (C16.22), whose facts
+ * need the championships' history.
  */
 export function ReviewsCard({
   groupId,
@@ -52,6 +53,7 @@ export function ReviewsCard({
   insights,
   history,
   allDone,
+  empty,
 }: {
   groupId: GroupId
   about: ReviewAbout
@@ -59,7 +61,12 @@ export function ReviewsCard({
   /** Championship links need it (`useAboutHistory`); a pelada's are read without. */
   history?: AboutHistory | undefined
   /** Said once everyone was reviewed: "desta pelada", "deste jogo". */
-  allDone: 'review.session.allDone' | 'review.game.allDone'
+  allDone: 'review.session.allDone' | 'review.game.allDone' | 'review.competition.allDone'
+  /**
+   * Said while there is nobody to review, where the card keeps its place
+   * whatever it holds (a championship's overview). Absent: no card then.
+   */
+  empty?: ReactNode
 }) {
   const intl = useIntl()
   const viewer = useViewer()
@@ -81,21 +88,31 @@ export function ReviewsCard({
     return { candidates: all, pending: all.filter((id) => !reviewed.has(id)) }
   }, [about, mine, players, refusal])
 
-  if (candidates.length === 0) return null
+  const heading = (
+    <div className="flex items-center gap-1">
+      <h2 className="font-semibold">
+        <FormattedMessage id="review.session.title" />
+      </h2>
+      {/* How reviewing works is an explanation, not something to read every time. */}
+      <FieldHelp
+        label={intl.formatMessage({ id: 'review.session.title' })}
+        help={intl.formatMessage({ id: 'review.session.body' })}
+      />
+    </div>
+  )
+  if (candidates.length === 0) {
+    return empty === undefined ? null : (
+      <Card className="flex flex-col gap-3" data-testid="session-reviews">
+        {heading}
+        <p className="text-sm text-text-muted">{empty}</p>
+      </Card>
+    )
+  }
   const done = candidates.length - pending.length
 
   return (
     <Card className="flex flex-col gap-3" data-testid="session-reviews">
-      <div className="flex items-center gap-1">
-        <h2 className="font-semibold">
-          <FormattedMessage id="review.session.title" />
-        </h2>
-        {/* How reviewing works is an explanation, not something to read every time. */}
-        <FieldHelp
-          label={intl.formatMessage({ id: 'review.session.title' })}
-          help={intl.formatMessage({ id: 'review.session.body' })}
-        />
-      </div>
+      {heading}
       {pending.length === 0 ? (
         <p className="text-sm text-text-muted">
           <FormattedMessage id={allDone} />

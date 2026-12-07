@@ -36,6 +36,7 @@ export { useMatchTeams, useSideTeams, isLoan, type SideTeam } from './side-teams
 export * from './venue-commands'
 export * from './place-commands'
 export * from './hiring-commands'
+export * from './competition-awards'
 export { useContacts } from './contact'
 export * from './ready'
 export { resetMockData } from './backend'

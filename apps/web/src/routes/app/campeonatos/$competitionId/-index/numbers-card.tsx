@@ -50,7 +50,19 @@ export function NumbersCard({
   const teamName = useTeamName()
   const intl = useIntl()
   const { competition, teams, matches } = championship
-  if (numbers.games === 0) return null
+  /* The card keeps its place before any score: it says what will be here. */
+  if (numbers.games === 0) {
+    return (
+      <Card className="flex flex-col gap-3" data-testid="championship-numbers">
+        <h2 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="championship.numbers.title" />
+        </h2>
+        <p className="text-sm text-text-muted">
+          <FormattedMessage id="championship.numbers.none" />
+        </p>
+      </Card>
+    )
+  }
   const biggest = numbers.biggestWin
   const biggestMatch =
     biggest === undefined ? undefined : matches.find((match) => match.id === biggest.matchId)

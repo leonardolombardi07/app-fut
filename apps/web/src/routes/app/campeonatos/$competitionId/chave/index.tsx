@@ -6,28 +6,43 @@ import { StageBracket } from '@/lib/competition/stage-bracket'
 import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
+import { PhaseNav, shownPhase, usePhases } from '../-shared/phase-nav'
+import { StageSearch } from '../-shared/stage-search'
 import { pageHead } from '@/lib/head'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/chave/')({
   head: () => pageHead({ title: 'meta.competition.bracket.title' }),
+  validateSearch: StageSearch,
   component: BracketScreen,
 })
 
 function BracketScreen() {
   const { competitionId } = Route.useParams()
+  const { fase } = Route.useSearch()
   return (
     <ChampionshipScreen competitionId={competitionId} area="bracket">
-      {(championship) => <Brackets championship={championship} />}
+      {(championship) => <Brackets championship={championship} stageId={fase} />}
     </ChampionshipScreen>
   )
 }
 
-function Brackets({ championship }: { championship: Championship }) {
+/** One phase's bracket, under the way between the phases. */
+function Brackets({
+  championship,
+  stageId,
+}: {
+  championship: Championship
+  /** The phase the address names, if any. */
+  stageId: string | undefined
+}) {
   const intl = useIntl()
+  const phases = usePhases(championship)
+  const shown = shownPhase(phases, 'bracket', stageId)
   return (
-    <div className="flex flex-col gap-8">
+    <div className="flex flex-col gap-6">
+      <PhaseNav championship={championship} phases={phases} shown={shown} />
       {championship.view.stages.map((state) =>
-        isBracketStage(state.stage) ? (
+        isBracketStage(state.stage) && state.stage.id === shown?.stage.id ? (
           <Section key={state.stage.id} title={state.stage.name}>
             {state.entrants === undefined ? (
               <EmptyState

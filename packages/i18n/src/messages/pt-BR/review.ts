@@ -110,6 +110,7 @@ export const review = {
   'review.session.start': 'Avaliar',
   'review.session.allDone': 'Você avaliou todo mundo desta pelada.',
   'review.game.allDone': 'Você avaliou todo mundo deste jogo.',
+  'review.competition.allDone': 'Você avaliou todo mundo deste campeonato.',
 
   'review.you.title': 'Avaliações',
   'review.you.body':

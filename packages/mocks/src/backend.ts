@@ -46,6 +46,8 @@ import {
   defaultLedgerSettings,
   isTableStage,
   abandonmentOf,
+  awardBallotRefusal,
+  awardVoting,
   nextSeason,
   noticesSeenKey,
   sameSettings,
@@ -101,6 +103,7 @@ import {
   aboutFacts,
   reviewRefusal,
   type AboutFacts,
+  type AwardBallotRefusal,
   type ReviewAbout,
   type ReviewRefusal,
   isPlayed,
@@ -355,6 +358,21 @@ function reviewAboutFacts(ctx: Context, groupId: GroupId, about: ReviewAbout): A
     eventsByMatch,
     competitions: ctx.db.rows('competitions'),
   })
+}
+
+function refuseAwardBallot(refusal: AwardBallotRefusal): never {
+  switch (refusal) {
+    case 'notOpen':
+      return refuse('conflict', 'The championship has not finished')
+    case 'closed':
+      return refuse('conflict', 'This poll is closed')
+    case 'notVoter':
+      return refuse('forbidden', 'Only who played the championship ranks it')
+    case 'self':
+      return refuse('invalid', 'You cannot rank yourself')
+    case 'notCandidate':
+      return refuse('invalid', 'Rank only who played; for the goalkeeper award, who plays in goal')
+  }
 }
 
 function refuseReview(refusal: ReviewRefusal): never {
@@ -4272,6 +4290,76 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       refuse('conflict', 'A planned game kicks off outside these dates: move it first')
     }
     ctx.db.put('competitions', { ...competition, ...input.after })
+  },
+
+  /* Wave 16, the championship's overview: its description and its awards. */
+  setCompetitionDescription(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    const next: typeof competition = { ...competition }
+    if (input.description === null) delete next.description
+    else next.description = input.description
+    ctx.db.put('competitions', next)
+  },
+
+  submitCompetitionBallot(ctx, input) {
+    const voter = signedIn(ctx)
+    const competition = found(ctx.db.get('competitions', input.competitionId), 'Competition')
+    const existing = ctx.db
+      .rows('competitionPolls')
+      .find((poll) => poll.competitionId === competition.id && poll.award === input.award)
+    if (existing !== undefined && existing.id !== input.pollId) {
+      refuse('conflict', 'This award already has a poll')
+    }
+    if (existing === undefined && ctx.db.get('competitionPolls', input.pollId)) {
+      refuse('conflict', 'This poll id is taken')
+    }
+    const matches = competitionMatches(ctx, competition.id)
+    const ids = new Set(matches.map((match) => match.id))
+    const eventsByMatch = new Map<MatchId, MatchEvent[]>()
+    for (const event of ctx.db.rows('matchEvents')) {
+      if (!ids.has(event.matchId)) continue
+      eventsByMatch.set(event.matchId, [...(eventsByMatch.get(event.matchId) ?? []), event])
+    }
+    /* A championship of no group has no organizers: only who played it votes. */
+    const organizer =
+      competition.groupId !== undefined && standingOf(ctx, competition.groupId, voter) === 'admin'
+    const refusal = awardBallotRefusal({
+      voting: awardVoting({
+        competition,
+        matches,
+        eventsByMatch,
+        positionOf: (playerId) => ctx.db.get('players', playerId)?.position,
+      }),
+      award: input.award,
+      poll: existing,
+      voterId: voter,
+      organizer,
+      ranking: input.ranking,
+    })
+    if (refusal !== null) refuseAwardBallot(refusal)
+    const poll = existing ?? {
+      id: input.pollId,
+      competitionId: competition.id,
+      award: input.award,
+      status: 'open' as const,
+      ballots: [],
+    }
+    const others = poll.ballots.filter((ballot) => ballot.voterId !== voter)
+    ctx.db.put('competitionPolls', {
+      ...poll,
+      ballots:
+        input.ranking.length === 0
+          ? others
+          : [
+              ...others,
+              {
+                voterId: voter,
+                voice: organizer ? ('organizer' as const) : ('player' as const),
+                ranking: input.ranking,
+                at: ctx.now,
+              },
+            ],
+    })
   },
 
   setCompetitionPlaces(ctx, input) {
