@@ -17,7 +17,7 @@ points, qualification). Presets are data, not code.
 | Two legs, level on aggregate | away goals (historical), extra time in 2nd leg, penalties; better-placed team advances | penalties, no away goals |
 | Tiebreakers (ordered) | points, wins, goal difference, goals for, goals against (fewer), head-to-head (points, GD, goals among the tied), away goals, fewer red cards, fewer yellow cards (fair play), fewer losses, draw of lots / organizer decides | points, wins, GD, goals for, head-to-head, fewer reds, fewer yellows, draw |
 | Seeding | registration order, by ranking/rating, random draw, pots (draw one from each pot), manual | registration order (editable on the board) |
-| Generation | all upfront (league, groups); as results come in (knockout next round, swiss next round, winner stays) | — |
+| Generation | all upfront (league, groups); as results come in (knockout next round, swiss next round, winner stays) | - |
 
 The organizer's "draw" must be reproducible and auditable: a seeded PRNG whose seed is stored
 on the stage (`drawSeed`) so the same draw is derived again; a redraw is a new seed (undoable).
@@ -29,73 +29,73 @@ Legend: MUST = must-have preset for amateur organizers; NICE = offered under "Ma
 when results arrive.
 
 ### Leagues
-1. **Pontos corridos (turno único)** — MUST. Single round-robin (circle method), upfront.
+1. **Pontos corridos (turno único)** - MUST. Single round-robin (circle method), upfront.
    Params: legs=1, points, tiebreakers. Champion = top of table.
-2. **Turno e returno** — MUST. Double round-robin, second turn mirrors home/away. Brasileirão
+2. **Turno e returno** - MUST. Double round-robin, second turn mirrors home/away. Brasileirão
    is this with 20 teams (38 rounds). Params: legs=2.
-3. **Brasileirão (com rebaixamento)** — NICE. Double RR + zones: top N "Libertadores", bottom N
+3. **Brasileirão (com rebaixamento)** - NICE. Double RR + zones: top N "Libertadores", bottom N
    relegated. Zones are display labels + qualification into next season/division.
-4. **Pontos corridos em potes / grupos que se cruzam (Paulistão)** — NICE. Teams in groups but
+4. **Pontos corridos em potes / grupos que se cruzam (Paulistão)** - NICE. Teams in groups but
    each team plays every team of the OTHER groups (cross-group), tables are per group, top 2 of
    each group to knockout. Generation: inter-group pairings, upfront.
-5. **Liga em potes (round-robin in pots)** — NICE. Each team plays k opponents from each pot
+5. **Liga em potes (round-robin in pots)** - NICE. Each team plays k opponents from each pot
    (a partial schedule); this is how the new Champions League league phase is drawn.
-6. **Escada / Ranking contínuo (ladder)** — NICE. Teams challenge those up to K places above;
+6. **Escada / Ranking contínuo (ladder)** - NICE. Teams challenge those up to K places above;
    winner takes the place. No fixed end; games created on demand. Fits recurring peladas.
-7. **Divisões com acesso e rebaixamento** — NICE. Several leagues (Série A/B) in one season;
+7. **Divisões com acesso e rebaixamento** - NICE. Several leagues (Série A/B) in one season;
    bottom N of A swap with top N of B for the next season. Model: one competition per
    division, linked by `seasonOf` + promotion rule; next season is "created from" the previous.
 
 ### Knockouts
-8. **Mata-mata** — MUST. Single elimination, byes to top seeds for non power of two, as it goes.
+8. **Mata-mata** - MUST. Single elimination, byes to top seeds for non power of two, as it goes.
    Params: legs per round (final may differ), decider, 3rd-place match, seeding.
-9. **Mata-mata ida e volta / Estilo Copa do Brasil** — MUST. Two-legged ties on aggregate;
+9. **Mata-mata ida e volta / Estilo Copa do Brasil** - MUST. Two-legged ties on aggregate;
    historically away goals; penalties; final also two legs. Early rounds once had "win the
-   first leg away by 2+ goals and skip the second leg" — NICE rule (`skipSecondLegMargin`).
-10. **Disputa de 3º lugar** — option of any knockout (MUST as a toggle).
-11. **Dupla eliminação (chave dos perdedores)** — NICE. Winners bracket + losers bracket; grand
+   first leg away by 2+ goals and skip the second leg" - NICE rule (`skipSecondLegMargin`).
+10. **Disputa de 3º lugar** - option of any knockout (MUST as a toggle).
+11. **Dupla eliminação (chave dos perdedores)** - NICE. Winners bracket + losers bracket; grand
     final, optional "bracket reset" if the losers-bracket team wins. As it goes.
-12. **Repescagem** — NICE. Losers of round N play each other for a place back (a mini knockout
+12. **Repescagem** - NICE. Losers of round N play each other for a place back (a mini knockout
     feeding the main one); modelled as an extra knockout stage fed by "losers of stage X round N".
 
 ### Groups + knockout
-13. **Estilo Copa do Mundo (1998-2022)** — MUST. Groups of 4 single RR, top 2 → R16, 3rd-place
+13. **Estilo Copa do Mundo (1998-2022)** - MUST. Groups of 4 single RR, top 2 → R16, 3rd-place
     match. Group draw with pots; teams of the same pot never share a group.
-14. **Estilo Copa do Mundo 2026** — NICE. 12 groups of 4, top 2 + 8 best thirds → R32.
+14. **Estilo Copa do Mundo 2026** - NICE. 12 groups of 4, top 2 + 8 best thirds → R32.
     Needs "best N of position P across groups" (ranked by a cross-group table), and a fixed
     mapping of which third goes where (FIFA table; amateur: re-seed by ranking).
-15. **Estilo Libertadores / antiga Champions** — MUST (as "Grupos + mata-mata ida e volta").
+15. **Estilo Libertadores / antiga Champions** - MUST (as "Grupos + mata-mata ida e volta").
     Groups of 4 double RR (home and away), top 2 → two-legged knockout, single-leg final.
     Old Champions League: group winners play runners-up, second leg at the winner's home,
     same-group teams don't meet in R16.
-16. **Torneio relâmpago** — MUST. One day, short games (8-15 min), 2-4 groups single RR → semis
+16. **Torneio relâmpago** - MUST. One day, short games (8-15 min), 2-4 groups single RR → semis
     and final, ties decided straight to penalties (or "mais escanteios"/sudden death).
     Strong scheduling need: courts × time slots, rest between games.
 
 ### Swiss / league phase
-17. **Estilo Champions League (2024-)** — MUST (as preset name, popular). League phase: one
+17. **Estilo Champions League (2024-)** - MUST (as preset name, popular). League phase: one
     table of all teams, each plays N games (8) against opponents drawn from pots (2 per pot,
     1 home 1 away). Top 8 → R16, 9-24 → knockout play-off (two legs: 9-10 vs 23-24 etc.),
     25+ out. Amateur default: 8-16 teams, N = 3-5 games, top 4 straight to semis... (param).
-18. **Sistema suíço** — NICE. Rounds paired as it goes: teams with equal points meet, never twice;
+18. **Sistema suíço** - NICE. Rounds paired as it goes: teams with equal points meet, never twice;
     N rounds fixed upfront (~log2 teams). Final table (+ optional knockout after).
 
 ### Playoffs after a league
-19. **Pontos corridos + mata-mata (estaduais / NBA)** — MUST. League (single or double RR) →
+19. **Pontos corridos + mata-mata (estaduais / NBA)** - MUST. League (single or double RR) →
     top N (4 or 8) to a knockout seeded 1vN, 2v(N-1); better-placed team has an advantage:
     plays second leg at home and/or goes through on aggregate draw ("vantagem do empate").
-20. **Hexagonal / quadrangular final** — NICE. Top N of the first phase play a new RR
+20. **Hexagonal / quadrangular final** - NICE. Top N of the first phase play a new RR
     (points reset or carried, param `carryPoints`), top of that is champion. Classic in
     Brazilian state/série B/C formats.
-21. **Dois turnos com campeões (Taça Guanabara + Taça Rio)** — NICE. Turn 1 winner and turn 2
+21. **Dois turnos com campeões (Taça Guanabara + Taça Rio)** - NICE. Turn 1 winner and turn 2
     winner play a final; same team wins both → champion directly. Model: two league stages on
     the same teams + a conditional final.
 
 ### Pelada formats (one session, many short games)
-22. **Quem ganha fica (rei da quadra)** — MUST for peladas, but it already exists in the
+22. **Quem ganha fica (rei da quadra)** - MUST for peladas, but it already exists in the
     session rotation (rotation.ts). In a championship: "Rei da quadra" ranking by wins over a
     day; draws → both leave or the newest stays (param), max consecutive stays (2 games).
-23. **Todos contra todos curto (rodízio)** — same as #16 without knockout.
+23. **Todos contra todos curto (rodízio)** - same as #16 without knockout.
 
 ### Rules variants (toggles, not formats)
 - Extra time (2×5 / 2×15), golden goal / silver goal, penalties (5 then sudden death; amateur
@@ -111,7 +111,7 @@ when results arrive.
 | Game rescheduled / postponed | `scheduledAt` editable while scheduled (already: `editCompetitionMatch`); status `postponed` is just "no date"; history via undo + `MatchPlan` compare-and-set |
 | Game abandoned midway (rain, fight) | finish as is, or `void`/discard and replay as a new game; organizer may also award a result (W.O.) |
 | Walkover (team doesn't show) | `awardMatch { matchId, winner, score }` → a `result` override event in the log ("decisão administrativa"); score projection uses it |
-| Team drops mid-championship | `withdrawTeam { teamId, policy }`: policy `annul` (all its games discarded, table recomputed — rule in Brazilian/UEFA regs when < 50% played), `forfeitRemaining` (remaining games W.O. to opponents, played ones stand), `keepPlayed` (played stand, remaining discarded). Team row stays with `withdrawnAt`; never deleted. Knockout: opponent advances by W.O. |
+| Team drops mid-championship | `withdrawTeam { teamId, policy }`: policy `annul` (all its games discarded, table recomputed - rule in Brazilian/UEFA regs when < 50% played), `forfeitRemaining` (remaining games W.O. to opponents, played ones stand), `keepPlayed` (played stand, remaining discarded). Team row stays with `withdrawnAt`; never deleted. Knockout: opponent advances by W.O. |
 | Team joins late | league: add team + generate its missing fixtures (`fixturesFor(team)`); knockout: only before the stage starts |
 | Reformat during the championship | stages are an ordered list; stages not yet started can be replaced/edited freely; a started stage can be "closed early" (its table as it stands qualifies) or changed in ways that keep played games (e.g. legs 2→1 for future rounds, add a 3rd-place match, change qualifiers count before the stage ends). Played matches are never rewritten; changes are new stage versions |
 | Result corrected after the next round was drawn | knockout derived from results: correction flows through; a next-round game already played between "wrong" teams is flagged as orphaned (bracket.ts already ignores a stored match that no longer fits) and the organizer chooses to keep/discard |
@@ -120,7 +120,7 @@ when results arrive.
 | Tied on every criterion | last tiebreaker `draw` (seeded lot, stored) or `organizer` (manual order, stored as `manualOrder` on the stage) |
 | Odd number of teams | league: bye per round (circle method); knockout: byes to top seeds; swiss: bye = win (param) |
 | Same court, time clashes, rest | schedule view flags clashes (`clashesOf`, done); `autoSchedule(stage, courts, start, slotMinutes, restMinutes)` pure helper proposes times; organizer edits |
-| Group sizes uneven | best-thirds ranked by points-per-game or discard results vs last place (FIFA 2026 rule for 5-team groups) — tiebreaker option `perGame` |
+| Group sizes uneven | best-thirds ranked by points-per-game or discard results vs last place (FIFA 2026 rule for 5-team groups) - tiebreaker option `perGame` |
 | Points deducted (penalty) | `adjustPoints { teamId, points, reason }` append-only ledger, shown in table |
 | Final at a neutral venue | per-game court/venue (done via `courtId`); later `venueId` per game |
 

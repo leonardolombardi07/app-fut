@@ -117,6 +117,7 @@ Decisions the docs leave open, to settle before or while building:
 - **Stored-data upgrades**: the mock upgrades old blobs on load (championship `startsOn`/`endsOn`, review `sessionId`); the backend starts from the current schemas and needs none of them.
 - **Deleting**: tombstone columns on every table, and LGPD erasure as an anonymisation command (not in the contract).
 - **Merging profiles** (section 6): design open.
+- **The command-to-permission map** lives in the mock's handlers (`allow` in `packages/mocks/src/backend.ts`), not in the contract: move it into `@repo/domain` beside the contract, or restate it in the API.
 
 ## 5. Native app
 
