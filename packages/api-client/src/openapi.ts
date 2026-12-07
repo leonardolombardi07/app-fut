@@ -2,14 +2,22 @@ import {
   ApiError,
   AttachmentType,
   CommandEnvelope,
+  CommandPreview,
   PhotoType,
   MediaImageType,
   MediaVideoType,
   actorHeader,
   apiPaths,
+  commandFlags,
   commandNames,
   commands,
+  confirmationHeader,
+  dryRunParam,
   fileNameHeader,
+  needsConfirmation,
+  publicQueryNames,
+  queries,
+  queryNames,
   photoWidths,
   resourceNames,
   resources,
@@ -59,13 +67,20 @@ export function buildOpenApi(): JsonSchema {
 
   for (const name of commandNames) {
     const spec = commands[name]
+    const flags = commandFlags(name)
     paths[apiPaths.command(name)] = {
       post: {
         operationId: name,
         tags: ['commands'],
-        description: `Changes: ${spec.touches.join(', ')}.`,
-        parameters:
-          'anonymous' in spec
+        description: `${spec.description} Changes: ${spec.touches.join(', ')}.`,
+        /* For a client that lists or guards commands, a model above all (docs/backend.md, "Agents"). */
+        'x-money': flags.money === true,
+        'x-trust': flags.trust === true,
+        'x-destructive': flags.destructive === true,
+        'x-needs-confirmation': needsConfirmation(name),
+        ...(flags.undoneBy === undefined ? {} : { 'x-undone-by': flags.undoneBy }),
+        parameters: [
+          ...('anonymous' in spec
             ? []
             : [
                 {
@@ -75,7 +90,10 @@ export function buildOpenApi(): JsonSchema {
                   description: 'Mock-phase stand-in for the authenticated session.',
                   schema: { type: 'string' },
                 },
-              ],
+              ]),
+          { $ref: '#/components/parameters/dryRun' },
+          { $ref: '#/components/parameters/confirmation' },
+        ],
         requestBody: {
           required: true,
           content: {
@@ -85,12 +103,55 @@ export function buildOpenApi(): JsonSchema {
           },
         },
         responses: {
+          200: {
+            description: 'A dry run: whether it would be accepted, and what it would change',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/CommandPreview' } },
+            },
+          },
           204: { description: 'Applied, or already applied under the same commandId' },
           400: errorResponse,
           401: errorResponse,
           403: errorResponse,
           404: errorResponse,
           409: errorResponse,
+        },
+      },
+    }
+  }
+
+  for (const name of queryNames) {
+    const spec = queries[name]
+    const open = (publicQueryNames as readonly string[]).includes(name)
+    paths[apiPaths.query(name)] = {
+      post: {
+        operationId: `query_${name}`,
+        tags: ['queries'],
+        description: open
+          ? `${spec.description} Public: answered without a session.`
+          : spec.description,
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: schemaOf(z.object({ input: spec.input })) },
+          },
+        },
+        responses: {
+          200: {
+            description: 'The answer, as the caller may see it',
+            content: {
+              'application/json': {
+                schema: z.toJSONSchema(z.object({ result: spec.output }), {
+                  io: 'output',
+                  unrepresentable: 'any',
+                }),
+              },
+            },
+          },
+          400: errorResponse,
+          401: errorResponse,
+          403: errorResponse,
+          404: errorResponse,
         },
       },
     }
@@ -265,9 +326,30 @@ export function buildOpenApi(): JsonSchema {
       title: 'Domain API',
       version: '0.1.0',
       description:
-        'Reads are resource lists; every write is a named command with a client-generated commandId for idempotency.',
+        'Reads are resource lists and named queries; every write is a named command with a client-generated commandId for idempotency, which can be dry-run first.',
     },
     paths,
+    components: {
+      schemas: { CommandPreview: schemaOf(CommandPreview) },
+      parameters: {
+        dryRun: {
+          name: dryRunParam,
+          in: 'query',
+          required: false,
+          description:
+            'With 1: run the command under the same rules and store nothing; answers 200 with what it would change.',
+          schema: { type: 'string', enum: ['1'] },
+        },
+        confirmation: {
+          name: confirmationHeader,
+          in: 'header',
+          required: false,
+          description:
+            "An agent's credential needs it for a command with x-needs-confirmation: the confirmation a dry run of exactly this body answered.",
+          schema: { type: 'string' },
+        },
+      },
+    },
   }
 }
 

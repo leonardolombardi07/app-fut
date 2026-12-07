@@ -1,7 +1,10 @@
 import {
   ApiError,
+  CommandPreview,
   actorHeader,
   apiPaths,
+  dryRunParam,
+  queryOutput,
   fileNameHeader,
   photoPixels,
   requestIdHeader,
@@ -19,6 +22,9 @@ import {
   type PlayerId,
   type CommandInput,
   type CommandName,
+  type QueryResult,
+  type QueryInput,
+  type QueryName,
   type ResourceName,
   type Row,
 } from '@repo/domain'
@@ -70,6 +76,14 @@ export type ApiClient = {
     input: CommandInput<Name>,
     options?: CommandOptions,
   ) => Promise<void>
+  /** Run a command under the same rules and store nothing: whether it would be accepted, and what it would change. */
+  preview: <Name extends CommandName>(
+    name: Name,
+    input: CommandInput<Name>,
+    options?: CommandOptions,
+  ) => Promise<CommandPreview>
+  /** A named query, answered as the actor may see it. */
+  query: <Name extends QueryName>(name: Name, input: QueryInput<Name>) => Promise<QueryResult<Name>>
   /** Send a file's bytes; the `attachments` row appears under `id`, ready to attach to a command. */
   upload: (input: {
     id: AttachmentId
@@ -167,6 +181,45 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         }),
       })
       if (!response.ok) throw await failure(response)
+    },
+
+    async preview(name, input, overrides) {
+      const actor = overrides?.actor === undefined ? options.actor() : overrides.actor
+      const response = await send(`${apiPaths.command(name)}?${dryRunParam}=1`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(actor === undefined || actor === null ? {} : { [actorHeader]: actor }),
+        },
+        body: JSON.stringify({
+          commandId: overrides?.commandId ?? options.newCommandId(),
+          input,
+        }),
+      })
+      if (!response.ok) throw await failure(response)
+      const body = CommandPreview.safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `The dry run of ${name} does not match the contract`)
+      }
+      return body.data
+    },
+
+    async query(name, input) {
+      const actor = options.actor()
+      const response = await send(apiPaths.query(name), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(actor === undefined ? {} : { [actorHeader]: actor }),
+        },
+        body: JSON.stringify({ input }),
+      })
+      if (!response.ok) throw await failure(response)
+      const body = z.object({ result: queryOutput(name) }).safeParse(await response.json())
+      if (!body.success) {
+        throw new ApiRequestError('contract', `The answer to ${name} does not match the contract`)
+      }
+      return body.data.result
     },
 
     async upload(input) {

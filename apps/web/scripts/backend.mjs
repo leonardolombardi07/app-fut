@@ -249,6 +249,8 @@ async function commandLine(entry) {
     column(`#${String(entry.seq)}`, 6),
     column(entry.name, 26),
     column(await who(entry.actor), 18),
+    /* How it came: web, operator, or the agent's client. Empty before package 5. */
+    column(entry.channel === 'agent' ? `agent:${entry.client ?? '?'}` : (entry.channel ?? '-'), 22),
     column(entry.durationMs === null ? '-' : `${String(entry.durationMs)} ms`, 8),
     `req ${code(entry.requestId)}`,
     `cmd ${entry.commandId.slice(0, 8)}`,
@@ -510,6 +512,8 @@ async function replayAction(file) {
         at: record.at,
         body: record.body,
         minted: record.minted,
+        channel: record.channel ?? null,
+        client: record.client ?? null,
         lostEpoch,
       }),
     })

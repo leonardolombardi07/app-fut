@@ -43,6 +43,16 @@ export type Facts = {
   caller?: Caller
   command?: string
   commandId?: string
+  /** How the caller acts (`channel.ts`): the web app, the operator, or an agent. */
+  channel?: 'web' | 'operator' | 'agent'
+  /** For an agent: what its client calls itself, made safe (`clientLabel`). */
+  client?: string
+  /** A named query, by name. */
+  query?: string
+  /** An MCP tool, by name. */
+  tool?: string
+  /** The command was asked for as a dry run: nothing was stored. */
+  dryRun?: boolean
   outcome?: Outcome
   /**
    * The contract's words for a refusal. Kept in `store_events` only, never on

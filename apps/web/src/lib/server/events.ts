@@ -200,7 +200,7 @@ function jsonOrNull(value: string | null): unknown {
 export async function listCommands(search: Search): Promise<unknown[]> {
   const { clause, params } = where(search, { name: 'name', at: 'at' })
   const records = await database().query(
-    `SELECT seq, command_id, name, actor, at, request_id, duration_ms, body
+    `SELECT seq, command_id, name, actor, at, request_id, duration_ms, body, channel, client
      FROM store_commands ${clause}
      ORDER BY seq DESC LIMIT ${String(search.limit)}`,
     params,
@@ -211,6 +211,9 @@ export async function listCommands(search: Search): Promise<unknown[]> {
     name: text(record, 'name'),
     commandId: text(record, 'command_id'),
     actor: textOrNull(record, 'actor'),
+    /* Empty for a command applied before channels were kept. */
+    channel: textOrNull(record, 'channel'),
+    client: textOrNull(record, 'client'),
     requestId: textOrNull(record, 'request_id'),
     durationMs: numberOrNull(record, 'duration_ms'),
     input: jsonOrNull(text(record, 'body')),

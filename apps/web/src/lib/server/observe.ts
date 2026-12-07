@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { commands, requestIdHeader, resources } from '@repo/domain'
+import { commands, queries, requestIdHeader, resources } from '@repo/domain'
 import { buildCommit } from '@/lib/build'
 import { clientHeader } from '@/lib/data/wire'
 import {
@@ -64,6 +64,9 @@ export function routePattern(pathname: string): string {
     if (third === 'commands' && parts.length === 4) {
       return `/api/v1/commands/${fourth !== undefined && fourth in commands ? fourth : ':other'}`
     }
+    if (third === 'queries' && parts.length === 4) {
+      return `/api/v1/queries/${fourth !== undefined && fourth in queries ? fourth : ':other'}`
+    }
     if (third !== undefined && fileKinds.has(third) && parts.length === 4) {
       return `/api/v1/${third}/{id}`
     }
@@ -77,6 +80,7 @@ export function routePattern(pathname: string): string {
     return `/api/admin/${third !== undefined && parts.length === 3 && adminActions.has(third) ? third : ':other'}`
   }
   if (first === 'api' && second === 'health' && parts.length === 2) return '/api/health'
+  if (first === 'api' && second === 'mcp' && parts.length === 2) return '/api/mcp'
   if (first === 'entrar' && parts.length === 2) return '/entrar/{token}'
   if (first === 'sair' && parts.length === 1) return '/sair'
   if (first === 'og' && second === 'c' && parts.length === 4) return '/og/c/{id}/{version}'
@@ -196,10 +200,15 @@ export async function observe(
       durationMs: total,
       outcome: facts.outcome ?? (status >= 500 ? 'error' : status < 400 ? 'ok' : undefined),
       caller: facts.caller,
+      channel: facts.channel,
+      client: facts.client,
       actor: facts.actor ?? undefined,
       clientId: context.clientId ?? undefined,
       command: facts.command,
       commandId: facts.commandId,
+      query: facts.query,
+      tool: facts.tool,
+      dryRun: facts.dryRun,
       changeSeq: facts.changeSeq,
       rowsChanged: facts.rowsChanged,
       dbMs: Math.round(context.db.ms),

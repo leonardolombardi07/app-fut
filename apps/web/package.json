@@ -19,6 +19,7 @@
     "@fontsource/barlow-condensed": "^5.3.0",
     "@fontsource/big-shoulders-stencil": "^5.3.0",
     "@fontsource/vt323": "^5.3.0",
+    "@modelcontextprotocol/server": "2.4.0",
     "@repo/api-client": "workspace:*",
     "@repo/design-tokens": "workspace:*",
     "@repo/domain": "workspace:*",
@@ -59,6 +60,7 @@
   "devDependencies": {
     "@babel/core": "^7.29.13",
     "@electric-sql/pglite": "^0.6.1",
+    "@modelcontextprotocol/client": "2.4.0",
     "@repo/config": "workspace:*",
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",

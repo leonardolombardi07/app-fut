@@ -118,7 +118,7 @@ export async function exportPart(
       if (final) last = JSON.stringify([text(final, 'resource'), text(final, 'key')])
     } else if (part === 'commands') {
       records = await tx.query(
-        `SELECT seq, command_id, name, actor, at, body, minted, request_id, duration_ms
+        `SELECT seq, command_id, name, actor, at, body, minted, request_id, duration_ms, channel, client
          FROM store_commands WHERE seq > $1::bigint ORDER BY seq LIMIT $2::integer`,
         [Number(after ?? 0), pageSize],
       )
@@ -133,6 +133,8 @@ export async function exportPart(
         minted: text(record, 'minted'),
         requestId: textOrNull(record, 'request_id'),
         durationMs: record.duration_ms === null ? null : whole(record, 'duration_ms'),
+        channel: textOrNull(record, 'channel'),
+        client: textOrNull(record, 'client'),
       }))
       const final = records.at(-1)
       if (final) last = String(whole(final, 'seq'))
@@ -346,10 +348,12 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
       await insertAll(
         tx,
         `INSERT INTO store_commands
-           (seq, command_id, name, actor, at, body, minted, request_id, duration_ms)
-         SELECT x.seq, x."commandId", x.name, x.actor, x.at, x.body, x.minted, x."requestId", x."durationMs"
+           (seq, command_id, name, actor, at, body, minted, request_id, duration_ms, channel, client)
+         SELECT x.seq, x."commandId", x.name, x.actor, x.at, x.body, x.minted, x."requestId", x."durationMs",
+           x.channel, x.client
          FROM json_to_recordset(($1::text)::json) AS x(seq bigint, "commandId" text, name text, actor text,
-           at timestamptz, body text, minted text, "requestId" text, "durationMs" integer)
+           at timestamptz, body text, minted text, "requestId" text, "durationMs" integer,
+           channel text, client text)
          ON CONFLICT (seq) DO NOTHING`,
         body.records,
       )

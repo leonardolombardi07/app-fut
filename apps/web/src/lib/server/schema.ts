@@ -82,6 +82,12 @@ export const storeCommands = pgTable(
     /* Which request applied it, and how long until it was stored. */
     requestId: text('request_id'),
     durationMs: integer('duration_ms'),
+    /*
+     * Through what it was applied (`channel.ts`): web, operator or agent, and
+     * for an agent what its client calls itself. Empty before package 5.
+     */
+    channel: text(),
+    client: text(),
   },
   (table) => [
     index('store_commands_at').on(table.at),
@@ -138,3 +144,18 @@ export const storeUpgrades = pgTable('store_upgrades', {
   /* Where the store moved to, when the upgrade changed rows. */
   seq: bigint({ mode: 'number' }),
 })
+
+/**
+ * How many requests a caller made in a window, for the MCP endpoint's limit:
+ * shared by every instance, unlike memory. `caller` is an actor id or a hash
+ * of an address, never the address. Rows of past windows are pruned.
+ */
+export const storeLimits = pgTable(
+  'store_limits',
+  {
+    caller: text().notNull(),
+    windowStart: timestamp('window_start', { withTimezone: true }).notNull(),
+    count: integer().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.caller, table.windowStart] })],
+)
