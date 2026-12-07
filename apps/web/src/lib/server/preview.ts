@@ -1,7 +1,7 @@
 import {
   datesOf,
   localInstant,
-  normalSlug,
+  rowAt,
   wholeDays,
   type Competition,
   type ResourceName,
@@ -12,7 +12,7 @@ import { createHash } from 'node:crypto'
 import { siteHref, type SharedPreview } from '@/lib/head'
 import { messageText as text } from '@/lib/messages'
 import { dot } from '@/lib/punctuation'
-import { competitionAt, type Visible } from './public-view'
+import { type Visible } from './public-view'
 import { actorOf } from './session'
 import { NotConfigured } from './sql'
 import { read } from './store'
@@ -28,9 +28,19 @@ import { type ShareCard } from './share-image'
 /** The text and picture of one page's preview, ready to place in the head. */
 export type Preview = SharedPreview
 
-/** A pelada's address as the server answers it: who may open it, and what anyone may see. */
+/** A championship's address as the server answers it: its page, or the address it has now. */
+export type CompetitionPage =
+  { kind: 'shown'; preview: Preview } | { kind: 'moved'; address: string }
+
+/**
+ * A pelada's address as the server answers it: who may open it, and what
+ * anyone may see. Only its own chosen address shows a stranger its name: an
+ * id, an unknown address and one the caller may not open answer alike.
+ */
 export type SessionLanding =
-  { kind: 'member'; sessionId: Session['id'] } | { kind: 'visitor'; title: string | undefined }
+  | { kind: 'member'; sessionId: Session['id'] }
+  | { kind: 'moved'; address: string }
+  | { kind: 'visitor'; title: string | undefined }
 
 /** Bumped when the picture's layout changes, so every championship gets a new image address. */
 const layoutVersion = 1
@@ -94,14 +104,19 @@ function versionOf(card: ShareCard): string {
     .slice(0, 12)
 }
 
-/** A championship's preview, from what its public page shows. `undefined`: the generic one. */
-export async function competitionPreview(address: string): Promise<Preview | undefined> {
-  return await readVisible((visible) => {
-    const competition = competitionAt(visible, address)
-    if (competition === undefined) return undefined
+/**
+ * A championship's page from what it shows anyway, or the address it has now
+ * when `address` is one it had. `undefined`: the generic preview.
+ */
+export async function competitionPage(address: string): Promise<CompetitionPage | undefined> {
+  return await readVisible((visible): CompetitionPage | undefined => {
+    const at = rowAt(visible('competitions'), address)
+    if (at === undefined) return undefined
+    const competition = at.row
+    if (at.by === 'former') return { kind: 'moved', address: competition.slug ?? competition.id }
     const card = cardOf(competition, visible)
     const name = text('app.name')
-    return {
+    const preview: Preview = {
       title: `${competition.name}${dot}${name}`,
       description: [card.dates, card.place, text('meta.share.competition.description')]
         .filter((part) => part !== undefined)
@@ -114,19 +129,14 @@ export async function competitionPreview(address: string): Promise<Preview | und
         alt: competition.name,
       },
     }
+    return { kind: 'shown', preview }
   })
-}
-
-/** The pelada an address names: the id first, then the address. */
-function sessionAt(visible: Visible, address: string): Session | undefined {
-  const rows = visible('sessions')
-  const slug = normalSlug(address)
-  return rows.find((row) => row.id === address) ?? rows.find((row) => row.slug === slug)
 }
 
 /**
  * Where a pelada's address leads the person asking: a member of its group
- * into the app, anyone else (a crawler too) to a page with its name alone.
+ * into the app, anyone else (a crawler too) to a page with its name alone
+ * when the address is its own chosen one, and with nothing of it otherwise.
  */
 export async function sessionLanding(request: Request, address: string): Promise<SessionLanding> {
   let actor: string | null
@@ -136,17 +146,24 @@ export async function sessionLanding(request: Request, address: string): Promise
     if (error instanceof NotConfigured) return { kind: 'visitor', title: undefined }
     throw error
   }
-  const landing = await readVisible((visible) => {
-    const session = sessionAt(visible, address)
-    if (session === undefined) return undefined
+  const landing = await readVisible((visible): SessionLanding | undefined => {
+    const at = rowAt(visible('sessions'), address)
+    if (at === undefined) return undefined
+    const session = at.row
     const member =
       actor !== null &&
       visible('memberships').some(
         (row) => row.groupId === session.groupId && row.playerId === actor,
       )
-    return member
-      ? ({ kind: 'member', sessionId: session.id } as const)
-      : ({ kind: 'visitor', title: session.name } as const)
+    if (member) return { kind: 'member', sessionId: session.id }
+    /*
+     * A stranger learns neither the id nor, from an id, the name: an address
+     * it had leads on only to the one it has now.
+     */
+    if (at.by === 'former' && session.slug !== undefined) {
+      return { kind: 'moved', address: session.slug }
+    }
+    return { kind: 'visitor', title: at.by === 'slug' ? session.name : undefined }
   })
   return landing ?? { kind: 'visitor', title: undefined }
 }

@@ -1,5 +1,7 @@
 import { resolveTheme } from '@repo/design-tokens'
 import { defaultLocale, type MessageKey } from '@repo/i18n'
+import { createIsomorphicFn } from '@tanstack/react-start'
+import { getRequestUrl } from '@tanstack/react-start/server'
 import { messageText as text } from './messages'
 import { dot } from './punctuation'
 
@@ -17,19 +19,35 @@ import { dot } from './punctuation'
 const lightSurface = resolveTheme('light').surface
 
 /**
- * Where the app is served, for the absolute links that leave it: share
- * previews need an absolute image and URL. Set `VITE_SITE_URL` when deploying.
+ * Where this page was asked for: the request on the server (its host as the
+ * server received it, not a forwarded one a caller could make up), the page's
+ * own address in the browser. Each build keeps only its own half.
  */
-const siteUrl = siteOrigin()
+const servedOrigin = createIsomorphicFn()
+  .server((): string | undefined => {
+    try {
+      return getRequestUrl({ xForwardedHost: false }).origin
+    } catch {
+      /* Outside a request (a build step): there is no origin to tell. */
+      return undefined
+    }
+  })
+  .client((): string | undefined => window.location.origin)
 
+/**
+ * Where the app is served, for the absolute links that leave it: share
+ * previews need an absolute image and URL. `VITE_SITE_URL` names it; without
+ * it, a deployment or a preview is named by the request that reached it.
+ */
 function siteOrigin(): string {
   const configured: unknown = import.meta.env.VITE_SITE_URL
-  return typeof configured === 'string' && configured !== '' ? configured : 'http://localhost:3000'
+  if (typeof configured === 'string' && configured !== '') return configured
+  return servedOrigin() ?? 'http://localhost:3000'
 }
 
 /** Absolute URL of a path on the site, usable on the server. */
 export function siteHref(path: string): string {
-  return new URL(path, siteUrl).toString()
+  return new URL(path, siteOrigin()).toString()
 }
 
 type Meta =

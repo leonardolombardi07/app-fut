@@ -445,6 +445,8 @@ export const Competition = z
     name: z.string().min(1),
     /** Its own address, `/c/{slug}`, beside `/c/{id}` (`setCompetitionAddress`). Absent: the id alone. */
     slug: Slug.optional(),
+    /** Addresses it had: still its own, each leading to it (`formerSlugs` in `address.ts`). */
+    formerSlugs: z.array(Slug).optional(),
     /** Present for an internal competition run by one group. */
     groupId: GroupId.optional(),
     /** The main venue. */

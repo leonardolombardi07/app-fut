@@ -345,8 +345,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     same whitelist; the slug is removed from the visitor's rows before the id scan). `/p/{id}` or
     `/p/{slug}` for a pelada: on the server a member with a session gets 307 to
     `/app/pelada/{id}`; anyone else a page with its name and the brand, `noindex`, and in the
-    browser `/entrar`. **An old address stops at once and is free to take**; the id address
-    always works. The UI says so before saving.
+    browser `/entrar`. The id address always works. (The first version freed an old address at
+    once; the review below replaced that.)
   - UI: "Link do campeonato" in the championship's rules and "Link da pelada" in the pelada's
     settings: the address, a copy button, and a sheet to choose it (typed text made into an
     address as you type, the problem shown before saving, confirmed first, failures as a toast).
@@ -379,17 +379,63 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     1920 (the host part of the link shows only where its card is wide); the pelada's, inside its
     settings sheet, at 360 (a bottom sheet over a bottom sheet) and 1280, an address saved there.
     `pnpm check` green; the changed files pass Prettier.
+  - **Review fixes** (same day, from the review of this package):
+    - An address once used belongs to its championship or pelada for good: the ones it leaves are
+      kept on the row as `formerSlugs` (optional), taken for everyone else (also as a new id),
+      and lead to it (`rowAt`, `readdressed` in `address.ts`). Removing an address keeps it the
+      same way; the same row may take one back. `/c/{old}` answers 307 to the address it has now
+      or to `/c/{id}` (not 301: it may take the old one back); `/p/{old}` sends a member into the
+      pelada and a stranger to `/p/{current}`, or, with no current address, to the generic page
+      (never to `/p/{id}`: a stranger does not learn the id). The browser does the same on a
+      move within the app. The text before saving now says the old address keeps leading here.
+    - `/p/{id}` without being a member, an address that is not one (and, by the same code path, a deleted
+      pelada) answer alike: 200, the generic "Pelada" page, no name; only the chosen address shows the name. The
+      help behind "?" says anyone who has or guesses that link sees the pelada's name and nothing
+      else; the championship's says an address makes the page findable by guessing and that
+      removing it does not make the championship private.
+    - A cancelled pelada's address can be removed (only removed): the handler allows `null`, and
+      the cancelled day's settings show the address with "Remover endereço" alone.
+    - Without `VITE_SITE_URL` the absolute links (`og:url`, `og:image`, the canonical) use the
+      request's own origin on the server (`getRequestUrl`, not trusting `x-forwarded-host`) and
+      the page's in the browser, through `createIsomorphicFn` in `head.ts`.
+    - The hub's tab links pass `competitionId` again (three were `address`, working only by
+      inheriting the current match's param). The other `address` params all go to `/c/$address`.
+    - Coming back after sign-in: `/p/...` opened signed out sets `return-to` (15 minutes, a
+      `/p/{id or address}` path only, `returnPath` in `wire.ts`); `/entrar/{token}` goes there
+      instead of `/app` and clears it.
+    - Verified on a production build with `VITE_PROTOTYPE=0`, PGlite and no `VITE_SITE_URL`: the
+      championship moved to a new address; the old one (any case) answered 307 to it; another
+      championship and the pelada were refused it (409 `taken`); after removing, both old
+      addresses answered 307 to `/c/{id}` and were still refused to others; the championship took
+      one back (200) and the other then led to it. The visitor API under an old address returned
+      that championship, and nothing under an unknown one. Pelada: its old address 307 to the new
+      one for a stranger; `/p/{id}` and `/p/nao-existe` gave the same page (byte for byte but the
+      address and timestamps), 200, "Pelada", no name; the chosen address showed the name; a member
+      was sent in by id, address and old address; with the address removed, both old ones showed
+      the generic page to a stranger. Previews carried `http://localhost:3187`, a different
+      `Host` gave its own origin, and `X-Forwarded-Host: evil.test` was ignored. The sign-in
+      link went to `/p/racha-de-quinta` with the cookie, to `/app` without it or with
+      `//evil.test/...`, `https://evil.test` or `/app/voce`, and cleared it each time; in the
+      browser, `/p/...` signed out set it and went to `/entrar`. Cancelled pelada: a new address
+      409, removing 204. No server errors; `.output/public` still clean. First script (gzip, root
+      preloads): real 229,601 -> 229,705 B (+104), prototype 229,289 -> 229,331 B (+42); against
+      the base before package 4, +489 and +376. Prototype build: the new help and text seen, an
+      address changed and the old one redirected in the browser, the pelada sheet refused the
+      championship's old address before saving, and a cancelled pelada's address removed (at 360
+      a bottom sheet). `pnpm check` green.
   - **Not exercised**: the `postgres` driver path; a real chat app fetching the link (WhatsApp);
     a side panel beside the setting (the rules page and the pelada open only modal sheets; the row
-    lays out by its own container); a signed-in person who is not a member opening `/p/...`.
+    lays out by its own container); a signed-in person who is not a member opening `/p/...` in
+    the browser; the whole sign-in return in one browser (its two halves were seen apart, so the
+    sign-in link never entered the browser or this log).
   - **Open**: a signed-in person reads every pelada in the store (package 1's lists are not
     scoped yet), so the browser checks membership too before going on from `/p/...`; the
-    server's check is the one that counts once reads are scoped (package 7). Rule 2 says the release that learns `slug` ships before the one that writes it;
-    this one does both, so at merge the row-shape number in `store.ts` (package 3) should rise
-    with it. A pelada's address belongs to one day, so a weekly pelada needs a new one each week:
-    an address for the group's series is the likely next step. Whether an old address should
-    redirect for a while instead of being freed is the owner's call. The picture's layout version
-    is in `preview.ts` (`layoutVersion`): bump it when the drawing changes. Next: package 5.
+    server's check is the one that counts once reads are scoped (package 7). The row-shape number
+    is settled at merge: no build older than this one has run against a real store. A pelada's
+    address belongs to one day, so a weekly pelada needs a new one each week: an address for the
+    group's series is the likely next step. Former addresses never expire, so the namespace only
+    grows. The picture's layout version is in `preview.ts` (`layoutVersion`): bump it when the
+    drawing changes. Real sign-in (package 6) should keep the return to `/p/...`. Next: package 5.
 
 ## Running it locally
 

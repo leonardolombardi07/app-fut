@@ -9,6 +9,11 @@ import { z } from 'zod'
  * The schema on the rows holds only the shape (`Slug`): what is reserved can
  * grow, and a row stored before a word was reserved must still parse. Every
  * other rule is `slugProblem`, which the handler and the screen both ask.
+ *
+ * An address once used belongs to its championship or pelada for good: a
+ * link already shared or printed must never open someone else's. The ones it
+ * leaves are kept as `formerSlugs`, lead to it, and are taken for everyone
+ * else; it may take one back.
  */
 
 export const minSlugLength = 3
@@ -100,11 +105,45 @@ export function normalSlug(typed: string): string {
   return typed.trim().toLowerCase()
 }
 
+/** What carries addresses: a championship or a pelada. */
+export type Addressed = {
+  id: string
+  slug?: string | undefined
+  formerSlugs?: readonly string[] | undefined
+}
+
+/** How an address names a row: its id, its address now, or one it had (to be sent on). */
+export type AddressMatch<Row> = { row: Row; by: 'id' | 'slug' | 'former' }
+
+/** The row an id or an address names: the id first, then the address now, then a former one. */
+export function rowAt<Row extends Addressed>(
+  rows: readonly Row[],
+  address: string,
+): AddressMatch<Row> | undefined {
+  const byId = rows.find((row) => row.id === address)
+  if (byId !== undefined) return { row: byId, by: 'id' }
+  const slug = normalSlug(address)
+  const bySlug = rows.find((row) => row.slug === slug)
+  if (bySlug !== undefined) return { row: bySlug, by: 'slug' }
+  const byFormer = rows.find((row) => row.formerSlugs?.includes(slug) === true)
+  return byFormer === undefined ? undefined : { row: byFormer, by: 'former' }
+}
+
+/** A row's addresses after it chooses `next` (`null`: none): the one it leaves stays its own. */
+export function readdressed(
+  row: Addressed,
+  next: Slug | null,
+): { slug: Slug | undefined; formerSlugs: Slug[] } {
+  const kept = [...(row.formerSlugs ?? []), ...(row.slug === undefined ? [] : [row.slug])]
+  const formerSlugs = [...new Set(kept)].filter((slug) => slug !== next)
+  return { slug: next ?? undefined, formerSlugs }
+}
+
 export type SlugProblem = 'shape' | 'reserved' | 'idShaped' | 'taken'
 
 /** What is taken already: every address in use and every id of a championship or a pelada. */
 export type SlugsInUse = {
-  /** Addresses in use by others, lowercase. */
+  /** Addresses in use or once used by others, lowercase. */
   slugs: ReadonlySet<string>
   /** Ids of championships and peladas, lowercase: an id address always wins over a slug. */
   ids: ReadonlySet<string>

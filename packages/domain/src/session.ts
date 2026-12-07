@@ -35,6 +35,8 @@ export const Session = z.object({
   name: SessionName.optional(),
   /** Its own address, `/p/{slug}`, beside `/p/{id}` (`setSessionAddress`). Absent: the id alone. */
   slug: Slug.optional(),
+  /** Addresses it had: still its own, each leading to it (`formerSlugs` in `address.ts`). */
+  formerSlugs: z.array(Slug).optional(),
   /** How the day went, or what to know before it, in the organizers' words (section 23). */
   description: Markdown.optional(),
   /** The default venue and court: every match is here unless it says otherwise (section 18, "Places"). */

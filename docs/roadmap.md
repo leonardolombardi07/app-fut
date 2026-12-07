@@ -30,7 +30,7 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - [ ] **Bring the tests back.** Restore the Playwright suite (flows, route walk, accessibility, catalog visual baselines in four themes) from git history up to commit `1ef24ab` plus the local branch `parked/e2e-browser-test-edits`; put the Vitest unit and contract tests (`packages/*/src/*.test.ts`) back into lint, type-check and CI and bring them up to date (they still name removed commands such as `setGroupDefaults`); add Linux visual baselines so CI compares screenshots; run CI.
 - [ ] **The deployed prototype holds real people's names and photos** (the Macacos seed) and has no real authentication (the personas are the only identity). Decide its access before sharing the URL.
 - [ ] Inspect a build with `VITE_PROTOTYPE=0` (never done); the personas stay the only identity until the backend.
-- [ ] Page metadata: titles are per screen, not per entity; signed-in screens get their title only after hydration; `og:image`, `og:url` and canonical links need `VITE_SITE_URL` on deploy.
+- [ ] Page metadata: titles are per screen, not per entity (a championship's public page has its own, on the real API); signed-in screens get their title only after hydration; `og:image`, `og:url` and canonical links use `VITE_SITE_URL`, or the request's origin without it.
 - [ ] Semantic spacing and type scales in tokens; final licensed display typefaces.
 
 ### Not built (product)

@@ -1,4 +1,5 @@
 import {
+  readdressed,
   slugProblem,
   type SlugsInUse,
   AttachmentId,
@@ -2341,11 +2342,12 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
   setSessionAddress(ctx, input) {
     const session = found(ctx.db.get('sessions', input.sessionId), 'Session')
     allow(ctx, session.groupId, 'session.manage')
-    if (session.status === 'cancelled') refuse('conflict', 'A cancelled session cannot change')
-    const next: typeof session = { ...session }
-    if (input.slug === null) delete next.slug
-    else next.slug = checkedSlug(ctx, input.slug, session.id)
-    ctx.db.put('sessions', next)
+    /* A day called off may still lose its address, never gain one. */
+    if (session.status === 'cancelled' && input.slug !== null) {
+      refuse('conflict', 'A cancelled session cannot change')
+    }
+    const slug = input.slug === null ? null : checkedSlug(ctx, input.slug, session.id)
+    ctx.db.put('sessions', withAddresses(session, slug))
   },
 
   setSessionDescription(ctx, input) {
@@ -4333,10 +4335,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
 
   setCompetitionAddress(ctx, input) {
     const competition = managedCompetition(ctx, input.competitionId)
-    const next: typeof competition = { ...competition }
-    if (input.slug === null) delete next.slug
-    else next.slug = checkedSlug(ctx, input.slug, competition.id)
-    ctx.db.put('competitions', next)
+    const slug = input.slug === null ? null : checkedSlug(ctx, input.slug, competition.id)
+    ctx.db.put('competitions', withAddresses(competition, slug))
   },
 
   /* The championship's overview: its description and its awards. */
@@ -4529,6 +4529,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       }
       /* An address names one championship: the new season starts without one. */
       delete next.slug
+      delete next.formerSlugs
       ctx.db.put('competitions', next)
       settleCompetition(ctx, next.id)
     })
@@ -4944,7 +4945,6 @@ function applyPlan(ctx: Context, match: Match, plan: MatchPlan): void {
   ctx.db.put('matches', next)
 }
 
-/** A competition this person organizes. */
 /**
  * Every address in use and every id of a championship or a pelada, but those of `owner`
  * (`address.ts`). Deleted ones count too: their addresses and ids may come back with them.
@@ -4956,6 +4956,7 @@ function slugsInUse(ctx: Context, owner: string): SlugsInUse {
     if (row.id === owner) continue
     ids.add(row.id.toLowerCase())
     if (row.slug !== undefined) slugs.add(row.slug.toLowerCase())
+    for (const former of row.formerSlugs ?? []) slugs.add(former.toLowerCase())
   }
   return { slugs, ids }
 }
@@ -4980,8 +4981,22 @@ function checkedSlug<Slug extends string>(ctx: Context, slug: Slug, owner: strin
 function refuseIdThatIsAnAddress(ctx: Context, id: string): void {
   const lower = id.toLowerCase()
   const rows = [...ctx.db.rows('competitions'), ...ctx.db.rows('sessions')]
-  if (rows.some((row) => row.slug === lower)) refuse('conflict', 'This id is an address in use')
+  const named = rows.some((row) => row.slug === lower || row.formerSlugs?.includes(lower) === true)
+  if (named) refuse('conflict', 'This id is an address in use')
 }
+
+/** The row after it chooses `slug`: the address it leaves joins its former ones (`readdressed`). */
+function withAddresses<Row extends Competition | Session>(row: Row, slug: string | null): Row {
+  const after = readdressed(row, slug)
+  const next: Row = { ...row }
+  delete next.slug
+  delete next.formerSlugs
+  if (after.slug !== undefined) next.slug = after.slug
+  if (after.formerSlugs.length > 0) next.formerSlugs = after.formerSlugs
+  return next
+}
+
+/** A competition this person organizes. */
 
 function managedCompetition(ctx: Context, competitionId: CompetitionId): Competition {
   const competition = found(ctx.db.get('competitions', competitionId), 'Competition')

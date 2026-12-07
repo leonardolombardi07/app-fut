@@ -9,7 +9,7 @@ import {
   isTableStage,
   isBracketStage,
 } from '@repo/domain'
-import { createFileRoute } from '@tanstack/react-router'
+import { Navigate, createFileRoute, redirect } from '@tanstack/react-router'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -32,7 +32,8 @@ import { TeamMark } from '@/lib/team-mark'
 /*
  * Public championship page: tables, brackets, games and scorers, shareable
  * by link and read-only. No ratings, ties or ages ever reach it.
- * Reached by its id or by its own address (`/c/{slug}`), the id first.
+ * Reached by its id or by its own address (`/c/{slug}`), the id first. An
+ * address it had leads to the one it has now, or to its id.
  */
 export const Route = createFileRoute('/c/$address/')({
   /*
@@ -47,8 +48,13 @@ export const Route = createFileRoute('/c/$address/')({
      * generic head; the page itself names the championship.
      */
     if (!import.meta.env.SSR || import.meta.env.VITE_PROTOTYPE !== '0') return { preview: null }
-    const { competitionPreview } = await import('@/lib/server/preview')
-    return { preview: (await competitionPreview(params.address)) ?? null }
+    const { competitionPage } = await import('@/lib/server/preview')
+    const page = await competitionPage(params.address)
+    /* Not permanent: the championship may take its old address back. */
+    if (page?.kind === 'moved') {
+      throw redirect({ to: '/c/$address', params: { address: page.address } })
+    }
+    return { preview: page?.preview ?? null }
   },
   head: ({ params, loaderData }) =>
     pageHead({
@@ -71,7 +77,11 @@ function GatedCompetition() {
 function PublicCompetition() {
   const intl = useIntl()
   const { address } = Route.useParams()
-  const competition = useCompetitionAt(address)
+  const at = useCompetitionAt(address)
+  if (at?.by === 'former') {
+    return <Navigate to="/c/$address" params={{ address: at.row.slug ?? at.row.id }} replace />
+  }
+  const competition = at?.row
   return (
     <main className="flex min-h-dvh w-full flex-col gap-5 px-4 py-8 md:px-8">
       {competition ? (

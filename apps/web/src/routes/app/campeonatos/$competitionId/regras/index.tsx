@@ -110,7 +110,7 @@ function Rules({ championship }: { championship: Championship }) {
               kind="competition"
               ownerId={competition.id}
               slug={competition.slug}
-              canEdit
+              edit="any"
               onSave={(slug) => setCompetitionAddress({ competitionId: competition.id, slug })}
             />
           </Card>

@@ -478,7 +478,7 @@ export function ChampionshipHub({
                   <Link
                     key={item.tab}
                     to={item.first.to}
-                    params={{ address: competition.slug ?? competition.id }}
+                    params={{ competitionId: competition.id }}
                     /* A move between areas is not a step back: the header's arrow and the browser's leave the hub. */
                     replace
                     /* The router would call the overview current on every area under it. */
@@ -517,7 +517,7 @@ export function ChampionshipHub({
                       link={
                         <Link
                           to={link.to}
-                          params={{ address: competition.slug ?? competition.id }}
+                          params={{ competitionId: competition.id }}
                           replace
                           activeOptions={{ exact: true }}
                           aria-current={link.area === area ? 'page' : undefined}
@@ -543,7 +543,7 @@ export function ChampionshipHub({
                   <Link
                     key={link.area}
                     to={link.to}
-                    params={{ address: competition.slug ?? competition.id }}
+                    params={{ competitionId: competition.id }}
                     replace
                     activeOptions={{ exact: true }}
                     aria-current={link.area === area ? 'page' : undefined}

@@ -1,5 +1,5 @@
 import { normalSlug, slugProblem, Slug, type SlugProblem } from '@repo/domain'
-import { Check, Copy, TriangleAlert } from 'lucide-react'
+import { Check, Copy, Info } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import { absoluteUrl } from '@/lib/share'
  * A championship's or a pelada's address to share: the link as it is, a
  * button to copy it, and for whoever edits the settings a sheet to choose its
  * own address. Saving is confirmed first: the address is checked against
- * every other one, and the old address stops working when it changes.
+ * every other one, and the one it leaves stays its own and leads to it.
  */
 
 type Kind = 'competition' | 'session'
@@ -40,18 +40,20 @@ export function AddressSetting({
   kind,
   ownerId,
   slug,
-  canEdit,
+  edit,
   onSave,
 }: {
   kind: Kind
   /** The championship's or pelada's id: its address for ever. */
   ownerId: string
   slug: string | undefined
-  canEdit: boolean
+  /** `remove`: only taking the address away, as for a pelada called off. */
+  edit: 'any' | 'remove'
   onSave: (slug: Slug | null) => Promise<boolean>
 }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)
+  const [removing, setRemoving] = useState(false)
   const path = `${prefixOf(kind)}${slug ?? ownerId}`
   const label = intl.formatMessage({ id: `address.${kind}.label` })
   return (
@@ -67,7 +69,24 @@ export function AddressSetting({
           <span className="truncate">{path}</span>
         </span>
         <CopyButton path={path} />
-        {canEdit ? (
+        {edit === 'remove' ? (
+          slug === undefined ? null : (
+            <Button
+              variant="secondary"
+              size="sm"
+              pending={removing}
+              data-testid="address-remove"
+              onClick={() => {
+                setRemoving(true)
+                void onSave(null).then(() => {
+                  setRemoving(false)
+                })
+              }}
+            >
+              <FormattedMessage id="address.remove" />
+            </Button>
+          )
+        ) : (
           <Button
             variant="secondary"
             size="sm"
@@ -78,7 +97,7 @@ export function AddressSetting({
           >
             <FormattedMessage id={slug === undefined ? 'address.choose' : 'address.change'} />
           </Button>
-        ) : null}
+        )}
       </div>
       <WhileOpen open={editing}>
         <AddressSheet
@@ -226,13 +245,13 @@ function AddressSheet({
         />
         {slug === undefined ? null : (
           <p
-            className="flex gap-2 rounded-xl border border-warning p-3 text-sm"
-            data-testid="address-old-warning"
+            className="flex gap-2 rounded-xl border border-border p-3 text-sm"
+            data-testid="address-old-kept"
           >
-            <TriangleAlert aria-hidden className="size-5 shrink-0 text-warning" />
+            <Info aria-hidden className="size-5 shrink-0 text-text-muted" />
             <span>
               <FormattedMessage
-                id="address.oldStops"
+                id="address.oldKept"
                 values={{
                   old: absoluteUrl(`${prefixOf(kind)}${slug}`),
                   id: absoluteUrl(`${prefixOf(kind)}${ownerId}`),

@@ -249,7 +249,19 @@ export function SettingsSheet({
           })}
     >
       {!open ? null : cancelled ? (
-        <Danger session={session} />
+        <div className="flex flex-col gap-6">
+          {/* A day called off keeps its address until someone takes it away. */}
+          {session.slug === undefined ? null : (
+            <AddressSetting
+              kind="session"
+              ownerId={session.id}
+              slug={session.slug}
+              edit="remove"
+              onSave={(slug) => setSessionAddress({ sessionId: session.id, slug })}
+            />
+          )}
+          <Danger session={session} />
+        </div>
       ) : (
         <Tabs
           label={intl.formatMessage({ id: 'rules.title' })}
@@ -290,7 +302,7 @@ export function SettingsSheet({
               kind="session"
               ownerId={session.id}
               slug={session.slug}
-              canEdit
+              edit="any"
               onSave={(slug) => setSessionAddress({ sessionId: session.id, slug })}
             />
             <Danger session={session} />

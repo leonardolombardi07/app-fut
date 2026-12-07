@@ -833,9 +833,9 @@ export const commands = {
   /**
    * The pelada's own address, `/p/{slug}` (`address.ts`), or `null` to have none. Refused when
    * `slugProblem` names one: the shape, a reserved word, an id's shape or any championship's or
-   * pelada's id, or an address another one uses. The one it had stops working at once and is
-   * free for anyone; `/p/{id}` always works. Needs `session.manage`, at any time but after the
-   * day is called off.
+   * pelada's id, or an address another one uses or used. The one it had stays its own for good
+   * (`formerSlugs`) and leads to it; `/p/{id}` always works. Needs `session.manage`; once the day
+   * is called off its address can only be removed.
    */
   setSessionAddress: command({
     input: z.object({ sessionId: SessionId, slug: Slug.nullable() }),
@@ -1830,8 +1830,8 @@ export const commands = {
   /**
    * The championship's own address, `/c/{slug}` (`address.ts`), or `null` to have none: setting
    * one publishes the championship's page under a name people can say aloud. Refused as with
-   * `setSessionAddress` (one set of addresses for both). The one it had stops working at once
-   * and is free for anyone; `/c/{id}` always works. Only who manages the championship.
+   * `setSessionAddress` (one set of addresses for both). The one it had stays its own for good
+   * and leads to it; `/c/{id}` always works. Only who manages the championship.
    */
   setCompetitionAddress: command({
     input: z.object({ competitionId: CompetitionId, slug: Slug.nullable() }),
