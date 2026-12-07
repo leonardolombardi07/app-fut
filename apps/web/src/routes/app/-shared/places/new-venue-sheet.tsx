@@ -145,6 +145,8 @@ function NewVenueSheetContent({
     setLooking(found.point)
     setPin({ kind: 'found', point: found.point, key: found.key })
     fill(found)
+    /* The choice is made: the list goes, so the map with the pin is in sight. */
+    setLookup({ kind: 'idle' })
   }
 
   /** Names from the service fill only what was left empty, never what was typed. */
