@@ -9,7 +9,9 @@ import {
   type StoredFile,
 } from '@repo/mocks'
 import { currentRequest, elapsed, note, noteLockWait } from './context'
+import { forgetMigrationState } from './migrations'
 import { database, text, textOrNull, whole, type Queryable } from './sql'
+import { type Upgrade } from './upgrades'
 
 /*
  * The first real store: the contract's rows in Postgres, and the rules of
@@ -40,6 +42,38 @@ const cache = {
   /** The stored text of every row in `rows`, to tell what a command changed. */
   json: new Map<string, Map<string, string>>(),
   seq: 0,
+  /** The timeline those rows are from: `store_meta.epoch` when they were read. */
+  epoch: undefined as string | undefined,
+}
+
+/**
+ * The shape of the contract's rows, as a number (docs/backend.md, rule 2).
+ *
+ * `stored()` parses every row a command touches through this build's contract
+ * and drops what it does not know, so a build older than the rows would strip
+ * fields in silence. Two numbers stop that, and they rise in different releases:
+ *
+ * - `reads` rises with the release that **learns** a field (it is optional
+ *   there, and nothing writes it yet);
+ * - `writes` rises with the next release, the one that **starts writing** it.
+ *
+ * The store keeps the highest `writes` any build has written under
+ * (`store_meta.shape`, raised in the same transaction as that build's first
+ * write). A build whose `reads` is below it refuses to write, with 503
+ * `outdated`; it still reads. So rolling back from the writing release to the
+ * one that only learned the field stays fully writable, and rolling back
+ * further is loud instead of lossy. Never lower either number.
+ */
+export const rowShape = { reads: 1, writes: 1 } as const
+
+/** Raised instead of writing, by a build older than the rows it would rewrite. */
+export class Outdated extends Error {
+  constructor(readonly storeShape: number) {
+    super(
+      `The store's rows are of shape ${String(storeShape)}; this build reads up to ${String(rowShape.reads)} and would strip fields`,
+    )
+    this.name = 'Outdated'
+  }
 }
 
 function tableOf<Value>(tables: Map<string, Map<string, Value>>, name: string): Map<string, Value> {
@@ -64,13 +98,53 @@ function exclusive<Result>(work: () => Promise<Result>): Promise<Result> {
   return run
 }
 
-/** Take in every row written since this instance last looked. */
-async function catchUp(db: Queryable): Promise<void> {
+/** What `store_meta` said when the rows were read. */
+type Head = { seq: number; epoch: string; shape: number }
+
+let reader: MockBackend | undefined
+
+/** Forget everything read so far: the store is not the one it was read from. */
+function dropCache(): void {
+  cache.rows.clear()
+  cache.json.clear()
+  cache.seq = 0
+  cache.epoch = undefined
+  reader = undefined
+  forgetMigrationState()
+}
+
+/**
+ * Take in every row written since this instance last looked.
+ *
+ * The cache only moves forward, and a restore moves the store back: an
+ * instance that remembers a later store would write a difference against rows
+ * that no longer exist. So the store's head and epoch come with the rows, in
+ * the same statement; another epoch (the operator changes it after a restore),
+ * or a head below what was read, drops the cache and reads everything again.
+ */
+async function catchUp(db: Queryable): Promise<Head> {
   const records = await db.query(
-    'SELECT resource, key, data, seq FROM store_rows WHERE seq > $1::bigint',
+    `SELECT m.seq AS head, m.epoch, m.shape, r.resource, r.key, r.data, r.seq
+     FROM store_meta m
+     LEFT JOIN store_rows r ON r.seq > $1::bigint
+     WHERE m.id = 1`,
     [cache.seq],
   )
+  const [first] = records
+  if (!first) throw new Error('The store was not set up')
+  const head: Head = {
+    seq: whole(first, 'head'),
+    epoch: text(first, 'epoch'),
+    shape: whole(first, 'shape'),
+  }
+  if ((cache.epoch !== undefined && cache.epoch !== head.epoch) || head.seq < cache.seq) {
+    dropCache()
+    return await catchUp(db)
+  }
+  cache.epoch = head.epoch
   for (const record of records) {
+    /* A store with no row newer than the cache answers one line, with no row in it. */
+    if (record.resource === null) continue
     const resource = text(record, 'resource')
     const key = text(record, 'key')
     const data = textOrNull(record, 'data')
@@ -83,6 +157,7 @@ async function catchUp(db: Queryable): Promise<void> {
     }
     cache.seq = Math.max(cache.seq, whole(record, 'seq'))
   }
+  return head
 }
 
 /**
@@ -220,36 +295,61 @@ const writeLock = 734_211
 /** A command as it arrived, for the log. */
 export type Arrival = { commandId: string; name: string; actor: string | null; body: string }
 
+/** How a write differs from a command arriving now. */
+type WriteOptions = {
+  /** The command, for the log. Uploads and the operator's changes have none. */
+  arrival?: Arrival
+  /** A row upgrade: skipped when recorded, recorded with its rows otherwise. */
+  upgrade?: string
+  /** A command sent again from the log: when it was first applied, and the ids made for it then. */
+  replay?: { at: Date; minted: readonly string[] }
+}
+
+/** What a write did. `seq` is 0 when nothing was stored. */
+type Written = { response: ApiResponse; seq: number; rows: number; skipped: boolean; made: number }
+
 /**
  * Run `work` as the only writer, on a private copy, and store what it changed.
  * Anything but a 204 stores nothing.
  */
 async function write(
   origin: string | null,
-  arrival: Arrival | undefined,
+  options: WriteOptions,
   work: (
     backend: MockBackend,
     db: Db,
     publish: (names: readonly ResourceName[]) => void,
   ) => ApiResponse | Promise<ApiResponse>,
-): Promise<ApiResponse> {
+): Promise<Written> {
+  const { arrival, upgrade, replay } = options
   const { createMockBackend } = await rules()
   /* Read once, here: what runs inside the driver's callbacks may not see it. */
   const request = currentRequest()
   /* Waiting counts both the line of this instance's requests and the lock across instances. */
   const asked = performance.now()
   /* What this write stored: told only once it committed, so a rolled-back write reports none. */
-  const stored = { seq: 0, rows: 0 }
+  const stored = { seq: 0, rows: 0, skipped: false, made: 0 }
   const response = await exclusive(() =>
     database().transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
       noteLockWait(performance.now() - asked)
-      await catchUp(tx)
+      const head = await catchUp(tx)
+      /* Under the lock: no other build can raise the shape between this check and the write. */
+      if (head.shape > rowShape.reads) throw new Outdated(head.shape)
+      if (upgrade !== undefined) {
+        const [done] = await tx.query('SELECT 1 AS done FROM store_upgrades WHERE name = $1', [
+          upgrade,
+        ])
+        if (done) {
+          stored.skipped = true
+          return { status: 204 } satisfies ApiResponse
+        }
+      }
       const copy = privateCopy()
       const db = dbOver(copy)
       const changed = new Set<ResourceName>()
       const minted: string[] = []
-      const at = new Date()
+      const at = replay?.at ?? new Date()
       function publish(names: readonly ResourceName[]) {
         for (const name of names) changed.add(name)
       }
@@ -257,7 +357,8 @@ async function write(
         db,
         now: () => at,
         newId() {
-          const id = randomUUID()
+          /* Sent again, a command gets the ids it got the first time: later commands name them. */
+          const id = replay?.minted[minted.length] ?? randomUUID()
           minted.push(id)
           return id
         },
@@ -266,13 +367,22 @@ async function write(
       })
       const response = await work(backend, db, publish)
       if (response.status !== 204) return response
+      stored.made = minted.length
       const changes = changesOf(copy)
-      if (changes.length === 0) return response
-      const [head] = await tx.query(
-        'UPDATE store_meta SET seq = seq + 1 WHERE id = 1 RETURNING seq',
+      if (changes.length === 0) {
+        if (upgrade !== undefined) {
+          await tx.query('INSERT INTO store_upgrades (name) VALUES ($1)', [upgrade])
+        }
+        return response
+      }
+      /* The shape rises with the first write of the release that writes it, in that write. */
+      const [moved] = await tx.query(
+        `UPDATE store_meta SET seq = seq + 1, shape = GREATEST(shape, $1::integer)
+         WHERE id = 1 RETURNING seq`,
+        [rowShape.writes],
       )
-      if (!head) throw new Error('The store was not set up')
-      const seq = whole(head, 'seq')
+      if (!moved) throw new Error('The store was not set up')
+      const seq = whole(moved, 'seq')
       stored.seq = seq
       stored.rows = changes.length
       await tx.query(
@@ -311,43 +421,135 @@ async function write(
           ],
         )
       }
+      if (upgrade !== undefined) {
+        await tx.query('INSERT INTO store_upgrades (name, seq) VALUES ($1, $2::bigint)', [
+          upgrade,
+          seq,
+        ])
+      }
       return response
     }),
   )
   if (stored.rows > 0) note({ changeSeq: stored.seq, rowsChanged: stored.rows })
-  return response
+  return { response, ...stored }
 }
 
 /** `POST /api/v1/commands/{name}`: the prototype's handler, stored for real. */
-export function execute(
+export async function execute(
   name: string,
   body: unknown,
   actor: string | null,
   origin: string | null,
   commandId: string,
 ): Promise<ApiResponse> {
-  return write(origin, { commandId, name, actor, body: JSON.stringify(body) }, (backend) =>
-    backend.execute(name, body, actor),
+  const written = await write(
+    origin,
+    { arrival: { commandId, name, actor, body: JSON.stringify(body) } },
+    (backend) => backend.execute(name, body, actor),
   )
+  return written.response
 }
 
 /** An upload: the bytes and the row that names them, together. */
-export function upload(
+export async function upload(
   origin: string | null,
   work: (backend: MockBackend) => Promise<ApiResponse>,
 ): Promise<ApiResponse> {
-  return write(origin, undefined, work)
+  return (await write(origin, {}, work)).response
 }
 
 /** A change made by the operator, outside any command. `work` returns the resources it changed. */
 export async function operate(work: (db: Db) => readonly ResourceName[]): Promise<void> {
-  await write(null, undefined, (_backend, db, publish) => {
+  await write(null, {}, (_backend, db, publish) => {
     publish(work(db))
     return { status: 204 }
   })
 }
 
-let reader: MockBackend | undefined
+/**
+ * Run the row upgrades that have not run here, in order, each as one write
+ * (`upgrades.ts`). Safe to call again, and from two places at once: the write
+ * lock orders them and the record makes the second a no-op.
+ */
+export async function runUpgrades(
+  upgrades: readonly Upgrade[],
+): Promise<{ name: string; seq: number | null; rows: number }[]> {
+  const applied: { name: string; seq: number | null; rows: number }[] = []
+  for (const upgrade of upgrades) {
+    const written = await write(null, { upgrade: upgrade.name }, (_backend, db, publish) => {
+      publish(upgrade.run(db))
+      return { status: 204 }
+    })
+    if (!written.skipped) {
+      applied.push({
+        name: upgrade.name,
+        seq: written.rows > 0 ? written.seq : null,
+        rows: written.rows,
+      })
+    }
+  }
+  return applied
+}
+
+/** The names of the upgrades recorded as run. */
+export async function upgradesRun(db: Queryable = database()): Promise<string[]> {
+  const records = await db.query('SELECT name FROM store_upgrades ORDER BY name')
+  return records.map((record) => text(record, 'name'))
+}
+
+/** A command as the log has it, to be applied again after a restore. */
+export type Logged = {
+  commandId: string
+  name: string
+  actor: string | null
+  at: Date
+  body: unknown
+  minted: readonly string[]
+}
+
+/**
+ * Apply a logged command again (after a restore to a moment before it). It
+ * runs as it did: the same actor, the same instant, and the ids the server
+ * made for it the first time, so commands after it that name those ids still
+ * find them. A command id already applied changes nothing, as for any retry.
+ * `made` is how many ids the handler asked for now, against `minted.length` then.
+ */
+export async function replay(
+  logged: Logged,
+): Promise<{ response: ApiResponse; seq: number; rows: number; made: number }> {
+  const { response, seq, rows, made } = await write(
+    null,
+    {
+      arrival: {
+        commandId: logged.commandId,
+        name: logged.name,
+        actor: logged.actor,
+        body: JSON.stringify(logged.body),
+      },
+      replay: { at: logged.at, minted: logged.minted },
+    },
+    (backend) => backend.execute(logged.name, logged.body, logged.actor),
+  )
+  return { response, seq, rows, made }
+}
+
+/**
+ * Start a new timeline: every instance drops what it read at its next request,
+ * and every open page reads everything again. The last step of a restore.
+ */
+export async function changeEpoch(): Promise<{ epoch: string; seq: number }> {
+  return await exclusive(() =>
+    database().transaction(async (tx) => {
+      await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
+      const [head] = await tx.query(
+        'UPDATE store_meta SET epoch = $1 WHERE id = 1 RETURNING epoch, seq',
+        [randomUUID()],
+      )
+      if (!head) throw new Error('The store was not set up')
+      return { epoch: text(head, 'epoch'), seq: whole(head, 'seq') }
+    }),
+  )
+}
 
 /** Reads what is stored now. `seq` is how far this answer goes, for the change feed. */
 export async function read<Result>(
@@ -377,14 +579,17 @@ function names(encoded: string): ResourceName[] {
 /**
  * What changed after `since`, made by anyone but `origin`: resource names, never
  * data. A caller that names no origin hears of every change, the operator's
- * included. A cursor ahead of the store (it was replaced) means everything changed.
+ * included. A cursor ahead of the store (it was replaced) means everything
+ * changed; so does an `epoch` other than the one the caller last heard, which
+ * the caller checks itself (`signals.ts`): after a restore and the commands
+ * sent again, the head may be past a cursor from the timeline that was lost.
  */
 export async function changesSince(
   since: number | undefined,
   origin: string | null,
-): Promise<{ seq: number; changed: ResourceName[] }> {
+): Promise<{ seq: number; epoch: string; changed: ResourceName[] }> {
   const records = await database().query(
-    `SELECT m.seq AS head, c.resources
+    `SELECT m.seq AS head, m.epoch, c.resources
      FROM store_meta m
      LEFT JOIN store_changes c
        ON c.seq > $1::bigint AND ($2::text IS NULL OR c.origin IS DISTINCT FROM $2::text)
@@ -394,44 +599,12 @@ export async function changesSince(
   const [first] = records
   if (!first) throw new Error('The store was not set up')
   const seq = whole(first, 'head')
-  if (since !== undefined && since > seq) return { seq, changed: [...resourceNames] }
+  const epoch = text(first, 'epoch')
+  if (since !== undefined && since > seq) return { seq, epoch, changed: [...resourceNames] }
   const changed = new Set<ResourceName>()
   for (const record of records) {
     const resourcesChanged = textOrNull(record, 'resources')
     if (resourcesChanged !== null) for (const name of names(resourcesChanged)) changed.add(name)
   }
-  return { seq, changed: [...changed] }
-}
-
-/** Every row, as stored: the lossless way out of this store. */
-export async function exportAll(): Promise<{
-  seq: number
-  rows: { resource: string; key: string; row: unknown }[]
-  commands: unknown[]
-}> {
-  const db = database()
-  const [head] = await db.query('SELECT seq FROM store_meta WHERE id = 1')
-  const rows = await db.query(
-    'SELECT resource, key, data FROM store_rows WHERE NOT gone ORDER BY resource, key',
-  )
-  const applied = await db.query(
-    'SELECT seq, command_id, name, actor, at, body, minted FROM store_commands ORDER BY seq',
-  )
-  return {
-    seq: head ? whole(head, 'seq') : 0,
-    rows: rows.map((record) => ({
-      resource: text(record, 'resource'),
-      key: text(record, 'key'),
-      row: JSON.parse(text(record, 'data')) as unknown,
-    })),
-    commands: applied.map((record) => ({
-      seq: whole(record, 'seq'),
-      commandId: text(record, 'command_id'),
-      name: text(record, 'name'),
-      actor: textOrNull(record, 'actor'),
-      at: record.at instanceof Date ? record.at.toISOString() : String(record.at),
-      body: JSON.parse(text(record, 'body')) as unknown,
-      minted: JSON.parse(text(record, 'minted')) as unknown,
-    })),
-  }
+  return { seq, epoch, changed: [...changed] }
 }

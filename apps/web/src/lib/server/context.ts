@@ -28,6 +28,10 @@ export type Outcome =
   | 'error'
   /** The store is not configured. */
   | 'unavailable'
+  /** The database lacks a migration this build expects (`migrations.ts`). */
+  | 'behind'
+  /** A write refused by a build older than the store's rows (`rowShape` in `store.ts`). */
+  | 'outdated'
   /** Too many reports from one client. */
   | 'limited'
   /** A sign-in link that is not one. */

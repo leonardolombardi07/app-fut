@@ -1,13 +1,29 @@
 import { note } from './context'
 import { within } from './events'
+import { migrationState } from './migrations'
 import { deployment, observe } from './observe'
-import { NotConfigured, database, whole, type Database } from './sql'
+import { NotConfigured, database, text, whole, type Database } from './sql'
+import { rowShape, upgradesRun } from './store'
+import { upgrades } from './upgrades'
 
 /*
  * `GET /api/health`: whether this deployment can reach its store, how fast,
- * how far the store has got, and which build answers. For an uptime check
- * and for a person asking "is it up?". No secrets; cached for a few seconds,
- * so a check every second costs one query every five.
+ * how far the store has got, which build answers, and whether the database
+ * and the build belong together. For an uptime check, for a person asking
+ * "is it up?", and for the release job, which lets a deployment stay only
+ * when it says `current`. No secrets; cached for a few seconds, so a check
+ * every second costs three queries every five.
+ *
+ * `status`:
+ * - `current` (200): the database has exactly the migrations the build expects.
+ * - `ahead` (200): it has more. Normal between "migrate" and "deploy" and
+ *   after an Instant Rollback; the build serves.
+ * - `behind` (503): it lacks one. The API answers 503 until it is applied.
+ * - `unconfigured` (503): no `DATABASE_URL`. `unreachable` (503): no answer.
+ *
+ * Beside it: `upgrades.pending` (row upgrades of this build not yet run:
+ * the build serves, the release is not finished) and `rows.writable` (false
+ * when the store's rows are newer than this build reads: it refuses writes).
  */
 
 /** Longer than this and the store counts as unreachable. */
@@ -32,14 +48,40 @@ async function check(): Promise<Response> {
   }
   const started = performance.now()
   try {
-    const [head] = await within(reachWithin, db.query('SELECT seq FROM store_meta WHERE id = 1'))
+    const migrations = await within(reachWithin, migrationState(db))
     const ms = Math.round(performance.now() - started)
+    const { state, ...detail } = migrations
+    if (state === 'behind') {
+      note({ outcome: 'behind' })
+      return json(
+        503,
+        { status: 'behind', store: { reachable: true, ms }, migrations: detail, ...build },
+        'no-store',
+      )
+    }
+    const [head] = await within(
+      reachWithin,
+      db.query('SELECT seq, epoch, shape FROM store_meta WHERE id = 1'),
+    )
+    const run = new Set(await within(reachWithin, upgradesRun(db)))
+    const stored = head ? whole(head, 'shape') : null
     return json(
       200,
       {
-        status: 'ok',
+        status: state,
         store: { reachable: true, ms },
         seq: head ? whole(head, 'seq') : null,
+        epoch: head ? text(head, 'epoch') : null,
+        migrations: detail,
+        upgrades: {
+          pending: upgrades.map((upgrade) => upgrade.name).filter((name) => !run.has(name)),
+        },
+        rows: {
+          stored,
+          reads: rowShape.reads,
+          writes: rowShape.writes,
+          writable: stored !== null && stored <= rowShape.reads,
+        },
         ...build,
       },
       'public, max-age=5, s-maxage=5',

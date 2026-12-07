@@ -1,2 +1,4 @@
 * text=auto eol=lf
 *.png binary
+# A migration is recorded by the hash of its file: the same bytes on every machine.
+apps/web/migrations/** text eol=lf

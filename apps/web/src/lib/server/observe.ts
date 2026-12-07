@@ -36,7 +36,20 @@ function traceOf(value: string | null): string | undefined {
   return traceId === undefined || /^0+$/.test(traceId) ? undefined : traceId
 }
 
-const adminActions = new Set(['setup', 'people', 'links', 'export', 'commands', 'events'])
+const adminActions = new Set([
+  'setup',
+  'people',
+  'links',
+  'export',
+  'import',
+  'file',
+  'commands',
+  'events',
+  'upgrades',
+  'epoch',
+  'replay',
+  'seed',
+])
 const fileKinds = new Set(['files', 'photos', 'media'])
 
 /**
@@ -103,7 +116,8 @@ function serverTiming(context: RequestContext, total: number): string {
 /** Keep in `store_events` what someone may come asking about later. */
 async function keepIfFailed(context: RequestContext, status: number): Promise<void> {
   const { facts } = context
-  const failed = status >= 500 && facts.outcome !== 'unavailable'
+  /* Not kept while the store is absent or behind: the table to keep it in may not be there. */
+  const failed = status >= 500 && facts.outcome !== 'unavailable' && facts.outcome !== 'behind'
   const refused =
     status >= 300 &&
     status < 500 &&

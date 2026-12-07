@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync, readdirSync } from 'node:fs'
 import babel from '@rolldown/plugin-babel'
 import tailwindcss from '@tailwindcss/vite'
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -35,9 +36,28 @@ function commitOf(): string {
   }
 }
 
+/**
+ * The migrations this build is made with, oldest first: what the server
+ * compares with the database's record (`src/lib/server/migrations.ts`). Only
+ * server code names it, so it reaches no script the browser loads.
+ */
+function migrationsOf(): string[] {
+  const folder = new URL('./migrations/', import.meta.url)
+  if (!existsSync(folder)) return []
+  return readdirSync(folder, { withFileTypes: true })
+    .filter(
+      (entry) => entry.isDirectory() && existsSync(new URL(`${entry.name}/migration.sql`, folder)),
+    )
+    .map((entry) => entry.name)
+    .sort()
+}
+
 export default defineConfig({
   server: { port: 3000 },
-  define: { 'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(commitOf()) },
+  define: {
+    'import.meta.env.VITE_BUILD_COMMIT': JSON.stringify(commitOf()),
+    'import.meta.env.VITE_BUILD_MIGRATIONS': JSON.stringify(migrationsOf()),
+  },
   resolve: { tsconfigPaths: true },
   /* The map's worker is an ES module that imports a shared chunk. */
   worker: { format: 'es' },

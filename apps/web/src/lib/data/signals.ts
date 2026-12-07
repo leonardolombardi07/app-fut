@@ -35,7 +35,7 @@ export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
 
-const Feed = z.object({ seq: z.number().int(), changed: Signal })
+const Feed = z.object({ seq: z.number().int(), epoch: z.string().optional(), changed: Signal })
 
 /** How often the feed is asked: someone signed in may be at a game; a visitor reads a table. */
 const signedInEvery = 1_500
@@ -49,6 +49,12 @@ const visitorEvery = 5_000
 function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): () => void {
   let asking = false
   let stopped = false
+  /*
+   * The store's timeline, as first heard. It changes when the store was
+   * restored to an earlier moment: whatever this page read since then may be
+   * gone, whatever the cursor says, so everything is read again.
+   */
+  let epoch: string | undefined
   async function ask(): Promise<void> {
     /* Nothing until a first list says where the store was; nothing while nobody looks. */
     const since = changeCursor()
@@ -61,7 +67,11 @@ function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): 
       if (feed?.success === true) {
         /* A list lowered the cursor meanwhile: this answer starts too late to be used. */
         if (moveCursor(since, feed.data.seq)) {
-          if (feed.data.changed.length > 0) onChange(feed.data.changed)
+          const heard = feed.data.epoch
+          const restored = epoch !== undefined && heard !== undefined && heard !== epoch
+          epoch = heard ?? epoch
+          if (restored) onChange(resourceNames)
+          else if (feed.data.changed.length > 0) onChange(feed.data.changed)
         } else again = true
       }
     } catch {
