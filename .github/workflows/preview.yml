@@ -1,0 +1,136 @@
+name: Preview
+
+# A deployment of its own, with a database of its own, for every pull request
+# (docs/backend.md, "Pipeline"; docs/operations.md, "Previews").
+#
+# The database is a Neon branch cut from `preview`, which holds sample data
+# only: previews are opened by more people than production data should reach.
+# It is deleted when the pull request closes.
+#
+# Skipped, with a notice, until the secrets exist; Vercel's own preview of the
+# branch (the prototype, with no database) goes on as today.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# Secrets are given to the steps that use them and to no other: installing
+# packages runs code from the registry, and never sees one.
+env:
+  # Neither is secret.
+  NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+  BRANCH: preview/pr-${{ github.event.pull_request.number }}
+
+jobs:
+  preview:
+    # A pull request from a fork gets no secrets, and no preview.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Are previews switched on
+        id: gate
+        env:
+          # Only to see whether each is set.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+        run: |
+          missing=""
+          for name in NEON_API_KEY NEON_PROJECT_ID VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PREVIEW_ADMIN_TOKEN; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "::notice::Preview with a database skipped: not set:$missing (docs/operations.md, switch-over)."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Delete the preview's database
+        if: steps.gate.outputs.ready == 'true' && github.event.action == 'closed'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: npx --yes neonctl@9.15.0 branches delete "$BRANCH" --project-id "$NEON_PROJECT_ID" || true
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+      - uses: pnpm/action-setup@v4
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+
+      - name: A database for this pull request, migrated
+        id: database
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          # Made once per pull request: later pushes keep its data and get the new migrations.
+          if ! npx --yes neonctl@9.15.0 branches get "$BRANCH" --project-id "$NEON_PROJECT_ID" > /dev/null 2>&1; then
+            npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
+              --name "$BRANCH" --parent preview --no-secrets --output json > /dev/null
+          fi
+          direct=$(npx --yes neonctl@9.15.0 connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID")
+          pooled=$(npx --yes neonctl@9.15.0 connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID" --pooled)
+          echo "::add-mask::$direct"
+          echo "::add-mask::$pooled"
+          DATABASE_URL_UNPOOLED="$direct" node apps/web/scripts/migrate.mjs
+          echo "pooled=$pooled" >> "$GITHUB_OUTPUT"
+
+      - name: The project's settings from Vercel
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@68.7.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
+
+      - name: Build
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          # The real API, not the prototype in the browser. No secret: this runs the packages' code.
+          VITE_PROTOTYPE: '0'
+        run: npx --yes vercel@68.7.0 build
+
+      - name: Deploy the preview
+        id: deploy
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # A token for previews only: never production's.
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+          POOLED: ${{ steps.database.outputs.pooled }}
+        run: |
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --token="$VERCEL_TOKEN"             --env DATABASE_URL="$POOLED"             --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN"             --env SEED_ALLOWED=1)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - name: Say where it is
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### Preview with its own database"
+            echo
+            echo "${{ steps.deploy.outputs.url }} on the Neon branch \`$BRANCH\` (sample data, deleted when this closes)."
+            echo
+            echo "Sign in as the sample organizer: \`APP_URL=${{ steps.deploy.outputs.url }} node apps/web/scripts/backend.mjs link player-leo\` with the preview admin token."
+          } > comment.md
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file comment.md

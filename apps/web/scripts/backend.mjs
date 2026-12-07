@@ -2,11 +2,34 @@
 /*
  * The operator's commands for the real API, over `/api/admin/*`.
  *
- *   node scripts/backend.mjs setup                    create the tables (safe to repeat)
+ *   node scripts/backend.mjs health                   what /api/health says (no token needed)
+ *       [--expect current] [--commit <sha>]           and fail unless it is a finished release:
+ *                                                     that status, that build, no row upgrade
+ *                                                     pending, rows writable (the release job)
+ *   node scripts/backend.mjs setup                    make sure of the store's row, clear old events
+ *                                                     (the tables are made by scripts/migrate.mjs)
  *   node scripts/backend.mjs person <first> [last]    add a person; prints their sign-in link
  *   node scripts/backend.mjs people                   list everyone
  *   node scripts/backend.mjs link <playerId>          a new sign-in link for someone
- *   node scripts/backend.mjs export                   every row and the command log, as JSON
+ *   node scripts/backend.mjs seed                     the prototype's sample data, into an empty store
+ *                                                     of a deployment with SEED_ALLOWED=1 (previews)
+ *
+ * Moving data, and coming back from a mistake (docs/operations.md):
+ *
+ *   node scripts/backend.mjs export [--out <file>]    everything, one JSON record per line: rows,
+ *                                                     the command log, uploads, sessions
+ *   node scripts/backend.mjs import <file>            load an export into an empty, migrated store;
+ *                                                     nothing else writes meanwhile, and the same
+ *                                                     file run again picks up where it stopped
+ *   node scripts/backend.mjs import --abandon         give up an import: empty what it loaded
+ *   node scripts/backend.mjs upgrades                 which row upgrades are known and pending
+ *   node scripts/backend.mjs replay <file> --after <seq> [--skip <seq,seq>] [--dry]
+ *                                                     send again the commands of an export that
+ *                                                     came after <seq>, with the ids they got then;
+ *                                                     refused until the epoch has been changed
+ *   node scripts/backend.mjs epoch                    start a new timeline: straight after a restore,
+ *                                                     before anything is sent again, and once more
+ *                                                     when the replay is done
  *
  * Finding out what happened (docs/operations.md):
  *
@@ -22,14 +45,19 @@
  *
  * The site comes from `--url <origin>` or `APP_URL`; the token from
  * `ADMIN_TOKEN`, never from an argument, so it stays out of the shell's history.
+ * A deployment behind Vercel's protection (a preview, a release not yet
+ * promoted) is reached with `VERCEL_AUTOMATION_BYPASS_SECRET` set.
  */
 
+import { Buffer } from 'node:buffer'
+import { createReadStream, createWriteStream } from 'node:fs'
+import { createInterface } from 'node:readline'
 import { URLSearchParams } from 'node:url'
 
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json'])
+const switches = new Set(['json', 'dry', 'abandon'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -46,6 +74,9 @@ for (let index = 0; index < args.length; index += 1) {
 }
 const site = (options.get('url') ?? process.env.APP_URL ?? '').replace(/\/+$/, '')
 const token = process.env.ADMIN_TOKEN ?? ''
+const bypass = process.env.VERCEL_AUTOMATION_BYPASS_SECRET ?? ''
+/** Sent with every request: lets automation through Vercel's deployment protection. */
+const passage = bypass === '' ? {} : { 'x-vercel-protection-bypass': bypass }
 const [action, ...rest] = positional
 const asJson = options.get('json') === true
 
@@ -55,29 +86,37 @@ function stop(message) {
 }
 
 const usage = `Usage: node scripts/backend.mjs [--url <origin>] <action>
-  setup | person <first> [last] | people | link <playerId> | export
+  health | setup | person <first> [last] | people | link <playerId> | seed
+  export [--out <file>] | import <file> | upgrades | epoch
+  replay <file> --after <seq> [--skip <seq,seq>] [--dry]
   find <code> | commands [filters] | events [filters]
 Filters: --around <time> [--window <min>] | --since <time> --until <time>, --person <name|id>,
   --name <command>, --command <commandId>, --request <code>, --kind <kind>, --limit <n>, --json`
 
 if (action === undefined) stop(usage)
 if (site === '') stop('Name the site with --url or APP_URL, e.g. --url http://localhost:3100')
-if (token === '') stop('Set ADMIN_TOKEN to the token the server was started with')
+if (token === '' && action !== 'health') {
+  stop('Set ADMIN_TOKEN to the token the server was started with')
+}
 
-async function call(method, path, body) {
-  let response
+/** A request to the operator's paths. Stops the script when the site cannot be reached. */
+async function ask(method, path, init = {}) {
   try {
-    response = await fetch(`${site}/api/admin/${path}`, {
+    return await fetch(`${site}/api/admin/${path}`, {
       method,
-      headers: {
-        authorization: `Bearer ${token}`,
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-      },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      ...init,
+      headers: { authorization: `Bearer ${token}`, ...passage, ...init.headers },
     })
   } catch (error) {
     stop(`Could not reach ${site}: ${error instanceof Error ? error.message : String(error)}`)
   }
+}
+
+async function call(method, path, body) {
+  const response = await ask(method, path, {
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
   const text = await response.text()
   let answer
   try {
@@ -273,11 +312,286 @@ async function printWhole(title, entry) {
   }
 }
 
+/* ---- Export, import, replay ---- */
+
+/** Thrown when the store was written to while it was being exported. */
+class Moved extends Error {}
+
+/** Every record of one part, page after page. Each page must be of the same moment. */
+async function* partOf(part, seq) {
+  let after
+  for (;;) {
+    const query = new URLSearchParams({ part, ...(after === undefined ? {} : { after }) })
+    const page = await call('GET', `export?${query.toString()}`)
+    if (seq !== undefined && page.seq !== seq) throw new Moved()
+    yield* page.records
+    if (page.next === null) return
+    after = page.next
+  }
+}
+
+/** Write the whole store to `write`, one record per line. Returns what was written. */
+async function exportTo(write) {
+  const [meta, ...upgrades] = (await call('GET', 'export?part=meta')).records
+  const counts = { row: 0, command: 0, session: 0, file: 0 }
+  await write(meta)
+  for (const upgrade of upgrades) await write(upgrade)
+  for (const part of ['rows', 'commands', 'sessions']) {
+    for await (const record of partOf(part, meta.seq)) {
+      counts[record.type] += 1
+      await write(record)
+    }
+  }
+  for await (const record of partOf('files', meta.seq)) {
+    const response = await ask('GET', `file?${new URLSearchParams({ id: record.id }).toString()}`)
+    if (!response.ok) stop(`${String(response.status)} reading file ${record.id}`)
+    const bytes = Buffer.from(await response.arrayBuffer())
+    counts.file += 1
+    await write({ ...record, size: bytes.byteLength, bytes: bytes.toString('base64') })
+  }
+  /* An upload or a command during the files: the rows may name a file that is not here. */
+  const [end] = (await call('GET', 'export?part=meta')).records
+  if (end.seq !== meta.seq) throw new Moved()
+  return { seq: meta.seq, ...counts }
+}
+
+async function exportAction() {
+  const out = options.get('out')
+  for (let attempt = 1; ; attempt += 1) {
+    const stream = typeof out === 'string' ? createWriteStream(out) : process.stdout
+    async function write(record) {
+      if (!stream.write(`${JSON.stringify(record)}\n`)) {
+        await new Promise((resume) => stream.once('drain', resume))
+      }
+    }
+    try {
+      const done = await exportTo(write)
+      if (stream !== process.stdout) await new Promise((closed) => stream.end(closed))
+      console.error(
+        `Exported at seq ${String(done.seq)}: ${String(done.row)} rows, ${String(done.command)} commands, ${String(done.session)} sessions, ${String(done.file)} files.`,
+      )
+      return
+    } catch (error) {
+      if (!(error instanceof Moved)) throw error
+      if (stream === process.stdout || attempt === 3) {
+        stop('The store was written to during the export. Run it again (with --out it retries).')
+      }
+      await new Promise((closed) => stream.end(closed))
+    }
+  }
+}
+
+/** The records of an export file, one per line. */
+async function* recordsOf(file) {
+  const lines = createInterface({ input: createReadStream(file), crlfDelay: Infinity })
+  for await (const line of lines) {
+    if (line.trim() !== '') yield JSON.parse(line)
+  }
+}
+
+/** About this much JSON per request: well under what one function call may receive. */
+const batchBytes = 1_000_000
+
+async function importAction(file) {
+  if (options.get('abandon') === true) {
+    await call('POST', 'import', { part: 'abandon' })
+    console.log('The import was abandoned: the store is empty again and takes writes.')
+    return
+  }
+  if (file === undefined) stop('import needs the file an export wrote')
+  /* The export's own identity: the same file run again resumes, another one is refused. */
+  let name
+  let meta
+  const upgrades = []
+  const batch = { part: undefined, records: [], bytes: 0 }
+  const counts = { rows: 0, commands: 0, sessions: 0, files: 0 }
+  async function flush() {
+    if (batch.records.length === 0) return
+    await call('POST', 'import', { part: batch.part, import: name, records: batch.records })
+    counts[batch.part] += batch.records.length
+    batch.records = []
+    batch.bytes = 0
+  }
+  async function add(part, record, size) {
+    if (batch.part !== part || batch.bytes + size > batchBytes || batch.records.length >= 500) {
+      await flush()
+    }
+    batch.part = part
+    batch.records.push(record)
+    batch.bytes += size
+  }
+  for await (const { type, ...record } of recordsOf(file)) {
+    if (type === 'meta') {
+      meta = { format: record.format, seq: record.seq, shape: record.shape }
+      name = `${String(record.epoch)}:${String(record.seq)}:${String(record.at)}`
+      await call('POST', 'import', { part: 'begin', import: name, meta })
+    } else if (meta === undefined) {
+      stop('The file does not start with an export header: is it an export?')
+    } else if (type === 'upgrade') {
+      upgrades.push(record)
+    } else if (type === 'row') {
+      await add('rows', record, record.data.length)
+    } else if (type === 'command') {
+      await add('commands', record, record.body.length + record.minted.length)
+    } else if (type === 'session') {
+      await add('sessions', record, 200)
+    } else if (type === 'file') {
+      await flush()
+      const response = await ask(
+        'POST',
+        `file?${new URLSearchParams({ id: record.id, import: name }).toString()}`,
+        {
+          headers: { 'content-type': record.contentType },
+          body: Buffer.from(record.bytes, 'base64'),
+        },
+      )
+      if (!response.ok) {
+        stop(`${String(response.status)} storing file ${record.id}: ${await response.text()}`)
+      }
+      counts.files += 1
+    }
+  }
+  if (meta === undefined) stop('The file is empty')
+  await flush()
+  await call('POST', 'import', { part: 'finish', import: name, meta, upgrades })
+  console.log(
+    `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.files)} files.`,
+  )
+}
+
+async function replayAction(file) {
+  if (file === undefined) stop('replay needs an export of the store as it was before the restore')
+  const after = Number(options.get('after'))
+  if (!Number.isSafeInteger(after)) {
+    stop('replay needs --after <seq>: the head of the restored store (see: health)')
+  }
+  const skip = new Set(
+    String(options.get('skip') ?? '')
+      .split(',')
+      .filter((part) => part !== '')
+      .map(Number),
+  )
+  let sent = 0
+  /* The epoch of the store the export was taken from: the timeline that was lost. */
+  let lostEpoch
+  for await (const record of recordsOf(file)) {
+    if (record.type === 'meta') {
+      lostEpoch = record.epoch
+      if (options.get('dry') !== true) {
+        const health = await fetch(`${site}/api/health`, { headers: passage }).then(
+          (response) => response.json(),
+          () => undefined,
+        )
+        if (health?.epoch === lostEpoch) {
+          stop(
+            'This store still has the epoch of the export: it was restored and the epoch was not changed.\nRun "epoch" first, before anything is sent again; warm servers and open pages cannot tell the restored store from the lost one until then.',
+          )
+        }
+      }
+      continue
+    }
+    if (record.type !== 'command' || record.seq <= after) continue
+    if (typeof lostEpoch !== 'string') stop('The file does not start with an export header')
+    const label = `#${String(record.seq)} ${record.name} (${record.at})`
+    if (skip.has(record.seq)) {
+      console.log(`skipped   ${label}`)
+      continue
+    }
+    if (options.get('dry') === true) {
+      console.log(`would send ${label}`)
+      continue
+    }
+    const response = await ask('POST', 'replay', {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        commandId: record.commandId,
+        name: record.name,
+        actor: record.actor,
+        at: record.at,
+        body: record.body,
+        minted: record.minted,
+        lostEpoch,
+      }),
+    })
+    const answer = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      /* Nothing of it was stored. Everything after it may build on it: nothing more is sent. */
+      stop(
+        `failed    ${label}: ${String(response.status)} ${String(answer.code ?? '')} ${String(answer.error ?? '')}\nIt stored nothing, and nothing after it was sent. ${String(sent)} commands were sent before it.`,
+      )
+    }
+    if (answer.status !== 204) {
+      /* Everything after it may build on it: nothing more is sent. */
+      stop(
+        `refused   ${label}: ${String(answer.status)} ${JSON.stringify(answer.refusal ?? {})}\nNothing after it was sent. Fix or --skip ${String(record.seq)}, then run again: what was applied is not applied twice.`,
+      )
+    }
+    console.log(
+      answer.applied ? `applied   ${label} -> #${String(answer.seq)}` : `unchanged ${label}`,
+    )
+    sent += 1
+  }
+  console.log(
+    options.get('dry') === true
+      ? 'Nothing was sent.'
+      : `${String(sent)} commands sent. Finish with: epoch (once more, so open pages read everything again)`,
+  )
+}
+
 /* ---- Actions ---- */
 
-if (action === 'setup') {
+if (action === 'health') {
+  let response
+  try {
+    response = await fetch(`${site}/api/health`, { headers: passage })
+  } catch (error) {
+    stop(`Could not reach ${site}: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const text = await response.text()
+  console.log(`${String(response.status)} ${text}`)
+  if (!response.ok) process.exitCode = 1
+  const expected = options.get('expect')
+  if (typeof expected === 'string') {
+    let said
+    try {
+      said = JSON.parse(text)
+    } catch {
+      stop('The answer is not the health report: is the deployment behind a login?')
+    }
+    const wanted = String(options.get('commit') ?? '')
+    const problems = [
+      said.status === expected ? '' : `status is ${String(said.status)}, not ${expected}`,
+      /* The server reports twelve characters of the commit. */
+      wanted === '' || (Boolean(said.commit) && wanted.startsWith(String(said.commit)))
+        ? ''
+        : `it is build ${String(said.commit)}, not ${wanted}`,
+      (said.upgrades?.pending ?? []).length === 0
+        ? ''
+        : `row upgrades pending: ${said.upgrades.pending.join(', ')}`,
+      said.rows?.writable === true ? '' : 'the build refuses writes (rows.writable is not true)',
+    ].filter((problem) => problem !== '')
+    if (problems.length > 0) stop(`Not a finished release: ${problems.join('; ')}`)
+  }
+} else if (action === 'setup') {
   await call('POST', 'setup')
-  console.log('Tables are in place.')
+  console.log('The store is ready.')
+} else if (action === 'seed') {
+  const made = await call('POST', 'seed')
+  console.log(`${String(made.rows)} rows of sample data.`)
+  console.log(`organizer: ${made.playerId}`)
+  console.log(`sign-in:   ${signInUrl(made.signIn)}`)
+} else if (action === 'upgrades') {
+  const { known, pending } = await call('GET', 'upgrades')
+  console.log(`${String(known.length)} known, ${String(pending.length)} pending`)
+  for (const name of pending) console.log(`pending  ${name}`)
+  if (pending.length > 0) console.log('Run them with: node scripts/migrate.mjs upgrade')
+} else if (action === 'epoch') {
+  const changed = await call('POST', 'epoch')
+  console.log(`New epoch ${changed.epoch} at seq ${String(changed.seq)}.`)
+} else if (action === 'import') {
+  await importAction(rest[0])
+} else if (action === 'replay') {
+  await replayAction(rest[0])
 } else if (action === 'person') {
   const [firstName, ...last] = rest
   if (firstName === undefined) stop('person needs a first name')
@@ -302,7 +616,7 @@ if (action === 'setup') {
   const made = await call('POST', 'links', { playerId })
   console.log(`sign-in:  ${signInUrl(made.signIn)}`)
 } else if (action === 'export') {
-  console.log(JSON.stringify(await call('GET', 'export'), null, 2))
+  await exportAction()
 } else if (action === 'commands') {
   const { commands } = await call('GET', `commands?${(await searchQuery()).toString()}`)
   if (asJson) {

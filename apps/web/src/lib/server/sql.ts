@@ -9,6 +9,10 @@ import { noteQuery } from './context'
  *
  * Every statement is plain text with numbered parameters, cast in the SQL
  * itself, so nothing depends on how the driver guesses a parameter's type.
+ * One cast is never made on a parameter directly: `$1::json`. The `postgres`
+ * driver encodes a `json` parameter itself, so text that is already JSON
+ * arrives as a JSON string of it; write `($1::text)::json` (seen on Neon:
+ * "cannot call json_to_recordset on a scalar"; PGlite takes either).
  */
 
 /** A value sent as a statement's parameter. */

@@ -1,20 +1,44 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
-import { PersonName, Player } from '@repo/domain'
+import { PersonName, Player, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { signInPath } from '@/lib/data/wire'
 import { note } from './context'
 import { listCommands, listEvents, pruneEvents, type Search } from './events'
 import { observe } from './observe'
-import { createTables } from './schema'
+import { Behind, ensureNotBehind } from './migrations'
 import { createSignIn } from './session'
 import { NotConfigured, database } from './sql'
-import { exportAll, operate, read } from './store'
+import {
+  Importing,
+  Outdated,
+  ReplayRefused,
+  changeEpoch,
+  operate,
+  read,
+  readFile,
+  replay,
+  runUpgrades,
+  upgradesRun,
+} from './store'
+import {
+  ImportBody,
+  ImportRefused,
+  exportPart,
+  importFile,
+  importPart,
+  isExportPart,
+} from './transfer'
+import { upgrades } from './upgrades'
 
 /*
- * What the operator does from outside the app, with `ADMIN_TOKEN`: create the
- * tables, add a person who can sign in, make a sign-in link, read the command
- * log and what went wrong (`docs/operations.md`), and take everything out. `apps/web/scripts/backend.mjs` wraps these calls. There is
- * no sign-up yet: people exist because an organizer or the operator added them.
+ * What the operator does from outside the app, with `ADMIN_TOKEN`: add a
+ * person who can sign in, make a sign-in link, read the command log and what
+ * went wrong, run the release's row upgrades, take everything out and load it
+ * into an empty database, and after a restore send commands again and start a
+ * new epoch (`docs/operations.md`). `apps/web/scripts/backend.mjs` wraps
+ * these calls. The tables themselves are made by `scripts/migrate.mjs`, never
+ * here. There is no sign-up yet: people exist because an organizer or the
+ * operator added them.
  */
 
 function json(status: number, body: unknown): Response {
@@ -38,6 +62,24 @@ const NewPerson = z.object({
 })
 
 const LinkFor = z.object({ playerId: z.string().min(1) })
+
+/** A command as the log (or an export of it) has it. */
+const LoggedCommand = z.object({
+  commandId: z.string().min(1),
+  name: z.string().min(1),
+  actor: z.string().nullable(),
+  at: z.iso.datetime(),
+  /* The export keeps both as the text that was stored. */
+  body: z.string(),
+  minted: z.string(),
+  /* The epoch of the store the export was taken from: the timeline that was lost. */
+  lostEpoch: z.string().min(1),
+})
+
+function strings(encoded: string): string[] {
+  const parsed: unknown = JSON.parse(encoded)
+  return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : []
+}
 
 async function body(request: Request): Promise<unknown> {
   try {
@@ -81,10 +123,125 @@ async function answer(request: Request): Promise<Response> {
   const action = url.pathname.replace(/^\/api\/admin\//, '')
   const { method } = request
 
+  /* Nothing here runs on tables that are not there: migrate first. */
+  await ensureNotBehind()
+
   if (action === 'setup' && method === 'POST') {
-    await createTables(database())
+    /*
+     * The first migration makes the store's one row; this only makes sure of
+     * it (a table emptied by hand) and clears old events. Safe to repeat.
+     */
+    await database().query(
+      'INSERT INTO store_meta (id, seq) VALUES (1, 0) ON CONFLICT (id) DO NOTHING',
+    )
     await pruneEvents(true)
     return json(200, { ok: true })
+  }
+
+  if (action === 'upgrades' && method === 'POST') {
+    const applied = await runUpgrades(upgrades)
+    return json(200, { applied, known: upgrades.length })
+  }
+
+  if (action === 'upgrades' && method === 'GET') {
+    const run = new Set(await upgradesRun())
+    return json(200, {
+      known: upgrades.map((upgrade) => upgrade.name),
+      pending: upgrades.map((upgrade) => upgrade.name).filter((name) => !run.has(name)),
+    })
+  }
+
+  if (action === 'epoch' && method === 'POST') {
+    return json(200, await changeEpoch())
+  }
+
+  if (action === 'replay' && method === 'POST') {
+    const input = LoggedCommand.safeParse(await body(request))
+    if (!input.success) return json(400, { error: input.error.message })
+    const minted = strings(input.data.minted)
+    const { response, seq, rows, made } = await replay({
+      lostEpoch: input.data.lostEpoch,
+      commandId: input.data.commandId,
+      name: input.data.name,
+      actor: input.data.actor,
+      at: new Date(input.data.at),
+      body: JSON.parse(input.data.body) as unknown,
+      minted,
+    })
+    return json(200, {
+      status: response.status,
+      refusal: 'body' in response && response.status !== 200 ? response.body.error : undefined,
+      /* Nothing stored for a 204 means the command id was already applied here. */
+      applied: rows > 0,
+      seq: rows > 0 ? seq : null,
+      rows,
+      /* Equal for a command that was applied: a mismatch is refused (409) and stores nothing. */
+      idsMade: made,
+      idsLogged: minted.length,
+    })
+  }
+
+  if (action === 'seed' && method === 'POST') {
+    /* Preview and development data only: never where real people's rows are. */
+    if (process.env.SEED_ALLOWED !== '1') {
+      return json(403, { error: 'SEED_ALLOWED is not 1 on this deployment' })
+    }
+    const { result: people } = await read((_backend, db) => db.rows('players').length)
+    if (people > 0) return json(409, { error: 'This store already has people: seed an empty one' })
+    const { createSeed, personas } = await import('@repo/mocks')
+    const seed = createSeed(new Date())
+    function fill<Name extends ResourceName>(
+      put: (name: Name, row: (typeof seed)[Name][number]) => void,
+      name: Name,
+    ): number {
+      for (const row of seed[name]) put(name, row)
+      return seed[name].length
+    }
+    let rows = 0
+    await operate((db) => {
+      for (const name of resourceNames) {
+        rows += fill((table, row) => {
+          db.put(table, row)
+        }, name)
+      }
+      return resourceNames
+    })
+    return json(200, {
+      rows,
+      playerId: personas.organizer,
+      signIn: await signInFor(personas.organizer),
+    })
+  }
+
+  if (action === 'export' && method === 'GET') {
+    const part = url.searchParams.get('part') ?? 'meta'
+    if (!isExportPart(part))
+      return json(400, { error: 'part is meta, rows, commands, sessions or files' })
+    return json(200, await exportPart(part, url.searchParams.get('after') ?? undefined))
+  }
+
+  if (action === 'file' && method === 'GET') {
+    const file = await readFile(url.searchParams.get('id') ?? '')
+    if (!file) return json(404, { error: 'No such file' })
+    return new Response(file.bytes, {
+      headers: { 'content-type': file.contentType, 'cache-control': 'no-store' },
+    })
+  }
+
+  if (action === 'file' && method === 'POST') {
+    const id = url.searchParams.get('id') ?? ''
+    const name = url.searchParams.get('import') ?? ''
+    const contentType = request.headers.get('content-type') ?? ''
+    if (id === '' || name === '' || contentType === '')
+      return json(400, { error: 'id, import and content-type are needed' })
+    await importFile(name, id, contentType, await request.arrayBuffer())
+    return json(200, { stored: 1 })
+  }
+
+  if (action === 'import' && method === 'POST') {
+    const input = ImportBody.safeParse(await body(request))
+    if (!input.success) return json(400, { error: input.error.message })
+    return json(200, await importPart(input.data))
   }
 
   if ((action === 'commands' || action === 'events') && method === 'GET') {
@@ -140,10 +297,6 @@ async function answer(request: Request): Promise<Response> {
     })
   }
 
-  if (action === 'export' && method === 'GET') {
-    return json(200, await exportAll())
-  }
-
   return json(404, { error: 'No such action' })
 }
 
@@ -155,6 +308,20 @@ async function answerSafely(request: Request): Promise<Response> {
       note({ outcome: 'unavailable' })
       return json(503, { error: error.message })
     }
+    if (error instanceof Behind) {
+      note({ outcome: 'behind' })
+      return json(503, { error: error.message, code: 'behind', missing: error.missing })
+    }
+    if (error instanceof Outdated) {
+      note({ outcome: 'outdated' })
+      return json(503, { error: error.message, code: 'outdated' })
+    }
+    if (error instanceof Importing) {
+      note({ outcome: 'unavailable' })
+      return json(503, { error: error.message, code: 'importing' })
+    }
+    if (error instanceof ReplayRefused) return json(409, { error: error.message, code: error.code })
+    if (error instanceof ImportRefused) return json(409, { error: error.message })
     /* Written down by `observe`, with its stack. */
     note({ error })
     return json(500, { error: error instanceof Error ? error.message : 'Failed' })

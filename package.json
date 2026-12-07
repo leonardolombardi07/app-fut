@@ -13,7 +13,12 @@
     "test": "turbo run test",
     "lint": "eslint .",
     "check": "pnpm lint && turbo run build typecheck",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "db:generate": "pnpm --filter @repo/web run db:generate",
+    "db:check": "pnpm --filter @repo/web run db:check",
+    "db:migrate": "pnpm --filter @repo/web run db:migrate",
+    "db:status": "pnpm --filter @repo/web run db:status",
+    "db:upgrade": "pnpm --filter @repo/web run db:upgrade"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

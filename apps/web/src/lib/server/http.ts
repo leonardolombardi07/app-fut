@@ -9,11 +9,12 @@ import { type ApiResponse, type StoredFile } from '@repo/mocks'
 import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@/lib/data/wire'
 import { note } from './context'
+import { Behind, ensureNotBehind } from './migrations'
 import { observe } from './observe'
 import { isPublicResource, publicRows } from './public-view'
 import { actorOf } from './session'
 import { NotConfigured, database } from './sql'
-import { changesSince, execute, read, readFile, upload } from './store'
+import { Importing, Outdated, changesSince, execute, read, readFile, upload } from './store'
 
 /*
  * The contract's HTTP paths, answered from the real store. The same mapping
@@ -124,6 +125,7 @@ async function answer(request: Request): Promise<Response> {
     const changes = await changesSince(since, origin)
     return json(200, {
       seq: changes.seq,
+      epoch: changes.epoch,
       changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
     })
   }
@@ -231,8 +233,23 @@ async function answerSafely(request: Request): Promise<Response> {
   try {
     /* Before anything else: without a store nothing here can be answered, not even a refusal. */
     database()
+    /* Nor on tables that are not there: one query for an instance's first request, none after. */
+    await ensureNotBehind()
     return await answer(request)
   } catch (error) {
+    if (error instanceof Behind) {
+      note({ outcome: 'behind' })
+      return json(503, { error: { code: 'behind', message: error.message } })
+    }
+    if (error instanceof Importing) {
+      note({ outcome: 'unavailable', error })
+      return json(503, { error: { code: 'importing', message: error.message } })
+    }
+    if (error instanceof Outdated) {
+      /* Loud instead of lossy: this build would strip fields a newer one wrote. */
+      note({ outcome: 'outdated', error })
+      return json(503, { error: { code: 'outdated', message: error.message } })
+    }
     if (error instanceof NotConfigured) {
       const response = refusal(
         503,
