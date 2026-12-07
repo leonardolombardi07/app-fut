@@ -5,8 +5,8 @@ import { YouSearch } from '../../../-shared/stats/you-search'
 const Search = YouSearch.extend({ aba: PlayersTab.optional().catch(undefined) })
 
 /**
- * An old address: the numbers are views of Jogadores (architecture.md 11). It
- * lands on the view the link named, else the numbers, never the people.
+ * An old address (architecture.md 11): it lands on the view the link named,
+ * else the numbers, never the people.
  */
 export const Route = createFileRoute('/app/campeonatos/$competitionId/estatisticas/')({
   validateSearch: Search,

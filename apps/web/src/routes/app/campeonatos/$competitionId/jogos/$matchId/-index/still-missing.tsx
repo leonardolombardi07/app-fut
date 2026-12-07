@@ -19,11 +19,7 @@ import { startOf, type MatchLength } from '../../../../../-shared/match/event-sh
 import { LogEvent, type LogDraft } from '../../../../../-shared/match/log-event'
 import { type Squad } from '../../../../../-shared/use-squad'
 
-/**
- * What a game played or entered as a bare score still lacks, each one tap
- * from being filled. Every level of logging is valid, so nothing here is a
- * fault: it is the nudge to log what is known.
- */
+/** Every level of logging is valid, so nothing here is a fault: it is a nudge. */
 export function StillMissing({
   match,
   events,
@@ -36,7 +32,6 @@ export function StillMissing({
   events: readonly MatchEvent[]
   squad: Squad
   length: MatchLength
-  /** Opens the lineup editor, wherever the page keeps it. */
   onLineups: () => void
   onAttach?: AttachMedia | undefined
 }) {
@@ -140,7 +135,6 @@ export function StillMissing({
   )
 }
 
-/** One thing to add: what is missing, and the one tap that adds it. */
 function Row({
   icon,
   text,

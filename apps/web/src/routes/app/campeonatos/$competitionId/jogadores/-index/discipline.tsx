@@ -31,13 +31,7 @@ import { teamNameById, useTeamName } from '@/lib/team-label'
 
 type Adjusting = { teamId: TeamId | undefined; playerId: PlayerId | undefined }
 
-/**
- * Who sits out and why, derived from the cards and the rulings: the rule,
- * each suspension with the game it covers, and warnings when a suspended
- * player appears in a lineup. Base register only: this is about conduct.
- * What a championship adds after the Rankings of its Jogadores; its old
- * address, Disciplina, lands there.
- */
+/** Base register only: this is about conduct. Its old address, Disciplina, lands here. */
 export function Discipline({
   championship,
   manages,
@@ -63,7 +57,6 @@ export function Discipline({
     if (!match) return ''
     return `${teamNameById(teamName, teams, match.homeTeamId)} ${versus} ${teamNameById(teamName, teams, match.awayTeamId)}`
   }
-  /** The next game a suspension keeps the player out of. */
   function nextGame(row: Suspension): string | undefined {
     const ahead = matches.find(
       (match) =>
@@ -71,7 +64,6 @@ export function Discipline({
     )
     return ahead ? gameName(ahead.id) : undefined
   }
-  /** A game named in a line, leading to its page. */
   function gameLink(matchId: string) {
     const match = matches.find((row) => row.id === matchId)
     if (!match) return null
@@ -85,7 +77,6 @@ export function Discipline({
       </Link>
     )
   }
-  /** A player's face and name, opening them beside the screen. */
   function playerLine(playerId: PlayerId, stretched: boolean) {
     const player = players.get(playerId)
     return (
@@ -329,7 +320,6 @@ export function Discipline({
   )
 }
 
-/** A suspension changed by a ruling: games added or taken off, with the reason. */
 function AdjustSheet({
   championship,
   adjusting,

@@ -5,10 +5,8 @@ import { TextField } from '@/components/ui/field'
 export type GameDateDraft = { day: string; time: string }
 
 /**
- * The day and the time of one championship game, side by side where there is
- * room. Only the inputs: whoever mounts it holds the draft and saves it.
- * `min` and `max` are days (`YYYY-MM-DD`) the game may fall between, such as
- * the championship's own start and end.
+ * Only the inputs: whoever mounts it holds the draft and saves it. `min` and
+ * `max` are days (`YYYY-MM-DD`).
  */
 export function GameDateFields({
   value,
@@ -23,7 +21,6 @@ export function GameDateFields({
   min?: string | undefined
   max?: string | undefined
   error?: string | undefined
-  /** Behind the "?" of the day. */
   help?: string | undefined
 }) {
   const intl = useIntl()

@@ -6,9 +6,8 @@ import { Sheet } from '@/components/ui/sheet'
 import { resetGame } from '@/lib/data'
 
 /**
- * "Resetar jogo" asks first, naming what stops counting: it cannot be
- * redone by hand, since every line, the score and the lineups go at once.
- * The log keeps them, voided. A short question answered by its footer alone.
+ * Asks first, naming what stops counting: it cannot be redone by hand, since
+ * every line, the score and the lineups go at once. The log keeps them, voided.
  */
 export function ResetQuestion({
   open,
@@ -66,7 +65,6 @@ export function ResetQuestion({
   )
 }
 
-/** What a reset takes away, counted, in words: "3 gols, 1 cartao e as escalacoes". */
 function lostOf(intl: IntlShape, events: readonly MatchEvent[]): string {
   const lines = resetTargets(events)
   const goals = scoringEvents(events).length

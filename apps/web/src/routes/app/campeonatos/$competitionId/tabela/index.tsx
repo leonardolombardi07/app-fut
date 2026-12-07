@@ -39,7 +39,6 @@ function TablesScreen() {
   )
 }
 
-/** One phase's table (or its groups' tables), under the way between the phases. */
 function Tables({
   championship,
   manages,
@@ -47,7 +46,6 @@ function Tables({
 }: {
   championship: Championship
   manages: boolean
-  /** The phase the address names, if any. */
   stageId: string | undefined
 }) {
   const intl = useIntl()
@@ -132,7 +130,7 @@ function Tables({
   )
 }
 
-/** Where a Swiss stage stands: the round being played and who rested. How pairing works is behind the stage's "?". */
+/** How pairing works is behind the stage's "?". */
 function SwissNotes({
   championship,
   state,

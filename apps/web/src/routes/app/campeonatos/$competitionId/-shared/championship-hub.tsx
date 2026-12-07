@@ -45,7 +45,6 @@ import { CompetitionMenu } from '../../../-shared/competition-menu'
 import { ChampionshipReview, ChampionshipReviewItem } from './review/championship-review'
 import { HubFacts } from './hub-facts'
 
-/* The championship's venues and courts, opened from the pin or, on a narrow header, its menu. */
 const placesSheet = lazySheet(() =>
   import('../../../-shared/places/places-sheet').then((module) => module.PlacesSheet),
 )
@@ -139,12 +138,7 @@ const areaLinks = {
   },
 } as const satisfies { [Area in ChampionshipArea]: AreaLink & { area: Area } }
 
-/**
- * The areas in five tabs and a menu (architecture.md 11 "The championship's
- * areas"). A tab is what someone opens on most visits; its other areas are
- * views of the same thing in a second row under it. What is opened now and
- * then, or only set up by organizers, is behind "Mais".
- */
+/** (architecture.md 11 "The championship's areas") */
 const tabs = [
   {
     tab: 'overview',
@@ -165,7 +159,6 @@ const tabs = [
     Icon: Table2,
   },
   { tab: 'teams', label: 'championship.area.teams', areas: ['teams'], Icon: Shield },
-  /* The people and their numbers are one place, as in the group and a pelada (architecture.md 21 "Jogadores"). */
   {
     tab: 'players',
     label: 'championship.area.players',
@@ -186,7 +179,6 @@ const more = [
   'rules',
   'format',
 ] as const satisfies readonly ChampionshipArea[]
-/** The icons of the areas under "Mais", for the phone's bar, whose sheet lists them. */
 const moreIcons: Record<(typeof more)[number], AreaIcon> = {
   media: Images,
   ledger: CircleDollarSign,
@@ -195,11 +187,7 @@ const moreIcons: Record<(typeof more)[number], AreaIcon> = {
   format: Workflow,
 }
 
-/*
- * The phone's bar holds four tabs and "Mais": the numbers stay on the bar and
- * the teams go under "Mais", as people open the numbers far more often. From
- * a tablet up every tab is in the header, in `tabs` order.
- */
+/* The phone's bar holds four tabs and "Mais": the teams go under "Mais". */
 const barOrder = [
   'overview',
   'games',
@@ -218,12 +206,12 @@ function labelOf(item: {
   return item.tab === 'standings' && item.links.length === 1 ? item.first.label : item.label
 }
 
-/** A narrow header's tabs scroll sideways: the one open now is brought into view, never cut off. */
+/** A narrow header's tabs scroll sideways: the one open now is brought into view. */
 function revealInStrip(element: HTMLElement | null): void {
   element?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
-/** Whether this person organizes the championship: an admin of its group. */
+/** An admin of its group. */
 export function useManages(competition: Competition): boolean {
   const viewer = useViewer()
   /* A competition without a group has no organizer here: nobody matches. */
@@ -234,10 +222,7 @@ export function useManages(competition: Competition): boolean {
   )
 }
 
-/**
- * The courts games can be put on: those in use at each of its venues. With
- * more than one venue, each court's name says which venue it is at.
- */
+/** With more than one venue, each court's name says which venue it is at. */
 export function useCourts(competition: Competition): readonly Court[] {
   const venues = useVenues()
   const listed = placeCourts(venues, competitionPlaces(competition))
@@ -247,12 +232,6 @@ export function useCourts(competition: Competition): readonly Court[] {
   )
 }
 
-/**
- * The frame of one championship: its name, facts and status, with its areas
- * as tabs under it, grouped (see `tabs`). Only the areas its format has are
- * shown: no bracket for a league, no table for a knockout. Each area is its
- * own URL.
- */
 export function ChampionshipHub({
   competition,
   area,
@@ -263,21 +242,17 @@ export function ChampionshipHub({
 }: {
   competition: Competition
   area: ChampionshipArea
-  /**
-   * The view of the phase being played, where the standings tab leads: a
-   * format with tables and brackets opens the one people are following.
-   */
+  /** The view of the phase being played, where the standings tab leads. */
   standings?: 'table' | 'bracket' | undefined
   /** A page under the area (a game): back returns to the area instead of leaving the championship. */
   deep?: boolean
-  /** The area takes exactly the screen's height on wide screens, as a board does. */
+  /** The area takes exactly the screen's height on wide screens. */
   fill?: boolean
   children: ReactNode
 }) {
   const intl = useIntl()
   const venues = useVenues()
   const manages = useManages(competition)
-  /* An open championship belongs to no group, and wears none. */
   const group = useGroups().find((row) => row.id === competition.groupId)
   const hasTable = competition.stages.some(isTableStage)
   const hasBracket = competition.stages.some(isBracketStage)
@@ -294,7 +269,6 @@ export function ChampionshipHub({
         return hasTable
       case 'bracket':
         return hasBracket
-      /* The caixa is the group's: only its people see it. */
       case 'ledger':
         return inGroup
       case 'media':
@@ -330,7 +304,7 @@ export function ChampionshipHub({
   const currentMore = moreLinks.find((link) => link.area === area)
   const publicLabel = intl.formatMessage({ id: 'competition.public.open' })
   const params = { competitionId: competition.id }
-  /** A tab's icon; standings that are only a bracket show one. */
+  /** Standings that are only a bracket show one. */
   function iconOf(item: (typeof shownTabs)[number], className: string): ReactNode {
     const Icon =
       item.tab === 'standings' && item.links.length === 1 && item.first.area === 'bracket'
@@ -377,11 +351,6 @@ export function ChampionshipHub({
       <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
           <div className="flex w-full flex-col md:gap-1 md:pb-2">
-            {/*
-              The pelada's header: on a phone the name takes the room, up to
-              two lines, over its status and "Detalhes" (`HubFacts`), with only
-              "..." at the end; where there is room the tools sit beside it.
-            */}
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
               {deep ? (
                 <BackLink to={areaLinks[area].to} params={params} />
@@ -402,11 +371,7 @@ export function ChampionshipHub({
                 <h1 className="col-start-1 row-start-1 line-clamp-2 min-w-0 font-display break-words text-xl leading-tight uppercase @lg/hub:text-2xl">
                   {competition.name}
                 </h1>
-                {/*
-                  On a narrow hub the tools sit at the row's end, touching, so
-                  they read as one group; the assistant and the places fold into
-                  "..." there.
-                */}
+                {/* On a narrow hub the assistant and the places fold into "...". */}
                 <div
                   className="col-start-3 row-span-2 row-start-1 flex shrink-0 items-center @lg/hub:col-start-2 @lg/hub:row-span-1 @lg/hub:gap-0.5"
                   data-testid="hub-tools"

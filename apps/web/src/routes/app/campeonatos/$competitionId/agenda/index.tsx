@@ -79,7 +79,6 @@ function Schedule({ championship, manages }: { championship: Championship; manag
     () => clashesOf(slotsOf(live, competition.matchMinutes), competition),
     [live, competition],
   )
-  /* Days that have games, and today: each a chip with how many. */
   const days = useMemo(() => {
     const counts = new Map<string, { day: Date; count: number }>()
     for (const match of live) {
@@ -207,10 +206,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
             editable={editable}
             tray={manages ? tray : []}
             onOpen={(match) => {
-              /*
-               * On the calendar a tap schedules, as a drag does; a game
-               * that cannot move, or a viewer who cannot move it, opens its page.
-               */
+              /* On the calendar a tap schedules, as a drag does. */
               if (editable(match)) gameSheets.schedule(match)
               else
                 void navigate({

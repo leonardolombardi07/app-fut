@@ -32,10 +32,8 @@ import { dot, scoreText, versus } from '@/lib/punctuation'
 import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
 
 /**
- * Editing one game, for an organizer: between whom, W.O., a stop, what decides
- * a level tie, and taking it out or back. Each change applies at once. Its day
- * and place are scheduled in their own sheet (`ScheduleSheet`) and the game is
- * started on its page: neither is here.
+ * Each change applies at once. Its day and place are scheduled in their own
+ * sheet (`ScheduleSheet`) and the game is started on its page: neither is here.
  */
 export function GameSheet({
   championship,
@@ -302,9 +300,8 @@ function GameBody({ championship, match }: { championship: Championship; match: 
 }
 
 /**
- * Taking a game out of the championship, or back in, in words at the foot of
- * the sheet where it is found. A discarded game stays listed as such, with
- * the way back in its place, so it does not ask first. Nothing to do, no footer.
+ * A discarded game stays listed as such, with the way back in its place, so it
+ * does not ask first.
  */
 function gameFooter(championship: Championship, match: Match): ReactNode {
   const edits = matchEdits(championship.competition, match, championship.played(match))

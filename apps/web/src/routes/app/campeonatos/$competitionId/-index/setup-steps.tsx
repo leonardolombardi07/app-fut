@@ -20,15 +20,9 @@ import { useOpenSide } from '../../../-shared/player-peek'
 import { SideView } from '../../../-shared/side-view'
 import { PlayersField } from '../../-shared/entrants'
 
-/*
- * A championship just made has teams by number and games without dates: the
- * overview says what to do next, in order, each step naming what is missing
- * and leading to where it is done. It goes once the first game is played.
- */
-
 type Status = 'done' | 'now' | 'later'
 
-/** Whether the steps are still worth showing: nothing has been played yet. */
+/** Nothing has been played yet. */
 export function settingUp(championship: Championship): boolean {
   return (
     championship.competition.status === 'running' &&
@@ -286,11 +280,7 @@ function Step({
   )
 }
 
-/**
- * Opens who is signed up beside the overview, as the Times page's panel does:
- * picked one by one from the group, each pick saved at once. `undefined`
- * outside the signed-in shell, or for a championship with no group to pick from.
- */
+/** `undefined` outside the signed-in shell, or for a championship with no group to pick from. */
 function useOpenSignUp(competition: Competition): (() => void) | undefined {
   const openSide = useOpenSide()
   const { groupId } = competition

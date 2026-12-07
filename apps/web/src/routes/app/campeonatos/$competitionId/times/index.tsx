@@ -50,12 +50,9 @@ function TeamsScreen() {
 }
 
 /**
- * A championship's teams on the pelada's board, Quadro and Campo, with the
- * people signed up waiting first. Moving someone never changes a game
- * already played: each game kept who played when it started. Who manages it
- * also keeps drafts of the teams (design/day-teams.md section 7), as a
- * pelada's Times does: one open draft takes the board's place, named in the
- * address so it can be reopened and left with Back.
+ * Moving someone never changes a game already played: each game kept who
+ * played when it started. One open draft (design/day-teams.md section 7) takes
+ * the board's place, named in the address so it can be reopened and left with Back.
  */
 function Teams({
   championship,
@@ -110,7 +107,7 @@ function Teams({
 
   const navigate = useNavigate()
   const { rascunho } = Route.useSearch()
-  /* Drafts are for who may change the teams: a finished championship has none to change. */
+  /* Drafts are for who may change the teams. */
   const drafts = useTeamDrafts({ kind: 'competition', competitionId: competition.id })
   const sketch = useCompetitionDrafts(championship, data, openSignedUp)
   const [listing, setListing] = useState(false)

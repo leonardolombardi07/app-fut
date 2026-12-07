@@ -26,13 +26,11 @@ function BracketScreen() {
   )
 }
 
-/** One phase's bracket, under the way between the phases. */
 function Brackets({
   championship,
   stageId,
 }: {
   championship: Championship
-  /** The phase the address names, if any. */
   stageId: string | undefined
 }) {
   const intl = useIntl()

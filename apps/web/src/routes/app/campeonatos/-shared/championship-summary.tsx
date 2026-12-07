@@ -17,17 +17,9 @@ import { dot } from '@/lib/punctuation'
 import { playText, type PlayPick } from './championship-play'
 import { StageChain } from './stage-builder'
 
-/*
- * What is about to be created, right above "Criar campeonato": every
- * choice of the form in one look, as icon rows, with what is still missing in
- * the danger colour. Where room is short it folds to one line, so the action
- * stays in reach (`foldBelow`); wider, it is always open.
- */
+/* Where room is short it folds to one line, so the action stays in reach (`foldBelow`). */
 
-/**
- * Below which width it folds: a phone in the sheet, and below xl on the page,
- * where it floats over the form. Written out whole for Tailwind to see.
- */
+/** Written out whole for Tailwind to see. */
 const folds = {
   md: {
     toggle: 'md:hidden',
@@ -42,13 +34,9 @@ const folds = {
   },
 } as const
 
-/** What still stops the championship from being created. */
 export type Missing = 'name' | 'teams' | 'format' | 'dates'
 
-/**
- * The start and the end as one range. Read whether they are calendar days or
- * date-times: noon of a calendar day keeps it the same day in any time zone.
- */
+/** Noon of a calendar day keeps it the same day in any time zone. */
 function datesText(intl: IntlShape, dates: { startsAt: string; endsAt: string }): string {
   function at(value: string): Date {
     return new Date(value.length <= 10 ? `${value}T12:00:00` : value)
@@ -62,7 +50,6 @@ function datesText(intl: IntlShape, dates: { startsAt: string; endsAt: string })
   })
 }
 
-/** Each place as "Arena Leblon (Quadra 1, Quadra 2)", in the order they are used. */
 function placesText(
   intl: IntlShape,
   venues: readonly Venue[],
@@ -127,7 +114,6 @@ export function ChampionshipSummary({
   foldBelow = 'md',
 }: {
   name: string
-  /** "Pontos corridos", "Personalizado". */
   formatName: string
   /** Absent: the format does not fit these teams. */
   stages: readonly Stage[] | undefined
@@ -162,7 +148,7 @@ export function ChampionshipSummary({
       <h3 className="sr-only">
         <FormattedMessage id="championship.new.summary.title" />
       </h3>
-      {/* Folded on a phone: one line that says the most, and what is missing. */}
+      {/* Folded: one line that says the most, and what is missing. */}
       <button
         type="button"
         aria-expanded={open}

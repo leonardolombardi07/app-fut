@@ -8,16 +8,11 @@ import { useOpenSide, type OpenSide } from '../../../../-shared/player-peek'
 import { ReviewButton } from '../../../../-shared/review/review-button'
 import { useHeaderReview } from './use-championship-review'
 
-/*
- * The data assistant of a championship, for its organizers: the same review
- * as a pelada's (architecture.md 18 "The logging review"), game by game, in
- * the header.
- */
+/* The same review as a pelada's (architecture.md 18 "The logging review"). */
 
 const side = onDemand(() => import('./review-side').then((module) => module.ReviewSide))
 const ReviewSide = side.Component
 
-/** The header's way in, beside the championship's other icons. */
 export function ChampionshipReview({ competition }: { competition: Competition }) {
   const openSide = useOpenSide()
   if (openSide === undefined) return null
@@ -42,7 +37,7 @@ function Trigger({ competition, openSide }: { competition: Competition; openSide
   )
 }
 
-/** The same way in as an item of the header's "..." menu, where a narrow header folds it. */
+/** For the header's "..." menu, where a narrow header folds it. */
 export function ChampionshipReviewItem({ competition }: { competition: Competition }) {
   const openSide = useOpenSide()
   if (openSide === undefined) return null

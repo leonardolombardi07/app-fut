@@ -13,12 +13,10 @@ import { groupEventsByMatch, useMatchEvents, useMatches } from '@/lib/data'
 
 const noEvents: readonly MatchEvent[] = []
 
-/*
- * A championship's review: no day total and no presence, and no lineups to
- * judge, since a game takes its sides from the rosters at kick-off (a game's
- * page says when a side has nobody, in its "Complete o jogo" card). Claims
- * are not offered on a championship game, so they are left out too: every
- * item leads to where it is fixed.
+/**
+ * No lineups to judge, since a game takes its sides from the rosters at
+ * kick-off. Claims are not offered on a championship game, so they are left
+ * out too: every item leads to where it is fixed.
  */
 export function useChampionshipReview(
   competition: Competition,
@@ -46,7 +44,7 @@ export function useChampionshipReview(
   }, [competition.teams, matches, events])
 }
 
-/** The review for the header's icon, reading only the games and their logs. */
+/** Reads only the games and their logs. */
 export function useHeaderReview(competition: Competition): LoggingReview {
   const all = useMatches()
   const matches = useMemo(

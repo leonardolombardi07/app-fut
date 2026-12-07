@@ -3,7 +3,7 @@ import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { MediaSearch } from '../../-shared/media/viewer-search'
 import { pageHead } from '@/lib/head'
 
-/* Everything under one championship. Parses the id once for all its areas. */
+/* Parses the id once for all its areas. */
 export const Route = createFileRoute('/app/campeonatos/$competitionId')({
   head: () => pageHead({ description: 'meta.competition.description' }),
   params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },

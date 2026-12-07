@@ -43,7 +43,6 @@ import { PlacesField } from './places-field'
 import { PlayField, TimingFields, courtPlayedAs, pickPlay, pickedFacts } from './championship-play'
 import { ChampionshipSummary, type Missing } from './championship-summary'
 
-/** The organizer's two most asked-for changes to any format, applied to its knockouts. */
 export function adjusted(
   stages: Stage[],
   options: { thirdPlace: boolean; twoLegs: boolean },
@@ -59,14 +58,10 @@ export function adjusted(
   )
 }
 
-/**
- * A format from the gallery, sized to the teams, or the very stages of a past
- * championship that was built by hand.
- */
+/** A preset, or the stages of a past championship built by hand. */
 type FormatChoice =
   { kind: 'preset'; preset: PresetId } | { kind: 'copied'; stages: Stage[]; from: string }
 
-/** The championship being set up: its teams and players are picked one by one. */
 type Draft = {
   name: string
   teams: DraftTeam[]
@@ -75,17 +70,11 @@ type Draft = {
   /** Absent: as the preset has it. */
   thirdPlace: boolean | undefined
   twoLegs: boolean
-  /**
-   * A court whose format and team size the championship follows, when the
-   * courts picked are played differently. Absent, or no longer picked: the
-   * first court in use (`pickPlay`).
-   */
   playCourt: CourtId | undefined
   matchMinutes: number
   restMinutes: number
-  /** Where it is played, the main place first; each with the courts it uses (none: all). */
+  /** The main place first; each with the courts it uses (none: all). */
   places: VenueUse[]
-  /** When it starts and ends, as typed. */
   dates: DatesDraft
   /** What only a copy carries: kept as the source had it. */
   copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
@@ -93,13 +82,12 @@ type Draft = {
 
 const fresh = 'fresh'
 
-/** How many teams a new championship starts with: the number is all it asks. */
 const startingTeams = 4
 
 /**
- * The preset a championship can be rebuilt from: only while its stages are
- * still what that preset makes. A format changed afterwards keeps the preset's
- * name on the championship, so then its own stages are what a copy takes.
+ * Only while its stages are still what that preset makes: a format changed
+ * afterwards keeps the preset's name on the championship, so then its own
+ * stages are what a copy takes.
  */
 function presetOf(competition: Competition, names: StageNames): PresetId | undefined {
   const preset = presetIds.find((id) => id === competition.preset)
@@ -114,13 +102,8 @@ function presetOf(competition: Competition, names: StageNames): PresetId | undef
   return JSON.stringify(rebuilt) === JSON.stringify(competition.stages) ? preset : undefined
 }
 
-/** The fewest teams a championship can start with here. */
 const fewest = 3
 
-/**
- * A copy starts with the source's teams and players, every one of them
- * removable: the next edition is usually the same people, but not all.
- */
 function draftFrom(
   source: Competition,
   name: string,
@@ -153,7 +136,6 @@ function draftFrom(
         : { kind: 'preset', preset },
     thirdPlace: knockouts.length === 0 ? undefined : knockouts.some((stage) => stage.thirdPlace),
     twoLegs: knockouts.some((stage) => stage.tie.legs === 2),
-    /* Its courts again; among them, one played as the source was, if any still is. */
     playCourt: courtPlayedAs(playsInUse(places, venues), source),
     matchMinutes: source.matchMinutes,
     restMinutes: source.restMinutes,
@@ -169,13 +151,13 @@ function draftFrom(
 
 type Props = {
   group: Group
-  /** The group's championships, newest first: what a new one can start from. */
+  /** Newest first. */
   past: readonly Competition[]
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
+/** Closed, it costs the screen nothing. */
 export function NewChampionshipSheet(props: ComponentProps<typeof NewChampionshipSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -184,13 +166,7 @@ export function NewChampionshipSheet(props: ComponentProps<typeof NewChampionshi
   )
 }
 
-/**
- * Start a championship with the least that makes one: a name, how many teams
- * and a format from the gallery. Timing, place and rules come with defaults
- * or from a past championship; teams, dates and the format itself are
- * adjusted later, inside the championship. A format built stage by stage has
- * its own page.
- */
+/** The least that makes a championship: a name, how many teams and a format. */
 function NewChampionshipSheetContent(props: Props) {
   const key = useOpenKey(props.open)
   return <NewChampionshipDrawer key={key} {...props} />
@@ -203,7 +179,6 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const formId = useId()
   const names = useStageNames()
   const venues = useVenues()
-  /* What the group's usual court is played as: where a new championship starts from. */
   const usual = useGroupPlay(group.id)
   const memberships = useMemberships(group.id)
   const members = new Set(memberships.map((row) => row.playerId))
@@ -211,7 +186,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const [chosen, setChosen] = useState(fresh)
   const nameField = useRef<HTMLInputElement>(null)
   const blank: Draft = {
-    // No name is made up: the organizer gives one, guided by the placeholder.
+    // No name is made up.
     name: '',
     teams: teamsOfCount([], startingTeams),
     players: [],
@@ -227,10 +202,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     copied: undefined,
   }
   const [draft, setDraft] = useState<Draft>(blank)
-  /*
-   * What is played is read from the courts in use, preferring the chosen court, else the
-   * group's usual one when it is among them; with none in use, the usual court's play.
-   */
+  /* Preferring the chosen court, else the group's usual one when it is among them. */
   const play = pickPlay(playsInUse(draft.places, venues), draft.playCourt ?? usual.court?.id, usual)
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -550,7 +522,6 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   )
 }
 
-/** The chosen format as a field: its shape, its name and what it means for this many teams. */
 function FormatField({
   choice,
   stages,
@@ -620,11 +591,7 @@ function FormatField({
   )
 }
 
-/**
- * The format gallery, on top of the drawer: every preset sized to the teams,
- * found by typing, and the hand-built format of the championship copied, if
- * any. Building one stage by stage is its own page.
- */
+/** On top of the drawer. Building a format stage by stage is its own page. */
 function FormatPicker({
   open,
   onOpenChange,

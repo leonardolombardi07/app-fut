@@ -101,7 +101,6 @@ export const Route = createFileRoute('/app/campeonatos/$competitionId/jogos/$mat
 const views = ['timeline', 'lineups', 'numbers'] as const
 type View = (typeof views)[number]
 
-/** The championship's photos and videos of this game, where it keeps any. */
 type GameMedia = {
   scope: MediaScope
   items: readonly Media[]
@@ -121,13 +120,7 @@ type GameProps = {
   media: GameMedia | undefined
 }
 
-/**
- * A championship game, played and read as a pelada's match (architecture.md 11
- * "A championship game is played like a pelada's match"): ahead, the start is
- * the way in and the bare score a step aside; live, the pelada's live board;
- * afterwards, its match page. Scheduling, starting and editing the game are
- * three separate steps.
- */
+/** architecture.md 11 "A championship game is played like a pelada's match". */
 function GameScreen() {
   const { competitionId, matchId } = Route.useParams()
   return (
@@ -151,7 +144,6 @@ function GameScreen() {
   )
 }
 
-/** The group's people, with what the lenses, the lineup editor and the media read of them. */
 function WithGroup({
   championship,
   match,
@@ -192,7 +184,6 @@ function WithGroup({
   )
 }
 
-/** Photos and videos logged with a line: the upload sheet that follows the line. */
 function WithMedia({
   scope,
   items,
@@ -202,7 +193,6 @@ function WithMedia({
   return <Game {...props} media={{ scope, items, ...lineMedia }} />
 }
 
-/** A championship with no group: who did what, without the group's numbers. */
 function WithoutGroup({ championship, match }: { championship: Championship; match: Match }) {
   const squad = useCompetitionSquad(championship.competition)
   return (
@@ -219,7 +209,7 @@ function WithoutGroup({ championship, match }: { championship: Championship; mat
   )
 }
 
-/** Both sides as the page shows them: as they started, or as the game will start them. */
+/** As they started, or as the game will start them. */
 function sidesOf(competition: Competition, match: Match, events: readonly MatchEvent[]) {
   function side(which: Side): { sheet: TeamSheet; started: boolean } | undefined {
     const start = sideStart(match, events, which)
@@ -236,10 +226,7 @@ function sidesOf(competition: Competition, match: Match, events: readonly MatchE
 const teamLinkClass =
   'rounded-lg underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text'
 
-/**
- * A side's badge and name leading to its team's page in the championship,
- * for the group's people, while the team is still in it; plain text otherwise.
- */
+/** A link for the group's people while the team is still in it; plain text otherwise. */
 function teamWrap(competition: Competition, linked: boolean): TeamWrap {
   return function wrap(team, content, className) {
     if (!linked || !competition.teams.some((row) => row.id === team.id)) {
@@ -304,7 +291,7 @@ function Game({
   const schedulable = manages && edits.has('schedule')
   const resettable = manages && mayResetGame(match, events)
   const readiness = gameReadiness(competition, match)
-  /* Only this game's people are named for its lines: a side with no lineup offers nobody. */
+  /* Only this game's people are named for its lines. */
   const gameSquad: Squad = { ...squad, pool: [], poolIds: [] }
   const shown = offered.includes(view) ? view : 'timeline'
   const stage = stageOfMatch(competition, match)
@@ -429,7 +416,7 @@ function Game({
     >
       {/* Holds the live board's bar once its scoreboard has scrolled away; takes no room. */}
       <div ref={setBarHost} className="sticky top-0 z-30 -mb-4 h-0" />
-      {/* Under the championship's header, whose arrow leads back to the games: no second header. */}
+      {/* Under the championship's header: no second header. */}
       <div className="flex min-h-11 items-center gap-1" data-testid="game-toolbar">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text-muted">
           {kicker === '' ? <FormattedMessage id="game.page.back" /> : kicker}
@@ -520,11 +507,6 @@ function Game({
             </>
           )}
 
-          {/*
-           * The next step of a game ahead, one main action pinned under a thumb
-           * on a phone: "Agendar" while it has no date, then "Comecar jogo" (or
-           * making the teams, while one has nobody).
-           */}
           {ahead && schedulable ? (
             <When
               match={match}
@@ -586,7 +568,6 @@ function Game({
             />
           ) : null}
 
-          {/* Right after a game is when people remember how everyone played, as after a pelada. */}
           {group && member && match.status === 'finished' && walkover === undefined ? (
             <GameReviews groupId={group.id} matchId={match.id} insights={group.insights} />
           ) : null}
@@ -799,10 +780,7 @@ function Game({
   )
 }
 
-/**
- * "Avalie quem jogou" about this game: who the viewer may review from it.
- * Its own component, so the championships' history it reads is read only here.
- */
+/** Its own component, so the championships' history it reads is read only here. */
 function GameReviews({
   groupId,
   matchId,
@@ -828,13 +806,9 @@ function GameReviews({
 /** A side with no lineup offers nobody to name: a championship game credits only its own people. */
 const noOne: readonly PlayerId[] = []
 
-/** A championship with no group keeps no photos or videos. */
 const noMedia: ReadonlyMap<MatchEventId, readonly LineMedia[]> = new Map()
 
-/**
- * Before kick-off, or a game logged with no lineup: each team's people, the
- * reforcos marked, so who plays is never a blank.
- */
+/** Before kick-off, or a game logged with no lineup. */
 function Ahead({
   started,
   home,

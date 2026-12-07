@@ -12,9 +12,8 @@ import { GameSheet } from './game-sheet'
 import { ScheduleSheet } from './schedule-sheet'
 
 /**
- * The words of scheduling a game, the same wherever it is offered: "Agendar"
- * for a game that never had a date, "Reagendar" for one that has one or lost
- * it to a postponement. Starting is offered only on the game's page.
+ * "Agendar" for a game that never had a date, "Reagendar" for one that has one
+ * or lost it to a postponement.
  */
 export function scheduleLabel(match: Match): 'game.schedule' | 'game.reschedule' {
   return match.scheduledAt === undefined && planOf(match).postponed === null
@@ -22,10 +21,7 @@ export function scheduleLabel(match: Match): 'game.schedule' | 'game.reschedule'
     : 'game.reschedule'
 }
 
-/**
- * The two sheets an organizer opens on a game from a list: scheduling it and
- * editing it. One screen holds one of each; `schedule` and `edit` open them.
- */
+/** One screen holds one of each sheet. */
 export function useGameSheets(championship: Championship): {
   schedule: (match: Match) => void
   edit: (match: Match) => void
@@ -72,10 +68,8 @@ export function useGameSheets(championship: Championship): {
 }
 
 /**
- * A game card's "more" menu, for an organizer (the card itself opens the
- * game's page): scheduling it, editing it, and taking it out of the
- * championship or back in. Taking out does not ask first: a discarded game
- * stays listed as such, and this same menu puts it back.
+ * Taking out does not ask first: a discarded game stays listed as such, and
+ * this same menu puts it back.
  */
 export function GameMenu({
   championship,
@@ -87,7 +81,7 @@ export function GameMenu({
 }: {
   championship: Championship
   match: Match
-  /** The teams' names, to tell this game's menu from the others'. */
+  /** To tell this game's menu from the others'. */
   home: string
   away: string
   onSchedule: () => void

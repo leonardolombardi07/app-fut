@@ -40,10 +40,8 @@ import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 
 /*
- * A format built by hand: stages one by one, each saying where its teams come
- * from and how it is played. It is a draft until applied, and it is tested
- * by the same simulation that guards the presets: a format that cannot reach
- * a champion cannot be applied or created.
+ * A draft until applied, tested by the same simulation that guards the
+ * presets: a format that cannot reach a champion cannot be applied or created.
  */
 
 const kinds: readonly StageKind[] = ['league', 'groups', 'swiss', 'knockout', 'doubleElimination']
@@ -59,7 +57,6 @@ function freshId(stages: readonly Stage[]): StageId {
   return StageId.parse(`fase-${String(index)}`)
 }
 
-/** Where a new stage's teams come from: everyone first, then the stage before. */
 function entriesAfter(previous: Stage | undefined): Entry[] {
   if (!previous) return [{ kind: 'registered' }]
   switch (previous.kind) {
@@ -121,7 +118,6 @@ export function newStage(kind: StageKind, stages: readonly Stage[], names: Stage
   }
 }
 
-/** Whether a draft reaches a champion, tested a moment after it last changed. */
 function useFinishes(stages: readonly Stage[], teams: number): boolean | undefined {
   const key = JSON.stringify(stages)
   const [result, setResult] = useState<{ key: string; finishes: boolean }>()
@@ -140,7 +136,6 @@ function useFinishes(stages: readonly Stage[], teams: number): boolean | undefin
   return result?.key === key ? result.finishes : undefined
 }
 
-/** The test of a draft, in words, and whether it may be used. */
 export function useFormatCheck(stages: readonly Stage[], teams: number) {
   const problem = stagesProblem(stages)
   const finishes = useFinishes(stages, teams)
@@ -188,14 +183,12 @@ export function FormatCheck({
 
 type Check = ReturnType<typeof useFormatCheck>
 
-/** Where the test of a draft stands. */
 function checkState(check: Check): 'ok' | 'bad' | 'pending' {
   if (check.problem !== undefined) return 'bad'
   if (check.finishes === undefined) return 'pending'
   return check.finishes ? 'ok' : 'bad'
 }
 
-/** What the test of a draft says, as one sentence: what is right or what is wrong. */
 function CheckText({ check, teams }: { check: Check; teams: number }) {
   if (check.problem !== undefined) {
     return <FormattedMessage id={`stageProblem.${check.problem}`} />
@@ -209,8 +202,6 @@ function CheckText({ check, teams }: { check: Check; teams: number }) {
 }
 
 /**
- * The test of a format as one icon beside its name: a tick when it
- * reaches a champion, a warning when it does not, a spinner while it runs.
  * What it found is in the button's own name and in a card that a hover, a tap
  * or Enter opens, so it costs no line of the form.
  */
@@ -255,7 +246,6 @@ export function FormatStatus({ check, teams }: { check: Check; teams: number }) 
   )
 }
 
-/** The stages in order, as "Pontos corridos -> Mata-mata" with an arrow icon between them. */
 export function StageChain({
   stages,
   className,
@@ -283,12 +273,10 @@ export function StageChain({
 }
 
 /**
- * The format's section. With a format built by hand it folds: its
- * title then says the format's name, the result of its test and, folded, its
- * stages in order. A real disclosure: one button with `aria-expanded` inside
- * the heading, the test icon and the "?" beside it and never inside. With a
- * preset it is a plain section. Both are one tree, so choosing a format by
- * hand never remounts the gallery under the keyboard's focus.
+ * A real disclosure: one button with `aria-expanded` inside the heading, the
+ * test icon and the "?" beside it and never inside. Folding or not is one
+ * tree, so choosing a format by hand never remounts the gallery under the
+ * keyboard's focus.
  */
 export function FormatDisclosure({
   foldable,
@@ -302,13 +290,10 @@ export function FormatDisclosure({
   onOpenChange,
   children,
 }: {
-  /** Whether it folds: only a format built by hand does. */
+  /** Only a format built by hand folds. */
   foldable: boolean
-  /** The section's own title, "Formato". */
   title: string
-  /** How building works, behind a "?" beside the test. */
   help?: string
-  /** The format's name, "Personalizado". */
   name: string
   stages: readonly Stage[]
   check: Check
@@ -365,10 +350,7 @@ export function FormatDisclosure({
   )
 }
 
-/**
- * The list of stages, each editable, with stages added, moved and removed. How
- * it works (`builder.hint`) is behind the "?" of the section that holds it.
- */
+/** How it works is behind the "?" of the section that holds it. */
 export function StageBuilder({
   stages,
   teams,
@@ -514,7 +496,6 @@ const entryKinds: readonly Entry['kind'][] = [
   'winners',
 ]
 
-/** An entry of a kind, pointing at the first earlier stage that can give it. */
 function entryOf(kind: Entry['kind'], earlier: readonly Stage[]): Entry | undefined {
   function source(test: (stage: Stage) => boolean) {
     return [...earlier].reverse().find(test)?.id
@@ -769,7 +750,6 @@ function TieRuleFields({
   )
 }
 
-/** A shoot-out after every draw of a table stage, and what each side scores for it. */
 function ShootoutPointsFields<Kind extends TableStage>({
   stage,
   onChange,
@@ -818,7 +798,6 @@ function ShootoutPointsFields<Kind extends TableStage>({
   )
 }
 
-/** The settings of one stage, by its kind. */
 function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage) => void }) {
   const intl = useIntl()
   const stepper = {
@@ -1080,7 +1059,6 @@ function StageRules({ stage, onChange }: { stage: Stage; onChange: (stage: Stage
   }
 }
 
-/** Points, the W.O. score and the tiebreaker chain of a table stage. */
 function TableRules<Kind extends TableStage>({
   stage,
   onChange,

@@ -4,17 +4,15 @@ import { createContext, use, type ReactNode } from 'react'
 import { useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
 
-/** Underlined on hover, outlined on focus: a name that leads to its page. */
 export const teamLinkClass =
   'rounded-md underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
 
 /**
- * The viewer's standing in a championship's group, read once by the screen:
- * a table or list names many teams, and no link under it mounts a live query of its own.
+ * Read once by the screen: a table or list names many teams, and no link under
+ * it mounts a live query of its own.
  */
 const LinkStanding = createContext<{ groupId: GroupId; standing: Standing } | undefined>(undefined)
 
-/** Reads the viewer's standing once for every team link inside. */
 export function TeamLinksStanding({
   groupId,
   children,
@@ -37,11 +35,8 @@ type Props = {
 }
 
 /**
- * A championship team's badge and name, leading to the team's page in the
- * championship: its people, its games and its numbers. A real link, so it
- * opens in a new tab or is shared as one. The page is the group's only, and
- * only for a team still in the championship, as on the game page: anyone
- * else reads the same content as plain text.
+ * The page is the group's only, and only for a team still in the championship:
+ * anyone else reads the same content as plain text.
  */
 export function TeamLink(props: Props) {
   const { competition, teamId, className, children } = props

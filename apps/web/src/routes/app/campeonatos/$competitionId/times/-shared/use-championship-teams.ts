@@ -13,11 +13,7 @@ import { type BoardPlace } from '../../../../-shared/team-board/board-place'
 import { type Edit } from '../../../../-shared/team-board/team-actions'
 import { useGroupSquad, type Squad } from '../../../../-shared/use-squad'
 
-/**
- * What the championship's board and team pages need, as `useSessionDay` is
- * for a pelada day. A screen calls it once and passes the result down, so the
- * group's insights are computed once.
- */
+/** A screen calls it once and passes the result down, so the group's insights are computed once. */
 export function useChampionshipTeams(
   championship: Championship,
   groupId: GroupId,

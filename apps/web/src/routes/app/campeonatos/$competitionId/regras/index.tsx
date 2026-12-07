@@ -61,7 +61,6 @@ function RulesScreen() {
   )
 }
 
-/** Time zones of Brazil, south to north-west. */
 const timeZones = [
   'America/Sao_Paulo',
   'America/Bahia',
@@ -77,11 +76,7 @@ const timeZones = [
   'America/Rio_Branco',
 ] as const
 
-/**
- * The championship's rules apart from its format: timing, discipline,
- * registration, when courts and teams are free, and referees. Every change
- * applies at once, like every management edit.
- */
+/** Every change applies at once, like every management edit. */
 function Rules({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition } = championship
@@ -364,7 +359,6 @@ function Registration({ championship, settings, save }: SectionProps) {
   )
 }
 
-/** One player let in after registration closed: a ruling with its reason. */
 function LateEntrySheet({
   championship,
   open,
@@ -481,7 +475,6 @@ function LateEntryForm({
   )
 }
 
-/** A period typed as two local day-and-times. */
 function usePeriod() {
   const start = new Date()
   start.setDate(start.getDate() + 1)
@@ -990,7 +983,6 @@ function Referees({ championship, settings, save }: SectionProps) {
   )
 }
 
-/** The league of divisions this championship is part of, or making one. */
 function SeriesLink({ championship }: { championship: Championship }) {
   const intl = useIntl()
   const { competition } = championship

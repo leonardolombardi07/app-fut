@@ -17,11 +17,8 @@ import { type DraftBoard, type DraftUse } from '../../../../-shared/team-editor/
 import { type ChampionshipTeams } from '../-shared/use-championship-teams'
 
 /**
- * A championship's drafts, as the shared draft board takes them: the
- * championship's board, and using a draft through `editCompetitionTeams`.
- * Games already played never change, since each kept who played when it
- * started; a draft is refused only for what the championship itself would
- * refuse (`competitionDraftProblem`), and the banner says which.
+ * A draft is refused only for what the championship itself would refuse
+ * (`competitionDraftProblem`), and the banner says which.
  */
 export function useCompetitionDrafts(
   championship: Championship,
@@ -35,10 +32,7 @@ export function useCompetitionDrafts(
     firstStageComplete: championship.view.stages[0]?.complete ?? false,
     now,
   }
-  /*
-   * A sketch is made freely, at the championship's size and with as many
-   * teams as it has: whether it can be used is said on its banner.
-   */
+  /* A sketch is made freely: whether it can be used is said on its banner. */
   const count = Math.max(2, data.teams.length)
   const setups = useMemo(
     (): TeamSetup[] =>
@@ -68,7 +62,7 @@ export function useCompetitionDrafts(
     [data.teams, competition.playersPerTeam],
   )
 
-  /** What using these teams would do beyond the rosters: games kept, teams leaving. */
+  /** Beyond the rosters: games kept, teams leaving. */
   function notes(teams: readonly BoardTeam[]): string[] {
     const kept = new Set(teams.map((team) => team.id))
     const leaving = data.teams.filter((team) => !kept.has(team.id))
@@ -142,7 +136,6 @@ export function useCompetitionDrafts(
   }
 }
 
-/** Why a draft cannot become the championship's teams, in words. */
 function problemText(
   intl: IntlShape,
   competition: ChampionshipTeams['competition'],

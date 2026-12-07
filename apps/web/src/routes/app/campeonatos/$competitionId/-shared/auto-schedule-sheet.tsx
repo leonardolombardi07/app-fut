@@ -43,7 +43,6 @@ import { useScheduleCourts } from './court-hours'
 import { useDatesText } from './dates-text'
 import { TeamMark } from './team-mark'
 
-/** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -87,16 +86,9 @@ function usualTimes(group: Group | undefined): PlayTime[] {
 /** One span of play as edited: its id keeps its row when another is taken out. */
 type TimeRow = PlayTime & { id: number }
 
-/** What the organizer changed in the proposal: a game moved by hand, or left out. */
 type Override = { kind: 'moved'; placement: Placement } | { kind: 'dropped' }
 
-/**
- * Schedule the games that have no date (architecture.md 11 "Scheduling",
- * assisted scheduling): the app proposes a date, time and court for each; any
- * game can be moved or left out before the plans are applied. What does not
- * fit stays in the tray with its reason. Opened on one round, it schedules a
- * postponed round again.
- */
+/** Assisted scheduling (architecture.md 11 "Scheduling"). */
 function AutoScheduleSheetContent({
   open,
   onOpenChange,
@@ -108,11 +100,9 @@ function AutoScheduleSheetContent({
   open: boolean
   onOpenChange: (open: boolean) => void
   championship: Championship
-  /** The courts in use, named with their venue when there is more than one. */
   courts: readonly Court[]
-  /** Games without a date, in round order. */
   waiting: readonly Match[]
-  /** The round it opens on, when it was opened from one; else every game waiting. */
+  /** Absent: every game waiting. */
   initialRound?: number | undefined
 }) {
   const intl = useIntl()
@@ -267,10 +257,7 @@ function AutoScheduleSheetContent({
           ]
         : []
     })
-    /*
-     * The time a game holds a court is the championship's own setting: saved
-     * before the plans, so the schedule checks the games as they were placed.
-     */
+    /* Saved before the plans, so the schedule checks the games as they were placed. */
     const before = settingsOf(competition)
     let ok = await changeSettings({
       competitionId: competition.id,
@@ -330,10 +317,8 @@ function AutoScheduleSheetContent({
         <div className="@container">
           <div className="grid grid-cols-1 gap-6 @3xl:grid-cols-5">
             {/*
-              The proposal, by day: each game can be moved or left out. It comes
-              first, so what "Agendar" applies (the dates, times and courts) is
-              read (and met by a keyboard) before the button in the footer, never
-              below the fold of the inputs; the inputs that make it follow.
+              The proposal comes first, so what "Agendar" applies is read (and
+              met by a keyboard) before the button in the footer.
             */}
             <section
               aria-live="polite"
@@ -450,7 +435,6 @@ function AutoScheduleSheetContent({
               ) : null}
             </section>
 
-            {/* What the proposal is made from. */}
             <section
               className="flex min-w-0 flex-col gap-4 @3xl:col-span-2"
               data-testid="auto-inputs"
@@ -694,7 +678,6 @@ function AutoScheduleSheetContent({
   )
 }
 
-/** Drawn only while open or closing. */
 function AdjustSheet(props: ComponentProps<typeof AdjustSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -705,7 +688,6 @@ function AdjustSheet(props: ComponentProps<typeof AdjustSheetContent>) {
   )
 }
 
-/** One game of the proposal: another day, time or court, or left out of it. */
 function AdjustSheetContent({
   open,
   onOpenChange,
@@ -827,13 +809,12 @@ const leftMessage = {
   teams: 'schedule.left.teams',
 } as const satisfies Record<LeftReason, string>
 
-/** The games the proposal could not place, by why: they keep no date, and nothing was squeezed in. */
+/** They keep no date, and nothing was squeezed in. */
 export function LeftGames({
   left,
   end,
 }: {
   left: readonly { match: Match; reason: LeftReason }[]
-  /** The end of the period, in words. */
   end: string
 }) {
   if (left.length === 0) return null

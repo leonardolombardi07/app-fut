@@ -12,11 +12,7 @@ import { scheduleLabel } from '../../../-shared/game-menu'
 /** The pinned bar's room at the end of the page, so nothing ends under it. */
 export const mainActionRoom = 'max-md:pb-24'
 
-/**
- * The page's one main action: pinned to the bottom on a phone, in reach of a
- * thumb (the game page has no bottom bar for it to cover); in place from a
- * tablet up.
- */
+/** Pinned to the bottom on a phone (the game page has no bottom bar for it to cover). */
 export function MainAction({ children }: { children: ReactNode }) {
   return (
     <div
@@ -28,11 +24,6 @@ export function MainAction({ children }: { children: ReactNode }) {
   )
 }
 
-/**
- * When and where a game not yet played is, for an organizer: the date, time
- * and court with "Reagendar" beside them, or "Sem data" (or why it was
- * postponed) while the page's main action is "Agendar".
- */
 export function When({
   match,
   court,
@@ -40,7 +31,7 @@ export function When({
 }: {
   match: Match
   court: string | undefined
-  /** Opens the scheduling sheet; with no date the page's main action does it. */
+  /** Unused with no date: the page's main action does it. */
   onSchedule: () => void
 }) {
   const intl = useIntl()

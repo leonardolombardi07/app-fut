@@ -48,7 +48,7 @@ function GuardedTeam({
   )
 }
 
-/** A championship's team, as a pelada day's team page: the same page, stored with `editCompetitionTeams`. */
+/** A pelada day's team page, stored with `editCompetitionTeams`. */
 function Team({
   competition,
   groupId,

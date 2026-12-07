@@ -15,13 +15,11 @@ import { PlayersField } from '../../../-shared/entrants'
 import { useManages } from '../../-shared/championship-hub'
 
 /*
- * Who is signed up and waiting for a team, beside the board, as a pelada's
- * participants panel is: from the waiting column's foot, Campo's people
- * waiting and the empty board alike. One panel under one key; it reads the
- * championship itself, so nothing it shows comes from the opener.
+ * One panel under one key; it reads the championship itself, so nothing it
+ * shows comes from the opener.
  */
 
-/** Opens the signed-up panel, or `undefined` outside the signed-in shell. */
+/** Does nothing outside the signed-in shell. */
 export function useOpenSignedUp(competitionId: CompetitionId): () => void {
   const openSide = useOpenSide()
   return function open() {
@@ -44,9 +42,8 @@ function SignedUpSide({
 }
 
 /**
- * Picked one by one from the group and taken off the same way. Each pick is
- * saved at once, as every edit of the teams is; someone on a team leaves it
- * on the board first. Whoever does not run the championship sees the list.
+ * Each pick is saved at once; someone on a team leaves it on the board first.
+ * Whoever does not run the championship sees the list.
  */
 function SignedUp({
   competition,

@@ -13,23 +13,20 @@ import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
 
 /*
- * What football a new championship plays: the format and how many a side are
- * facts of the courts it uses (`play.ts`), never a free choice. The
- * championship stores both when created, so its games keep their size when a
- * court is edited later.
+ * The format and how many a side are facts of the courts it uses (`play.ts`),
+ * never a free choice. The championship stores both when created, so its
+ * games keep their size when a court is edited later.
  */
 
-/** What the championship plays, and where that was read from. */
 export type PlayPick =
-  /** Read from the courts picked; `options` holds more than one when they differ. */
+  /** `options` holds more than one when the courts differ. */
   | { kind: 'courts'; play: CourtPlay; options: readonly CourtPlay[] }
-  /** No court picked: as the group's usual court is played, else the fallback. */
+  /** No court in use: as the group's usual court is played. */
   | { kind: 'usual'; play: Play }
 
 /**
- * The way the championship follows: the one holding the court the organizer
- * chose, else the first in use (the main place's). A choice no longer among
- * the courts picked is ignored.
+ * The one holding the court the organizer chose, else the first in use (the
+ * main place's). A choice no longer among the courts picked is ignored.
  */
 export function pickPlay(
   options: readonly CourtPlay[],
@@ -43,7 +40,6 @@ export function pickPlay(
   return { kind: 'courts', play, options }
 }
 
-/** The two facts a championship stores. */
 export function pickedFacts(pick: PlayPick): { format: GameFormat; playersPerTeam: TeamSize } {
   return { format: pick.play.format, playersPerTeam: pick.play.playersPerTeam }
 }
@@ -58,7 +54,6 @@ export function courtPlayedAs(
   )?.courts[0]?.court.id
 }
 
-/** The format and how many a side, as one short fact. */
 export function playText(intl: IntlShape, play: Pick<Play, 'format' | 'playersPerTeam'>): string {
   return intl.formatMessage(
     { id: 'championship.new.play.fact' },
@@ -69,7 +64,6 @@ export function playText(intl: IntlShape, play: Pick<Play, 'format' | 'playersPe
   )
 }
 
-/** "Quadra 1 (Arena Leblon), Quadra 2 (Arena Leblon)". */
 export function courtsText(
   intl: IntlShape,
   venues: readonly Venue[],
@@ -89,11 +83,7 @@ export function courtsText(
   )
 }
 
-/**
- * The format and team size as a fact with its source. When the courts picked
- * are played differently, the organizer says which of them the championship
- * follows; the courts themselves are changed in Locais, or on the venue.
- */
+/** When the courts picked are played differently, the organizer says which one to follow. */
 export function PlayField({
   pick,
   venues,
@@ -101,7 +91,6 @@ export function PlayField({
 }: {
   pick: PlayPick
   venues: readonly Venue[]
-  /** A court of the way chosen. */
   onChoose: (court: CourtId) => void
 }) {
   const intl = useIntl()
@@ -185,10 +174,6 @@ export function PlayField({
   )
 }
 
-/**
- * How long a game is and the least rest between two of a team's games. Both
- * are defaults: each game can be given its own.
- */
 export function TimingFields({
   matchMinutes,
   restMinutes,

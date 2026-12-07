@@ -8,17 +8,15 @@ import {
 } from '@repo/domain'
 import { type Championship } from '@/lib/competition/use-championship'
 
-/** What a change of format would do, worked out with the same projections the server runs. */
+/** Worked out with the same projections the server runs. */
 export type Impact = {
   /** Played games that would stop counting: the change cannot be made. */
   blocked: number
   /** Unplayed games set aside, so they can come back. */
   shelved: number
-  /** Games the new format creates now. */
   created: number
-  /** Games set aside earlier that come back. */
   restored: number
-  /** Each team's place in the first table before and after, where it moves. */
+  /** Each team's place in the first table, where it moves. */
   moves: { teamId: TeamId; before: number; after: number }[]
 }
 

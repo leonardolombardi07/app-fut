@@ -46,7 +46,6 @@ const awardWords: Record<CompetitionAward, { title: MessageKey; ballot: MessageK
   },
 }
 
-/** One line of the resenha's card: what it is, and who or how much. */
 function Fact({
   label,
   testId,
@@ -75,9 +74,8 @@ function leaders<Row>(
 }
 
 /**
- * The championship's resenha, in the celebration register: how it went by its
- * numbers and the vote for its awards (architecture.md 11 "The best of a
- * championship"). Closing the vote asks first: nothing reopens it.
+ * Closing the vote asks first: nothing reopens it (architecture.md 11 "The
+ * best of a championship").
  */
 export function Resenha({
   championship,

@@ -10,12 +10,11 @@ import { useIntl } from 'react-intl'
 import { VenueUsesField } from '../../-shared/places/venue-uses-field'
 
 /*
- * Where a new championship is played, stored as a pelada's places are
- * (architecture.md 18 "Places"): the first is the main venue; courts picked at
- * a venue narrow the courts in use there, none picked meaning all of them.
+ * Stored as a pelada's places are (architecture.md 18 "Places"): the first is
+ * the main venue; courts picked at a venue narrow the courts in use there.
  */
 
-/** The court the championship is mostly played on: the main place's, when it comes to exactly one. */
+/** The main place's court, when it comes to exactly one. */
 export function mainCourt(venues: readonly Venue[], uses: readonly VenueUse[]): Court | undefined {
   const [main] = uses
   const venue = main === undefined ? undefined : venues.find((row) => row.id === main.venueId)
@@ -24,7 +23,6 @@ export function mainCourt(venues: readonly Venue[], uses: readonly VenueUse[]): 
   return courts.length === 1 ? courts[0] : undefined
 }
 
-/** How many play a side on a court: what it is usually played with, else its format's size. */
 export function courtSize(court: Court): number {
   return courtTeamSize(court)
 }

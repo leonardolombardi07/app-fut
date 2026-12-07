@@ -10,13 +10,11 @@ import { usePlayers } from '@/lib/data'
 import { Faces } from '../../-shared/stats/faces'
 import { PlayersField } from './entrants'
 
-/** How many faces the field shows before the count says the rest. */
 const facesShown = 5
 
 /**
- * Who plays the new championship, as one line of the form: their faces and
- * how many. The list itself is a second dialog over the form, as a pelada's
- * "Lista de participantes" is, so the form stays short however big the group.
+ * The list itself is a second dialog over the form, so the form stays short
+ * however big the group.
  */
 export function ParticipantsField({
   groupId,
@@ -89,11 +87,7 @@ export function ParticipantsField({
   )
 }
 
-/**
- * The list of who plays, over the new-championship form: side sheet from
- * tablet width up, bottom sheet on a phone. Picks reach the form's draft as
- * they are made; nothing is saved until the championship is created.
- */
+/** Picks reach the form's draft as they are made. */
 function ParticipantsSheet({
   open,
   onOpenChange,

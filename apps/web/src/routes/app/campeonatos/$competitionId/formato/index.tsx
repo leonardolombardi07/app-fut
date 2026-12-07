@@ -31,7 +31,6 @@ function FormatScreen() {
   )
 }
 
-/** Changes people ask for most, offered where they apply. */
 function quickChanges(
   stages: readonly Stage[],
   teams: number,

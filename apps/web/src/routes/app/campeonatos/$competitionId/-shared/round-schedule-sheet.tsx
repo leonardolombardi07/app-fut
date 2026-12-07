@@ -30,10 +30,9 @@ import { useDatesText } from './dates-text'
 import { GameDateFields, type GameDateDraft } from './game-date-fields'
 import { TeamMark } from './team-mark'
 
-/** One round of one stage, as the games list names it. */
 export type RoundRef = { stageId: StageId; round: number; title: string }
 
-/** The games of a round that can still be given a date: not played, not discarded. */
+/** Not played, not discarded. */
 export function openGamesOf(championship: Championship, round: RoundRef): Match[] {
   return championship.matches.filter(
     (match) =>
@@ -45,7 +44,7 @@ export function openGamesOf(championship: Championship, round: RoundRef): Match[
   )
 }
 
-/** Drawn only while open or closing; each opening starts from the round as it is. */
+/** Each opening starts from the round as it is. */
 export function RoundScheduleSheet(props: ComponentProps<typeof RoundScheduleSheetContent>) {
   return (
     <WhileOpen open={props.open}>
@@ -58,11 +57,8 @@ export function RoundScheduleSheet(props: ComponentProps<typeof RoundScheduleShe
 }
 
 /**
- * A whole round on a new day and time: the way back from "Adiar a rodada".
- * The round's open games follow one another from the first game's time, by
- * assisted scheduling (`proposeSchedule` with that day as its only window);
- * what does not fit keeps no date. Applied as one `planMatches`; a game given
- * a date stops being postponed, and the postponement stays in the log.
+ * The way back from "Adiar a rodada". Applied as one `planMatches`; a game
+ * given a date stops being postponed, and the postponement stays in the log.
  */
 function RoundScheduleSheetContent({
   open,
@@ -156,7 +152,7 @@ function RoundScheduleSheetContent({
     /*
      * The round moves as one: a game that does not fit the new day does not
      * stay behind on the old one, where the games just placed did not work
-     * around it. It goes without a date, as the list above the button says.
+     * around it. It goes without a date.
      */
     const undated = proposal.left.flatMap(({ match }) =>
       match.scheduledAt === undefined
