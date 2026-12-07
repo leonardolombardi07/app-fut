@@ -52,6 +52,7 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - An undated championship game can be started, as a secondary action.
 - To look at: on a championship, "Fim de jogo" after a decided shoot-out was seen to end the game without asking first, though a championship game cannot be reopened.
 - The icon sweep outside the navigation surfaces (backlog C15.3) was not done.
+- The Descobrir feed is neither windowed nor paged; it needs paging from the API before real volume.
 - The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.
 
 ### Waiting for a product decision
