@@ -118,6 +118,7 @@ Started 2026-12-07. The plan, the work packages and the status are in `docs/back
 - [ ] Package 5, agent access
 - [ ] Package 6, real sign-in
 - [ ] Package 7, typed store
+- [ ] Package 8, the API as its own app: the server moves out of `apps/web` into `apps/api` (Hono), the web app reaches it only over HTTP, and the release and preview workflows are rewritten for two deployables (`docs/backend.md`, "The backend as its own app"). After packages 5 and 6, before 7. Where the API runs is the owner's open decision.
 
 It is built from:
 
