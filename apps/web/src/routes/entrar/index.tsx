@@ -46,11 +46,7 @@ function SignIn() {
             <FormattedMessage id="signIn.open" />
           </Link>
           {/* A server route, so a plain link: the router has no page for it. */}
-          <a
-            href="/sair"
-            data-testid="sign-in-leave"
-            className={buttonClass({ variant: 'ghost', size: 'sm' })}
-          >
+          <a href="/sair" data-testid="sign-in-leave" className={buttonClass({ variant: 'ghost' })}>
             <FormattedMessage id="signIn.leave" />
           </a>
         </div>

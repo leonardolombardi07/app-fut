@@ -126,7 +126,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
   - Local database: `DATABASE_URL=pglite://<folder>` opens PGlite, a development dependency loaded
     at run time from `node_modules` and kept out of the server bundle. Nothing else selects it.
   - Operator: `apps/web/scripts/backend.mjs` (`setup`, `person`, `people`, `link`, `export`).
-  - Fixed in the core: the API answers 503 before anything else when there is no store (a request
+  - Fixed in the core: it did not pass `pnpm check` as received (lint errors in `http`,
+    `public-view`, `sql` and `store`, two type errors in `store.ts`); the API answers 503 before anything else when there is no store (a request
     without a session used to get 401 first); the change feed no longer hides the operator's
     changes from a caller that sends no client id.
   - Verified on a production build with PGlite: first run on an empty database (venue, group),
@@ -135,10 +136,14 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     writer not (no list is read again after an optimistic command); a visitor reads one
     championship and nothing else, and writes nothing; a repeated command id and a refused
     command store nothing; a killed server loses nothing; `export` returns every row.
+  - Also seen: the default build still runs as the prototype (production build and dev server),
+    and a command answered 500 once is sent again under the same id and lands once.
+  - **Not exercised**: uploads; the pause of polling while the tab is hidden; the visitor's
+    "every other list is empty" was sampled on nine lists, not all thirty-two.
   - **Open**: the `postgres` driver path has never run (no Neon URL yet). `export` leaves out
     uploaded bytes (`store_files`) and sessions. `/dev` and `/i/...` still exist in a real build
     (the app no longer links to them). The server ignores `?w=` on a photo and sends it whole.
-    Uploads were not exercised. A visitor's `players` include whoever the championship's rows
+    A visitor's `players` include whoever the championship's rows
     name, organizers who recorded events among them (names only). `/sair` forgets the session in
     the browser but the sign-in link stays good until real sign-in replaces it. Next: package 2.
 
