@@ -67,7 +67,7 @@ function NextSide({ side }: { side: PreviewSide }) {
 }
 
 /**
- * "Próxima: Verde x quem ganhar", one line under the score, so the people
+ * "Proxima: Verde x quem ganhar", one line under the score, so the people
  * waiting at the side of the court know without asking
  * (design/dynamic-teams.md 4.5). The same next match Times and Dia do jogo show and change.
  */

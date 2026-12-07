@@ -12,7 +12,7 @@ const choice =
 
 /**
  * Optional detail after a goal: who scored, then the assist. It never blocks:
- * another goal, "Só o placar" or "Sem assistência" leaves the score as it is.
+ * another goal, "So o placar" or "Sem assistencia" leaves the score as it is.
  * Faces and big targets: it is tapped in a hurry, at the side of the pitch.
  */
 export function ScorerPicker({

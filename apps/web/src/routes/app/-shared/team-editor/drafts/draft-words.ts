@@ -58,7 +58,7 @@ const units = [
   { unit: 'minute', ms: 60_000 },
 ] as const
 
-/** "há 2 h": how long ago a draft was made, in its largest whole unit. */
+/** "ha 2 h": how long ago a draft was made, in its largest whole unit. */
 export function ago(intl: IntlShape, at: string, now: string): string {
   const elapsed = Math.max(0, Date.parse(now) - Date.parse(at))
   for (const { unit, ms } of units) {

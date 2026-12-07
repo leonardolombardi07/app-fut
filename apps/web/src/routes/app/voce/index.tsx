@@ -66,7 +66,7 @@ function YouScreen() {
           <Avatar initials="" />
         )
       }
-      /* The rail has it beside Você from tablets up; phones have no rail. */
+      /* The rail has it beside Voce from tablets up; phones have no rail. */
       actions={<UserSwitcher look="button" className="md:hidden" />}
     >
       {/* On a phone one column in priority order; from desktop, the rest sits beside the week. */}

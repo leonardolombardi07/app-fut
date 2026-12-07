@@ -56,7 +56,7 @@ export function KickMark({ outcome, className }: { outcome: KickOutcome; classNa
   )
 }
 
-/** "AZUL VENCEU NOS PÊNALTIS POR 4-3", in the stage register. */
+/** "AZUL VENCEU NOS PENALTIS POR 4-3", in the stage register. */
 export function ShootoutWon({
   winner,
   score,

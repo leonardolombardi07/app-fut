@@ -56,7 +56,7 @@ export type DraftBoard = {
   stays: ReadonlySet<PlayerId>
   /** Whether people on a team who can no longer play are pointed out, as on the place's board. */
   checksGone: boolean
-  /** What "Começar em branco" starts from: nothing, or a championship's teams with nobody on them. */
+  /** What "Comecar em branco" starts from: nothing, or a championship's teams with nobody on them. */
   blank: readonly BoardTeam[]
   /** Whether a draft may hold a team the place does not have: a championship may stop taking teams. */
   mayAddTeams: boolean

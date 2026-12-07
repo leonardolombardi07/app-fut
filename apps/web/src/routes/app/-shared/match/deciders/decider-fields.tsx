@@ -29,7 +29,7 @@ const sidesInOrder: readonly Side[] = ['home', 'away']
 
 /**
  * What settled a level game, written down afterwards (design/match-deciders.md
- * section 3.4): extra time and its goals, the shoot-out's score ("Pênaltis
+ * section 3.4): extra time and its goals, the shoot-out's score ("Penaltis
  * 4 x 3" is the whole entry for most), its kicks one by one, or only who went
  * through. It holds a draft and writes nothing: the sheet's save sends it.
  * Collapsed to one chip until opened, or open by itself when the rule
@@ -59,7 +59,7 @@ export function DeciderFields({
   teams: Record<Side, TeamSheet>
   people: Record<Side, readonly PlayerId[]>
   squad: Squad
-  /** The goals are created in the same save: "Gols na prorrogação" is asked. */
+  /** The goals are created in the same save: "Gols na prorrogacao" is asked. */
   goalsCreated: boolean
   /** The game format is society: the running kind is offered. */
   society: boolean
@@ -69,7 +69,7 @@ export function DeciderFields({
   const intl = useIntl()
   const teamName = useTeamName()
   const [opened, setOpened] = useState(false)
-  /* "Detalhar cobranças" asks best of how many and who kicked first before the board. */
+  /* "Detalhar cobrancas" asks best of how many and who kicked first before the board. */
   const [settingUp, setSettingUp] = useState(false)
   const said = draft.extraTime !== 'none' || draft.settle.kind !== 'none'
   const names: Record<Side, string> = { home: teamName(teams.home), away: teamName(teams.away) }

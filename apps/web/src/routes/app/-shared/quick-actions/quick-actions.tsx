@@ -134,7 +134,7 @@ export function useQuickActions(group: Group): QuickActions {
 }
 
 /**
- * "Ações rápidas" in a group's header: one round button, so the title keeps
+ * "Acoes rapidas" in a group's header: one round button, so the title keeps
  * the width on a phone, opening the list. Nothing for someone who may start
  * none of it.
  */

@@ -182,7 +182,7 @@ export function LiveMatch({
   const score = scoreOf(match, events)
   const standing = deciderOf(match, events)
   const shootout = standing?.kind === 'shootout' ? standing : undefined
-  /* "Pênaltis" picked at the whistle: the set-up shows until its first team is tapped. */
+  /* "Penaltis" picked at the whistle: the set-up shows until its first team is tapped. */
   const [choosing, setChoosing] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const matchEnd = useMatchEnd({

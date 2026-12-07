@@ -273,7 +273,7 @@ function ShootoutMenu({
 }
 
 /**
- * "Só lançar o placar": the shoot-out's score typed in, replacing what the
+ * "So lancar o placar": the shoot-out's score typed in, replacing what the
  * board had. Confirmed first, as everything written down afterwards.
  */
 function ScoreOnlySheet({

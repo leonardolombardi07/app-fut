@@ -58,7 +58,7 @@ type Props = {
 }
 
 /*
- * Reforços: who asked to play, call by call, and who said they are free. A
+ * Reforcos: who asked to play, call by call, and who said they are free. A
  * person opens in the panel; the compare toggle adds them beside the others.
  */
 export function Inbox(props: Props) {

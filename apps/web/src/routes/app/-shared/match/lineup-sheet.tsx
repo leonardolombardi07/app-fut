@@ -61,7 +61,7 @@ function spotIn(area: HTMLElement, point: { x: number; y: number }): Spot | unde
 }
 
 /**
- * "Escalação": a side's lineup while its match is played, or afterwards
+ * "Escalacao": a side's lineup while its match is played, or afterwards
  * (design/day-teams.md 3.4). The side's half pitch, its bench, who is outside
  * and who could come in as a reforco. Each tap writes one `substitution`
  * event at once (match events are optimistic), so there is nothing to

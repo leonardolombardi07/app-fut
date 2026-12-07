@@ -173,11 +173,7 @@ export function DayBoard({
             now={now}
             clock={
               live?.match.startedAt === undefined ? undefined : (
-                <StripClock
-                  match={live.match}
-                  events={live.events}
-                  length={session.matchMinutes}
-                />
+                <StripClock match={live.match} events={live.events} length={session.matchMinutes} />
               )
             }
             next={next}

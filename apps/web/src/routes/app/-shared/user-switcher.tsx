@@ -65,7 +65,7 @@ function UserSwitcherSheet({
 }
 
 /**
- * The way into the switcher. `icon` for the rail, beside Você; `button` for
+ * The way into the switcher. `icon` for the rail, beside Voce; `button` for
  * the person's own screen, which is where phones reach it. Absent when the
  * prototype is off: there is a real sign-in then.
  */

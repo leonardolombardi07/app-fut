@@ -69,7 +69,7 @@ type Item = {
   place: Place
   /** Match only the exact path, for the group's home. */
   exact?: boolean
-  /** Screens nested under this item that live at their own path, such as Você's profile. */
+  /** Screens nested under this item that live at their own path, such as Voce's profile. */
   nested?: readonly string[]
   /** Where the item leads, for the phone's "Mais" to tell whether it holds the screen open now. */
   path?: string

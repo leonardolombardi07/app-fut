@@ -55,7 +55,7 @@ export type ReviewSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   groupId: GroupId
-  /** Opened from somewhere of no group (Você): the groups the viewer may pick, `groupId` first. */
+  /** Opened from somewhere of no group (Voce): the groups the viewer may pick, `groupId` first. */
   groups?: readonly GroupId[]
   /** Straight to one player, and closed once sent. Left out: the list of whoever may be reviewed. */
   playerId?: PlayerId

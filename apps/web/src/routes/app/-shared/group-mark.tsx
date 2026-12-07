@@ -80,7 +80,7 @@ export function GroupPaint({
     <span
       data-group-painted=""
       className={cn('group-paint block bg-surface', className)}
-      /* The one inline style: a picked colour is data, not a token, and arrives as custom properties. */
+      /* Inline: a picked colour is data, not a token, and arrives as custom properties. */
       // eslint-disable-next-line no-restricted-syntax
       style={paintOf(colour)}
     >
