@@ -60,10 +60,8 @@ export function awardVote(
     : { kind: 'open', closesAt: Instant.parse(new Date(closes).toISOString()) }
 }
 
-/** Who a championship's awards are voted by and among. */
+/** Who a championship's awards are voted by and among. When is `awardVote`'s. */
 export type AwardVoting = {
-  /** Voting opens when the championship is over, and closes (`awardVote`). */
-  vote: AwardVote
   /** Everyone on the pitch of one of its finished games: they vote. */
   played: ReadonlySet<PlayerId>
   /** Who can be named for each award, among those who played. */
@@ -71,8 +69,7 @@ export type AwardVoting = {
 }
 
 export function awardVoting(input: {
-  competition: Pick<Competition, 'id' | 'status' | 'teams' | 'finishedAt' | 'voteClosedAt'>
-  now: Instant
+  competition: Pick<Competition, 'id' | 'teams'>
   /** The championship's games; others are ignored. */
   matches: readonly Match[]
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
@@ -94,7 +91,6 @@ export function awardVoting(input: {
   }
   const everyone = [...played]
   return {
-    vote: awardVote(competition, input.now),
     played,
     candidates: {
       bestPlayer: everyone,
@@ -111,6 +107,7 @@ export type AwardBallotRefusal = 'notOpen' | 'closed' | 'notVoter' | 'self' | 'n
  * themselves, and only who played (in goal, for the goalkeeper's award) is ranked.
  */
 export function awardBallotRefusal(input: {
+  vote: AwardVote
   voting: AwardVoting
   award: CompetitionAward
   voterId: PlayerId
@@ -118,8 +115,8 @@ export function awardBallotRefusal(input: {
   ranking: readonly PlayerId[]
 }): AwardBallotRefusal | null {
   const { voting, voterId } = input
-  if (voting.vote.kind === 'waiting') return 'notOpen'
-  if (voting.vote.kind === 'closed') return 'closed'
+  if (input.vote.kind === 'waiting') return 'notOpen'
+  if (input.vote.kind === 'closed') return 'closed'
   if (!input.organizer && !voting.played.has(voterId)) return 'notVoter'
   if (input.ranking.includes(voterId)) return 'self'
   const candidates = new Set(voting.candidates[input.award])

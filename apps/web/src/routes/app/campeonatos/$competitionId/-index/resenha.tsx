@@ -1,4 +1,5 @@
 import {
+  awardVote,
   awardVoteDays,
   awardVoting,
   bestOf,
@@ -105,14 +106,14 @@ export function Resenha({
     () =>
       awardVoting({
         competition,
-        now,
         matches,
         eventsByMatch: events,
         positionOf: (playerId) => players.get(playerId)?.position,
       }),
-    [competition, now, matches, events, players],
+    [competition, matches, events, players],
   )
-  const vote = voting.vote
+  /* The clock is read apart, so a tick does not walk every game again. */
+  const vote = awardVote(competition, now)
   /* Who each award crowned: a level top, or no ballot, crowns nobody. */
   const crowned = useMemo(
     () =>

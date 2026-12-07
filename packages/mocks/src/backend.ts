@@ -4332,9 +4332,9 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const organizer =
       competition.groupId !== undefined && standingOf(ctx, competition.groupId, voter) === 'admin'
     const refusal = awardBallotRefusal({
+      vote: awardVote(competition, ctx.now),
       voting: awardVoting({
         competition,
-        now: ctx.now,
         matches,
         eventsByMatch,
         positionOf: (playerId) => ctx.db.get('players', playerId)?.position,
