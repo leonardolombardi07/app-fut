@@ -76,8 +76,7 @@ export const championship = {
   'championship.new.teamAdd': 'Adicionar time',
   'championship.new.teamRemove': 'Tirar {team}',
   'championship.new.fewTeams': 'São pelo menos {count} times.',
-  'championship.new.teamColour': 'Cor do {team}',
-  'championship.new.teamColour.none': 'Sem cor',
+  'championship.new.teamColour': 'Cores do {team}',
   'championship.new.playersTitle': 'Jogadores',
   'championship.new.playersHint':
     'Escolha quem vai jogar, um por um: ninguém do grupo entra sem ser escolhido. Dá para incluir mais depois, em Times.',

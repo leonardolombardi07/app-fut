@@ -1,10 +1,12 @@
-import { type GroupId, type MediaFileId, type TeamSheet } from '@repo/domain'
+import { type BoardTeam, type GroupId, type MediaFileId, type TeamSheet } from '@repo/domain'
 import { useState } from 'react'
-import { FormattedMessage } from 'react-intl'
+import { FormattedMessage, useIntl } from 'react-intl'
 import { type Crop } from '@/components/ui/image-cropper'
+import { Sheet } from '@/components/ui/sheet'
 import { TeamBadge, teamAbbreviation } from '@/components/ui/team-badge'
 import { teamPicture, uploadTeamPicture } from '@/lib/data'
 import { PhotoField } from '../photo/photo-field'
+import { pictured, type Edit } from './team-actions'
 import { useTeamName } from '@/lib/team-label'
 
 /**
@@ -74,5 +76,50 @@ export function TeamAvatarField({
         onChange(undefined)
       }}
     />
+  )
+}
+
+/**
+ * A board team's picture in a sheet of its own: change it, frame it again or
+ * remove it. The column's head and its "..." open the same one.
+ */
+export function TeamPictureSheet({
+  team,
+  teams,
+  groupId,
+  onEdit,
+  open,
+  onOpenChange,
+}: {
+  team: BoardTeam
+  /** In board order. */
+  teams: BoardTeam[]
+  groupId: GroupId
+  onEdit: (edit: Edit) => void
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const intl = useIntl()
+  const teamName = useTeamName()
+  return (
+    <Sheet
+      labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+      open={open}
+      onOpenChange={onOpenChange}
+      title={intl.formatMessage({ id: 'team.avatar' })}
+      description={teamName(team)}
+    >
+      <div className="pb-4">
+        <TeamAvatarField
+          team={team}
+          groupId={groupId}
+          bare
+          onChange={(avatar) => {
+            const edit = pictured(teams, team, avatar)
+            if (edit) onEdit(edit)
+          }}
+        />
+      </div>
+    </Sheet>
   )
 }

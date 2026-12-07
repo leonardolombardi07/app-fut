@@ -8,6 +8,7 @@ import { Popover } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
 import { teamPicture } from '@/lib/data'
 import { TeamBadge } from '@/components/ui/team-badge'
+import { TeamPaint } from '@/components/ui/team-paint'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
@@ -18,6 +19,7 @@ import { TeamPageLink, type BoardPlace } from './board-place'
 import { levelOf, levelOfPeople, strengthOf } from './board-state'
 import { ColumnFilterItems } from './column-filter'
 import { renamed, type Edit } from './team-actions'
+import { TeamPictureSheet } from './team-avatar-field'
 import { TeamColourEditor } from './team-colour'
 import { TeamMenu } from './team-menu'
 import { useTeamName } from '@/lib/team-label'
@@ -115,13 +117,13 @@ function Badges({
       {onEdit ? (
         <TeamColourEditor team={team} teams={teams} onEdit={onEdit} cue />
       ) : (
-        <TeamBadge
-          colours={team.colours}
-          picture={teamPicture(team)}
-          name={teamName(team)}
-          size="sm"
-          className="rounded-full"
-        />
+        /* The shirt alone: the picture, or the badge, is already beside the name. */
+        <TeamPaint colours={team.colours}>
+          <span
+            aria-hidden="true"
+            className="size-7 rounded-full border border-border bg-surface painted:bg-team"
+          />
+        </TeamPaint>
       )}
       <span className={cn(badgeClass, 'bg-surface')}>
         <span aria-hidden="true">{squadOf(team.lineup).length}</span>
@@ -225,6 +227,63 @@ function Name({
   )
 }
 
+/**
+ * The team's picture left of its name, or its shirt with its initials. Who
+ * may edit the team taps it to change or remove the picture; anyone else
+ * only sees it.
+ */
+function Avatar({
+  team,
+  teams,
+  groupId,
+  onEdit,
+}: {
+  team: BoardTeam
+  teams: BoardTeam[]
+  groupId: GroupId | undefined
+  onEdit: ((edit: Edit) => void) | undefined
+}) {
+  const intl = useIntl()
+  const teamName = useTeamName()
+  const [open, setOpen] = useState(false)
+  const badge = (
+    <TeamBadge
+      colours={team.colours}
+      picture={teamPicture(team)}
+      name={teamName(team)}
+      className="rounded-full"
+    />
+  )
+  if (onEdit === undefined || groupId === undefined) return badge
+  const label = intl.formatMessage({ id: 'board.team.picture' }, { team: teamName(team) })
+  return (
+    <>
+      <Tooltip label={label}>
+        <button
+          type="button"
+          data-no-drag
+          data-testid={`team-avatar-open-${team.id}`}
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
+          onClick={() => {
+            setOpen(true)
+          }}
+        >
+          {badge}
+          <span className="sr-only">{label}</span>
+        </button>
+      </Tooltip>
+      <TeamPictureSheet
+        team={team}
+        teams={teams}
+        groupId={groupId}
+        onEdit={onEdit}
+        open={open}
+        onOpenChange={setOpen}
+      />
+    </>
+  )
+}
+
 /** A column's head. Dragging it moves the column; its menu does the same by tap. */
 export function TeamHeader({
   team,
@@ -279,6 +338,9 @@ export function TeamHeader({
     <>
       <Badges team={team} teams={teams} squad={squad} onEdit={onEdit} bench={bench} />
       <div className="flex items-center gap-1 px-2 pt-4">
+        <span data-no-drag className="flex shrink-0">
+          <Avatar team={team} teams={teams} groupId={groupId} onEdit={onEdit} />
+        </span>
         <div className="min-w-0 flex-1">
           <Name team={team} teams={teams} onEdit={onEdit} />
         </div>
