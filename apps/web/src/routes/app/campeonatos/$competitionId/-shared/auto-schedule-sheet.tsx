@@ -825,6 +825,7 @@ function AdjustSheetContent({
 
 const leftMessage = {
   noTime: 'schedule.left.noTime',
+  order: 'schedule.left.order',
   full: 'schedule.left.full',
   teams: 'schedule.left.teams',
 } as const satisfies Record<LeftReason, string>
@@ -839,7 +840,7 @@ export function LeftGames({
   end: string
 }) {
   if (left.length === 0) return null
-  const reasons = (['noTime', 'full', 'teams'] as const).flatMap((reason) => {
+  const reasons = (['noTime', 'order', 'full', 'teams'] as const).flatMap((reason) => {
     const count = left.filter((row) => row.reason === reason).length
     return count === 0 ? [] : [{ reason, count }]
   })

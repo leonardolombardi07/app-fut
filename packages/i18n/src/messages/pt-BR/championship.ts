@@ -254,6 +254,8 @@ export const championship = {
     '{count, plural, =0 {Reagendar} one {Reagendar # jogo} other {Reagendar # jogos}}',
   'schedule.left.noTime':
     '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data: não há horário de jogo com campo aberto entre a data escolhida e {end}.',
+  'schedule.left.order':
+    '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data: uma rodada anterior ainda tem jogo marcado para depois desses horários, e uma rodada não vem antes da outra.',
   'schedule.left.full':
     '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data: todos os horários livres até {end} já foram usados. Aumente os dias e horários, os campos ou o fim do campeonato.',
   'schedule.left.teams':

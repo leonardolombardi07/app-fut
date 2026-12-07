@@ -63,17 +63,21 @@ function DatesSheetContent({
   }
 
   /* Asked for by name, never done by the save: the games lose their date and wait as postponed. */
-  function postpone(): void {
+  async function postpone(): Promise<void> {
     setSaving(true)
-    void planGames({
-      competitionId: competition.id,
-      plans: movable.map((match) => ({
-        matchId: match.id,
-        after: { ...planOf(match), scheduledAt: null, postponed: 'other' as const },
-      })),
-    }).then(() => {
-      setSaving(false)
-    })
+    const plans = movable.map((match) => ({
+      matchId: match.id,
+      after: { ...planOf(match), scheduledAt: null, postponed: 'other' as const },
+    }))
+    /* `planMatches` takes 200 games at once. */
+    let ok = true
+    for (let start = 0; ok && start < plans.length; start += 200) {
+      ok = await planGames({
+        competitionId: competition.id,
+        plans: plans.slice(start, start + 200),
+      })
+    }
+    setSaving(false)
   }
 
   return (
@@ -91,7 +95,9 @@ function DatesSheetContent({
                 variant="ghost"
                 disabled={saving}
                 data-testid="dates-postpone"
-                onClick={postpone}
+                onClick={() => {
+                  void postpone()
+                }}
               >
                 <CalendarX2 aria-hidden="true" className="size-4" />
                 <FormattedMessage

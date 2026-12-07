@@ -243,12 +243,15 @@ function Sides({ match }: { match: Match }) {
   if (sides === undefined) return null
   return (
     <section className="flex flex-col gap-3 border-t border-border pt-6" data-testid="match-sides">
-      <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
-        <FormattedMessage id="match.sides.title" />
-      </h3>
-      <p className="text-sm text-text-muted">
-        <FormattedMessage id="match.sides.hint" />
-      </p>
+      <div className="flex items-center gap-1">
+        <h3 className="text-xs font-semibold tracking-wide text-text-muted uppercase">
+          <FormattedMessage id="match.sides.title" />
+        </h3>
+        <FieldHelp
+          label={intl.formatMessage({ id: 'match.sides.title' })}
+          help={intl.formatMessage({ id: 'match.sides.hint' })}
+        />
+      </div>
       <dl className="grid grid-cols-2 gap-3">
         {(['home', 'away'] as const).map((side) => (
           <div key={side} className="flex min-w-0 items-center gap-2">

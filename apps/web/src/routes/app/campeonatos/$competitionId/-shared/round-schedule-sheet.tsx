@@ -138,26 +138,37 @@ function RoundScheduleSheetContent({
 
   function save(): void {
     setTried(true)
-    if (placements.length === 0) return
+    if (proposal === undefined || placements.length === 0) return
     setSaving(true)
+    const placed = placements.flatMap((placement) => {
+      const match = byId.get(placement.matchId)
+      return match === undefined
+        ? []
+        : [
+            {
+              matchId: match.id,
+              after: {
+                ...planOf(match),
+                scheduledAt: placement.scheduledAt,
+                courtId: placement.courtId,
+                postponed: null,
+              },
+            },
+          ]
+    })
+    /*
+     * The round moves as one: a game that does not fit the new day does not
+     * stay behind on the old one, where the games just placed did not work
+     * around it. It goes without a date, as the list above the button says.
+     */
+    const undated = proposal.left.flatMap(({ match }) =>
+      match.scheduledAt === undefined
+        ? []
+        : [{ matchId: match.id, after: { ...planOf(match), scheduledAt: null } }],
+    )
     void planGames({
       competitionId: competition.id,
-      plans: placements.flatMap((placement) => {
-        const match = byId.get(placement.matchId)
-        return match === undefined
-          ? []
-          : [
-              {
-                matchId: match.id,
-                after: {
-                  ...planOf(match),
-                  scheduledAt: placement.scheduledAt,
-                  courtId: placement.courtId,
-                  postponed: null,
-                },
-              },
-            ]
-      }),
+      plans: [...placed, ...undated],
     }).then((saved) => {
       setSaving(false)
       if (saved) onOpenChange(false)

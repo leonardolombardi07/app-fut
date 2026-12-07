@@ -64,11 +64,13 @@ export type ScheduleRequest = {
 /**
  * Why a game got no time. `noTime`: the days, the hours and the open courts
  * never meet between the start and the end, so there was no kick-off to give.
+ * `order`: there are kick-offs, but all of them come before the last kick-off
+ * of an earlier round, and a round never goes before the one it follows.
  * `full`: every kick-off on a free court went to another game. `teams`: free
  * courts are left, but at each of them one of its teams plays, rests, has
  * played its games for the day or said it cannot play.
  */
-export type LeftReason = 'noTime' | 'full' | 'teams'
+export type LeftReason = 'noTime' | 'order' | 'full' | 'teams'
 
 export type Proposal = {
   /** In order of kick-off. */
@@ -154,7 +156,8 @@ function freeSlots(request: ScheduleRequest): FreeSlot[] {
           const start = Math.max(instantOf(day, Math.max(from, opens), timeZone), firstMs)
           const end = Math.min(instantOf(day, Math.min(to, closes), timeZone), lastMs)
           for (let at = start; at + step <= end; at += step) {
-            slots.push({ start: at, day: zoned(at, timeZone).day, courtId: court.courtId })
+            /* A window never crosses midnight, so every kick-off in it is on this day. */
+            slots.push({ start: at, day, courtId: court.courtId })
           }
         }
       }
@@ -260,9 +263,11 @@ export function proposeSchedule(request: ScheduleRequest): Proposal {
       const reason: LeftReason =
         offered === 0
           ? 'noTime'
-          : free.some((other) => other.start >= floor && courtFree(other))
-            ? 'teams'
-            : 'full'
+          : free.length > 0 && free.every((other) => other.start < floor)
+            ? 'order'
+            : free.some((other) => other.start >= floor && courtFree(other))
+              ? 'teams'
+              : 'full'
       left.push({ match, reason })
       continue
     }
