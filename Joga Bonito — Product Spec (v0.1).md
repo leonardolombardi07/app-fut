@@ -276,22 +276,22 @@ One identity with two registers — a calm, clear base for operating and an expr
 | Tokens | `packages/design-tokens` in DTCG JSON → CSS variables and Tailwind theme (web), typed Unistyles theme and native color assets (app). OKLCH primitives → semantic → component tiers; screens use semantic tokens only |
 | Themes | Light, Dark, Court (sunlight, AAA contrast, heavier type, bigger targets), Court Night (floodlit, low glare). OS contrast and bold-text settings honored on top. Contrast of every pair checked in CI |
 | Team colors | Free color picker with bib presets; persistent teams get primary and secondary kits. A deterministic color engine adapts each color per theme, detects clashes per match (perceptual distance + color-blindness simulation) and switches to the away kit or nudges the shade. Team identity never relies on color alone |
-
-> **Superseded** (architecture.md section 18, "Teams now and lineups then are different data"): there are no bibs. A team has up to three shirts, the first worn by default and the next on a clash with the other side's (`wornAgainst`); a match keeps the shirt each side wore. No per-theme colour engine is built.)
 | Typography | System fonts for the base register; one licensed condensed display face for scoreboards and celebrations; tabular numerals; Intl formats (R$ 30,00, 21h30); semantic scale mapped to native text styles with full Dynamic Type; raised floor in Court themes |
 | Space and ergonomics | 4-point semantic scale; targets 44 pt / 48 dp base, 64 pt+ on the court, 80 pt+ for primary game actions; thumb-zone layout; comfortable, compact and court density by screen type; flat surfaces, minimal elevation; tablet and desktop layouts |
 | Pitch and player markers | A pitch is always green with white markings, in every theme. Position pills and rating boxes on team cards are green; performance uses three bands and always shows the number |
 | Screen sizes | Designed for phones and for large screens alike: a rail with every area on desktops, boards at full height, two and three columns where content allows |
 | Feedback | Motion, haptic and sound tokens per event; quiet motion in the base register; haptics on every session-day action; end-of-time horn; undo instead of confirmations except for money and irreversible actions; reduced-motion fallbacks |
-
-> **Superseded** (architecture.md section 19): no undo history. What cannot be redone by hand asks first; only one-tap removals that lose real work offer "Desfazer".)
 | States | Skeletons, actionable empty states, non-blocking offline with a queue indicator, pending markers, quiet conflict notes, inline recoverable errors, one status badge, disabled-with-reason. Every component ships with all states. No optimism for money or trust |
 | Voice | Native pt-BR with ICU message keys; national football slang by default, regional terms by user region; never shame players; AI-generated content follows the same guide |
 | Visual vocabulary | One icon set plus platform icons for system controls and a custom football set; generated avatars and crests; no public photos of minors; one shared field spec; no stock or pro-player imagery; data-generated recap cards; one chart style |
-
-> **Superseded** (architecture.md section 18, "A player's photo"): adults may have a photo and teams and groups a picture; initials show where there is none. Minors never have a photo.)
 | Accessibility | WCAG 2.2 AA everywhere, AAA contrast on court; labels in natural Portuguese; live score announcements; accessible equivalents for field, brackets and charts; full text scaling; no gesture-only actions; CI checks, per-component checklist, manual passes, real-user testing |
 | Governance | Code is the source of truth; dev-only component catalogs in each app instead of Storybook, also used as visual-regression fixtures (Playwright, Maestro); lint bans raw colors, sizes, spacing and strings; design system packaged as an agent skill plus repo rules; colocate then promote; versioned tokens with codemods |
+
+> **Superseded**, Team colors row (architecture.md section 18, "Teams now and lineups then are different data"): there are no bibs. A team has up to three shirts, the first worn by default and the next on a clash with the other side's (`wornAgainst`); a match keeps the shirt each side wore. No per-theme colour engine is built.)
+>
+> **Superseded**, Feedback row (architecture.md section 19): no undo history. What cannot be redone by hand asks first; only one-tap removals that lose real work offer "Desfazer".)
+>
+> **Superseded**, Visual vocabulary row (architecture.md section 18, "A player's photo"): adults may have a photo and teams and groups a picture; initials show where there is none. Minors never have a photo.)
 
 **Visual direction** (settled 2026-11-20 with the [web landing page](https://claude.ai/artifact/UUFAJvu3CcxYdsDr4HFCpT)): the trusted surfaces follow a clean athletic-editorial style in the spirit of Nike's site, and the player-facing surfaces carry a restrained touch of the 2006 "Joga Bonito" pirate-broadcast mood.
 
