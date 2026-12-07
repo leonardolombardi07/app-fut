@@ -9,9 +9,10 @@ import { TeamEditor } from '../-shared/team-editor/team-editor'
 import { useSessionAccess } from '../-shared/use-session-access'
 import { useSessionDay, type SessionDay } from '../-shared/use-session-day'
 import { ByMatch, LiveByMatch } from './-index/by-match/by-match'
-import { DraftEditor } from './-index/drafts/draft-editor'
-import { DraftsButton } from './-index/drafts/drafts-button'
-import { DraftsSheet } from './-index/drafts/drafts-sheet'
+import { DraftEditor } from '../../../-shared/team-editor/drafts/draft-editor'
+import { DraftsButton } from '../../../-shared/team-editor/drafts/drafts-button'
+import { DraftsSheet } from '../../../-shared/team-editor/drafts/drafts-sheet'
+import { useSessionDrafts } from './-index/session-drafts'
 import { TeamLists } from './-index/team-lists'
 import { TeamsSearch, type TeamsView } from './-index/view'
 import { ViewSwitch } from './-index/view-switch'
@@ -100,7 +101,8 @@ function Teams({ session }: { session: Session }) {
    * can be reopened and left with Back.
    */
   const { rascunho } = Route.useSearch()
-  const drafts = useTeamDrafts(session.id)
+  const drafts = useTeamDrafts({ kind: 'session', sessionId: session.id })
+  const sketch = useSessionDrafts(day)
   const [listing, setListing] = useState(false)
   const draft = operates ? drafts.find((row) => row.id === rascunho) : undefined
 
@@ -149,9 +151,10 @@ function Teams({ session }: { session: Session }) {
         <DraftsSheet
           open={listing}
           onOpenChange={setListing}
-          sessionId={session.id}
+          context={sketch.board.context}
           drafts={drafts}
           dayTeams={day.play.teams}
+          blockedBy={sketch.use.blockedBy}
           squad={day.squad}
           openId={draft?.id}
           onOpen={openDraft}
@@ -161,7 +164,8 @@ function Teams({ session }: { session: Session }) {
         <DraftEditor
           /* Another draft is another board: nothing of the last one's state carries over. */
           key={draft.id}
-          day={day}
+          board={sketch.board}
+          use={sketch.use}
           draft={draft}
           count={drafts.length}
           lead={draftsEntry}

@@ -110,6 +110,31 @@ export const pelada = {
     '{count, plural, one {Fica de fora, porque não está presente} other {Ficam de fora, porque não estão presentes}}: {names}.',
   'drafts.use.unplaced':
     '{count, plural, one {# presente fica sem time} other {# presentes ficam sem time}}.',
+  'drafts.championship.help':
+    'Um rascunho é um esboço dos times: monte quantos quiser sem mexer nos times do campeonato. Quando um agradar, abra e toque em "Usar estes times". Os jogos já jogados nunca mudam, então um rascunho só pode ser usado se o campeonato aceitar a mudança: todo time que já jogou continua nele (um time só sai por desistência), um time novo só entra enquanto o campeonato aceita times, cada time tem o tamanho do campeonato e ninguém novo entra num elenco depois do fim das inscrições. Só quem organiza o campeonato vê os rascunhos.',
+  'drafts.championship.empty.hint': 'Monte os times à vontade, sem mexer nos times do campeonato.',
+  'drafts.championship.full':
+    'Este campeonato já tem {count} rascunhos. Exclua um para criar outro.',
+  'drafts.championship.gone':
+    '{count, plural, one {# não está mais inscrito} other {# não estão mais inscritos}}',
+  'drafts.championship.unplaced':
+    '{count, plural, one {# inscrito sem time} other {# inscritos sem time}}',
+  'drafts.championship.use.gone':
+    '{count, plural, one {Fica de fora, porque não está mais inscrito} other {Ficam de fora, porque não estão mais inscritos}}: {names}.',
+  'drafts.championship.use.unplaced':
+    '{count, plural, one {# inscrito fica sem time} other {# inscritos ficam sem time}}.',
+  'drafts.championship.use.played': 'Os jogos já jogados não mudam.',
+  'drafts.blocked': 'Não dá para usar',
+  'drafts.blocked.played':
+    '{count, plural, one {{names} já jogou e continua no campeonato: o rascunho precisa ter esse time.} other {{names} já jogaram e continuam no campeonato: o rascunho precisa ter esses times.}}',
+  'drafts.blocked.noNewTeams':
+    'Nenhum time novo pode entrar no campeonato agora: o rascunho só pode ter os times que já existem.',
+  'drafts.blocked.size':
+    'Todo time do rascunho precisa ter {size} lugares, o tamanho dos times do campeonato.',
+  'drafts.blocked.tooManyTeams': 'O campeonato tem no máximo {max} times.',
+  'drafts.blocked.closed': 'As inscrições acabaram: ninguém novo entra num elenco.',
+  'drafts.blocked.tooManyPlayers': 'Um time passa do limite de jogadores por time do campeonato.',
+  'drafts.blocked.duplicate': 'Uma pessoa está em dois times.',
   'hub.players': 'Jogadores',
   'hub.recap': 'Resenha',
   'hub.size': '{size} por time',

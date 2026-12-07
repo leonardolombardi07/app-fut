@@ -1,4 +1,6 @@
 import {
+  sameDraftContext,
+  type TeamDraftContext,
   groupPlay,
   playOn,
   rotationRulesOf,
@@ -201,17 +203,20 @@ export function useNextMatch(sessionId: SessionId) {
 }
 
 /**
- * The drafts of a session's teams, oldest first (design/day-teams.md section
- * 7). Only who may edit the teams is shown them.
+ * The drafts of a day's or a championship's teams, oldest first
+ * (design/day-teams.md section 7). Only who may edit the teams is shown them.
+ * Drafts are few, so the context is matched here rather than in the query;
+ * the caller keeps `context` stable (the compiler memoizes its literal).
  */
-export function useTeamDrafts(sessionId: SessionId) {
+export function useTeamDrafts(context: TeamDraftContext) {
   useReady('teamDrafts')
-  const rows = useLiveQuery((q) =>
-    q.from({ row: collections().teamDrafts }).where(({ row }) => eq(row.sessionId, sessionId)),
-  ).data
+  const rows = useLiveQuery((q) => q.from({ row: collections().teamDrafts })).data
   return useMemo(
-    () => [...rows].sort((a, b) => a.number - b.number || a.id.localeCompare(b.id)),
-    [rows],
+    () =>
+      rows
+        .filter((draft) => sameDraftContext(draft.context, context))
+        .sort((a, b) => a.number - b.number || a.id.localeCompare(b.id)),
+    [rows, context],
   )
 }
 

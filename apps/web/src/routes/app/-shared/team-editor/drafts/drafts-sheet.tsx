@@ -2,9 +2,10 @@ import {
   checkDraft,
   maxTeamDrafts,
   sameBoard,
+  draftForDay,
   type BoardTeam,
-  type SessionId,
   type TeamDraft,
+  type TeamDraftContext,
   type TeamDraftId,
 } from '@repo/domain'
 import { Copy, Ellipsis, Trash2 } from 'lucide-react'
@@ -17,31 +18,35 @@ import { Menu, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { createTeamDraft, removeTeamDraft, useNow } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
-import { PlayerAvatar } from '../../../../../-shared/player-avatar'
-import { type Squad } from '../../../../../-shared/use-squad'
-import { ago, draftName } from './draft-words'
+import { PlayerAvatar } from '../../player-avatar'
+import { type Squad } from '../../use-squad'
+import { ago, draftName, draftWords } from './draft-words'
 
 /**
- * The day's drafts of teams (design/day-teams.md section 7): a bottom sheet
- * on a phone, a sidebar from tablet width up. A row opens its draft; the
- * footer starts a new one, from the teams of the day when there are any.
+ * A place's drafts of teams, a day's or a championship's (design/
+ * day-teams.md section 7): a bottom sheet on a phone, a sidebar from tablet
+ * width up. A row opens its draft; the footer starts a new one, from the
+ * place's teams when there are any.
  */
 export function DraftsSheet({
   open,
   onOpenChange,
-  sessionId,
+  context,
   drafts,
   dayTeams,
+  blockedBy,
   squad,
   openId,
   onOpen,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  sessionId: SessionId
+  context: TeamDraftContext
   drafts: readonly TeamDraft[]
-  /** The teams of the day as stored: what a new draft may start from. */
+  /** The place's teams as stored: what a new draft may start from. */
   dayTeams: readonly BoardTeam[]
+  /** Whether a draft's teams could not become the place's (`DraftUse`). */
+  blockedBy: (teams: readonly BoardTeam[]) => string | undefined
   squad: Squad
   /** The draft on screen, if one is. */
   openId: string | undefined
@@ -50,10 +55,11 @@ export function DraftsSheet({
 }) {
   const intl = useIntl()
   const full = drafts.length >= maxTeamDrafts
+  const words = draftWords(context)
 
   function start(teams: readonly BoardTeam[], name?: string): void {
     const draftId = createTeamDraft({
-      sessionId,
+      context,
       teams,
       ...(name === undefined ? {} : { name }),
     })
@@ -65,13 +71,13 @@ export function DraftsSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'drafts.title' })}
-      help={intl.formatMessage({ id: 'drafts.help' })}
+      help={intl.formatMessage({ id: words.help })}
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="drafts-sheet"
       footer={
         full ? (
           <p className="text-sm text-text-muted">
-            <FormattedMessage id="drafts.full" values={{ count: drafts.length }} />
+            <FormattedMessage id={words.full} values={{ count: drafts.length }} />
           </p>
         ) : dayTeams.length > 0 ? (
           <div className="flex w-full flex-col gap-2 sm:flex-row-reverse">
@@ -112,7 +118,7 @@ export function DraftsSheet({
         <div className="pb-4">
           <EmptyState
             title={intl.formatMessage({ id: 'drafts.empty' })}
-            description={intl.formatMessage({ id: 'drafts.empty.hint' })}
+            description={intl.formatMessage({ id: words.emptyHint })}
           />
         </div>
       ) : (
@@ -122,6 +128,8 @@ export function DraftsSheet({
               key={draft.id}
               draft={draft}
               dayTeams={dayTeams}
+              blockedBy={blockedBy}
+              words={words}
               squad={squad}
               current={draft.id === openId}
               onOpen={() => {
@@ -150,6 +158,8 @@ export function DraftsSheet({
 function DraftRow({
   draft,
   dayTeams,
+  blockedBy,
+  words,
   squad,
   current,
   onOpen,
@@ -157,6 +167,8 @@ function DraftRow({
 }: {
   draft: TeamDraft
   dayTeams: readonly BoardTeam[]
+  blockedBy: (teams: readonly BoardTeam[]) => string | undefined
+  words: ReturnType<typeof draftWords>
   squad: Squad
   current: boolean
   onOpen: () => void
@@ -169,6 +181,8 @@ function DraftRow({
   const author = squad.byId.get(draft.createdBy)
   const check = checkDraft(draft.teams, squad.poolIds)
   const when = ago(intl, draft.createdAt, now)
+  const blocked =
+    draft.teams.length > 0 && blockedBy(draftForDay(draft.teams, check.gone)) !== undefined
   const madeBy =
     author === undefined
       ? when
@@ -204,12 +218,17 @@ function DraftRow({
           <span className="flex flex-wrap gap-1 empty:hidden">
             {check.gone.length > 0 ? (
               <Badge tone="warning">
-                <FormattedMessage id="drafts.gone" values={{ count: check.gone.length }} />
+                <FormattedMessage id={words.gone} values={{ count: check.gone.length }} />
               </Badge>
             ) : null}
             {check.unplaced.length > 0 && draft.teams.length > 0 ? (
               <Badge>
-                <FormattedMessage id="drafts.unplaced" values={{ count: check.unplaced.length }} />
+                <FormattedMessage id={words.unplaced} values={{ count: check.unplaced.length }} />
+              </Badge>
+            ) : null}
+            {blocked ? (
+              <Badge tone="warning">
+                <FormattedMessage id="drafts.blocked" />
               </Badge>
             ) : null}
             {draft.teams.length > 0 && sameBoard(draft.teams, dayTeams) ? (

@@ -693,6 +693,7 @@ A draft is a sketch of a day's teams that is kept: someone makes ten and at some
 - **Shared by who may operate the board** (`board.operate`): they see and change every draft of the day; nobody else is shown any. The mock server does not scope reads; the real API must.
 - **Live, like all team management**: `createTeamDraft`, `changeTeamDraft` (compare-and-set per team, as `changeTeams`), `renameTeamDraft`, `removeTeamDraft` and `restoreTeamDraft` are optimistic and never refetch on success. Removing is a tombstone, so the "Desfazer" toast puts the draft back as it was.
 - **On the screen** an open draft takes the board's place at `?rascunho=<id>`, on the same `BoardEditor`, under a banner that says it is a draft. What is about the real day (the day strip, the day's marks, marking absent, adding people from a column) is not drawn over a draft.
+- **A championship keeps drafts too** (2026-12-07, C16.18, `day-teams.md` 7.8): `TeamDraft.context` is a day or a championship; `createCompetitionTeamDraft` makes one for who has `competition.manage`, and the other draft commands work on either by id. Using one is `changeCompetitionTeams`, and only as a change it accepts (`competitionDraftProblem`): a team that has played stays, no new team once none may join, the championship's size, nobody new on a roster after registration. The screens share `routes/app/-shared/team-editor/drafts/*`.
 
 ### Rotation rules (2026-12-06, C12.37, C12.31)
 

@@ -775,3 +775,13 @@ Using a draft is not a command of its own: it is `changeTeams`, sent by `editTea
 3. **Someone not present is left out when a draft is used, after being named.** *Alternative: put them on the board anyway and let the board's warning handle it.*
 4. **A draft lives in its pelada day.** *Alternative: drafts of the group, usable on any day (they would name people who are not coming much more often).*
 5. **Using a draft is allowed with a match live.** *Alternative: refuse until the match ends.*
+
+### 7.8 A championship's drafts (C16.18)
+
+Added 2026-12-07. A championship's Times page keeps drafts too, the same feature on the same shared files (`routes/app/-shared/team-editor/drafts/*`); each page passes in only what differs (`DraftBoard`, `DraftUse`).
+
+- **Whose**: a draft has a `context`, `{ kind: 'session', sessionId }` or `{ kind: 'competition', competitionId }` (named as a match's, so deleting a day or a championship hides its drafts). Who manages the championship (`competition.manage`) sees and changes them, while it is not finished.
+- **Who waits** is who is signed up and on no team of the draft; "presente" becomes "inscrito" in its words.
+- **Made freely**: a draft may be generated at any time, at the championship's size and team count, even after games were played or registration closed.
+- **Used through `editCompetitionTeams`**, compare-and-set against the stored teams. Games already played never change (each kept who played when it started), so rosters move freely. **The rule**: a draft can be used only as a change the championship itself accepts (`competitionDraftProblem`, the same checks as `changeCompetitionTeams`): every team that has played stays (it leaves only by withdrawing), a team the championship does not have only while it still takes teams, every team at the championship's size, and nobody new on a roster after registration closed (unless a ruling lets them). A draft that breaks it says why on its banner, has "Usar estes times" disabled, and shows "Não dá para usar" on its row. The rule is also behind the list's "?".
+- **Contract**: one more command, `createCompetitionTeamDraft` (`draftId`, `competitionId`, `number`, `name?`, `teams`, `at`). The other four work on either kind by the draft's id; the server checks `board.operate` or `competition.manage` from its context.

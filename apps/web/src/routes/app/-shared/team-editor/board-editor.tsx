@@ -132,7 +132,7 @@ export function BoardEditor({
   /** Whether the teams can be made automatically here at all. */
   generates: boolean
   /** How the teams are made where there is only one way, behind the generate sheet's "?". */
-  generateAbout?: string
+  generateAbout?: string | undefined
   /** Who a column's foot adds. */
   adding: BoardAdding | undefined
   /** Opens the list of who plays, beside the screen. */
