@@ -238,7 +238,9 @@ async function write(
   const request = currentRequest()
   /* Waiting counts both the line of this instance's requests and the lock across instances. */
   const asked = performance.now()
-  return exclusive(() =>
+  /* What this write stored: told only once it committed, so a rolled-back write reports none. */
+  const stored = { seq: 0, rows: 0 }
+  const response = await exclusive(() =>
     database().transaction(async (tx) => {
       await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
       noteLockWait(performance.now() - asked)
@@ -271,7 +273,8 @@ async function write(
       )
       if (!head) throw new Error('The store was not set up')
       const seq = whole(head, 'seq')
-      note({ changeSeq: seq, rowsChanged: changes.length })
+      stored.seq = seq
+      stored.rows = changes.length
       await tx.query(
         `INSERT INTO store_rows (resource, key, data, gone, seq)
          SELECT x.r, x.k, x.d, x.d IS NULL, $2::bigint
@@ -311,6 +314,8 @@ async function write(
       return response
     }),
   )
+  if (stored.rows > 0) note({ changeSeq: stored.seq, rowsChanged: stored.rows })
+  return response
 }
 
 /** `POST /api/v1/commands/{name}`: the prototype's handler, stored for real. */

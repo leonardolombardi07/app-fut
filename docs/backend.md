@@ -175,10 +175,17 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     `store_rows`. First script (gzip, root preloads): prototype 237,743 -> 238,004 B (+261),
     real 237,794 -> 238,248 B (+454). The default build still runs on the mock service worker and
     never loads the reporter. `pnpm check` green.
+    A real 500 (a table renamed away under a running server) answered `{failed:true}` with its
+    request id; `find` returned it as `error` with the Postgres message and stack, and its line
+    reported no `changeSeq` (the write rolled back; fixed in the second commit, it used to). A
+    sign-in link that is not one was kept as `refused` `unknownLink` on `/entrar/{token}`, the
+    token nowhere in the row or the log. With dummy `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION` and
+    `VERCEL_ENV` they appeared in the lines and in `/api/health`, whose 200 carries
+    `cache-control: public, max-age=5, s-maxage=5`. A request id sent by the caller is kept.
   - **Not exercised**: the `postgres` driver path (the context reaches its transactions through
-    `AsyncLocalStorage.bind`); a 5xx from a real fault (the path is the same as the health
-    failure, which was seen); an error-boundary report (same path as the console errors);
-    `sendBeacon` on closing a tab (vitals were seen sent on navigation); Vercel's own variables.
+    `AsyncLocalStorage.bind`); an error-boundary report (same path as the console errors);
+    `sendBeacon` on closing a tab (vitals were seen sent on navigation); the notice with its code
+    at 360, 768 and 1920 wide (seen only at the pane's width, about 1024).
   - **Open**: run `setup` once on any existing database before deploying this (new columns in
     `store_commands`; package 3 turns this into migrations). The client rate limit trusts the
     client id the browser sends; the per-everyone and per-instance caps bound a flood. A command

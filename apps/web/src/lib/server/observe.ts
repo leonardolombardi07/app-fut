@@ -122,7 +122,7 @@ async function keepIfFailed(context: RequestContext, status: number): Promise<vo
     command: facts.command ?? null,
     commandId: facts.commandId ?? null,
     status,
-    code: facts.outcome ?? null,
+    code: facts.outcome ?? (failed ? 'error' : null),
     message: error === undefined ? (facts.refusal ?? null) : `${error.name}: ${error.message}`,
     detail: error?.stack === undefined ? undefined : { stack: error.stack },
   })
