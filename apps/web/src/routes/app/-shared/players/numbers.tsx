@@ -94,7 +94,7 @@ export type NumbersData = {
   /** What `stats` was computed from, for one player's games on the Você tab. */
   input: GroupStatsInput
   /** The whole history whatever the period, for a running total: the group's only. */
-  allTime?: GroupStats | undefined
+  allTime?: Pick<GroupStats, 'players'> | undefined
   /** The days the numbers span, for the calendar and the bars; one pelada has none worth one. */
   range: DayRange | undefined
   /**

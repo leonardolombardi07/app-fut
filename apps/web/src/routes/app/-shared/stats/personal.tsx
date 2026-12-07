@@ -104,7 +104,7 @@ export function Personal({
    * The whole history, for the marks coming up: they do not restart with the
    * period. One pelada or championship has none to give, so its marks are left out.
    */
-  allTime?: GroupStats | undefined
+  allTime?: Pick<GroupStats, 'players'> | undefined
   players: ReadonlyMap<PlayerId, Player>
   playerId: PlayerId
   minGames: number
