@@ -588,6 +588,21 @@ Merge order: data (then regenerate the api client), shell, players, match-day, w
 
 Wave 15 merged 2026-12-06: the four branches merged without conflicts, api client regenerated, `pnpm check` passes. Looked at on a phone and at 1280 wide: filled bottom tab, "Mais" as grouped cards, the peladas and championships pair, Elenco as list (phone) and table (desktop), "Numeros", the list's actions sheet, "Esperando", "Nova partida", the "..." inside game cards, Fut Macacos as a group of the organizer, "Sobre o grupo" and the new group form without a format. The three "Ranking geral" labels now say "Elenco". Not done: the icon sweep outside the nav surfaces (C15.3); not exercised: bulk edits from the list, creating a group through to the end, 768 and 1920 wide.
 
+### Wave 16: championship creation, dates with hours, team look, players tabs, overview, no "Nota" (backlog C16.1 to C16.24, planned 2026-12-07)
+
+Seven parallel streams, split by the files each owns, then one alone:
+
+- **team-look** (C16.1-5): colour picker with hex and rgb, the Times colour editor in creation, team avatar on columns and everywhere, player faces in a lineup.
+- **champ-create** (C16.6-10): the new championship sheet: name, collapsible format, format from the courts, defaults explained, check icon and summary.
+- **places** (C16.11-13): several courts per venue, address tied to the map, a venue opens from a form.
+- **champ-dates** (C16.14-17, Fable): start and end with hours, scheduling on date-times, rescheduling a postponed round, dates from the header.
+- **champ-times** (C16.18): drafts and phone header on the championship Times page.
+- **players-tabs** (C16.19-20): the group's Jogadores tabs scoped to a pelada and to a championship; icons on tabs.
+- **champ-overview** (C16.21-23, Fable): named phases, the overview with resenha, about and reviews.
+- **rating** (C16.24, Fable), after the merge: the blended rating goes, the overall stays.
+
+Merge order: places, team-look, champ-create, players-tabs, then the three that add to the contract one at a time (champ-dates, champ-times, champ-overview), regenerating the api client and running `pnpm check` after each.
+
 ## 4. Backend
 
 Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
