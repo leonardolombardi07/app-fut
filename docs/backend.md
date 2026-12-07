@@ -62,6 +62,129 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
 | `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
 | `wire.ts` | cookie and header names shared by client and server | same |
 
+## Migrations and rollback
+
+Added on 2026-12-07 at the owner's request: the best tools there are, and a way back from every
+kind of mistake. Facts were checked that day against the vendors' own pages. What is marked
+**to prove** is decided in direction but has not run yet; package 3 proves it on a Neon branch
+and corrects this section where reality differs.
+
+### Four things change, each with its own way forward and back
+
+| What changes | Forward | Back |
+| --- | --- | --- |
+| Code | a deployment | Vercel Instant Rollback: seconds, and it touches no database, so it is safe only under rules 1 and 2 |
+| Table shape (DDL) | a versioned SQL migration, generated from the schema, reviewed, committed | a failed file leaves nothing (it runs in a transaction); a wrong one is corrected by a new migration; the branch taken before every production run is the fallback |
+| Row shape (the contract's JSON rows: today the most frequent change, since every contract field lives in `store_rows.data`) | a contract change spread over two releases, and row upgrades through the write path | the same two-release rule; never a script that edits `store_rows` behind the store |
+| Data (a bug wrote wrong rows, a table was lost) | - | Neon instant restore to a moment, then the commands after it re-sent from the log; the export as the copy no vendor holds |
+
+### Tools
+
+- **Drizzle Kit** owns table shape. The tables are declared once in TypeScript (the schema file in
+  `apps/web/src/lib/server`); `drizzle-kit generate` writes one folder per migration (SQL plus a
+  snapshot) into `apps/web/migrations`, `generate --custom` an empty one for SQL written by hand,
+  `drizzle-kit check` refuses two branches whose migrations do not commute. The v1 line is used,
+  pinned to an exact version (its folder format has no shared journal file, so two pull requests
+  do not conflict). Queries stay on the `Database` seam; Drizzle's query builder arrives with the
+  typed store (package 7). **To prove**: the v1 release candidate on PGlite and on Neon.
+- **One migrator**, `apps/web/scripts/migrate.mjs`, for every environment. It wraps Drizzle's
+  migrator, which takes no lock and has no timeouts: it connects through
+  `DATABASE_URL_UNPOOLED` (session locks and `SET` do not survive the pooler), holds
+  `pg_advisory_lock` so two runs can never overlap, sets `lock_timeout` (5 s) and
+  `statement_timeout` so a migration waits behind nobody for long and fails instead of blocking
+  the app, prints one JSON line per file applied, and does nothing when no database is
+  configured (the prototype deployment). The same files apply to a `pglite://` folder.
+- **Squawk** lints every new migration file in CI and fails the pull request on what locks or
+  rewrites a table (an index built without `CONCURRENTLY`, a constraint without `NOT VALID`, a
+  column dropped or renamed in one step).
+- **Neon** gives what no migration tool does: a copy of production in seconds to rehearse on, a
+  schema diff between branches posted on the pull request, a branch per preview, and instant
+  restore of a branch to any moment in its history window.
+- **GitHub Actions** is the only thing that migrates production, in a concurrency group that is
+  never cancelled.
+- **No down files.** Drizzle has none, and a down script is code that runs only in an emergency
+  and was never run before it. Postgres makes a failed migration leave nothing; expand and
+  contract makes the previous release keep working; the branch and the restore cover the rest.
+- **Set aside, with the reason**: Atlas (the strongest linting, computed `migrate down`, drift
+  detection and pre-migration checks, but all of those are Pro: 9 USD per developer and 59 USD
+  per project a month; its Drizzle provider needs a scratch database, which without Docker means
+  one more Neon branch) - looked at again when DDL becomes frequent (package 7). pgroll (versioned
+  views that make a schema change reversible until completed, but it is 0.x and needs
+  `search_path` set in every transaction behind Neon's pooler) - looked at again at its 1.0.
+
+### Rules
+
+1. **Expand, then contract.** A production migration only adds: the release before it must keep
+   working on the new tables, because Instant Rollback puts that release back in seconds without
+   asking the database. What takes away (a drop, the end of a rename, `NOT NULL`) ships in a
+   later release, once the release that needed the old shape is no longer one to roll back to.
+2. **The same for rows.** `stored()` in `store.ts` parses every row a command touches through the
+   running build's contract: a key that build does not know is dropped, a required key the row
+   lacks is a 500. Therefore: a new contract field is optional or has a default until every row
+   has it; a field ships in two releases, first the one that knows it, then the one that writes
+   it (else a rollback silently strips it from every row it rewrites); a removal goes the other
+   way round, stop writing, then stop knowing. A guard makes a mistake loud instead of silent:
+   `store_meta` carries the row shape's number, each build carries the one it was built for, and
+   a build older than the store answers writes with 503 instead of stripping.
+3. **Row upgrades go through the store.** Filling a new field in old rows, or reshaping them, is a
+   function run by the migrator through `operate` (`store.ts`): it takes the write lock, gets a
+   `seq`, lands in the change feed, so warm instances and open browsers learn of it. It is
+   written to be run twice without harm and is recorded like a migration.
+4. **A migration file never changes once on `main`.** A mistake is a new file.
+5. **Every pull request with a migration says how it is undone** (which later migration, or
+   "restore") and passes the rehearsal below before review.
+6. **What cannot run in a transaction** (`CREATE INDEX CONCURRENTLY`) is its own step, outside the
+   transactional run. **To prove** with Drizzle's migrator.
+
+### The store must notice a restore
+
+The instance cache moves only forward (`catchUp` reads `seq > cache.seq`). A restore moves the
+store back while warm instances remember a later one, and their next write would be a diff
+against rows that no longer exist. So `store_meta` gets an `epoch`; every catch-up reads it with
+the rows; a different epoch, or a head `seq` below the cache's, drops the cache and loads again.
+The restore steps end by changing the epoch. Browsers already handle it: a cursor ahead of the
+store is answered "everything changed".
+
+### Pipeline
+
+- **Local**: PGlite. `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:check`. `createTables` and
+  the DDL of `setup` go away; the first migration is exactly today's tables.
+- **Pull request** (CI): `pnpm check`; `drizzle-kit check`; Squawk; a **rehearsal**: a branch of
+  `production` that expires in a day, the migrator run on it (real data, real sizes, real
+  timings), the schema diff posted on the pull request, the branch deleted.
+- **Preview deployment**: its own Neon branch, migrated in the Vercel build, deleted when the pull
+  request closes. It is cut from a `preview` branch that holds seed data only: previews are
+  opened by more people than production data should reach (there are minors in it). **To
+  prove**: Neon's Vercel integration parents previews from the project's default branch, so
+  either that default is the seed branch or the branch is made by Neon's GitHub Action.
+- **`main`**: one job, never two at once: check; a branch of `production` named for the commit,
+  expiring in 7 days (the state before this release, to inspect or restore from); migrate
+  `production`; deploy; ask `/api/health`, which reports the migration applied against the one the
+  build expects; anything but "current" rolls the deployment back and fails the job. Vercel's
+  own deploy of `main` is turned off, so no release goes out ahead of its migration. **To
+  prove**; the fallback is the migrator in the Vercel build under the same lock.
+- **A build behind its database's migrations** answers 503 `behind` instead of running on tables
+  it does not expect.
+
+### When something goes wrong
+
+| What happened | Do |
+| --- | --- |
+| A release misbehaves | Instant Rollback. Rules 1 and 2 make it safe. |
+| A migration failed | Nothing was applied. Fix it in a new commit. |
+| A migration applied and was wrong | A new migration forward. If rows were damaged, restore. |
+| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); read the commands after that minute from the kept branch's `store_commands` and send again the ones that should stand (a command id is applied once); change the epoch. |
+| The database provider is gone | The export, loaded into any Postgres. It must first cover uploads and sessions (open since package 1). |
+
+### What it costs and what the owner decides
+
+- Neon's Free plan keeps **6 hours** of history (1 GB of changes) and one manual snapshot; Launch
+  keeps up to **7 days**; Scale 30. Both Free and Launch allow 10 branches a project. Before real
+  people's data is in `production`, move to Launch: six hours is shorter than a night.
+- A scheduled export to object storage is the backup outside Neon; it comes with package 3.
+- No database holds data worth keeping today (`production` was never set up, local folders are
+  disposable), so there is no baseline to take: the first migration starts from nothing.
+
 ## Work packages
 
 Each is one session on its own short-lived branch, cut from the branch named in its brief, ending
@@ -75,9 +198,13 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 2. **Observability** (Opus). One structured event per request and per command; request and trace
    ids returned to the client and shown with a failure; error and performance reporting from the
    browser and the server; a health endpoint; an operator's view of the command log.
-3. **Environments, CI and previews** (Opus). Versioned migrations run at deploy; Neon branch per
-   Vercel preview; environment variables documented in `.env.example`; CI runs `pnpm check`;
-   a seed for previews; `docs/operations.md` (deploy, roll back, export, restore).
+3. **Migrations, environments, CI and previews** (Fable: a mistake here loses data). Everything in
+   "Migrations and rollback" above: the Drizzle schema and first migration, the one migrator, the
+   row-shape guard and the epoch in the store, Squawk, the rehearsal and the production job in
+   GitHub Actions, a Neon branch per preview on seed data, `/api/health` reporting the migration,
+   the export completed (uploads, sessions) and scheduled; `.env.example`; the `postgres` driver
+   proven on a Neon branch that is never `production`; `docs/operations.md` (deploy, roll back,
+   restore, export).
 4. **Custom addresses and link previews** (Opus). `slug` on a championship and on a pelada
    (contract, handlers, wrappers, settings UI, messages); `/c/{slug}`; the championship's name and
    dates in the page's `og:` tags, rendered on the server; then a generated share image.
@@ -96,8 +223,13 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
   Docker. Check memory before a production build (`vite build` takes about 2 GB).
 - Server code lives in `apps/web/src/lib/server` and is imported only dynamically from route files.
   After a build, `apps/web/.output/public` must not contain `pg_advisory_xact_lock` or `store_rows`.
-- Secrets never enter the repository or the chat: they live in `apps/web/.env.local` (ignored) and
-  in the deployment's settings. `.env.example` names every variable.
+- Secrets never enter the repository or the chat: they live in `.env.local` at the root of the
+  main checkout (ignored; where Neon's CLI writes them) and in the deployment's settings. A
+  session in a worktree reads that file by path and never prints it. `.env.example` names every
+  variable.
+- A contract change follows rule 2 of "Migrations and rollback": a new field is optional or has a
+  default, and the release that knows a field ships before the release that writes it.
+- Neon: work on a child branch. `production` is migrated or changed only on the owner's word.
 - New text goes in `@repo/i18n`; new screens in `apps/web/src/lib/screens.ts`; a contract change is
   followed by `pnpm --filter @repo/api-client generate`.
 - Update "Status" here, and `docs/roadmap.md`, in the same commit as the work.
@@ -108,6 +240,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | --- | --- | --- |
 | `VITE_PROTOTYPE` | build | `0` = talk to the real API. Unset = prototype in the browser. |
 | `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
+| `DATABASE_URL_UNPOOLED` | migrator | The same database without the pooler: migrations need session locks and `SET`, which the pooler does not keep. Never used to serve requests. |
 | `ADMIN_TOKEN` | server | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
 | `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
 | `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` | build and server, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`). Off Vercel the commit comes from `git`. |
@@ -190,6 +323,9 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     `store_commands`; package 3 turns this into migrations). The client rate limit trusts the
     client id the browser sends; the per-everyone and per-instance caps bound a flood. A command
     that timed out on the client (20 s) shows no code. Next: package 3.
+- 2026-12-07: packages 1 and 2 are merged into `main` (`pnpm check` green on each merge), not
+  pushed. "Migrations and rollback" added to this plan and folded into package 3, which now runs
+  before package 4 so that the first contract change (`slug`) lands under its rules.
 
 ## Running it locally
 
