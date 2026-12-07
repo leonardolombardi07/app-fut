@@ -18,19 +18,12 @@ const logEvent = onDemand(() =>
   import('../../../../-shared/match/log-event').then((module) => module.LogEvent),
 )
 
-/**
- * The ways of writing a day down after the fact (its total, a match's score,
- * one event of a match), for every screen that offers them: the sheets are
- * mounted once and the screen only places the buttons.
- */
+/** The sheets are mounted once and the screen only places the buttons. */
 export type Recording = {
-  /** The day's total and, optionally, who scored. */
   tally: () => void
-  /** The score of a match already played. */
   result: () => void
-  /** A match already played, logged in full on its own screen once its teams are picked. */
   match: () => void
-  /** An event in one of the day's matches; absent while the day has none. */
+  /** Absent while the day has no match. */
   event: (() => void) | undefined
   /** An event in this match, without asking which. */
   eventIn: (matchId: MatchId, number: number) => void

@@ -1,11 +1,7 @@
 import { type ReactNode } from 'react'
 import { Chip } from '@/components/ui/chip'
 
-/**
- * The criterion in force for one question of the next match, and the others
- * one tap away. A tap changes it for this match only; the day's own is in the
- * pelada's settings.
- */
+/** A tap changes the criterion for this match only; the day's own is in the pelada's settings. */
 export function CriterionChips<Rule extends string>({
   label,
   value,
@@ -13,7 +9,6 @@ export function CriterionChips<Rule extends string>({
   onValueChange,
   testId,
 }: {
-  /** Names the choice, for assistive technology. */
   label: string
   value: Rule
   options: readonly { value: Rule; label: ReactNode }[]

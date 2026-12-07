@@ -15,7 +15,6 @@ import { TeamMark } from '@/lib/team-mark'
 const chip =
   'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-border pr-3 pl-1.5 text-sm font-semibold md:min-h-9'
 
-/** Someone under "Sai" or "Entra": a face, a name and, where it can be tapped, what the tap does. */
 function PersonChip({
   squad,
   playerId,
@@ -28,7 +27,6 @@ function PersonChip({
   playerId: PlayerId
   /** Listed to come in, with no place yet. */
   waits?: boolean
-  /** What the tap does, read after the name. */
   label: string
   testId: string
   /** Absent: read-only. */
@@ -115,10 +113,8 @@ function Row({
 }
 
 /**
- * "Sai" and "Entra": what changes between the last match and the next, by
- * name. A tap on a name takes it back (to the team, or outside). Under "Sai"
- * the count of who must still leave is always in sight: it is the one thing
- * the organizer has to read before starting.
+ * "Sai" and "Entra". Under "Sai" the count of who must still leave is always
+ * in sight: it is the one thing the organizer has to read before starting.
  */
 export function ChangeRows({
   part,

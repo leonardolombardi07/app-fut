@@ -27,7 +27,6 @@ function Guarded({ session }: { session: Session }) {
   return access === 'visitor' ? <NotFound /> : <Media session={session} />
 }
 
-/** A pelada's photos and videos, by match, with the way to add more. */
 function Media({ session }: { session: Session }) {
   const play = useSessionPlay(session.id)
   const scope = useSessionMediaScope(session, play)

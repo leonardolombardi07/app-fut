@@ -42,11 +42,7 @@ const looks: Record<ReviewItem['severity'], { icon: LucideIcon; text: string }> 
 
 type Editing = { matchId: MatchId; event: EditableEvent }
 
-/**
- * What to complete or check about a pelada's data, each item with its fix in
- * reach: a line opens its form right here, a player is marked with one tap, a
- * match opens its page. Gaps first, then what would take the day further.
- */
+/** Each item with its fix in reach. Gaps first, then what would take the day further. */
 export function ReviewList({
   day,
   review,
@@ -167,7 +163,6 @@ function ItemCard({ item, children }: { item: ReviewItem; children: ReactNode })
   )
 }
 
-/** The way to fix one item, in place where it can be. */
 function Fixes({
   item,
   day,
@@ -229,7 +224,6 @@ function MatchesLink({ day }: { day: SessionDay }) {
   )
 }
 
-/** Each match's place in the day, from 1. */
 function numberOf(day: SessionDay, matchId: MatchId): number {
   return day.play.matches.findIndex((match) => match.id === matchId) + 1
 }

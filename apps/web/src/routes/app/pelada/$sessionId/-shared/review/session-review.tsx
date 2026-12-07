@@ -10,10 +10,9 @@ const side = onDemand(() => import('./review-side').then((module) => module.Revi
 const ReviewSide = side.Component
 
 /*
- * The data assistant of a pelada, for its organizers. An icon in the header
- * rather than a card: it is on every area without pushing the page down, and
- * its list opens beside the screen, so the page it fixes stays in view. The
- * same list closes the day on the board (`WrapStep`).
+ * The data assistant: an icon in the header rather than a card, so it is on
+ * every area without pushing the page down. The same list closes the day on
+ * the board (`WrapStep`).
  */
 
 /** The header's way in; draws nothing until the pelada has begun or its time has passed. */

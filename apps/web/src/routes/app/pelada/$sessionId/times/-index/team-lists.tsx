@@ -5,10 +5,7 @@ import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * The teams for someone from outside the group who plays this session: who is
- * in which team, and nothing of the group's ratings, attributes or history.
- */
+/** For someone from outside the group: nothing of the group's ratings, attributes or history. */
 export function TeamLists({ teams, squad }: { teams: readonly TeamSheet[]; squad: Squad }) {
   const teamName = useTeamName()
   const intl = useIntl()

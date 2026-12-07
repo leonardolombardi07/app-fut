@@ -13,19 +13,14 @@ import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 
 /*
- * The score of a match entered afterwards, and who scored.
- *
- * There is one list of goals and the score is its count, so the two can never
- * disagree: tapping a player adds a goal, the plus adds one with no author,
- * and a goal with no author is the first to take a name tapped later (the
- * score is often known before who scored).
+ * The score is the count of one list of goals, so the two can never disagree.
+ * A goal with no author is the first to take a name tapped later (the score is
+ * often known before who scored).
  */
 
 /**
- * One goal with a name: who scored it for `side`, or with `own` who of the
- * other side put it in their own net, and the minute when someone says it.
- * The minute is never filled in by itself: a match recorded afterwards had no
- * clock.
+ * With `own`, `playerId` is of the other side. The minute is never filled in
+ * by itself: a match recorded afterwards had no clock.
  */
 type NamedGoal = {
   id: number
@@ -36,22 +31,18 @@ type NamedGoal = {
   minute: number | null
 }
 
-/** The goal entered last, which the line under the score offers a minute for. */
 type Latest = { kind: 'named'; id: number } | { kind: 'unnamed'; side: Side }
 
 type Entry = {
   /** In the order they were tapped, both sides together. */
   named: readonly NamedGoal[]
-  /** Goals nobody was named for. */
   unnamed: Record<Side, number>
   latest: Latest | undefined
   nextId: number
 }
 
-/** Who a goal of each side can be given to. */
 export type People = Record<Side, readonly PlayerId[]>
 
-/** A goal as `recordMatch` takes it. */
 type RecordedGoal = {
   teamId: string
   scorerId?: string
@@ -112,7 +103,6 @@ export function useScoreEntry(people: People) {
       away: namedFor('away').length + entry.unnamed.away,
     },
     latest: entry.latest,
-    /** A goal for `side`: by one of its players, or with `own` by one of the other side's. */
     add(side: Side, playerId: PlayerId, own: boolean): void {
       change((current) => ({
         named: [...current.named, { id: current.nextId, side, playerId, own, minute: null }],
@@ -122,7 +112,7 @@ export function useScoreEntry(people: People) {
         nextId: current.nextId + 1,
       }))
     },
-    /** The score as typed: only the goals with no author come and go. */
+    /** Only the goals with no author come and go. */
     setScore(side: Side, value: number): void {
       change((current) => {
         const named = current.named.filter((goal) => goal.side === side).length
@@ -188,9 +178,9 @@ export function useScoreEntry(people: People) {
 export type ScoreEntryState = ReturnType<typeof useScoreEntry>
 
 /**
- * The score on top, pinned while the rest scrolls, with the goal entered last
- * under it. Below, each team's players to tap: one team at a time on a phone,
- * switched from the score itself. With nobody to name it is the score alone.
+ * The score is pinned while the rest scrolls. Below, each team's players to
+ * tap: one team at a time in a narrow container, switched from the score
+ * itself. With nobody to name it is the score alone.
  */
 export function ScoreEntry({
   entry,
@@ -267,9 +257,8 @@ export function ScoreEntry({
 }
 
 /**
- * The goal entered last, always in the same place and of the same height, so
- * nothing under a finger moves when a goal is added: a hint until there is
- * one, then who scored, a box for the minute and a way back.
+ * Always in the same place and of the same height, so nothing under a finger
+ * moves when a goal is added.
  */
 function LatestGoal({
   entry,
@@ -352,7 +341,6 @@ function lookOf(goal: NamedGoal): Look {
 const chip =
   'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border text-sm font-semibold transition-transform active:scale-95'
 
-/** One team: its players to tap, then its goals in the order they were entered. */
 function SideColumn({
   side,
   shown,
@@ -362,7 +350,7 @@ function SideColumn({
   squad,
 }: {
   side: Side
-  /** The team a narrow container shows; a wide one shows both. */
+  /** A wide container shows both. */
   shown: boolean
   entry: ScoreEntryState
   teams: Record<Side, TeamSheet>
@@ -537,10 +525,7 @@ function SideColumn({
   )
 }
 
-/**
- * The minute of one goal, typed. Empty, it is not known, and nothing needs
- * it. It never takes focus by itself: the next tap is usually another goal.
- */
+/** It never takes focus by itself: the next tap is usually another goal. */
 function MinuteBox({
   name,
   value,

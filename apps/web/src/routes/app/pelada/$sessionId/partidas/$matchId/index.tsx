@@ -177,7 +177,6 @@ function MatchDetail({
           }
         : {})}
     >
-      {/* One page on a phone or tablet, the tabs picking a part; from desktop the match beside its lines. */}
       <div
         className="scroll-thin relative flex min-w-0 flex-col gap-4 md:gap-6 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:px-8 lg:py-6"
         data-testid="match-main"
@@ -199,7 +198,6 @@ function MatchDetail({
             </TeamLink>
           )}
         />
-        {/* Quiet where it was the default; one tap to say it was elsewhere. */}
         <MatchPlaceLine
           venues={venues}
           places={sessionPlaces(session)}
@@ -213,7 +211,6 @@ function MatchDetail({
               : undefined
           }
         />
-        {/* When it was meant to be and how long it ran: only what is known. */}
         <MatchTimesLine
           match={match}
           day={session.startsAt}
@@ -339,7 +336,7 @@ function MatchDetail({
           ) : null}
         </div>
 
-        {/* Also in words at the end, where a page's delete is looked for; the header icon is the shortcut. */}
+        {/* Also in words at the end, where a page's delete is looked for. */}
         {editable && match.status !== 'discarded' ? (
           <div className="border-t border-border pt-4">
             <Button

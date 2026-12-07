@@ -9,7 +9,6 @@ import { ChangeRows } from './change-rows'
 import { StartLabel } from './start-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/** A side of the next match as one name. */
 export function NextSide({ side }: { side: PreviewSide }) {
   const teamName = useTeamName()
   if (side.kind === 'winner') {
@@ -29,11 +28,9 @@ export function NextSide({ side }: { side: PreviewSide }) {
 }
 
 /**
- * The next match in a few lines, where the day is run (design/day-teams.md
- * 2.2). With nothing owed, the start is the big button and the step is beside
- * it: the default path stays one tap. With something owed (who leaves by hand, a draw
- * nobody decided), the step is the big one, named by what it asks, and the
- * start waits under it.
+ * With nothing owed, the start is the big button: the default path stays one
+ * tap. With something owed, the step is the big one, named by what it asks
+ * (design/day-teams.md 2.2).
  */
 export function NextCard({
   matchUp,
@@ -43,7 +40,6 @@ export function NextCard({
 }: {
   matchUp: MatchUp
   squad: Squad
-  /** Opens the full-screen step. */
   onOpen: () => void
   /** Between matches: the whistle. Absent while a match is being played. */
   start?: { pending: boolean; onStart: () => void } | undefined

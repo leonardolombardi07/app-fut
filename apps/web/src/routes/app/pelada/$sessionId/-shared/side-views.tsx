@@ -25,15 +25,9 @@ import { Scoreboard } from '../../../-shared/match/scoreboard'
 import { Timeline } from '../../../-shared/match/timeline'
 import { sideName } from '@/lib/team-label'
 
-/*
- * What the resenha and the Times tab open beside themselves: a match, or a
- * team as it played that day. Each reads its own data, only while shown.
- */
+/* A match, or a team as it played that day. Each reads its own data, only while shown. */
 
-/**
- * Opens a match or a team of the day beside the resenha; `undefined` outside
- * the shell and for a visitor.
- */
+/** `undefined` outside the shell and for a visitor. */
 export function useResenhaSide(session: Session) {
   const openSide = useOpenSide()
   /* Lineups and lances are for whoever was there or is in the group, as on the match's page. */
@@ -120,10 +114,7 @@ function MatchSide({
 /** The side view leaves photos and videos to the match's page. */
 const noMedia: ReadonlyMap<MatchEventId, readonly LineMedia[]> = new Map()
 
-/**
- * A team as it played that day: its record, its matches and who wore it.
- * Read from the matches' own sides, never from the session's teams as they are now.
- */
+/** Read from the matches' own sides, never from the session's teams as they are now. */
 function TeamSide({
   session,
   teamId,
@@ -145,7 +136,6 @@ function TeamSide({
       ? [{ match, number: index + 1 }]
       : [],
   )
-  /* Everyone who played for the team in any of its matches, most games first. */
   const games = new Map<PlayerId, number>()
   for (const { match } of played) {
     const events: readonly MatchEvent[] = play.eventsByMatch.get(match.id) ?? []

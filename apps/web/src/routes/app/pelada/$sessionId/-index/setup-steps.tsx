@@ -24,11 +24,7 @@ export function isSetUp(day: SessionDay): boolean {
 
 type Status = 'done' | 'now' | 'later'
 
-/**
- * A pelada just made has nobody and no teams: the overview says what to do
- * next, in order, each step with its own action. Opening the day comes last,
- * once there is something to run it with.
- */
+/** Opening the day comes last, once there is something to run it with. */
 export function SetupSteps({
   day,
   onAddPlayer,

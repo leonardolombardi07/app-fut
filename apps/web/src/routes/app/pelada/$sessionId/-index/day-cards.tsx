@@ -37,10 +37,7 @@ import { type SessionDay } from '../-shared/use-session-day'
 import { type SessionPlay } from '../-shared/use-session-play'
 import { QuickExpense } from './quick-expense'
 
-/*
- * The overview's cards: a glance at each area of the pelada and the way into
- * it. Each reads the same projection as its area, so the two never disagree.
- */
+/* The overview's cards: each reads the same projection as its area, so the two never disagree. */
 
 const shownMatches = 4
 
@@ -51,7 +48,6 @@ const areas = {
   ledger: '/app/pelada/$sessionId/caixa',
 } as const
 
-/** The way from a card into its area: a whole row to tap, at the card's foot. */
 export function AreaLink({
   area,
   sessionId,
@@ -82,11 +78,7 @@ function CardTitle({ id }: { id: MessageKey }) {
   )
 }
 
-/**
- * The match rolling now, then the most recent, each with the number it has in
- * the day. A day of one match shows it large, as the game of the day, with no
- * way on to a list that holds nothing more.
- */
+/** A day of one match shows it large, with no way on to a list that holds nothing more. */
 export function LatestMatchesCard({
   sessionId,
   play,
@@ -126,18 +118,10 @@ export function LatestMatchesCard({
 }
 
 /**
- * The pelada's money at a glance, under the caixa's own rules: the numbers
- * count only what this person may see, and who still owes is for who sees
- * everyone. Base register only.
+ * Under the caixa's own rules: the numbers count only what this person may
+ * see, and who still owes is for who sees everyone.
  */
-export function LedgerCard({
-  session,
-  money,
-}: {
-  session: Session
-  /** The viewer manages the caixa: an empty one offers to record the first expense. */
-  money: boolean
-}) {
+export function LedgerCard({ session, money }: { session: Session; money: boolean }) {
   const intl = useIntl()
   const [spending, setSpending] = useState(false)
   const format = useFormat()
@@ -243,7 +227,6 @@ export function LedgerCard({
   )
 }
 
-/** A side of the next match as the strip names it. */
 function stripSide(side: PreviewSide): StripSide {
   return side.kind === 'winner'
     ? { kind: 'winner' }
@@ -255,11 +238,7 @@ function stripSide(side: PreviewSide): StripSide {
       }
 }
 
-/**
- * "Agora / Proxima / De fora" while the day is played, read-only: the same
- * strip Times opens the panel from, for everyone who sees the day. Mount it
- * only on a live day with a match: the stored plan outlives a finished day.
- */
+/** Mount it only on a live day with a match: the stored plan outlives a finished day. */
 export function DayStripCard({ day }: { day: SessionDay }) {
   const matchUp = useLiveMatchUp(day)
   const [step, setStep] = useState(false)

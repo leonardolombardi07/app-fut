@@ -37,10 +37,7 @@ function byPoints(a: DayPlayerRow, b: DayPlayerRow): number {
   )
 }
 
-/**
- * The day per person: games, wins, draws, losses and aproveitamento. Who
- * played what comes from the matches' sides, so a reforco's games are theirs.
- */
+/** Who played what comes from the matches' sides, so a reforco's games are theirs. */
 function PlayersTable({ leaders, caption }: { leaders: DayLeaders; caption: string }) {
   const intl = useIntl()
   const players = usePlayers()
@@ -148,11 +145,9 @@ function PlayersTable({ leaders, caption }: { leaders: DayLeaders; caption: stri
 }
 
 /**
- * The day's teams as a league table, like a championship's, each leading to
- * its page where it has one. When the teams did not keep their people
- * (`table.stable` is false: a redraw, people rotating one by one) a shirt does
- * not mean a team, so the players' table leads and the teams' sits behind
- * "Por time". Derived from the day, never chosen; without the leaders and
+ * When the teams did not keep their people (`table.stable` is false: a redraw,
+ * people rotating one by one) a shirt does not mean a team, so the players'
+ * table leads and the teams' sits behind "Por time". Without the leaders and
  * known lineups it is the teams' table alone.
  */
 export function DayTableCard({
@@ -164,7 +159,6 @@ export function DayTableCard({
   table: DayTable
   sessionId: SessionId
   pages: TeamPages
-  /** The day per player. Without it the card is only the teams' table. */
   leaders?: DayLeaders | undefined
 }) {
   const intl = useIntl()

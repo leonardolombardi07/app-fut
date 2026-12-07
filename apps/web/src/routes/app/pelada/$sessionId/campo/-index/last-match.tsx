@@ -14,10 +14,9 @@ import { DecideSheet } from './decide-sheet'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * The match just ended, in one line. While the day is live the whole card is
- * the way back into the match: "Fim de jogo" asks nothing, so a slip is put
- * right where the result is. A level match that cannot be reopened (written
- * down afterwards) keeps the shoot-out beside its result.
+ * While the day is live the whole card reopens the match: "Fim de jogo" asks
+ * nothing, so a slip is put right where the result is. A level match that
+ * cannot be reopened (written down afterwards) keeps the shoot-out here.
  */
 export function LastMatch({
   day,

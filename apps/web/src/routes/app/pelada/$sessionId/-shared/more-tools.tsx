@@ -15,10 +15,8 @@ import { useHeaderReview, useReviewable } from './review/use-session-review'
 import { LevelCard, useLevel } from './session-level'
 
 /**
- * Where a narrow header (a phone, or a column beside a panel) keeps the day's
- * tools, so the header stays one row with the title, sharing and this menu.
- * The way back to the group sits apart under a line because it leaves the
- * pelada. Each item says in words what its icon says on a wider header.
+ * Where a narrow header keeps the day's tools, so it stays one row. The way
+ * back to the group sits apart under a line because it leaves the pelada.
  */
 export function MoreTools({
   session,
@@ -31,13 +29,12 @@ export function MoreTools({
   className,
 }: {
   session: Session
-  /** May change the day's settings (a called-off day still has them: deleting it is there). */
+  /** A called-off day still has its settings: deleting it is there. */
   organizer: boolean
-  /** May change how the day is played: not on a called-off day. */
+  /** Not on a called-off day. */
   manages: boolean
-  /** The screen's squad, for the level; only the group's people see it. */
+  /** Only the group's people see the level. */
   squad: Squad | undefined
-  /** One of the group's people: they have a group to go back to. */
   member: boolean
   onSettings: () => void
   onPlaces: () => void

@@ -33,11 +33,7 @@ export function nameOf(draft: RulesDraft): string | null {
   return named.success ? named.data : null
 }
 
-/**
- * How this day is played: its name, team size, match length and places, the
- * general section of the pelada's settings. A part of the settings' form:
- * nothing is sent until it is saved.
- */
+/** A part of the settings' form: nothing is sent until it is saved. */
 export function SessionRules({
   session,
   value,
@@ -113,7 +109,6 @@ function startingPlaces(value: RulesDraft): number {
   return value.playersPerTeam * 2 + 2
 }
 
-/** How many places: a limit, or none. */
 function Places({
   session,
   value,

@@ -11,7 +11,6 @@ import { type FillTarget } from './fill-place'
 import { SidePitch } from './side-pitch'
 import { TeamMark } from '@/lib/team-mark'
 
-/** The side nobody knows before the whistle: whoever wins the match being played. */
 export function WinnerColumn({ side, of }: { side: Side; of: readonly [TeamSheet, TeamSheet] }) {
   const teamName = useTeamName()
   return (
@@ -35,7 +34,6 @@ export function WinnerColumn({ side, of }: { side: Side; of: readonly [TeamSheet
   )
 }
 
-/** What one side of the panel needs, whichever way it is drawn. */
 type SideProps = {
   side: Side
   team: TeamSheet
@@ -50,7 +48,7 @@ type SideProps = {
   noKeeper: boolean
   /** The team each person is of, when it is not this one: its badge is their mark. */
   lenderOf: (playerId: PlayerId) => TeamSheet | undefined
-  /** Which of the two ways of reading the side a narrow panel shows. A wide one shows both. */
+  /** What a narrow panel shows. A wide one shows both. */
   view: 'list' | 'pitch'
   /** A tap on a player: out of this match. Absent: read-only. */
   onLeave: ((playerId: PlayerId) => void) | undefined
@@ -59,11 +57,6 @@ type SideProps = {
   onKeeper: (() => void) | undefined
 }
 
-/**
- * One side of the next match: its shirt and level, then its people as a list
- * (a row per player and per empty place) and as a small pitch. Narrow, one of
- * the two; wide, both.
- */
 export function SideColumn({
   side,
   team,

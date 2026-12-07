@@ -3,11 +3,7 @@ import { useIntl } from 'react-intl'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 
-/**
- * The header's date, for an organizer: the date itself opens the pelada's
- * settings at its dates. A dotted underline says it can be changed; its name
- * keeps the date it shows, then what a tap does.
- */
+/** The header's date, for an organizer: its name keeps the date it shows, then what a tap does. */
 export function TimesTrigger({
   onOpen,
   onIntent,
@@ -18,7 +14,6 @@ export function TimesTrigger({
   /** Fetches the settings' code ahead of the press. */
   onIntent: () => void
   className?: string
-  /** The date as the header shows it. */
   children: ReactNode
 }) {
   const intl = useIntl()

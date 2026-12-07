@@ -22,11 +22,9 @@ import { ShareSheet, type ShareChoice } from '../../../-shared/share/share-sheet
 import { useSessionPlay, type SessionPlay } from './use-session-play'
 import { sideName } from '@/lib/team-label'
 
-/** The leaders a message can carry: the ones people talk about after a pelada. */
 const leaderStats = ['goals', 'assists', 'wins', 'saves', 'cards'] as const
 type LeaderStat = (typeof leaderStats)[number]
 
-/** A part of the day's message, each one on or off. */
 type DayPart = 'table' | 'matches' | LeaderStat
 
 const partLabel: Record<DayPart, MessageKey> = {
@@ -50,7 +48,7 @@ const leaderHead: Record<LeaderStat, MessageKey> = {
 /** On when the sheet opens: what a group chat wants to read the morning after. */
 const usual: readonly DayPart[] = ['table', 'matches', 'goals', 'assists']
 
-/** As the day's card shows them: a table from two games, as the screen does. */
+/** A table from two games, as the screen does. */
 const fewestGames = 2
 const shownMatches = 5
 const shownLeaders = 5
@@ -201,7 +199,6 @@ function dayMessage({
   return blocks.join('\n\n')
 }
 
-/** The day as a picture: the same parts as the message, drawn as a recap card. */
 function dayCard({
   intl,
   play,
@@ -290,9 +287,8 @@ function dayCard({
 }
 
 /**
- * The day's share sheet. Its data is read only while it is open: the day's
- * matches and leaders as the overview projects them, and names. No ratings,
- * levels, ties or money ever go in a message.
+ * Its data is read only while it is open. No ratings, levels, ties or money
+ * ever go in a message.
  */
 export function SessionShareSheet({
   open,

@@ -19,14 +19,11 @@ import { NextStep } from '../next-match/next-step'
 import { type SessionDay } from '../use-session-day'
 
 /*
- * A pelada's board while its day is being played (design/dynamic-teams.md,
- * 4.1 and 4.2): the day strip above the board, which opens the next match's
- * full-screen step (design/day-teams.md section 2), and read-only marks on
- * columns and cards. Mounted only once the day has a
- * match, so a day whose teams are still being made is the plain board.
+ * A pelada's board while its day is being played (design/dynamic-teams.md 4.1
+ * and 4.2). Mounted only once the day has a match, so a day whose teams are
+ * still being made is the plain board.
  */
 
-/** What the board's owner adds to the board on a day being played. */
 export type DaySlots = { above: ReactNode; status: BoardStatus }
 
 function stripSide(side: PreviewSide): StripSide {
@@ -42,10 +39,7 @@ function stripSide(side: PreviewSide): StripSide {
   }
 }
 
-/**
- * The slots a day being played fills on the board. `children` draws the board
- * with them.
- */
+/** `children` draws the board with the slots. */
 export function DayBoard({
   day,
   operates,

@@ -52,7 +52,6 @@ function SessionScreen() {
   return <SessionLoading session={session} />
 }
 
-/** The pelada's page shows its frame while the rest of what it reads arrives. */
 function SessionLoading({ session }: { session: Session }) {
   const group = useGroup(session.groupId)
   return (
@@ -62,12 +61,6 @@ function SessionLoading({ session }: { session: Session }) {
   )
 }
 
-/*
- * The pelada at a glance, and the way into each of its areas. What leads
- * follows the day: before it, the answer and who comes; while it is played,
- * the match rolling; afterwards, how it went. The list of who comes is one tap
- * away, beside the screen, so the day's cards have the room.
- */
 function SessionDetail({ session }: { session: Session }) {
   const { id: sessionId, groupId } = session
   const intl = useIntl()
@@ -115,9 +108,8 @@ function SessionDetail({ session }: { session: Session }) {
   }
 
   /*
-   * Before the day: the viewer's own answer and who is in, which the header
-   * does not say. When, where and how many are the header's; once the day
-   * started, its status is too, so nothing is left for a card of its own.
+   * When, where and how many are the header's; once the day started, its
+   * status is too, so nothing is left for a card of its own.
    */
   const coming = ahead ? (
     <Card key="coming" className="flex flex-col gap-3" data-testid="session-hero">
@@ -231,11 +223,7 @@ function SessionDetail({ session }: { session: Session }) {
       />
     ) : null
 
-  /*
-   * Ordered by what matters at this point of the day. What an organizer runs
-   * the day with, the actions and the caixa, always leads. The teams have no
-   * card of their own: the day's table already names them.
-   */
+  /* The teams have no card of their own: the day's table already names them. */
   const cards: ReactNode[] =
     session.status === 'scheduled'
       ? [actions, ledger, coming, about, keeper, matches, table, numbers]
@@ -245,7 +233,6 @@ function SessionDetail({ session }: { session: Session }) {
 
   return (
     <SessionHub session={session} tab="overview" squad={squad}>
-      {/* While the day is played: what is on, what is next and who is outside, for everyone. */}
       {seesDay && session.status === 'live' && play.matches.length > 0 ? (
         <DayStripCard day={day} />
       ) : null}
@@ -261,7 +248,6 @@ function SessionDetail({ session }: { session: Session }) {
         {cards}
       </div>
 
-      {/* The day's best moments across the page, under the cards an organizer runs the day with. */}
       {seesDay ? (
         <MediaHighlights
           scope={mediaScope}

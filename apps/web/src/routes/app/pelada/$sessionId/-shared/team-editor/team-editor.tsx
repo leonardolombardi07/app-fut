@@ -10,13 +10,7 @@ import { DayBoard, type DaySlots } from './day-board'
 import { useParticipants } from './participants'
 import { TeamNamesProvider } from '../../../../-shared/team-names'
 
-/**
- * A pelada day's teams on the shared board (`BoardEditor`): stored with
- * `editTeams`, with the day's attendance behind the people waiting. With no
- * teams it shows a suggestion, stored by its first change. Once the day is
- * being played and has a match, `DayBoard` adds the day strip above it (which
- * opens the next match's step) and marks on columns and cards.
- */
+/** A pelada day's teams on the shared board, with the day's attendance behind the people waiting. */
 export function TeamEditor({
   day,
   editable,
@@ -25,7 +19,7 @@ export function TeamEditor({
   onPlay,
   lead,
 }: {
-  /** At the start of the board's toolbar: the switch between the Times tab's views. */
+  /** At the start of the board's toolbar. */
   lead?: ReactNode
   /** Goes to where the match is played: after a start from here, and to the one being played. */
   onPlay?: (() => void) | undefined

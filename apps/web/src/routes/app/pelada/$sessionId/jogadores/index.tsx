@@ -39,10 +39,9 @@ function PlayersScreen() {
 }
 
 /**
- * The shared Jogadores screens scoped to one pelada: who comes and what the
- * day's games made of them. Whoever played from outside sees names and
- * numbers only, never how the group rates its people. A called-off day shows
- * the group its people and no numbers.
+ * Whoever played from outside sees names and numbers only, never how the
+ * group rates its people. A called-off day shows the group its people and no
+ * numbers.
  */
 function Guarded({ session }: { session: Session }) {
   const access = useSessionAccess(session)
@@ -77,7 +76,6 @@ function MemberPlayers({ session }: { session: Session }) {
 
 function GuestPlayers({ session }: { session: Session }) {
   const squad = useSessionSquad(session)
-  /* Someone from outside sees who comes by name: no membership, no attributes. */
   const people = useMemo(
     (): readonly PlayersPerson[] =>
       squad.pool.map(({ player }) => ({ player, membership: undefined })),
@@ -152,7 +150,7 @@ function SessionPlayers({
               )
             }
             teamSize={session.playersPerTeam}
-            /* The group's overall of everyone: once the day is over and counts, for the group's people. */
+            /* The group's overall of everyone, once the day is over. */
             overallHint={session.status === 'finished' ? 'stats.overall.pelada' : undefined}
           />
         )}

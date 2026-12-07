@@ -3,7 +3,6 @@ import { useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
 import { MatchRow } from '../match-row'
 
-/** A match that can still take events, with its place in the day. */
 export type Pickable = { match: Match; number: number }
 
 /**
@@ -55,7 +54,6 @@ export function MatchPickerSheet({
   )
 }
 
-/** Live first, then the most recent: the order the picker lists them in. */
 export function pickableMatches(matches: readonly Match[]): Pickable[] {
   return matches
     .map((match, index) => ({ match, number: index + 1 }))

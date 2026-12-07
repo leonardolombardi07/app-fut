@@ -1,10 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-/*
- * How the two sides of the next match are read on a narrow panel: as two
- * lists, or as two small pitches. A view of this person's, kept on this
- * device; a wide panel shows both and never asks.
- */
+/* A narrow panel's view of the next match's sides; a wide panel shows both and never asks. */
 
 export const panelViews = ['list', 'pitch'] as const
 export type PanelView = (typeof panelViews)[number]

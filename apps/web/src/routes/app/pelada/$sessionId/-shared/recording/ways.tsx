@@ -3,17 +3,12 @@ import { ChevronRight, Swords, type LucideIcon } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
 import { cn } from '@/lib/cn'
 
-/**
- * The look of a shortcut way of logging (the day's total, a score, one
- * event, the live board): smaller than "Nova partida" and under it, for a
- * `button` or a router `Link` alike.
- */
+/** A shortcut way of logging, for a `button` or a router `Link` alike. */
 export const shortcutClass = cn(
   'flex min-h-14 w-full min-w-0 items-center gap-2.5 rounded-xl border border-border px-3 py-2 text-left hover:bg-surface-muted',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action',
 )
 
-/** What a shortcut says: its icon and name, and in small type what it takes. */
 export function Shortcut({
   icon: Icon,
   titleId,
@@ -41,11 +36,9 @@ export function Shortcut({
 }
 
 /**
- * "Nova partida": the way of logging a pelada that leads wherever a match is
- * added. The whole match, with who played and every line, is the record the
- * stats are best built on, so it comes first and larger; the quicker ways sit
- * under it. `quiet` keeps it outlined where the screen's main action is
- * another one, so a card never holds two filled buttons.
+ * "Nova partida" leads wherever a match is added: the whole match is the
+ * record the stats are best built on. `quiet` keeps it outlined where the
+ * screen's main action is another one, so a card never holds two filled buttons.
  */
 export function NewMatchWay({
   onClick,

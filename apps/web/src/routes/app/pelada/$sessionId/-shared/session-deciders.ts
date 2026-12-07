@@ -6,10 +6,8 @@ import { type ShootoutDefaults } from '../../../-shared/match/deciders/shootout-
 const peladaBestOf = 3
 
 /**
- * What settles a level match on this day: the day's draw rule, which only
- * says what the card at the whistle offers first (every level score is asked
- * about, with every way a championship game has), and how a shoot-out starts
- * (best of three, penalties, the running kind offered on a society court).
+ * The day's draw rule only says what the card at the whistle offers first:
+ * every level score is asked about, with every way a championship game has.
  */
 export function useSessionDeciders(
   session: Pick<Session, 'groupId' | 'rotation' | 'venueId' | 'courtId' | 'playersPerTeam'>,

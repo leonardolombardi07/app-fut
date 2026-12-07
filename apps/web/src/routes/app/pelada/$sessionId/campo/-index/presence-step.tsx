@@ -8,10 +8,7 @@ import { cn } from '@/lib/cn'
 import { buzz } from '../../../../-shared/match/buzz'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 
-/**
- * Step 1. The confirmed list is the present list by default; the admin fixes it
- * in one quick pass by tapping only who did not show up.
- */
+/** Step 1. The confirmed list is the present list by default: tap only who did not show up. */
 export function PresenceStep({
   roster,
   players,

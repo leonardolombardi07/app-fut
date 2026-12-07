@@ -14,10 +14,7 @@ import { lineChoices, type MatchChoice, type MediaScope } from '../../../-shared
 import { type SessionPlay } from './use-session-play'
 import { sideName } from '@/lib/team-label'
 
-/**
- * Where a pelada's media sit: its matches as they were played, and its people
- * as the group calls them. Read from what the day already loaded.
- */
+/** Read from what the day already loaded. */
 export function useSessionMediaScope(session: Session, play: SessionPlay): MediaScope {
   const intl = useIntl()
   const viewer = useViewer()

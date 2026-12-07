@@ -10,11 +10,8 @@ import { TeamMark } from '@/lib/team-mark'
 
 /** What was tapped on the next match's panel. */
 export type FillTarget =
-  /** An empty place on a side. */
   | { kind: 'place'; side: Side }
-  /** Someone on a side. */
   | { kind: 'player'; side: Side; playerId: PlayerId }
-  /** Someone in the line outside. */
   | { kind: 'outside'; playerId: PlayerId }
   /** The name of a side that comes in. */
   | { kind: 'team'; side: Side }
@@ -63,10 +60,6 @@ function Heading({ children }: { children: ReactNode }) {
 }
 
 /**
- * What a tap on a place, a player, someone outside or a side's name opens:
- * the candidates in the order of the line, one tap to choose. Every choice is
- * one change to what was said about the next match.
- *
  * Someone outside with only one side to go to (a place free, or a place owed)
  * comes in on that tap: nothing opens. The sheet asks only which side.
  */

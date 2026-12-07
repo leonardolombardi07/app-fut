@@ -76,7 +76,6 @@ const pressableClass =
 
 type Play = Pick<SessionPlay, 'day' | 'leaders' | 'numbers' | 'table' | 'matches'>
 
-/** A number of the day, and what pressing it does: rank players by a stat, or open a match. */
 type Item = {
   key: string
   label: DayLabel
@@ -88,10 +87,8 @@ type Item = {
 }
 
 /**
- * The day in numbers, in one row that scrolls sideways so the ranking under it
- * keeps its place. A number that can rank players is also the switch to its
- * ranking. Never a nag to log more: a number the data cannot back is not
- * offered.
+ * One row that scrolls sideways so the ranking under it keeps its place. Never
+ * a nag to log more: a number the data cannot back is not offered.
  */
 export function DaySummaryCard({
   play,
@@ -100,7 +97,6 @@ export function DaySummaryCard({
 }: {
   play: Play
   squad: Squad
-  /** Under the ranking, e.g. the way to the day's full statistics. */
   footer?: ReactNode
 }) {
   const intl = useIntl()
@@ -126,7 +122,6 @@ export function DaySummaryCard({
     reveal(rankingBox)
   }
 
-  /** Whether pressing a number ranks by its stat. */
   function ranks(stat: DayStat | undefined): stat is DayStat {
     return switchable && stat !== undefined && stats.includes(stat)
   }
@@ -309,10 +304,7 @@ export function DaySummaryCard({
   )
 }
 
-/**
- * A row of numbers that scrolls sideways: a finger swipes it, a mouse uses
- * the arrows at its ends, which show only while there is more that way.
- */
+/** A finger swipes it; a mouse uses the arrows, which show only while there is more that way. */
 function NumbersRail({
   label,
   heading,
@@ -401,10 +393,7 @@ function NumbersRail({
   )
 }
 
-/**
- * Every number the log backs, from the most telling to the least, each with
- * what it ranks. Unrecorded numbers are left out, never 0.
- */
+/** From the most telling to the least. Unrecorded numbers are left out, never 0. */
 function dayNumbers(play: Play, intl: IntlShape): Item[] {
   const { numbers, day, leaders } = play
   const items: Item[] = []

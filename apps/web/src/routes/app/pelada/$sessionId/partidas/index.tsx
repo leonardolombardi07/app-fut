@@ -35,11 +35,7 @@ function GuardedMatches({ session }: { session: Session }) {
   return useSessionAccess(session) === 'visitor' ? <NotFound /> : <Matches session={session} />
 }
 
-/**
- * Recording is never a mode. "Nova partida" leads; the quicker ways are
- * shortcuts under it, from most to least of the match they keep. They can be
- * mixed within a day, and anything can be completed later.
- */
+/** Recording is never a mode: the ways can be mixed within a day, and anything completed later. */
 function Matches({ session }: { session: Session }) {
   const intl = useIntl()
   const day = useSessionDay(session)
@@ -63,7 +59,7 @@ function Matches({ session }: { session: Session }) {
               />
             ) : (
               <div className="@container">
-                {/* Two columns once a card has room for full names, like a fixtures board. */}
+                {/* Two columns once a card has room for full names. */}
                 <ol className="grid grid-cols-1 gap-x-6 @xl:grid-cols-2" data-testid="matches">
                   {play.matches.map((match, index) => (
                     <li key={match.id} className="flex items-center gap-1 border-b border-border">
@@ -74,10 +70,7 @@ function Matches({ session }: { session: Session }) {
                         open={{ sessionId: session.id, testId: `open-match-${index + 1}` }}
                         pages={teamPages}
                       />
-                      {/*
-                       * Siblings of the link, never inside it: logging does not open the match.
-                       * Stacked, so the card keeps its width in two columns.
-                       */}
+                      {/* Siblings of the link, never inside it: logging does not open the match. */}
                       {records && match.status !== 'discarded' ? (
                         <span className="flex shrink-0 flex-col">
                           <IconButton

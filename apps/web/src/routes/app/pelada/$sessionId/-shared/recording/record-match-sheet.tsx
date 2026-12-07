@@ -33,18 +33,11 @@ import {
   type DeciderDraft,
 } from '../../../../-shared/match/deciders/decider-draft'
 
-/**
- * What is being written down: `score`, the result alone and as much more as
- * is known; `match`, only who played, then the match's own screen for the
- * lines, their minutes and the rest.
- */
 export type RecordKind = 'score' | 'match'
 
 /**
- * A match that already happened. As a score, the score alone is enough and is
- * on top; who scored and who played are there for whoever wants them. As a
- * match, the teams are picked here and everything else is logged on the
- * match's screen, which opens once it is saved.
+ * A match that already happened. As `match`, only the teams are picked here;
+ * everything else is logged on the match's screen, which opens once saved.
  */
 export function RecordMatchSheet({
   open,
@@ -104,8 +97,8 @@ export function RecordMatchSheet({
 
 /**
  * Where the match was: the default until said otherwise, which the server
- * stamps, so the common case costs nothing. A chosen place taken out of the
- * session's places meanwhile (from "Editar locais") falls back to the default.
+ * stamps. A chosen place taken out of the session's places meanwhile falls
+ * back to the default.
  */
 function usePlace(day: SessionDay) {
   const { session } = day
@@ -136,7 +129,6 @@ function inUse(venues: readonly Venue[], places: Places, place: MatchPlace): boo
   )
 }
 
-/** Who played, then on to the match's screen to log the rest there. */
 function MatchForm({ day, onSaved }: { day: SessionDay; onSaved: () => void }) {
   const { session, play, squad, bonds } = day
   const navigate = useNavigate()
@@ -176,7 +168,6 @@ function MatchForm({ day, onSaved }: { day: SessionDay; onSaved: () => void }) {
   )
 }
 
-/** What follows a save: closing, a fresh form for the next match, or the match's other lines. */
 type AfterSave = 'close' | 'another' | 'events'
 
 /** A long label wraps onto a second line instead of pushing its neighbour out. */
@@ -229,10 +220,7 @@ function Form({
   }
 
   return (
-    /*
-     * Who played first, because it decides whose names are below; then the
-     * score, which is enough by itself, and who scored.
-     */
+    /* Who played first, because it decides whose names are below. */
     <div className="@container flex flex-col gap-4" data-testid="record-match">
       <div className="grid grid-cols-1 items-end gap-x-6 gap-y-3 @xl:grid-cols-2">
         <MatchUpPicker matchUp={matchUp} squad={squad} bonds={bonds} preview={false} />

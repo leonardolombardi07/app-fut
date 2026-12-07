@@ -7,10 +7,7 @@ import { useRoster } from '@/lib/data'
 import { fillText, fillTone } from './fill'
 import { useOpenParticipants } from './participants-side'
 
-/**
- * The header's way to the list of who is going, with how many are confirmed
- * over the icon, coloured by how full the day is. It reads only the answers.
- */
+/** It reads only the answers. */
 export function ParticipantsButton({ session }: { session: Session }) {
   const intl = useIntl()
   const roster = useRoster(session.id, session.capacity)

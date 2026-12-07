@@ -9,8 +9,7 @@ import { type Squad } from '../../../../-shared/use-squad'
 
 /**
  * "Decidir nos penaltis" over a level match already ended, under a draw rule
- * that does not ask at the whistle: the shoot-out board in a bottom sheet on
- * a phone, a sidebar from a tablet up. Once it is decided, the next match's
+ * that does not ask at the whistle. Once it is decided, the next match's
  * resolver sees a winner, who stays.
  */
 export function DecideSheet({
