@@ -16,7 +16,7 @@ import { CourtFields, nextCourt } from './courts-editor'
  */
 
 /** Whether the viewer may change a venue: the domain's rule, which the API checks too. */
-export function useMayEditVenue(venue: Pick<Venue, 'id' | 'claim'>): boolean {
+export function useMayEditVenue(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): boolean {
   const viewer = useViewer()
   const memberships = useMembershipsOf(viewer.playerId)
   const groups = useGroups()
@@ -29,6 +29,7 @@ export function useMayEditVenue(venue: Pick<Venue, 'id' | 'claim'>): boolean {
     )
     return mayEditVenue(
       venue,
+      viewer.playerId,
       groups.filter((group) => runs.has(group.id)),
       clubs.filter((club) => club.managers.includes(viewer.playerId)),
     )

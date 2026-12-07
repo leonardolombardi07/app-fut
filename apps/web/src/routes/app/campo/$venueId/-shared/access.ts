@@ -4,7 +4,7 @@ import { useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
 
 /** What the viewer is to a venue. Computed once per screen and passed down. */
 export type VenueAccess = {
-  /** May change the page: its club's managers once claimed, else the groups that play there. */
+  /** May change the page: its club's managers once claimed, else who added it and the groups that play there. */
   editable: boolean
   /** Manages its club: answers bookings and holds courts for the venue itself. */
   manages: boolean
@@ -13,7 +13,7 @@ export type VenueAccess = {
 }
 
 /** By the domain's rules, which the API checks too. */
-export function useVenueAccess(venue: Pick<Venue, 'id' | 'claim'>): VenueAccess {
+export function useVenueAccess(venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>): VenueAccess {
   const viewer = useViewer()
   const memberships = useMembershipsOf(viewer.playerId)
   const groups = useGroups()
@@ -27,6 +27,7 @@ export function useVenueAccess(venue: Pick<Venue, 'id' | 'claim'>): VenueAccess 
     return {
       editable: mayEditVenue(
         venue,
+        viewer.playerId,
         groups.filter((group) => runs.has(group.id)),
         managerOf,
       ),

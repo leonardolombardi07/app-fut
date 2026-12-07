@@ -232,7 +232,7 @@ function StaffSheet({
         />
         <TextField
           label={intl.formatMessage({ id: 'venue.contact.field.phone' })}
-          hint={intl.formatMessage({ id: 'venue.contact.field.phone.hint' })}
+          help={intl.formatMessage({ id: 'venue.contact.field.phone.hint' })}
           type="tel"
           inputMode="tel"
           value={draft.phone}

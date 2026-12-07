@@ -3,6 +3,7 @@ import { Crosshair, MapPinOff } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { FieldHelp } from '@/components/ui/field'
 import { editVenue } from '@/lib/data'
 import { PlaceMap } from '../../../-shared/places/place-map'
 
@@ -47,9 +48,10 @@ export function Place({ venue, editable }: { venue: Venue; editable: boolean }) 
         <div className="flex flex-wrap items-center gap-2">
           {placing ? (
             <>
-              <p className="min-w-0 flex-1 text-sm text-text-muted">
-                <FormattedMessage id="venue.map.hint" />
-              </p>
+              <FieldHelp
+                label={intl.formatMessage({ id: 'venue.map.move' })}
+                help={intl.formatMessage({ id: 'venue.map.hint' })}
+              />
               <Button
                 size="sm"
                 variant="secondary"

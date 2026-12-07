@@ -123,7 +123,7 @@ function DetailsSheet({ venue, onClose }: { venue: Venue; onClose: () => void })
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: 'venue.details.edit' })}
-      description={intl.formatMessage({ id: 'venue.details.hint' })}
+      help={intl.formatMessage({ id: 'venue.details.hint' })}
     >
       <div className="flex flex-col gap-4">
         {fields.map((field) => {
@@ -348,7 +348,7 @@ function ContactSheet({ venue, onClose }: { venue: Venue; onClose: () => void })
             <TextField
               key={`${field}:${current}`}
               label={intl.formatMessage({ id: `venue.contact.field.${field}` })}
-              hint={intl.formatMessage({ id: `venue.contact.field.${field}.hint` })}
+              help={intl.formatMessage({ id: `venue.contact.field.${field}.hint` })}
               defaultValue={current}
               inputMode={field === 'phone' ? 'tel' : field === 'website' ? 'url' : 'text'}
               data-testid={`contact-${field}`}

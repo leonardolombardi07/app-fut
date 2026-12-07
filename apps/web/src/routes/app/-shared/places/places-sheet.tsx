@@ -49,7 +49,7 @@ export function PlacesSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'places.title' })}
-      description={intl.formatMessage({
+      help={intl.formatMessage({
         id:
           target.kind === 'session'
             ? 'places.description.session'

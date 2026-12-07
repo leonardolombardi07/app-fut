@@ -1,15 +1,15 @@
 import { Court, VenueName, type CourtId, type GeoPoint, type VenueId } from '@repo/domain'
-import { Crosshair, MapPin, MapPinOff } from 'lucide-react'
-import { useId, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { Crosshair, MapPin, MapPinOff, Search } from 'lucide-react'
+import { useEffect, useId, useRef, useState, type ComponentProps, type KeyboardEvent } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { Chip } from '@/components/ui/chip'
 import { FieldHelp, TextField } from '@/components/ui/field'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
+import { cn } from '@/lib/cn'
 import { createVenue, useVenues } from '@/lib/data'
+import { addressAt, searchAddress, type FoundAddress } from '@/lib/geocode'
 import { comma } from '@/lib/punctuation'
 import { CourtsEditor, nextCourt, type DraftCourts } from './courts-editor'
-import { areaAt, areaNamedIn, areasFor, exactArea, knownAreas, type KnownArea } from './known-areas'
 import { PlaceMap } from './place-map'
 
 /** Rio, where the map looks when nothing else says where. */
@@ -17,13 +17,21 @@ const fallback: GeoPoint = { lat: -22.9068, lng: -43.1729 }
 
 /**
  * Where the pin is and how it got there: put by hand (a tap, a drag, the
- * centre button), or near a known neighbourhood the address named, which a
- * later address may move again until a hand puts it.
+ * centre button), or at an address found, which a later search may move
+ * again until a hand puts it.
  */
 type Pin =
   | { kind: 'none' }
-  | { kind: 'near'; point: GeoPoint; area: KnownArea }
+  | { kind: 'found'; point: GeoPoint; key: string }
   | { kind: 'hand'; point: GeoPoint }
+
+/** What the address search has to show. */
+type Lookup =
+  | { kind: 'idle' }
+  | { kind: 'searching' }
+  | { kind: 'found'; results: FoundAddress[] }
+  /* The service did not answer: the pin is put by hand. */
+  | { kind: 'offline' }
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function NewVenueSheet(props: ComponentProps<typeof NewVenueSheetContent>) {
@@ -36,8 +44,7 @@ export function NewVenueSheet(props: ComponentProps<typeof NewVenueSheetContent>
 
 /**
  * Put a venue in the app that is not there yet: its name, where it is (the
- * address and the pin, tied both ways) and its courts. All of it is sent at
- * once, since nobody may change the venue until a group plays there.
+ * address and the pin, tied both ways) and its courts, all sent at once.
  */
 function NewVenueSheetContent({
   open,
@@ -56,9 +63,7 @@ function NewVenueSheetContent({
   /* The name is what everyone types first. */
   const nameField = useRef<HTMLInputElement>(null)
   const formId = useId()
-  const venues = useVenues()
-  const nearby = venues.find((venue) => venue.id === near)
-  const areas = useMemo(() => knownAreas(venues), [venues])
+  const nearby = useVenues().find((venue) => venue.id === near)
   const [name, setName] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
   const [city, setCity] = useState<string>()
@@ -67,12 +72,24 @@ function NewVenueSheetContent({
     nextCourt(intl.formatMessage({ id: 'venue.new.courtName' }), undefined),
   ])
   const [pin, setPin] = useState<Pin>({ kind: 'none' })
-  /* Where the map looks while there is no pin: the last area the address named. */
+  /* Where the map looks while there is no pin: the last address found. */
   const [looking, setLooking] = useState<GeoPoint>()
+  const [lookup, setLookup] = useState<Lookup>({ kind: 'idle' })
+  /* The text last searched, so leaving a field unchanged asks nothing again. */
+  const searched = useRef('')
+  /* A newer search or reverse lookup makes the one in flight moot. */
+  const inFlight = useRef<AbortController | undefined>(undefined)
   /* The centre changes with every pan: kept out of state, read on the button. */
   const centre = useRef<GeoPoint>(fallback)
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
+
+  useEffect(
+    () => () => {
+      inFlight.current?.abort()
+    },
+    [],
+  )
 
   const shownCity = city ?? nearby?.city ?? ''
   const named = VenueName.safeParse(name)
@@ -82,40 +99,85 @@ function NewVenueSheetContent({
     neighborhood.trim() !== '' &&
     shownCity.trim() !== '' &&
     parsedCourts.every((parsed) => parsed.success)
-  const typed = { neighborhood, city: shownCity, address }
-  const suggestions = areasFor(areas, typed).slice(0, 4)
   const around = looking ?? nearby?.location ?? fallback
   const point = pin.kind === 'none' ? undefined : pin.point
+  const query = [address, neighborhood, shownCity]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(comma)
+
+  function fresh(): AbortSignal {
+    inFlight.current?.abort()
+    const controller = new AbortController()
+    inFlight.current = controller
+    return controller.signal
+  }
 
   /*
-   * The address moved: a neighbourhood it names exactly takes the pin there,
-   * unless a hand already put it; a city alone only takes the map there.
+   * Ask where the typed address is: when a field of it is left, on Enter, or
+   * by the button. The first answer takes the view, and the pin unless a hand
+   * put it; the others are listed to pick from.
    */
-  function follow(next: { neighborhood: string; city: string }): void {
-    const area = exactArea(areas, next)
-    if (area === undefined) return
-    setLooking(area.point)
-    if (pin.kind === 'hand' || area.neighborhood === undefined) return
-    setPin({ kind: 'near', point: area.point, area })
+  function look(force = false): void {
+    if (query.length < 3 || (!force && query === searched.current)) return
+    searched.current = query
+    const signal = fresh()
+    setLookup({ kind: 'searching' })
+    void searchAddress(query, signal).then((results) => {
+      if (signal.aborted) return
+      if (results === undefined) {
+        setLookup({ kind: 'offline' })
+        return
+      }
+      setLookup({ kind: 'found', results })
+      const [first] = results
+      if (first === undefined) return
+      setLooking(first.point)
+      /* Read at the answer, not at the asking: a hand may have put the pin meanwhile. */
+      setPin((now) =>
+        now.kind === 'hand' ? now : { kind: 'found', point: first.point, key: first.key },
+      )
+    })
   }
 
-  /** An area picked from the suggestions: its names fill what is empty, and the pin goes there. */
-  function pickArea(area: KnownArea): void {
-    if (area.neighborhood !== undefined) setNeighborhood(area.neighborhood)
-    setCity(area.city)
-    setLooking(area.point)
-    if (area.neighborhood !== undefined && pin.kind !== 'hand') {
-      setPin({ kind: 'near', point: area.point, area })
+  /** An address picked from the list: the pin goes there, and its names fill what is empty. */
+  function pick(found: FoundAddress): void {
+    setLooking(found.point)
+    setPin({ kind: 'found', point: found.point, key: found.key })
+    fill(found)
+  }
+
+  /** Names from the service fill only what was left empty, never what was typed. */
+  function fill(found: FoundAddress): void {
+    if (found.street !== undefined)
+      setAddress((typed) => (typed.trim() === '' ? (found.street ?? '') : typed))
+    if (found.neighborhood !== undefined) {
+      setNeighborhood((typed) => (typed.trim() === '' ? (found.neighborhood ?? '') : typed))
     }
+    if (found.city !== undefined && shownCity.trim() === '') setCity(found.city)
   }
 
-  /** The pin put by hand: the address takes the neighbourhood it falls in, if it had none. */
+  /** The pin put by hand: the address at that point fills the empty fields, when known. */
   function place(at: GeoPoint): void {
     setPin({ kind: 'hand', point: at })
-    const area = areaAt(areas, at)
-    if (area?.neighborhood === undefined) return
-    if (neighborhood.trim() === '') setNeighborhood(area.neighborhood)
-    if (shownCity.trim() === '') setCity(area.city)
+    if (lookup.kind === 'searching') {
+      /* The search in flight is dropped below: leaving a field may ask again. */
+      searched.current = ''
+      setLookup({ kind: 'idle' })
+    }
+    if (address.trim() !== '' && neighborhood.trim() !== '' && shownCity.trim() !== '') return
+    const signal = fresh()
+    void addressAt(at, signal).then((found) => {
+      if (signal.aborted || found === undefined) return
+      fill(found)
+    })
+  }
+
+  function onEnter(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key !== 'Enter') return
+    /* Enter in the address searches it; it does not send the form. */
+    event.preventDefault()
+    look(true)
   }
 
   function error(bad: boolean): { error?: string } {
@@ -123,6 +185,7 @@ function NewVenueSheetContent({
   }
 
   const whereLabel = intl.formatMessage({ id: 'places.where' })
+  const results = lookup.kind === 'found' ? lookup.results : []
 
   return (
     <Sheet
@@ -131,7 +194,6 @@ function NewVenueSheetContent({
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'venue.new.title' })}
-      description={intl.formatMessage({ id: 'venue.new.description' })}
       testId="venue-new-sheet"
       footer={
         <Button
@@ -178,6 +240,7 @@ function NewVenueSheetContent({
       >
         <TextField
           label={intl.formatMessage({ id: 'venue.field.name' })}
+          help={intl.formatMessage({ id: 'venue.new.description' })}
           required
           value={name}
           maxLength={60}
@@ -204,15 +267,15 @@ function NewVenueSheetContent({
             value={address}
             maxLength={120}
             autoComplete="street-address"
+            enterKeyHint="search"
             data-testid="venue-new-address"
             onChange={(event) => {
               setAddress(event.target.value)
-              /* A street line that names a known neighbourhood takes the map, and a pin no hand put, there. */
-              const area = areaNamedIn(areas, { address: event.target.value, city: shownCity })
-              if (area === undefined) return
-              setLooking(area.point)
-              if (pin.kind !== 'hand') setPin({ kind: 'near', point: area.point, area })
             }}
+            onBlur={() => {
+              look()
+            }}
+            onKeyDown={onEnter}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <TextField
@@ -220,11 +283,15 @@ function NewVenueSheetContent({
               required
               value={neighborhood}
               maxLength={60}
+              enterKeyHint="search"
               data-testid="venue-new-neighborhood"
               onChange={(event) => {
                 setNeighborhood(event.target.value)
-                follow({ neighborhood: event.target.value, city: shownCity })
               }}
+              onBlur={() => {
+                look()
+              }}
+              onKeyDown={onEnter}
               {...error(neighborhood.trim() === '')}
             />
             <TextField
@@ -232,38 +299,83 @@ function NewVenueSheetContent({
               required
               value={shownCity}
               maxLength={60}
+              enterKeyHint="search"
               data-testid="venue-new-city"
               onChange={(event) => {
                 setCity(event.target.value)
-                follow({ neighborhood, city: event.target.value })
               }}
+              onBlur={() => {
+                look()
+              }}
+              onKeyDown={onEnter}
               {...error(shownCity.trim() === '')}
             />
           </div>
-          {suggestions.length === 0 ? null : (
-            <div
-              role="group"
-              aria-label={intl.formatMessage({ id: 'places.where.suggestions' })}
-              className="flex gap-2 overflow-x-auto pb-1"
-              data-testid="venue-new-areas"
-            >
-              {suggestions.map((area) => (
-                <Chip
-                  key={area.key}
-                  active={pin.kind === 'near' && pin.area.key === area.key}
-                  className="shrink-0"
-                  onClick={() => {
-                    pickArea(area)
-                  }}
+          <Button
+            size="sm"
+            variant="secondary"
+            className="self-start"
+            disabled={query.length < 3}
+            pending={lookup.kind === 'searching'}
+            data-testid="venue-new-search"
+            onClick={() => {
+              look(true)
+            }}
+          >
+            <Search aria-hidden="true" className="size-4" />
+            <FormattedMessage id="places.where.search" />
+          </Button>
+          <div aria-live="polite" className="flex flex-col gap-1" data-testid="venue-new-results">
+            {lookup.kind === 'offline' ? (
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="places.where.offline" />
+              </p>
+            ) : lookup.kind === 'found' && results.length === 0 ? (
+              <p className="text-sm text-text-muted">
+                <FormattedMessage id="places.where.none" />
+              </p>
+            ) : null}
+            {results.length === 0 ? null : (
+              <>
+                <ul
+                  aria-label={intl.formatMessage({ id: 'places.where.results' })}
+                  className="flex flex-col overflow-hidden rounded-xl border border-border"
                 >
-                  <MapPin aria-hidden="true" className="size-4" />
-                  {area.neighborhood === undefined
-                    ? area.city
-                    : [area.neighborhood, area.city].join(comma)}
-                </Chip>
-              ))}
-            </div>
-          )}
+                  {results.map((found) => {
+                    const active = pin.kind === 'found' && pin.key === found.key
+                    return (
+                      <li key={found.key} className="border-b border-border last:border-b-0">
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          className={cn(
+                            'flex min-h-11 w-full cursor-pointer items-start gap-2 px-3 py-2 text-left text-sm hover:bg-surface-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-action',
+                            active && 'bg-surface-muted font-semibold',
+                          )}
+                          onClick={() => {
+                            pick(found)
+                          }}
+                        >
+                          <MapPin
+                            aria-hidden="true"
+                            className={cn(
+                              'mt-0.5 size-4 shrink-0',
+                              active ? 'text-action' : 'text-text-muted',
+                            )}
+                          />
+                          <span className="line-clamp-2 min-w-0 flex-1">{found.label}</span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+                {/* The service's data is OpenStreetMap's, which asks to be named. */}
+                <p className="text-xs text-text-muted">
+                  <FormattedMessage id="places.where.attribution" />
+                </p>
+              </>
+            )}
+          </div>
           <PlaceMap
             className="h-56 sm:h-64"
             point={point}
@@ -285,16 +397,15 @@ function NewVenueSheetContent({
               aria-live="polite"
               data-testid="venue-new-pin"
             >
-              {pin.kind === 'none' ? (
-                <FormattedMessage id="places.where.pin.none" />
-              ) : pin.kind === 'near' ? (
-                <FormattedMessage
-                  id="places.where.pin.near"
-                  values={{ place: pin.area.neighborhood ?? pin.area.city }}
-                />
-              ) : (
-                <FormattedMessage id="places.where.pin.hand" />
-              )}
+              <FormattedMessage
+                id={
+                  pin.kind === 'none'
+                    ? 'places.where.pin.none'
+                    : pin.kind === 'found'
+                      ? 'places.where.pin.found'
+                      : 'places.where.pin.hand'
+                }
+              />
             </p>
             <Button
               size="sm"
