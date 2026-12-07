@@ -64,9 +64,9 @@ import { ViewControls, ViewToggle } from '../../../-shared/ledger/controls'
 import { Feed } from '../../../-shared/ledger/feed'
 import { EntryMenu } from '../../../-shared/ledger/entry-menu'
 import { FilterBar } from './-index/filter-bar'
+import { entriesIn } from '../../../-shared/ledger/entries-in'
 import {
   LedgerSearch,
-  entriesIn,
   filtersOf,
   noFilters,
   searchOf,

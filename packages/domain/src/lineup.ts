@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TeamSize } from './team-size'
 import { PlayerId } from './ids'
 import { lineOf, type Line, type Position } from './player'
 
@@ -9,9 +10,7 @@ import { lineOf, type Line, type Position } from './player'
  * disagree.
  */
 
-/** Players on the pitch per team, goalkeeper included. */
-export const TeamSize = z.number().int().min(2).max(11)
-export type TeamSize = z.infer<typeof TeamSize>
+export { TeamSize }
 
 /** At most this many lines, and this many players across one: what a pitch can draw. */
 export const maxLines = 5

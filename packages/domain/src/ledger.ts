@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ExpenseCategory } from './expense-category'
 import { AttachmentList } from './attachment'
 import {
   CompetitionId,
@@ -37,16 +38,7 @@ export type BillingPeriod = z.infer<typeof BillingPeriod>
 export const ChargeReason = z.enum(['monthly', 'dropIn', 'other'])
 export type ChargeReason = z.infer<typeof ChargeReason>
 
-/** What money was spent on. The common costs of a pelada, then anything. */
-export const ExpenseCategory = z.enum([
-  'court',
-  'goalkeeper',
-  'referee',
-  'equipment',
-  'food',
-  'other',
-])
-export type ExpenseCategory = z.infer<typeof ExpenseCategory>
+export { ExpenseCategory }
 
 export const PaymentMethod = z.enum(['pix', 'cash'])
 export type PaymentMethod = z.infer<typeof PaymentMethod>

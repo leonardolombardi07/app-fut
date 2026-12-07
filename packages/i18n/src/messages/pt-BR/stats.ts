@@ -3,12 +3,9 @@ export const stats = {
   'stats.title': 'Estatísticas',
   'stats.tabs': 'Visões das estatísticas',
   'roster.tabs': 'Visões dos jogadores',
-  'stats.tab.overview': 'Visão geral',
-  'stats.tab.rankings': 'Rankings',
   'stats.overall.link': 'Elenco',
   'stats.overall.hint': 'A nota geral de cada um, na lista do elenco',
   'stats.overall.pelada': 'A nota geral de cada um, na lista do elenco do grupo',
-  'stats.tab.table': 'Tabela',
   'stats.tab.numbers': 'Números',
   'stats.views': 'Ver os números como',
   'stats.view.toOverview': 'Ver a visão geral',
@@ -19,7 +16,6 @@ export const stats = {
   'roster.view.toList': 'Ver como lista',
   'roster.view.toTable': 'Ver como tabela',
 
-  'stats.tab.me': 'Você',
   'stats.highlight.charm': 'Amuleto',
   'stats.highlight.charm.value': '+{points} pp',
   'stats.highlight.charm.detail': 'Aproveitamento dos companheiros: {with} com ele, {without} sem',
@@ -111,7 +107,6 @@ export const stats = {
     '{left, plural, one {Falta # pelada} other {Faltam # peladas}} para a {mark}ª',
   'stats.me.mark.now': '{count} até hoje',
 
-  'stats.tab.duel': 'Mano a mano',
   'stats.duel.empty': 'Escolha dois jogadores',
   'stats.duel.empty.hint':
     'Os números dos dois lado a lado no período, quem leva a melhor em cada um e o que aconteceu quando se enfrentaram.',
@@ -150,7 +145,6 @@ export const stats = {
   'stats.historic.show': 'Show individual',
   'stats.historic.show.detail': 'Num jogo só: {home} {score} {away}',
 
-  'stats.tab.highlights': 'Destaques',
   'stats.highlight.share': 'Compartilhar',
   'stats.highlight.shared': 'Pronto',
   'stats.highlight.shareText': '{title}: {names}, {value} ({detail}). {group}, {period}.',

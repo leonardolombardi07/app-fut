@@ -5,6 +5,7 @@ import { useChampionship, type Championship } from '@/lib/competition/use-champi
 import { NotFound } from '../../../-shared/not-found'
 import { ChampionshipHub, useManages, type ChampionshipArea } from './championship-hub'
 import { TeamNamesProvider } from '../../../-shared/team-names'
+import { TeamLinksStanding } from './team-link'
 
 /**
  * One area of a championship: the frame, and the championship computed once
@@ -52,17 +53,24 @@ function Loaded({
   const { view, matches } = championship
   /* The standings tab opens the phase being played, whichever its view. */
   const standings = useMemo(() => currentPhase(phasesOf(view, matches))?.shape, [view, matches])
+  const hub = (
+    <ChampionshipHub
+      competition={competition}
+      area={area}
+      standings={standings}
+      fill={fill}
+      deep={deep}
+    >
+      {children(championship, manages)}
+    </ChampionshipHub>
+  )
   return (
     <TeamNamesProvider place={{ kind: 'competition', competition }}>
-      <ChampionshipHub
-        competition={competition}
-        area={area}
-        standings={standings}
-        fill={fill}
-        deep={deep}
-      >
-        {children(championship, manages)}
-      </ChampionshipHub>
+      {competition.groupId === undefined ? (
+        hub
+      ) : (
+        <TeamLinksStanding groupId={competition.groupId}>{hub}</TeamLinksStanding>
+      )}
     </TeamNamesProvider>
   )
 }

@@ -134,13 +134,22 @@ function PairPart({
   editable: boolean
 }) {
   const { ref, start, end } = useVirtualList({ count: pairs.length, estimate: rowHeight })
+  // Read once here: a row scrolled into view would otherwise mount a live query of its own.
+  const players = usePlayers()
   if (pairs.length === 0) return null
   return (
     <section className="flex min-w-0 flex-col" data-testid="affinity-pairs">
       {title === undefined ? null : <PartTitle title={title} count={pairs.length} />}
       <ul ref={ref} className="grid grid-cols-1 gap-x-8 @3xl/views:grid-cols-2">
         {pairs.slice(start, end).map((pair) => (
-          <PairRow key={pair.key} pair={pair} groupId={groupId} bonds={bonds} editable={editable} />
+          <PairRow
+            key={pair.key}
+            pair={pair}
+            groupId={groupId}
+            bonds={bonds}
+            editable={editable}
+            players={players}
+          />
         ))}
       </ul>
     </section>
@@ -152,14 +161,15 @@ function PairRow({
   groupId,
   bonds,
   editable,
+  players,
 }: {
   pair: Pair
   groupId: GroupId
   bonds: Bonds
   editable: boolean
+  players: ReturnType<typeof usePlayers>
 }) {
   const intl = useIntl()
-  const players = usePlayers()
   const { a, b } = pair
   const bond = bondOf(bonds, a.player.id, b.player.id)
   const names = intl.formatMessage(

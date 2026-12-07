@@ -1,11 +1,22 @@
 import { type MatchId } from '@repo/domain'
-import { useMemo, useState, type ReactNode } from 'react'
+import { Suspense, useMemo, useState, type ReactNode } from 'react'
 import { useIntl } from 'react-intl'
-import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
-import { TallySheet } from '../tally-sheet'
+import { lazySheet } from '@/components/ui/sheet'
+import { onDemand } from '@/lib/on-demand'
+import { useIdlePrefetch } from '@/lib/prefetch'
+import { type LogDraft } from '../../../../-shared/match/log-event'
 import { type SessionDay } from '../use-session-day'
 import { MatchPickerSheet, pickableMatches, type Pickable } from './match-picker-sheet'
-import { RecordMatchSheet, type RecordKind } from './record-match-sheet'
+import { type RecordKind } from './record-match-sheet'
+
+/* Opened by a tap, never with the screen: their code (score entry, deciders, event forms) comes when idle. */
+const recordMatchSheet = lazySheet(() =>
+  import('./record-match-sheet').then((module) => module.RecordMatchSheet),
+)
+const tallySheet = lazySheet(() => import('../tally-sheet').then((module) => module.TallySheet))
+const logEvent = onDemand(() =>
+  import('../../../../-shared/match/log-event').then((module) => module.LogEvent),
+)
 
 /**
  * The ways of writing a day down after the fact (its total, a match's score,
@@ -40,6 +51,11 @@ export function useRecording(day: SessionDay): Recording {
   const [logging, setLogging] = useState<{ matchId: MatchId; number: number; draft: LogDraft }>()
   const loggingMatch = play.matches.find((match) => match.id === logging?.matchId)
   const pickable = useMemo(() => pickableMatches(play.matches), [play.matches])
+  useIdlePrefetch('recording', () => [
+    () => import('./record-match-sheet'),
+    () => import('../tally-sheet'),
+    () => import('../../../../-shared/match/log-event'),
+  ])
 
   function eventIn(matchId: MatchId, number: number): void {
     setPicking(false)
@@ -71,7 +87,7 @@ export function useRecording(day: SessionDay): Recording {
     eventIn,
     sheets: (
       <>
-        <RecordMatchSheet
+        <recordMatchSheet.Sheet
           open={recording.open}
           onOpenChange={(open) => {
             setRecording({ ...recording, open })
@@ -88,19 +104,21 @@ export function useRecording(day: SessionDay): Recording {
           onPick={pick}
         />
         {loggingMatch && logging ? (
-          <LogEvent
-            draft={logging.draft}
-            onDraftChange={(draft) => {
-              setLogging(draft === undefined ? undefined : { ...logging, draft })
-            }}
-            match={loggingMatch}
-            events={play.eventsByMatch.get(loggingMatch.id) ?? []}
-            squad={squad}
-            session={session}
-            subject={intl.formatMessage({ id: 'match.title' }, { number: logging.number })}
-          />
+          <Suspense fallback={null}>
+            <logEvent.Component
+              draft={logging.draft}
+              onDraftChange={(draft) => {
+                setLogging(draft === undefined ? undefined : { ...logging, draft })
+              }}
+              match={loggingMatch}
+              events={play.eventsByMatch.get(loggingMatch.id) ?? []}
+              squad={squad}
+              session={session}
+              subject={intl.formatMessage({ id: 'match.title' }, { number: logging.number })}
+            />
+          </Suspense>
         ) : null}
-        <TallySheet
+        <tallySheet.Sheet
           open={tallying}
           onOpenChange={setTallying}
           sessionId={session.id}

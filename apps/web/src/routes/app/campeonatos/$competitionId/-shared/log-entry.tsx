@@ -51,7 +51,7 @@ export function useDescribeEntry(championship: Championship) {
       ),
     )
   }
-  return function describe(entry: LogEntry): { title: string; details: string[] } {
+  function words(entry: LogEntry): { title: string; details: string[] } {
     const { body } = entry
     switch (body.kind) {
       case 'created':
@@ -198,6 +198,10 @@ export function useDescribeEntry(championship: Championship) {
         }
     }
   }
+  /* The author is looked up here so a line needs no players query of its own. */
+  return function describe(entry: LogEntry) {
+    return { ...words(entry), author: players.get(entry.by) }
+  }
 }
 
 /**
@@ -213,11 +217,9 @@ export function LogLine({
   describe: ReturnType<typeof useDescribeEntry>
   competitionId: CompetitionId
 }) {
-  const players = usePlayers()
   const format = useFormat()
   const intl = useIntl()
-  const author = players.get(entry.by)
-  const { title, details } = describe(entry)
+  const { title, details, author } = describe(entry)
   const matchId = 'matchId' in entry.body ? entry.body.matchId : undefined
   return (
     <li

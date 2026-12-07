@@ -31,8 +31,8 @@ export type StatsView = {
    * player's games, `playerHistory`) takes it, so it counts what `stats` did.
    */
   input: GroupStatsInput
-  /** The whole history, whatever the period: what a running total counts from. */
-  allTime: GroupStats
+  /** The whole history, whatever the period: what a running total counts from. Players' rows only. */
+  allTime: Pick<GroupStats, 'players'>
   /** Years with a finished day, newest first: the period chips. */
   years: readonly number[]
   /** Whether the group has any finished day at all, in any period. */
@@ -243,7 +243,8 @@ export function useStats(
             tallies,
             attendances,
             polls,
-            detail,
+            /* Only its players' rows are read: no pairs, trios or rivalries, the costly part. */
+            detail: 'players',
           }),
     [
       detail,
