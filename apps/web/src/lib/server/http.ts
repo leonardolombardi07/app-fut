@@ -1,10 +1,10 @@
-import { fileNameHeader, type ApiErrorCode } from '@repo/domain'
+import { fileNameHeader, type ApiErrorCode, type ResourceName, type Row } from '@repo/domain'
 import { type ApiResponse, type StoredFile } from '@repo/mocks'
 import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@/lib/data/wire'
-import { isPublicResource, publicRows, type Visible } from './public-view'
+import { isPublicResource, publicRows } from './public-view'
 import { actorOf } from './session'
-import { NotConfigured } from './sql'
+import { NotConfigured, database } from './sql'
 import { changesSince, execute, read, readFile, upload } from './store'
 
 /*
@@ -33,7 +33,9 @@ function toResponse(response: ApiResponse, headers: Record<string, string> = {})
   return json(response.status, response.body, headers)
 }
 
-const signedOut = () => refusal(401, 'unauthenticated', 'This needs a signed-in player')
+function signedOut(): Response {
+  return refusal(401, 'unauthenticated', 'This needs a signed-in player')
+}
 
 /** A file that never changes under its id, whole or the part a player asks for. */
 function fileResponse(file: StoredFile, request: Request, ranged: boolean): Response {
@@ -97,8 +99,7 @@ async function answer(request: Request): Promise<Response> {
     const changes = await changesSince(since, origin)
     return json(200, {
       seq: changes.seq,
-      changed:
-        visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+      changed: visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
     })
   }
 
@@ -156,7 +157,13 @@ async function answer(request: Request): Promise<Response> {
       return toResponse(
         await upload(origin, (backend) =>
           backend.uploadMedia(
-            { id, groupId: query.get('groupId'), venueId: query.get('venueId'), contentType, bytes },
+            {
+              id,
+              groupId: query.get('groupId'),
+              venueId: query.get('venueId'),
+              contentType,
+              bytes,
+            },
             actor,
           ),
         ),
@@ -177,7 +184,9 @@ async function answer(request: Request): Promise<Response> {
       if (listed.status !== 200 || !isPublicResource(first)) {
         return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
       }
-      const visible: Visible = (name) => visibleRows(db, name)
+      function visible<Name extends ResourceName>(name: Name): Row<Name>[] {
+        return visibleRows(db, name)
+      }
       return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
     })
     return toResponse(result, { [changeSeqHeader]: String(seq) })
@@ -189,6 +198,8 @@ async function answer(request: Request): Promise<Response> {
 /** `/api/v1/**`. Never throws: what goes wrong is answered as a failure. */
 export async function handleApi(request: Request): Promise<Response> {
   try {
+    /* Before anything else: without a store nothing here can be answered, not even a refusal. */
+    database()
     return await answer(request)
   } catch (error) {
     if (error instanceof NotConfigured) {

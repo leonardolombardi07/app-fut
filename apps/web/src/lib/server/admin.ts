@@ -95,7 +95,10 @@ async function answer(request: Request): Promise<Response> {
       Boolean(db.get('players', input.data.playerId)),
     )
     if (!known) return json(404, { error: 'No such player' })
-    return json(200, { playerId: input.data.playerId, signIn: await signInFor(input.data.playerId) })
+    return json(200, {
+      playerId: input.data.playerId,
+      signIn: await signInFor(input.data.playerId),
+    })
   }
 
   if (action === 'export' && method === 'GET') {

@@ -1,5 +1,5 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
-import { Outlet, createFileRoute, useLocation, useParams } from '@tanstack/react-router'
+import { Outlet, createFileRoute, redirect, useLocation, useParams } from '@tanstack/react-router'
 import { Suspense } from 'react'
 import { ToastAnchor } from '@/components/ui/toast'
 import {
@@ -17,11 +17,24 @@ import { BottomNav } from './-route/bottom-nav'
 import { AppSkeleton, RailSkeleton } from './-route/shell-skeleton'
 import { useHistoryTrail } from './-shared/history-trail'
 import { pageHead } from '@/lib/head'
+import { prototypeEnabled } from '@/lib/data/prototype'
+import { cookieValue, viewerCookie } from '@/lib/data/wire'
 
 /* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
 export const Route = createFileRoute('/app')({
   head: () => pageHead({ hidden: true }),
   ssr: false,
+  /*
+   * With the real API the app is for someone signed in: anyone else is told
+   * how to get in. Only the page can tell (the cookie), and only these two
+   * small files are needed for it in the first script.
+   */
+  beforeLoad: () => {
+    if (prototypeEnabled || typeof document === 'undefined') return
+    if (cookieValue(document.cookie, viewerCookie) === undefined) {
+      throw redirect({ to: '/entrar' })
+    }
+  },
   /*
    * Not awaited, and imported on demand: the data starts loading beside the
    * screen's code instead of after it has rendered, and the data layer stays

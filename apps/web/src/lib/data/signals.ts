@@ -1,15 +1,19 @@
 import { resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
 import { refresh } from './collections'
+import { prototypeEnabled } from './prototype'
+import { apiFetch, changeCursor, moveCursor, signedIn } from './real-api'
+import { changesPath } from './wire'
 
 /*
  * Realtime, as docs/architecture.md section 9 has it: a signal says which
  * resources changed and never carries data. The client reads them again
  * through the API.
  *
- * Until the vendor is chosen a BroadcastChannel stands in, which reaches the
- * other tabs and windows of this browser. The real subscription replaces
- * `subscribe` and nothing else.
+ * In the prototype a BroadcastChannel stands in, which reaches the other tabs
+ * and windows of this browser. With the real API the page asks the change
+ * feed every little while (docs/backend.md: interim, until a sync engine).
+ * Either way only `subscribe` knows which.
  */
 
 const channelName = 'mock:signals'
@@ -31,7 +35,57 @@ export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
 
+const Feed = z.object({ seq: z.number().int(), changed: Signal })
+
+/** How often the feed is asked: someone signed in may be at a game; a visitor reads a table. */
+const signedInEvery = 1_500
+const visitorEvery = 5_000
+
+/**
+ * The real API's change feed, asked again and again from the change cursor.
+ * It never names what this page wrote itself (the server leaves out changes
+ * by the same client id), so an optimistic command is not read back.
+ */
+function subscribeToFeed(onChange: (changed: readonly ResourceName[]) => void): () => void {
+  let asking = false
+  let stopped = false
+  async function ask(): Promise<void> {
+    /* Nothing until a first list says where the store was; nothing while nobody looks. */
+    const since = changeCursor()
+    if (asking || stopped || document.hidden || since === undefined) return
+    asking = true
+    let again = false
+    try {
+      const response = await apiFetch(`${changesPath}?since=${String(since)}`)
+      const feed = response.ok ? Feed.safeParse(await response.json()) : undefined
+      if (feed?.success === true) {
+        /* A list lowered the cursor meanwhile: this answer starts too late to be used. */
+        if (moveCursor(since, feed.data.seq)) {
+          if (feed.data.changed.length > 0) onChange(feed.data.changed)
+        } else again = true
+      }
+    } catch {
+      /* Offline or a broken answer: the next turn asks again from the same point. */
+    } finally {
+      asking = false
+    }
+    if (again) await ask()
+  }
+  function askNow() {
+    void ask()
+  }
+  const timer = window.setInterval(askNow, signedIn() ? signedInEvery : visitorEvery)
+  /* Back on screen: at once, not at the next turn. */
+  document.addEventListener('visibilitychange', askNow)
+  return function unsubscribe() {
+    stopped = true
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', askNow)
+  }
+}
+
 function subscribe(onChange: (changed: readonly ResourceName[]) => void): () => void {
+  if (!prototypeEnabled) return subscribeToFeed(onChange)
   function receive(message: MessageEvent<unknown>) {
     const signal = Signal.safeParse(message.data)
     if (signal.success) onChange(signal.data)

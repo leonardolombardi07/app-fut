@@ -108,6 +108,13 @@ export const common = {
   'landing.invite': 'Ver um convite',
   'landing.dev': 'Índice de telas',
 
+  'signIn.title': 'Entre pelo seu link',
+  'signIn.description':
+    'O app abre pelo link de acesso que o organizador do seu grupo te mandou. Abra esse link neste aparelho para entrar.',
+  'signIn.signedIn': 'Você já entrou neste aparelho.',
+  'signIn.open': 'Abrir o app',
+  'signIn.leave': 'Sair',
+
   'you.title': 'Você',
   'you.week.title': 'Sua semana',
   'you.week.empty': 'Nada marcado. As próximas peladas e jogos dos seus grupos aparecem aqui.',

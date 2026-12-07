@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { newId } from './clock'
 import { currentPlayerId } from './persona'
 import { prototypeEnabled } from './prototype'
+import { apiFetch } from './real-api'
 import { publishSignal } from './signals'
 
 /*
@@ -124,10 +125,18 @@ export function ensureBackend(): Promise<void> {
   return starting
 }
 
-export const api = createApiClient({
-  actor: currentPlayerId,
-  newCommandId: newId,
-})
+export const api = createApiClient(
+  prototypeEnabled
+    ? { actor: currentPlayerId, newCommandId: newId }
+    : {
+        /* The real API takes the actor from the session cookie and from nothing else. */
+        actor: () => undefined,
+        newCommandId: newId,
+        /* The client only ever asks for a path. */
+        fetch: (input, init) =>
+          apiFetch(typeof input === 'string' ? input : new Request(input).url, init),
+      },
+)
 
 /** Drop all mock data; the next load reseeds. Used by the dev screen. */
 export function resetMockData(): void {

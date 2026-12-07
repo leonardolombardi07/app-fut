@@ -609,7 +609,16 @@ Wave 16 follow-ups merged 2026-12-07: a new venue's address is searched on OpenS
 
 ## 4. Backend
 
-Not started. Built from the contract, `@repo/domain`, the contract tests and architecture.md.
+Started 2026-12-07. The plan, the work packages and the status are in `docs/backend.md`.
+
+- [x] Package 1, core wiring: a build with `VITE_PROTOTYPE=0` runs on the real API (interim generic store in Postgres, operator sign-in links, change feed polled by the client, one public championship for a visitor), proven end to end on a production build with a local PGlite database. The default build is still the prototype.
+- [ ] The `postgres` driver against Neon: written, never run
+- [ ] Package 2, observability
+- [ ] Package 3, environments, CI and previews
+- [ ] Package 4, custom addresses and link previews
+- [ ] Package 5, agent access
+- [ ] Package 6, real sign-in
+- [ ] Package 7, typed store
 
 ## 5. Native app
 

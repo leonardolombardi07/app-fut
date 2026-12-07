@@ -1,6 +1,7 @@
 import { ApiRequestError, type CommandOptions } from '@repo/api-client'
 import { commands, resourceNames, type CommandInput, type CommandName } from '@repo/domain'
 import { api, ensureBackend } from './backend'
+import { newId } from './clock'
 import { refresh } from './collections'
 import { reportFailure } from './errors'
 import { beginWrite, inOrder } from './write-queue'
@@ -25,14 +26,17 @@ const answerWithin = 20_000
  * a request that never answers would hold back every write after it without
  * a word: it fails as a lost connection instead, and the queue moves on.
  */
-function answered(request: Promise<void>, onLate: () => void): Promise<void> {
+function answered(
+  request: (gaveUp: () => boolean) => Promise<void>,
+  onLate: () => void,
+): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let late = false
     const timer = setTimeout(() => {
       late = true
       reject(new ApiRequestError('network', 'The API did not answer in time'))
     }, answerWithin)
-    request.then(
+    request(() => late).then(
       () => {
         clearTimeout(timer)
         /* It landed after all, when this client had already given up on it. */
@@ -47,6 +51,40 @@ function answered(request: Promise<void>, onLate: () => void): Promise<void> {
   })
 }
 
+/** How many times a command is sent before its failure is believed. */
+const tries = 3
+const retryAfter = 400
+
+/** No answer, or the server's own failure: the command may or may not have been applied. */
+function unanswered(error: unknown): boolean {
+  return (
+    error instanceof ApiRequestError &&
+    (error.code === 'network' || (error.status !== undefined && error.status >= 500))
+  )
+}
+
+/**
+ * Send a command, again if no answer came, always under one command id: the
+ * API applies an id once, so a retry of what did arrive changes nothing.
+ */
+async function sendOnce<Name extends CommandName>(
+  name: Name,
+  input: CommandInput<Name>,
+  options: CommandOptions,
+  gaveUp: () => boolean,
+): Promise<void> {
+  await ensureBackend()
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await api.command(name, input, options)
+      return
+    } catch (error) {
+      if (attempt >= tries || !unanswered(error) || gaveUp()) throw error
+      await new Promise((resume) => setTimeout(resume, retryAfter * attempt))
+    }
+  }
+}
+
 async function deliver<Name extends CommandName>(
   name: Name,
   input: CommandInput<Name>,
@@ -54,11 +92,14 @@ async function deliver<Name extends CommandName>(
   /** For an optimistic write: lets reads through again. */
   endWrite?: () => void,
 ): Promise<boolean> {
+  /* Minted here, once: every try of this command carries the same id. */
+  const sent: CommandOptions = { ...options, commandId: options.commandId ?? newId() }
   try {
     await inOrder(async () => {
       try {
         await answered(
-          ensureBackend().then(() => api.command(name, input, options)),
+          /* Retries stay inside this turn of the queue, so the order of commands holds. */
+          (gaveUp) => sendOnce(name, input, sent, gaveUp),
           /* Reported as failed, but the API has it: show what is stored. */
           () => void refresh(commands[name].touches).catch(() => undefined),
         )

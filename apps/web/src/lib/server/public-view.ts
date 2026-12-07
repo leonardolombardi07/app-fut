@@ -57,7 +57,9 @@ function texts(value: unknown, found: Set<string>): void {
 
 /** A venue as a stranger may see it: where it is, never who runs it or what it charges. */
 function publicVenue(venue: Venue): Venue {
-  const { addedBy: _addedBy, ...rest } = venue
+  const rest = { ...venue }
+  /* Who added a place is not a stranger's to know. */
+  delete rest.addedBy
   return { ...rest, contact: {}, staff: [], rates: [], claim: { kind: 'unclaimed' } }
 }
 

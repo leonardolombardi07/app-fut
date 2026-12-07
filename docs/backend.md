@@ -56,7 +56,7 @@ browser (TanStack DB collections, optimistic commands)        agents (MCP, OAuth
 
 | Seam | Today | Later |
 | --- | --- | --- |
-| `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite in development | same |
+| `Database` in `sql.ts` (`query`, `transaction`) | `postgres` driver; PGlite for a `pglite://` URL | same |
 | `execute` / `read` / `changesSince` in `store.ts` | generic rows + prototype handlers | typed tables + handlers per aggregate |
 | `actorOf(request)` in `session.ts` | sign-in link cookie | Better Auth session or OAuth token |
 | `subscribe` in `lib/data/signals.ts` | polling the change feed | sync engine |
@@ -107,7 +107,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | Variable | Where | Meaning |
 | --- | --- | --- |
 | `VITE_PROTOTYPE` | build | `0` = talk to the real API. Unset = prototype in the browser. |
-| `DATABASE_URL` | server | Postgres (pooled endpoint). Unset in development = local PGlite file. |
+| `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `ADMIN_TOKEN` | server | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
 | `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
 
@@ -116,3 +116,52 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 - 2026-12-07: server core written (`sql`, `schema`, `store`, `session`, `public-view`, `http`,
   `admin`, the three routes, `lib/data/wire.ts`), **not yet run**. Client still talks only to the
   prototype. Next: package 1.
+- 2026-12-07: **package 1 done.** A build with `VITE_PROTOTYPE=0` runs on the real API end to end;
+  the default build is still the prototype.
+  - Client (`apps/web/src/lib/data`): `real-api.ts` (the fetch with the client id, the visitor's
+    championship header, the change cursor, and what a 401 does), `signals.ts` polls the change
+    feed (1.5 s signed in, 5 s a visitor, not while hidden), `send.ts` retries a lost answer under
+    one command id, `persona.ts` reads the viewer from the cookie. `/app` sends someone signed out
+    to `/entrar`; `/sair` clears the session.
+  - Local database: `DATABASE_URL=pglite://<folder>` opens PGlite, a development dependency loaded
+    at run time from `node_modules` and kept out of the server bundle. Nothing else selects it.
+  - Operator: `apps/web/scripts/backend.mjs` (`setup`, `person`, `people`, `link`, `export`).
+  - Fixed in the core: the API answers 503 before anything else when there is no store (a request
+    without a session used to get 401 first); the change feed no longer hides the operator's
+    changes from a caller that sends no client id.
+  - Verified on a production build with PGlite: first run on an empty database (venue, group),
+    a second person invited as admin by real commands, a championship created, a game started,
+    scored and finished in the browser; a second client told of each change by the feed and the
+    writer not (no list is read again after an optimistic command); a visitor reads one
+    championship and nothing else, and writes nothing; a repeated command id and a refused
+    command store nothing; a killed server loses nothing; `export` returns every row.
+  - **Open**: the `postgres` driver path has never run (no Neon URL yet). `export` leaves out
+    uploaded bytes (`store_files`) and sessions. `/dev` and `/i/...` still exist in a real build
+    (the app no longer links to them). The server ignores `?w=` on a photo and sends it whole.
+    Uploads were not exercised. A visitor's `players` include whoever the championship's rows
+    name, organizers who recorded events among them (names only). `/sair` forgets the session in
+    the browser but the sign-in link stays good until real sign-in replaces it. Next: package 2.
+
+## Running it locally
+
+From `apps/web`, with a free port and any long random `ADMIN_TOKEN` (PowerShell):
+
+```
+$env:VITE_PROTOTYPE = '0'; pnpm build; Remove-Item Env:VITE_PROTOTYPE
+$env:PORT = '3187'; $env:DATABASE_URL = 'pglite://./.data/pglite'; $env:ADMIN_TOKEN = '<token>'
+node .output/server/index.mjs
+```
+
+In a second terminal, with the same `ADMIN_TOKEN`:
+
+```
+$env:APP_URL = 'http://localhost:3187'
+node scripts/backend.mjs setup
+node scripts/backend.mjs person Ana Silva     # prints her sign-in link
+node scripts/backend.mjs people
+node scripts/backend.mjs link <playerId>      # a new link for someone
+node scripts/backend.mjs export > backup.json
+```
+
+Opening a sign-in link signs that browser in. `.data/` is ignored by git; deleting the folder
+starts over. Stop the server when done.

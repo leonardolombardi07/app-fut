@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { resourceNames, resources, rowKey, type ResourceName } from '@repo/domain'
+import { resourceNames, resources, rowKey, type ResourceName, type Row } from '@repo/domain'
+import type * as Mocks from '@repo/mocks'
 import {
   type ApiResponse,
   type Db,
@@ -90,8 +91,12 @@ async function catchUp(db: Queryable): Promise<void> {
  */
 function dbOver(tables: Tables): Db {
   return {
-    rows: (name) => [...tableOf(tables, name).values()] as ReturnType<Db['rows']>,
-    get: (name, key) => tableOf(tables, name).get(key) as ReturnType<Db['get']>,
+    rows<Name extends ResourceName>(name: Name) {
+      return [...tableOf(tables, name).values()] as Row<Name>[]
+    },
+    get<Name extends ResourceName>(name: Name, key: string) {
+      return tableOf(tables, name).get(key) as Row<Name> | undefined
+    },
     put(name, row) {
       tableOf(tables, name).set(rowKey(name, row), row)
     },
@@ -117,8 +122,12 @@ function dbOver(tables: Tables): Db {
       tableOf(tables, deletedTable).delete(`${kind}:${id}`)
     },
     /* Every request starts from `catchUp`, and a command's writes are stored by `changesOf`. */
-    sync() {},
-    commit() {},
+    sync() {
+      /* Nothing to take in: `catchUp` did. */
+    },
+    commit() {
+      /* Nothing to save here: `write` stores the difference. */
+    },
   }
 }
 
@@ -200,7 +209,7 @@ function filesIn(db: Queryable): FileStore {
 }
 
 /** Loaded on demand, like everywhere else the prototype's rules are used by value. */
-async function rules(): Promise<typeof import('@repo/mocks')> {
+async function rules(): Promise<typeof Mocks> {
   return await import('@repo/mocks')
 }
 
@@ -251,7 +260,9 @@ async function write(
       if (response.status !== 204) return response
       const changes = changesOf(copy)
       if (changes.length === 0) return response
-      const [head] = await tx.query('UPDATE store_meta SET seq = seq + 1 WHERE id = 1 RETURNING seq')
+      const [head] = await tx.query(
+        'UPDATE store_meta SET seq = seq + 1 WHERE id = 1 RETURNING seq',
+      )
       if (!head) throw new Error('The store was not set up')
       const seq = whole(head, 'seq')
       await tx.query(
@@ -349,7 +360,8 @@ function names(encoded: string): ResourceName[] {
 
 /**
  * What changed after `since`, made by anyone but `origin`: resource names, never
- * data. A cursor ahead of the store (it was replaced) means everything changed.
+ * data. A caller that names no origin hears of every change, the operator's
+ * included. A cursor ahead of the store (it was replaced) means everything changed.
  */
 export async function changesSince(
   since: number | undefined,
@@ -358,7 +370,8 @@ export async function changesSince(
   const records = await database().query(
     `SELECT m.seq AS head, c.resources
      FROM store_meta m
-     LEFT JOIN store_changes c ON c.seq > $1::bigint AND c.origin IS DISTINCT FROM $2
+     LEFT JOIN store_changes c
+       ON c.seq > $1::bigint AND ($2::text IS NULL OR c.origin IS DISTINCT FROM $2::text)
      WHERE m.id = 1`,
     [since ?? Number.MAX_SAFE_INTEGER, origin],
   )

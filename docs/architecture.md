@@ -151,6 +151,8 @@ Everything an organizer makes can be deleted, and nothing is erased.
 - **Session day is local-first.** The board reads and writes a local store (IndexedDB on web, SQLite on native). Every action is a match event with a client-generated ID and timestamp. The UI is identical online and offline, with a queue indicator.
 - **Collections are the seam.** The intended session-day engine is PowerSync through the TanStack DB PowerSync collection, scoped to session-day data only. In the mock phase, local-only collections stand in, with simulated offline, second device and conflict.
 
+**What is true now (2026-12-07, docs/backend.md):** in a build with `VITE_PROTOTYPE=0` the same collections read the real API. Realtime is interim: the page polls `GET /api/v1/changes?since=` (resource names only, leaving out what the same page wrote) and reads the named lists again; no vendor, no local-first store yet.
+
 Two constraints on the PowerSync use:
 
 1. **Named exception to "the API is the only door".** PowerSync sync rules decide which rows reach which device, which is a second authorization system. It is accepted only for session-day data and must mirror `can()`.
@@ -161,6 +163,8 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; online-on
 **Unverified**: TanStack DB 1.0 release-candidate status (secondary source only; official pages seen still said beta); the PowerSync collection is labelled Alpha; no Expo-specific guidance found for TanStack DB persistence.
 
 ## 10. The mock phase
+
+**What is true now (2026-12-07, docs/backend.md):** the mock is the default build. A build with `VITE_PROTOTYPE=0` starts no mock server: the app's own server answers the contract from Postgres, running the handlers of `@repo/mocks` one command at a time on a private copy and storing the difference (the interim store). Sign-in there is an operator-made link; there are no personas.
 
 - **The UI only ever calls `@repo/api-client`.** Mock Service Worker handlers in `@repo/mocks` answer those calls, including delays, errors and permission denials.
 - **Fidelity is split on purpose:**
@@ -567,6 +571,8 @@ Only the first four mappings were explicitly agreed; the rest are taken from the
 | `MediaNote` | A note pinned to a place of a photo or video and, on a video, to a stretch of time |
 
 ## 14. Hosting and operations
+
+**What is true now (2026-12-07, docs/backend.md):** the first real API is not a separate service: it is server routes of the web app (`/api/v1`, `/api/admin`), meant for Vercel with Neon Postgres, and PGlite in a folder for local development (`DATABASE_URL=pglite://...`). No worker, queue or telemetry yet; the operator works through `apps/web/scripts/backend.mjs`.
 
 - **Web**: Vercel, with a preview deployment per pull request and a stable private URL from the main branch, behind deployment protection until the name is cleared. Source on GitHub.
 - **API and worker**: Docker containers on AWS ECS Fargate in sa-east-1, defined as infrastructure-as-code (Terraform or SST, not chosen).

@@ -12,3 +12,6 @@ dist/
 
 playwright-report/
 test-results/
+
+# Local development database (PGlite) and scratch files
+.data/

@@ -12,9 +12,11 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
+import { Route as SairRouteImport } from './routes/sair'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
+import { Route as EntrarIndexRouteImport } from './routes/entrar/index'
 import { Route as EntrarTokenRouteImport } from './routes/entrar/$token'
 import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
 import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
@@ -96,6 +98,11 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
   path: '/manifest.webmanifest',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SairRoute = SairRouteImport.update({
+  id: '/sair',
+  path: '/sair',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -109,6 +116,11 @@ const CatalogIndexRoute = CatalogIndexRouteImport.update({
 const DevIndexRoute = DevIndexRouteImport.update({
   id: '/dev/',
   path: '/dev/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarIndexRoute = EntrarIndexRouteImport.update({
+  id: '/entrar/',
+  path: '/entrar/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EntrarTokenRoute = EntrarTokenRouteImport.update({
@@ -487,10 +499,12 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/sair': typeof SairRoute
   '/entrar/$token': typeof EntrarTokenRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
+  '/entrar/': typeof EntrarIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
@@ -559,10 +573,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/sair': typeof SairRoute
   '/entrar/$token': typeof EntrarTokenRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/dev': typeof DevIndexRoute
+  '/entrar': typeof EntrarIndexRoute
   '/api/admin/$': typeof ApiAdminSplatRoute
   '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir': typeof AppDescobrirIndexRoute
@@ -629,10 +645,12 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/sair': typeof SairRoute
   '/entrar/$token': typeof EntrarTokenRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
+  '/entrar/': typeof EntrarIndexRoute
   '/app/campeonatos/$competitionId': typeof AppCampeonatosCompetitionIdRouteRouteWithChildren
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
@@ -704,10 +722,12 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/manifest.webmanifest'
+    | '/sair'
     | '/entrar/$token'
     | '/app/'
     | '/catalog/'
     | '/dev/'
+    | '/entrar/'
     | '/app/campeonatos/$competitionId'
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
@@ -776,10 +796,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/manifest.webmanifest'
+    | '/sair'
     | '/entrar/$token'
     | '/app'
     | '/catalog'
     | '/dev'
+    | '/entrar'
     | '/api/admin/$'
     | '/api/v1/$'
     | '/app/descobrir'
@@ -845,10 +867,12 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/manifest.webmanifest'
+    | '/sair'
     | '/entrar/$token'
     | '/app/'
     | '/catalog/'
     | '/dev/'
+    | '/entrar/'
     | '/app/campeonatos/$competitionId'
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
@@ -919,9 +943,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
+  SairRoute: typeof SairRoute
   EntrarTokenRoute: typeof EntrarTokenRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   DevIndexRoute: typeof DevIndexRoute
+  EntrarIndexRoute: typeof EntrarIndexRoute
   ApiAdminSplatRoute: typeof ApiAdminSplatRoute
   ApiV1SplatRoute: typeof ApiV1SplatRoute
   CCompetitionIdIndexRoute: typeof CCompetitionIdIndexRoute
@@ -951,6 +977,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ManifestDotwebmanifestRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sair': {
+      id: '/sair'
+      path: '/sair'
+      fullPath: '/sair'
+      preLoaderRoute: typeof SairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/app/': {
       id: '/app/'
       path: '/'
@@ -970,6 +1003,13 @@ declare module '@tanstack/react-router' {
       path: '/dev'
       fullPath: '/dev/'
       preLoaderRoute: typeof DevIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar/': {
+      id: '/entrar/'
+      path: '/entrar'
+      fullPath: '/entrar/'
+      preLoaderRoute: typeof EntrarIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/entrar/$token': {
@@ -1630,9 +1670,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
+  SairRoute: SairRoute,
   EntrarTokenRoute: EntrarTokenRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   DevIndexRoute: DevIndexRoute,
+  EntrarIndexRoute: EntrarIndexRoute,
   ApiAdminSplatRoute: ApiAdminSplatRoute,
   ApiV1SplatRoute: ApiV1SplatRoute,
   CCompetitionIdIndexRoute: CCompetitionIdIndexRoute,
