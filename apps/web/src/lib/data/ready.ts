@@ -4,10 +4,7 @@ import { collections, preloadAll } from './collections'
 
 export type DataState = 'loading' | 'ready' | 'failed'
 
-/**
- * Whether all of the app's data has arrived. `DataGate` renders only when it
- * is `ready`, so "still loading" is never mistaken for "does not exist".
- */
+/** Whether all of the app's data has arrived, for `DataGate`. */
 export function useDataState(): DataState {
   const [state, setState] = useState<DataState>('loading')
   useEffect(() => {
@@ -73,10 +70,9 @@ function arrival(name: ResourceName): Promise<void> | FulfilledReactPromise<void
 }
 
 /**
- * Suspends the caller until the named resources have their first rows, so
- * "still loading" is never read as "does not exist". Every read hook of the
- * data layer calls it with what it reads. Throws `DataLoadFailed` to the
- * nearest error boundary when one cannot be loaded.
+ * Suspends until the named resources have their first rows. Every read hook
+ * of the data layer calls it with what it reads. Throws `DataLoadFailed` when
+ * one cannot be loaded.
  */
 export function useReady(...names: readonly ResourceName[]): void {
   /*

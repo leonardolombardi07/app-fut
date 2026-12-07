@@ -23,7 +23,7 @@ import { collections } from './collections'
 import { useReady } from './ready'
 
 /*
- * Read side. Each hook is one narrow live query: it re-renders its caller only
+ * Each hook is one narrow live query: it re-renders its caller only
  * when rows it selected change. Joins and projections are done by the caller
  * with the pure functions from @repo/domain.
  */
@@ -59,7 +59,6 @@ export function useVenue(venueId: VenueId) {
   ).data
 }
 
-/** Who changed a shared venue, newest first. */
 export function useVenueChanges(venueId: VenueId) {
   useReady('venueChanges')
   return useLiveQuery((q) =>
@@ -113,7 +112,6 @@ export function useMemberships(groupId: GroupId) {
   ).data
 }
 
-/** Every membership of one player, across groups. */
 export function useMembershipsOf(playerId: PlayerId) {
   useReady('memberships')
   return useLiveQuery((q) =>
@@ -176,7 +174,6 @@ export function useAttendancesOfSessions(sessionIds: SessionId[]) {
   ).data
 }
 
-/** One person's answers everywhere: the peladas they were on the list of, in any group. */
 export function useAttendancesOf(playerId: PlayerId) {
   useReady('attendances')
   return useLiveQuery((q) =>
@@ -191,10 +188,7 @@ export function useSessionTeams(sessionId: SessionId) {
   ).data
 }
 
-/**
- * What was said about the session's next match, shared by everyone on the
- * day. `undefined`: nothing was said, so the next match is the proposal.
- */
+/** `undefined`: nothing was said, so the next match is the proposal. */
 export function useNextMatch(sessionId: SessionId) {
   useReady('nextMatches')
   return useLiveQuery((q) =>
@@ -203,10 +197,9 @@ export function useNextMatch(sessionId: SessionId) {
 }
 
 /**
- * The drafts of a day's or a championship's teams, oldest first
- * (design/day-teams.md section 7). Only who may edit the teams is shown them.
- * Drafts are few, so the context is matched here rather than in the query;
- * the caller keeps `context` stable (the compiler memoizes its literal).
+ * Only who may edit the teams is shown them (design/day-teams.md 7.4). Drafts
+ * are few, so the context is matched here rather than in the query; the
+ * caller keeps `context` stable (the compiler memoizes its literal).
  */
 export function useTeamDrafts(context: TeamDraftContext) {
   useReady('teamDrafts')
@@ -220,11 +213,7 @@ export function useTeamDrafts(context: TeamDraftContext) {
   )
 }
 
-/**
- * The rules a day prepares its next match by: its own, else its group's,
- * else the defaults (`rotationRulesOf`). Takes the session the screen already
- * read, so a change to the day's rules shows at once.
- */
+/** Takes the session the screen already read, so a change to the day's rules shows at once. */
 export function useRotationRules(session: Pick<Session, 'groupId' | 'rotation'>): RotationRules {
   useReady('groups')
   const group = useLiveQuery((q) =>
@@ -258,11 +247,6 @@ export function useGroupPlay(groupId: GroupId): Play {
   )
 }
 
-/**
- * What a pelada plays: the format of its own court, else its group's usual
- * one, and the day's own team size (`sessionPlay`). Takes the session the
- * screen already read.
- */
 export function useSessionPlay(
   session: Pick<Session, 'groupId' | 'venueId' | 'courtId' | 'playersPerTeam'>,
 ): Play {
@@ -316,7 +300,6 @@ export function useLedger(groupId: GroupId) {
   ).data
 }
 
-/** The group's rateios: people who share expenses apart from the pot. */
 export function usePools(groupId: GroupId) {
   useReady('pools')
   return useLiveQuery((q) =>
@@ -329,7 +312,6 @@ export function useCompetitions() {
   return useLiveQuery((q) => q.from({ row: collections().competitions })).data
 }
 
-/** The championships one group runs. */
 export function useGroupCompetitions(groupId: GroupId) {
   useReady('competitions')
   return useLiveQuery((q) =>
@@ -347,11 +329,7 @@ export function useCompetition(competitionId: CompetitionId) {
   ).data
 }
 
-/**
- * The group behind an open pelada or championship, for the shell, which knows
- * only the ids in the address. Either may be absent, and an open championship
- * has no group.
- */
+/** Either may be absent, and an open championship has no group. */
 export function useGroupIdBehind(
   sessionId: SessionId | undefined,
   competitionId: CompetitionId | undefined,
@@ -378,7 +356,6 @@ export function useRulings(competitionId: CompetitionId) {
   ).data
 }
 
-/** The rulings of several championships, e.g. the divisions of a season. */
 export function useRulingsIn(competitionIds: CompetitionId[]) {
   useReady('rulings')
   return useLiveQuery((q) =>
@@ -388,7 +365,6 @@ export function useRulingsIn(competitionIds: CompetitionId[]) {
   ).data
 }
 
-/** A championship's history, oldest first. */
 export function useCompetitionLog(competitionId: CompetitionId) {
   useReady('competitionLog')
   return useLiveQuery((q) =>
@@ -399,7 +375,6 @@ export function useCompetitionLog(competitionId: CompetitionId) {
   ).data
 }
 
-/** When the viewer last read a championship's notices. */
 export function useNoticesSeen(competitionId: CompetitionId, playerId: PlayerId) {
   useReady('noticesSeen')
   return useLiveQuery((q) =>
@@ -414,7 +389,6 @@ export function useSeriesList() {
   return useLiveQuery((q) => q.from({ row: collections().series })).data
 }
 
-/** The seasons-and-divisions leagues one group runs. */
 export function useGroupSeries(groupId: GroupId) {
   useReady('series')
   return useLiveQuery((q) =>
@@ -429,7 +403,6 @@ export function usePolls(sessionId: SessionId) {
   ).data
 }
 
-/** The polls of many sessions at once, e.g. a list of days with their winners. */
 export function usePollsOfSessions(sessionIds: SessionId[]) {
   useReady('polls')
   return useLiveQuery((q) =>
@@ -448,9 +421,8 @@ export function useOpenCalls() {
 }
 
 /**
- * Every review of one player in a group, withdrawn ones included (the
- * reviewer's own history shows them). Read them through `reviewSummary`,
- * `reviewTrend` and `reviewAccess`: who reviewed is for the organizers only.
+ * Withdrawn ones included. Read them through `reviewSummary`, `reviewTrend`
+ * and `reviewAccess`: who reviewed is for `reviews.view` only.
  */
 export function usePlayerReviews(groupId: GroupId, playerId: PlayerId) {
   useReady('reviews')
@@ -461,7 +433,7 @@ export function usePlayerReviews(groupId: GroupId, playerId: PlayerId) {
   ).data
 }
 
-/** The viewer's own reviews in a group, withdrawn ones included: who they reviewed and when. */
+/** Withdrawn ones included. */
 export function useMyReviews(groupId: GroupId, reviewerId: PlayerId) {
   useReady('reviews')
   return useLiveQuery((q) =>
@@ -471,7 +443,6 @@ export function useMyReviews(groupId: GroupId, reviewerId: PlayerId) {
   ).data
 }
 
-/** The log of a group's attribute edits: where the overall's rises and falls come from. */
 export function useAttributeChanges(groupId: GroupId) {
   useReady('attributeChanges')
   return useLiveQuery((q) =>
@@ -479,7 +450,6 @@ export function useAttributeChanges(groupId: GroupId) {
   ).data
 }
 
-/** The log of people an admin let in although the entry policy said no. */
 export function useOverrides(groupId: GroupId) {
   useReady('overrides')
   return useLiveQuery((q) =>

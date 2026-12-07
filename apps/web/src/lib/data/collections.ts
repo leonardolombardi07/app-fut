@@ -5,14 +5,11 @@ import { QueryClient } from '@tanstack/react-query'
 import { api, ensureBackend } from './backend'
 import { readSettled } from './write-queue'
 
-/*
- * One API-backed collection per resource, kept in memory. Browser only: created
- * lazily on first use, by routes rendered with `ssr: false`.
- */
+/* Browser only: created lazily on first use, by routes rendered with `ssr: false`. */
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    /* Rows are read again only when a command or a signal says they changed. */
+    /* Never read again by age or focus: only through `refresh` or a retry. */
     queries: { staleTime: Infinity, retry: 1, refetchOnWindowFocus: false },
   },
 })
@@ -480,7 +477,6 @@ const hotData = import.meta.hot?.data as HotData | undefined
 
 let cached: Collections | undefined = hotData?.collections
 
-/** The collections, created on first use. Browser only. */
 export function collections(): Collections {
   if (cached) return cached
   if (typeof window === 'undefined') {
@@ -492,13 +488,11 @@ export function collections(): Collections {
   return all
 }
 
-/** Reload the given resources from the API, e.g. after a command changed them. */
 export async function refresh(names: readonly ResourceName[]): Promise<void> {
   const all = collections()
   await Promise.all(names.map((name) => all[name].utils.refetch()))
 }
 
-/** Resolves when every collection has its first rows. */
 export async function preloadAll(): Promise<void> {
   await Promise.all(Object.values(collections()).map((collection) => collection.preload()))
 }

@@ -21,10 +21,9 @@ export const changeSeqHeader = 'x-change-seq'
 /** `GET`, with `since`: which resources changed after that point. */
 export const changesPath = '/api/v1/changes'
 
-/** Where a sign-in link lands: `/entrar/{token}`. */
+/** `/entrar/{token}`. */
 export const signInPath = '/entrar'
 
-/** The value of a cookie in a `Cookie` header or in `document.cookie`. */
 export function cookieValue(cookies: string, name: string): string | undefined {
   for (const part of cookies.split(';')) {
     const [key, ...rest] = part.trim().split('=')

@@ -33,17 +33,15 @@ export function isPublicResource(name: string): name is PublicResource {
   return (publicResources as readonly string[]).includes(name)
 }
 
-/** The championship an id or an address names, if it is in sight. */
 export function competitionAt(visible: Visible, address: string): Competition | undefined {
   /*
-   * By id only, until championships have addresses (docs/backend.md, "Custom
-   * addresses"). Then: the id first, so an address that looks like another
+   * By id only, until championships have addresses (docs/backend.md "Work
+   * packages"). Then: the id first, so an address that looks like another
    * championship's id never wins over it.
    */
   return visible('competitions').find((row) => row.id === address)
 }
 
-/** Every text anywhere inside `value`. */
 function texts(value: unknown, found: Set<string>): void {
   if (typeof value === 'string') found.add(value)
   else if (Array.isArray(value)) for (const item of value) texts(item, found)
@@ -55,12 +53,11 @@ function texts(value: unknown, found: Set<string>): void {
 /** A venue as a stranger may see it: where it is, never who runs it or what it charges. */
 function publicVenue(venue: Venue): Venue {
   const rest = { ...venue }
-  /* Who added a place is not a stranger's to know. */
   delete rest.addedBy
   return { ...rest, contact: {}, staff: [], rates: [], claim: { kind: 'unclaimed' } }
 }
 
-/** A player as a stranger may see them: a name. No picture, contact, age or anything else. */
+/** A player as a stranger may see them: a name, nothing else. */
 function publicPlayer(player: Player): Player {
   return {
     id: player.id,
@@ -72,7 +69,6 @@ function publicPlayer(player: Player): Player {
   }
 }
 
-/** The rows of `resource` a visitor to this championship's page gets. */
 export function publicRows(visible: Visible, address: string, resource: PublicResource): unknown[] {
   const competition = competitionAt(visible, address)
   if (!competition) return []

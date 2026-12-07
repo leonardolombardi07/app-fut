@@ -12,12 +12,7 @@ import { collections } from './collections'
 import { useReady } from './ready'
 import { send } from './send'
 
-/*
- * What a championship's overview adds to it: what the organizers
- * write about it, and the vote for its awards. Both are confirmed first.
- */
-
-/** The polls of a championship's awards: none for an award until its first ballot. */
+/** None for an award until its first ballot. */
 export function useCompetitionPolls(competitionId: CompetitionId): CompetitionPoll[] {
   useReady('competitionPolls')
   return useLiveQuery((q) =>
@@ -38,10 +33,7 @@ export function setCompetitionDescription(input: {
   })
 }
 
-/**
- * Close the awards' vote before its days run out. Nothing reopens it, so the
- * screen asks first.
- */
+/** Before its days run out. Nothing reopens it, so the screen asks first. */
 export function closeCompetitionVote(input: { competitionId: string }): Promise<boolean> {
   return send('closeCompetitionVote', { competitionId: CompetitionId.parse(input.competitionId) })
 }

@@ -6,9 +6,8 @@ import { useReady } from './ready'
 import { useAllSessions, usePlayers, useVouches } from './queries'
 
 /*
- * What the network may see about people outside the viewer's groups. The mock
- * sends every row to everyone, so the card is projected here from raw rows;
- * the real API serves the card itself and never the rows behind it
+ * The mock sends every row to everyone, so the card is projected here from raw
+ * rows; the real API serves the card itself and never the rows behind it
  * (architecture.md 10 "What the mock fakes").
  */
 

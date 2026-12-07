@@ -2,9 +2,8 @@ import { type ResourceName } from '@repo/domain'
 
 /*
  * The write queue and the read barrier (architecture.md 19 "Writing and
- * reading together"): commands go one at a time, in order, since team edits
- * are compare-and-set and build on each other; a read never erases a write
- * still on its way.
+ * reading together"): commands go one at a time, in order; a read never
+ * erases a write still on its way.
  */
 
 let tail: Promise<unknown> = Promise.resolve()

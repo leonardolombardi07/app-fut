@@ -78,8 +78,6 @@ import { reportStale, send, sendOptimistic } from './send'
  * and to `undefined` or `false` after reporting the failure.
  */
 
-/* ---------------------------- Groups and members --------------------------- */
-
 export async function createGroup(input: {
   name: string
   icon?: GroupIcon
@@ -98,10 +96,7 @@ export async function createGroup(input: {
   return applied ? groupId : undefined
 }
 
-/**
- * Add people to a group as guests without accounts; they claim their profile
- * later.
- */
+/** Guests without accounts; they claim their profile later. */
 export async function addPlayers(input: {
   groupId: string
   players: { firstName: string; lastName?: string; position?: Position }[]
@@ -115,14 +110,13 @@ export async function addPlayers(input: {
   return players.map((person) => person.playerId)
 }
 
-/** Someone to add, as far as they are known: everything but the ids, which are made here. */
+/** Everything but the ids, which are made here. */
 export type NewPerson = Omit<
   CommandInput<'addPlayers'>['players'][number],
   'playerId' | 'membershipId' | 'photo'
 >
 
 /**
- * Add one person with what the organizer already knows of them, in one write.
  * Empty attributes and playstyles are not sent: unknown is not rated. The
  * photo is uploaded first, for the id the person is about to get; if that
  * fails nothing is added.
@@ -130,7 +124,6 @@ export type NewPerson = Omit<
 export async function addPlayer(input: {
   groupId: string
   person: NewPerson
-  /** The cropped square from the photo editor. */
   photo?: Blob
 }): Promise<PlayerId | undefined> {
   const playerId = PlayerId.parse(newId())
@@ -189,11 +182,6 @@ export function updatePlayerDetails(input: {
   return send('updatePlayerDetails', input)
 }
 
-/**
- * Give a player a new photo, the cropped square from the photo editor: it is
- * uploaded, then set like any other detail.
- * Resolves to the new photo's id, or `undefined` after reporting why not.
- */
 export async function setPlayerPhoto(input: {
   playerId: string
   photo: Blob
@@ -209,9 +197,8 @@ export function setEntryPolicy(input: { groupId: string; policy: EntryRule }): P
 }
 
 /**
- * Optimistic: the editor saves as it is used. Each write is one more line in
- * the attribute log, written here as the API writes it, so the overall's rise
- * or fall shows at once.
+ * Each write is one more line in the attribute log, written here too, so the
+ * overall's rise or fall shows at once.
  */
 export function setAttributes(input: {
   membershipId: string
@@ -243,10 +230,9 @@ export function setAttributes(input: {
 }
 
 /**
- * A table's save: everyone edited there, as one batch, so each gets one
- * snapshot dated alike. Confirmed, not optimistic: it is a deliberate save of
- * many people, not a live edit, and the table keeps its draft until it lands.
- * An entry may equal what is stored, which logs a snapshot with no change.
+ * One batch, so each gets one snapshot dated alike. Confirmed, not
+ * optimistic: the table keeps its draft until it lands. An entry may equal
+ * what is stored, which logs a snapshot with no change.
  */
 export function saveAttributes(input: {
   groupId: string
@@ -265,7 +251,7 @@ export function saveAttributes(input: {
   })
 }
 
-/** Optimistic like the attributes beside it: a tap on a playstyle shows at once. */
+/** Optimistic: a tap on a playstyle shows at once. */
 export function setPlaystyles(input: {
   membershipId: string
   playstyles: readonly AnyPlaystyle[]
@@ -280,7 +266,6 @@ export function setPlaystyles(input: {
   }).saved
 }
 
-/** Say two people should play together or apart, or forget it. */
 export function setTie(input: {
   groupId: string
   a: string
@@ -290,7 +275,6 @@ export function setTie(input: {
   return send('setTie', input)
 }
 
-/** How a group shows itself. Only the fields given are sent. */
 export function setGroupIdentity(input: {
   groupId: string
   name?: string
@@ -303,7 +287,6 @@ export function setGroupIdentity(input: {
   return send('setGroupIdentity', { ...input, groupId: GroupId.parse(input.groupId) })
 }
 
-/** How the group usually decides its next match: all five rules at once. */
 export function setGroupRotation(input: {
   groupId: string
   rotation: RotationRules
@@ -312,8 +295,8 @@ export function setGroupRotation(input: {
 }
 
 /**
- * The group's prices. A price is a setting and moves no money, unlike a
- * charge, which is corrected by a reversal. Confirmed, never optimistic.
+ * A price is a setting and moves no money, unlike a charge, which is
+ * corrected by a reversal. Confirmed, never optimistic.
  */
 export function setGroupFees(input: {
   groupId: string
@@ -333,10 +316,7 @@ export async function createInvite(input: {
   return applied ? inviteId : undefined
 }
 
-/**
- * What an invite link does on first use: create a guest Player with no account,
- * add them to the group, and record their answer. Sent with no actor at all.
- */
+/** An invite link's first use: a guest Player with no account. Sent with no actor at all. */
 export async function joinByInvite(input: {
   inviteId: string
   firstName: string
@@ -354,8 +334,6 @@ export async function joinByInvite(input: {
   )
   return applied ? playerId : undefined
 }
-
-/* --------------------------------- Sessions -------------------------------- */
 
 export async function createSession(input: {
   groupId: string
@@ -402,10 +380,7 @@ export function setSessionDescription(input: {
   })
 }
 
-/**
- * When the day is meant to be and when it really was, all four at once.
- * Compare-and-set: refused if someone changed the times since they were read.
- */
+/** Compare-and-set: refused if someone changed the times since they were read. */
 export function setSessionTimes(input: {
   sessionId: string
   times: SessionTimes
@@ -456,8 +431,8 @@ export function cancelSession(input: { sessionId: string }): Promise<boolean> {
 }
 
 /**
- * Record a player's answer. Changing an answer re-stamps the time, so someone
- * who drops out and comes back goes to the end of the line.
+ * Changing an answer re-stamps the time, so someone who drops out and comes
+ * back goes to the end of the line.
  */
 export function answerSession(
   input: { sessionId: string; playerId: string; answer: 'in' | 'out' },
@@ -486,9 +461,8 @@ export function startSession(input: { sessionId: string }): Promise<boolean> {
 }
 
 /**
- * Close the session and open the best-player poll for everyone who was there;
- * the server also records the court price among those present. Confirmed, as
- * money is: the poll and the recap reach the whole group.
+ * The server also opens the best-player poll and records the court price
+ * among those present. Confirmed, as money is.
  */
 export function finishSession(input: { sessionId: string }): Promise<boolean> {
   return send('finishSession', {
@@ -498,29 +472,24 @@ export function finishSession(input: { sessionId: string }): Promise<boolean> {
   })
 }
 
-/* --------------------------------- Matches --------------------------------- */
-
 type MatchUp = {
   sessionId: string
   home: TeamSheet
   away: TeamSheet
   /** The teams themselves changed, as in a mix. */
   keepAsTeams: boolean
-  /** Where it is played. Absent: the session's default. */
+  /** Absent: the session's default. */
   place?: MatchPlace
 }
 
-/** A match that starts now. The API also clears the plan for the next match, which this one was. */
+/** The API also clears the plan for the next match, which this one was. */
 export async function startSessionMatch(input: MatchUp): Promise<MatchId | undefined> {
   const matchId = MatchId.parse(newId())
   const started = await send('startSessionMatch', { ...input, matchId, at: now() })
   return started ? matchId : undefined
 }
 
-/**
- * A match entered after it happened. Confirmed first: there is no rush. Extra
- * time, a shoot-out or who won a level game go in the same write.
- */
+/** Extra time, a shoot-out or who won a level game go in the same write. */
 export async function recordMatch(
   input: MatchUp &
     DeciderInput & {
@@ -561,10 +530,9 @@ export function discardMatch(input: { matchId: string }): Promise<boolean> {
 }
 
 /**
- * When a match was meant to be and when it really was, all four at once, as
- * a session's times. Compare-and-set: refused if someone changed them since
- * they were read. Correcting a live match's start moves its clock, as it
- * should: the clock is read from it.
+ * All four at once. Compare-and-set: refused if someone changed them since
+ * they were read. Correcting a live match's start moves its clock: the clock
+ * is read from it.
  */
 export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
@@ -573,10 +541,7 @@ export function setMatchTimes(input: { matchId: string; times: MatchTimes }): Pr
   return send('setMatchTimes', { matchId, before: matchTimesOf(match), after: input.times })
 }
 
-/**
- * Home becomes away in a session match. Confirmed first, and refused if
- * someone swapped them since: swapping again is the way back.
- */
+/** Refused if someone swapped them since: swapping again is the way back. */
 export function swapMatchSides(input: { matchId: string }): Promise<boolean> {
   const matchId = MatchId.parse(input.matchId)
   const match = collections().matches.get(matchId)
@@ -584,9 +549,7 @@ export function swapMatchSides(input: { matchId: string }): Promise<boolean> {
   return send('swapMatchSides', { matchId, homeTeamId: match.homeTeamId })
 }
 
-/**
- * The colours one side wore in this match, over its team's. Confirmed first.
- */
+/** The colours one side wore in this match, over its team's. */
 export function setMatchColours(input: {
   matchId: string
   side: Side
@@ -616,7 +579,7 @@ export function reopenMatch(input: { matchId: string }): Promise<boolean> {
 
 /**
  * Say who won a level game when no shoot-out score is known, by penalties
- * (the default) or by lots. Any match. The score does not change.
+ * (the default) or by lots. The score does not change.
  */
 export function recordDecider(input: {
   matchId: string
@@ -634,7 +597,7 @@ export function recordDecider(input: {
   })
 }
 
-/** Say that a score-only goal was yours. It counts once a teammate or the organizer confirms. */
+/** It counts once a teammate or the organizer confirms. */
 export function claimGoal(input: { matchId: string; goalId: string }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
   return send('claimGoal', {
@@ -646,10 +609,7 @@ export function claimGoal(input: { matchId: string; goalId: string }): Promise<b
   })
 }
 
-/**
- * Confirm or reject someone's claim. Confirmed first: stats change only when
- * the API agrees. Trust, so it is settled once.
- */
+/** Confirmed first: stats change only when the API agrees. Trust, so it is settled once. */
 export function settleClaim(input: {
   matchId: string
   claimId: string
@@ -665,7 +625,6 @@ export function settleClaim(input: {
   })
 }
 
-/* ---------------------------------- Ledger --------------------------------- */
 /*
  * Money is never optimistic: a wrong entry is corrected by a reversal, or an
  * expense by a newer version of it, both in the log.
@@ -684,9 +643,8 @@ function extras(input: EntryExtras): { note?: string; attachments?: AttachmentId
 }
 
 /**
- * Money handed from one party to another: a player paying the pot, the pot
- * paying someone back. With `replacesId` it is an edit: the new version takes
- * the place of the old, which stays in the log. Money: confirmed first.
+ * With `replacesId` it is an edit: the new version takes the place of the
+ * old, which stays in the log.
  */
 export function registerPayment(
   input: {
@@ -737,9 +695,8 @@ export function addCharge(
 }
 
 /**
- * Record what was spent and how it is divided. With `replacesId` it is an edit:
- * the new version takes the place of the old, which stays in the log. The
- * server resolves the split to centavos, as `resolveSplit` previews it.
+ * With `replacesId` it is an edit, as with payments. The server resolves the
+ * split to centavos, as `resolveSplit` previews it.
  */
 export function recordExpense(
   input: {
@@ -776,7 +733,6 @@ export function recordExpense(
   })
 }
 
-/** A rateio: a name and the people who share its expenses. */
 export async function createPool(input: {
   groupId: string
   name: string
@@ -792,7 +748,7 @@ export async function createPool(input: {
   return applied ? poolId : undefined
 }
 
-/** Rename a rateio or change who is in it. What anyone already spent there stays. */
+/** What anyone already spent there stays. */
 export function editPool(input: {
   poolId: string
   name: string
@@ -805,7 +761,7 @@ export function editPool(input: {
   })
 }
 
-/** Mark a fee as paid: a payment from its player to the pot, for its amount, that names it. */
+/** A payment from its player to the pot, for its amount, that names it. */
 export function markPaid(input: {
   groupId: string
   chargeId: string
@@ -822,12 +778,12 @@ export function markPaid(input: {
   })
 }
 
-/** Correct a wrong entry by appending its reversal. The original stays in the log. */
+/** The original stays in the log. */
 export function reverseEntry(input: { targetId: string }): Promise<boolean> {
   return send('reverseEntry', { targetId: input.targetId, entryId: LedgerEntryId.parse(newId()) })
 }
 
-/** Charge the drop-in fee to every drop-in player present, once per session. */
+/** Every drop-in player present, once per session. */
 export function chargeDropIns(input: { sessionId: string }): Promise<boolean> {
   return send('chargeDropIns', input)
 }
@@ -842,9 +798,7 @@ export function splitCourt(input: { sessionId: string }): Promise<boolean> {
   return send('splitCourt', { ...input, entryId: LedgerEntryId.parse(newId()) })
 }
 
-/**
- * What members may do and see in the caixa. A setting: it changes no money.
- */
+/** A setting: it changes no money. */
 export function setLedgerSettings(input: {
   groupId: string
   settings: LedgerSettings
@@ -855,16 +809,13 @@ export function setLedgerSettings(input: {
   })
 }
 
-/* ---------------------------------- Polls ---------------------------------- */
-
 export function castVote(input: { pollId: string; choiceId: string }): Promise<boolean> {
   return send('castVote', { pollId: PollId.parse(input.pollId), choiceId: input.choiceId })
 }
 
 /**
- * The viewer's ranking of the best of a session, sent whole: it is built as a
- * draft and submitted, so dragging never waits on the API. An empty ranking
- * takes it back.
+ * Sent whole: it is built as a draft and submitted, so dragging never waits
+ * on the API. An empty ranking takes it back.
  */
 export function submitBallot(input: {
   sessionId: string
@@ -882,7 +833,6 @@ export function submitBallot(input: {
   })
 }
 
-/* ---------------------------------- Trust ---------------------------------- */
 /* Trust is a statement others act on: confirmed first, and never quietly taken back. */
 
 export function vouchFor(input: { groupId: string; playerId: string }): Promise<boolean> {
@@ -894,14 +844,12 @@ export function vouchFor(input: { groupId: string; playerId: string }): Promise<
  * taking a review back, in sight, from the player's reviews.
  */
 
-/** Review a player: the main score and whatever attributes were also rated. */
 export function reviewPlayer(
   input: Omit<CommandInput<'reviewPlayer'>, 'reviewId'>,
 ): Promise<boolean> {
   return send('reviewPlayer', { ...input, reviewId: ReviewId.parse(newId()) })
 }
 
-/** Take back one of the viewer's own reviews. */
 export function withdrawReview(input: { reviewId: string }): Promise<boolean> {
   return send('withdrawReview', input)
 }
@@ -919,13 +867,11 @@ export function verifyIdentity(input: { playerId: string }): Promise<boolean> {
   return send('verifyIdentity', input)
 }
 
-/* -------------------------------- Discovery -------------------------------- */
 /* Applicants and other groups act on these: confirmed first. */
 
 /** A command's input without its caller-made ids, one kind at a time. */
 type WithoutIds<Input, Ids extends PropertyKey> = Input extends unknown ? Omit<Input, Ids> : never
 
-/** Ask the network to fill a gap. The kind says what for: a session, a team, or teams. */
 export function openCall(input: WithoutIds<CommandInput<'openCall'>, 'callId'>): Promise<boolean> {
   return send('openCall', { ...input, callId: OpenCallId.parse(newId()) })
 }
@@ -991,8 +937,6 @@ export function withdrawAvailability(input: { availabilityId: string }): Promise
   return send('withdrawAvailability', input)
 }
 
-/* ------------------------------ Player position ----------------------------- */
-
 /** A member's main position, or none (`null`): a player may have no position. */
 export function setMemberPosition(input: {
   membershipId: string
@@ -1004,11 +948,9 @@ export function setMemberPosition(input: {
   })
 }
 
-/* -------------------------------- Court cost -------------------------------- */
-
 /**
- * What the day's court costs, shared by those present. Money: confirmed first,
- * never optimistic. Refused once the court expense stands in the caixa.
+ * Money: confirmed first, never optimistic. Refused once the court expense
+ * stands in the caixa.
  */
 export function setSessionCourtCost(input: {
   sessionId: string
@@ -1020,13 +962,10 @@ export function setSessionCourtCost(input: {
   })
 }
 
-/* ------------------------- People already in the app ------------------------ */
-
 /**
- * Bring someone already in the app into a group. A profile nobody
- * claimed joins at once: `added`. Someone with an account is asked first and
- * joins when they accept: `invited`. `code` is the code they were found by,
- * when that is how. Confirmed by the API first, like every roster write.
+ * A profile nobody claimed joins at once: `added`. Someone with an account is
+ * asked first and joins when they accept: `invited`. `code` is the code they
+ * were found by, when that is how.
  */
 export async function addExistingPerson(input: {
   groupId: string
@@ -1083,12 +1022,10 @@ export function setPlayerCode(input: { code: 'new' | null }): Promise<boolean> {
   return send('setPlayerCode', { code })
 }
 
-/* ---------------------------- Beyond normal time ---------------------------- */
-
 /**
- * What settles a game, as the commands take it (design/match-deciders.md
- * section 2.6). At most one of `shootout` and `decider`. A screen's draft maps
- * to this; the data layer never knows the draft.
+ * What settles a game, as the commands take it (docs/design/match-deciders.md
+ * 2.6 "Contract"). At most one of `shootout` and `decider`. A screen's draft
+ * maps to this; the data layer never knows the draft.
  */
 export type DeciderInput = {
   period?: { goldenGoal?: true; untracked?: true }
@@ -1102,7 +1039,6 @@ export type DeciderInput = {
   decider?: { teamId: TeamId; by?: DeciderBy }
 }
 
-/** A shoot-out as its command takes it, each kick with an id of its own. */
 function shootoutCommand(shootout: NonNullable<DeciderInput['shootout']>) {
   const { kicks, ...rest } = shootout
   return {

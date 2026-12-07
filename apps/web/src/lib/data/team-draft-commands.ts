@@ -21,10 +21,8 @@ import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
- * Drafts of a day's or a championship's teams (design/day-teams.md section
- * 7). Team management, so they are live: each change is on screen at once,
- * then sent, and never refetched on success. Using a draft is not here: it is
- * an ordinary `editTeams` or `editCompetitionTeams`.
+ * Team management, so optimistic (docs/design/day-teams.md 7). Using a draft
+ * is not here: it is an ordinary `editTeams` or `editCompetitionTeams`.
  */
 
 function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
@@ -32,9 +30,8 @@ function draftOf(draftId: TeamDraftId): TeamDraft | undefined {
 }
 
 /**
- * A new draft holding these teams, which may be none; also how one is copied.
- * Optimistic: answers with its id at once, so the screen can open it, or
- * with `undefined` when the day already keeps as many as it may.
+ * Also how one is copied. Answers with its id at once, so the screen can open
+ * it, or with `undefined` when the day already keeps as many as it may.
  */
 export function createTeamDraft(input: {
   context: TeamDraftContext
@@ -81,7 +78,6 @@ export function createTeamDraft(input: {
   return draft.id
 }
 
-/** Apply changes to a draft's teams, on screen first. Resolves to whether the API took them. */
 function applyDraftChanges(draftId: TeamDraftId, changes: readonly TeamChange[]): Promise<boolean> {
   const draft = draftOf(draftId)
   const teams = draft && draftTeamsAfter(draft.teams, changes)
@@ -115,7 +111,7 @@ export function editTeamDraft(input: {
   return saved
 }
 
-/** Name a draft. An empty name takes it back to its number. */
+/** An empty name takes it back to its number. */
 export function renameTeamDraft(input: { draftId: string; name: string }): Promise<boolean> {
   const draft = draftOf(TeamDraftId.parse(input.draftId))
   if (draft === undefined) return Promise.resolve(reportStale())
@@ -127,10 +123,7 @@ export function renameTeamDraft(input: { draftId: string; name: string }): Promi
   ).saved
 }
 
-/**
- * Delete a draft on one tap. It loses real work, so the toast offers to put
- * it back for a few seconds, as it was.
- */
+/** On one tap. It loses real work, so the toast offers to put it back, as it was. */
 export function removeTeamDraft(input: {
   draftId: string
   removed: RemovedLabel

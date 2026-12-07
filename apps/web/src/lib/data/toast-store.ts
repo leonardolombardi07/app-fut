@@ -18,7 +18,6 @@ export type RemovedLabel = {
 export type Toast =
   | {
       kind: 'failure'
-      /** Why it failed, in the contract's terms. */
       code: ApiRequestError['code'] | 'unknown'
       /** Increases with every toast, so the same words twice are two toasts. */
       sequence: number
@@ -45,7 +44,6 @@ export function showFailure(code: (Toast & { kind: 'failure' })['code']): void {
   emit()
 }
 
-/** Say that something was taken away, and offer to put it back while the toast is up. */
 export function showRemoved(label: RemovedLabel, undo: () => unknown): void {
   sequence += 1
   current = { kind: 'removed', label, undo, sequence }
@@ -65,7 +63,6 @@ function subscribe(listener: () => void): () => void {
   }
 }
 
-/** The toast to show, until it is dismissed, times out or another takes its place. */
 export function useToast(): Toast | undefined {
   return useSyncExternalStore(
     subscribe,

@@ -14,11 +14,7 @@ function sameSeason(a: SeriesPlace, b: SeriesPlace): boolean {
   return a?.seriesId === b?.seriesId && a?.season === b?.season
 }
 
-/**
- * Where the places of a table lead, as the table shows them: the stage that
- * takes them ("1 to 4: Mata-mata"), or going up or down a division. Read from
- * the domain's `zonesOf`; only the words are added here.
- */
+/** Read from the domain's `zonesOf`; only the words are added here. */
 export function useZonesFor(competition: Competition): (stageId: StageId) => Zone[] {
   const intl = useIntl()
   const seriesList = useSeriesList()

@@ -42,15 +42,14 @@ import { showRemoved } from './toast-store'
 
 /*
  * The match log is append-only: taking a line out appends a `void`; putting it
- * back appends the line again, under a new id. Every line of play is
- * optimistic (architecture.md 9).
+ * back appends the line again, under a new id. Everything here but
+ * `correctLineups` is optimistic (architecture.md 9).
  */
 
 function eventsOf(matchId: MatchId): MatchEvent[] {
   return collections().matchEvents.toArray.filter((event) => event.matchId === matchId)
 }
 
-/** Identity and ordering for a new event logged on this device. */
 export function stamp(matchId: MatchId) {
   const seq = eventsOf(matchId).reduce((max, event) => Math.max(max, event.seq), -1) + 1
   return {
@@ -94,10 +93,6 @@ function minuteFor(
   return { minute: minuteAt(match.startedAt, now(), eventsOf(matchId)) }
 }
 
-/**
- * Whether a goal is flagged as scored in extra time: what was given;
- * otherwise whether the match is in extra time now (`phaseOf`).
- */
 function extraTimeFor(matchId: MatchId, given: boolean | undefined): { extraTime?: true } {
   const match = collections().matches.get(matchId)
   const flagged =
@@ -105,7 +100,6 @@ function extraTimeFor(matchId: MatchId, given: boolean | undefined): { extraTime
   return flagged ? { extraTime: true } : {}
 }
 
-/** A description as typed: blank is none. */
 export function descriptionOf(text: string | undefined): { description?: Markdown } {
   const trimmed = text?.trim() ?? ''
   return trimmed === '' ? {} : { description: Markdown.parse(trimmed) }
@@ -177,7 +171,7 @@ function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boo
   }
 }
 
-/** Take a line out: one more event. False if it is no longer standing. */
+/** False if it is no longer standing. */
 function takeOut(id: MatchEventId): Promise<boolean> {
   const targetId = standing(id)
   const target = collections().matchEvents.get(targetId)
@@ -192,7 +186,6 @@ function takeOut(id: MatchEventId): Promise<boolean> {
   ).saved
 }
 
-/** Put a line back with the same content. */
 function putBack(event: PlayEvent): Promise<boolean> {
   const copy: PlayEvent = { ...event, ...stamp(event.matchId) }
   replacedBy.set(standing(event.id), copy.id)
@@ -203,17 +196,16 @@ function logged(event: PlayEvent): Promise<unknown> {
   return append(event).shown
 }
 
-/** Optimistic. Resolves to the new event's id as soon as it is on screen. */
+/** Resolves to the new event's id as soon as it is on screen. */
 export async function recordGoal(input: {
   matchId: string
   teamId: string
   scorerId?: string
   assistId?: string
   penalty?: boolean
-  /** Scored in extra time. Absent: whether the match is in extra time now. */
+  /** Absent: whether the match is in extra time now. */
   extraTime?: boolean
   minute?: MatchMinute | null
-  /** Markdown as typed; blank is none. */
   description?: string
 }): Promise<MatchEventId> {
   const base = stamp(MatchId.parse(input.matchId))
@@ -233,14 +225,14 @@ export async function recordGoal(input: {
 }
 
 /**
- * Optimistic. A goal into one's own net: `teamId` is the team of whoever put it
- * in, and the goal counts for the other side.
+ * `teamId` is the team of whoever put it in, and the goal counts for the
+ * other side.
  */
 export async function recordOwnGoal(input: {
   matchId: string
   teamId: string
   playerId?: string
-  /** Put in during extra time. Absent: whether the match is in extra time now. */
+  /** Absent: whether the match is in extra time now. */
   extraTime?: boolean
   minute?: MatchMinute | null
   description?: string
@@ -259,7 +251,6 @@ export async function recordOwnGoal(input: {
   return event.id
 }
 
-/** Optimistic. Resolves to the new event's id as soon as it is on screen. */
 export async function recordCard(input: {
   matchId: string
   teamId: string
@@ -282,7 +273,6 @@ export async function recordCard(input: {
   return event.id
 }
 
-/** Optimistic. A moment of the match: a save, a miss, a foul, a comment. */
 export async function recordMoment(input: {
   matchId: string
   kind: MomentKind
@@ -324,11 +314,7 @@ function withLoanMarked(matchId: MatchId, teamId: TeamId, change: LineupChange):
   return isLoan(sideTeamNow(match, teamId), entrant) ? { ...change, reinforcement: true } : change
 }
 
-/**
- * Optimistic. A side changes while its match is played: someone comes in,
- * goes out or joins its bench, two trade places, or the same people are
- * arranged anew. Never a board move.
- */
+/** Never a board move. */
 export async function recordSubstitution(input: {
   matchId: string
   teamId: string
@@ -348,7 +334,7 @@ export async function recordSubstitution(input: {
 }
 
 /**
- * Optimistic. Takes one line out of the log, on one tap of its bin. A goal
+ * Takes one line out of the log, on one tap of its bin. A goal
  * with its scorer, assist, minute and words is gone with it, so the toast
  * offers to put the line back for a few seconds.
  */
@@ -359,7 +345,7 @@ export function removeEvent(event: PlayEvent): void {
 }
 
 /**
- * Optimistic. The board's own "Desfazer": takes out the match's last line.
+ * The board's own "Desfazer": takes out the match's last line.
  * False if there is none. The board says so itself, so there is no toast.
  */
 export function undoLastEvent(input: { matchId: string }): boolean {
@@ -381,7 +367,6 @@ export function isEditable(event: MatchEvent | undefined): event is EditableEven
   )
 }
 
-/** What a line says, without its identity and place in the log. */
 export function contentOf(event: EditableEvent): PlayContent {
   return PlayContent.parse(event)
 }
@@ -421,7 +406,7 @@ function replaceLine(original: EditableEvent, content: PlayContent) {
 }
 
 /**
- * Optimistic. Edit a line with the whole new version of it, which may be of
+ * Edit a line with the whole new version of it, which may be of
  * another kind (a goal that was an own goal). Resolves to the new version's id.
  */
 export async function amendEvent(input: {
@@ -435,10 +420,7 @@ export async function amendEvent(input: {
   return line.id
 }
 
-/**
- * Optimistic. Name who scored or passed, after the board's tap. Give only what
- * changes; `null` clears it. Resolves to the new version's id.
- */
+/** Give only what changes; `null` clears it. Resolves to the new version's id. */
 export async function amendGoal(input: {
   eventId: string
   scorerId?: string | null
@@ -487,12 +469,10 @@ export function correctLineups(input: {
 }
 
 /*
- * Beyond normal time, live (design/match-deciders.md): extra time, the
- * shoot-out and its kicks. Optimistic like goals and never refetched on
- * success. None records a way back: the board's own buttons are it.
+ * Beyond normal time, live (design/match-deciders.md). None records a way
+ * back: the board's own buttons are it.
  */
 
-/** Take out a line beside play: extra time, a shoot-out, a kick or a decider. */
 function takeOutLine(matchId: MatchId, targetId: MatchEventId): Promise<boolean> {
   const standing = standingLines(eventsOf(matchId), ['period', 'shootout', 'kick', 'decider'])
   if (!standing.some((line) => line.id === targetId)) return Promise.resolve(reportStale())
@@ -504,7 +484,7 @@ function takeOutLine(matchId: MatchId, targetId: MatchEventId): Promise<boolean>
   ).saved
 }
 
-/** Optimistic. Extra time begins; goals logged while it stands are flagged by themselves. */
+/** Goals logged while it stands are flagged by themselves. */
 export async function startExtraTime(input: {
   matchId: string
   goldenGoal?: boolean
@@ -521,8 +501,7 @@ export async function startExtraTime(input: {
 }
 
 /**
- * Optimistic. The running clock stops (`running` false) or goes on. The way
- * back is the same button again; no toast, the clock shows it.
+ * The way back is the same button again; no toast, the clock shows it.
  */
 export function setClockRunning(input: { matchId: string; running: boolean }): Promise<boolean> {
   const base = stamp(MatchId.parse(input.matchId))
@@ -534,7 +513,6 @@ export function setClockRunning(input: { matchId: string; running: boolean }): P
   ).saved
 }
 
-/** Optimistic. A shoot-out starts, live. Resolves to its line's id. */
 export async function startShootout(input: {
   matchId: string
   bestOf: number
@@ -566,7 +544,6 @@ export async function startShootout(input: {
   return event.id
 }
 
-/** Optimistic. One kick of the standing shoot-out. Resolves to the kick's id. */
 export async function recordKick(input: {
   matchId: string
   shootoutId: string
@@ -598,10 +575,7 @@ export async function recordKick(input: {
   return event.id
 }
 
-/**
- * Optimistic. Edit a kick: its outcome, kicker or keeper. The new version
- * keeps its shoot-out and order. Resolves to the new version's id.
- */
+/** The new version keeps its shoot-out and order. Resolves to its id. */
 export async function amendKick(input: {
   kick: KickEvent
   content: { teamId: TeamId; outcome: KickOutcome; takerId?: PlayerId; keeperId?: PlayerId }
@@ -647,7 +621,7 @@ export async function amendKick(input: {
 }
 
 /**
- * Optimistic. The board's "Desfazer ultima": takes out the standing
+ * The board's "Desfazer ultima": takes out the standing
  * shoot-out's last kick. False if there is none. No toast: the board shows it.
  */
 export function undoLastKick(input: { matchId: string }): boolean {
@@ -661,13 +635,13 @@ export function undoLastKick(input: { matchId: string }): boolean {
   return true
 }
 
-/** Optimistic. "Remover cobranca": one kick of the standing shoot-out out, whichever it is. */
+/** "Remover cobranca": one kick of the standing shoot-out out, whichever it is. */
 export function removeKick(kick: KickEvent): Promise<boolean> {
   return takeOutLine(kick.matchId, standing(kick.id))
 }
 
 /**
- * Optimistic. Takes back the match's standing extra time, shoot-out or
+ * Takes back the match's standing extra time, shoot-out or
  * decider line (the caller says which): play resumes, its goals stay.
  */
 export function cancelDecider(input: { matchId: string; eventId: string }): Promise<boolean> {

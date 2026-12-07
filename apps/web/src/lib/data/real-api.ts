@@ -6,11 +6,7 @@ import {
   viewerCookie,
 } from './wire'
 
-/*
- * How the page talks to the real API (a build with `VITE_PROTOTYPE=0`): who it
- * says it is, what a visitor is looking at, and how far its picture of the
- * store goes. The prototype uses none of it.
- */
+/* The real API only (`VITE_PROTOTYPE=0`): the prototype uses none of it. */
 
 let clientId: string | undefined
 
@@ -75,7 +71,6 @@ function sessionLost(): void {
   if (pathname !== '/entrar') window.location.replace('/entrar')
 }
 
-/** `fetch` for the real API's paths. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
   headers.set(clientHeader, thisClient())

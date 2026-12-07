@@ -7,10 +7,9 @@ import { changesPath } from './wire'
 
 /*
  * Realtime (architecture.md 9): a signal names the resources that changed and
- * carries no data; the client reads them again through the API. The prototype
- * uses a BroadcastChannel (this browser's other tabs); the real API polls the
- * change feed (docs/backend.md: interim, until a sync engine). Only
- * `subscribe` knows which.
+ * carries no data. The prototype uses a BroadcastChannel (this browser's other
+ * tabs); the real API polls the change feed, an interim step (docs/backend.md
+ * "Shape"). Only `subscribe` knows which.
  */
 
 const channelName = 'mock:signals'
@@ -27,7 +26,6 @@ function openChannel(): BroadcastChannel {
   return channel
 }
 
-/** The mock backend's `SignalPublisher`. */
 export function publishSignal(changed: readonly ResourceName[]): void {
   openChannel().postMessage(changed)
 }
@@ -39,7 +37,6 @@ const signedInEvery = 1_500
 const visitorEvery = 5_000
 
 /**
- * The real API's change feed, asked again and again from the change cursor.
  * It never names what this page wrote itself (the server leaves out changes
  * by the same client id), so an optimistic command is not read back.
  */
@@ -100,9 +97,8 @@ const gatherFor = 60
 let listening = false
 
 /**
- * Keep this client up to date with everyone else's changes. Safe to call many
- * times. It must run before the first read (`warm`, `DataBoundary`,
- * `DataGate`), so nothing that changes while loading is missed.
+ * Safe to call many times. It must run before the first read (`warm`,
+ * `DataBoundary`, `DataGate`), so nothing that changes while loading is missed.
  */
 export function startRealtime(): void {
   /* Rendering on the server has nobody to hear from. */

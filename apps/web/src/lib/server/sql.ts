@@ -2,19 +2,16 @@ import type * as Pglite from '@electric-sql/pglite'
 import postgres from 'postgres'
 
 /*
- * The one database handle. Server only: reached through a dynamic import from
- * a route's server handler. Every statement is plain text with numbered
+ * Server only: reached through a dynamic import from a route's server
+ * handler. Every statement is plain text with numbered
  * parameters, cast in the SQL itself, so nothing depends on how the driver
  * guesses a parameter's type.
  */
 
-/** A value sent as a statement's parameter. */
 export type Param = string | number | boolean | null
 
-/** One answer row, columns by name. */
 export type Row = Readonly<Record<string, unknown>>
 
-/** Runs statements, either on its own or inside a transaction. */
 export type Queryable = {
   query: (text: string, params?: readonly Param[]) => Promise<Row[]>
 }
@@ -24,7 +21,6 @@ export type Database = Queryable & {
   transaction: <Result>(work: (tx: Queryable) => Promise<Result>) => Promise<Result>
 }
 
-/** Raised when the server was started without what it needs to store data. */
 export class NotConfigured extends Error {
   constructor(what: string) {
     super(`${what} is not set`)
@@ -72,11 +68,9 @@ function open(url: string): Database {
 const localScheme = 'pglite://'
 
 /**
- * Postgres inside this process, stored in a folder: local development without
- * a database server. Never the default: only a `DATABASE_URL` that names it
- * opens it. The package is a development dependency, found at run time in
- * `node_modules` and kept out of the server bundle, so its name is not a
- * literal the bundler can follow.
+ * Only a `DATABASE_URL` that names it opens it. The package is a development
+ * dependency, found at run time in `node_modules` and kept out of the server
+ * bundle, so its name is not a literal the bundler can follow.
  */
 function openLocal(folder: string): Database {
   const packageName = '@electric-sql/pglite'
@@ -108,7 +102,6 @@ function openLocal(folder: string): Database {
   }
 }
 
-/** The database named by `DATABASE_URL`. Throws `NotConfigured` without one. */
 export function database(): Database {
   if (opened) return opened
   const url = process.env.DATABASE_URL
@@ -117,20 +110,18 @@ export function database(): Database {
   return opened
 }
 
-/** A column read as text. */
 export function text(record: Row, column: string): string {
   const value = record[column]
   if (typeof value !== 'string') throw new Error(`Column ${column} is not text`)
   return value
 }
 
-/** A column read as text, or `null`. */
 export function textOrNull(record: Row, column: string): string | null {
   const value = record[column]
   return value === null || value === undefined ? null : text(record, column)
 }
 
-/** A whole number column. The driver hands a `bigint` over as text. */
+/** The driver hands a `bigint` over as text. */
 export function whole(record: Row, column: string): number {
   const value = Number(record[column])
   if (!Number.isSafeInteger(value)) throw new Error(`Column ${column} is not a whole number`)

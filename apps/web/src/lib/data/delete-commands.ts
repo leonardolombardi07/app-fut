@@ -2,9 +2,10 @@ import { CompetitionId, GroupId, InviteId, SessionId, VenueId } from '@repo/doma
 import { send } from './send'
 
 /*
- * Deleting (architecture.md 8 "Deleting"): a tombstone on the server, asked
- * about on screen first, so none here offers to be taken back. A match is
- * discarded by `discardMatch` instead, a member removed by `removeMember`.
+ * Deleting (architecture.md 8 "Deleting"): asked about on screen first, so
+ * none here offers to be taken back. A match is discarded by `discardMatch`
+ * (a championship game comes back by `restoreGame`), a member removed by
+ * `removeMember`.
  */
 
 export function deleteSession(input: { sessionId: string }): Promise<boolean> {

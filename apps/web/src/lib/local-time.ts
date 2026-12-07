@@ -1,9 +1,6 @@
 import { Instant } from '@repo/domain'
 
-/*
- * The wall-clock values of date and time inputs, in the browser's timezone:
- * the organizer's browser stands for the venue's clock.
- */
+/* The wall-clock values of date and time inputs, in the browser's timezone. */
 
 function pad(value: number): string {
   return String(value).padStart(2, '0')

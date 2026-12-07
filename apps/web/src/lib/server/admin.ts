@@ -8,10 +8,8 @@ import { NotConfigured, database } from './sql'
 import { exportAll, operate, read } from './store'
 
 /*
- * What the operator does from outside the app, with `ADMIN_TOKEN`: create the
- * tables, add a person who can sign in, make a sign-in link, and take
- * everything out. `apps/web/scripts/backend.mjs` wraps these calls. There is
- * no sign-up yet: people exist because an organizer or the operator added them.
+ * `apps/web/scripts/backend.mjs` wraps these calls. There is no sign-up yet:
+ * people exist because an organizer or the operator added them.
  */
 
 function json(status: number, body: unknown): Response {

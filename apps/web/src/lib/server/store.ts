@@ -11,7 +11,7 @@ import {
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 
 /*
- * Interim store (docs/backend.md): the contract's rows in Postgres, run by the
+ * Interim store (docs/backend.md "Shape"): the contract's rows in Postgres, run by the
  * prototype's handlers. A command takes one lock for the whole database, reads
  * what other instances wrote, runs the handler on a private copy and writes
  * the difference, all in one transaction; a refusal or an error writes
@@ -22,7 +22,6 @@ import { database, text, textOrNull, whole, type Queryable } from './sql'
 /** Rows by resource, then by key. Beside the contract's resources, the three kinds below. */
 type Tables = Map<string, Map<string, unknown>>
 
-/** What the prototype kept beside its tables, stored here as rows of their own. */
 const processedTable = '_processed'
 const removedTable = '_removed'
 const deletedTable = '_deleted'
@@ -60,7 +59,6 @@ function exclusive<Result>(work: () => Promise<Result>): Promise<Result> {
   return run
 }
 
-/** Take in every row written since this instance last looked. */
 async function catchUp(db: Queryable): Promise<void> {
   const records = await db.query(
     'SELECT resource, key, data, seq FROM store_rows WHERE seq > $1::bigint',
@@ -82,9 +80,9 @@ async function catchUp(db: Queryable): Promise<void> {
 }
 
 /**
- * The prototype's storage interface over a set of tables. The casts are the
- * same ones `createDb` makes: a table only ever holds rows of its resource,
- * which `changesOf` checks against the contract before anything is stored.
+ * The casts are the same ones `createDb` makes: a table only ever holds rows
+ * of its resource, which `changesOf` checks against the contract before
+ * anything is stored.
  */
 function dbOver(tables: Tables): Db {
   return {
@@ -127,7 +125,6 @@ function dbOver(tables: Tables): Db {
   }
 }
 
-/** A copy of everything, for a handler to change as it likes. */
 function privateCopy(): Tables {
   const copy: Tables = new Map()
   for (const [resource, table] of cache.json) {
@@ -152,7 +149,6 @@ function stored(resource: string, row: unknown): string {
   return JSON.stringify(parsed.data)
 }
 
-/** What differs between a handler's copy and what is stored. */
 function changesOf(copy: Tables): Change[] {
   const changes: Change[] = []
   for (const [resource, table] of copy) {
@@ -209,16 +205,11 @@ async function rules(): Promise<typeof Mocks> {
   return await import('@repo/mocks')
 }
 
-/** One lock for every write: commands are applied one at a time, in the order they arrive. */
 const writeLock = 734_211
 
-/** A command as it arrived, for the log. */
 export type Arrival = { commandId: string; name: string; actor: string | null; body: string }
 
-/**
- * Run `work` as the only writer, on a private copy, and store what it changed.
- * Anything but a 204 stores nothing.
- */
+/** Anything but a 204 stores nothing. */
 async function write(
   origin: string | null,
   arrival: Arrival | undefined,
@@ -298,7 +289,7 @@ async function write(
   )
 }
 
-/** `POST /api/v1/commands/{name}`: the prototype's handler, stored for real. */
+/** `POST /api/v1/commands/{name}`. */
 export function execute(
   name: string,
   body: unknown,
@@ -311,7 +302,6 @@ export function execute(
   )
 }
 
-/** An upload: the bytes and the row that names them, together. */
 export function upload(
   origin: string | null,
   work: (backend: MockBackend) => Promise<ApiResponse>,
@@ -329,7 +319,7 @@ export async function operate(work: (db: Db) => readonly ResourceName[]): Promis
 
 let reader: MockBackend | undefined
 
-/** Reads what is stored now. `seq` is how far this answer goes, for the change feed. */
+/** `seq` is how far this answer goes, for the change feed. */
 export async function read<Result>(
   work: (backend: MockBackend, db: Db) => Result,
 ): Promise<{ result: Result; seq: number }> {
@@ -342,7 +332,6 @@ export async function read<Result>(
   })
 }
 
-/** A stored file's bytes. */
 export function readFile(id: string): Promise<StoredFile | undefined> {
   return fileFrom(database(), id)
 }

@@ -24,7 +24,6 @@ function Skeleton() {
   )
 }
 
-/** The data could not be loaded: say so, and offer to try again. */
 function Failed() {
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center gap-3 px-6">
@@ -45,11 +44,7 @@ function Failed() {
   )
 }
 
-/**
- * Renders its children only once all of the app's data has arrived. For the
- * pages outside the signed-in area; that area loads progressively
- * (`DataBoundary`).
- */
+/** For the pages outside the signed-in area; that area loads progressively (`DataBoundary`). */
 export function DataGate({ children }: { children: ReactNode }) {
   /*
    * Before the first read: what changes while it loads must not be missed.
@@ -64,9 +59,8 @@ export function DataGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Progressive loading: each read waits for its own resource (`useReady`). This
- * boundary shows `fallback` until the outermost reads are in, and a way out
- * when a resource cannot be loaded; any other error goes on to the router.
+ * Shows `fallback` until the outermost reads are in, and a way out when a
+ * resource cannot be loaded; any other error goes on to the router.
  */
 export function DataBoundary({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   /* Before the first read, as in `DataGate`. */

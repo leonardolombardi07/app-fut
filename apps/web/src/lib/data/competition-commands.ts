@@ -46,7 +46,7 @@ import { showRemoved, type RemovedLabel } from './toast-store'
  * (architecture.md 9).
  */
 
-/** A new championship from a preset's stages. The server creates its first games. */
+/** The server creates its first games. */
 export async function createChampionship(input: {
   name: string
   format: GameFormat
@@ -79,10 +79,6 @@ export async function createChampionship(input: {
   return applied ? competitionId : undefined
 }
 
-/**
- * Sign players up for a championship or take them off, one or a few at a
- * time. Confirmed first like the rosters.
- */
 export function changeCompetitionPlayers(input: {
   competitionId: CompetitionId
   add: readonly PlayerId[]
@@ -106,10 +102,9 @@ function applyChanges(competitionId: CompetitionId, changes: readonly TeamChange
 }
 
 /**
- * Rosters, names, colours, a team joining or leaving: compare-and-set like a
- * session's board. `removed` is for an edit that deletes a team on one tap,
- * as `editTeams`: the toast offers to put it back, refused if those teams
- * changed since.
+ * Compare-and-set like a session's board. `removed` is for an edit that
+ * deletes a team on one tap, as `editTeams`: the toast offers to put it back,
+ * refused if those teams changed since.
  */
 export async function editCompetitionTeams(input: {
   competitionId: CompetitionId
@@ -146,7 +141,7 @@ export function planGames(input: {
   return send('planMatches', { competitionId: input.competitionId, changes })
 }
 
-/** A game added by hand to a table stage. Discarding it is the way back. */
+/** Discarding it is the way back. */
 export async function addGame(input: {
   competitionId: CompetitionId
   stageId: StageId
@@ -171,10 +166,6 @@ export function recordWalkover(input: {
   })
 }
 
-/**
- * A ruling: a withdrawal, points taken, a draw of lots, or taking one back.
- * Confirmed first: others act on it.
- */
 export function issueRuling(input: {
   competitionId: CompetitionId
   reason: string
@@ -183,7 +174,6 @@ export function issueRuling(input: {
   return send('issueRuling', { ...input, rulingId: RulingId.parse(newId()) })
 }
 
-/** A new format. Confirmed, with the impact shown before. */
 export function changeStages(input: {
   competitionId: CompetitionId
   before: Stage[]
@@ -198,9 +188,8 @@ export function restoreGame(input: { matchId: MatchId }): Promise<boolean> {
 }
 
 /**
- * A game back to before kick-off, to start its Dia do jogo again:
- * every line that stands now is voided in one write, never deleted, and the
- * table, bracket and numbers follow. Confirmed first; the screen asks before.
+ * A game back to before kick-off: every line that stands now is voided in one
+ * write, never deleted. The screen asks before.
  */
 export function resetGame(input: { matchId: MatchId }): Promise<boolean> {
   const lines = resetTargets(
@@ -214,12 +203,10 @@ export function resetGame(input: { matchId: MatchId }): Promise<boolean> {
 }
 
 /**
- * A championship result entered after the fact: the game starts, its goals
- * are logged and it ends, confirmed. The format moves on from it: a wrong
- * result is corrected in the game's log. What settled a level game (extra time, a
- * shoot-out, who won) is written after the goals and before the end, so the
- * bracket moves once. `extraGoals`: that many of each side's goals, the last
- * ones, were scored in extra time (with `period` only).
+ * A result entered after the fact: the game starts, its goals are logged and
+ * it ends. What settled a level game is written after the goals and before
+ * the end, so the bracket moves once. `extraGoals`: that many of each side's
+ * goals, the last ones, were scored in extra time (with `period` only).
  */
 export async function recordResult(
   input: {
@@ -290,10 +277,7 @@ export function abandonGame(input: {
   })
 }
 
-/**
- * Timing, discipline, registration, availability or referees: a live edit,
- * compare-and-set on all of them.
- */
+/** A live edit, compare-and-set on all the settings. */
 export function changeSettings(input: {
   competitionId: CompetitionId
   before: CompetitionSettings
@@ -331,10 +315,6 @@ export function markNoticesSeen(input: { competitionId: CompetitionId }): Promis
   return send('markNoticesSeen', input)
 }
 
-/**
- * Championships become the divisions of a league played season after
- * season. Confirmed first: the seasons that follow read it.
- */
 export async function createSeries(input: {
   name: string
   movement: number
@@ -345,9 +325,8 @@ export async function createSeries(input: {
 }
 
 /**
- * The next season: one championship per division with the teams promotion
- * and relegation send there. Confirmed, with the move shown before; the
- * server creates the games.
+ * One championship per division with the teams promotion and relegation send
+ * there; the server creates the games.
  */
 export async function startSeason(input: {
   seriesId: SeriesId

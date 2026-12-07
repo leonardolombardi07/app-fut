@@ -43,10 +43,6 @@ function Side({ team, align }: { team: CompetitionTeam | undefined; align: 'star
   )
 }
 
-/**
- * One game in a list: when and where, who, and the result. A W.O., a
- * postponement, a clash or a game a withdrawal annulled says so in words.
- */
 export function FixtureRow({
   match,
   home,
@@ -62,9 +58,8 @@ export function FixtureRow({
   menu,
 }: {
   /**
-   * An organizer's "..." for the game. It sits inside the card, in its top
-   * right corner, as a sibling over the link: the rest of the card still opens
-   * the game.
+   * Sits inside the card, in its top right corner, as a sibling over the
+   * link: the rest of the card still opens the game.
    */
   menu?: ReactNode
   match: Match
@@ -74,7 +69,6 @@ export function FixtureRow({
   /** The decision standing on a game that stopped before its end. */
   abandoned?: AbandonDecision | undefined
   courtName: string | undefined
-  /** How many clashes the schedule found for it. */
   clashes?: number
   /** For an organizer: open the game's sheet. */
   onOpen?: () => void

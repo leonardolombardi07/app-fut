@@ -8,7 +8,7 @@ import remarkGfm from 'remark-gfm'
  * largest library the app has, and most screens never need it.
  */
 
-/** What renders. Images, tables and code blocks fall back to their text. */
+/** Images, tables and code blocks fall back to their text. */
 const allowedElements = [
   'p',
   'h1',
@@ -81,7 +81,6 @@ const components: Components = {
   ),
 }
 
-/** The parsed Markdown, with only the reduced syntax rendered. */
 export function RenderMarkdown({ source }: { source: string }) {
   return (
     <ReactMarkdown

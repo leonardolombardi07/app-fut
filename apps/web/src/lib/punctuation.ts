@@ -1,7 +1,6 @@
 /*
- * Punctuation that sits between translated pieces. It is not translatable text,
- * so it lives here as named values instead of as literals in JSX (which the
- * i18n lint rule rejects on purpose).
+ * Not translatable text, so it lives here as named values instead of as
+ * literals in JSX (which the i18n lint rule rejects on purpose).
  */
 
 /** Separator between two facts on one line: "Meia (dot) Mensalista". */

@@ -11,15 +11,12 @@ import { z } from 'zod'
  */
 
 const base = 'https://nominatim.openstreetmap.org'
-/** Asked for at most once a second, as the policy says. */
 const spacingMs = 1100
 /** A service that does not answer in this time is treated as absent. */
 const timeoutMs = 6000
 
-/** An address found: where it is and what it is called, as far as the service knows. */
 export type FoundAddress = {
   key: string
-  /** The whole line, for the list. */
   label: string
   point: GeoPoint
   /** Street and number, when it is a street. */
@@ -148,7 +145,6 @@ export async function searchAddress(
   }
 }
 
-/** The address at a point, when the service knows one; else `undefined`. */
 export async function addressAt(
   point: GeoPoint,
   signal?: AbortSignal,

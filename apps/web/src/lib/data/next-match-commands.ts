@@ -7,12 +7,11 @@ import { sendOptimistic } from './send'
  * match is a plan"). Team management, so optimistic and compare-and-set.
  */
 
-/** The session's plan as stored now. `null`: nothing was said, the next match is the proposal. */
+/** `null`: nothing was said, the next match is the proposal. */
 export function currentNextPlan(sessionId: SessionId): NextMatchPlan | null {
   return collections().nextMatches.get(sessionId) ?? null
 }
 
-/** Write the plan, on screen first. Resolves to whether the API took it. */
 export function applyNextPlan(
   sessionId: SessionId,
   before: NextMatchPlan | null,
@@ -33,9 +32,8 @@ export function applyNextPlan(
 }
 
 /**
- * Say something about the next match: the whole plan as it should stand, or
- * `null` to go back to the proposal. Optimistic and compare-and-set: refused
- * (never merged) if someone changed the plan since.
+ * The whole plan as it should stand, or `null` to go back to the proposal.
+ * Refused (never merged) if someone changed the plan since.
  */
 export function planNextMatch(input: {
   sessionId: string

@@ -12,10 +12,7 @@ import { dot } from './punctuation'
 /** The light theme's surface, as a value: the head cannot read CSS variables. */
 const lightSurface = resolveTheme('light').surface
 
-/**
- * Where the app is served, for the absolute links that leave it: share
- * previews need an absolute image and URL. Set `VITE_SITE_URL` when deploying.
- */
+/** Share previews need an absolute image and URL. Set `VITE_SITE_URL` when deploying. */
 const siteUrl = siteOrigin()
 
 function siteOrigin(): string {
@@ -23,7 +20,6 @@ function siteOrigin(): string {
   return typeof configured === 'string' && configured !== '' ? configured : 'http://localhost:3000'
 }
 
-/** Absolute URL of a path on the site, usable on the server. */
 export function siteHref(path: string): string {
   return new URL(path, siteUrl).toString()
 }
@@ -46,7 +42,6 @@ type PageHead = {
   hidden?: boolean
 }
 
-/** Head tags for one page. */
 export function pageHead({ title, description, path, hidden = false }: PageHead): {
   meta: Meta[]
   links: Link[]
@@ -74,7 +69,6 @@ export function pageHead({ title, description, path, hidden = false }: PageHead)
   return { meta, links }
 }
 
-/** What every page carries: the defaults a page overrides, the icons, the share image. */
 export function siteHead(): { meta: Meta[]; links: Link[] } {
   const name = text('app.name')
   const image = siteHref('/og.png')

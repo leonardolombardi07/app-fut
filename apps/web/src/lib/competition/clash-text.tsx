@@ -2,7 +2,6 @@ import { type Clash, type Competition, type TeamId } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { competitionTeamNameById } from '@/lib/team-label'
 
-/** One schedule warning in words: who or what clashes, and with what. */
 export function ClashText({ clash, competition }: { clash: Clash; competition: Competition }) {
   const intl = useIntl()
   function team(id: TeamId): string {

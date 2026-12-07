@@ -1,7 +1,7 @@
 import { type Queryable } from './sql'
 
 /*
- * The interim store's tables (docs/backend.md). A row is kept as the exact JSON
+ * The interim store's tables (docs/backend.md "Shape"). A row is kept as the exact JSON
  * text that was written: a `jsonb` column would reorder the keys of every
  * object. Typed tables replace them; `exportAll` in `store.ts` moves the data.
  */
@@ -52,7 +52,7 @@ const statements = [
    )`,
 ]
 
-/** Create whatever is missing. Safe to run again. */
+/** Safe to run again. */
 export async function createTables(db: Queryable): Promise<void> {
   for (const statement of statements) await db.query(statement)
 }

@@ -8,9 +8,9 @@ import { apiFetch } from './real-api'
 import { publishSignal } from './signals'
 
 /*
- * The API the app talks to, always through the typed client. In the prototype
- * a service worker answers the contract's paths from browser storage; with
- * `VITE_PROTOTYPE=0` the client calls the real API through `apiFetch`.
+ * In the prototype a service worker answers the contract's paths from browser
+ * storage; with `VITE_PROTOTYPE=0` the client calls the real API through
+ * `apiFetch`.
  */
 
 const storageKey = 'mock:db:v18'
@@ -118,7 +118,7 @@ async function startMockServer(): Promise<void> {
   await worker.start({ quiet: true })
 }
 
-/** Resolves once requests to the API will be answered. Safe to call many times. */
+/** Safe to call many times. */
 export function ensureBackend(): Promise<void> {
   if (!prototypeEnabled) return Promise.resolve()
   starting ??= startMockServer()
@@ -138,7 +138,7 @@ export const api = createApiClient(
       },
 )
 
-/** Drop all mock data; the next load reseeds. Used by the dev screen. */
+/** The next load reseeds. */
 export function resetMockData(): void {
   for (const key of Object.keys(window.localStorage)) {
     if (key.startsWith('mock:')) window.localStorage.removeItem(key)

@@ -18,23 +18,19 @@ import { useGroups, usePlayers } from './queries'
 import { useReady } from './ready'
 
 /*
- * People already in the app, for bringing one into a group. The mock sends
- * every player and membership to everyone, so the search runs here over raw
- * rows with the domain's own rule (`findPeople`); the real API runs it and
- * returns the cards alone (architecture.md 10 "What the mock fakes").
+ * The mock sends every player and membership to everyone, so the search runs
+ * here over raw rows with the domain's own rule (`findPeople`); the real API
+ * runs it and returns the cards alone (architecture.md 10 "What the mock fakes").
  */
 
-/** Someone found, with what the screen says of them. */
 export type FoundPerson = PersonCard & {
-  /** The groups the viewer shares with them, to recognise them by. */
   groups: Group[]
-  /** Why they cannot be invited now, if they cannot. */
   block: 'pending' | 'declined' | undefined
   /** The code they were found by, to send with the command. */
   code: PlayerCode | undefined
 }
 
-/** Who the viewer may bring into a group, by the name or code typed. Empty until two letters. */
+/** Empty until two letters. */
 export function usePeopleSearch(groupId: GroupId, query: string): FoundPerson[] {
   useReady('players', 'memberships', 'groups', 'groupInvitations')
   const viewer = useViewer()

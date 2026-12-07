@@ -69,7 +69,6 @@ function TeamLine({
   )
 }
 
-/** Which part of a stage a bracket is: a knockout, or a part of a double elimination. */
 export type BracketPart = 'knockout' | 'upper' | 'lower' | 'final'
 
 function roundName(
@@ -96,8 +95,8 @@ function roundName(
 }
 
 /**
- * "Ida 2-1 (dot) Volta 0-0 (dot) pror. (dot) Sorteio": each leg from the better seed's
- * side, then how a level tie was settled when the team lines cannot say it.
+ * Each leg from the better seed's side, then how a level tie was settled when
+ * the team lines cannot say it.
  */
 function LegScores({
   tie,
@@ -167,8 +166,8 @@ function decidedPart(tie: KnockoutTie) {
 }
 
 /**
- * A knockout stage as rounds of ties, each a card. A list, not a drawing with
- * lines: it reads the same to a screen reader, and scrolls sideways in its box.
+ * A list, not a drawing with lines: it reads the same to a screen reader, and
+ * scrolls sideways in its box.
  */
 export function BracketView({
   stage,
@@ -183,7 +182,6 @@ export function BracketView({
 }: {
   stage: BracketStage
   part?: BracketPart
-  /** The region's name, when it is one part of a stage. */
   label?: string
   bracket: readonly KnockoutTie[][]
   teams: ReadonlyMap<TeamId, CompetitionTeam>

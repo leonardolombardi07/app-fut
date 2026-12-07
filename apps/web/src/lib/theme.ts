@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react'
 
-/** The two everyday themes. The court themes belong to the session-day board. */
+/** The court themes belong to the session-day board. */
 export type AppTheme = 'light' | 'dark'
 
 const storageKey = 'ui:theme'

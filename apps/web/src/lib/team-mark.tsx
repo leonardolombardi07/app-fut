@@ -4,7 +4,6 @@ import { TeamBadge } from '@/components/ui/team-badge'
 import { teamPicture } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 
-/** What a team looks like: its shirts and its own picture, whatever kind of team it is. */
 type Look = { colours?: readonly string[] | undefined; avatar?: MediaFileId | undefined }
 
 type Props = {
@@ -25,11 +24,7 @@ type Props = {
     }
 )
 
-/**
- * A team's mark, the one way a team is drawn small: its own picture
- * when it has one, else its shirt with its initials. Decorative: its name is
- * always next to it.
- */
+/** The one way a team is drawn small. Decorative: its name is always next to it. */
 export function TeamMark({ team, name, size, className }: Props) {
   const teamName = useTeamName()
   if (team === undefined) return null

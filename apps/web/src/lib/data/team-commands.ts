@@ -13,7 +13,6 @@ import { showRemoved, type RemovedLabel } from './toast-store'
 
 /* A session's teams: optimistic and compare-and-set (architecture.md 9, 19). */
 
-/** A new id for a team being put together on screen. */
 export function newTeamId(): TeamId {
   return TeamId.parse(newId())
 }
@@ -52,7 +51,7 @@ export function currentTeams(sessionId: SessionId): BoardTeam[] {
     .sort((a, b) => a.order - b.order || a.id.localeCompare(b.id))
 }
 
-/** Apply changes, on screen first. Resolves to whether the API took them. */
+/** Resolves to whether the API took them. */
 export function applyTeamChanges(
   sessionId: SessionId,
   changes: readonly TeamChange[],

@@ -18,7 +18,6 @@ type FormatMessage = IntlShape['formatMessage']
 type Descriptor = Parameters<FormatMessage>[0]
 type Values = Parameters<FormatMessage>[1]
 type Options = Parameters<FormatMessage>[2]
-/** Text, or text with elements in it when the message has tags. */
 type Formatted = string | ReturnType<FormatMessage>
 type Compiled = ReturnType<IntlShape['formatters']['getMessageFormat']>
 type MessageId = NonNullable<Descriptor['id']>

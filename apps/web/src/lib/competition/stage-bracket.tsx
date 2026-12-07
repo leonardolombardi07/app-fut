@@ -11,11 +11,6 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { FieldHelp } from '@/components/ui/field'
 import { BracketView } from './bracket-view'
 
-/**
- * A bracket stage as it stands: a knockout's rounds, or a double
- * elimination's upper bracket, lower bracket and grand final, each its own
- * scrolling region with a heading.
- */
 export function StageBracket({
   state,
   teams,
@@ -27,10 +22,6 @@ export function StageBracket({
   teams: ReadonlyMap<TeamId, CompetitionTeam>
   events: ReadonlyMap<MatchId, readonly MatchEvent[]>
   onOpenGame?: (match: Match) => void
-  /**
-   * Where there is no sheet to open: wraps a tie in a link to its next game's
-   * page, so the whole tie is one tap target.
-   */
   gameLink?: ((match: Match, className: string, content: ReactNode) => ReactNode) | undefined
 }) {
   const intl = useIntl()
@@ -60,7 +51,6 @@ export function StageBracket({
                   <h3 className="font-semibold">
                     <FormattedMessage id={id} />
                   </h3>
-                  {/* Why a second final was played, behind the "?" beside it. */}
                   {part === 'final' && state.grandFinal.length > 1 ? (
                     <FieldHelp
                       label={intl.formatMessage({ id })}

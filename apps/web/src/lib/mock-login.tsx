@@ -16,10 +16,7 @@ import {
   useViewer,
 } from '@/lib/data'
 
-/*
- * Mock-phase login, until real authentication exists: who the app acts as.
- * Used by the `/dev` index and by the app's own switch of user.
- */
+/* Used by the `/dev` index and by the app's own switch of user. */
 
 const personaOrder: readonly Persona[] = [
   'organizer',
@@ -50,7 +47,6 @@ export function PersonaPicker({
   labelledBy,
   switching = now,
 }: {
-  /** The id of the heading that names the choice. */
   labelledBy: string
   switching?: Switch
 }) {
@@ -88,10 +84,7 @@ function folded(text: string): string {
     .toLowerCase()
 }
 
-/**
- * Become any person of the real group and open the app as them. Reads the
- * live data, so people added or renamed since the seed show.
- */
+/** Reads the live data, so people added or renamed since the seed show. */
 export function MacacosLogin({ switching }: { switching?: Switch }) {
   const intl = useIntl()
   const viewer = useViewer()

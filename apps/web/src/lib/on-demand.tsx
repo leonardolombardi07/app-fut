@@ -2,7 +2,6 @@ import { lazy, useState, type ComponentType } from 'react'
 import { reloadForNewBuild } from './stale-build'
 
 /**
- * A component whose code loads on demand, with a way to fetch it ahead.
  * Unlike `React.lazy`, which suspends on its first render even when the code
  * is already here, a mount after the code has loaded renders straight away;
  * only a mount before that suspends, so wrap it in `Suspense`. Declare it
@@ -36,7 +35,7 @@ export function onDemand<Props extends object>(load: () => Promise<ComponentType
     const [Shown] = useState<ComponentType<Props>>(() => loaded ?? Lazy)
     return <Shown {...props} />
   }
-  /** Fetches the code now. Safe to call often. */
+  /** Safe to call often. */
   function preload(): void {
     start().catch(() => undefined)
   }

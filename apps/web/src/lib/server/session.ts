@@ -3,17 +3,15 @@ import { cookieValue, sessionCookie, viewerCookie } from '@/lib/data/wire'
 import { database, text } from './sql'
 
 /*
- * Interim sessions (docs/backend.md): the operator makes a sign-in link, and
- * opening it puts an opaque token in an HTTP-only cookie. The token is the
- * session; only its hash is stored. Better Auth (architecture.md 6) replaces
- * this behind `actorOf`.
+ * Interim sessions (docs/backend.md "Shape"): an opaque token in an HTTP-only
+ * cookie; only its hash is stored. Better Auth replaces this behind `actorOf`.
  */
 
 function hashOf(token: string): string {
   return createHash('sha256').update(token).digest('hex')
 }
 
-/** A new sign-in secret for a player. Shown once: only its hash is kept. */
+/** Shown once: only its hash is kept. */
 export async function createSignIn(playerId: string): Promise<string> {
   const token = randomBytes(32).toString('base64url')
   await database().query('INSERT INTO store_sessions (token_hash, player_id) VALUES ($1, $2)', [
@@ -27,7 +25,6 @@ export async function createSignIn(playerId: string): Promise<string> {
 const rememberFor = 60_000
 const remembered = new Map<string, { playerId: string | null; until: number }>()
 
-/** Whose session a token is, if it is one. */
 export async function playerOf(token: string): Promise<string | null> {
   const hash = hashOf(token)
   const known = remembered.get(hash)
@@ -41,7 +38,7 @@ export async function playerOf(token: string): Promise<string | null> {
   return playerId
 }
 
-/** The signed-in player of a request, from its session cookie alone. */
+/** From the session cookie alone. */
 export async function actorOf(request: Request): Promise<string | null> {
   const token = cookieValue(request.headers.get('cookie') ?? '', sessionCookie)
   return token === undefined ? null : await playerOf(token)
@@ -49,7 +46,6 @@ export async function actorOf(request: Request): Promise<string | null> {
 
 const oneYear = 60 * 60 * 24 * 365
 
-/** The two cookies of a session, as `Set-Cookie` values. */
 export function sessionCookies(token: string, playerId: string, secure: boolean): string[] {
   const shared = `Path=/; Max-Age=${String(oneYear)}; SameSite=Lax${secure ? '; Secure' : ''}`
   return [
