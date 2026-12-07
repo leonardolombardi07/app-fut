@@ -1,15 +1,8 @@
-import {
-  abandonmentOf,
-  championshipNumbers,
-  noticesFor,
-  planOf,
-  teamRoster,
-  isTableStage,
-} from '@repo/domain'
+import { abandonmentOf, championshipNumbers, noticesFor, planOf, teamRoster } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { AlertTriangle, CalendarClock, ChevronRight, Trophy } from 'lucide-react'
-import { useMemo } from 'react'
+import { Suspense, useMemo, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { StageCard } from '@/components/ui/card'
@@ -23,9 +16,7 @@ import {
 } from '@/lib/data'
 import { FixtureRow } from '@/lib/competition/fixture-row'
 import { settledTies } from '@/lib/competition/tie-of'
-import { StandingsTable } from '@/lib/competition/standings-table'
 import { type Championship } from '@/lib/competition/use-championship'
-import { useZonesFor } from '@/lib/competition/zones'
 import { MediaHighlights } from '../../-shared/media/media-highlights'
 import { type MediaScope } from '../../-shared/media/scope'
 import { Section } from '../../-shared/screen'
@@ -33,8 +24,19 @@ import { attentionOf, type Attention } from './-shared/attention'
 import { ChampionshipScreen } from './-shared/championship-screen'
 import { GameMenu, useGameSheets } from './-shared/game-menu'
 import { useCourts } from './-shared/championship-hub'
-import { ScorerList } from './-shared/scorer-list'
+import { AboutBlock } from './-index/about'
 import { NumbersCard } from './-index/numbers-card'
+import {
+  AreaLink,
+  GamesCard,
+  LedgerCard,
+  PhasesCard,
+  ReviewsBlock,
+  ScorersCard,
+  StandingCard,
+} from './-index/overview-cards'
+import { Resenha } from './-index/resenha'
+import { usePhases } from './-shared/phase-nav'
 import { TeamMark } from './-shared/team-mark'
 import { TeamLink } from './-shared/team-link'
 import { SetupSteps, settingUp } from './-index/setup-steps'
@@ -56,6 +58,9 @@ function OverviewScreen() {
     </ChampionshipScreen>
   )
 }
+
+/** How many games each of the two game cards lists. */
+const shownGames = 4
 
 const attentionText: Record<Attention['kind'], MessageKey> = {
   overdue: 'attention.overdue',
@@ -90,28 +95,34 @@ function attentionArea(kind: Attention['kind']) {
   }
 }
 
+/*
+ * The championship at a glance, on the pelada's overview (C16.22): what waits
+ * on someone leads, then one grid of cards, each a glance at an area and the
+ * way into it, ordered by where the championship is (to start, being played,
+ * over), then its media and its resenha. Every championship gets every block:
+ * one with nothing says so or offers its first action.
+ */
 function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
   const teamName = useTeamName()
   const at = useNow()
   const courts = useCourts(championship.competition)
   const gameSheets = useGameSheets(championship)
+  const phases = usePhases(championship)
   const { competition, matches, view, teams } = championship
   const settled = settledTies(view)
-  const zonesFor = useZonesFor(competition)
   const attention = manages ? attentionOf(championship, Date.parse(at)) : []
   const champion = view.champion ? teams.get(view.champion) : undefined
   const upcoming = matches
     .filter((match) => match.status !== 'discarded' && !championship.played(match))
     .sort((a, b) => (a.scheduledAt ?? '~').localeCompare(b.scheduledAt ?? '~'))
-    .slice(0, 4)
+    .slice(0, shownGames)
   const latest = matches
     .filter((match) => match.status !== 'discarded' && championship.played(match))
     .sort((a, b) =>
       (b.endedAt ?? b.scheduledAt ?? '').localeCompare(a.endedAt ?? a.scheduledAt ?? ''),
     )
-    .slice(0, 4)
-  const table = view.stages.find((state) => state.tables.length === 1 && state.entrants)
+    .slice(0, shownGames)
   const numbers = useMemo(
     () =>
       championshipNumbers({
@@ -122,7 +133,6 @@ function Overview({ championship, manages }: { championship: Championship; manag
       }),
     [competition.teams, matches, championship.events, view.outcomes],
   )
-  const topScorers = championship.scorers.slice(0, 5)
   function courtName(match: (typeof matches)[number]): string | undefined {
     return courts.find((court) => court.id === planOf(match).courtId)?.name
   }
@@ -161,144 +171,166 @@ function Overview({ championship, manages }: { championship: Championship; manag
     )
   }
 
+  const allGames = (
+    <AreaLink area="games" competitionId={competition.id}>
+      <FormattedMessage id="championship.card.games" />
+    </AreaLink>
+  )
+  const next = (
+    <GamesCard
+      key="upcoming"
+      testId="overview-upcoming"
+      title={intl.formatMessage({ id: 'championship.upcoming' })}
+      empty={<FormattedMessage id="championship.upcoming.none" />}
+      rows={upcoming.map(row)}
+      /* Games with no date yet are an organizer's first thing to do: the calendar is where. */
+      foot={
+        manages && upcoming.some((match) => match.scheduledAt === undefined) ? (
+          <AreaLink area="schedule" competitionId={competition.id}>
+            <FormattedMessage id="championship.card.schedule" />
+          </AreaLink>
+        ) : (
+          allGames
+        )
+      }
+    />
+  )
+  const results = (
+    <GamesCard
+      key="latest"
+      testId="overview-latest"
+      title={intl.formatMessage({ id: 'championship.latest' })}
+      empty={<FormattedMessage id="championship.latest.none" />}
+      rows={latest.map(row)}
+      foot={allGames}
+    />
+  )
+  const standing = (
+    <StandingCard key="standing" championship={championship} phases={phases} manages={manages} />
+  )
+  const phasesCard = <PhasesCard key="phases" championship={championship} phases={phases} />
+  const about = <AboutBlock key="about" competition={competition} manages={manages} />
+  /* The reviews and the caixa are the group's: a championship of no group has neither. */
+  const reviews =
+    competition.groupId === undefined ? null : (
+      <Suspense key="reviews" fallback={null}>
+        <ReviewsBlock competitionId={competition.id} groupId={competition.groupId} />
+      </Suspense>
+    )
+  const ledger =
+    competition.groupId === undefined ? null : (
+      <LedgerCard key="ledger" competitionId={competition.id} groupId={competition.groupId} />
+    )
+  const numbersCard = <NumbersCard key="numbers" championship={championship} numbers={numbers} />
+  const scorers = <ScorersCard key="scorers" championship={championship} />
+
+  /*
+   * Ordered by where the championship is, as the pelada's are by the day. To
+   * start: what is coming and what it is. Being played: the games, then where
+   * everyone stands. Over: how it ended, phase by phase.
+   */
+  const started = latest.length > 0
+  const cards: ReactNode[] =
+    competition.status === 'finished'
+      ? [phasesCard, results, reviews, standing, numbersCard, scorers, ledger, about, next]
+      : started
+        ? [next, results, standing, phasesCard, reviews, ledger, numbersCard, scorers, about]
+        : [next, about, standing, phasesCard, ledger, results, reviews, numbersCard, scorers]
+
+  const resenha = (
+    <Resenha championship={championship} phases={phases} numbers={numbers} manages={manages} />
+  )
+
   return (
-    <div className="grid grid-cols-1 items-start gap-6 @5xl/hub:grid-cols-3">
-      <div className="flex min-w-0 flex-col gap-6 @5xl/hub:col-span-2">
-        {champion ? (
-          <StageCard>
-            <p className="font-display text-4xl uppercase" data-testid="champion" role="status">
-              <TeamLink
-                competition={competition}
-                teamId={champion.id}
-                className="flex items-center gap-3"
-              >
-                <Trophy aria-hidden="true" className="size-9 shrink-0 text-volt" />
-                <TeamMark team={champion} size="lg" />
-                <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
-              </TeamLink>
-            </p>
-          </StageCard>
-        ) : null}
-
-        {manages && settingUp(championship) ? (
-          <Section
-            title={intl.formatMessage({ id: 'championship.setup.title' })}
-            help={intl.formatMessage({ id: 'championship.setup.help' })}
-          >
-            <SetupSteps championship={championship} />
-          </Section>
-        ) : null}
-
-        <Notices championship={championship} />
-
-        <NumbersCard championship={championship} numbers={numbers} />
-
-        <ChampionshipMedia championship={championship} />
-
-        {attention.length > 0 ? (
-          <Section title={intl.formatMessage({ id: 'attention.title' })}>
-            <ul
-              className="flex flex-col divide-y divide-border rounded-2xl border border-warning"
-              data-testid="attention"
+    <div className="flex min-w-0 flex-col gap-6">
+      {champion ? (
+        <StageCard>
+          <p className="font-display text-4xl uppercase" data-testid="champion" role="status">
+            <TeamLink
+              competition={competition}
+              teamId={champion.id}
+              className="flex items-center gap-3"
             >
-              {attention.map((item) => (
-                <li key={item.kind}>
-                  <Link
-                    to={attentionArea(item.kind)}
-                    params={{ competitionId: competition.id }}
-                    className="flex min-h-12 items-center gap-3 px-3 py-2 hover:bg-surface-muted"
-                  >
-                    <AlertTriangle aria-hidden="true" className="size-5 shrink-0 text-warning" />
-                    <span className="min-w-0 flex-1">
-                      <FormattedMessage
-                        id={attentionText[item.kind]}
-                        values={
-                          item.kind === 'tie'
-                            ? { stage: item.stageName }
-                            : item.kind === 'suspended' || item.kind === 'shortRosters'
-                              ? { count: item.count }
-                              : { count: item.games.length }
-                        }
-                      />
-                    </span>
-                    {/* What is waiting for a date says so in the words used wherever a game is scheduled. */}
-                    {item.kind === 'noDate' || item.kind === 'postponed' ? (
-                      <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
-                        <CalendarClock aria-hidden="true" className="size-4" />
-                        <FormattedMessage id="game.schedule" />
-                      </span>
-                    ) : (
-                      <ChevronRight aria-hidden="true" className="size-4 text-text-muted" />
-                    )}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Section>
-        ) : null}
+              <Trophy aria-hidden="true" className="size-9 shrink-0 text-volt" />
+              <TeamMark team={champion} size="lg" />
+              <FormattedMessage id="competition.champion" values={{ team: teamName(champion) }} />
+            </TeamLink>
+          </p>
+        </StageCard>
+      ) : null}
 
-        <div className="grid grid-cols-1 gap-6 @3xl/hub:grid-cols-2">
-          <Section title={intl.formatMessage({ id: 'championship.upcoming' })}>
-            {upcoming.length === 0 ? (
-              <p className="text-sm text-text-muted">
-                <FormattedMessage id="championship.upcoming.none" />
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">{upcoming.map(row)}</ul>
-            )}
-          </Section>
-          <Section title={intl.formatMessage({ id: 'championship.latest' })}>
-            {latest.length === 0 ? (
-              <p className="text-sm text-text-muted">
-                <FormattedMessage id="championship.latest.none" />
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-2">{latest.map(row)}</ul>
-            )}
-          </Section>
-        </div>
-      </div>
+      {manages && settingUp(championship) ? (
+        <Section
+          title={intl.formatMessage({ id: 'championship.setup.title' })}
+          help={intl.formatMessage({ id: 'championship.setup.help' })}
+        >
+          <SetupSteps championship={championship} />
+        </Section>
+      ) : null}
 
-      <div className="flex min-w-0 flex-col gap-6">
-        {table ? (
-          <Section title={table.stage.name}>
-            <StandingsTable
-              complete={table.complete}
-              rows={table.tables[0]?.rows ?? []}
-              teams={teams}
-              zones={zonesFor(table.stage.id)}
-              caption={table.stage.name}
-              testId="overview-standings"
-              shootouts={isTableStage(table.stage) && table.stage.shootout !== undefined}
-              teamLink={(teamId, content) => (
-                <TeamLink
-                  competition={competition}
-                  teamId={teamId}
-                  className="flex min-h-11 min-w-0 items-center gap-2"
-                >
-                  {content}
-                </TeamLink>
-              )}
-            />
-          </Section>
-        ) : null}
-        {topScorers.length > 0 ? (
-          <Section
-            title={intl.formatMessage({ id: 'championship.topScorers' })}
-            action={
-              <Link
-                to="/app/campeonatos/$competitionId/artilharia"
-                params={{ competitionId: competition.id }}
-                className="text-sm font-semibold underline"
-              >
-                <FormattedMessage id="championship.topScorers.all" />
-              </Link>
-            }
+      {attention.length > 0 ? (
+        <Section title={intl.formatMessage({ id: 'attention.title' })}>
+          <ul
+            className="flex flex-col divide-y divide-border rounded-2xl border border-warning"
+            data-testid="attention"
           >
-            <ScorerList championship={championship} rows={topScorers} testId="overview-scorers" />
-          </Section>
-        ) : null}
+            {attention.map((item) => (
+              <li key={item.kind}>
+                <Link
+                  to={attentionArea(item.kind)}
+                  params={{ competitionId: competition.id }}
+                  className="flex min-h-12 items-center gap-3 px-3 py-2 hover:bg-surface-muted"
+                >
+                  <AlertTriangle aria-hidden="true" className="size-5 shrink-0 text-warning" />
+                  <span className="min-w-0 flex-1">
+                    <FormattedMessage
+                      id={attentionText[item.kind]}
+                      values={
+                        item.kind === 'tie'
+                          ? { stage: item.stageName }
+                          : item.kind === 'suspended' || item.kind === 'shortRosters'
+                            ? { count: item.count }
+                            : { count: item.games.length }
+                      }
+                    />
+                  </span>
+                  {/* What is waiting for a date says so in the words used wherever a game is scheduled. */}
+                  {item.kind === 'noDate' || item.kind === 'postponed' ? (
+                    <span className="flex shrink-0 items-center gap-1 text-sm font-semibold">
+                      <CalendarClock aria-hidden="true" className="size-4" />
+                      <FormattedMessage id="game.schedule" />
+                    </span>
+                  ) : (
+                    <ChevronRight aria-hidden="true" className="size-4 text-text-muted" />
+                  )}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+
+      <Notices championship={championship} />
+
+      {/* Over, the resenha is what people come for: it leads the cards. */}
+      {competition.status === 'finished' ? resenha : null}
+
+      {/*
+        Columns that each fill from the top, as on the pelada's overview, so a
+        short card never leaves a hole beside a tall one. They run down, then
+        across: the order above is also the order a phone, a reader and the
+        keyboard go through them.
+      */}
+      <div
+        className="columns-1 gap-4 @3xl/hub:columns-2 @6xl/hub:columns-3 [&>*]:mb-4 [&>*]:break-inside-avoid [&>*:last-child]:mb-0"
+        data-testid="championship-cards"
+      >
+        {cards}
       </div>
+
+      <ChampionshipMedia championship={championship} />
+
+      {competition.status === 'finished' ? null : resenha}
 
       {manages ? gameSheets.sheets : null}
     </div>

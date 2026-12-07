@@ -14,16 +14,18 @@ import { Button } from '@/components/ui/button'
 import { control } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
-import { submitBallot } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { needlesOf, normalize } from '@/lib/search'
-import { DragGhost } from '../../../../-shared/drag/drag-ghost'
-import { useDrag, type Point } from '../../../../-shared/drag/use-drag'
+import { DragGhost } from '../drag/drag-ghost'
+import { useDrag, type Point } from '../drag/use-drag'
 
 const medals = {
   base: ['text-medal-gold', 'text-medal-silver', 'text-medal-bronze'],
   stage: ['text-stage-medal-gold', 'text-stage-medal-silver', 'text-stage-medal-bronze'],
 } as const
+
+/** How a ranking is sent: a pelada's ballot, or one award of a championship. */
+export type SubmitRanking = (ranking: readonly PlayerId[]) => Promise<boolean>
 
 /** Where a dragged player lands: a place in the ranking, or off it. */
 type Drop = { to: number } | { to: 'off' }
@@ -67,14 +69,18 @@ export function Place({
 export function BallotSheet({
   open,
   onOpenChange,
-  sessionId,
+  title,
+  onSubmit,
   candidates,
   players,
   mine,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  sessionId: string
+  /** What is being ranked: "Ranquear melhores da pelada", or a championship's award. */
+  title: string
+  /** Sends the ranking whole; resolves to whether it was stored. */
+  onSubmit: SubmitRanking
   /** Who may be ranked, the viewer already left out. */
   candidates: readonly PlayerId[]
   players: ReadonlyMap<PlayerId, Player>
@@ -88,13 +94,13 @@ export function BallotSheet({
       open={open}
       onOpenChange={onOpenChange}
       size="wide"
-      title={intl.formatMessage({ id: 'ballot.title' })}
+      title={title}
       description={intl.formatMessage({ id: 'ballot.description' }, { max: maxRanked })}
     >
       {/* Mounted only while open, so the draft starts from what is stored each time. */}
       {open ? (
         <Builder
-          sessionId={sessionId}
+          onSubmit={onSubmit}
           candidates={candidates}
           players={players}
           mine={mine}
@@ -108,13 +114,13 @@ export function BallotSheet({
 }
 
 function Builder({
-  sessionId,
+  onSubmit,
   candidates,
   players,
   mine,
   onDone,
 }: {
-  sessionId: string
+  onSubmit: SubmitRanking
   candidates: readonly PlayerId[]
   players: ReadonlyMap<PlayerId, Player>
   mine: readonly PlayerId[]
@@ -194,7 +200,7 @@ function Builder({
 
   async function save() {
     setSending(true)
-    const sent = await submitBallot({ sessionId, ranking })
+    const sent = await onSubmit(ranking)
     setSending(false)
     if (sent) onDone()
   }

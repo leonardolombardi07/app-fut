@@ -194,6 +194,7 @@ function LinkTool({ editor, pressed }: { editor: Editor; pressed: boolean }) {
 export function DescriptionEditor({
   initial,
   label,
+  placeholder,
   onChange,
   onBlur,
 }: {
@@ -201,12 +202,14 @@ export function DescriptionEditor({
   initial: string
   /** Names the text box. */
   label: string
+  /** Shown while it is empty: what this description is for. */
+  placeholder: string
   onChange: (markdown: string) => void
   onBlur: () => void
 }) {
   const intl = useIntl()
   const editor = useEditor({
-    extensions: extensionsFor(intl.formatMessage({ id: 'session.about.placeholder' })),
+    extensions: extensionsFor(placeholder),
     content: initial,
     contentType: 'markdown',
     /* Signed-in pages render in the browser; this keeps it safe should one render on the server. */

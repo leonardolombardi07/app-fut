@@ -372,17 +372,17 @@ Fifteen areas were fifteen chips, two rows on a laptop and a long sideways scrol
 
 | Tab | Its views (second row) | Why it is a tab |
 | --- | --- | --- |
-| Visão geral | - | Where everyone lands: what is next, the latest results, notices, the table at a glance |
+| Visão geral | - | Where everyone lands, on the pelada's overview (below, "The championship's overview"): what waits on someone, the next games and latest results, where each team stands, every phase's result, the about block, reviews, the caixa, the numbers and the resenha |
 | Jogos | Lista, Agenda | Players look up when and where they play; organizers enter results and move games. The agenda is the same games by court and time |
-| Classificação | Tabela, Chave | What everyone checks after a round. A league shows "Tabela" and a cup "Chave" when only one exists |
+| Classificação | one per phase (`PhaseNav`), on Tabela and Chave | What everyone checks after a round. A league shows "Tabela" and a cup "Chave" when only one exists |
 | Times | - | Organizers build rosters; players look up who is on which team |
 | Jogadores | Elenco, Estatísticas, Artilharia, Disciplina | The people and their numbers in one place, as in the group and a pelada (section 21, "Jogadores"): the attribute table (the group's people only), then the players' favourite after the table, scorers, cards, suspensions and records |
 | Mais (menu) | Mídia, Caixa, Histórico, Regras, Formato | Opened now and then (media, money, history) or only by organizers while setting up (rules, format) |
 
-- A tab whose views are more than one shows them as a second row of plain tabs under the first; a tab with one view shows no second row. The filters stay what they were (no bracket for a league, the caixa and the attributes for the group's people, rules and format for organizers), applied before grouping, so a tab with nothing left disappears.
+- A tab whose views are more than one shows them as a second row of plain tabs under the first; a tab with one view shows no second row. Classificação is the exception since C16.21: its views are the format's phases, named on the screen itself (below). The filters stay what they were (no bracket for a league, the caixa and the attributes for the group's people, rules and format for organizers), applied before grouping, so a tab with nothing left disappears.
 - Inside "Mais" the area open now names the menu's button, so the place is never lost.
 - Links into an area (attention items, notices, the screen index) are unchanged.
-- **On a phone the tabs are the bottom bar** (`HubBar`, see section 21, "Hub bars"), with their icons, in place of the app's bar. It holds four and "Mais": Visão geral, Jogos, Classificação, Jogadores, then "Mais" with Times and the menu's areas (the numbers are opened far more than the teams). The second row of views stays in the header.
+- **On a phone the tabs are the bottom bar** (`HubBar`, see section 21, "Hub bars"), with their icons, in place of the app's bar. It holds four and "Mais": Visão geral, Jogos, Classificação, Jogadores, then "Mais" with Times and the menu's areas (the numbers are opened far more than the teams). The second row of views stays in the header (Classificação has none: its phases are on the screen).
 
 Rejected: a menu for everything past the first four (Classificação and Estatísticas are opened as often as the games); moving areas under new URLs (shared links would break); merging the scorers into the statistics page (the area is the one players open, and the page is long).
 
@@ -407,7 +407,40 @@ Session features ported to championships, adapted:
 - **The championship in numbers** (`championshipNumbers`, `championship-numbers.ts`): the pelada's "O dia em números" for the whole championship on its overview (games, goals, goals per game, scorers, players with a line, cards, the biggest win), each number opening where it is counted; and **each team's numbers** (games, goals for and against, clean sheets, games without scoring, cards) on Artilharia, replacing the fair-play count the screen did by hand. Only games with a score of their own count for goals (no W.O., award, annulled or replayed game); cards count whenever the game was played. A game without a score counts nowhere rather than as 0.
 - **Faces in the rankings**: the scorers show each player's face, team and a tap to open them beside the screen, on the overview (top five) and on Artilharia.
 
-Not ported, on purpose: a championship-wide review card (one game has one since C12.45, below), the best-of poll and presence (they belong to a day of a group, and a championship game has no session of voters, see "The best of the session"); quick actions and the caixa card (player reviews reach a championship through its players table and links, section 26; the caixa sits under "Mais" and the group's quick actions are already in its home); a description card (it needs its own command; left for later).
+Not ported, on purpose: presence (a championship has rosters, not a day's answers) and quick actions (the group's are already in its home; a championship's first things to do are its setup steps and its attention list). The review card, the best-of vote, the caixa card and the description card were left out until 2026-12-07 and are on the overview since C16.22 (below).
+
+
+### Phases (2026-12-07, C16.21)
+
+A format with several stages ("Pontos corridos" then "Mata-mata") was moved through by a quiet "Tabela / Chave" second row, which named views and not the championship's own phases.
+
+- **`phasesOf(view, matches)`** (`championship-phases.ts`) reads the stages as the phases people follow: `upcoming` (an earlier stage has not decided who plays it), `running` with games played of the games it takes (a bracket's later rounds and a Swiss stage's rounds to come are counted), or `done` with who won it, who it sent on and its finishing order. A projection, like everything about a championship.
+- **Stages are not always a chain** (two brackets may be fed by the same groups), so who a stage sent on is read from every later stage whose entries name it; the last stage sends on the champion.
+- **`PhaseNav`** (`-shared/phase-nav.tsx`) is the way between them, at the top of Tabela and Chave: every phase in the format's order, by its name, with its state. A row of numbered steps joined by a line where the hub is wide; chips that scroll sideways where it is narrow, the open one brought into view. A one-phase championship shows its one phase.
+- **A phase opens its own view**: `/tabela?fase=<stage id>` for a league, groups or a Swiss stage, `/chave?fase=<stage id>` for a bracket. Both routes show one phase at a time. Without `fase`, or with one that is unknown or of the other shape, they show the phase being played (`currentPhase`), so old links keep answering. The hub's Classificação tab opens the view of the phase being played.
+- Rejected: one merged route (shared links to `/tabela` and `/chave` would break); the phases in the hub's header (it has only the competition row, and the states need the whole projection).
+
+### The championship's overview (2026-12-07, C16.22)
+
+The overview follows the pelada's (`pelada/$sessionId/index.tsx`): what waits on someone leads, then one grid of cards in columns that fill from the top, ordered by where the championship is, then media and the resenha. **Every championship gets every block**: one with nothing says so or offers its first action.
+
+- **On top, full width**: the champion, the setup steps and the attention list (organizers), the viewer's team's notices.
+- **The cards** (`-index/overview-cards.tsx`, `-index/about.tsx`): Próximos jogos (an organizer with games still without a date is led to the agenda), Últimos resultados, **Onde cada time está** (the table of the phase being played, one per group; in a bracket, who is still in and who is out), **Fases** (every phase in order: who won it, who it sent on, and for the last one the final placing), **Sobre o campeonato**, **Avalie quem jogou**, Caixa, O campeonato em números, Artilharia. Before the first result the order is next games, about, standing, phases, caixa, results, reviews, numbers, scorers; while it is played, next games, results, standing, phases, reviews, caixa, numbers, scorers, about; once over, phases, results, reviews, standing, numbers, scorers, caixa, about, next games.
+- **"Sobre o campeonato"** is `Competition.description` (Markdown, section 23), written in place by organizers with `setCompetitionDescription` (`competition.manage`, `null` clears it), over what is always known and the same for everyone: the format (preset and stage names), the rules in short (players per team, game length, points, cards), places, dates and who organizes (the group's admins). For organizers the format's and the rules' names lead to those screens. The card is the pelada's `AboutCard`, moved to `routes/app/-shared/about/` and given its words and its save as props.
+- **"Avalie quem jogou"** is the pelada's `ReviewsCard` with `about: { kind: 'competition' }` (section 26), for the group's people; it keeps its place with a line of text while no game is over.
+- **The caixa card** counts the entries linked to the championship under the caixa's own visibility rules, in the base register; the caixa is the group's, so a championship of no group has no card, as it has no caixa (and no reviews).
+- **The resenha** (`-index/resenha.tsx`), celebration register: a card of how it went by its numbers (champion, runner-up and third from the last phase's order, top scorer, most assists, best attack and defence, games, goals per game) and one ranked vote per award. It closes the page while the championship is played and leads the cards once it is over.
+
+### The best of a championship (2026-12-07, C16.22)
+
+The pelada's ranked vote (section 18, "The best of the session"), about a whole championship and once per award.
+
+- **A resource of its own, `competitionPolls`**: `{ id, competitionId, award, status, ballots }`, with the session poll's `RankedBallot`, combined by the same `bestOf` (two voices, the same weights, ties sharing a place). The session `Poll` was not turned into a union: its `sessionId` is read by the statistics, the group home and the career, which stay pelada-only, and a union would have made each of them narrow for a case it never handles.
+- **Awards voted**: `bestPlayer` ("Craque do campeonato") and `bestKeeper` ("Melhor goleiro"). What is counted (scorers, assists, attack, defence) is shown on the resenha's card and never voted.
+- **Who votes and who is named** is one pure function for the server and the screen (`awardVoting`, `awardBallotRefusal` in `competition-awards.ts`): voting opens when the championship is `finished`; the group's organizers vote whether or not they played, and anyone on the pitch of one of its finished games (the reading of a review's facts: a game from before kick-off snapshots is answered by the rosters); only those who played are named, for the goalkeeper's award those whose position is goalkeeper; nobody ranks themselves. A championship of no group has no organizer voice.
+- **`submitCompetitionBallot`** sends the ranking whole, like `submitBallot`: confirmed first, an empty ranking takes it back, the first ballot creates the award's poll under the id the caller sends.
+- The card and the sheet are the pelada's (`BestOfCard`, `BallotSheet`, moved to `routes/app/-shared/best-of/`), given their words and how a ranking is sent.
+- Not built: closing a championship's poll (no command closes a pelada's either), and crowns in the statistics (they still read session polls only).
 
 ### A championship game is played like a pelada's match (2026-12-06, C12.43 to C12.45)
 
@@ -937,7 +970,7 @@ Rejected: a seventh tab on the group's statistics (the tabs are about the group,
 - The resenha shows the combined ranking and each voice's own (organization, players) with its weight and number of ballots. **Individual ballots are not shown**, only the aggregates.
 - Statistics read the winner of a closed poll (`pollWinner`) as crowns.
 
-Not built: **closing a poll** (no command does; only seeded polls are closed, so new days never crown until one exists), and **championship games**: a championship game has no page and no session of voters, and statistics keep polls pelada-only (above). A poll's subject would become a union (`session` or `match`) when it is built.
+Not built: **closing a poll** (no command does; only seeded polls are closed, so new days never crown until one exists), and a vote about one **championship game**. A whole championship has its own vote since C16.22, in a resource of its own (section 11, "The best of a championship"); statistics keep polls pelada-only.
 
 Rejected: Borda over the whole roster (a ballot of one would be distorted by its length); the organizer's ranking as decisive (one person over the session's opinion) or as display only (the organizers' view counts in the rating, so it should count here); a ballot per drag move (lag, and many writes for one decision).
 
@@ -1152,7 +1185,7 @@ Rejected: own goal as `goal` with a flag (every reader of `scorerId` would need 
 
 - **What is stored is the Markdown source**, trimmed, at most 2,000 characters (`Markdown`, `maxMarkdownLength` in `@repo/domain/markdown.ts`). Never HTML, never a rendered form. `plainTextOf` gives a one-line text for previews, notices and accessible names.
 - **The syntax is reduced**: paragraphs, line breaks, bold, italic, strike-through, links (and bare web addresses), bulleted and numbered lists, quotes and inline code. A heading renders as a bold line, never as a heading of the page (the text sits in a card with its own title). Images, tables and code blocks render as their plain text. Raw HTML is never rendered.
-- **Where it is written**: a line of play's description, and a pelada's (`Session.description`: how the day went, or what to know before it; shown on the pelada's Visão geral). Organizers write a pelada's with `setSessionDescription` (`session.manage`, any time but after the day is called off, `null` clears it).
+- **Where it is written**: a line of play's description, and a pelada's (`Session.description`: how the day went, or what to know before it; shown on the pelada's Visão geral). Organizers write a pelada's with `setSessionDescription` (`session.manage`, any time but after the day is called off, `null` clears it). A championship's is `Competition.description`, written the same way with `setCompetitionDescription` (section 11, "The championship's overview").
 - **One renderer for the whole app**: `MarkdownText` (`components/ui/markdown.tsx`), on `react-markdown` with `remark-gfm`, an allow-list of elements, `skipHtml`, and links kept only for `http`, `https` and `mailto`, opened in a new tab with `noopener noreferrer nofollow ugc`. It builds React elements from a syntax tree, so there is no `dangerouslySetInnerHTML` and nothing to sanitise after the fact. `MarkdownEditor` writes a line of play's: a text area with bold, italic, list and link buttons, a preview tab that is the same renderer, and a counter near the limit.
 - **A pelada's description is written as it looks** (2026-12-04, asked for by the product owner): a Tiptap editor (`@tiptap/starter-kit` with `@tiptap/markdown`) in the "Sobre a pelada" card, whose toolbar offers only the reduced syntax (links only `http`, `https` and `mailto`; no underline, no images). Headings, code blocks and rules have no button but stay readable, so a write-up that has them opens and saves without losing them. It reads and writes Markdown, so what is stored and how it is shown are unchanged; the limit is counted on the Markdown it writes. It is saved when the text loses focus and when the organizer is done, never per keystroke. Its code (about 150 kB gzipped) is a chunk of its own, fetched when an organizer is about to open it (pointer or focus on the button) and never by anyone else.
 - **The server validates length only**; rendering is each client's, with the same rules. The native app will need a renderer with the same allow-list.

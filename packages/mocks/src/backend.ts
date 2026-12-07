@@ -4254,8 +4254,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     /* A championship of no group has no organizers: only who played it votes. */
     const organizer =
-      competition.groupId !== undefined &&
-      standingOf(ctx, competition.groupId, voter) === 'admin'
+      competition.groupId !== undefined && standingOf(ctx, competition.groupId, voter) === 'admin'
     const refusal = awardBallotRefusal({
       voting: awardVoting({
         competition,
