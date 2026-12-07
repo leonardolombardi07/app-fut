@@ -4,7 +4,7 @@ import { unknownValue } from './punctuation'
 
 /**
  * Locale-aware formatters for the values the app shows everywhere. Dates are
- * shown in the timezone set on the IntlProvider.
+ * shown in the timezone set on the app's `intl`.
  */
 export function useFormat() {
   const intl = useIntl()

@@ -6,16 +6,13 @@ import { api, ensureBackend } from './backend'
 import { readSettled } from './write-queue'
 
 /*
- * One API-backed collection per resource. Each loads its rows through the typed
- * client and keeps them in memory; screens read them with live queries. Writes
- * go through the commands, which refresh the collections they touch.
- *
- * Browser only: created lazily on first use, by routes rendered with `ssr: false`.
+ * One API-backed collection per resource, kept in memory. Browser only: created
+ * lazily on first use, by routes rendered with `ssr: false`.
  */
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    /* Rows change only through our own commands, which refetch what they touch. */
+    /* Rows are read again only when a command or a signal says they changed. */
     queries: { staleTime: Infinity, retry: 1, refetchOnWindowFocus: false },
   },
 })
@@ -25,10 +22,6 @@ async function load<Name extends ResourceName>(resource: Name) {
   return readSettled(resource, () => api.list(resource))
 }
 
-/*
- * Written out one by one on purpose: a generic helper loses the row types that
- * the query builder infers for each collection.
- */
 /**
  * Rows arrive whole from the API. Merged into the old one, a field the server
  * removed (a postponed game's time) would stay on screen.
@@ -37,6 +30,10 @@ function whole<Options extends { sync: object }>(options: Options): Options {
   return { ...options, sync: { ...options.sync, rowUpdateMode: 'full' as const } }
 }
 
+/**
+ * Written out one by one on purpose: a generic helper loses the row types that
+ * the query builder infers for each collection.
+ */
 function createAll() {
   return {
     players: createCollection(

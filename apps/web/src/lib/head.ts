@@ -4,13 +4,9 @@ import { messageText as text } from './messages'
 import { dot } from './punctuation'
 
 /*
- * The document head of every page, from one place. A route's `head` runs
- * outside React and before any data has loaded, so it reads messages directly
- * and says only what is true of the screen itself; the group, player or
- * championship a screen shows is named on the screen. Router keeps the
- * deepest route's title and each meta `name` or `property` once, so a layout
- * route sets what its subtree shares (a description, `noindex`) and a leaf
- * sets its title, overriding the root's.
+ * A route's `head` runs outside React and before any data has loaded, so it
+ * says only what is true of the screen itself, never the group or player it
+ * shows. Router keeps the deepest route's title and each meta once.
  */
 
 /** The light theme's surface, as a value: the head cannot read CSS variables. */

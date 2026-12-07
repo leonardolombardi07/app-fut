@@ -13,7 +13,7 @@ import { useReady } from './ready'
 import { send } from './send'
 
 /*
- * What a championship's overview adds to it (wave 16): what the organizers
+ * What a championship's overview adds to it: what the organizers
  * write about it, and the vote for its awards. Both are confirmed first.
  */
 

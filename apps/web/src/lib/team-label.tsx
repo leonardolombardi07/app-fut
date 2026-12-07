@@ -16,8 +16,8 @@ import {
 import { useIntl, type IntlShape } from 'react-intl'
 
 /*
- * The edge where a team's label becomes words (architecture.md section 18,
- * "Team names"): a team with no name reads "Time 2" here and nowhere is it
+ * The edge where a team's label becomes words (architecture.md 18 "Team
+ * names"): a team with no name reads "Time 2" here and nowhere is it
  * stored so. Sort and search by these words, never by `team.name`.
  */
 

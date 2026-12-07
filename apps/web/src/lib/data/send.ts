@@ -6,15 +6,15 @@ import { reportFailure } from './errors'
 import { beginWrite, inOrder } from './write-queue'
 
 /*
- * How a command leaves this client. Two styles, on purpose:
+ * Two write styles (architecture.md 9), through one queue so the API sees
+ * commands in the order they were made:
  *
  * - Confirmed first (default): wait for the API, then read back what it
- *   touched. Money, trust and anything with rules; nothing shows before it is true.
- * - Optimistic (session-day events, presence, team management and the live
- *   edits of attributes): the rows are written locally at once, identical to
- *   what the API stores, then sent.
- *
- * Both go through one queue, so the API sees them in the order they were made.
+ *   touched. Nothing shows before it is true.
+ * - Optimistic (match events, presence, team management, live attribute
+ *   edits): the rows are written locally at once, then sent. Never read back
+ *   on success: several are in flight at once, and one answer would erase
+ *   the others' local rows.
  */
 
 /** How long a command may go unanswered before it counts as failed. */

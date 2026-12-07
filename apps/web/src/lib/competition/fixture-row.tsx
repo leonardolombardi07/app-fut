@@ -64,7 +64,7 @@ export function FixtureRow({
   /**
    * An organizer's "..." for the game. It sits inside the card, in its top
    * right corner, as a sibling over the link: the rest of the card still opens
-   * the game (C15.12).
+   * the game.
    */
   menu?: ReactNode
   match: Match

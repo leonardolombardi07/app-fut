@@ -1,4 +1,4 @@
-/** Case and accents do not matter: "jogao" finds "Jogão", "joao" finds "João". */
+/** Case and accents do not matter: "joao" finds the name with its accent. */
 export function normalize(text: string): string {
   return text
     .normalize('NFD')

@@ -62,7 +62,8 @@ export function newCourtId(): CourtId {
 }
 
 /**
- * Once in the app, another group may already have picked it. Deleting it (`deleteVenue`) is confirmed, and refused while anything uses it.
+ * Once in the app, another group may already have picked it. Deleting it
+ * (`deleteVenue`) is confirmed, and refused while anything uses it.
  */
 export async function createVenue(input: {
   name: string
@@ -155,9 +156,8 @@ export function removeClubManager(input: { clubId: ClubId; playerId: PlayerId })
 /* -------------------------------- Bookings --------------------------------- */
 
 /*
- * Never in the history: a booking is in the venue's hands as soon as it is
- * asked for, and it carries a price. It is taken back by cancelling it, which
- * the venue sees.
+ * A booking is in the venue's hands as soon as it is asked for, and it carries
+ * a price: the way back is cancelling it, which the venue sees.
  */
 
 /**
@@ -221,7 +221,6 @@ export function editVenueMedia(input: {
   return send('editVenueMedia', input)
 }
 
-/** Take it down. */
 export function removeVenueMedia(input: { mediaId: VenueMediaId }): Promise<boolean> {
   return send('removeVenueMedia', input)
 }

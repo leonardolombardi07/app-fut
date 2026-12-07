@@ -1,12 +1,10 @@
 import { useEffect } from 'react'
 
 /*
- * Fetching ahead what someone will probably open next: the screens of the
- * navigation once the first one is drawn, the next pelada from the group's
- * home. It is a guess, so it waits until the browser is idle, goes one thing
- * at a time, and is skipped where bytes are dear: Save-Data, or a 2G
- * connection. A press on a link still fetches on intent (`defaultPreload`):
- * that is no guess, the bytes are about to be needed.
+ * Fetching ahead what someone will probably open next. It is a guess, so it
+ * waits until the browser is idle, goes one thing at a time, and is skipped
+ * where bytes are dear (Save-Data, 2G). A press on a link still fetches on
+ * intent (`defaultPreload`).
  */
 
 /** The parts of the Network Information API read here; Safari and Firefox have none of it. */

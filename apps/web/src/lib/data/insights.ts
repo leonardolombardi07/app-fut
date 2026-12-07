@@ -317,9 +317,9 @@ export function useGroupInsights(groupId: GroupId): GroupInsights {
 type BondsInput = Parameters<typeof computeBonds>[0] & { history: GroupHistory }
 
 /**
- * The last bonds derived, whoever asked. Every screen of a pelada reads them
- * (`useSessionDay`), and each mounts its own hook: without this, each tab
- * opened derived the group's whole history again.
+ * The last four bonds derived, whoever asked: every screen of a pelada mounts
+ * its own hook (`useSessionDay`), and none should derive the group's whole
+ * history again.
  */
 const keptBonds: { input: BondsInput; bonds: Bonds }[] = []
 

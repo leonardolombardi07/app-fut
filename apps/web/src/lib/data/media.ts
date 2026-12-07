@@ -34,10 +34,9 @@ import { send } from './send'
 import { showRemoved } from './toast-store'
 
 /*
- * Photos and videos of a pelada or a championship (architecture.md section 24).
- * A file is prepared on the device (a photo shrunk, a video checked and given
- * a poster frame), uploaded, and only then put on the media by a command, so
- * a command never carries bytes. Every change is confirmed first.
+ * Photos and videos of a pelada or a championship (architecture.md 24). A file
+ * is prepared on the device, uploaded, and only then put on the media by a
+ * command, so a command never carries bytes. Every change is confirmed first.
  */
 
 /* ---------------------------------- Reads ---------------------------------- */

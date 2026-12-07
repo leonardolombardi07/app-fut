@@ -18,7 +18,7 @@ import {
 
 /*
  * Mock-phase login, until real authentication exists: who the app acts as.
- * Used by the `/dev` index and by the app's own "Trocar usuário".
+ * Used by the `/dev` index and by the app's own switch of user.
  */
 
 const personaOrder: readonly Persona[] = [
@@ -34,7 +34,7 @@ const personaOrder: readonly Persona[] = [
  * How a pick takes effect. By default at once, where nothing on screen
  * depends on who is looking (the `/dev` index). Inside the app the caller
  * leaves the current screen first: a group's page would react to the new
- * person, e.g. send an outsider to the group's public page, before the trip home.
+ * person (send an outsider to the group's public page) before the trip home.
  */
 export type Switch = (apply: () => void) => void
 
@@ -80,7 +80,7 @@ const groupId = GroupId.parse(macacosIds.group)
 
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base' })
 
-/** Lower case without accents, so "joao" finds "João". */
+/** Lower case without accents, so "joao" finds a name typed with them. */
 function folded(text: string): string {
   return text
     .normalize('NFD')

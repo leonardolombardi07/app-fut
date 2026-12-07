@@ -15,9 +15,9 @@ import { collections } from './collections'
 import { reportStale, send } from './send'
 
 /*
- * Where sessions, championships and matches are played (architecture.md
- * section 18, "Places"). Each is compare-and-set: refused if someone changed
- * the places since they were read.
+ * Where sessions, championships and matches are played (architecture.md 18
+ * "Places"). Each is compare-and-set: refused if someone changed the places
+ * since they were read.
  */
 
 /** A session's places: its default venue and court, and the other venues and courts in use. */

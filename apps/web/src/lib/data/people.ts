@@ -18,10 +18,10 @@ import { useGroups, usePlayers } from './queries'
 import { useReady } from './ready'
 
 /*
- * People already in the app, for bringing one into a group (C12.42). The mock
- * sends every player and membership to everyone, so the search runs here over
- * raw rows with the domain's own rule (`findPeople`); the real API runs it and
- * returns the cards alone (architecture.md, "What the mock fakes").
+ * People already in the app, for bringing one into a group. The mock sends
+ * every player and membership to everyone, so the search runs here over raw
+ * rows with the domain's own rule (`findPeople`); the real API runs it and
+ * returns the cards alone (architecture.md 10 "What the mock fakes").
  */
 
 /** Someone found, with what the screen says of them. */

@@ -46,10 +46,9 @@ function Failed() {
 }
 
 /**
- * Renders its children only once all of the app's data has arrived, so a
- * screen never mistakes "still loading" for "does not exist". Shows a skeleton
- * meanwhile and a way out if the data cannot be loaded. For the pages outside
- * the signed-in area; that area loads progressively (`DataBoundary`).
+ * Renders its children only once all of the app's data has arrived. For the
+ * pages outside the signed-in area; that area loads progressively
+ * (`DataBoundary`).
  */
 export function DataGate({ children }: { children: ReactNode }) {
   /*
@@ -65,11 +64,9 @@ export function DataGate({ children }: { children: ReactNode }) {
 }
 
 /**
- * Progressive loading: each read waits for its own resource (`useReady`), so
- * whatever is inside renders as soon as what it reads has arrived. Suspense
- * boundaries further in show skeletons shaped like their screens; this one
- * shows `fallback` until the outermost reads are in, and a way out when a
- * resource cannot be loaded. Any other error goes on to the router's handling.
+ * Progressive loading: each read waits for its own resource (`useReady`). This
+ * boundary shows `fallback` until the outermost reads are in, and a way out
+ * when a resource cannot be loaded; any other error goes on to the router.
  */
 export function DataBoundary({ fallback, children }: { fallback: ReactNode; children: ReactNode }) {
   /* Before the first read, as in `DataGate`. */

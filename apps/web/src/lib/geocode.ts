@@ -2,16 +2,12 @@ import { GeoPoint } from '@repo/domain'
 import { z } from 'zod'
 
 /*
- * Turning an address into a point on the map, and a point back into an
- * address. For now the browser asks OpenStreetMap's public Nominatim
- * (architecture.md section 21, "Where a venue is"), the same data the map's
- * tiles are drawn from. Its usage policy holds here: at most one request a
- * second from this page, results kept and reused, no search while typing
- * (a search is asked for when a field is left, on Enter or by a button), and
- * the attribution shown under the results. Only the address text typed is
- * sent, never anything about the person or their group. The real backend
- * replaces this module with its own endpoint; the screens see only
- * `searchAddress` and `addressAt`.
+ * Address to point and back, through OpenStreetMap's public Nominatim
+ * (architecture.md 21 "Where a venue is: the geocoder"), under its usage
+ * policy: at most one request a second, results reused, no search while
+ * typing, attribution shown. Only the typed address is sent, never anything
+ * about the person or their group. The backend replaces this module; screens
+ * see only `searchAddress` and `addressAt`.
  */
 
 const base = 'https://nominatim.openstreetmap.org'

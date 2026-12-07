@@ -73,11 +73,10 @@ function arrival(name: ResourceName): Promise<void> | FulfilledReactPromise<void
 }
 
 /**
- * Suspends the caller until the named resources have their first rows, so a
- * screen renders as soon as its own reads are in, behind the nearest Suspense
- * boundary's skeleton, and never reads "still loading" as "does not exist".
- * Every read hook of the data layer calls it with what it reads. Throws
- * `DataLoadFailed` to the nearest error boundary when one cannot be loaded.
+ * Suspends the caller until the named resources have their first rows, so
+ * "still loading" is never read as "does not exist". Every read hook of the
+ * data layer calls it with what it reads. Throws `DataLoadFailed` to the
+ * nearest error boundary when one cannot be loaded.
  */
 export function useReady(...names: readonly ResourceName[]): void {
   /*
@@ -94,11 +93,9 @@ let grace: Promise<void> | undefined
 
 /**
  * Holds the shell back until every read is in, or `graceMs` after the first
- * one, whichever is sooner. Reads that arrive close together then show at
- * once, as one screen: shown one by one, each arrival would render the screen
- * again for nothing, and React holds back a screen that replaces a skeleton
- * until 300 ms after the skeleton appeared. Only reads that are truly late
- * are waited for screen by screen. Failures are left to `useReady`.
+ * one, whichever is sooner, so reads that arrive close together show as one
+ * screen instead of rendering it again for each. Failures are left to
+ * `useReady`.
  */
 export function useLoadGrace(): void {
   grace ??= new Promise<void>((resolve) => {

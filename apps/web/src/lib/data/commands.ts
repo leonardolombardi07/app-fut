@@ -74,15 +74,8 @@ import { sameValue } from './same-value'
 import { reportStale, send, sendOptimistic } from './send'
 
 /*
- * Write side. Every mutation in the app is one of these named commands (the
- * match log and the teams have files of their own), sent to the API through
- * the typed client. Components never touch a collection.
- *
- * Commands never throw into event handlers. They resolve to a value on success
- * and to `undefined` or `false` on failure, after reporting it to the shell.
- *
- * There is no undo history (architecture.md section 19): a change is put
- * right by making the change that corrects it.
+ * Commands never throw into event handlers: they resolve to a value on success
+ * and to `undefined` or `false` after reporting the failure.
  */
 
 /* ---------------------------- Groups and members --------------------------- */
@@ -129,12 +122,10 @@ export type NewPerson = Omit<
 >
 
 /**
- * Add one person with what the organizer already knows of them: their names,
- * where they play, their details, their photo, how good they are and what
- * they are known for, in one write. Empty attributes and playstyles are not
- * sent: unknown is not rated. The photo is uploaded first, for the id the
- * person is about to get; if that fails nothing is added, so the organizer
- * can try again as it was.
+ * Add one person with what the organizer already knows of them, in one write.
+ * Empty attributes and playstyles are not sent: unknown is not rated. The
+ * photo is uploaded first, for the id the person is about to get; if that
+ * fails nothing is added.
  */
 export async function addPlayer(input: {
   groupId: string
@@ -299,7 +290,6 @@ export function setTie(input: {
   return send('setTie', input)
 }
 
-/**
 /** How a group shows itself. Only the fields given are sent. */
 export function setGroupIdentity(input: {
   groupId: string
@@ -372,7 +362,7 @@ export async function createSession(input: {
   name?: string
   venueId: string
   courtId?: string
-  /** More places than the default (architecture.md section 18, "Places"). */
+  /** More places than the default (architecture.md 18 "Places"). */
   places?: VenueUse[]
   startsAt: string
   playersPerTeam: number
@@ -401,9 +391,7 @@ export function renameSession(input: { sessionId: string; name: string | null })
   return send('renameSession', { sessionId: SessionId.parse(input.sessionId), name: input.name })
 }
 
-/**
- * Write the day's description, or take it away with `null`.
- */
+/** Write the day's description, or take it away with `null`. */
 export function setSessionDescription(input: {
   sessionId: string
   description: Markdown | null
@@ -611,18 +599,15 @@ export function startMatch(input: { matchId: string }): Promise<boolean> {
   return send('startMatch', { matchId: input.matchId, at: now() })
 }
 
-/**
- * Ends a match. No toast says so: the screen shows the result. A pelada's
- * match ended by a slip is put back in play with `reopenMatch`.
- */
+/** A pelada's match ended by a slip is put back in play with `reopenMatch`. */
 export function finishMatch(input: { matchId: string }): Promise<boolean> {
   return send('finishMatch', { matchId: input.matchId, at: now() })
 }
 
 /**
- * A pelada's match that was ended goes on: "Encerrar jogo" is one big button
- * with no question, so the board offers this beside the result until the next
- * match starts. The API refuses it for a championship's game, whose result
+ * A pelada's match that was ended goes on: "Fim de jogo" is one big button
+ * with no question, so the board offers this beside the result while the day
+ * is live. The API refuses it for a championship's game, whose result
  * the format has already moved on from.
  */
 export function reopenMatch(input: { matchId: string }): Promise<boolean> {
@@ -682,8 +667,8 @@ export function settleClaim(input: {
 
 /* ---------------------------------- Ledger --------------------------------- */
 /*
- * Money is never optimistic: a wrong entry is
- * corrected by a reversal, or an expense by a newer version of it, both in the log.
+ * Money is never optimistic: a wrong entry is corrected by a reversal, or an
+ * expense by a newer version of it, both in the log.
  */
 
 type EntryExtras = { note?: string; attachments?: readonly AttachmentId[] }
@@ -905,9 +890,8 @@ export function vouchFor(input: { groupId: string; playerId: string }): Promise<
 }
 
 /*
- * Reviews are trust too (architecture.md section 26): confirmed first. Others
- * read them and the rating moves with them; the
- * way back is taking a review back, in sight, from the player's reviews.
+ * Reviews are trust too (architecture.md 26): confirmed first. The way back is
+ * taking a review back, in sight, from the player's reviews.
  */
 
 /** Review a player: the main score and whatever attributes were also rated. */
@@ -1007,14 +991,9 @@ export function withdrawAvailability(input: { availabilityId: string }): Promise
   return send('withdrawAvailability', input)
 }
 
-/* ------------------------------- Competitions ------------------------------ */
-
 /* ------------------------------ Player position ----------------------------- */
 
-/**
- * A member's main position, or none (`null`): a player may have no position
- * (C12.8). A plain write with no undo: undo is being removed from the app.
- */
+/** A member's main position, or none (`null`): a player may have no position. */
 export function setMemberPosition(input: {
   membershipId: string
   position: Position | null
@@ -1025,7 +1004,7 @@ export function setMemberPosition(input: {
   })
 }
 
-/* ------------------------------ Court cost (C12.34) ------------------------- */
+/* -------------------------------- Court cost -------------------------------- */
 
 /**
  * What the day's court costs, shared by those present. Money: confirmed first,
@@ -1044,7 +1023,7 @@ export function setSessionCourtCost(input: {
 /* ------------------------- People already in the app ------------------------ */
 
 /**
- * Bring someone already in the app into a group (C12.42). A profile nobody
+ * Bring someone already in the app into a group. A profile nobody
  * claimed joins at once: `added`. Someone with an account is asked first and
  * joins when they accept: `invited`. `code` is the code they were found by,
  * when that is how. Confirmed by the API first, like every roster write.
@@ -1104,11 +1083,11 @@ export function setPlayerCode(input: { code: 'new' | null }): Promise<boolean> {
   return send('setPlayerCode', { code })
 }
 
-/* ------------------------- Beyond normal time (C12.47) ----------------------- */
+/* ---------------------------- Beyond normal time ---------------------------- */
 
 /**
  * What settles a game, as the commands take it (design/match-deciders.md
- * section 2.8). At most one of `shootout` and `decider`. A screen's draft maps
+ * section 2.6). At most one of `shootout` and `decider`. A screen's draft maps
  * to this; the data layer never knows the draft.
  */
 export type DeciderInput = {

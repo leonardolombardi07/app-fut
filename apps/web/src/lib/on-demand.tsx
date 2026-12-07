@@ -3,12 +3,10 @@ import { reloadForNewBuild } from './stale-build'
 
 /**
  * A component whose code loads on demand, with a way to fetch it ahead.
- *
- * `React.lazy` alone suspends on its first render even when the code is
- * already here (it only asks once rendered), and React then holds the
- * fallback for about 300 ms before showing what arrived. Here, once the code
- * has loaded, a new mount renders it straight away; only a mount before that
- * suspends, so wrap it in `Suspense`. Declare it once, at module scope.
+ * Unlike `React.lazy`, which suspends on its first render even when the code
+ * is already here, a mount after the code has loaded renders straight away;
+ * only a mount before that suspends, so wrap it in `Suspense`. Declare it
+ * once, at module scope.
  */
 export function onDemand<Props extends object>(load: () => Promise<ComponentType<Props>>) {
   let loaded: ComponentType<Props> | undefined

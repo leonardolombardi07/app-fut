@@ -26,7 +26,7 @@ type Props = {
 )
 
 /**
- * A team's mark, the one way a team is drawn small (C16.4): its own picture
+ * A team's mark, the one way a team is drawn small: its own picture
  * when it has one, else its shirt with its initials. Decorative: its name is
  * always next to it.
  */

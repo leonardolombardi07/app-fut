@@ -3,15 +3,10 @@ import { type MessageKey } from '@repo/i18n'
 import { useSyncExternalStore } from 'react'
 
 /*
- * The one toast the app shows at a time, kept apart from what shows it: the
- * root layout draws it on every page, so this module imports nothing at run
- * time. Reporting a failure (`errors.ts`) needs the API client, which only the
+ * The one toast shown at a time (architecture.md 19 "Toasts"). The root layout
+ * draws it on every page, so this module imports nothing at run time;
+ * reporting a failure (`errors.ts`) needs the API client, which only the
  * signed-in area loads.
- *
- * There are two kinds and no third: a command that failed, and something
- * taken away on one tap with no question asked, which offers "Desfazer" for a
- * few seconds (architecture.md section 19). Nothing is a toast only to
- * confirm what the screen already shows.
  */
 
 /** What was taken away, in words: one of the `removed.*` messages. */

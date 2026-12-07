@@ -12,7 +12,7 @@ import { comma, parens, scoreText, space } from '@/lib/punctuation'
 
 /*
  * How a result reads beyond its score (design/match-deciders.md section 3.5):
- * one helper says it, so no screen words "pror." or "4-3 pên." by itself. The
+ * one helper says it, so no screen words "pror." or "4-3 pen." by itself. The
  * big score never changes; the shoot-out's numbers are never added to it.
  */
 
@@ -51,7 +51,7 @@ export function useResultNote(): (
   }
 }
 
-/** A result as one line of text, for messages and share images: "2-2 (4-3 pên.)". */
+/** A result as one line of text, for messages and share images: "2-2 (4-3 pen.)". */
 export function resultText(
   intl: IntlShape,
   result: MatchResult,
@@ -112,12 +112,12 @@ export function resultNoteParts(
   return parts
 }
 
-/** The parts as one piece of text to follow a score: "(pror., 4-3 pên.)", or empty. */
+/** The parts as one piece of text to follow a score: "(pror., 4-3 pen.)", or empty. */
 export function noteText(parts: readonly string[]): string {
   return parts.length === 0 ? '' : parens(parts.join(comma))
 }
 
-/** "(pror., 4-3 pên.)" under or beside a score, small and muted; nothing when there is none. */
+/** "(pror., 4-3 pen.)" under or beside a score, small and muted; nothing when there is none. */
 export function ResultNote({
   result,
   names,

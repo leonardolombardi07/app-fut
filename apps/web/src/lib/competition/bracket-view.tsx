@@ -96,7 +96,7 @@ function roundName(
 }
 
 /**
- * "Ida 2-1 · Volta 0-0 · pror. · Sorteio": each leg from the better seed's
+ * "Ida 2-1 (dot) Volta 0-0 (dot) pror. (dot) Sorteio": each leg from the better seed's
  * side, then how a level tie was settled when the team lines cannot say it.
  */
 function LegScores({

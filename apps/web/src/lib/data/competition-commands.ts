@@ -41,9 +41,9 @@ import { boardTeam } from './team-commands'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
 /*
- * Running a championship. Everything here is confirmed first: the server
- * generates games from teams, results and formats, so the screen shows what
- * it decided (architecture.md 11, 19).
+ * Everything here is confirmed first, teams included: the server generates
+ * games from teams, results and formats, so the screen shows what it decided
+ * (architecture.md 9).
  */
 
 /** A new championship from a preset's stages. The server creates its first games. */
@@ -198,7 +198,7 @@ export function restoreGame(input: { matchId: MatchId }): Promise<boolean> {
 }
 
 /**
- * A game back to before kick-off, to start its Dia do jogo again (C13.9):
+ * A game back to before kick-off, to start its Dia do jogo again:
  * every line that stands now is voided in one write, never deleted, and the
  * table, bracket and numbers follow. Confirmed first; the screen asks before.
  */
@@ -215,8 +215,8 @@ export function resetGame(input: { matchId: MatchId }): Promise<boolean> {
 
 /**
  * A championship result entered after the fact: the game starts, its goals
- * are logged and it ends, confirmed. The format moves on from it: a wrong result is
- * corrected in the game's log. What settled a level game (extra time, a
+ * are logged and it ends, confirmed. The format moves on from it: a wrong
+ * result is corrected in the game's log. What settled a level game (extra time, a
  * shoot-out, who won) is written after the goals and before the end, so the
  * bracket moves once. `extraGoals`: that many of each side's goals, the last
  * ones, were scored in extra time (with `period` only).

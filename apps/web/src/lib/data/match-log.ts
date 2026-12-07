@@ -41,9 +41,9 @@ import { reportStale, send, sendOptimistic } from './send'
 import { showRemoved } from './toast-store'
 
 /*
- * The match log, append-only: every function here appends. Taking a line
- * out appends a `void`; putting it back appends the line again, under a new
- * id. Every line of play is optimistic (architecture.md, section 19).
+ * The match log is append-only: taking a line out appends a `void`; putting it
+ * back appends the line again, under a new id. Every line of play is
+ * optimistic (architecture.md 9).
  */
 
 function eventsOf(matchId: MatchId): MatchEvent[] {
@@ -111,7 +111,6 @@ export function descriptionOf(text: string | undefined): { description?: Markdow
   return trimmed === '' ? {} : { description: Markdown.parse(trimmed) }
 }
 
-/** Put a line in the log. */
 function append(event: PlayEvent): { shown: Promise<unknown>; saved: Promise<boolean> } {
   function write() {
     return collections().matchEvents.utils.writeInsert(event)
@@ -384,7 +383,6 @@ export function isEditable(event: MatchEvent | undefined): event is EditableEven
 
 /** What a line says, without its identity and place in the log. */
 export function contentOf(event: EditableEvent): PlayContent {
-  /* The schema keeps only what a line says, and drops its identity and place. */
   return PlayContent.parse(event)
 }
 
@@ -649,7 +647,7 @@ export async function amendKick(input: {
 }
 
 /**
- * Optimistic. The board's "Desfazer última": takes out the standing
+ * Optimistic. The board's "Desfazer ultima": takes out the standing
  * shoot-out's last kick. False if there is none. No toast: the board shows it.
  */
 export function undoLastKick(input: { matchId: string }): boolean {
@@ -663,7 +661,7 @@ export function undoLastKick(input: { matchId: string }): boolean {
   return true
 }
 
-/** Optimistic. "Remover cobrança": one kick of the standing shoot-out out, whichever it is. */
+/** Optimistic. "Remover cobranca": one kick of the standing shoot-out out, whichever it is. */
 export function removeKick(kick: KickEvent): Promise<boolean> {
   return takeOutLine(kick.matchId, standing(kick.id))
 }

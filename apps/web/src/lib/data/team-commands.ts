@@ -11,10 +11,7 @@ import { collections } from './collections'
 import { sendOptimistic } from './send'
 import { showRemoved, type RemovedLabel } from './toast-store'
 
-/*
- * Team management is live: each move is saved as it is made and shows on every
- * screen. Each is compare-and-set, so one organizer never overwrites another.
- */
+/* A session's teams: optimistic and compare-and-set (architecture.md 9, 19). */
 
 /** A new id for a team being put together on screen. */
 export function newTeamId(): TeamId {
@@ -78,14 +75,10 @@ export function applyTeamChanges(
 }
 
 /**
- * Optimistic. `before` is the board as the person saw it: their edit is
- * refused, not merged, if someone changed those teams meanwhile. Teams nobody
- * touched are not part of it.
- *
- * `removed` is for an edit that deletes a team on one tap: a lineup, its
- * formation and its colours are gone with it, so the toast offers to put the
- * team back for a few seconds. That is the same edit backwards, itself
- * compare-and-set, so it never overwrites what someone did since.
+ * `before` is the board as the person saw it: the edit is refused, not merged,
+ * if someone changed those teams meanwhile. `removed` is for an edit that
+ * deletes or empties a team on one tap: the toast puts it back with the same
+ * edit backwards, itself compare-and-set.
  */
 export function editTeams(input: {
   sessionId: string

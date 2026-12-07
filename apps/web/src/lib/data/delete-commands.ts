@@ -2,11 +2,9 @@ import { CompetitionId, GroupId, InviteId, SessionId, VenueId } from '@repo/doma
 import { send } from './send'
 
 /*
- * Deleting (architecture.md section 8, "Deleting"). Every deletion is a
- * tombstone on the server: nothing is erased. All are confirmed first, never
- * optimistic, and asked about on screen before they are sent, so none offers
- * to be taken back. A match is deleted by `discardMatch`, a member by
- * `removeMember`.
+ * Deleting (architecture.md 8 "Deleting"): a tombstone on the server, asked
+ * about on screen first, so none here offers to be taken back. A match is
+ * discarded by `discardMatch` instead, a member removed by `removeMember`.
  */
 
 export function deleteSession(input: { sessionId: string }): Promise<boolean> {

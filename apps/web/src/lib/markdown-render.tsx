@@ -3,7 +3,7 @@ import ReactMarkdown, { defaultUrlTransform, type Components } from 'react-markd
 import remarkGfm from 'remark-gfm'
 
 /*
- * The parser behind `MarkdownText` (architecture.md, section 23), in a file
+ * The parser behind `MarkdownText` (architecture.md 23), in a file
  * of its own so it loads only where something written is shown: it is the
  * largest library the app has, and most screens never need it.
  */

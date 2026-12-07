@@ -3,12 +3,9 @@ import { z } from 'zod'
 import { refresh } from './collections'
 
 /*
- * Realtime, as docs/architecture.md section 9 has it: a signal says which
- * resources changed and never carries data. The client reads them again
- * through the API.
- *
- * Until the vendor is chosen a BroadcastChannel stands in, which reaches the
- * other tabs and windows of this browser. The real subscription replaces
+ * Realtime (architecture.md 9): a signal names the resources that changed and
+ * carries no data. Until the vendor is chosen a BroadcastChannel stands in,
+ * reaching this browser's other tabs; the real subscription replaces
  * `subscribe` and nothing else.
  */
 
@@ -49,9 +46,9 @@ const gatherFor = 60
 let listening = false
 
 /**
- * Keep this client up to date with everyone else's changes, from now until the
- * page goes. Safe to call many times. It must run before the first read
- * (`warm`, `DataBoundary`, `DataGate`), so nothing that changes while loading is missed.
+ * Keep this client up to date with everyone else's changes. Safe to call many
+ * times. It must run before the first read (`warm`, `DataBoundary`,
+ * `DataGate`), so nothing that changes while loading is missed.
  */
 export function startRealtime(): void {
   /* Rendering on the server has nobody to hear from. */

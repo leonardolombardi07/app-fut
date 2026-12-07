@@ -10,7 +10,7 @@ export function now(): Instant {
  * clock through this, never `now()` or `Date.now()` in its body: React
  * Compiler takes a call with no inputs for a constant and would keep the
  * first instant for as long as the component stays on screen. Handlers,
- * effects and `useMemo` bodies call `now()` as before.
+ * effects and `useMemo` bodies call `now()`.
  */
 export function useNow(): Instant {
   'use no memo'

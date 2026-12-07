@@ -3,10 +3,8 @@ import { collections } from './collections'
 import { sendOptimistic } from './send'
 
 /*
- * What was said about a session's next match (architecture.md section 18,
- * "The next match is a plan"). Team management, so it is live: each change is
- * on screen at once, then sent, compare-and-set, and never refetched on
- * success (several are in flight while someone taps through the panel).
+ * What was said about a session's next match (architecture.md 18 "The next
+ * match is a plan"). Team management, so optimistic and compare-and-set.
  */
 
 /** The session's plan as stored now. `null`: nothing was said, the next match is the proposal. */
