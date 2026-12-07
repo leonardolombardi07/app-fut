@@ -1,5 +1,4 @@
 import { type GroupId, type PlayerId } from '@repo/domain'
-import { useNavigate, useSearch } from '@tanstack/react-router'
 import { Grid3x3, List, Users } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useIntl } from 'react-intl'
@@ -11,15 +10,13 @@ import { Segmented } from '@/components/ui/segmented'
 import { useSplitView } from '@/components/ui/side-panel'
 import { cn } from '@/lib/cn'
 import { useBonds, useMemberships, usePlayers, useTies, type GroupInsights } from '@/lib/data'
-import { TiesSheet } from '../../../../../-shared/affinity/ties-sheet'
-import { SearchBox } from '../../../../../-shared/data-table/search-box'
+import { TiesSheet } from '../../affinity/ties-sheet'
+import { SearchBox } from '../../data-table/search-box'
 import { type AffinityView, type Level } from '../search'
 import { Matrix } from './matrix'
 import { inLevel, matches, pairsOf, peopleOf, talliesOf, type Person } from './people'
 import { PickSheet } from './pick-sheet'
 import { TieList } from './tie-list'
-
-const from = '/app/grupo/$groupId/jogadores/'
 
 const levels = [undefined, 'juntos', 'separados', 'sem'] as const satisfies readonly (
   Level | undefined
@@ -39,15 +36,23 @@ export function AffinityTab({
   groupId,
   insights,
   editable,
+  among,
+  nivel,
+  modo,
+  onSearch,
 }: {
   groupId: GroupId
   /** The screen's one read of the group's insights. */
   insights: GroupInsights
   editable: boolean
+  /** Only these people, a pelada's or a championship's of the group; the whole group when left out. */
+  among: ReadonlySet<PlayerId> | undefined
+  nivel: Level | undefined
+  modo: AffinityView | undefined
+  /** Keeps the level and the view in the address. */
+  onSearch: (next: { nivel?: Level | undefined; modo?: AffinityView | undefined }) => void
 }) {
   const intl = useIntl()
-  const navigate = useNavigate({ from })
-  const { nivel, modo } = useSearch({ from })
   const bonds = useBonds(groupId, insights, true)
   const ties = useTies(groupId)
   const memberships = useMemberships(groupId)
@@ -59,7 +64,16 @@ export function AffinityTab({
   /* Bumped as a sheet closes: what it added joins the list and the matrix. */
   const [version, setVersion] = useState(0)
 
-  const people = useMemo(() => peopleOf(memberships, players), [memberships, players])
+  const people = useMemo(
+    () =>
+      peopleOf(
+        among === undefined
+          ? memberships
+          : memberships.filter((membership) => among.has(membership.playerId)),
+        players,
+      ),
+    [memberships, players, among],
+  )
   const pairs = useMemo(() => pairsOf(ties, people), [ties, people])
   const tallies = useMemo(() => talliesOf(pairs, people), [pairs, people])
 
@@ -145,7 +159,7 @@ export function AffinityTab({
     <>
       <div className="flex flex-col gap-3">
         <div className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1 @2xl/screen:max-w-xs">
+          <div className="relative min-w-0 flex-1 @2xl/views:max-w-xs">
             <SearchBox
               query={query}
               onQueryChange={setQuery}
@@ -164,14 +178,7 @@ export function AffinityTab({
                 label={intl.formatMessage({ id: 'affinity.view' })}
                 value={view}
                 onValueChange={(next) => {
-                  void navigate({
-                    search: (previous) => ({
-                      ...previous,
-                      modo: next === 'matriz' ? undefined : next,
-                    }),
-                    replace: true,
-                    resetScroll: false,
-                  })
+                  onSearch({ modo: next === 'matriz' ? undefined : next })
                 }}
                 options={[
                   {
@@ -194,7 +201,7 @@ export function AffinityTab({
           ref={strip}
           role="group"
           aria-label={intl.formatMessage({ id: 'affinity.filter' })}
-          className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 @2xl/screen:mx-0 @2xl/screen:flex-wrap @2xl/screen:px-0"
+          className="scroll-strip -mx-4 flex gap-2 overflow-x-auto px-4 @2xl/views:mx-0 @2xl/views:flex-wrap @2xl/views:px-0"
         >
           {levels.map((level) => (
             <Chip
@@ -203,11 +210,7 @@ export function AffinityTab({
               data-testid={`affinity-level-${level ?? 'all'}`}
               className="shrink-0"
               onClick={() => {
-                void navigate({
-                  search: (previous) => ({ ...previous, nivel: level }),
-                  replace: true,
-                  resetScroll: false,
-                })
+                onSearch({ nivel: level })
               }}
             >
               {intl.formatMessage(

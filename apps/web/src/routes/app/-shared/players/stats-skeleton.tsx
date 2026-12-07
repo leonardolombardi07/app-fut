@@ -1,5 +1,5 @@
-import { type GroupLook } from '../../../../-shared/group-mark'
-import { Bar, Block, ScreenSkeleton } from '../../../../-shared/screen-skeleton'
+import { type GroupLook } from '../group-mark'
+import { Bar, Block, ScreenSkeleton } from '../screen-skeleton'
 
 /**
  * The statistics while their reads arrive, laid out as the screen: the tabs,

@@ -15,9 +15,9 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
 import { setTie } from '@/lib/data'
-import { evidenceOf, TieLabel, TieToggle } from '../../../../../-shared/affinity/tie-editor'
-import { SpacerRow, useVirtualRows } from '../../../../../-shared/data-table/virtual-rows'
-import { PlayerAvatar } from '../../../../../-shared/player-avatar'
+import { evidenceOf, TieLabel, TieToggle } from '../../affinity/tie-editor'
+import { SpacerRow, useVirtualRows } from '../../data-table/virtual-rows'
+import { PlayerAvatar } from '../../player-avatar'
 import { type Person } from './people'
 
 /** A row's height: a 36px cell and its padding. */

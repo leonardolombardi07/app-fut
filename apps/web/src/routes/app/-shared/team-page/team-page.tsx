@@ -9,6 +9,15 @@ import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { teamPicture, type GroupInsights } from '@/lib/data'
+import {
+  ChemistryIcon,
+  CompareIcon,
+  LineupIcon,
+  MatchesIcon,
+  SideBySideIcon,
+  StrengthsIcon,
+  TeamSettingsIcon,
+} from '../destination-icons'
 import { LineupEditor } from '../lineup-editor/lineup-editor'
 import { TeamFormations } from '../lineup-editor/team-formations'
 import { TeamPageLink, type BoardPlace } from '../team-board/board-place'
@@ -68,22 +77,29 @@ export function TeamPage({
 
   /* Compared, the two teams' numbers side by side stand for each one's own. */
   const tabs: readonly TabItem<TeamTab>[] = [
-    { value: 'escalacao', label: intl.formatMessage({ id: 'teamPage.tab.lineup' }) },
+    {
+      value: 'escalacao',
+      label: intl.formatMessage({ id: 'teamPage.tab.lineup' }),
+      icon: <LineupIcon className="size-4" />,
+    },
     ...(compared
       ? [
           {
             value: 'lado-a-lado' as const,
             label: intl.formatMessage({ id: 'teamPage.tab.numbers' }),
+            icon: <SideBySideIcon className="size-4" />,
           },
         ]
       : [
           {
             value: 'atributos' as const,
             label: intl.formatMessage({ id: 'teamPage.tab.strengths' }),
+            icon: <StrengthsIcon className="size-4" />,
           },
           {
             value: 'entrosamento' as const,
             label: intl.formatMessage({ id: 'teamPage.tab.chemistry' }),
+            icon: <ChemistryIcon className="size-4" />,
           },
           ...(matches === undefined
             ? []
@@ -91,15 +107,21 @@ export function TeamPage({
                 {
                   value: 'partidas' as const,
                   label: intl.formatMessage({ id: 'teamPage.tab.matches' }),
+                  icon: <MatchesIcon className="size-4" />,
                 },
               ]),
         ]),
-    { value: 'jogadores', label: intl.formatMessage({ id: 'teamPage.tab.compare' }) },
+    {
+      value: 'jogadores',
+      label: intl.formatMessage({ id: 'teamPage.tab.compare' }),
+      icon: <CompareIcon className="size-4" />,
+    },
     ...(editable
       ? [
           {
             value: 'ajustes' as const,
             label: intl.formatMessage({ id: 'teamPage.tab.settings' }),
+            icon: <TeamSettingsIcon className="size-4" />,
             testId: 'team-tab-settings',
           },
         ]

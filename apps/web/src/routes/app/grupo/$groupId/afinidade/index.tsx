@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { z } from 'zod'
-import { AffinityView, Level } from '../jogadores/-index/search'
+import { AffinityView, Level } from '../../../-shared/players/search'
 
 /* The old address named the view `ver`; on Jogadores that is Você's, so the tab reads `modo`. */
 const Search = z.object({

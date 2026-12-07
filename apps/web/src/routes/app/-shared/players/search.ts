@@ -1,9 +1,9 @@
 import { PlayerId, TeamSize } from '@repo/domain'
 import { z } from 'zod'
-import { CompareFocus } from '../../../../-shared/compare/focus'
-import { metricIds } from '../../../../-shared/stats/metric-ids'
-import { ScopeSearch } from '../../../../-shared/stats/scope-search'
-import { YouSearch } from '../../../../-shared/stats/you-search'
+import { CompareFocus } from '../compare/focus'
+import { metricIds } from '../stats/metric-ids'
+import { ScopeSearch } from '../stats/scope-search'
+import { YouSearch } from '../stats/you-search'
 
 /*
  * Apart from the screen, so the route's search schema stays small in the
@@ -77,3 +77,19 @@ export const PlayersSearch = StatsSearch.extend({
   vista: View.optional().catch(undefined),
 })
 export type PlayersSearch = z.infer<typeof PlayersSearch>
+
+/**
+ * The address of a pelada's or a championship's Jogadores: the group's, but
+ * with no period and no sources, as one pelada or one championship is the
+ * whole of what it counts. Who has played enough (`jogos`) stays.
+ */
+export const ScopedPlayersSearch = PlayersSearch.omit({
+  periodo: true,
+  peladas: true,
+  campeonatos: true,
+  dias: true,
+})
+export type ScopedPlayersSearch = z.infer<typeof ScopedPlayersSearch>
+
+/** What the shared screen reads and writes in the address, in every scope. */
+export type PlayersAddress = ScopedPlayersSearch
