@@ -33,7 +33,8 @@ export type Phase = {
   total: number
   /**
    * Who came first, once it is over: the table's leader, each group's, the
-   * bracket's winner. Empty while it runs, and when the top is level.
+   * bracket's winner. Empty while it runs, when the top is level, and for a
+   * play-off that ends on several ties.
    */
   winners: TeamId[]
   /**
@@ -79,7 +80,6 @@ function known(teamId: TeamId | null | undefined): TeamId[] {
 }
 
 function winnersOf(state: StageState): TeamId[] {
-  if (!state.complete) return []
   switch (state.stage.kind) {
     case 'league':
     case 'groups':
@@ -88,15 +88,17 @@ function winnersOf(state: StageState): TeamId[] {
         const top = rows.find((row) => !row.withdrawn)
         return top === undefined || top.tied ? [] : [top.teamId]
       })
-    case 'knockout':
-      return known(state.bracket.at(-1)?.find((tie) => !tie.third)?.winner)
+    case 'knockout': {
+      /* A play-off cut short by `rounds` ends on several ties: it has no one winner. */
+      const finals = (state.bracket.at(-1) ?? []).filter((tie) => !tie.third)
+      return finals.length === 1 ? known(finals[0]?.winner) : []
+    }
     case 'doubleElimination':
       return known(state.grandFinal.at(-1)?.winner)
   }
 }
 
 function placingOf(state: StageState): TeamId[] {
-  if (!state.complete) return []
   switch (state.stage.kind) {
     case 'league':
     case 'swiss':
@@ -105,7 +107,9 @@ function placingOf(state: StageState): TeamId[] {
         ? (state.tables[0]?.rows ?? []).filter((row) => !row.withdrawn).map((row) => row.teamId)
         : []
     case 'knockout': {
-      const final = state.bracket.at(-1)?.find((tie) => !tie.third)
+      const finals = (state.bracket.at(-1) ?? []).filter((tie) => !tie.third)
+      if (finals.length !== 1) return []
+      const [final] = finals
       const third = state.bracket.at(-1)?.find((tie) => tie.third)
       return [
         ...known(final?.winner),
@@ -152,16 +156,19 @@ export function phasesOf(view: ChampionshipView, matches: readonly Match[]): Pha
         }
       }
     }
+    const total = state.entrants === undefined ? 0 : totalOf(state, games)
+    /* A stage with no game to play (no teams yet) has nothing due, and is not over for that. */
+    const done = state.complete && total > 0
     return {
       stage,
       index,
       shape: stageShape(stage),
-      status: state.entrants === undefined ? 'upcoming' : state.complete ? 'done' : 'running',
+      status: state.entrants === undefined ? 'upcoming' : done ? 'done' : 'running',
       played,
-      total: state.entrants === undefined ? 0 : totalOf(state, games),
-      winners: winnersOf(state),
+      total,
+      winners: done ? winnersOf(state) : [],
       through,
-      placing: placingOf(state),
+      placing: done ? placingOf(state) : [],
       last,
     }
   })

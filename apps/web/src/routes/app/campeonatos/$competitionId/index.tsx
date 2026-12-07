@@ -210,17 +210,15 @@ function Overview({ championship, manages }: { championship: Championship; manag
   )
   const phasesCard = <PhasesCard key="phases" championship={championship} phases={phases} />
   const about = <AboutBlock key="about" competition={competition} manages={manages} />
-  /* The reviews and the caixa are the group's: a championship of no group has neither. */
-  const reviews =
-    competition.groupId === undefined ? null : (
-      <Suspense key="reviews" fallback={null}>
-        <ReviewsBlock competitionId={competition.id} groupId={competition.groupId} />
-      </Suspense>
-    )
-  const ledger =
-    competition.groupId === undefined ? null : (
-      <LedgerCard key="ledger" competitionId={competition.id} groupId={competition.groupId} />
-    )
+  /* The reviews and the caixa are the group's: anyone else reads whose they are, in the same place. */
+  const reviews = (
+    <Suspense key="reviews" fallback={null}>
+      <ReviewsBlock competitionId={competition.id} groupId={competition.groupId} />
+    </Suspense>
+  )
+  const ledger = (
+    <LedgerCard key="ledger" competitionId={competition.id} groupId={competition.groupId} />
+  )
   const numbersCard = <NumbersCard key="numbers" championship={championship} numbers={numbers} />
   const scorers = <ScorersCard key="scorers" championship={championship} />
 

@@ -333,7 +333,10 @@ export function ChampionshipHub({
   const params = { competitionId: competition.id }
   /** A tab's icon; standings that are only a bracket show one. */
   function iconOf(item: (typeof shownTabs)[number], className: string): ReactNode {
-    const Icon = item.tab === 'standings' && item.first.area === 'bracket' ? Network : item.Icon
+    const Icon =
+      item.tab === 'standings' && item.links.length === 1 && item.first.area === 'bracket'
+        ? Network
+        : item.Icon
     return <Icon aria-hidden="true" className={className} />
   }
   const barItems: HubBarItem[] = [

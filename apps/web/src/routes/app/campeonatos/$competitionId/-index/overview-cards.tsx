@@ -350,8 +350,10 @@ export function PhasesCard({
           >
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="min-w-0 font-semibold">
-                <span className="text-text-muted tabular-nums">{index + 1}. </span>
-                {phase.stage.name}
+                <FormattedMessage
+                  id="phases.numbered"
+                  values={{ number: index + 1, name: phase.stage.name }}
+                />
               </h3>
               <span className="shrink-0 text-sm text-text-muted">
                 <PhaseStatusText phase={phase} championship={championship} />
@@ -394,11 +396,11 @@ export function PhasesCard({
                       <TeamList championship={championship} teamIds={phase.winners} />
                     </dd>
                   </div>
-                ) : (
+                ) : phase.shape === 'table' ? (
                   <Empty>
                     <FormattedMessage id="phases.level" />
                   </Empty>
-                )}
+                ) : null}
                 {!phase.last && phase.through.length > 0 ? (
                   <div>
                     <dt className="text-text-muted">
@@ -457,6 +459,26 @@ export function LedgerCard({
   groupId,
 }: {
   competitionId: CompetitionId
+  /** Absent for a championship of no group, which has no caixa: the card says so. */
+  groupId: GroupId | undefined
+}) {
+  const intl = useIntl()
+  if (groupId !== undefined) return <GroupLedger competitionId={competitionId} groupId={groupId} />
+  return (
+    <Card className="flex flex-col gap-3" data-testid="overview-ledger-card">
+      <CardTitle>{intl.formatMessage({ id: 'embedded.ledger' })}</CardTitle>
+      <Empty>
+        <FormattedMessage id="embedded.ledger.noGroup" />
+      </Empty>
+    </Card>
+  )
+}
+
+function GroupLedger({
+  competitionId,
+  groupId,
+}: {
+  competitionId: CompetitionId
   groupId: GroupId
 }) {
   const intl = useIntl()
@@ -473,7 +495,17 @@ export function LedgerCard({
   }, [ledger, competitionId, timeZone])
   const paid = useMemo(() => paidCharges(ledger), [ledger])
 
-  if (access.sees === 'none') return null
+  /* Someone from outside the group keeps the card's place, and reads why it is empty. */
+  if (access.sees === 'none') {
+    return (
+      <Card className="flex flex-col gap-3" data-testid="overview-ledger-card">
+        <CardTitle>{intl.formatMessage({ id: 'embedded.ledger' })}</CardTitle>
+        <Empty>
+          <FormattedMessage id="embedded.ledger.none" />
+        </Empty>
+      </Card>
+    )
+  }
   const seen = inView.filter(visibleTo(viewer, access))
   const totals = viewTotals(seen, balancesOf(inView), paid)
 
@@ -508,9 +540,37 @@ export function LedgerCard({
 
 /**
  * "Avalie quem jogou" about the whole championship: the pelada's card, for
- * the group's people. Before any game is over it says who will be here.
+ * the group's people. Before any game is over it says who will be here; to
+ * anyone else, and in a championship of no group, it says whose it is.
  */
 export function ReviewsBlock({
+  competitionId,
+  groupId,
+}: {
+  competitionId: CompetitionId
+  groupId: GroupId | undefined
+}) {
+  return groupId === undefined ? (
+    <ReviewsOutside />
+  ) : (
+    <MemberReviews competitionId={competitionId} groupId={groupId} />
+  )
+}
+
+function ReviewsOutside() {
+  return (
+    <Card className="flex flex-col gap-3" data-testid="session-reviews">
+      <h2 className="font-semibold">
+        <FormattedMessage id="review.session.title" />
+      </h2>
+      <Empty>
+        <FormattedMessage id="championship.reviews.groupOnly" />
+      </Empty>
+    </Card>
+  )
+}
+
+function MemberReviews({
   competitionId,
   groupId,
 }: {
@@ -520,7 +580,7 @@ export function ReviewsBlock({
   const viewer = useViewer()
   const { standing } = useStanding(groupId, viewer.playerId)
   /* A review is a view of the group's people by the group's people. */
-  if (standing === 'outsider') return null
+  if (standing === 'outsider') return <ReviewsOutside />
   return <GroupReviews competitionId={competitionId} groupId={groupId} />
 }
 

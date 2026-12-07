@@ -476,6 +476,7 @@ export const championship = {
   'phases.through': 'Passaram',
   'phases.placing': 'Colocação final',
   'phases.place': '{place}º',
+  'phases.numbered': '{number}. {name}',
   'phases.level': 'Empate no topo: falta desempatar.',
   'phases.open.table': 'Ver tabela',
   'phases.open.bracket': 'Ver chave',
@@ -491,6 +492,8 @@ export const championship = {
   'championship.standing.none': 'Ninguém foi eliminado ainda.',
   'championship.scorers.none': 'Nenhum gol marcado ainda.',
   'championship.numbers.none': 'Os números aparecem depois do primeiro jogo com placar.',
+  'championship.reviews.groupOnly':
+    'As avaliações são de quem é do grupo que organiza o campeonato.',
   'championship.reviews.none':
     'Quando um jogo terminar, quem jogou aparece aqui para ser avaliado.',
   'championship.about.title': 'Sobre o campeonato',
