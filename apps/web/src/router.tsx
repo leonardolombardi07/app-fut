@@ -1,8 +1,10 @@
 import { createRouter } from '@tanstack/react-router'
 import { RouteError, RouteNotFound } from '@/lib/route-states'
+import { watchForNewBuild } from '@/lib/stale-build'
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
+  watchForNewBuild()
   return createRouter({
     routeTree,
     scrollRestoration: true,
