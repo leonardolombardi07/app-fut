@@ -6,6 +6,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
+import { lazySheet } from '@/components/ui/sheet'
 import { ToastAnchor } from '@/components/ui/toast'
 import { startSessionMatch, useStanding, useViewer } from '@/lib/data'
 import { scoreText, space } from '@/lib/punctuation'
@@ -15,9 +16,12 @@ import { peekOver } from '../../../../-shared/peek-over'
 import { type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { type SettingsSection } from '../settings/settings-section'
-import { SettingsSheet } from '../settings/settings-sheet'
 import { StartLabel } from './start-label'
 import { StepBlocks } from './step-blocks'
+
+const settingsSheet = lazySheet(() =>
+  import('../settings/settings-sheet').then((module) => module.SettingsSheet),
+)
 
 /**
  * "Próxima partida", full screen (design/day-teams.md section 2): the one
@@ -108,6 +112,7 @@ export function NextStep({
               <IconButton
                 label={intl.formatMessage({ id: 'nextMatch.rules.open' })}
                 data-testid="next-rules"
+                {...settingsSheet.intent}
                 onClick={() => {
                   setSettings('rotation')
                 }}
@@ -173,7 +178,7 @@ export function NextStep({
             </footer>
           )}
           {settings === undefined ? null : (
-            <SettingsSheet
+            <settingsSheet.Sheet
               open
               onOpenChange={(next) => {
                 if (!next) setSettings(undefined)
