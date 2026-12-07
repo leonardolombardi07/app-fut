@@ -40,11 +40,19 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - Two matches at once in one session; reordering matches entered afterwards.
 - Moments feed no statistic (saves per keeper, chances missed).
 - Caixa: an opening balance; a payee outside the group named on an expense; recurring expenses on a schedule; comments on an entry; refunds (wait on the provider); monthly charges and reminders are buttons, not schedules.
-- Championships: groups drawn from pots on screen; a referee's own view; money per referee; suspensions carried across seasons; a TV scoreboard for a game; a vote about one game.
+- Championships: groups drawn from pots on screen; a referee's own view; money per referee; suspensions carried across seasons; a TV scoreboard, the night theme and a result share image for a game; a vote about one game; the "Agregado" line in the quick result.
 - Venues: the flow by which a club claims a venue; moving a booking; paying for a booking; a booking's price as the pelada's court cost; picking a venue from Google Maps; search by distance; times in the venue's time zone.
 - Media: links to footage elsewhere, trimming, media on a player's profile, comments and reactions.
 - Reviews: setting a reviewer's reviews aside, a cooldown, weighting reviewers.
 - Achievements; moderation and reports; minors' accounts and guardian links; notifications of any kind outside the app.
+
+### Seen and left open (screens)
+
+- At 360 the live scoreboard cuts team names to one letter beside the lineup buttons; "Por partida" wraps to two lines in the Times view switch; the pelada header cuts its place on a phone.
+- An undated championship game can be started, as a secondary action.
+- To look at: on a championship, "Fim de jogo" after a decided shoot-out was seen to end the game without asking first, though a championship game cannot be reopened.
+- The icon sweep outside the navigation surfaces (backlog C15.3) was not done.
+- The product owner's review of the screens built before wave 4 (the skeleton and the depth slices) is not recorded; waves 4 to 8 were reviewed on 2026-12-05.
 
 ### Waiting for a product decision
 
@@ -59,6 +67,10 @@ A frontend prototype of the whole product on `main`, against a mock backend, dep
 - At a real pelada: the rotation proposals and the one-handed board.
 - On real phones: drag (iOS Safari especially), video preparation on an iPhone, the webcam path.
 - Real-time across two devices (needs the backend and a vendor).
+- Most screens of waves 12 to 16 were looked at only at 360 and 1280 wide, and none with a side panel open.
+- Days whose teams change: the players' table on an unstable day, a draw, a third team coming in, two people changing the plan at once, who leaves and who comes in with a team waiting.
+- Match deciders: extra time, golden goal, entering a decider afterwards, the settings, a pelada's shoot-out, `/placar`, brackets.
+- Wave 12 to 14 flows: the place picker's map and court choice, the reservation return, toasts at each viewport, adding an existing person, the rotation settings with a draw and the win limit, the court cost, the group avatar, creating and using a team draft, pausing through extra time and on the TV scoreboard, the assist step, a team colour change during a match, the scroll kept between profile tabs, bulk edits from the Elenco list, creating a group to the end.
 - From wave 16: typing a colour, the lineup faces toggle, using a championship draft, rescheduling a postponed round, the dates control in the header, the dates sheet with games outside, closing the awards vote, the pin moving after an address suggestion, 768 and 1920 wide.
 
 ### Tooling
