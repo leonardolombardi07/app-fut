@@ -404,7 +404,14 @@ async function answer(request: Request): Promise<Response> {
     legacy: 'stateless',
     responseMode: 'json',
   })
-  return await handler.fetch(request)
+  const response = await handler.fetch(request)
+  /*
+   * Read whole before the request ends: a 2025-era call is answered as a
+   * stream that the tool is still writing, and what it notes (the outcome, a
+   * refusal to keep) belongs to this request's line.
+   */
+  const body = await response.arrayBuffer()
+  return new Response(body, { status: response.status, headers: response.headers })
 }
 
 async function answerSafely(request: Request): Promise<Response> {

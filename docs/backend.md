@@ -743,8 +743,14 @@ neither is set by hand.
     `agent:proof-organizer/1.0.0`; nobody's 30 a minute answered 429 with `Retry-After`. First
     script (gzip, root preloads, real build): 229,671 -> 229,650 B. `.output/public` has no
     `pg_advisory_xact_lock`, `store_rows`, MCP SDK code or command description. `pnpm check` and
-    `pnpm db:check` green.
-  - **Not exercised**: a real Claude or ChatGPT connector (only the SDK client); concurrent agents
+    `pnpm db:check` green. Then on PGlite only: `backend.mjs find` and the export carry the
+    channel and client; an agent's refused command is kept in `store_events` (a 2025-era answer
+    is a stream the tool is still writing, so `/api/mcp` reads it whole before the request line
+    is written: before that, its outcome was lost); the seed's one minor (in none of the
+    organizer's groups) is found by neither person; prototype first script 229,341 -> 229,340 B.
+    The mock backend's chunk (loaded only by the prototype) grew about 7 KB gzip with the queries.
+  - **Not exercised**: a real Claude or ChatGPT connector (only the SDK client); importing an
+    export with channels into a fresh store; a minor shown to an organizer; concurrent agents
     on the `postgres` driver; an effect changing between a dry run and its confirmation (the 409
     path is written, not provoked); minors in a public championship (the whitelist is package
     1's, unchanged).

@@ -125,8 +125,8 @@ async function keepIfFailed(context: RequestContext, status: number): Promise<vo
   const { facts } = context
   /* Not kept while the store is absent or behind: the table to keep it in may not be there. */
   const failed = status >= 500 && facts.outcome !== 'unavailable' && facts.outcome !== 'behind'
+  /* Below 300 too: an MCP tool's refusal is a 200 carrying `isError`. */
   const refused =
-    status >= 300 &&
     status < 500 &&
     facts.durable === true &&
     facts.outcome !== undefined &&
