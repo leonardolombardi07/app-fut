@@ -9,7 +9,7 @@ import { Sheet, WhileOpen } from '@/components/ui/sheet'
 import { createVenue, useVenues } from '@/lib/data'
 import { comma } from '@/lib/punctuation'
 import { CourtsEditor, nextCourt, type DraftCourts } from './courts-editor'
-import { areaAt, areasFor, exactArea, knownAreas, type KnownArea } from './known-areas'
+import { areaAt, areaNamedIn, areasFor, exactArea, knownAreas, type KnownArea } from './known-areas'
 import { PlaceMap } from './place-map'
 
 /** Rio, where the map looks when nothing else says where. */
@@ -207,6 +207,11 @@ function NewVenueSheetContent({
             data-testid="venue-new-address"
             onChange={(event) => {
               setAddress(event.target.value)
+              /* A street line that names a known neighbourhood takes the map, and a pin no hand put, there. */
+              const area = areaNamedIn(areas, { address: event.target.value, city: shownCity })
+              if (area === undefined) return
+              setLooking(area.point)
+              if (pin.kind !== 'hand') setPin({ kind: 'near', point: area.point, area })
             }}
           />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

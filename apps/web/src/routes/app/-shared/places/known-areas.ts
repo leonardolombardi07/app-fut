@@ -90,6 +90,22 @@ export function exactArea(
   )
 }
 
+/** The one known neighbourhood a street line names, in the city typed. */
+export function areaNamedIn(
+  areas: readonly KnownArea[],
+  typed: { address: string; city: string },
+): KnownArea | undefined {
+  const address = normalize(typed.address)
+  const city = normalize(typed.city.trim())
+  const named = areas.filter(
+    (area) =>
+      area.neighborhood !== undefined &&
+      address.includes(normalize(area.neighborhood)) &&
+      (city === '' || normalize(area.city) === city),
+  )
+  return named.length === 1 ? named[0] : undefined
+}
+
 /** Metres between two points, near enough for a city. */
 function distance(a: GeoPoint, b: GeoPoint): number {
   const metresPerDegree = 111_320

@@ -41,25 +41,43 @@ export function MapCanvas({
 }) {
   const map = useRef<MapRef>(null)
   const start = point ?? around
-  const target = point ?? around
-  const zoom = point === undefined ? 13 : 15
+  /* The last point this map put by a tap or a drag: the view is already on it. */
+  const moved = useRef<GeoPoint | undefined>(undefined)
+  /* Where the map was last told to look, so taking the pin off does not fly back there. */
+  const looked = useRef<GeoPoint>(around)
+
+  function put(at: GeoPoint): void {
+    moved.current = at
+    onMove?.(at)
+  }
 
   /*
    * The pin or the place to look at changed from outside (an address picked,
-   * another tab): the view follows. A pin put by a tap or a drag is already in
-   * view, so the map stays where the person left it.
+   * another tab): the view follows. A pin this map put stays where the
+   * person left the view.
    */
-  const lat = target.lat
-  const lng = target.lng
-  const pinned = point !== undefined
+  const pinLat = point?.lat
+  const pinLng = point?.lng
+  const aroundLat = around.lat
+  const aroundLng = around.lng
   useEffect(() => {
     const view = map.current
     if (!view) return
-    if (pinned && view.getBounds().contains([lng, lat])) return
+    let target: { lat: number; lng: number; zoom: number }
+    if (pinLat !== undefined && pinLng !== undefined) {
+      if (moved.current?.lat === pinLat && moved.current.lng === pinLng) return
+      target = { lat: pinLat, lng: pinLng, zoom: 15 }
+    } else {
+      if (looked.current.lat === aroundLat && looked.current.lng === aroundLng) return
+      target = { lat: aroundLat, lng: aroundLng, zoom: 13 }
+    }
+    looked.current = { lat: aroundLat, lng: aroundLng }
     const centre = view.getCenter()
-    if (Math.abs(centre.lat - lat) < 0.0005 && Math.abs(centre.lng - lng) < 0.0005) return
-    view.flyTo({ center: [lng, lat], zoom: Math.max(view.getZoom(), zoom) })
-  }, [lat, lng, pinned, zoom])
+    if (Math.abs(centre.lat - target.lat) < 0.0005 && Math.abs(centre.lng - target.lng) < 0.0005) {
+      return
+    }
+    view.flyTo({ center: [target.lng, target.lat], zoom: Math.max(view.getZoom(), target.zoom) })
+  }, [pinLat, pinLng, aroundLat, aroundLng])
 
   return (
     <MapView
@@ -83,7 +101,7 @@ export function MapCanvas({
         : {
             cursor: 'crosshair',
             onClick: (event) => {
-              onMove(pointOf(event.lngLat))
+              put(pointOf(event.lngLat))
             },
           })}
       onMoveEnd={(event) => {
@@ -104,7 +122,7 @@ export function MapCanvas({
             ? {}
             : {
                 onDragEnd: (event) => {
-                  onMove(pointOf(event.lngLat))
+                  put(pointOf(event.lngLat))
                 },
               })}
         >

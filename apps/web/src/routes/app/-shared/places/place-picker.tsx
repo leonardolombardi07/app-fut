@@ -318,10 +318,11 @@ function PickerSheet({
         open={adding}
         onOpenChange={setAdding}
         near={picked?.venueId ?? known[0]}
-        onCreated={(venueId, courtId) => {
+        onCreated={(venueId) => {
           setAdding(false)
           setQuery('')
-          pickCourts(venueId, [courtId])
+          /* Every court it was put in with: a venue of one court has nothing more to choose. */
+          pickCourts(venueId, [])
         }}
       />
     </>

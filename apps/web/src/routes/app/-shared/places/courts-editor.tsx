@@ -215,7 +215,8 @@ function CourtLine({ name, facts }: { name: string; facts: string }) {
   return (
     <span className="flex min-w-0 flex-1 flex-col">
       <span className="truncate font-semibold">{name}</span>
-      <span className="truncate text-sm text-text-muted">{facts}</span>
+      {/* At 360 the facts take a second line rather than lose the roof. */}
+      <span className="line-clamp-2 text-sm text-text-muted">{facts}</span>
     </span>
   )
 }
@@ -283,20 +284,20 @@ export function CourtFields({
           {...(error === undefined ? {} : { error })}
         />
       )}
+      <Segmented
+        label={intl.formatMessage({ id: 'venue.court.format' })}
+        showLabel
+        required
+        value={court.format}
+        onValueChange={(format) => {
+          onChange({ ...court, format, playersPerTeam: formatTeamSize[format] })
+        }}
+        options={formats.map((format) => ({
+          value: format,
+          label: intl.formatMessage({ id: `format.${format}` }),
+        }))}
+      />
       <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
-        <Segmented
-          label={intl.formatMessage({ id: 'venue.court.format' })}
-          showLabel
-          required
-          value={court.format}
-          onValueChange={(format) => {
-            onChange({ ...court, format, playersPerTeam: formatTeamSize[format] })
-          }}
-          options={formats.map((format) => ({
-            value: format,
-            label: intl.formatMessage({ id: `format.${format}` }),
-          }))}
-        />
         <Stepper
           label={intl.formatMessage({ id: 'rules.size' })}
           required
@@ -323,22 +324,22 @@ export function CourtFields({
             onChange(next === 'unknown' ? without('surface') : { ...court, surface: next })
           }}
         />
-        <Segmented<Roof>
-          label={intl.formatMessage({ id: 'venue.court.roof' })}
-          showLabel
-          value={roof}
-          onValueChange={(next) => {
-            onChange(
-              next === 'unknown' ? without('covered') : { ...court, covered: next === 'covered' },
-            )
-          }}
-          options={[
-            { value: 'open', label: intl.formatMessage({ id: 'venue.court.open' }) },
-            { value: 'covered', label: intl.formatMessage({ id: 'venue.court.covered' }) },
-            { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
-          ]}
-        />
       </div>
+      <Segmented<Roof>
+        label={intl.formatMessage({ id: 'venue.court.roof' })}
+        showLabel
+        value={roof}
+        onValueChange={(next) => {
+          onChange(
+            next === 'unknown' ? without('covered') : { ...court, covered: next === 'covered' },
+          )
+        }}
+        options={[
+          { value: 'open', label: intl.formatMessage({ id: 'venue.court.open' }) },
+          { value: 'covered', label: intl.formatMessage({ id: 'venue.court.covered' }) },
+          { value: 'unknown', label: intl.formatMessage({ id: 'venue.unknown' }) },
+        ]}
+      />
     </div>
   )
 }
