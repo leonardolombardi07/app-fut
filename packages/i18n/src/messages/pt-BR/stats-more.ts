@@ -1,4 +1,4 @@
-/* Wave 3 additions to the statistics screens. ICU message syntax. */
+/* More of the statistics screens: who counts on one day, records, points. ICU message syntax. */
 export const statsMore = {
   'stats.games.help': 'Quem conta?',
   'stats.games.oneDay.title': 'Quem entra nas listas',
