@@ -65,11 +65,10 @@ export function PhaseStatusText({
 }
 
 /**
- * The way between a championship's phases (C16.21): every stage of its
- * format, in order and by name, with where it stands. A row of steps joined
- * by a line where the hub is wide; chips that scroll sideways where it is
- * narrow, the open one brought into view. A phase opens its own view: its
- * table, or its bracket. A one-phase championship shows its one phase.
+ * The way between a championship's phases (architecture.md 11 "Phases"):
+ * every stage of its format, in order, with where it stands. A phase opens
+ * its own view, its table or its bracket. A one-phase championship shows its
+ * one phase.
  */
 export function PhaseNav({
   championship,

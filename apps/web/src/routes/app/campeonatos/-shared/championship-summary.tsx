@@ -18,7 +18,7 @@ import { playText, type PlayPick } from './championship-play'
 import { StageChain } from './stage-builder'
 
 /*
- * What is about to be created, right above "Criar campeonato" (C16.10): every
+ * What is about to be created, right above "Criar campeonato": every
  * choice of the form in one look, as icon rows, with what is still missing in
  * the danger colour. Where room is short it folds to one line, so the action
  * stays in reach (`foldBelow`); wider, it is always open.

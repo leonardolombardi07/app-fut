@@ -91,14 +91,11 @@ type TimeRow = PlayTime & { id: number }
 type Override = { kind: 'moved'; placement: Placement } | { kind: 'dropped' }
 
 /**
- * Schedule the games that have no date (C13.14): the organizer says on which
- * days and hours they play, from what day and time on, how long a game takes,
- * the courts and how many games a team plays a day; the app proposes a date,
- * a time and a court for each, between the championship's start and end and
- * while the venue is open, with no court or team in two games at once. Each
- * game can be moved or left out before it is applied as plans. What does not
- * fit stays in the tray, and the sheet says why. Opened on one round, it is
- * how a postponed round is scheduled again automatically (C16.15).
+ * Schedule the games that have no date (architecture.md 11 "Scheduling",
+ * assisted scheduling): the app proposes a date, time and court for each; any
+ * game can be moved or left out before the plans are applied. What does not
+ * fit stays in the tray with its reason. Opened on one round, it schedules a
+ * postponed round again.
  */
 function AutoScheduleSheetContent({
   open,
@@ -272,7 +269,7 @@ function AutoScheduleSheetContent({
     })
     /*
      * The time a game holds a court is the championship's own setting: saved
-     * with the plan, so the schedule checks the games as they were placed.
+     * before the plans, so the schedule checks the games as they were placed.
      */
     const before = settingsOf(competition)
     let ok = await changeSettings({

@@ -79,7 +79,7 @@ function attentionArea(kind: Attention['kind']) {
   switch (kind) {
     case 'tie':
       return '/app/campeonatos/$competitionId/tabela' as const
-    /* Games to schedule are scheduled where the calendar is (C14.14). */
+    /* Games to schedule are scheduled where the calendar is. */
     case 'clashes':
     case 'postponed':
     case 'noDate':
@@ -95,13 +95,7 @@ function attentionArea(kind: Attention['kind']) {
   }
 }
 
-/*
- * The championship at a glance, on the pelada's overview (C16.22): what waits
- * on someone leads, then one grid of cards, each a glance at an area and the
- * way into it, ordered by where the championship is (to start, being played,
- * over), then its media and its resenha. Every championship gets every block:
- * one with nothing says so or offers its first action.
- */
+/** The championship at a glance (architecture.md 11 "The championship's overview"). */
 function Overview({ championship, manages }: { championship: Championship; manages: boolean }) {
   const intl = useIntl()
   const teamName = useTeamName()

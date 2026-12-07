@@ -10,7 +10,7 @@ import { abandonGame } from '@/lib/data'
 
 /**
  * A game that stopped before its end, and what it is worth. Confirmed and in
- * the history; a different decision later is a new one, never an undo.
+ * the history; a different decision later is a new one, and the latest stands.
  */
 export function AbandonPanel({
   match,

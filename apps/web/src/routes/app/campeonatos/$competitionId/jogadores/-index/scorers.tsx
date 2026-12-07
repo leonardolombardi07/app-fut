@@ -21,8 +21,8 @@ const cellClass = 'px-2 py-2 text-right tabular-nums'
  * Goals and assists, with each scorer's face and team, beside each team's
  * numbers: attack, defence, clean sheets and the cards it took (the fair-play
  * count). Only games with a score of their own count for goals. What a
- * championship adds to the Rankings of its Jogadores (C16.19); its old
- * address, Artilharia, lands there.
+ * championship adds to the Rankings of its Jogadores; its old address,
+ * Artilharia, lands there.
  */
 export function Scorers({ championship }: { championship: Championship }) {
   const teamName = useTeamName()

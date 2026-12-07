@@ -9,9 +9,8 @@ export const teamLinkClass =
   'rounded-md underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action'
 
 /**
- * The viewer's standing in a championship's group, read once by the screen.
- * A table or list names many teams: without it every link mounted a live
- * query of the group's memberships of its own.
+ * The viewer's standing in a championship's group, read once by the screen:
+ * a table or list names many teams, and no link under it mounts a live query of its own.
  */
 const LinkStanding = createContext<{ groupId: GroupId; standing: Standing } | undefined>(undefined)
 

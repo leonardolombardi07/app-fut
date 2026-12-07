@@ -91,17 +91,20 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const [custom, setCustom] = useState<Stage[]>([])
   const [thirdPlace, setThirdPlace] = useState<boolean>()
   const [twoLegs, setTwoLegs] = useState(false)
-  // No name is made up: the organizer gives one, guided by the placeholder (C16.6).
+  // No name is made up: the organizer gives one, guided by the placeholder.
   const [name, setName] = useState('')
   const nameField = useRef<HTMLInputElement>(null)
-  /* Whether the format built by hand is unfolded (C16.7): it is, right after it is chosen. */
+  /* Whether the format built by hand is unfolded: it is, right after it is chosen. */
   const [customOpen, setCustomOpen] = useState(true)
   const [places, setPlaces] = useState<VenueUse[]>(() =>
     group ? [{ venueId: mainSlot(group).venueId, courtIds: [] }] : [],
   )
-  /** A court to follow when the courts picked are played differently (C16.8). */
+  /** A court to follow when the courts picked are played differently. */
   const [playCourt, setPlayCourt] = useState<CourtId>()
-  /* With nothing chosen, the group's usual court when it is among those in use. */
+  /*
+   * What is played is read from the courts in use, preferring the chosen court, else the
+   * group's usual one when it is among them; with none in use, the usual court's play.
+   */
   const play = pickPlay(playsInUse(places, venues), playCourt ?? usual.court?.id, usual)
   const at = useNow()
   const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))
@@ -184,7 +187,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
     >
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
-          {/* First: the one thing that has no default (C16.6). */}
+          {/* First: the one thing that has no default. */}
           <div className="max-w-xl">
             <TextField
               ref={nameField}

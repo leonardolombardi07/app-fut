@@ -71,7 +71,7 @@ export function SetupSteps({ championship }: { championship: Championship }) {
   const teamsStatus: Status = allFull || placed ? 'done' : signed > 0 ? 'now' : 'later'
   const datesStatus: Status =
     open.length > 0 && undated === 0 ? 'done' : teamsStatus === 'done' ? 'now' : 'later'
-  /* A game starts only once its two teams have people (C13.11): the teams come before it. */
+  /* A game starts only once its two teams have people: the teams come before it. */
   const firstPlayable =
     teamsStatus === 'done' && first !== undefined && gameReadiness(competition, first).ready
   const firstStatus: Status = datesStatus === 'done' && firstPlayable ? 'now' : 'later'
@@ -216,7 +216,7 @@ export function SetupSteps({ championship }: { championship: Championship }) {
               className={buttonClass({ size: 'sm', variant: firstReady ? 'primary' : 'secondary' })}
               data-testid="setup-first"
             >
-              {/* Starting is offered in its own words only once the game can start (C14.14). */}
+              {/* Starting is offered in its own words only once the game can start. */}
               {firstReady ? <Play aria-hidden="true" className="size-4 shrink-0" /> : null}
               <FormattedMessage
                 id={firstReady ? 'game.page.start' : 'championship.setup.first.open'}

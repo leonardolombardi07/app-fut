@@ -21,13 +21,8 @@ import { type Squad } from '../../../../../-shared/use-squad'
 
 /**
  * What a game played or entered as a bare score still lacks, each one tap
- * from being filled: the goals with no scorer and no minute open the first
- * of them in the line's form (the next one comes up once it is saved), a side
- * with nobody opens the lineup editor, as does a game nobody ran the clock on
- * whose sides are still the whole rosters (who played is a guess there), and
- * any other line is one "+" away.
- * Every level of logging is valid, so nothing here is a fault: it is the
- * nudge to log what is known (C12.43).
+ * from being filled. Every level of logging is valid, so nothing here is a
+ * fault: it is the nudge to log what is known.
  */
 export function StillMissing({
   match,

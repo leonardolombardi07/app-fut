@@ -75,13 +75,9 @@ function leaders<Row>(
 }
 
 /**
- * The championship's resenha (C16.22), in the celebration register: how it
- * went by its numbers (the champion and the podium, the top scorer, the best
- * attack and defence) and the vote for its awards, the pelada's ranked ballot
- * about the whole championship. Voting opens when the championship ends;
- * until then each award says so. It closes by itself after `awardVoteDays`,
- * or when an organizer closes it (asked first: nothing reopens it); closed,
- * the card names who won each award and nobody votes.
+ * The championship's resenha, in the celebration register: how it went by its
+ * numbers and the vote for its awards (architecture.md 11 "The best of a
+ * championship"). Closing the vote asks first: nothing reopens it.
  */
 export function Resenha({
   championship,

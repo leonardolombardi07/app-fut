@@ -39,9 +39,9 @@ import { TeamLink } from '../-shared/team-link'
 import { TeamMark } from '../-shared/team-mark'
 
 /*
- * The overview's cards, on the pelada's (C16.22): a glance at each area of
- * the championship and the way into it. Every championship gets every card:
- * one with nothing to show says so, or offers its first action.
+ * The overview's cards, on the pelada's: a glance at each area of the
+ * championship and the way into it. One with nothing to show says so, or
+ * offers its first action.
  */
 
 const areas = {

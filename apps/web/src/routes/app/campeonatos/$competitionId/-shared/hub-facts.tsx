@@ -39,12 +39,10 @@ function useMayEdit(competition: Competition): boolean {
 }
 
 /**
- * The line under a championship's name (C14.13). Its status always shows. On
- * a narrow header the rest (format, places, dates, the public page) sits
- * behind one "Detalhes" control, so nothing is cut to an ellipsis; from
- * `@3xl/hub` it reads inline, where there is room for it. For an organizer
- * the dates are a control that opens the dates sheet (C16.16), as a pelada's
- * date is changed from its header; for everyone else they are text.
+ * The line under a championship's name. Its status always shows; on a narrow
+ * header the rest sits behind one "Detalhes" control, so nothing is cut to an
+ * ellipsis. For an organizer the dates open the dates sheet, as a pelada's
+ * date is changed from its header.
  */
 export function HubFacts({
   competition,

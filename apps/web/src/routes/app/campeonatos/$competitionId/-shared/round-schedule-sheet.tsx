@@ -58,14 +58,11 @@ export function RoundScheduleSheet(props: ComponentProps<typeof RoundScheduleShe
 }
 
 /**
- * A whole round on a new day and time (C16.15): the way back from "Adiar a
- * rodada". The organizer gives the day and the time of the first game; the
- * round's open games follow one after the other from then on, on the courts
- * in use, by the same rule as assisted scheduling (`proposeSchedule`, with
- * that day from that time as its only window). The sheet shows where each
- * game lands before anything is saved, and what does not fit that day keeps
- * no date. Applied as one change (`planMatches`); a game with a new date is
- * no longer postponed, and the postponement stays in the log.
+ * A whole round on a new day and time: the way back from "Adiar a rodada".
+ * The round's open games follow one another from the first game's time, by
+ * assisted scheduling (`proposeSchedule` with that day as its only window);
+ * what does not fit keeps no date. Applied as one `planMatches`; a game given
+ * a date stops being postponed, and the postponement stays in the log.
  */
 function RoundScheduleSheetContent({
   open,

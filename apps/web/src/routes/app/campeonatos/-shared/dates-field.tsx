@@ -16,12 +16,10 @@ import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 
 /*
- * When a championship starts and ends (C13.13, with hours since C16.14): a
- * day and a time for each, on the clock of its venue. The time is optional:
- * left empty, the start is the beginning of its day and the end the last
- * minute of its day. The same fields are filled in when a championship is
- * made and changed afterwards (its header, its rules); every game's date is
- * then limited to them.
+ * When a championship starts and ends: a local day and an optional time for
+ * each, read on the championship's time zone (architecture.md 11
+ * "Scheduling"). An empty time is the whole day. Every game kicks off between
+ * them.
  */
 
 /** The four inputs as typed: a half-typed value is kept until it is whole. An empty time is the whole day. */

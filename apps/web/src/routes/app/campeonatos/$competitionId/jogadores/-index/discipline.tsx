@@ -35,8 +35,8 @@ type Adjusting = { teamId: TeamId | undefined; playerId: PlayerId | undefined }
  * Who sits out and why, derived from the cards and the rulings: the rule,
  * each suspension with the game it covers, and warnings when a suspended
  * player appears in a lineup. Base register only: this is about conduct.
- * What a championship adds after the Rankings of its Jogadores (C16.19); its
- * old address, Disciplina, lands there.
+ * What a championship adds after the Rankings of its Jogadores; its old
+ * address, Disciplina, lands there.
  */
 export function Discipline({
   championship,

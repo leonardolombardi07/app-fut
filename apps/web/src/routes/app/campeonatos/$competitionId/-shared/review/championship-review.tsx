@@ -9,8 +9,9 @@ import { ReviewButton } from '../../../../-shared/review/review-button'
 import { useHeaderReview } from './use-championship-review'
 
 /*
- * The data assistant of a championship (C6.4), for its organizers: the same
- * review as a pelada's, game by game, in the same place, the header.
+ * The data assistant of a championship, for its organizers: the same review
+ * as a pelada's (architecture.md 18 "The logging review"), game by game, in
+ * the header.
  */
 
 const side = onDemand(() => import('./review-side').then((module) => module.ReviewSide))

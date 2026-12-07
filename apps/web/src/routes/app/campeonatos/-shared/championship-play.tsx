@@ -13,10 +13,10 @@ import { Stepper } from '@/components/ui/stepper'
 import { cn } from '@/lib/cn'
 
 /*
- * What football a new championship plays (C16.8): the format and how many a
- * side are facts of the courts it uses (`play.ts`), never a free choice of
- * the championship. The championship still stores both, so its games keep a
- * stable size when a court is edited later; they are only read here.
+ * What football a new championship plays: the format and how many a side are
+ * facts of the courts it uses (`play.ts`), never a free choice. The
+ * championship stores both when created, so its games keep their size when a
+ * court is edited later.
  */
 
 /** What the championship plays, and where that was read from. */
@@ -58,7 +58,7 @@ export function courtPlayedAs(
   )?.courts[0]?.court.id
 }
 
-/** "Society · 7 por time". */
+/** The format and how many a side, as one short fact. */
 export function playText(intl: IntlShape, play: Pick<Play, 'format' | 'playersPerTeam'>): string {
   return intl.formatMessage(
     { id: 'championship.new.play.fact' },
@@ -187,7 +187,7 @@ export function PlayField({
 
 /**
  * How long a game is and the least rest between two of a team's games. Both
- * are defaults: each game can be given its own (C16.9).
+ * are defaults: each game can be given its own.
  */
 export function TimingFields({
   matchMinutes,

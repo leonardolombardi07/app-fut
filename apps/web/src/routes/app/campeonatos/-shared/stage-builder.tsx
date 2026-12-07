@@ -209,7 +209,7 @@ function CheckText({ check, teams }: { check: Check; teams: number }) {
 }
 
 /**
- * The test of a format as one icon beside its name (C16.10): a tick when it
+ * The test of a format as one icon beside its name: a tick when it
  * reaches a champion, a warning when it does not, a spinner while it runs.
  * What it found is in the button's own name and in a card that a hover, a tap
  * or Enter opens, so it costs no line of the form.
@@ -283,7 +283,7 @@ export function StageChain({
 }
 
 /**
- * The format's section. With a format built by hand it folds (C16.7): its
+ * The format's section. With a format built by hand it folds: its
  * title then says the format's name, the result of its test and, folded, its
  * stages in order. A real disclosure: one button with `aria-expanded` inside
  * the heading, the test icon and the "?" beside it and never inside. With a

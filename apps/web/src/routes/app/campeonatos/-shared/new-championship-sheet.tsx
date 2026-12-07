@@ -85,7 +85,7 @@ type Draft = {
   restMinutes: number
   /** Where it is played, the main place first; each with the courts it uses (none: all). */
   places: VenueUse[]
-  /** The first and last day of play. */
+  /** When it starts and ends, as typed. */
   dates: DatesDraft
   /** What only a copy carries: kept as the source had it. */
   copied: { source: Competition; discipline: Discipline; timeZone: string } | undefined
@@ -188,8 +188,8 @@ export function NewChampionshipSheet(props: ComponentProps<typeof NewChampionshi
  * Start a championship with the least that makes one: a name, how many teams
  * and a format from the gallery. Timing, place and rules come with defaults
  * or from a past championship; teams, dates and the format itself are
- * adjusted later, inside the championship. A format built stage by stage
- * still has its own page.
+ * adjusted later, inside the championship. A format built stage by stage has
+ * its own page.
  */
 function NewChampionshipSheetContent(props: Props) {
   const key = useOpenKey(props.open)
@@ -211,7 +211,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const [chosen, setChosen] = useState(fresh)
   const nameField = useRef<HTMLInputElement>(null)
   const blank: Draft = {
-    // No name is made up: the organizer gives one, guided by the placeholder (C16.6).
+    // No name is made up: the organizer gives one, guided by the placeholder.
     name: '',
     teams: teamsOfCount([], startingTeams),
     players: [],
@@ -227,8 +227,10 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     copied: undefined,
   }
   const [draft, setDraft] = useState<Draft>(blank)
-  /* What is played is read from the courts picked (C16.8); with none, the group's usual court. */
-  /* With nothing chosen, the group's usual court when it is among those in use. */
+  /*
+   * What is played is read from the courts in use, preferring the chosen court, else the
+   * group's usual one when it is among them; with none in use, the usual court's play.
+   */
   const play = pickPlay(playsInUse(draft.places, venues), draft.playCourt ?? usual.court?.id, usual)
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)

@@ -208,7 +208,7 @@ function Schedule({ championship, manages }: { championship: Championship; manag
             tray={manages ? tray : []}
             onOpen={(match) => {
               /*
-               * On the calendar a tap schedules, as a drag does (C14.14); a game
+               * On the calendar a tap schedules, as a drag does; a game
                * that cannot move, or a viewer who cannot move it, opens its page.
                */
               if (editable(match)) gameSheets.schedule(match)

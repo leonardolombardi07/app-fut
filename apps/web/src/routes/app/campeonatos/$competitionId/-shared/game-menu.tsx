@@ -12,11 +12,9 @@ import { GameSheet } from './game-sheet'
 import { ScheduleSheet } from './schedule-sheet'
 
 /**
- * The words of scheduling a game, the same wherever it is offered (C14.14):
- * "Agendar" for a game that never had a date, "Reagendar" for one that has
- * one or lost it to a postponement (C16.15), both with the calendar-and-clock
- * icon. Starting is "Começar jogo" with a play
- * icon, and only on the game's page.
+ * The words of scheduling a game, the same wherever it is offered: "Agendar"
+ * for a game that never had a date, "Reagendar" for one that has one or lost
+ * it to a postponement. Starting is offered only on the game's page.
  */
 export function scheduleLabel(match: Match): 'game.schedule' | 'game.reschedule' {
   return match.scheduledAt === undefined && planOf(match).postponed === null
@@ -101,7 +99,7 @@ export function GameMenu({
     <MoreMenu
       label={intl.formatMessage({ id: 'games.more' }, { home, away })}
       testId={`game-more-${match.id}`}
-      /* Inside the card, a button of its own to see at a glance, not a faint icon (C15.12). */
+      /* Inside the card, a button of its own to see at a glance, not a faint icon. */
       className="border border-border bg-surface shadow-sm hover:bg-surface-muted"
     >
       {edits.has('schedule') ? (

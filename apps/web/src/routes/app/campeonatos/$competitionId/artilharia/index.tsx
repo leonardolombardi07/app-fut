@@ -1,9 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 
-/*
- * A championship's scorers are content of its Jogadores now, over its
- * Rankings (C16.19). Links shared before land there, on the scorers.
- */
+/** An old address: the scorers live in Jogadores, over its Rankings (architecture.md 11). */
 export const Route = createFileRoute('/app/campeonatos/$competitionId/artilharia/')({
   beforeLoad: ({ params }) => {
     throw redirect({

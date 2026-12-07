@@ -53,12 +53,11 @@ function PlayersScreen() {
   )
 }
 
-/*
- * The group's Jogadores, scoped to one championship (C16.19): everyone on
- * its teams and what its games made of them, under the same tabs. The
- * group's people see the attribute table; anyone else (an open championship
- * has no group) sees names by team and numbers, never how the group rates
- * its people. Its scorers and discipline are content of its Rankings.
+/**
+ * The group's Jogadores, scoped to one championship: everyone on its teams
+ * and what its games made of them, under the same tabs. Anyone outside the
+ * group sees names by team and numbers, never how the group rates its people.
+ * Its scorers and discipline are content of its Rankings.
  */
 function ChampionshipPlayers({
   championship,

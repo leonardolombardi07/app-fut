@@ -73,10 +73,9 @@ function Teams({
   const openSignedUp = useOpenSignedUp(competition.id)
 
   /*
-   * Made automatically, the signed-up are shared among the teams there are,
-   * at the championship's size: a championship's teams are set by its format,
-   * and a new player joins one only while registration is open. Once a game
-   * is played, rosters change one move at a time, never all at once.
+   * Made automatically, the signed-up are shared among the teams there are, at the
+   * championship's size, only while registration is open and before any game is
+   * played (architecture.md 11 "Who plays a championship"); after, one move at a time.
    */
   const count = data.teams.length
   const generates =

@@ -122,15 +122,11 @@ type GameProps = {
 }
 
 /**
- * A championship game, played and read as a pelada's match (C12.43, C12.44):
- * ahead, the start is the way in and the bare score a step aside; live, the
- * pelada's live board (the clock, a tap per goal, then who scored and who
- * passed, any line, the bar that follows the scroll); afterwards, the
- * pelada's match page, with what is still missing one tap from being added.
- * Ahead, scheduling and starting are two steps (C14.14): with no date the
- * main action is "Agendar" and starting is a step aside; with one, the date
- * shows with "Reagendar" and the main action is "Começar jogo". Editing the game
- * (between whom, a W.O.) is its own sheet.
+ * A championship game, played and read as a pelada's match (architecture.md 11
+ * "A championship game is played like a pelada's match"): ahead, the start is
+ * the way in and the bare score a step aside; live, the pelada's live board;
+ * afterwards, its match page. Scheduling, starting and editing the game are
+ * three separate steps.
  */
 function GameScreen() {
   const { competitionId, matchId } = Route.useParams()
@@ -305,14 +301,10 @@ function Game({
   const edits = matchEdits(competition, match, played)
   const counted = effectiveEvents(events).length > 0
   const offered = views.filter((value) => value !== 'numbers' || counted)
-  /* Scheduling is its own sheet, apart from editing the game and from starting it (C14.14). */
   const schedulable = manages && edits.has('schedule')
   const resettable = manages && mayResetGame(match, events)
   const readiness = gameReadiness(competition, match)
-  /*
-   * Only this game's people are named for its lines (C13.11): a side with no
-   * lineup offers nobody, never the whole group.
-   */
+  /* Only this game's people are named for its lines: a side with no lineup offers nobody. */
   const gameSquad: Squad = { ...squad, pool: [], poolIds: [] }
   const shown = offered.includes(view) ? view : 'timeline'
   const stage = stageOfMatch(competition, match)
@@ -437,7 +429,7 @@ function Game({
     >
       {/* Holds the live board's bar once its scoreboard has scrolled away; takes no room. */}
       <div ref={setBarHost} className="sticky top-0 z-30 -mb-4 h-0" />
-      {/* Under the championship's header, whose arrow leads back to the games: no second header (C13.10). */}
+      {/* Under the championship's header, whose arrow leads back to the games: no second header. */}
       <div className="flex min-h-11 items-center gap-1" data-testid="game-toolbar">
         <p className="min-w-0 flex-1 truncate text-sm font-semibold text-text-muted">
           {kicker === '' ? <FormattedMessage id="game.page.back" /> : kicker}
@@ -529,10 +521,9 @@ function Game({
           )}
 
           {/*
-           * The next step of a game ahead (C14.14). One main action, pinned
-           * under a thumb on a phone: "Agendar" while it has no date, then
-           * "Começar jogo" (or making the teams, while one has nobody). The
-           * other way in stays a step aside.
+           * The next step of a game ahead, one main action pinned under a thumb
+           * on a phone: "Agendar" while it has no date, then "Comecar jogo" (or
+           * making the teams, while one has nobody).
            */}
           {ahead && schedulable ? (
             <When

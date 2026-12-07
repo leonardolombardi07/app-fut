@@ -140,12 +140,10 @@ const areaLinks = {
 } as const satisfies { [Area in ChampionshipArea]: AreaLink & { area: Area } }
 
 /**
- * The areas in five tabs and a menu (architecture.md section 11, "The
- * championship's areas"). A tab is what someone opens on most visits: the
- * games, the standings, the teams, the numbers. Its other areas are views of
- * the same thing and sit in a second row under it. What is opened now and then
- * (media, the caixa, the history) and what only organizers set up (rules,
- * format) is behind "Mais". Every area keeps its own URL.
+ * The areas in five tabs and a menu (architecture.md 11 "The championship's
+ * areas"). A tab is what someone opens on most visits; its other areas are
+ * views of the same thing in a second row under it. What is opened now and
+ * then, or only set up by organizers, is behind "Mais".
  */
 const tabs = [
   {
@@ -167,7 +165,7 @@ const tabs = [
     Icon: Table2,
   },
   { tab: 'teams', label: 'championship.area.teams', areas: ['teams'], Icon: Shield },
-  /* The people and their numbers are one place, as in the group and a pelada (section 11). */
+  /* The people and their numbers are one place, as in the group and a pelada (architecture.md 21 "Jogadores"). */
   {
     tab: 'players',
     label: 'championship.area.players',
@@ -305,7 +303,7 @@ export function ChampionshipHub({
       case 'format':
       case 'rules':
         return manages
-      /* Jogadores is everyone's: someone from outside reads names and numbers, not attributes (C16.19). */
+      /* Jogadores is everyone's: someone from outside reads names and numbers, not attributes. */
       case 'overview':
       case 'games':
       case 'schedule':
@@ -372,23 +370,17 @@ export function ChampionshipHub({
   return (
     <div
       className={cn('@container/hub', fill && 'md:flex md:h-dvh md:flex-col')}
-      /* A game is worked on from its back arrow: no bottom bar under it on a phone (C12.26). */
+      /* A game is worked on from its back arrow: no bottom bar under it on a phone. */
       {...(deep ? { 'data-no-bar': '' } : {})}
     >
-      {/*
-       * The hub lays out for the width it gets, not the window's: a side panel
-       * beside it can leave a wide window with a narrow column.
-       */}
-      {/* Plain in every group, as the group's own header is (C14.1): the group's colour stays in its mark. */}
+      {/* Plain in every group, as the group's own header is: the group's colour stays in its mark. */}
       <div className="z-20 shrink-0 border-b border-border bg-surface">
         <header>
           <div className="flex w-full flex-col md:gap-1 md:pb-2">
             {/*
-              The pelada's header (C12.24, C12.27, C14.13): on a phone the name
-              takes the room, up to two lines, over its status and "Detalhes"
-              (`HubFacts`), with only "..." at the end. From `@lg/hub` the
-              tools sit right beside the name (`hub-title`) and the facts read
-              inline. How it is played lives in its rules.
+              The pelada's header: on a phone the name takes the room, up to
+              two lines, over its status and "Detalhes" (`HubFacts`), with only
+              "..." at the end; where there is room the tools sit beside it.
             */}
             <div className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-4 py-1 @lg/hub:min-h-16 @2xl/hub:px-8">
               {deep ? (
@@ -466,7 +458,7 @@ export function ChampionshipHub({
             <nav
               aria-label={intl.formatMessage({ id: 'championship.areas' })}
               /* On a phone the tabs are the bottom bar (`HubBar`); five tabs and "Mais" fit from a tablet up. */
-              /* A game's page has one header: its arrow back to the games, no tabs over it (C13.10). */
+              /* A game's page has one header: its arrow back to the games, no tabs over it. */
               className={cn(
                 'scroll-strip hidden gap-1.5 overflow-x-auto px-4 @2xl/hub:px-8',
                 !deep && 'md:flex md:flex-wrap',
@@ -530,7 +522,7 @@ export function ChampionshipHub({
                 </Menu>
               )}
             </nav>
-            {/* The standings' views are its phases, named on the screen itself (`PhaseNav`, C16.21). */}
+            {/* The standings' views are its phases, named on the screen itself (`PhaseNav`). */}
             {!deep &&
             currentTab &&
             currentTab.tab !== 'standings' &&

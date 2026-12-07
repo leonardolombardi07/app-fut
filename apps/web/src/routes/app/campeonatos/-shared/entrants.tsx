@@ -30,15 +30,15 @@ import { labelText } from '@/lib/team-label'
 /*
  * Who takes part in a new championship, picked one by one: its teams and its
  * players. Nothing is assumed from the group: a championship of eight friends
- * in a group of sixty starts with those eight (architecture.md section 11,
- * "Who plays a championship").
+ * in a group of sixty starts with those eight (architecture.md 11 "Who plays
+ * a championship").
  */
 
 /**
  * A team being set up. Its key only tells rows apart on screen. A new team
  * has no name of its own: it is shown as "Time 2" until the organizer says
- * otherwise (C8.9.3). It starts in the next shirt nobody wears (C12.38), and
- * "Sem cor" is still a choice.
+ * otherwise. It starts in the next shirt nobody wears, and "Sem cor" is still
+ * a choice.
  */
 export type DraftTeam = { key: string; name: string; colours: TeamColours | undefined }
 
@@ -187,8 +187,8 @@ export function TeamsField({
 }
 
 /**
- * A team's shirts, its badge opening the same colours editor as the board's
- * (C16.2): presets, any shade, typed hex or rgb, and up to three shirts in
+ * A team's shirts, its badge opening the same colours editor as the board's:
+ * presets, any shade, typed hex or rgb, and up to three shirts in
  * order. No colour is a choice too.
  */
 function ColourChoice({
@@ -238,10 +238,7 @@ const othersShown = 8
 
 /**
  * The group's people, picked one by one into the championship, as a pelada's
- * list of who is going is filled (C8.9.2): a box on top that finds anyone of
- * the group (or adds someone new), then who is in, under its count, and the
- * rest of the group, each a tap from joining or leaving. Nobody is in until
- * chosen. A search narrows both lists instead, when the lists are long.
+ * list of who is going is filled. Nobody is in until chosen.
  */
 export function PlayersField({
   groupId,

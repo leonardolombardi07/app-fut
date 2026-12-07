@@ -193,7 +193,6 @@ export function ScheduleGantt({
         data-testid="gantt"
       >
         <div className="flex min-w-max flex-col">
-          {/* Hours */}
           <div className="flex">
             <div className="w-28 shrink-0" />
             <div className="grid w-1080 grid-cols-216 border-b border-border">

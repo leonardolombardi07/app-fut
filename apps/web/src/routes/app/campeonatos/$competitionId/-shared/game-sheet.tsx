@@ -35,7 +35,7 @@ import { teamNameById, type TeamNamer, useTeamName } from '@/lib/team-label'
  * Editing one game, for an organizer: between whom, W.O., a stop, what decides
  * a level tie, and taking it out or back. Each change applies at once. Its day
  * and place are scheduled in their own sheet (`ScheduleSheet`) and the game is
- * started on its page (C14.14): neither is here.
+ * started on its page: neither is here.
  */
 export function GameSheet({
   championship,
@@ -214,7 +214,6 @@ function GameBody({ championship, match }: { championship: Championship; match: 
 
       <GameHiring competition={competition} match={match} />
 
-      {/* Who plays */}
       {edits.has('pairing') ? (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">
@@ -259,7 +258,6 @@ function GameBody({ championship, match }: { championship: Championship; match: 
         </section>
       ) : null}
 
-      {/* The result */}
       {match.status === 'discarded' || outcome === 'annulled' ? null : (
         <section className="flex flex-col gap-3">
           <h3 className="text-sm font-semibold tracking-wide text-text-muted uppercase">

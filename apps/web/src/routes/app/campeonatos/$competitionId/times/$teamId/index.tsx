@@ -29,7 +29,7 @@ function TeamScreen() {
   return <GuardedTeam competition={competition} groupId={competition.groupId} teamId={teamId} />
 }
 
-/* A team page is levels, attributes and who knows whom: the group's only. */
+/** A team page is levels, attributes and who knows whom: the group's only. */
 function GuardedTeam({
   competition,
   groupId,
@@ -80,9 +80,9 @@ function Team({
           to: '/app/campeonatos/$competitionId/times',
           params: { competitionId: competition.id },
         }}
-        /* Back leaves the team pages in one tap, whatever was opened inside them (C14.2). */
+        /* Back leaves the team pages in one tap, whatever was opened inside them. */
         leave={`/app/campeonatos/${competition.id}/times/`}
-        /* A page of its own, under the championship's Times: no bottom bar on a phone (C14.3). */
+        /* A page of its own, under the championship's Times: no bottom bar on a phone. */
         bottomBar={false}
         actions={<ShareLineups source={{ kind: 'team', place: data.place, team }} />}
       >
