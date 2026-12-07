@@ -5,6 +5,7 @@
  */
 export * from './backend'
 export * from './db'
+export { visibleRows } from './deletions'
 export * from './http'
 export * from './ids'
 export { seedPhotoPath } from './macacos/seed'

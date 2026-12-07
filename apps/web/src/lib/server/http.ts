@@ -1,0 +1,201 @@
+import { fileNameHeader, type ApiErrorCode } from '@repo/domain'
+import { type ApiResponse, type StoredFile } from '@repo/mocks'
+import { z } from 'zod'
+import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@/lib/data/wire'
+import { isPublicResource, publicRows, type Visible } from './public-view'
+import { actorOf } from './session'
+import { NotConfigured } from './sql'
+import { changesSince, execute, read, readFile, upload } from './store'
+
+/*
+ * The contract's HTTP paths, answered from the real store. The same mapping
+ * as the prototype's service worker (`@repo/mocks` `http.ts`), with three
+ * differences: the actor comes from the session cookie and never from a
+ * header, a visitor without a session reads one public championship and
+ * nothing else, and nobody writes without a session.
+ */
+
+const noStore = { 'cache-control': 'no-store' }
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...noStore, ...headers },
+  })
+}
+
+function refusal(status: number, code: ApiErrorCode, message: string): Response {
+  return json(status, { error: { code, message } })
+}
+
+function toResponse(response: ApiResponse, headers: Record<string, string> = {}): Response {
+  if (response.status === 204) return new Response(null, { status: 204, headers: noStore })
+  return json(response.status, response.body, headers)
+}
+
+const signedOut = () => refusal(401, 'unauthenticated', 'This needs a signed-in player')
+
+/** A file that never changes under its id, whole or the part a player asks for. */
+function fileResponse(file: StoredFile, request: Request, ranged: boolean): Response {
+  const headers = {
+    'content-type': file.contentType,
+    'cache-control': 'private, max-age=31536000, immutable',
+  }
+  const total = file.bytes.byteLength
+  const range = ranged ? /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') ?? '') : null
+  if (!range) {
+    return new Response(file.bytes, {
+      headers: {
+        ...headers,
+        'content-length': String(total),
+        ...(ranged ? { 'accept-ranges': 'bytes' } : {}),
+      },
+    })
+  }
+  /* A video element asks for parts, and cannot seek without them. */
+  const [, first = '', last = ''] = range
+  const start = first === '' ? Math.max(0, total - Number(last)) : Number(first)
+  const end = first !== '' && last !== '' ? Math.min(total - 1, Number(last)) : total - 1
+  if (start >= total || start > end) {
+    return new Response(null, {
+      status: 416,
+      headers: { 'content-range': `bytes */${String(total)}` },
+    })
+  }
+  return new Response(file.bytes.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      ...headers,
+      'accept-ranges': 'bytes',
+      'content-range': `bytes ${String(start)}-${String(end)}/${String(total)}`,
+      'content-length': String(end - start + 1),
+    },
+  })
+}
+
+const Envelope = z.object({ commandId: z.string() })
+
+async function answer(request: Request): Promise<Response> {
+  const url = new URL(request.url)
+  const [first = '', second] = url.pathname
+    .replace(/^\/api\/v1\//, '')
+    .split('/')
+    .map(decodeURIComponent)
+  const actor = await actorOf(request)
+  const origin = request.headers.get(clientHeader)
+  /* Only someone without a session is a visitor: a signed-in player reads as themself. */
+  const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
+  const { method } = request
+
+  if (first === 'changes' && second === undefined && method === 'GET') {
+    if (actor === null && visiting === null) return signedOut()
+    const asked = url.searchParams.get('since')
+    const since = asked === null ? undefined : Number(asked)
+    if (since !== undefined && !Number.isSafeInteger(since)) {
+      return refusal(400, 'invalid', 'since is not a number')
+    }
+    const changes = await changesSince(since, origin)
+    return json(200, {
+      seq: changes.seq,
+      changed:
+        visiting === null ? changes.changed : changes.changed.filter(isPublicResource),
+    })
+  }
+
+  if (first === 'commands' && second !== undefined && method === 'POST') {
+    /* No session, no write: invites and guests come with real accounts. */
+    if (actor === null) return signedOut()
+    let body: unknown
+    try {
+      body = await request.json()
+    } catch {
+      body = undefined
+    }
+    const envelope = Envelope.safeParse(body)
+    return toResponse(
+      await execute(second, body, actor, origin, envelope.success ? envelope.data.commandId : ''),
+    )
+  }
+
+  if ((first === 'files' || first === 'photos' || first === 'media') && second !== undefined) {
+    if (actor === null) return signedOut()
+    const id = second
+    if (method === 'GET') {
+      const file = await readFile(id)
+      if (!file) return refusal(404, 'notFound', 'File not found')
+      return fileResponse(file, request, first === 'media')
+    }
+    if (method === 'PUT') {
+      const contentType = request.headers.get('content-type')
+      const bytes = await request.arrayBuffer()
+      const query = url.searchParams
+      if (first === 'files') {
+        const name = request.headers.get(fileNameHeader)
+        return toResponse(
+          await upload(origin, (backend) =>
+            backend.upload(
+              {
+                id,
+                groupId: query.get('groupId'),
+                name: name === null ? null : decodeURIComponent(name),
+                contentType,
+                bytes,
+              },
+              actor,
+            ),
+          ),
+        )
+      }
+      if (first === 'photos') {
+        return toResponse(
+          await upload(origin, (backend) =>
+            backend.uploadPhoto({ id, playerId: query.get('playerId'), contentType, bytes }, actor),
+          ),
+        )
+      }
+      return toResponse(
+        await upload(origin, (backend) =>
+          backend.uploadMedia(
+            { id, groupId: query.get('groupId'), venueId: query.get('venueId'), contentType, bytes },
+            actor,
+          ),
+        ),
+      )
+    }
+  }
+
+  if (second === undefined && method === 'GET') {
+    if (actor !== null) {
+      const { result, seq } = await read((backend) => backend.list(first))
+      return toResponse(result, { [changeSeqHeader]: String(seq) })
+    }
+    if (visiting === null) return signedOut()
+    const { visibleRows } = await import('@repo/mocks')
+    const { result, seq } = await read((backend, db): ApiResponse => {
+      /* An unknown resource is refused as for anyone else. */
+      const listed = backend.list(first)
+      if (listed.status !== 200 || !isPublicResource(first)) {
+        return listed.status === 200 ? { status: 200, body: { rows: [] } } : listed
+      }
+      const visible: Visible = (name) => visibleRows(db, name)
+      return { status: 200, body: { rows: publicRows(visible, visiting, first) } }
+    })
+    return toResponse(result, { [changeSeqHeader]: String(seq) })
+  }
+
+  return refusal(404, 'notFound', 'No such path')
+}
+
+/** `/api/v1/**`. Never throws: what goes wrong is answered as a failure. */
+export async function handleApi(request: Request): Promise<Response> {
+  try {
+    return await answer(request)
+  } catch (error) {
+    if (error instanceof NotConfigured) {
+      return refusal(503, 'notFound', 'The API has no store: this build runs on the prototype')
+    }
+    console.error('API request failed', error)
+    /* Not one of the contract's refusals: the client treats it as a lost answer and may retry. */
+    return json(500, { failed: true })
+  }
+}

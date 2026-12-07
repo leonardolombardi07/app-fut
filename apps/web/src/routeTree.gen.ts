@@ -15,6 +15,9 @@ import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
+import { Route as EntrarTokenRouteImport } from './routes/entrar/$token'
+import { Route as ApiAdminSplatRouteImport } from './routes/api/admin/$'
+import { Route as ApiV1SplatRouteImport } from './routes/api/v1/$'
 import { Route as AppCampeonatosCompetitionIdRouteRouteImport } from './routes/app/campeonatos/$competitionId/route'
 import { Route as AppCampoVenueIdRouteRouteImport } from './routes/app/campo/$venueId/route'
 import { Route as AppDescobrirIndexRouteImport } from './routes/app/descobrir/index'
@@ -106,6 +109,21 @@ const CatalogIndexRoute = CatalogIndexRouteImport.update({
 const DevIndexRoute = DevIndexRouteImport.update({
   id: '/dev/',
   path: '/dev/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EntrarTokenRoute = EntrarTokenRouteImport.update({
+  id: '/entrar/$token',
+  path: '/entrar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiAdminSplatRoute = ApiAdminSplatRouteImport.update({
+  id: '/api/admin/$',
+  path: '/api/admin/$',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiV1SplatRoute = ApiV1SplatRouteImport.update({
+  id: '/api/v1/$',
+  path: '/api/v1/$',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppCampeonatosCompetitionIdRouteRoute =
@@ -469,6 +487,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/entrar/$token': typeof EntrarTokenRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
@@ -476,6 +495,8 @@ export interface FileRoutesByFullPath {
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
+  '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir/': typeof AppDescobrirIndexRoute
   '/app/goleiro/': typeof AppGoleiroIndexRoute
   '/app/perfil/': typeof AppPerfilIndexRoute
@@ -538,9 +559,12 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/entrar/$token': typeof EntrarTokenRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
   '/dev': typeof DevIndexRoute
+  '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir': typeof AppDescobrirIndexRoute
   '/app/goleiro': typeof AppGoleiroIndexRoute
   '/app/perfil': typeof AppPerfilIndexRoute
@@ -605,6 +629,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
+  '/entrar/$token': typeof EntrarTokenRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
   '/dev/': typeof DevIndexRoute
@@ -612,6 +637,8 @@ export interface FileRoutesById {
   '/app/campo/$venueId': typeof AppCampoVenueIdRouteRouteWithChildren
   '/app/grupo/$groupId': typeof AppGrupoGroupIdRouteRouteWithChildren
   '/app/pelada/$sessionId': typeof AppPeladaSessionIdRouteRouteWithChildren
+  '/api/admin/$': typeof ApiAdminSplatRoute
+  '/api/v1/$': typeof ApiV1SplatRoute
   '/app/descobrir/': typeof AppDescobrirIndexRoute
   '/app/goleiro/': typeof AppGoleiroIndexRoute
   '/app/perfil/': typeof AppPerfilIndexRoute
@@ -677,6 +704,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/manifest.webmanifest'
+    | '/entrar/$token'
     | '/app/'
     | '/catalog/'
     | '/dev/'
@@ -684,6 +712,8 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
+    | '/api/admin/$'
+    | '/api/v1/$'
     | '/app/descobrir/'
     | '/app/goleiro/'
     | '/app/perfil/'
@@ -746,9 +776,12 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/manifest.webmanifest'
+    | '/entrar/$token'
     | '/app'
     | '/catalog'
     | '/dev'
+    | '/api/admin/$'
+    | '/api/v1/$'
     | '/app/descobrir'
     | '/app/goleiro'
     | '/app/perfil'
@@ -812,6 +845,7 @@ export interface FileRouteTypes {
     | '/'
     | '/app'
     | '/manifest.webmanifest'
+    | '/entrar/$token'
     | '/app/'
     | '/catalog/'
     | '/dev/'
@@ -819,6 +853,8 @@ export interface FileRouteTypes {
     | '/app/campo/$venueId'
     | '/app/grupo/$groupId'
     | '/app/pelada/$sessionId'
+    | '/api/admin/$'
+    | '/api/v1/$'
     | '/app/descobrir/'
     | '/app/goleiro/'
     | '/app/perfil/'
@@ -883,8 +919,11 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AppRouteRoute: typeof AppRouteRouteWithChildren
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
+  EntrarTokenRoute: typeof EntrarTokenRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   DevIndexRoute: typeof DevIndexRoute
+  ApiAdminSplatRoute: typeof ApiAdminSplatRoute
+  ApiV1SplatRoute: typeof ApiV1SplatRoute
   CCompetitionIdIndexRoute: typeof CCompetitionIdIndexRoute
   IInviteIdIndexRoute: typeof IInviteIdIndexRoute
 }
@@ -931,6 +970,27 @@ declare module '@tanstack/react-router' {
       path: '/dev'
       fullPath: '/dev/'
       preLoaderRoute: typeof DevIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/entrar/$token': {
+      id: '/entrar/$token'
+      path: '/entrar/$token'
+      fullPath: '/entrar/$token'
+      preLoaderRoute: typeof EntrarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/admin/$': {
+      id: '/api/admin/$'
+      path: '/api/admin/$'
+      fullPath: '/api/admin/$'
+      preLoaderRoute: typeof ApiAdminSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/$': {
+      id: '/api/v1/$'
+      path: '/api/v1/$'
+      fullPath: '/api/v1/$'
+      preLoaderRoute: typeof ApiV1SplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/campeonatos/$competitionId': {
@@ -1570,8 +1630,11 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AppRouteRoute: AppRouteRouteWithChildren,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
+  EntrarTokenRoute: EntrarTokenRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   DevIndexRoute: DevIndexRoute,
+  ApiAdminSplatRoute: ApiAdminSplatRoute,
+  ApiV1SplatRoute: ApiV1SplatRoute,
   CCompetitionIdIndexRoute: CCompetitionIdIndexRoute,
   IInviteIdIndexRoute: IInviteIdIndexRoute,
 }

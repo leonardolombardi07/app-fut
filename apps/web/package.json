@@ -39,6 +39,7 @@
     "maplibre-gl": "^6.20.0",
     "msw": "^3.0.7",
     "nitro": "3.0.261103-rc",
+    "postgres": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-intl": "^12.2.0",
