@@ -38,6 +38,8 @@ export const storeMeta = pgTable(
     epoch: text().notNull().default('0'),
     /* The highest row shape any release has written here (docs/backend.md, rule 2). */
     shape: integer().notNull().default(1),
+    /* Set while an import loads this store, to that import's name: nothing else writes meanwhile. */
+    importing: text(),
   },
   (table) => [check('store_meta_id_check', sql`${table.id} = 1`)],
 )

@@ -19,12 +19,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      # Not secret. The secrets go to the steps that use them: never to the install or the build.
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-      ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
     steps:
       - name: Can it run
         id: gate
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
         run: |
           if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ] || [ -z "$ADMIN_TOKEN" ]; then
             echo "::notice::Skipped: NEON_API_KEY, NEON_PROJECT_ID or PREVIEW_ADMIN_TOKEN is not set (docs/operations.md, switch-over)."
@@ -50,6 +52,9 @@ jobs:
         run: pnpm exec turbo run build --filter=@repo/web
       - name: Empty, migrate and seed `preview`
         if: steps.gate.outputs.ready == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
         run: |
           # The branch is made by the owner, once, while `production` holds nothing (switch-over).
           direct=$(npx --yes neonctl@9.15.0 connection-string preview --project-id "$NEON_PROJECT_ID")

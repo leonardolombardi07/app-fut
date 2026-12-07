@@ -6,13 +6,18 @@ name: Release
 # Until the secrets below exist it only checks `main`, as CI did before, and
 # Vercel's own deploy of `main` goes on as today. The switch-over is a list of
 # steps in docs/operations.md.
+#
+# Secrets are given to the steps that use them and to no other: installing
+# packages and building run code from the registry, and never see one.
 on:
   push:
     branches: [main]
 
 # One release at a time, and a running one is never cancelled: a migration cut
 # short is the worst moment to stop. A newer push waits; if several wait, only
-# the newest runs, which is fine because migrations are cumulative.
+# the newest runs, which is fine because migrations are cumulative. That is
+# also why nothing below compares with "the push before": a release replaces
+# what production runs, however many pushes ago that was.
 concurrency:
   group: production-release
   cancel-in-progress: false
@@ -20,21 +25,16 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Neither is secret.
+  NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+  # The public address: what is replaced, and the last look after promoting.
+  PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+
 jobs:
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
-      NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-      DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
-      ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-      # The public address, for the last look after the release is promoted.
-      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,10 +47,44 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm exec turbo run build typecheck
-      - run: pnpm db:check
+
+      - name: What production runs now
+        id: base
+        run: |
+          # The commit the public address reports. Unknown (no address yet, the
+          # prototype, a commit that is not in this history after a force push)
+          # is answered by the careful choice in every step that asks.
+          commit=""
+          if [ -n "$PRODUCTION_URL" ]; then
+            commit=$(curl --silent --max-time 20 "$PRODUCTION_URL/api/health" \
+              | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const c=JSON.parse(s).commit;console.log(typeof c==='string'&&/^[0-9a-f]{7,40}$/.test(c)?c:'')}catch{console.log('')}})" || true)
+          fi
+          if [ -n "$commit" ] && git cat-file -e "$commit^{commit}" 2> /dev/null; then
+            echo "commit=$commit" >> "$GITHUB_OUTPUT"
+            echo "Production runs $commit."
+          else
+            echo "commit=" >> "$GITHUB_OUTPUT"
+            echo "::notice::What production runs is unknown (reported: '${commit:-nothing}'): this release is treated as carrying a database change."
+          fi
+
+      # Migrations that do not commute; and a release that would write a row
+      # shape the build it replaces does not read, which would turn production
+      # read-only in the middle of the release (docs/backend.md, rule 2).
+      - name: Migrations and row shape against what it replaces
+        env:
+          SHAPE_BASE: ${{ steps.base.outputs.commit }}
+        run: pnpm db:check
 
       - name: Is this repository switched over to released deploys
         id: gate
+        env:
+          # Only to see whether each is set.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           missing=""
           for name in NEON_API_KEY NEON_PROJECT_ID DATABASE_URL_UNPOOLED ADMIN_TOKEN VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PRODUCTION_URL; do
@@ -66,16 +100,26 @@ jobs:
       - name: Does this release change the database
         id: carries
         if: steps.gate.outputs.ready == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          BASE: ${{ steps.base.outputs.commit }}
         run: |
           status=$(node apps/web/scripts/migrate.mjs status)
           echo "$status"
           pending=$(echo "$status" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{const l=s.trim().split('\n').map(x=>JSON.parse(x)).find(x=>x.event==='migrate.status');console.log(l?l.pending.length:0)})")
-          upgrades=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}" -- apps/web/src/lib/server/upgrades.ts | wc -l)
+          if [ -z "$BASE" ]; then
+            # Unknown: the state before is kept, rather than found missing later.
+            upgrades=1
+          else
+            upgrades=$(git diff --name-only "$BASE" HEAD -- apps/web/src/lib/server/upgrades.ts | wc -l)
+          fi
           if [ "$pending" -gt 0 ] || [ "$upgrades" -gt 0 ]; then echo "database=true" >> "$GITHUB_OUTPUT"; else echo "database=false" >> "$GITHUB_OUTPUT"; fi
 
       - name: Keep the state before it (a branch, for 7 days)
         # Only for a release that carries a migration or a row upgrade: a project holds 10 branches.
         if: steps.carries.outputs.database == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           expires=$(date -u -d '+7 days' +%Y-%m-%dT%H:%M:%SZ)
           npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
@@ -84,14 +128,32 @@ jobs:
 
       - name: Migrate production
         if: steps.gate.outputs.ready == 'true'
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
         run: node apps/web/scripts/migrate.mjs
 
-      - name: Build and deploy, without the address yet
+      - name: The project's settings from Vercel
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+
+      - name: Build
+        if: steps.gate.outputs.ready == 'true'
+        # No secret of this workflow: this runs the packages' code. (It reads the
+        # build-time settings `vercel pull` wrote, which hold no token of ours.)
+        run: npx --yes vercel@68.7.0 build --prod
+
+      - name: Deploy, without the address yet
         id: deploy
         if: steps.gate.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
-          npx --yes vercel@68.7.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
-          npx --yes vercel@68.7.0 build --prod --token="$VERCEL_TOKEN"
           url=$(npx --yes vercel@68.7.0 deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN")
           echo "url=$url" >> "$GITHUB_OUTPUT"
           echo "Deployed, not yet promoted: $url"
@@ -100,21 +162,32 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         env:
           APP_URL: ${{ steps.deploy.outputs.url }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: node apps/web/scripts/migrate.mjs upgrade
 
       - name: The new build must say it is current
         if: steps.gate.outputs.ready == 'true'
         env:
           APP_URL: ${{ steps.deploy.outputs.url }}
+          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         # Anything else and the job fails here: the release was never given the address.
         run: node apps/web/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"
 
       - name: Promote
         if: steps.gate.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: npx --yes vercel@68.7.0 promote "${{ steps.deploy.outputs.url }}" --yes --token="$VERCEL_TOKEN"
 
       - name: The address must say the same, or the release is rolled back
         if: steps.gate.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           for attempt in 1 2 3 4 5 6; do
             if APP_URL="$PRODUCTION_URL" node apps/web/scripts/backend.mjs health --expect current --commit "$GITHUB_SHA"; then exit 0; fi

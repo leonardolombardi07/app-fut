@@ -2,7 +2,7 @@ import { note } from './context'
 import { within } from './events'
 import { migrationState } from './migrations'
 import { deployment, observe } from './observe'
-import { NotConfigured, database, text, whole, type Database } from './sql'
+import { NotConfigured, database, text, textOrNull, whole, type Database } from './sql'
 import { rowShape, upgradesRun } from './store'
 import { upgrades } from './upgrades'
 
@@ -23,7 +23,8 @@ import { upgrades } from './upgrades'
  *
  * Beside it: `upgrades.pending` (row upgrades of this build not yet run:
  * the build serves, the release is not finished) and `rows.writable` (false
- * when the store's rows are newer than this build reads: it refuses writes).
+ * when the store's rows are newer than this build reads, or while an import
+ * is loading the store: it refuses writes).
  */
 
 /** Longer than this and the store counts as unreachable. */
@@ -61,10 +62,12 @@ async function check(): Promise<Response> {
     }
     const [head] = await within(
       reachWithin,
-      db.query('SELECT seq, epoch, shape FROM store_meta WHERE id = 1'),
+      db.query('SELECT seq, epoch, shape, importing FROM store_meta WHERE id = 1'),
     )
     const run = new Set(await within(reachWithin, upgradesRun(db)))
     const stored = head ? whole(head, 'shape') : null
+    /* An import that began and has not finished: nothing else writes until it does. */
+    const importing = head ? textOrNull(head, 'importing') !== null : false
     return json(
       200,
       {
@@ -80,8 +83,9 @@ async function check(): Promise<Response> {
           stored,
           reads: rowShape.reads,
           writes: rowShape.writes,
-          writable: stored !== null && stored <= rowShape.reads,
+          writable: stored !== null && stored <= rowShape.reads && !importing,
         },
+        importing,
         ...build,
       },
       'public, max-age=5, s-maxage=5',

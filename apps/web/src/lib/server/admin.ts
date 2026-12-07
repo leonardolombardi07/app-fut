@@ -9,7 +9,9 @@ import { Behind, ensureNotBehind } from './migrations'
 import { createSignIn } from './session'
 import { NotConfigured, database } from './sql'
 import {
+  Importing,
   Outdated,
+  ReplayRefused,
   changeEpoch,
   operate,
   read,
@@ -70,6 +72,8 @@ const LoggedCommand = z.object({
   /* The export keeps both as the text that was stored. */
   body: z.string(),
   minted: z.string(),
+  /* The epoch of the store the export was taken from: the timeline that was lost. */
+  lostEpoch: z.string().min(1),
 })
 
 function strings(encoded: string): string[] {
@@ -156,6 +160,7 @@ async function answer(request: Request): Promise<Response> {
     if (!input.success) return json(400, { error: input.error.message })
     const minted = strings(input.data.minted)
     const { response, seq, rows, made } = await replay({
+      lostEpoch: input.data.lostEpoch,
       commandId: input.data.commandId,
       name: input.data.name,
       actor: input.data.actor,
@@ -170,7 +175,7 @@ async function answer(request: Request): Promise<Response> {
       applied: rows > 0,
       seq: rows > 0 ? seq : null,
       rows,
-      /* The handler must ask for as many ids as it did the first time, or the build's rules changed. */
+      /* Equal for a command that was applied: a mismatch is refused (409) and stores nothing. */
       idsMade: made,
       idsLogged: minted.length,
     })
@@ -225,10 +230,11 @@ async function answer(request: Request): Promise<Response> {
 
   if (action === 'file' && method === 'POST') {
     const id = url.searchParams.get('id') ?? ''
+    const name = url.searchParams.get('import') ?? ''
     const contentType = request.headers.get('content-type') ?? ''
-    if (id === '' || contentType === '')
-      return json(400, { error: 'id and content-type are needed' })
-    await importFile(id, contentType, await request.arrayBuffer())
+    if (id === '' || name === '' || contentType === '')
+      return json(400, { error: 'id, import and content-type are needed' })
+    await importFile(name, id, contentType, await request.arrayBuffer())
     return json(200, { stored: 1 })
   }
 
@@ -310,6 +316,11 @@ async function answerSafely(request: Request): Promise<Response> {
       note({ outcome: 'outdated' })
       return json(503, { error: error.message, code: 'outdated' })
     }
+    if (error instanceof Importing) {
+      note({ outcome: 'unavailable' })
+      return json(503, { error: error.message, code: 'importing' })
+    }
+    if (error instanceof ReplayRefused) return json(409, { error: error.message, code: error.code })
     if (error instanceof ImportRefused) return json(409, { error: error.message })
     /* Written down by `observe`, with its stack. */
     note({ error })

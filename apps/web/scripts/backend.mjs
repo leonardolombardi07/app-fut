@@ -18,12 +18,18 @@
  *
  *   node scripts/backend.mjs export [--out <file>]    everything, one JSON record per line: rows,
  *                                                     the command log, uploads, sessions
- *   node scripts/backend.mjs import <file>            load an export into an empty, migrated store
+ *   node scripts/backend.mjs import <file>            load an export into an empty, migrated store;
+ *                                                     nothing else writes meanwhile, and the same
+ *                                                     file run again picks up where it stopped
+ *   node scripts/backend.mjs import --abandon         give up an import: empty what it loaded
  *   node scripts/backend.mjs upgrades                 which row upgrades are known and pending
  *   node scripts/backend.mjs replay <file> --after <seq> [--skip <seq,seq>] [--dry]
  *                                                     send again the commands of an export that
- *                                                     came after <seq>, with the ids they got then
- *   node scripts/backend.mjs epoch                    start a new timeline: the last step of a restore
+ *                                                     came after <seq>, with the ids they got then;
+ *                                                     refused until the epoch has been changed
+ *   node scripts/backend.mjs epoch                    start a new timeline: straight after a restore,
+ *                                                     before anything is sent again, and once more
+ *                                                     when the replay is done
  *
  * Finding out what happened (docs/operations.md):
  *
@@ -51,7 +57,7 @@ import { URLSearchParams } from 'node:url'
 const args = process.argv.slice(2)
 const options = new Map()
 const positional = []
-const switches = new Set(['json', 'dry'])
+const switches = new Set(['json', 'dry', 'abandon'])
 for (let index = 0; index < args.length; index += 1) {
   const arg = args[index]
   if (arg.startsWith('--')) {
@@ -387,14 +393,21 @@ async function* recordsOf(file) {
 const batchBytes = 1_000_000
 
 async function importAction(file) {
+  if (options.get('abandon') === true) {
+    await call('POST', 'import', { part: 'abandon' })
+    console.log('The import was abandoned: the store is empty again and takes writes.')
+    return
+  }
   if (file === undefined) stop('import needs the file an export wrote')
+  /* The export's own identity: the same file run again resumes, another one is refused. */
+  let name
   let meta
   const upgrades = []
   const batch = { part: undefined, records: [], bytes: 0 }
   const counts = { rows: 0, commands: 0, sessions: 0, files: 0 }
   async function flush() {
     if (batch.records.length === 0) return
-    await call('POST', 'import', { part: batch.part, records: batch.records })
+    await call('POST', 'import', { part: batch.part, import: name, records: batch.records })
     counts[batch.part] += batch.records.length
     batch.records = []
     batch.bytes = 0
@@ -410,7 +423,8 @@ async function importAction(file) {
   for await (const { type, ...record } of recordsOf(file)) {
     if (type === 'meta') {
       meta = { format: record.format, seq: record.seq, shape: record.shape }
-      await call('POST', 'import', { part: 'begin', meta })
+      name = `${String(record.epoch)}:${String(record.seq)}:${String(record.at)}`
+      await call('POST', 'import', { part: 'begin', import: name, meta })
     } else if (meta === undefined) {
       stop('The file does not start with an export header: is it an export?')
     } else if (type === 'upgrade') {
@@ -425,7 +439,7 @@ async function importAction(file) {
       await flush()
       const response = await ask(
         'POST',
-        `file?${new URLSearchParams({ id: record.id }).toString()}`,
+        `file?${new URLSearchParams({ id: record.id, import: name }).toString()}`,
         {
           headers: { 'content-type': record.contentType },
           body: Buffer.from(record.bytes, 'base64'),
@@ -439,7 +453,7 @@ async function importAction(file) {
   }
   if (meta === undefined) stop('The file is empty')
   await flush()
-  await call('POST', 'import', { part: 'finish', meta, upgrades })
+  await call('POST', 'import', { part: 'finish', import: name, meta, upgrades })
   console.log(
     `Imported up to seq ${String(meta.seq)}: ${String(counts.rows)} rows, ${String(counts.commands)} commands, ${String(counts.sessions)} sessions, ${String(counts.files)} files.`,
   )
@@ -458,8 +472,26 @@ async function replayAction(file) {
       .map(Number),
   )
   let sent = 0
+  /* The epoch of the store the export was taken from: the timeline that was lost. */
+  let lostEpoch
   for await (const record of recordsOf(file)) {
+    if (record.type === 'meta') {
+      lostEpoch = record.epoch
+      if (options.get('dry') !== true) {
+        const health = await fetch(`${site}/api/health`, { headers: passage }).then(
+          (response) => response.json(),
+          () => undefined,
+        )
+        if (health?.epoch === lostEpoch) {
+          stop(
+            'This store still has the epoch of the export: it was restored and the epoch was not changed.\nRun "epoch" first, before anything is sent again; warm servers and open pages cannot tell the restored store from the lost one until then.',
+          )
+        }
+      }
+      continue
+    }
     if (record.type !== 'command' || record.seq <= after) continue
+    if (typeof lostEpoch !== 'string') stop('The file does not start with an export header')
     const label = `#${String(record.seq)} ${record.name} (${record.at})`
     if (skip.has(record.seq)) {
       console.log(`skipped   ${label}`)
@@ -469,30 +501,41 @@ async function replayAction(file) {
       console.log(`would send ${label}`)
       continue
     }
-    const answer = await call('POST', 'replay', {
-      commandId: record.commandId,
-      name: record.name,
-      actor: record.actor,
-      at: record.at,
-      body: record.body,
-      minted: record.minted,
+    const response = await ask('POST', 'replay', {
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        commandId: record.commandId,
+        name: record.name,
+        actor: record.actor,
+        at: record.at,
+        body: record.body,
+        minted: record.minted,
+        lostEpoch,
+      }),
     })
+    const answer = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      /* Nothing of it was stored. Everything after it may build on it: nothing more is sent. */
+      stop(
+        `failed    ${label}: ${String(response.status)} ${String(answer.code ?? '')} ${String(answer.error ?? '')}\nIt stored nothing, and nothing after it was sent. ${String(sent)} commands were sent before it.`,
+      )
+    }
     if (answer.status !== 204) {
       /* Everything after it may build on it: nothing more is sent. */
       stop(
         `refused   ${label}: ${String(answer.status)} ${JSON.stringify(answer.refusal ?? {})}\nNothing after it was sent. Fix or --skip ${String(record.seq)}, then run again: what was applied is not applied twice.`,
       )
     }
-    const ids =
-      answer.idsMade === answer.idsLogged
-        ? ''
-        : `  (made ${String(answer.idsMade)} ids, the log has ${String(answer.idsLogged)}: the rules changed since)`
     console.log(
-      `${answer.applied ? `applied   ${label} -> #${String(answer.seq)}` : `unchanged ${label}`}${ids}`,
+      answer.applied ? `applied   ${label} -> #${String(answer.seq)}` : `unchanged ${label}`,
     )
     sent += 1
   }
-  console.log(`${String(sent)} commands sent. Finish with: epoch`)
+  console.log(
+    options.get('dry') === true
+      ? 'Nothing was sent.'
+      : `${String(sent)} commands sent. Finish with: epoch (once more, so open pages read everything again)`,
+  )
 }
 
 /* ---- Actions ---- */

@@ -44,6 +44,11 @@ const cache = {
   seq: 0,
   /** The timeline those rows are from: `store_meta.epoch` when they were read. */
   epoch: undefined as string | undefined,
+  /**
+   * When the write at `seq` was stored (`store_changes.at`), as the store said
+   * it. The same `seq` written again on another timeline has another instant.
+   */
+  anchor: null as string | null,
 }
 
 /**
@@ -65,6 +70,25 @@ const cache = {
  * further is loud instead of lossy. Never lower either number.
  */
 export const rowShape = { reads: 1, writes: 1 } as const
+
+/** Raised instead of writing while an import is loading this store (`transfer.ts`). */
+export class Importing extends Error {
+  constructor() {
+    super('An import is loading this store: nothing else writes until it finishes or is abandoned')
+    this.name = 'Importing'
+  }
+}
+
+/** Raised instead of applying a logged command again, storing nothing. */
+export class ReplayRefused extends Error {
+  constructor(
+    readonly code: 'sameEpoch' | 'idMismatch',
+    message: string,
+  ) {
+    super(message)
+    this.name = 'ReplayRefused'
+  }
+}
 
 /** Raised instead of writing, by a build older than the rows it would rewrite. */
 export class Outdated extends Error {
@@ -99,7 +123,7 @@ function exclusive<Result>(work: () => Promise<Result>): Promise<Result> {
 }
 
 /** What `store_meta` said when the rows were read. */
-type Head = { seq: number; epoch: string; shape: number }
+type Head = { seq: number; epoch: string; shape: number; importing: string | null }
 
 let reader: MockBackend | undefined
 
@@ -109,6 +133,7 @@ function dropCache(): void {
   cache.json.clear()
   cache.seq = 0
   cache.epoch = undefined
+  cache.anchor = null
   reader = undefined
   forgetMigrationState()
 }
@@ -121,10 +146,21 @@ function dropCache(): void {
  * that no longer exist. So the store's head and epoch come with the rows, in
  * the same statement; another epoch (the operator changes it after a restore),
  * or a head below what was read, drops the cache and reads everything again.
+ *
+ * Neither is enough alone: a restore brings the old epoch back with the data,
+ * and writes after it (a replay) can carry the head past what this instance
+ * read before anyone changed the epoch. So the instance also remembers when
+ * the write it last read was stored, and asks for that again: the same `seq`
+ * written on another timeline was stored at another instant, and an instance
+ * that sees it reads everything again, whatever the operator did or forgot.
  */
 async function catchUp(db: Queryable): Promise<Head> {
   const records = await db.query(
-    `SELECT m.seq AS head, m.epoch, m.shape, r.resource, r.key, r.data, r.seq
+    `SELECT m.seq AS head, m.epoch, m.shape, m.importing,
+            (SELECT extract(epoch FROM c.at)::text FROM store_changes c WHERE c.seq = $1::bigint) AS anchor,
+            (SELECT extract(epoch FROM c.at)::text FROM store_changes c
+             WHERE c.seq = (SELECT max(s.seq) FROM store_rows s)) AS top_anchor,
+            r.resource, r.key, r.data, r.seq
      FROM store_meta m
      LEFT JOIN store_rows r ON r.seq > $1::bigint
      WHERE m.id = 1`,
@@ -136,12 +172,19 @@ async function catchUp(db: Queryable): Promise<Head> {
     seq: whole(first, 'head'),
     epoch: text(first, 'epoch'),
     shape: whole(first, 'shape'),
+    importing: textOrNull(first, 'importing'),
   }
-  if ((cache.epoch !== undefined && cache.epoch !== head.epoch) || head.seq < cache.seq) {
+  if (
+    (cache.epoch !== undefined && cache.epoch !== head.epoch) ||
+    head.seq < cache.seq ||
+    (cache.seq > 0 && textOrNull(first, 'anchor') !== cache.anchor)
+  ) {
     dropCache()
     return await catchUp(db)
   }
   cache.epoch = head.epoch
+  /* Of the newest row there is, which is where `cache.seq` stands once the rows below are in. */
+  cache.anchor = textOrNull(first, 'top_anchor')
   for (const record of records) {
     /* A store with no row newer than the cache answers one line, with no row in it. */
     if (record.resource === null) continue
@@ -290,7 +333,7 @@ async function rules(): Promise<typeof Mocks> {
 }
 
 /** One lock for every write: commands are applied one at a time, in the order they arrive. */
-const writeLock = 734_211
+export const writeLock = 734_211
 
 /** A command as it arrived, for the log. */
 export type Arrival = { commandId: string; name: string; actor: string | null; body: string }
@@ -301,8 +344,11 @@ type WriteOptions = {
   arrival?: Arrival
   /** A row upgrade: skipped when recorded, recorded with its rows otherwise. */
   upgrade?: string
-  /** A command sent again from the log: when it was first applied, and the ids made for it then. */
-  replay?: { at: Date; minted: readonly string[] }
+  /**
+   * A command sent again from the log: when it was first applied, the ids made
+   * for it then, and the epoch of the store that log was read from.
+   */
+  replay?: { at: Date; minted: readonly string[]; lostEpoch: string }
 }
 
 /** What a write did. `seq` is 0 when nothing was stored. */
@@ -336,6 +382,18 @@ async function write(
       const head = await catchUp(tx)
       /* Under the lock: no other build can raise the shape between this check and the write. */
       if (head.shape > rowShape.reads) throw new Outdated(head.shape)
+      if (head.importing !== null) throw new Importing()
+      /*
+       * A restore brings the lost timeline's epoch back with its data. Until
+       * the operator has changed it, instances and open pages cannot tell the
+       * restored store from the one they remember: nothing is sent again.
+       */
+      if (head.epoch === replay?.lostEpoch) {
+        throw new ReplayRefused(
+          'sameEpoch',
+          'This store still has the epoch of the store the commands were read from: change the epoch first (backend.mjs epoch), straight after the restore',
+        )
+      }
       if (upgrade !== undefined) {
         const [done] = await tx.query('SELECT 1 AS done FROM store_upgrades WHERE name = $1', [
           upgrade,
@@ -347,6 +405,8 @@ async function write(
       }
       const copy = privateCopy()
       const db = dbOver(copy)
+      /* A command id applied before asks for no ids and changes nothing: it is not a mismatch. */
+      const repeated = arrival !== undefined && db.wasProcessed(arrival.commandId)
       const changed = new Set<ResourceName>()
       const minted: string[] = []
       const at = replay?.at ?? new Date()
@@ -368,6 +428,17 @@ async function write(
       const response = await work(backend, db, publish)
       if (response.status !== 204) return response
       stored.made = minted.length
+      /*
+       * The ids are handed out by position. A handler that now asks for more or
+       * fewer than it did would give later commands ids they do not name: the
+       * rules changed since, and this write stores nothing.
+       */
+      if (replay !== undefined && !repeated && minted.length !== replay.minted.length) {
+        throw new ReplayRefused(
+          'idMismatch',
+          `The command asked for ${String(minted.length)} ids and the log has ${String(replay.minted.length)}: the rules changed since it was applied`,
+        )
+      }
       const changes = changesOf(copy)
       if (changes.length === 0) {
         if (upgrade !== undefined) {
@@ -499,6 +570,8 @@ export async function upgradesRun(db: Queryable = database()): Promise<string[]>
 
 /** A command as the log has it, to be applied again after a restore. */
 export type Logged = {
+  /** The epoch of the store the log was read from: the timeline that was lost. */
+  lostEpoch: string
   commandId: string
   name: string
   actor: string | null
@@ -512,7 +585,9 @@ export type Logged = {
  * runs as it did: the same actor, the same instant, and the ids the server
  * made for it the first time, so commands after it that name those ids still
  * find them. A command id already applied changes nothing, as for any retry.
- * `made` is how many ids the handler asked for now, against `minted.length` then.
+ * Throws `ReplayRefused`, storing nothing, while the store still has the lost
+ * timeline's epoch, and when the handler asks for another number of ids than
+ * it did the first time.
  */
 export async function replay(
   logged: Logged,
@@ -526,7 +601,7 @@ export async function replay(
         actor: logged.actor,
         body: JSON.stringify(logged.body),
       },
-      replay: { at: logged.at, minted: logged.minted },
+      replay: { at: logged.at, minted: logged.minted, lostEpoch: logged.lostEpoch },
     },
     (backend) => backend.execute(logged.name, logged.body, logged.actor),
   )
@@ -535,7 +610,8 @@ export async function replay(
 
 /**
  * Start a new timeline: every instance drops what it read at its next request,
- * and every open page reads everything again. The last step of a restore.
+ * and every open page reads everything again. The first thing after a restore,
+ * before anything is written or sent again, and once more when the replay is done.
  */
 export async function changeEpoch(): Promise<{ epoch: string; seq: number }> {
   return await exclusive(() =>

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { migrationState } from './migrations'
 import { database, text, textOrNull, whole, type Param, type Queryable, type Row } from './sql'
-import { rowShape } from './store'
+import { rowShape, writeLock } from './store'
 
 /*
  * The way out of this store and back in: everything a person made, in pieces
@@ -172,6 +172,9 @@ export async function exportPart(
 
 /* ---- Import: into a store that holds nothing ---- */
 
+/** Which import a piece belongs to: the export's own identity, so the same file resumes. */
+const ImportName = z.string().min(1).max(200)
+
 const Meta = z.object({
   format: z.literal(exportFormat),
   seq: z.number().int().min(0),
@@ -206,11 +209,26 @@ const Session = z.object({
 })
 
 export const ImportBody = z.discriminatedUnion('part', [
-  z.object({ part: z.literal('begin'), meta: Meta }),
-  z.object({ part: z.literal('rows'), records: z.array(StoredRow).max(2000) }),
-  z.object({ part: z.literal('commands'), records: z.array(Command).max(2000) }),
-  z.object({ part: z.literal('sessions'), records: z.array(Session).max(5000) }),
-  z.object({ part: z.literal('finish'), meta: Meta, upgrades: z.array(Upgrade) }),
+  z.object({ part: z.literal('begin'), import: ImportName, meta: Meta }),
+  z.object({ part: z.literal('rows'), import: ImportName, records: z.array(StoredRow).max(2000) }),
+  z.object({
+    part: z.literal('commands'),
+    import: ImportName,
+    records: z.array(Command).max(2000),
+  }),
+  z.object({
+    part: z.literal('sessions'),
+    import: ImportName,
+    records: z.array(Session).max(5000),
+  }),
+  z.object({
+    part: z.literal('finish'),
+    import: ImportName,
+    meta: Meta,
+    upgrades: z.array(Upgrade),
+  }),
+  /* Give up an import that cannot be finished: what it loaded is removed. */
+  z.object({ part: z.literal('abandon') }),
 ])
 export type ImportBody = z.infer<typeof ImportBody>
 
@@ -224,13 +242,31 @@ export class ImportRefused extends Error {
 
 /**
  * An import writes only while the store's head is 0: a store nobody has
- * written to. `finish` moves the head, which ends the import for good.
+ * written to. `begin` marks the store with the import's name
+ * (`store_meta.importing`), and from then until `finish` or `abandon` every
+ * other write is refused (`Importing` in `store.ts`), so nothing can arrive
+ * between two pieces. Every piece takes the write lock, as a write does.
+ * Returns the import under way, if any.
  */
-async function stillEmpty(tx: Queryable): Promise<void> {
-  const [head] = await tx.query('SELECT seq FROM store_meta WHERE id = 1 FOR UPDATE')
+async function stillEmpty(tx: Queryable): Promise<string | null> {
+  await tx.query('SELECT pg_advisory_xact_lock($1::bigint)', [writeLock])
+  const [head] = await tx.query('SELECT seq, importing FROM store_meta WHERE id = 1 FOR UPDATE')
   if (!head) throw new Error('The store was not set up')
   if (whole(head, 'seq') !== 0) {
     throw new ImportRefused('This store has been written to: an import goes into an empty one')
+  }
+  return textOrNull(head, 'importing')
+}
+
+/** A piece belongs to the import that began: never to another file's. */
+function sameImport(underWay: string | null, name: string): void {
+  if (underWay === null) {
+    throw new ImportRefused('No import has begun here: the first piece is "begin"')
+  }
+  if (underWay !== name) {
+    throw new ImportRefused(
+      'Another import is loading this store: finish it with the same file, or abandon it (backend.mjs import --abandon)',
+    )
   }
 }
 
@@ -251,12 +287,37 @@ async function insertAll(
   if (records.length > 0) await tx.query(statement, [JSON.stringify(records)])
 }
 
-/** One piece of an import. Every piece is one transaction; sending one again is harmless. */
+/**
+ * One piece of an import. Every piece is one transaction and sending one again
+ * is harmless, so an import that stopped half way (a crash, a lost connection)
+ * is run again from the same file and picks up; `abandon` empties what it
+ * loaded instead.
+ */
 export async function importPart(body: ImportBody): Promise<{ stored: number }> {
   return await database().transaction(async (tx) => {
-    await stillEmpty(tx)
+    const underWay = await stillEmpty(tx)
+    if (body.part === 'abandon') {
+      if (underWay === null) throw new ImportRefused('No import is under way here')
+      /* Everything in these tables came from the import: `begin` found them empty. */
+      for (const table of [
+        'store_rows',
+        'store_commands',
+        'store_sessions',
+        'store_files',
+        'store_upgrades',
+      ]) {
+        await tx.query(`DELETE FROM ${table}`)
+      }
+      await tx.query('UPDATE store_meta SET importing = NULL WHERE id = 1')
+      return { stored: 0 }
+    }
     if (body.part === 'begin') {
       readable(body.meta)
+      /* The same file again: it resumes. */
+      if (underWay !== null) {
+        sameImport(underWay, body.import)
+        return { stored: 0 }
+      }
       const [found] = await tx.query(
         `SELECT (SELECT count(*) FROM store_rows) + (SELECT count(*) FROM store_commands)
               + (SELECT count(*) FROM store_sessions) + (SELECT count(*) FROM store_files) AS held`,
@@ -266,8 +327,10 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
           'This store already holds rows, commands, sessions or files: an import goes into an empty one',
         )
       }
+      await tx.query('UPDATE store_meta SET importing = $1 WHERE id = 1', [body.import])
       return { stored: 0 }
     }
+    sameImport(underWay, body.import)
     if (body.part === 'rows') {
       await insertAll(
         tx,
@@ -314,7 +377,8 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
     )
     /* A new epoch: an instance that read this database while it was empty reads it again. */
     await tx.query(
-      `UPDATE store_meta SET seq = $1::bigint, shape = GREATEST(shape, $2::integer), epoch = $3
+      `UPDATE store_meta
+       SET seq = $1::bigint, shape = GREATEST(shape, $2::integer), epoch = $3, importing = NULL
        WHERE id = 1`,
       [body.meta.seq, body.meta.shape, randomUUID()],
     )
@@ -324,12 +388,13 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
 
 /** One file of an import: its bytes as they were exported. */
 export async function importFile(
+  name: string,
   id: string,
   contentType: string,
   bytes: ArrayBuffer,
 ): Promise<void> {
   await database().transaction(async (tx) => {
-    await stillEmpty(tx)
+    sameImport(await stillEmpty(tx), name)
     await tx.query(
       `INSERT INTO store_files (id, content_type, bytes) VALUES ($1, $2, decode($3, 'base64'))
        ON CONFLICT (id) DO NOTHING`,

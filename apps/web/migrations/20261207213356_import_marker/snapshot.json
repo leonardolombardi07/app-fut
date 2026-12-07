@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f47068ba-4d56-412e-aff7-e3e2d1c3b50e",
+  "prevIds": [
+    "e47b42d5-79f0-4b02-a78a-6af37f850a15"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "store_meta",
+        "importing"
+      ],
+      "writes": [
+        "s|col|public.store_meta.importing",
+        "n|col|public.store_meta.importing",
+        "e|col|public.store_meta.importing"
+      ],
+      "reads": [
+        "n|tbl|public.store_meta",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "store_meta",
+        "name": "importing",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

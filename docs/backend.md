@@ -148,7 +148,11 @@ run** where that matters.
    is below the store's `shape` answers writes with 503 `outdated` and still reads. So rolling
    back to a release that already knows the field stays fully writable, and rolling back past
    it is refused instead of stripping. Both numbers are raised by hand, in the pull request
-   that changes the contract.
+   that changes the contract. The two-release order is checked, not trusted: `pnpm db:check`
+   (`scripts/shape-check.mjs`, in CI and in the release job) fails a commit whose `writes` is
+   above the `reads` of the release it replaces, because that release's row upgrades run
+   before it is promoted and would turn the build still serving read-only. In a pull request
+   the base is the target branch; in the release job, the commit production reports.
 3. **Row upgrades go through the store.** Filling a new field in old rows, or reshaping them, is
    an entry in `upgrades.ts` (`{ name, run }`), code of the release. It runs in the deployed
    build, after the deploy and before the release is promoted (`migrate.mjs upgrade`, which
@@ -165,7 +169,10 @@ run** where that matters.
    timeout, and records it after the last one; a failure in the middle leaves what ran, so
    every statement in such a file is written to run again (`IF NOT EXISTS`, and a `DROP INDEX
    CONCURRENTLY IF EXISTS` first, since a failed concurrent build leaves an invalid index).
-   `CONCURRENTLY` in a file without the marker is refused before anything runs.
+   `CONCURRENTLY` in a file without the marker is refused before anything runs. After such a
+   file the migrator looks for invalid indexes and fails, naming them, instead of recording
+   success over one that `IF NOT EXISTS` took for done (`status` lists them too); and before
+   each of its statements it checks that the connection is still the one holding the lock.
 
 ### The store must notice a restore
 
@@ -173,14 +180,28 @@ The instance cache moves only forward (`catchUp` reads `seq > cache.seq`). A res
 store back while warm instances remember a later one, and their next write would be a diff
 against rows that no longer exist. So `store_meta` gets an `epoch`; every catch-up reads it with
 the rows; a different epoch, or a head `seq` below the cache's, drops the cache and loads again.
-The restore steps end by changing the epoch (`backend.mjs epoch`, `POST /api/admin/epoch`: a new
+The epoch is changed by the operator (`backend.mjs epoch`, `POST /api/admin/epoch`: a new
 random value, set under the write lock). The change feed's answer carries the epoch, and a
 browser that sees it change reads every list again (`signals.ts`); a cursor ahead of the store
 is answered "everything changed" as before. An import ends with a new epoch too.
 
-Seen on Neon: until the epoch changes, a warm instance goes on showing what it remembered from
-before the restore whenever the restored-and-replayed store has reached the same `seq` again,
-which is exactly what a replay does. The epoch step is not optional.
+**A restore brings the old epoch back with the data**, so the epoch alone protects nothing
+until someone changes it: an instance that read `seq` 95 of the lost timeline, a restore to 80
+and writes that carry the head to 96 leave it with the same epoch and a head past its cache,
+and its next write would be a diff against the lost timeline (the review of package 3 found
+this). Three things close it:
+
+- **The epoch changes straight after the restore**, before anything is written or sent again,
+  and once more when the replay is done. `replay` enforces the first: the export of the
+  replaced branch carries the lost timeline's epoch, and the script and the server
+  (`409 sameEpoch`) refuse to send a command again into a store that still has it.
+- **An instance checks the timeline itself.** It remembers when the write it last read was
+  stored (`store_changes.at` at its `seq`) and reads that again, in the same statement, on every
+  catch-up; the same `seq` written on another timeline has another instant, and the instance
+  drops what it read. This holds whatever the operator did or forgot, for any write, not only
+  a replay.
+- **Open pages** are told by the epoch only, which is why it is changed at once and again at
+  the end.
 
 ### Pipeline
 
@@ -190,8 +211,11 @@ which is exactly what a replay does. The epoch step is not optional.
 - **Pull request** (`.github/workflows/ci.yml`): `pnpm check`'s parts; `drizzle-kit check`; for
   a pull request that adds migration files: a changed or deleted old file fails it (rule 4),
   Squawk on the new ones, and a **rehearsal**: a branch of `production` that expires in a day,
-  the migrator run on it (real data, real sizes, real timings), its lines and the schema diff
-  posted on the pull request, the branch deleted. **Not yet run.**
+  the migrator run on it (real data, real sizes, real timings), a summary and the schema diff
+  posted on the pull request, the branch deleted. The summary (`scripts/migrate-summary.mjs`)
+  names files, timings, the failing statement's number and its SQLSTATE, never an error's
+  text, which can quote a row of production. Secrets are given per step in every workflow, so
+  `pnpm install` and the builds never see one. **Not yet run.**
 - **Preview deployment** (`preview.yml`): its own Neon branch `preview/pr-N`, made and migrated
   by the workflow, which then builds with `VITE_PROTOTYPE=0` and deploys to Vercel with that
   branch's address; deleted when the pull request closes. It is cut from a `preview` branch
@@ -200,7 +224,9 @@ which is exactly what a replay does. The epoch step is not optional.
   branch instead of Neon's Vercel integration, which parents previews from the project's
   default branch (`production`). **Not yet run.**
 - **`main`** (`release.yml`): one job, never two at once and never cancelled: check; when the
-  release carries a migration or a row upgrade, a branch of `production` named for the commit,
+  release carries a migration or a row upgrade (judged against the commit production reports
+  on `/api/health`, not against the push before; unknown counts as yes), a branch of
+  `production` named for the commit,
   expiring in 7 days (the state before it, to inspect or restore from; only then, because a
   project holds 10 branches); migrate `production`; build and deploy without giving it the
   address (`vercel deploy --prebuilt --prod --skip-domain`); run its row upgrades; ask its
@@ -227,7 +253,7 @@ which is exactly what a replay does. The epoch step is not optional.
 | A release misbehaves | Instant Rollback. Rules 1 and 2 make it safe. |
 | A migration failed | Nothing was applied. Fix it in a new commit. |
 | A migration applied and was wrong | A new migration forward. If rows were damaged, restore. |
-| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); export the kept branch; `backend.mjs replay` sends again the commands after that minute that should stand, each as its actor, at its time, with the ids the server made for it the first time (`minted`), and a command id is applied once; change the epoch. The steps are in `docs/operations.md`. |
+| Rows are wrong (a bug, a bad command) | Restore `production` to the minute before (seconds; Neon keeps the replaced state as a branch); change the epoch at once, before any write; export the kept branch; `backend.mjs replay` sends again the commands after that minute that should stand, each as its actor, at its time, with the ids the server made for it the first time (`minted`), and a command id is applied once; change the epoch once more. A replay is refused while the store still has the lost timeline's epoch, and a command that asks for another number of ids than the log has stores nothing and stops the replay. The steps are in `docs/operations.md`. |
 | The database provider is gone | The export (rows, the command log, uploads, sessions), loaded into any migrated Postgres with `backend.mjs import`. |
 
 What a replay cannot bring back: anything that is not a command. People added by the operator,
@@ -466,6 +492,58 @@ neither is set by hand.
     after the moment. Each restore keeps one branch for good. `dev` was deleted and made again
     from `production` at the end (its restore parents could not be deleted otherwise) and
     migrated; it holds no data. Next: package 4.
+- 2026-12-07: **package 3, after its review** (one data-corruption path and six smaller defects).
+  - Changed: (1) the stale-cache path after a restore is closed three ways, as "The store must
+    notice a restore" now says: `catchUp` checks the timeline by the instant of the write it
+    last read; `replay` is refused (script and server, `409 sameEpoch`) while the store has
+    the lost timeline's epoch; the restore steps change the epoch straight after the restore
+    and again at the end. (2) A replayed command that asks for another number of ids than the
+    log has throws inside its transaction (`409 idMismatch`), stores nothing, and the replay
+    stops. (3) The rehearsal posts a summary only (`migrate-summary.mjs`, and
+    `MIGRATE_REDACT=1` leaves error text out of the migrator's own lines); every workflow gives
+    its secrets to the steps that use them. (4) `pnpm db:check` also runs
+    `shape-check.mjs`. (5) An import marks the store (`store_meta.importing`, a third
+    migration, `import_marker`), takes the write lock for every piece, holds every other write
+    off with 503 `importing` until it finishes, resumes when the same file is run again, and
+    can be given up with `import --abandon`; health shows `importing`. (6) After a
+    no-transaction file the migrator fails on invalid indexes, and checks the lock's
+    connection before each statement. (7) The release job takes its base from the commit
+    production reports.
+  - Seen on Neon `dev`, the case from the review: a warm instance read the whole lost timeline
+    (`seq` 11); `dev` restored to `seq` 4, epoch unchanged. `replay` exited 1 ("still has the
+    epoch of the export") and the server answered 409 `sameEpoch`, nothing stored. Eight
+    ordinary writes through a second instance took the head to 12, past what the warm one had
+    read, epoch still the old one. The warm instance's first request since before the restore
+    was the lost "bad" command sent again under its own command id: 404 `notFound` (the game
+    does not exist in the restored store), where the lost timeline's memory would have answered
+    204 "already applied". It then wrote; both instances list the same players, no row of the
+    lost timeline came back, the bad goal is not shown. After `epoch`: the championship's
+    command sent with 0 and with 2 ids where the log has 1: 409 `idMismatch` both times, head
+    unchanged, no championship. Then the replay (6 applied, the bad one skipped; a second run
+    all "unchanged"), `epoch` again: the games have the ids they had, the warm instance shows
+    the good goal only, a feed from the old cursor carries a third epoch, and the warm
+    instance logged no error.
+  - Seen on Neon (a short-lived branch under `dev`, deleted): a unique index built
+    concurrently over duplicates fails at statement 1 with SQLSTATE 23505; `status` lists the
+    invalid index; a second run fails with "Invalid indexes are left" and records nothing;
+    after `DROP INDEX CONCURRENTLY` and the duplicates removed it applies. With
+    `MIGRATE_REDACT=1` the failure line has the code and not the text.
+  - Seen on PGlite: an import begun and left after one piece: a write answers 503 `importing`,
+    health `importing: true`, `writable: false`; a piece under another import's name 409; the
+    same file run again finishes, and writes work. With another import under way the file is
+    refused; `import --abandon` empties it; the import then runs and an export of the result
+    has the same records. `shape-check` fails `{2,2}` over a base of `{1,1}`, passes `{2,1}`,
+    and fails a base that cannot be read.
+  - **Not exercised**: the workflows, still (the new steps included: the base taken from
+    `/api/health`, the summary comment); `shape-check` in CI's checkout; a real handler whose
+    id count changed between two builds (the mismatch was produced by sending a shortened and
+    a lengthened list); an import that crashed in the middle of a piece (pieces are single
+    transactions; it was stopped between pieces).
+  - **Open**: between a restore and the first `epoch`, open pages still show the lost timeline
+    (servers no longer act on it); that window is the operator's to keep short. The summary
+    hides a failed rehearsal's error text by design: to read it, run the migrator against a
+    branch one may read. `dev` was again deleted and made from `production`, migrated (three
+    migrations), empty.
 
 ## Running it locally
 

@@ -21,14 +21,11 @@ permissions:
   contents: read
   pull-requests: write
 
+# Secrets are given to the steps that use them and to no other: installing
+# packages runs code from the registry, and never sees one.
 env:
-  NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+  # Neither is secret.
   NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-  # A token for previews only: never production's.
-  PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
   BRANCH: preview/pr-${{ github.event.pull_request.number }}
 
 jobs:
@@ -40,6 +37,13 @@ jobs:
     steps:
       - name: Are previews switched on
         id: gate
+        env:
+          # Only to see whether each is set.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
         run: |
           missing=""
           for name in NEON_API_KEY NEON_PROJECT_ID VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PREVIEW_ADMIN_TOKEN; do
@@ -54,6 +58,8 @@ jobs:
 
       - name: Delete the preview's database
         if: steps.gate.outputs.ready == 'true' && github.event.action == 'closed'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: npx --yes neonctl@9.15.0 branches delete "$BRANCH" --project-id "$NEON_PROJECT_ID" || true
 
       - uses: actions/checkout@v4
@@ -71,6 +77,8 @@ jobs:
       - name: A database for this pull request, migrated
         id: database
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           # Made once per pull request: later pushes keep its data and get the new migrations.
           if ! npx --yes neonctl@9.15.0 branches get "$BRANCH" --project-id "$NEON_PROJECT_ID" > /dev/null 2>&1; then
@@ -84,19 +92,33 @@ jobs:
           DATABASE_URL_UNPOOLED="$direct" node apps/web/scripts/migrate.mjs
           echo "pooled=$pooled" >> "$GITHUB_OUTPUT"
 
-      - name: Build and deploy the preview
+      - name: The project's settings from Vercel
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: npx --yes vercel@68.7.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
+
+      - name: Build
+        if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
+        env:
+          # The real API, not the prototype in the browser. No secret: this runs the packages' code.
+          VITE_PROTOTYPE: '0'
+        run: npx --yes vercel@68.7.0 build
+
+      - name: Deploy the preview
         id: deploy
         if: steps.gate.outputs.ready == 'true' && github.event.action != 'closed'
         env:
-          # The real API, not the prototype in the browser.
-          VITE_PROTOTYPE: '0'
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          # A token for previews only: never production's.
+          PREVIEW_ADMIN_TOKEN: ${{ secrets.PREVIEW_ADMIN_TOKEN }}
+          POOLED: ${{ steps.database.outputs.pooled }}
         run: |
-          npx --yes vercel@68.7.0 pull --yes --environment=preview --token="$VERCEL_TOKEN"
-          npx --yes vercel@68.7.0 build --token="$VERCEL_TOKEN"
-          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --token="$VERCEL_TOKEN" \
-            --env DATABASE_URL="${{ steps.database.outputs.pooled }}" \
-            --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN" \
-            --env SEED_ALLOWED=1)
+          url=$(npx --yes vercel@68.7.0 deploy --prebuilt --token="$VERCEL_TOKEN"             --env DATABASE_URL="$POOLED"             --env ADMIN_TOKEN="$PREVIEW_ADMIN_TOKEN"             --env SEED_ALLOWED=1)
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
       - name: Say where it is

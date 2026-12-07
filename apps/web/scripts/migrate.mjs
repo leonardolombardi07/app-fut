@@ -24,7 +24,12 @@
  * - a file whose first line is `-- migrate:no-transaction` runs statement by
  *   statement outside a transaction, with no statement timeout: for what
  *   Postgres refuses inside one (`CREATE INDEX CONCURRENTLY`). Such a file must
- *   be safe to run again from its first statement;
+ *   be safe to run again from its first statement. A concurrent build that
+ *   fails leaves an INVALID index behind, which `IF NOT EXISTS` would then
+ *   take for done: after such a file any invalid index fails the run, naming it;
+ * - `MIGRATE_REDACT=1` (the rehearsal on a copy of production, whose output
+ *   is posted on a pull request) leaves a failure's text out, which may quote
+ *   a row's value, and keeps its SQLSTATE code;
  * - one JSON line per file applied.
  *
  * With no database configured (the prototype deployment) it does nothing and
@@ -56,6 +61,7 @@ const noTransaction = '-- migrate:no-transaction'
 const lockTimeout = process.env.MIGRATE_LOCK_TIMEOUT ?? '5s'
 const statementTimeout = process.env.MIGRATE_STATEMENT_TIMEOUT ?? '60s'
 const lockWait = Number(process.env.MIGRATE_LOCK_WAIT ?? 600)
+const redact = process.env.MIGRATE_REDACT === '1'
 
 function line(event, fields = {}) {
   console.log(JSON.stringify({ time: new Date().toISOString(), event, ...fields }))
@@ -63,9 +69,21 @@ function line(event, fields = {}) {
 
 /** A message without the connection string a driver may have put in it. */
 function messageOf(error) {
+  if (redact && !(error instanceof Refused))
+    return 'left out (MIGRATE_REDACT): run it again without, on a database you may read'
   const text = error instanceof Error ? error.message : String(error)
   return text.replace(/postgres(ql)?:\/\/\S+/g, 'postgres://...')
 }
+
+/** The SQLSTATE of a Postgres error: says what kind of failure, never a value. */
+function codeOf(error) {
+  return typeof error?.code === 'string' && /^[0-9A-Z]{5}$/.test(error.code)
+    ? error.code
+    : undefined
+}
+
+/** A failure this script found itself: its text holds no data and is never left out. */
+class Refused extends Error {}
 
 function fail(event, fields) {
   line(event, fields)
@@ -249,6 +267,24 @@ async function record(db, migration) {
   ])
 }
 
+/** A connection that was replaced lost the lock: nothing may run on it. */
+async function sameSession(db, session) {
+  const [row] = await db.query('SELECT pg_backend_pid() AS pid')
+  if (row?.pid !== session) throw new Refused('The connection changed: the lock is gone')
+}
+
+/** Indexes a failed concurrent build left behind: they exist, and are of no use. */
+async function invalidIndexes(db) {
+  const rows = await db.query(
+    `SELECT n.nspname AS schema, c.relname AS name
+     FROM pg_index i
+     JOIN pg_class c ON c.oid = i.indexrelid
+     JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE NOT i.indisvalid`,
+  )
+  return rows.map((row) => `"${row.schema}"."${row.name}"`)
+}
+
 /** Apply one file. Throws with `statement` set to the number of the one that failed. */
 async function apply(db, migration, session) {
   let at = 0
@@ -256,19 +292,30 @@ async function apply(db, migration, session) {
     if (migration.outside) {
       /* An index built while the table stays writable takes as long as it takes. */
       await db.query('SET statement_timeout = 0')
-      for (const statement of migration.statements) {
-        at += 1
-        await db.query(statement)
+      try {
+        for (const statement of migration.statements) {
+          at += 1
+          /* No transaction holds these together: each one is checked to run under the lock. */
+          await sameSession(db, session)
+          await db.query(statement)
+        }
+      } finally {
+        await db.query(`SET statement_timeout = '${statementTimeout}'`).catch(() => undefined)
       }
-      await db.query(`SET statement_timeout = '${statementTimeout}'`)
       at = 0
+      /* `IF NOT EXISTS` is satisfied by an index that exists and is invalid: not recorded as done. */
+      const invalid = await invalidIndexes(db)
+      if (invalid.length > 0) {
+        throw new Refused(
+          `Invalid indexes are left: ${invalid.join(', ')}. Drop each one (DROP INDEX CONCURRENTLY IF EXISTS ...), then run the migrator again`,
+        )
+      }
+      await sameSession(db, session)
       await record(db, migration)
       return
     }
     await db.query('BEGIN')
-    /* A connection that was replaced lost the lock: nothing may run on it. */
-    const [row] = await db.query('SELECT pg_backend_pid() AS pid')
-    if (row?.pid !== session) throw new Error('The connection changed: the lock is gone')
+    await sameSession(db, session)
     for (const statement of migration.statements) {
       at += 1
       await db.query(statement)
@@ -315,6 +362,7 @@ async function run() {
         pending: pending.map((migration) => migration.name),
         changed: changed.map((migration) => migration.name),
         unknown,
+        invalidIndexes: await invalidIndexes(db),
       })
       if (changed.length > 0) process.exitCode = 1
       return
@@ -357,7 +405,10 @@ async function run() {
             name: migration.name,
             statement: error.statement,
             transaction: !migration.outside,
-            left: migration.outside ? 'the statements before this one' : 'nothing',
+            left: migration.outside
+              ? 'the statements before this one, and maybe an invalid index (see: status)'
+              : 'nothing',
+            code: codeOf(error),
             error: messageOf(error),
           })
           return

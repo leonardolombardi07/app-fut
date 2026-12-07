@@ -14,7 +14,7 @@ import { observe } from './observe'
 import { isPublicResource, publicRows } from './public-view'
 import { actorOf } from './session'
 import { NotConfigured, database } from './sql'
-import { Outdated, changesSince, execute, read, readFile, upload } from './store'
+import { Importing, Outdated, changesSince, execute, read, readFile, upload } from './store'
 
 /*
  * The contract's HTTP paths, answered from the real store. The same mapping
@@ -240,6 +240,10 @@ async function answerSafely(request: Request): Promise<Response> {
     if (error instanceof Behind) {
       note({ outcome: 'behind' })
       return json(503, { error: { code: 'behind', message: error.message } })
+    }
+    if (error instanceof Importing) {
+      note({ outcome: 'unavailable', error })
+      return json(503, { error: { code: 'importing', message: error.message } })
     }
     if (error instanceof Outdated) {
       /* Loud instead of lossy: this build would strip fields a newer one wrote. */

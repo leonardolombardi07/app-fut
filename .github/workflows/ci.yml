@@ -3,6 +3,9 @@ name: CI
 # Every pull request: the checks, and for one that carries a migration the
 # lint and the rehearsal (docs/backend.md, "Migrations and rollback").
 # `main` is checked by the release job (release.yml), which is never cancelled.
+#
+# Secrets are given to the steps that use them and to no other: installing
+# packages and building run code from the registry, and never see one.
 on:
   pull_request:
 
@@ -19,6 +22,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The row-shape check compares with the branch this merges into.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -30,8 +36,11 @@ jobs:
       # no tests for now"). Add `test` back here, and restore the browser
       # suite from commit 1ef24ab, before a real release.
       - run: pnpm exec turbo run build typecheck
-      # Two branches whose migrations do not commute are refused here.
+      # Two branches whose migrations do not commute are refused here, and so is
+      # a release that writes a row shape the one before it does not read.
       - run: pnpm db:check
+        env:
+          SHAPE_BASE: origin/${{ github.base_ref }}
 
   migrations:
     # Only for a pull request that adds migration files.
@@ -41,9 +50,8 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      # Not secret. Short and unique: a pull request and its run.
       NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
-      # Short and unique: a pull request and its commit.
       REHEARSAL: rehearsal/pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
     steps:
       - uses: actions/checkout@v4
@@ -84,6 +92,9 @@ jobs:
       - name: Can the rehearsal run
         id: gate
         if: steps.new.outputs.files != ''
+        env:
+          # Only to see whether it is set.
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: |
           if [ -z "$NEON_API_KEY" ] || [ -z "$NEON_PROJECT_ID" ]; then
             echo "::notice::Rehearsal skipped: the secret NEON_API_KEY or the variable NEON_PROJECT_ID is not set (docs/operations.md, switch-over)."
@@ -92,7 +103,14 @@ jobs:
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
       - name: Rehearse on a copy of production
+        id: rehearse
         if: steps.gate.outputs.ready == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          # A failure's text may quote a row of the copy, and this job's log and
+          # its comment are read by more people than production's data is: the
+          # migrator leaves the text out and keeps the SQLSTATE code.
+          MIGRATE_REDACT: '1'
         run: |
           expires=$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)
           npx --yes neonctl@9.15.0 branches create --project-id "$NEON_PROJECT_ID" \
@@ -100,27 +118,41 @@ jobs:
           url=$(npx --yes neonctl@9.15.0 connection-string "$REHEARSAL" --project-id "$NEON_PROJECT_ID")
           echo "::add-mask::$url"
           # Real data, real sizes, real timings: the same migrator production gets.
-          DATABASE_URL_UNPOOLED="$url" node apps/web/scripts/migrate.mjs | tee rehearsal.log
+          # Its lines go to a file and only a summary of them is shown or posted.
+          set +e
+          DATABASE_URL_UNPOOLED="$url" node apps/web/scripts/migrate.mjs > rehearsal.ndjson 2> /dev/null
+          code=$?
+          set -e
+          node apps/web/scripts/migrate-summary.mjs rehearsal.ndjson "$code" > summary.md
+          cat summary.md
           {
             echo '### Migration rehearsal on a copy of `production`'
             echo
-            echo '```'
-            cat rehearsal.log
-            echo '```'
+            cat summary.md
             echo
             echo '<details><summary>Schema diff (production -> with this pull request)</summary>'
             echo
             echo '```diff'
-            npx --yes neonctl@9.15.0 branches schema-diff production "$REHEARSAL" --project-id "$NEON_PROJECT_ID" | head -c 60000
+            npx --yes neonctl@9.15.0 branches schema-diff production "$REHEARSAL" --project-id "$NEON_PROJECT_ID" 2> /dev/null | head -c 60000
             echo '```'
             echo
             echo '</details>'
           } > comment.md
+          echo "code=$code" >> "$GITHUB_OUTPUT"
       - name: Post the result on the pull request
-        if: steps.gate.outputs.ready == 'true'
+        if: always() && steps.gate.outputs.ready == 'true' && hashFiles('comment.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr comment "${{ github.event.pull_request.number }}" --body-file comment.md --edit-last --create-if-none
       - name: Delete the rehearsal branch
         if: always() && steps.gate.outputs.ready == 'true'
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
         run: npx --yes neonctl@9.15.0 branches delete "$REHEARSAL" --project-id "$NEON_PROJECT_ID" || true
+      - name: The rehearsal must have passed
+        if: steps.gate.outputs.ready == 'true'
+        run: |
+          if [ "${{ steps.rehearse.outputs.code }}" != "0" ]; then
+            echo "::error::The migration failed on the copy of production (the summary is on the pull request)."
+            exit 1
+          fi

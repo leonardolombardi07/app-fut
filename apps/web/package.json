@@ -9,7 +9,7 @@
     "start": "node .output/server/index.mjs",
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
-    "db:check": "drizzle-kit check",
+    "db:check": "drizzle-kit check && node scripts/shape-check.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "db:status": "node scripts/migrate.mjs status",
     "db:upgrade": "node scripts/migrate.mjs upgrade"

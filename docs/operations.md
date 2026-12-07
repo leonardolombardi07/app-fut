@@ -126,7 +126,7 @@ A prototype build (the default) reports nothing: there is no server.
 ## Health
 
 `GET /api/health` answers `{ status, store: { reachable, ms }, seq, epoch, migrations: { applied,
-expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writes, writable },
+expected, missing, unknown }, upgrades: { pending }, rows: { stored, reads, writes, writable }, importing,
 commit, deployment, region, environment }`. No secret is in it. Point an uptime check at its
 status code.
 
@@ -180,6 +180,15 @@ one: change `apps/web/src/lib/server/schema.ts`, `pnpm db:generate`, read the SQ
 the pull request how it is undone. A migration only adds (expand, then contract); a file never
 changes once on `main`; what cannot run in a transaction goes in a file of its own that starts
 with `-- migrate:no-transaction` (`pnpm --filter @repo/web exec drizzle-kit generate --custom`).
+If such a file fails while building an index, Postgres leaves the index behind, invalid. The
+migrator then refuses to go on and names it (`pnpm db:status` lists `invalidIndexes`): drop it
+(`DROP INDEX CONCURRENTLY IF EXISTS <name>`), fix what made it fail, and run the migrator again.
+
+The rehearsal's comment is a summary: files, timings, and for a failure the statement's number
+and SQLSTATE. The error's text is left out on purpose, because it can quote a row of
+production; to read it, run the migrator against a branch you may read. `pnpm db:check` also
+fails a pull request whose `rowShape.writes` is above the `reads` of the branch it merges
+into: ship the release that reads a new field first.
 
 ## Rolling back
 
@@ -205,32 +214,49 @@ From `apps/web`, with Neon's CLI signed in (`neon`), `ADMIN_TOKEN` set and `APP_
 
 1. **Find the moment.** `node scripts/backend.mjs commands --around 20:10` lists the commands
    with their `seq`. Note the last good `seq` (call it G) and the time just after it, in UTC.
-2. **Stop writes if you can** (Vercel: pause the project, or tell people). What is written
-   between the restore and the end of the replay is kept, but is easier to reason about when
-   there is none.
+2. **Stop writes if you can** (Vercel: pause the project, or tell people), until step 4 is done.
 3. **Restore**: `neon branches restore production production@<time> --preserve-under-name
    before-restore-<date>`. Seconds. On Windows do not use `^self`; name the branch. The state
    that was replaced is now the branch `before-restore-<date>`.
-4. **Read the replaced state.** Give that branch a compute
+4. **`node scripts/backend.mjs epoch`, at once**, before anything is written or sent again. The
+   restore brought the old epoch back with the data, so nothing yet tells an open page that
+   the store went back in time. (If health says `behind`, the restore also undid a migration:
+   run the migrator first, then `epoch`.)
+5. **Read the replaced state.** Give that branch a compute
    (`neon branches add-compute before-restore-<date> --type read_write`), start a build against
    it on your machine (`DATABASE_URL` from `neon connection-string before-restore-<date>
    --pooled`, a port of its own), and `node scripts/backend.mjs export --url
    http://localhost:<port> --out before.ndjson`. Stop that server.
-5. **Look first**: `node scripts/backend.mjs replay before.ndjson --after G --skip <the bad seqs>
+6. **Look first**: `node scripts/backend.mjs replay before.ndjson --after G --skip <the bad seqs>
    --dry` prints what would be sent.
-6. **Replay** against the site, without `--dry`. Each command is applied as its actor, at its
+7. **Replay** against the site, without `--dry`. Each command is applied as its actor, at its
    time, with the ids it got the first time; one already applied is left alone, so running it
-   twice is harmless.
-7. **`node scripts/backend.mjs epoch`.** Not optional: until it runs, warm instances go on
-   answering from what they remembered before the restore. After it they load again, and open
-   browsers read every list again.
-8. `node scripts/backend.mjs health --expect current`, and look at what was wrong.
+   twice is harmless. It stops at the first command that is refused or fails, having stored
+   nothing of it: fix or `--skip` it and run again.
+8. **`node scripts/backend.mjs epoch` once more**, so that every open page reads everything
+   again now that the replay is in.
+9. `node scripts/backend.mjs health --expect current`, and look at what was wrong.
+
+The order is enforced where it can be:
+
+- **A replay is refused until step 4 was done.** The export of the replaced branch carries its
+  epoch, and both the script and the server (`409 sameEpoch`) refuse to send a command again
+  into a store that still has that epoch.
+- **A server instance cannot write against the lost timeline**, whatever was forgotten. Besides
+  the epoch, each instance remembers when the last write it read was stored and asks the store
+  for it again on every request; the same `seq` written again after a restore was stored at
+  another instant, and the instance then reads everything afresh before it answers.
+- **A replayed command that asks for another number of ids than the log has** (the rules
+  changed since) fails inside its transaction, stores nothing (`409 idMismatch`), and the replay
+  stops there.
+
+What stays the operator's care is the browsers: between the restore and step 4 an open page
+goes on showing the lost timeline, and its next command is judged against the restored store
+(refused if it names something that no longer exists). Hence "at once".
 
 What the replay does not bring back, because it is not a command: people added by the
 operator, sign-in links and sessions made after the moment (make new links), and photos
 uploaded after it (they are in `before.ndjson`; ask for a session's help to copy them).
-Migrations applied after the moment are undone by the restore too: run the migrator before
-step 6 if health says `behind`.
 
 The kept branch becomes the parent of `production` and cannot be deleted while `production`
 lives, so every restore uses one of the project's 10 branches for good.
@@ -248,6 +274,13 @@ a bucket once one is chosen (switch-over, step 9).
 a local PGlite folder. Sessions keep working there, uploads are there, and the store gets a new
 epoch. Moving providers is: migrate the new database, deploy a build against it, import, point
 the address at it.
+
+While an import runs nothing else writes: the store is marked, every command, upload and
+operator change answers 503 `importing`, and health shows `importing: true`. **If an import
+stops half way** (a lost connection, a crash), the store stays marked. Either run the same
+command with the same file again: it picks up, since every piece is safe to send twice; or
+give it up with `node scripts/backend.mjs import --abandon`, which removes what was loaded
+and lets the store take writes again. A different file is refused until one of the two is done.
 
 ## Previews
 
