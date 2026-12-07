@@ -1,4 +1,4 @@
-> Research notes from 2026-11-22, kept as written. Where they differ from docs/architecture.md section 11, section 11 wins.
+> Research notes from 2026-11-22, kept as written: inputs to the competition engine, not rules. Where they differ from docs/architecture.md (section 11; section 19: there is no undo history), the architecture wins.
 
 # Championship formats and a stage-based model
 
