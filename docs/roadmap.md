@@ -96,6 +96,15 @@ The `AGENTS.md` "Performance" rules come from these, measured on a production bu
 - **Tried and taken back**, because measuring said no: one shared tooltip for the whole app (no change); tables rendering their first rows first (the total doubled: a table's cost is its header, toolbar and sheets).
 - **Left**: the roster's rows (54 rows of 45 elements, no single cost dominating; windowing needs a way to keep a focused input mounted); each live-query hook compiles its query on mount (about 5% of a heavy screen).
 
+Second pass, 2026-12-07, from production builds and Node benches over the seed (not yet profiled in a browser):
+
+- **First script** 738 to 716 kB (238 to 229 kB gzipped): route schemas no longer pull the ledger, venue and lineup modules.
+- **Shell**: eight labels moved to `nav-cards.ts`; 26 of 59 routes load 24 kB less.
+- **Sheets on demand**: the day's settings sheet, the recording sheets (loaded when idle), the ties and playstyle sheets: partidas 329 kB less, pelada home about 245 kB less, times and campo about 180 kB less.
+- **Projections**: the whole-history statistics pass skips pairs, trios and rivalries (49-60 ms to 12-15 ms at 10x the seed); a group's bonds are derived once and shared (12 ms per screen to 0.2 ms at 10x).
+- **Re-renders**: no live query per row in championship lists and the affinity list; typing in a search no longer re-renders the shell; the match clock re-renders only its digits and an idle one not at all.
+- **Left, unproven**: the jogadores tabs share one 173 kB chunk; `useView` draws list and table before measuring; `useLiveQuery` without a `queryKey`; Zod (about 98 kB) and the ICU parser in the first script.
+
 ## 4. Backend
 
 Started 2026-12-07. The plan, the work packages and the status are in `docs/backend.md`.
