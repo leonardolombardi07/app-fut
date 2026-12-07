@@ -39,7 +39,7 @@ import { useRail } from './use-rail'
 import { PlayerAvatar } from '../-shared/player-avatar'
 import { UserSwitcher } from '../-shared/user-switcher'
 
-/* The cards that read the group's data load on their first open, outside the first script. */
+/* Outside the first script. */
 const SessionsMenu = lazy(() =>
   import('./recent-menu').then((module) => ({ default: module.SessionsMenu })),
 )
@@ -53,44 +53,34 @@ const AboutMenu = lazy(() =>
   import('./about-menu').then((module) => ({ default: module.AboutMenu })),
 )
 
-/**
- * Where an item shows: `both` in the phone's bar and on the rail, `rail` only on
- * the rail (on phones it is in the bar's "Mais"), `bar` only in the phone's bar.
- */
+/** `rail` items are in the bar's "Mais" on phones. */
 type Place = 'both' | 'rail' | 'bar'
 
 type Item = {
-  /** Unique among the items; also the test id. */
+  /** Also the test id. */
   id: string
   label: string
-  /** An icon, or the group's mark or the person's avatar, at the icon's size. */
   glyph: ReactNode
   link: Pick<LinkProps, 'to' | 'params'>
   place: Place
-  /** Match only the exact path, for the group's home. */
   exact?: boolean
   /** Screens nested under this item that live at their own path, such as Voce's profile. */
   nested?: readonly string[]
-  /** Where the item leads, for the phone's "Mais" to tell whether it holds the screen open now. */
+  /** For the phone's "Mais" to tell whether it holds the screen open now. */
   path?: string
-  /** Runs before the link is followed; may cancel it. */
+  /** May cancel the link. */
   onClick?: (event: { preventDefault: () => void }) => void
-  /**
-   * A card shown on the rail while the pointer rests on the item. Left out
-   * while the screen is already inside `path`: it would only repeat the page.
-   */
+  /** Left out while the screen is already inside `path`: it would only repeat the page. */
   preview?: {
     path: string
     /** Left out only on `path` itself, not below it: the group's home is above every area. */
     exact?: boolean
     content: () => ReactNode
     wide?: boolean
-    /** While the card's code arrives, when its content has a shape worth holding. */
     fallback?: ReactNode
   }
   /** In a row of the phone's "Mais", where a face has more room than an icon. */
   rowGlyph?: ReactNode
-  /** Something the person must act on, drawn on the icon's corner and at the end of an open row. */
   badge?: (place: 'corner' | 'end') => ReactNode
 }
 
@@ -100,34 +90,28 @@ const placeClass: Record<Place, string> = {
   bar: 'flex md:hidden',
 }
 
-/** Whether the screen is already where a card would lead, so the card would only repeat it. */
 function isWithin(pathname: string, preview: { path: string; exact?: boolean }): boolean {
   return preview.exact === true
     ? pathname === preview.path || pathname === `${preview.path}/`
     : pathname.startsWith(preview.path)
 }
 
-/** From here up the navigation is the rail (Tailwind's `md`), below it the bar. */
+/** Tailwind's `md`: the rail from here up. */
 const railQuery = '(min-width: 48rem)'
 
 const iconClass = 'size-6 shrink-0 md:size-5'
-/* A mark or an avatar in the bar and on the rail: the size of an icon there. */
 const tileClass = 'size-6 rounded-md text-xs'
 
 /**
- * Navigation in two blocks, each named for whose it is. The group's: its home
- * and its areas, led by the group itself, which is also where someone in
- * several groups switches. The person's: Você, and what is not one group's.
- * A thumb-zone bar at the bottom on phones (the group, three of its areas,
- * and "Mais" with the rest, Você among them); a side rail from tablets up,
- * open with labels or closed to icons, as each person prefers on each device.
+ * Two blocks, each named for whose it is: the group's, led by the group itself
+ * (also where someone in several groups switches), and the person's.
  */
 export function BottomNav({
   viewerId,
   groupId,
 }: {
   viewerId: PlayerId
-  /** The group the screen is showing, or the one last opened; none for someone in no group. */
+  /** The group the screen is showing, or the one last opened. */
   groupId: GroupId | undefined
 }) {
   const intl = useIntl()
@@ -142,11 +126,7 @@ export function BottomNav({
   const toggleLabel = intl.formatMessage({ id: rail.open ? 'nav.rail.close' : 'nav.rail.open' })
   const switchLabel = intl.formatMessage({ id: 'groups.switch.label' })
 
-  /*
-   * With no group the person's block is the whole navigation, so it is all in
-   * the bar. With one, a phone's bar is the group's and the person's block is
-   * in its "Mais".
-   */
+  /* With a group, a phone's bar is the group's and the person's block is in its "Mais". */
   const personal: Place = group === undefined ? 'both' : 'rail'
 
   function text(id: MessageKey) {
@@ -184,20 +164,14 @@ export function BottomNav({
     const home = `/app/grupo/${shown.id}`
     return [
       {
-        /*
-         * The bar names the place for its owner: the group's mark and name are
-         * its home tab. Its short name, as a fifth of a phone fits ten letters.
-         */
+        /* The short name: a fifth of a phone fits ten letters. */
         id: 'nav-group',
         label: shortNameOf(shown),
         glyph: <GroupMark group={shown} size="sm" className={tileClass} />,
         link: { to: '/app/grupo/$groupId', params },
         place: 'bar',
         exact: true,
-        /*
-         * Already home: a second tap on the group is asking for another one,
-         * or for a new one when there is no other, so it works for everyone.
-         */
+        /* Already home: a second tap on the group is asking for another one, or a new one. */
         onClick(event) {
           if (pathname === home || pathname === `${home}/`) {
             event.preventDefault()
@@ -256,7 +230,6 @@ export function BottomNav({
         ),
       },
       {
-        /* The people and their numbers, one place (architecture.md 21 "Jogadores"). */
         id: 'nav-roster',
         label: text('nav.roster'),
         glyph: <PlayersIcon aria-hidden="true" className={iconClass} />,
@@ -282,7 +255,6 @@ export function BottomNav({
     ]
   }
 
-  /* The phone's fill and its ink (`barToneClass`); the rail's quieter row from a tablet up. */
   const openClass = cn(barToneClass(true), 'md:bg-surface-muted md:text-text')
 
   function renderItem(item: Item, className?: string) {
@@ -306,13 +278,11 @@ export function BottomNav({
       >
         {({ isActive }) => (
           <>
-            {/* On a phone the open tab is filled as a whole, as the hubs' bars (`BarPill`); the rail marks the row. */}
             <BarPill active={isActive || inside} className="md:hidden" />
             <span className="relative inline-flex">
               {item.glyph}
               {item.badge?.('corner')}
             </span>
-            {/* Closed, the name is still there for screen readers, and in a tooltip. */}
             <span className={cn('max-w-full truncate', !rail.open && 'md:sr-only')}>
               {item.label}
             </span>
@@ -346,7 +316,6 @@ export function BottomNav({
     )
   }
 
-  /** Whether the screen open now is one the item leads to. */
   function opens(item: Item): boolean {
     return [item.path, ...(item.nested ?? [])].some(
       (path) => path !== undefined && (pathname === path || pathname.startsWith(`${path}/`)),
@@ -354,12 +323,8 @@ export function BottomNav({
   }
 
   /*
-   * A phone's bar with a group ends in "Mais", as a hub's bar does (`HubBar`).
-   * Its sheet reads like an account switcher, in grouped cards: the groups
-   * (the one on screen checked, ending with the way to one more), then the
-   * group's screens the bar has no room for, then the person's own. The tab
-   * wears the name and icon of the screen open now when it holds it, so the
-   * place is never lost.
+   * As a hub's bar does (`HubBar`). The tab wears the name and icon of the
+   * screen open now when it holds it, so the place is never lost.
    */
   function renderMore(shown: NonNullable<typeof group>) {
     /* The overview is the group's own tab in the bar. */
@@ -432,11 +397,7 @@ export function BottomNav({
     )
   }
 
-  /*
-   * The rail's head: whose areas these are, and the switcher, showing the
-   * group it switches from. For someone in one group too: the sheet is also
-   * the way to a new one.
-   */
+  /* For someone in one group too: the sheet is also the way to a new one. */
   function renderGroupHead(shown: NonNullable<typeof group>) {
     const headClass = cn(
       'mb-1 hidden min-h-12 items-center gap-3 rounded-xl border border-border text-left md:flex',
@@ -472,11 +433,7 @@ export function BottomNav({
     )
   }
 
-  /*
-   * The brand signs off the rail, under the person's block, and leads back to
-   * where the app opens. With no group there is no label above to take the
-   * free space, so the brand does, and still sits at the foot.
-   */
+  /* With no group there is no label above to take the free space, so the brand does. */
   function renderBrand() {
     const link = (
       <Link
@@ -503,10 +460,7 @@ export function BottomNav({
     )
   }
 
-  /*
-   * The next press is most likely one of these: once the screen is drawn,
-   * their code is fetched in idle moments, those this width shows first.
-   */
+  /* The next press is most likely one of these. */
   const router = useRouter()
   useIdlePrefetch(`${groupId ?? ''}:${viewerId}`, () => {
     const shown = window.matchMedia(railQuery).matches ? 'rail' : 'bar'
@@ -523,13 +477,11 @@ export function BottomNav({
       /* A hub's own bar takes its place on a phone (styles.css, `data-hub-bar`). */
       data-app-bar=""
       className={cn(
-        /* Sized like a native tab bar: one 3rem row and the device's inset, no margin on top of it. */
         'pb-bar fixed inset-x-0 bottom-0 z-30 flex w-full border-t border-border bg-surface px-2',
         'md:sticky md:inset-auto md:top-0 md:h-dvh md:shrink-0 md:flex-col md:gap-1 md:overflow-y-auto md:border-t-0 md:border-r md:pt-4 md:pb-4',
         rail.open ? 'md:w-56 md:px-3' : 'md:w-18 md:px-2',
       )}
     >
-      {/* At the top, where the rail starts; phones have no rail to fold. */}
       <Tooltip label={toggleLabel} side="right">
         <button
           type="button"
@@ -553,7 +505,6 @@ export function BottomNav({
         <>
           {renderGroupHead(group)}
           {areasOf(group).map((item) => renderItem(item))}
-          {/* What follows is the person's, whatever the group: a name when there is room, a rule when not. */}
           <p
             className={cn(
               'mt-auto hidden border-t border-border pt-3 text-xs font-semibold tracking-wide text-text-muted uppercase md:block',
@@ -566,11 +517,7 @@ export function BottomNav({
           </p>
         </>
       )}
-      {/*
-        Você, and beside it on the rail the prototype's way to be someone else
-        (phones find it on Você's screen). Below it when the rail is closed.
-        On phones the row is not a box, so Você stays one of the bar's tabs.
-      */}
+      {/* On phones the row is not a box, so Voce stays one of the bar's tabs. */}
       <div
         className={cn('contents md:flex md:gap-1', rail.open ? 'md:items-center' : 'md:flex-col')}
       >

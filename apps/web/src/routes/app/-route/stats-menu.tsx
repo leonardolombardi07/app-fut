@@ -14,11 +14,7 @@ import {
   StatsTableIcon,
 } from '../-shared/destination-icons'
 
-/*
- * The Jogadores screen's views, by their address. Listed here rather than
- * imported from the screen, which would pull the whole screen into every
- * page's first script.
- */
+/* Listed here: importing them from the screen would pull it into every page's first script. */
 const iconClass = 'size-4 shrink-0 text-text-muted'
 
 const tabs: readonly {
@@ -59,7 +55,6 @@ const tabs: readonly {
   },
 ]
 
-/** Straight to one view of the group's Jogadores, from the rail. */
 export function StatsMenu({ groupId }: { groupId: GroupId }) {
   return (
     <ul className="flex flex-col">

@@ -24,7 +24,6 @@ import { AttributePanel } from '../../-shared/skill/attribute-info'
 import { Screen } from '../../-shared/screen'
 import { pageHead } from '@/lib/head'
 
-/** The tab in the address, so a view can be linked and survives a reload. */
 const Search = z.object({ aba: ProfileTab.optional().catch(undefined) })
 
 export const Route = createFileRoute('/app/jogador/$playerId/')({
@@ -57,11 +56,7 @@ function Profile({ player, groupId }: { player: Player; groupId: GroupId }) {
     <div className="lg:flex lg:items-start">
       <div className="min-w-0 flex-1">
         <Screen
-          /*
-           * The player's face and name alone, on one line: the group's name
-           * above it would push the name into two lines on a phone, and the
-           * screen is the person's, reached from their group's Jogadores.
-           */
+          /* No group name above it: that would push the name into two lines on a phone. */
           title={displayName(player)}
           mark={<PlayerAvatar player={player} />}
           back={{ to: '/app/grupo/$groupId/jogadores', params: { groupId } }}

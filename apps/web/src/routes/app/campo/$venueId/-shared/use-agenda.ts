@@ -18,17 +18,14 @@ import { useMemo } from 'react'
 import { useAllSessions, useBookings, useCompetitions, useGroups, useMatches } from '@/lib/data'
 
 export type Agenda = {
-  /** Everything that takes the venue's courts, in order of time. */
+  /** In order of time. */
   items: readonly Occupied[]
   groups: ReadonlyMap<GroupId, Group>
   sessions: ReadonlyMap<SessionId, Session>
   competitions: ReadonlyMap<CompetitionId, Competition>
 }
 
-/**
- * What is on at a venue: bookings, the peladas there nobody booked a court
- * for, and championship games. One projection, computed once per screen.
- */
+/** Computed once per screen. */
 export function useAgenda(venue: Venue): Agenda {
   const bookings = useBookings(venue.id)
   const allSessions = useAllSessions()
@@ -46,7 +43,7 @@ export function useAgenda(venue: Venue): Agenda {
       courtId: session.courtId,
       start: Date.parse(session.startsAt),
     }))
-    /* A championship plays here when any of its venues is this one (architecture.md 18 "Places"). */
+    /* Any of its venues (architecture.md 18 "Places"). */
     const competitions = allCompetitions.filter((row) =>
       placeList(competitionPlaces(row)).some((use) => use.venueId === venue.id),
     )

@@ -10,11 +10,7 @@ import { CallAction, Requirements } from './call-parts'
 import { ago, callTitle, callWhere } from './words'
 import { decisionFor, type Subject, type Viewer } from './world'
 
-/**
- * One call in the feed, read like a post: who asks, what for, when and where,
- * and the one action. The whole card opens the details; the action inside it
- * sits above that link, so the two never fight.
- */
+/** The action sits above the card's stretched link, so the two never fight. */
 export function PostCard({
   call,
   subject,
@@ -104,7 +100,6 @@ export function PostCard({
   )
 }
 
-/** The plain numbers people decide on: pay, entry fee, size. */
 export function Facts({ call, subject }: { call: OpenCall; subject: Subject }) {
   const format = useFormat()
   const facts: { id: string; node: ReactNode }[] = []

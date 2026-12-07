@@ -32,10 +32,8 @@ import {
 import { within, type Period } from '../../-shared/stats/period'
 
 /*
- * One person's statistics across every group: the same projection as a
- * group's (`groupStats`), over the peladas and championships of all the
- * places they played. Only their own row is read from it: what a group's
- * numbers say about anyone else stays in that group.
+ * The same projection as a group's (`groupStats`). Only their own row is read
+ * from it: what a group's numbers say about anyone else stays in that group.
  *
  * The mock sends every row to every client, so the history is gathered here;
  * the real API serves a person their own history and nothing of the groups
@@ -45,14 +43,14 @@ import { within, type Period } from '../../-shared/stats/period'
 export type Career = {
   /** What `stats` was computed from, for the games one by one (`playerHistory`). */
   input: GroupStatsInput
-  /** Over the period and the group picked. Read the person's own row only. */
+  /** Read the person's own row only. */
   stats: GroupStats
   row: PlayerStats | undefined
   /** The groups they have a day in, whatever the period: most days first. */
   groups: readonly Group[]
   /** Years they played in, newest first: the period chips. */
   years: readonly number[]
-  /** Whether they have a day at all, in any period or group. */
+  /** In any period or group. */
   everPlayed: boolean
 }
 
@@ -79,10 +77,9 @@ export function useCareer(
     [allMatches],
   )
   /*
-   * Where they may have played: every pelada and championship of their
-   * groups, and any other they were on the list of or lined up in (a guest,
-   * a hired goalkeeper, a championship with no group). The projection then
-   * keeps only the days they played.
+   * Where they may have played, including any they were on the list of or
+   * lined up in (a guest, a hired goalkeeper, a championship with no group).
+   * The projection then keeps only the days they played.
    */
   const { sessions, competitions } = useMemo(() => {
     const mine = new Set(memberships.map((membership) => membership.groupId))

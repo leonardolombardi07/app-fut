@@ -5,10 +5,7 @@ import { NotFound } from '../../../-shared/not-found'
 import { useVenueAccess, type VenueAccess } from './access'
 import { VenueHub, type VenueArea } from './venue-hub'
 
-/**
- * One area of a venue: the frame, and what the viewer is to the venue,
- * computed once for everything in it.
- */
+/** What the viewer is to the venue is computed once for everything in it. */
 export function VenueScreen({
   venueId,
   area,

@@ -10,10 +10,9 @@ import { RecentSkeleton } from '../-shared/recent/recent-skeleton'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
 /*
- * The rail cards for Peladas and Campeonatos. Loaded on its own, the first
- * time a card opens: it reads the matches and the hooks behind the home's
- * list, which the shell's first script must not carry. Same source, same
- * order and same skeleton as the home's list (`useRecent`).
+ * Loaded on its own: it reads the matches and the hooks behind the home's
+ * list, which the shell's first script must not carry. Same source, order and
+ * skeleton as the home's list (`useRecent`).
  */
 
 function List({
@@ -27,7 +26,6 @@ function List({
   items: readonly RecentItem[] | undefined
   matches: readonly Match[]
   empty: MessageKey
-  /** Names the actions for screen readers. */
   label: string
   actions: ReactNode
   all: ReactNode
@@ -65,7 +63,6 @@ export function SessionsMenu({ groupId }: { groupId: GroupId }) {
   return (
     <List
       label={intl.formatMessage({ id: 'nav.card.sessions.actions' })}
-      /* Shortcuts into the list already filtered, through the list's own address. */
       actions={
         <>
           <li>

@@ -6,7 +6,7 @@ import { buttonClass } from '@/components/ui/button'
 import { mediaUrl, thumbnailOf, useVenueMedia } from '@/lib/data'
 import { Section } from '../../../-shared/screen'
 
-/** The venue's newest photos, as a strip: nothing when it has none. */
+/** Nothing when it has none. */
 export function Photos({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const media = shownVenueMedia(useVenueMedia(venue.id)).slice(0, 4)

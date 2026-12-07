@@ -33,10 +33,7 @@ import { StripArrows } from '@/components/ui/strip-arrows'
 const View = z.enum(['dia', 'semana'])
 type View = z.infer<typeof View>
 
-/**
- * The agenda's state in the address, so a day or a court can be linked to and
- * Back restores it. `sessao` opens the booking form for that pelada.
- */
+/** `sessao` opens the booking form for that pelada. */
 const AgendaSearch = z.object({
   dia: z.iso.date().optional().catch(undefined),
   ver: View.optional().catch(undefined),
@@ -74,7 +71,6 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
   const nowMs = Date.parse(useNow())
   const today = zoned(nowMs, venue.timeZone).day
 
-  /* A phone shows a day; a wider screen has room for the week. */
   const [wide] = useState(() => window.matchMedia('(min-width: 48rem)').matches)
   const view: View = search.ver ?? (wide ? 'semana' : 'dia')
   const day = search.dia ?? today
@@ -159,10 +155,7 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
     }
   }
 
-  /*
-   * What the venue answered with a no, or took back: it left the grid, so the
-   * organizer who asked is told here until its time passes.
-   */
+  /* A declined or cancelled booking left the grid, so who asked is told here until its time passes. */
   const refused = bookings
     .filter(
       (row) =>
@@ -256,20 +249,17 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
         {canBook ? (
           <Button
             size="sm"
-            /* Icon alone on a phone: still a full thumb target. */
             className="max-sm:min-h-11 max-sm:px-3"
             data-testid="agenda-book"
             onClick={() => {
               const courtId = courts[0]?.id ?? venue.courts[0]?.id
               if (courtId === undefined) return
-              /* The next full hour of the day shown, or of today when it is today. */
               const base = day === today ? zoned(nowMs, venue.timeZone).minutes : 18 * 60
               const start = instantOf(day, (Math.floor(base / 60) + 1) * 60, venue.timeZone)
               setBooking({ courtId, start, end: start + 60 * 60_000 })
             }}
           >
             <CalendarPlus aria-hidden="true" className="size-4" />
-            {/* On a phone the icon says it: the day's name needs the room. */}
             <span className="max-sm:sr-only">
               <FormattedMessage id="venue.agenda.book" />
             </span>
@@ -395,7 +385,6 @@ function Agenda({ venue, access }: { venue: Venue; access: VenueAccess }) {
   )
 }
 
-/** Bookings to look at, as chips over the grid: each opens what it stands for. */
 function Answers({
   venue,
   title,

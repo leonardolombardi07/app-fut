@@ -16,8 +16,7 @@ import { cn } from '@/lib/cn'
 import { asWeekday } from '@/lib/weekday'
 
 /*
- * Days as columns and hours down the side, one lane per court in each day,
- * laid out in the venue's own clock. A block's place follows data, so it
+ * Laid out in the venue's own clock. A block's place follows data, so it
  * cannot be a class: it is set on the element.
  */
 
@@ -27,7 +26,7 @@ const hours = Array.from({ length: 24 }, (_, hour) => hour)
 
 export type Span = { courtId: CourtId; start: number; end: number }
 
-/** How a block reads and looks. The screen decides: it knows who is looking. */
+/** The screen decides: it knows who is looking. */
 export type BlockLook = {
   title: string
   detail: string | undefined
@@ -42,7 +41,7 @@ const toneClass: Record<BlockLook['tone'], string> = {
   loose: 'border border-dashed border-text-muted bg-surface text-text',
 }
 
-/** Places an element down a day: from and until as fractions of it. */
+/** From and until as fractions of a day. */
 function useSpan<Element extends HTMLElement>(
   from: number,
   until: number,
@@ -66,10 +65,7 @@ function minutesOf(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
 }
 
-/**
- * When the venue is shut on a day, as fractions of it. Nothing when its hours
- * are not known: unknown is never drawn as closed.
- */
+/** Nothing when the hours are not known: unknown is never drawn as closed. */
 function closedSpans(venue: Pick<Venue, 'hours'>, day: string): [number, number][] {
   if (venue.hours.length === 0) return []
   const weekday = weekdayOf(day)
@@ -144,7 +140,6 @@ function Block({
   )
 }
 
-/** The span being dragged out on a lane, before it is let go. */
 function Picking({ from, until }: { from: number; until: number }) {
   const ref = useSpan<HTMLDivElement>(from, until)
   return (
@@ -172,7 +167,6 @@ type LaneProps = {
   day: string
   /** `undefined`: what is at the venue with no court named. */
   court: Court | undefined
-  /** A week of lanes: each is narrower. */
   dense: boolean
   items: readonly Occupied[]
   now: number
@@ -189,9 +183,9 @@ function Lane({ venue, day, court, dense, items, now, canBook, look, onPick, onO
   const length = dayEnd - dayStart
   const [picking, setPicking] = useState<{ from: number; to: number }>()
   /*
-   * A mouse press captures the pointer, so its click never reaches the slot:
-   * the pick is made when the button comes up. When it was made, so the click
-   * some browsers still send is not a second pick.
+   * A mouse press captures the pointer, so the pick is made when the button
+   * comes up. When it was made, so the click some browsers still send is not
+   * a second pick.
    */
   const pickedAt = useRef(-1)
 
@@ -320,11 +314,7 @@ function Lane({ venue, day, court, dense, items, now, canBook, look, onPick, onO
   )
 }
 
-/**
- * The agenda of some days: one for a phone or a close look, seven for a week.
- * A block opens what it stands for. Whoever may book taps a free half hour,
- * reaches it with the keyboard, or drags a span out with a mouse.
- */
+/** Whoever may book taps a free slot, reaches it with the keyboard, or drags a span out with a mouse. */
 export function TimeGrid({
   venue,
   days,
@@ -341,7 +331,6 @@ export function TimeGrid({
   venue: Venue
   /** "YYYY-MM-DD", in order. */
   days: readonly string[]
-  /** The courts shown, each a lane of every day. */
   courts: readonly Court[]
   items: readonly Occupied[]
   today: string
@@ -350,7 +339,6 @@ export function TimeGrid({
   look: (item: Occupied) => BlockLook
   onPick: (span: Span) => void
   onOpen: (item: Occupied) => void
-  /** A day's header opens that day alone. */
   onDay: (day: string) => void
 }) {
   const intl = useIntl()
@@ -404,7 +392,6 @@ export function TimeGrid({
       data-testid="agenda-grid"
     >
       <div className="flex min-w-max">
-        {/* The hours, held at the side while the days scroll under them. */}
         <div className="sticky left-0 z-30 w-12 shrink-0 border-r border-border bg-surface">
           <div className={cn('sticky top-0 z-10 bg-surface', names ? 'h-20' : 'h-14')} />
           <div data-hours className="flex flex-col">

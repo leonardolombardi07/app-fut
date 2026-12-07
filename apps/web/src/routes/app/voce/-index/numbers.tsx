@@ -15,7 +15,6 @@ import { useCareer } from '../-shared/use-career'
 /** Module scope, so the career is not recomputed on every render. */
 const everything: Period = { kind: 'all' }
 
-/** A number, and when it can, the button to the games it counts. */
 function Figure({ label, value, onOpen }: { label: string; value: string; onOpen?: () => void }) {
   const body = (
     <>
@@ -38,17 +37,13 @@ function Figure({ label, value, onOpen }: { label: string; value: string; onOpen
   )
 }
 
-/**
- * The person's numbers across every group, since their first game: the four
- * people ask about, and the two ways in: the statistics and the games one by
- * one. A group's own home has the same card for that group's year.
- */
+/** A group's own home has the same card for that group's year. */
 export function Numbers({
   viewerId,
   quiet = false,
 }: {
   viewerId: PlayerId
-  /** Says nothing while there is nothing to show, for someone in no group. */
+  /** For someone in no group. */
   quiet?: boolean
 }) {
   const intl = useIntl()
@@ -57,7 +52,7 @@ export function Numbers({
   const rate = row === undefined ? null : pointsRate(row)
   const openSide = useOpenSide()
 
-  /** Each number opens the games it counts beside the screen: the viewer's own, nobody else's. */
+  /** The viewer's own games, nobody else's. */
   function openGames(
     key: 'games' | 'goals' | 'assists' | 'rate',
     filter: HistoryFilter,

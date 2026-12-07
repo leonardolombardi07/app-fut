@@ -12,11 +12,7 @@ import { GroupMark } from '../-shared/group-mark'
 import { useRecent } from '../-shared/recent/recent'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 
-/*
- * The Sobre o grupo card, loaded the first time it opens: the essentials
- * (when and where it plays, how many it is, the next pelada), each a way
- * further in. The next pelada comes from the same source as the home's.
- */
+/* The next pelada comes from the same source as the home's. */
 
 const iconClass = 'mt-0.5 size-4 shrink-0 text-text-muted'
 const rowClass = 'flex items-start gap-2 px-2 py-1.5 text-sm'

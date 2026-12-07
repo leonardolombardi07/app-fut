@@ -7,12 +7,9 @@ import { defineConfig } from 'vite'
 import { messagesByArea } from './vite/messages-by-area.ts'
 
 /**
- * React Compiler memoizes the components and hooks of the client build.
- *
- * The tables are left out: their headers and cells read sorting, sizes and
- * `meta` through TanStack Table's methods on objects that keep their identity
+ * The tables are left out of React Compiler: their cells read state through
+ * TanStack Table's methods on objects that keep their identity
  * (`column.getIsSorted()`), which the compiler would cache and show stale.
- * TanStack Virtual's hooks are skipped by the compiler on its own.
  */
 const compiler = reactCompilerPreset()
 compiler.rolldown.filter = {

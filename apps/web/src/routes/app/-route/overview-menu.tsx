@@ -6,11 +6,7 @@ import { CompareIcon, OverallIcon } from '../-shared/destination-icons'
 import { homeSectionLinks, homeSections } from '../-shared/home-sections'
 import { actionClass, actionIconClass } from './card-actions'
 
-/**
- * The Resumo card: the group home's sections, each a link that lands on it,
- * then the ranking (Elenco's list) and the head-to-head. Reads no data, so it
- * ships with the shell instead of loading on open.
- */
+/** Reads no data, so it ships with the shell instead of loading on open. */
 export function OverviewMenu({ groupId }: { groupId: GroupId }) {
   const intl = useIntl()
   return (

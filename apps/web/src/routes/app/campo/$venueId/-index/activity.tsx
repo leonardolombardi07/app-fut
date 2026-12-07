@@ -27,10 +27,7 @@ import { asWeekday } from '@/lib/weekday'
 import { GroupMark } from '../../../-shared/group-mark'
 import { Section } from '../../../-shared/screen'
 
-/**
- * The groups that usually play here and when. Name and days only: a venue page
- * never shows a group's members or money.
- */
+/** Name and days only: a venue page never shows a group's members or money. */
 export function WhoPlays({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const groups = useGroups().filter((group) => playsAt(group, venue.id))
@@ -76,10 +73,7 @@ export function WhoPlays({ venue }: { venue: Venue }) {
   )
 }
 
-/**
- * What is coming up here that the viewer may see: their own groups' sessions,
- * and the championships here, whose pages are public.
- */
+/** Only the viewer's own groups' sessions, and the championships here, whose pages are public. */
 export function ComingUp({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const format = useFormat()
@@ -188,7 +182,7 @@ const changeLabel: Record<VenueChangeKind, MessageKey> = {
   pricing: 'venue.changes.pricing',
 }
 
-/** Who changed this shared page and when: the accountability for letting groups edit it. */
+/** The accountability for letting groups edit this shared page. */
 export function Changes({ venue }: { venue: Venue }) {
   const intl = useIntl()
   const format = useFormat()

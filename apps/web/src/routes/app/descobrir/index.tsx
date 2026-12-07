@@ -41,10 +41,8 @@ import { isAhead, subjectOf, useViewerStanding, useWorld, type Viewer } from './
 import { pageHead } from '@/lib/head'
 
 /*
- * Discovery across groups: a feed of what other groups need, and for
- * organizers the people asking to play. What is open in the panel lives in
- * the address, so it survives a reload and the back button closes it.
- * Trust is the base register: plain, exact, never playful.
+ * What is open in the panel lives in the address, so it survives a reload and
+ * the back button closes it. Trust is the base register: plain, never playful.
  */
 
 const Tab = z.enum(['vagas', 'reforcos'])
@@ -54,9 +52,8 @@ const Search = z.object({
   aba: Tab.optional().catch(undefined),
   tipo: z.enum(['peladas', 'campeonatos']).optional().catch(undefined),
   papel: z.enum(['goleiro', 'linha']).optional().catch(undefined),
-  /** A call in the panel. */
   ver: OpenCallId.optional().catch(undefined),
-  /** People in the panel: one to read, several to compare. */
+  /** One to read, several to compare. */
   jogador: z.array(PlayerId).min(1).max(4).optional().catch(undefined),
 })
 
@@ -76,7 +73,6 @@ function DiscoverScreen() {
   )
 }
 
-/** The screen computes the home group's insights once, for the viewer's own facts there. */
 function WithHome({ viewerId, groupId }: { viewerId: PlayerId; groupId: GroupId }) {
   const player = usePlayer(viewerId)
   const insights = useGroupInsights(groupId)
@@ -122,7 +118,6 @@ function Discover({
       return roles.get(`${groupId}/${playerId}`) ?? 'outsider'
     }
   }, [groupMembers])
-  /* One read of everyone the screen may show a card for. */
   const people = useMemo(
     () => [
       viewerId,
@@ -242,7 +237,7 @@ function Discover({
     if (!split) setSheetShown(false)
     setSearch({ jogador: next.length === 0 ? undefined : next, ver: undefined })
   }
-  /** Taking someone out of the comparison, from inside it: the panel stays. */
+  /** From inside the comparison: the panel stays. */
   function removePlayer(playerId: PlayerId) {
     const next = gathered.filter((id) => id !== playerId)
     setSearch({ jogador: next.length === 0 ? undefined : next })
@@ -329,7 +324,6 @@ function Discover({
           )}
         </Screen>
       </div>
-      {/* A comparison reads best on the whole screen too, so it is a side view like any other. */}
       {panel !== undefined && (split || sheetShown) ? (
         <SideView
           onClose={closePanel}
@@ -365,7 +359,6 @@ function teamHas(
   return lineup.slots.includes(id) || lineup.bench.includes(id)
 }
 
-/** What the panel shows for the address: a call, or one or more people. */
 function usePanel({
   search,
   calls,

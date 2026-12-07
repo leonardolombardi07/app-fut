@@ -38,7 +38,7 @@ function requirementLabel(intl: IntlShape, format: Format, rule: LeafRule): stri
   }
 }
 
-/** What a call asks, ticked against the viewer. Organizers see it without ticks. */
+/** Organizers see it without ticks. */
 export function Requirements({
   call,
   decision,
@@ -47,7 +47,6 @@ export function Requirements({
   call: OpenCall
   /** `undefined` for the call's own organizers. */
   decision: EntryDecision | 'minor' | undefined
-  /** One wrapping line of chips, for a card. */
   compact?: boolean
 }) {
   const intl = useIntl()
@@ -103,10 +102,6 @@ export function Requirements({
   )
 }
 
-/**
- * The one thing the viewer can do about a call, wherever it is shown: ask,
- * answer the group's invitation, or read where they stand.
- */
 export function CallAction({
   call,
   viewerId,
@@ -258,7 +253,7 @@ function InvitationAnswer({ callId, disabled }: { callId: string; disabled: bool
   )
 }
 
-/** A captain names the team they bring; accepting makes it a team of the championship. */
+/** Accepting makes it a team of the championship. */
 function TeamEntryForm({ callId }: { callId: string }) {
   const intl = useIntl()
   const [name, setName] = useState('')

@@ -24,10 +24,7 @@ const areas = [
   { area: 'media', label: 'venue.area.media', to: '/app/campo/$venueId/midia' },
 ] as const satisfies readonly { area: VenueArea; label: MessageKey; to: string }[]
 
-/**
- * The frame of one venue: its name and where it is, with its areas as chips.
- * Each area is its own URL. A venue belongs to no group, so it wears none.
- */
+/** A venue belongs to no group, so it wears none. */
 export function VenueHub({
   venue,
   access,
@@ -45,17 +42,13 @@ export function VenueHub({
   const intl = useIntl()
   const bookings = useBookings(venue.id)
   const from = useNow()
-  /* What waits for the venue's answer: a manager sees it from any area. */
+  /* A manager sees what waits for an answer from any area. */
   const waiting = access.manages
     ? bookings.filter((booking) => booking.status === 'requested' && booking.endsAt > from).length
     : 0
 
   return (
     <div className={cn('@container/hub', fill && 'flex h-dvh flex-col')}>
-      {/*
-       * The hub lays out for the width it gets, not the window's: a side panel
-       * beside it can leave a wide window with a narrow column.
-       */}
       <header className="z-20 shrink-0 border-b border-border bg-surface">
         <div className="flex w-full flex-col gap-1 pb-2 @5xl/hub:flex-row @5xl/hub:items-center @5xl/hub:gap-6 @5xl/hub:py-2 @5xl/hub:pr-8">
           <div className="flex min-h-16 min-w-0 flex-1 items-center gap-2 px-4 @2xl/hub:px-8">
@@ -84,7 +77,6 @@ export function VenueHub({
           </div>
           <nav
             aria-label={intl.formatMessage({ id: 'venue.areas' })}
-            /* A phone scrolls the areas sideways in one row instead of stacking them. */
             className="scroll-strip flex gap-1.5 overflow-x-auto px-4 max-md:[&>*]:shrink-0 md:flex-wrap @2xl/hub:px-8 @5xl/hub:flex-nowrap @5xl/hub:px-0"
           >
             {areas.map((item) => (

@@ -3,9 +3,6 @@ import { Link, createFileRoute, notFound } from '@tanstack/react-router'
 import { catalog } from './-index/registry'
 import { pageHead } from '@/lib/head'
 
-/*
- * Dev-only component catalog. Available in `vite dev`, or in a build made with VITE_CATALOG=1.
- */
 const enabled = import.meta.env.DEV || import.meta.env.VITE_CATALOG === '1'
 
 export const Route = createFileRoute('/catalog/')({

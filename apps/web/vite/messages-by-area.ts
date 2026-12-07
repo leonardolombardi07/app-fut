@@ -4,17 +4,11 @@ import { pathToFileURL } from 'node:url'
 import { type Plugin } from 'vite'
 
 /*
- * Messages travel with the code that shows them. For every module, this
- * plugin finds the message ids it names, as a literal (`'stats.title'`) or
- * the fixed start of one (`` `position.${p}` ``, `'position.' + p`), and
- * prepends an import of each pt-BR area they come from, handed to
- * `addMessages`. An area so lands in the chunk that uses it, and is there
- * before anything the module exports can render: no loading step, no flash
- * of ids.
- *
- * So an id is never built from a variable prefix: one no loaded module named
- * is reported missing by react-intl. An id named in first-script code pulls
- * its whole area into the first script (AGENTS.md "Performance").
+ * Each module gets an import of every pt-BR area whose ids it names, as a
+ * literal or the fixed start of one, so the area is in its chunk before it
+ * renders. So an id is never built from a variable prefix: one no loaded
+ * module named is reported missing by react-intl. An id named in first-script
+ * code pulls its whole area into the first script (AGENTS.md "Performance").
  */
 
 const app = resolve(import.meta.dirname, '..')
@@ -23,7 +17,6 @@ const store = resolve(app, 'src/lib/messages.ts')
 
 type Area = { file: string; exportName: string }
 
-/** Every message id, and the area it is in. */
 async function readAreas(): Promise<Map<string, Area>> {
   const byKey = new Map<string, Area>()
   const files = readdirSync(areasDir).filter((name) => name.endsWith('.ts') && name !== 'index.ts')
@@ -76,7 +69,6 @@ function cookedOf(quasi: unknown): string | undefined {
   return typeof value.cooked === 'string' ? value.cooked : undefined
 }
 
-/** Every string literal and template start in a parsed module. */
 function textsIn(node: unknown, found: Text[]): Text[] {
   if (Array.isArray(node)) {
     for (const child of node) textsIn(child, found)
@@ -103,10 +95,8 @@ function textsIn(node: unknown, found: Text[]): Text[] {
   return found
 }
 
-/** Looks like an id or the start of one: `stats.title`, `position.`. */
 const idLike = /^[a-zA-Z][\w-]*\.[\w.-]*$/
 
-/** The areas a module names ids from. */
 function areasIn(
   texts: readonly Text[],
   byKey: ReadonlyMap<string, Area>,
@@ -128,7 +118,6 @@ function areasIn(
   return found
 }
 
-/** The app's and the workspace packages' own source, not the messages themselves. */
 function isSource(id: string): boolean {
   const path = (id.split('?')[0] ?? '').replaceAll('\\', '/')
   return (

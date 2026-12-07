@@ -1,8 +1,7 @@
 /*
- * Renders the brand's files in `apps/web/public`: the favicons, the app icons
- * and the 1200x630 share image, from the in-app mark's geometry and the
- * messages, so the name is written in one place. A local Chrome or Edge draws
- * them on a canvas; set CHROME_PATH if neither is found.
+ * Renders the brand's files in `apps/web/public` from the in-app mark's
+ * geometry and the messages, so the name is written in one place. A local
+ * Chrome or Edge draws them; set CHROME_PATH if neither is found.
  *
  *   node apps/web/scripts/brand-assets.ts
  *
@@ -37,7 +36,6 @@ const fontFile = join(
   'node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-900-normal.woff2',
 )
 
-/** Every raster file: its name, its side (or the share image's size), and how it is drawn. */
 const rasters = [
   { file: 'favicon-16.png', width: 16, height: 16, kind: 'tile' },
   { file: 'favicon-32.png', width: 32, height: 32, kind: 'tile' },
@@ -51,7 +49,7 @@ const rasters = [
   { file: 'og.png', width: 1200, height: 630, kind: 'share' },
 ] as const
 
-/** The three sizes packed into favicon.ico, for whatever ignores the SVG. */
+/** Packed into favicon.ico, for whatever ignores the SVG. */
 const icoSizes = ['favicon-16.png', 'favicon-32.png', 'favicon-48.png'] as const
 
 function findChrome(): string {
@@ -241,7 +239,7 @@ function ico(pngs: readonly Buffer[]): Buffer {
   return Buffer.concat([header, ...entries, ...pngs])
 }
 
-/** The tab icon most browsers use: crisp at every size, and the source of truth for the look. */
+/** The tab icon most browsers use. */
 function svg(): string {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${logoSize} ${logoSize}">`,

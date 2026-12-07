@@ -30,11 +30,7 @@ import { pageHead } from '@/lib/head'
 import { TeamNamesProvider, useTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/*
- * Public championship page: tables, brackets, games and scorers, shareable
- * by link and read-only. No ratings, ties or ages ever reach it.
- * Client-rendered in the mock phase; server-rendered and indexed once the API exists.
- */
+/* Public and read-only. No ratings, ties or ages ever reach it. */
 export const Route = createFileRoute('/c/$competitionId/')({
   ssr: false,
   params: { parse: (raw) => ({ competitionId: CompetitionId.parse(raw.competitionId) }) },
@@ -154,7 +150,6 @@ function PublicTab({ championship, tab }: { championship: Championship; tab: Tab
   const { competition, view, teams, matches, events } = championship
   const settled = settledTies(view)
   const zonesFor = useZonesFor(competition)
-  /* Every venue's courts, named with their venue when there is more than one. */
   const listed = placeCourts(venues, competitionPlaces(competition))
   const courts = listed.flatMap(({ venue, courts: here }) =>
     here.map((court) => ({

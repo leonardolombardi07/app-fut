@@ -29,14 +29,9 @@ import {
 } from '@/lib/data'
 import { StripArrows } from '@/components/ui/strip-arrows'
 
-/** What is shown: everything, the place as a whole, or one court. */
 type Filter = 'all' | 'place' | CourtId
 
-/**
- * The venue's own photos and videos, of the place or of one court. Anyone
- * reads them; whoever may edit the venue adds, captions and takes them down.
- * Each file is prepared on the device and uploaded before it is shown.
- */
+/** Each file is prepared on the device and uploaded before it is shown. */
 export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const media = shownVenueMedia(useVenueMedia(venue.id))
@@ -208,7 +203,7 @@ export function Gallery({ venue, editable }: { venue: Venue; editable: boolean }
   )
 }
 
-/** One photo or video, large, with what it shows. Its caption and court are edited live. */
+/** Its caption and court are edited live. */
 function Viewer({
   venue,
   media,

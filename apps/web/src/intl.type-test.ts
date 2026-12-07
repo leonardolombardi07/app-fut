@@ -1,9 +1,6 @@
 import type { MessageDescriptor } from 'react-intl'
 
-/*
- * Checked by `tsc`: if message ids stop being typed (see intl.d.ts), the
- * directive below becomes unused and type-check fails.
- */
+/* If message ids stop being typed (intl.d.ts), the directive below is unused and type-check fails. */
 
 export const known: MessageDescriptor = { id: 'home.next' }
 

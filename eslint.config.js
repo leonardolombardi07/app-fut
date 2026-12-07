@@ -3,12 +3,10 @@ import formatjs from 'eslint-plugin-formatjs'
 import tseslint from 'typescript-eslint'
 
 /*
- * In flat config, a later block that sets the same rule REPLACES the earlier
- * options for the files it matches. Each file set therefore gets exactly one
- * entry per rule, built from the lists below.
+ * A later block that sets the same rule REPLACES the earlier options for the
+ * files it matches, so each file set gets exactly one entry per rule.
  */
 
-/** No package may import from an app. */
 const appImports = { group: ['**/apps/**', '@repo/web'], message: 'Packages never import an app.' }
 
 /** @repo/domain is pure (architecture.md 3 "Repository"). */
@@ -31,7 +29,6 @@ const impureForDomain = {
   message: '@repo/domain is pure: no framework, database, network or Node imports.',
 }
 
-/** Components never write to collections; they call commands from @/lib/data. */
 const collectionInternals = {
   group: ['@/lib/data/collections', '**/lib/data/collections'],
   message: 'Read with the hooks and write with the commands exported from @/lib/data.',

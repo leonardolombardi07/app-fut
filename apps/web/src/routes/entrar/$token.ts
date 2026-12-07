@@ -1,9 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
 
-/*
- * A sign-in link: opening it starts the session and goes on to the app. A link
- * that is not one goes to the page that says how to get in.
- */
 export const Route = createFileRoute('/entrar/$token')({
   server: {
     handlers: {

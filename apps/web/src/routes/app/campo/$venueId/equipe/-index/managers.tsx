@@ -10,12 +10,7 @@ import { space } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { Section } from '../../../../-shared/screen'
 
-/**
- * Who manages the venue: the accounts of its club. They edit its page, keep
- * its prices and answer what is asked of its courts. A manager adds another
- * and takes one off; the last one stays. Confirmed first: who runs a place
- * is a statement others act on.
- */
+/** The last manager stays. Confirmed first: who runs a place is a statement others act on. */
 export function Managers({
   venue,
   club,

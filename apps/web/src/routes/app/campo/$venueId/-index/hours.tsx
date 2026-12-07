@@ -22,12 +22,12 @@ import { Section } from '../../../-shared/screen'
 /* Read Monday first, as a week of games is planned. */
 const week: readonly Weekday[] = [1, 2, 3, 4, 5, 6, 0]
 
-/** Today at the venue, in its own time zone. */
+/** In the venue's own time zone. */
 function todayAt(venue: Pick<Venue, 'timeZone'>, at: string): number {
   return new Date(`${calendarDay(Date.parse(at), venue.timeZone)}T12:00:00Z`).getUTCDay()
 }
 
-/** When it opens each day. An empty list is "not known", never "closed every day". */
+/** An empty list is "not known", never "closed every day". */
 export function Hours({ venue, editable }: { venue: Venue; editable: boolean }) {
   const intl = useIntl()
   const [editing, setEditing] = useState(false)
@@ -166,7 +166,7 @@ function HoursSheet({ venue, onClose }: { venue: Venue; onClose: () => void }) {
   )
 }
 
-/** A time saved on leaving the field: half typed is not a change. */
+/** Saved on leaving the field: half typed is not a change. */
 function TimeField({
   label,
   value,

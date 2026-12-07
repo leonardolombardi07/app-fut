@@ -5,11 +5,7 @@ import { buttonClass } from '@/components/ui/button'
 import { cookieValue, viewerCookie } from '@/lib/data/wire'
 import { pageHead } from '@/lib/head'
 
-/*
- * How to get in, for someone without a session: through a sign-in link the
- * operator made (`/entrar/{token}`). Interim, like the links (docs/backend.md):
- * real sign-in replaces both.
- */
+/* Interim, like the sign-in links (docs/backend.md): real sign-in replaces both. */
 export const Route = createFileRoute('/entrar/')({
   head: () => pageHead({ title: 'meta.signIn.title', hidden: true }),
   component: SignIn,

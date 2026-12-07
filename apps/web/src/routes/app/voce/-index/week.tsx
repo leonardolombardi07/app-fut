@@ -39,7 +39,7 @@ import { Section } from '../../-shared/screen'
 import { AnswerPanel, SessionSummary } from '../../-shared/session-panel'
 import { competitionTeamName } from '@/lib/team-label'
 
-/** How many coming dates the week shows: the next week or two of someone who plays a lot. */
+/** The next week or two of someone who plays a lot. */
 const shown = 8
 
 type Item =
@@ -65,19 +65,13 @@ type Item =
 const rowClass =
   'flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
-/**
- * What the person has coming, across all their groups: every pelada of a
- * group they are in (and any other they said yes to) with where they stand,
- * and their teams' championship games. A pelada is answered right here;
- * peladas they said no to are left out. Descobrir sits in its heading from
- * tablets up, and as its last row on a phone, by the thumb.
- */
+/** Peladas they said no to are left out. On a phone Descobrir is its last row, by the thumb. */
 export function Week({
   viewerId,
   quiet = false,
 }: {
   viewerId: PlayerId
-  /** Says nothing when there is nothing coming, for someone in no group. */
+  /** For someone in no group. */
   quiet?: boolean
 }) {
   const intl = useIntl()
@@ -149,8 +143,7 @@ export function Week({
 
   /*
    * Looked up among the coming peladas, not the rows: saying no takes the row
-   * out of the week, and the sheet must stay for the person to see it, or
-   * answer again.
+   * out of the week, and the sheet must stay.
    */
   const openSession = upcoming.find((session) => session.id === answering)
   const openGroup = groups.find((group) => group.id === openSession?.groupId)
@@ -298,9 +291,8 @@ export function Week({
 }
 
 /**
- * The answer to one pelada, without leaving the week. It is the same panel as
- * on the group's home, with the same entry rules, so that group's insights are
- * computed here, once, and only while the sheet is open.
+ * The same panel as on the group's home, with the same entry rules, so that
+ * group's insights are computed here, once, and only while the sheet is open.
  */
 function AnswerSheet({
   session,

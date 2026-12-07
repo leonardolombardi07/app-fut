@@ -9,11 +9,7 @@ import { useFormat } from '@/lib/format'
 import { actionClass, actionIconClass, CardActions, openClass } from './card-actions'
 import { LedgerIcon } from '../-shared/destination-icons'
 
-/*
- * The Caixa card, loaded the first time it opens. What the viewer owes comes
- * first and is impossible to miss (as on the home's banner and the rail's
- * badge): the point is that they pay. Base register: no volt, plain words.
- */
+/* What the viewer owes comes first: the point is that they pay. Base register. */
 
 export function LedgerMenu({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const intl = useIntl()
