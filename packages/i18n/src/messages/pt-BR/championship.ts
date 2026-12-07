@@ -434,12 +434,16 @@ export const championship = {
   'championship.dates.dayOutside': 'Escolha um horário entre {start} e {end}.',
   'championship.dates.error': 'O fim vem depois do início, em até dois anos.',
   'championship.dates.outside':
-    '{count, plural, one {# jogo marcado fica fora dessas datas. Nada muda sozinho: reagende ou adie esse jogo antes.} other {# jogos marcados ficam fora dessas datas. Nada muda sozinho: reagende ou adie esses jogos antes.}}',
-  'championship.dates.outside.played':
-    '{count, plural, one {# já foi jogado e não muda: as datas precisam incluir esse jogo.} other {# já foram jogados e não mudam: as datas precisam incluir esses jogos.}}',
+    '{count, plural, one {# jogo marcado fica fora dessas datas.} other {# jogos marcados ficam fora dessas datas.}} Mude as datas pelo topo do campeonato para decidir o que fazer com {count, plural, one {ele} other {eles}}.',
+  'championship.dates.outside.warn':
+    '{count, plural, one {# jogo marcado fica fora dessas datas. Ele não muda de horário sozinho: ao salvar, volta para "sem data" e espera um novo agendamento.} other {# jogos marcados ficam fora dessas datas. Eles não mudam de horário sozinhos: ao salvar, voltam para "sem data" e esperam um novo agendamento.}}',
+  'championship.dates.outside.blocked':
+    '{count, plural, one {# jogo já jogado ou em andamento fica fora dessas datas e não muda: escolha datas que incluam esse jogo.} other {# jogos já jogados ou em andamento ficam fora dessas datas e não mudam: escolha datas que incluam esses jogos.}}',
   'championship.dates.outside.playedTag': 'já jogado',
-  'championship.dates.outside.postpone':
-    '{count, plural, one {Adiar esse jogo} other {Adiar esses # jogos}}',
+  'championship.dates.outside.liveTag': 'em andamento',
+  'championship.dates.outside.save':
+    '{count, plural, one {Salvar e deixar # jogo sem data} other {Salvar e deixar # jogos sem data}}',
+  'championship.dates.outside.back': 'Voltar e manter os jogos',
   'championship.dates.edit': 'Mudar as datas',
   'championship.dates.sheet.title': 'Datas do campeonato',
   'championship.dates.save': 'Salvar datas',

@@ -4285,11 +4285,19 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (!sameDates(datesOf(competition), input.before)) {
       refuse('conflict', 'Someone changed these dates')
     }
-    if (
-      gamesOutside(competition, input.after, competitionMatches(ctx, competition.id)).length > 0
-    ) {
-      refuse('conflict', 'A planned game kicks off outside these dates: move it first')
+    const outside = gamesOutside(competition, input.after, competitionMatches(ctx, competition.id))
+    /* Everything is checked before anything is written. */
+    for (const match of outside) {
+      if (!matchEdits(competition, match, played(ctx, match)).has('schedule')) {
+        refuse('conflict', 'A game played or in progress falls outside these dates')
+      }
     }
+    const agreed = new Set(input.unschedule)
+    if (outside.length !== agreed.size || outside.some((match) => !agreed.has(match.id))) {
+      refuse('conflict', 'The games outside these dates are not the ones agreed to')
+    }
+    /* Only the date goes: the court, the referee and the rest of the plan stay for the new one. */
+    for (const match of outside) applyPlan(ctx, match, { ...planOf(match), scheduledAt: null })
     ctx.db.put('competitions', { ...competition, ...input.after })
   },
 
@@ -5132,6 +5140,7 @@ const historied = [
   'issueRuling',
   'changeStages',
   'changeCompetitionSettings',
+  'setCompetitionDates',
   'startSeason',
   /* Through a call, a team or a player joins a championship. */
   'decideApplication',
@@ -5270,6 +5279,19 @@ function historyOf(name: Historied, ctx: Context, data: unknown, before: Before)
       const parts = settingsParts(parsed.before, parsed.after)
       if (parts.length === 0) return []
       return [{ competitionId: parsed.competitionId, body: { kind: 'settings', parts }, teams: [] }]
+    }
+    case 'setCompetitionDates': {
+      /* Only the games it took the date from: the dates themselves are not history. */
+      const { competitionId, unschedule } = commands.setCompetitionDates.input.parse(input)
+      if (unschedule.length === 0) return []
+      const changes = unschedule.map((matchId) => ({ matchId, parts: ['time' as const] }))
+      const teams = unschedule.flatMap((matchId) => teamsOfMatch(ctx, matchId))
+      /* A line holds 200 games, as one `planMatches` does. */
+      return Array.from({ length: Math.ceil(changes.length / 200) }, (_, index) => ({
+        competitionId,
+        body: { kind: 'planned' as const, changes: changes.slice(index * 200, index * 200 + 200) },
+        teams: [...new Set(teams)],
+      }))
     }
     case 'startSeason': {
       const { seriesId, season, divisions } = commands.startSeason.input.parse(input)

@@ -305,12 +305,14 @@ export function changeSettings(input: {
 }
 
 /**
- * When the championship starts and ends: compare-and-set. Refused while a
- * planned game would kick off outside them.
+ * When the championship starts and ends: compare-and-set. `unschedule` names
+ * the planned games outside the new dates that the organizer agreed to send
+ * back to "sem data"; without them the change is refused while any is outside.
  */
 export function setCompetitionDates(input: {
   competitionId: CompetitionId
   after: CompetitionDates
+  unschedule?: readonly MatchId[]
 }): Promise<boolean> {
   const competition = collections().competitions.get(input.competitionId)
   if (!competition) return Promise.resolve(reportStale())
@@ -320,6 +322,7 @@ export function setCompetitionDates(input: {
     competitionId: input.competitionId,
     before,
     after: input.after,
+    unschedule: [...(input.unschedule ?? [])],
   })
 }
 

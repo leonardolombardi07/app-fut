@@ -1787,16 +1787,26 @@ export const commands = {
    * yet). Compare-and-set. A game keeps its court: the court names its venue.
    */
   /**
-   * When it starts and when it ends, compare-and-set. Refused while a planned
-   * game would kick off outside: it is moved, or postponed, first.
+   * When it starts and when it ends, compare-and-set. A change never gives a
+   * game another time. The planned games that would kick off outside the new
+   * dates are named in `unschedule`, as the organizer saw and agreed to them:
+   * they lose their date and wait to be scheduled again, with one line in the
+   * history. Refused if the list is not exactly those games (one moved since,
+   * or another came in), and always while a game already played or in
+   * progress would fall outside: the dates have to keep it.
    */
   setCompetitionDates: command({
     input: z.object({
       competitionId: CompetitionId,
       before: CompetitionDates,
       after: CompetitionDates,
+      unschedule: z
+        .array(MatchId)
+        .max(2000)
+        .refine((ids) => new Set(ids).size === ids.length, 'A game is listed once')
+        .default([]),
     }),
-    touches: ['competitions'],
+    touches: ['competitions', 'matches', 'competitionLog'],
   }),
   /* Wave 16, the championship's overview: its description and its awards. */
   /** What the organizers write about a championship, or `null` to take it away. */
