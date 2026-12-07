@@ -1,5 +1,7 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import type * as Pglite from '@electric-sql/pglite'
 import postgres from 'postgres'
+import { noteQuery } from './context'
 
 /*
  * The one connection to Postgres. Server only: reached through a dynamic
@@ -18,6 +20,16 @@ export type Row = Readonly<Record<string, unknown>>
 /** Runs statements, either on its own or inside a transaction. */
 export type Queryable = {
   query: (text: string, params?: readonly Param[]) => Promise<Row[]>
+}
+
+/** Run a statement, counting it and its time into the request being answered. */
+async function timed(run: () => Promise<Row[]>): Promise<Row[]> {
+  const started = performance.now()
+  try {
+    return await run()
+  } finally {
+    noteQuery(performance.now() - started)
+  }
 }
 
 export type Database = Queryable & {
@@ -49,20 +61,23 @@ function open(url: string): Database {
   })
   return {
     async query(text, params = []) {
-      return await sql.unsafe<Row[]>(text, [...params])
+      return await timed(() => sql.unsafe<Row[]>(text, [...params]))
     },
     async transaction(work) {
       /* The driver's own type unwraps arrays of queries; `work` returns a plain value. */
       let result: { value: Awaited<ReturnType<typeof work>> } | undefined
-      await sql.begin(async (tx) => {
-        result = {
-          value: await work({
-            async query(text, params = []) {
-              return await tx.unsafe<Row[]>(text, [...params])
-            },
-          }),
-        }
-      })
+      /* Bound, so the request's context reaches the statements even when the driver queues the callback. */
+      await sql.begin(
+        AsyncLocalStorage.bind(async (tx: postgres.TransactionSql) => {
+          result = {
+            value: await work({
+              async query(text, params = []) {
+                return await timed(() => tx.unsafe<Row[]>(text, [...params]))
+              },
+            }),
+          }
+        }),
+      )
       if (result === undefined) throw new Error('The transaction ended without a result')
       return result.value
     },
@@ -93,17 +108,19 @@ function openLocal(folder: string): Database {
   return {
     async query(text, params = []) {
       const local = await opening
-      return (await local.query<Row>(text, [...params])).rows
+      return await timed(async () => (await local.query<Row>(text, [...params])).rows)
     },
     async transaction(work) {
       const local = await opening
       /* One connection: a query made outside while this runs waits for it to end. */
-      return await local.transaction((tx) =>
-        work({
-          async query(text, params = []) {
-            return (await tx.query<Row>(text, [...params])).rows
-          },
-        }),
+      return await local.transaction(
+        AsyncLocalStorage.bind((tx: Pglite.Transaction) =>
+          work({
+            async query(text, params = []) {
+              return await timed(async () => (await tx.query<Row>(text, [...params])).rows)
+            },
+          }),
+        ),
       )
     },
   }

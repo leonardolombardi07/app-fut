@@ -110,6 +110,7 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `DATABASE_URL` | server | Postgres (pooled endpoint), or `pglite://./.data/pglite` for a local folder. Unset = the API answers 503; there is no fallback. |
 | `ADMIN_TOKEN` | server | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
 | `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
+| `VERCEL_GIT_COMMIT_SHA`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION`, `VERCEL_ENV` | build and server, set by Vercel | Read into every log line and `/api/health` (`docs/operations.md`). Off Vercel the commit comes from `git`. |
 
 ## Status
 
@@ -146,6 +147,49 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     A visitor's `players` include whoever the championship's rows
     name, organizers who recorded events among them (names only). `/sair` forgets the session in
     the browser but the sign-in link stays good until real sign-in replaces it. Next: package 2.
+- 2026-12-07: **package 2 done** (observability). How to use it: `docs/operations.md`.
+  - Server: `observe.ts` wraps `/api/v1/*`, `/api/admin/*`, `/api/health`, `/entrar/{token}` and
+    `/sair`: a context in `AsyncLocalStorage` (`context.ts`; request id from a sane `x-request-id`,
+    trace id from `traceparent`), one wide JSON line per request on stdout (route as a pattern,
+    actor, client, command, outcome, seq, rows, db time and count, lock wait, deployment), and
+    `x-request-id` plus `server-timing` on every answer. `sql.ts` times every statement,
+    `store.ts` the lock wait, rows and seq. Refused commands and uploads, 5xx and unknown sign-in
+    links go to `store_events` (30 days, pruned hourly per instance), with `request_id` and
+    `duration_ms` added to `store_commands`. `GET /api/health`. `admin.ts` and `backend.mjs`:
+    `commands`, `events`, `find <code>` with time (`--around 20:10`), person, command, request
+    and kind filters, `--json`.
+  - Client (real build only): `apiFetch` sends a request id per request; `ApiRequestError`
+    carries the id back (also for a fetch that never got an answer); the failure notice shows
+    "Código" and its first 8 characters. `lib/telemetry`: a listener stub in the first script,
+    and a reporter loaded when idle that batches errors (uncaught, rejections, error boundaries)
+    and one web-vitals event per page to `POST /api/v1/telemetry` (bounded and rate-limited).
+  - Verified on a production build with PGlite: a refusal made in the UI (an invite by a person
+    code that changed meanwhile) showed "Código b3630255"; `find b3630255` returned the request,
+    command, command id, actor (by name), 404 `notFound` and its message. Applied commands listed
+    with request id and duration; their stdout lines carry every field and no name, token, body
+    or connection string. Errors thrown and rejected in the browser console arrived as
+    `client.error` with route `/app/grupo/$groupId/jogadores/` and the build commit; vitals
+    arrived on navigation. The telemetry endpoint answered 429 past 30 reports per client and 400
+    to a malformed batch. `/api/health` 200 with seq; 503 `unconfigured` with `DATABASE_URL` unset
+    (and `unreachable` before `setup`). `.output/public` has neither `pg_advisory_xact_lock` nor
+    `store_rows`. First script (gzip, root preloads): prototype 237,743 -> 238,004 B (+261),
+    real 237,794 -> 238,248 B (+454). The default build still runs on the mock service worker and
+    never loads the reporter. `pnpm check` green.
+    A real 500 (a table renamed away under a running server) answered `{failed:true}` with its
+    request id; `find` returned it as `error` with the Postgres message and stack, and its line
+    reported no `changeSeq` (the write rolled back; fixed in the second commit, it used to). A
+    sign-in link that is not one was kept as `refused` `unknownLink` on `/entrar/{token}`, the
+    token nowhere in the row or the log. With dummy `VERCEL_DEPLOYMENT_ID`, `VERCEL_REGION` and
+    `VERCEL_ENV` they appeared in the lines and in `/api/health`, whose 200 carries
+    `cache-control: public, max-age=5, s-maxage=5`. A request id sent by the caller is kept.
+  - **Not exercised**: the `postgres` driver path (the context reaches its transactions through
+    `AsyncLocalStorage.bind`); an error-boundary report (same path as the console errors);
+    `sendBeacon` on closing a tab (vitals were seen sent on navigation); the notice with its code
+    at 360, 768 and 1920 wide (seen only at the pane's width, about 1024).
+  - **Open**: run `setup` once on any existing database before deploying this (new columns in
+    `store_commands`; package 3 turns this into migrations). The client rate limit trusts the
+    client id the browser sends; the per-everyone and per-instance caps bound a flood. A command
+    that timed out on the client (20 s) shows no code. Next: package 3.
 
 ## Running it locally
 

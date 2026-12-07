@@ -4,15 +4,17 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  useRouter,
   useRouterState,
 } from '@tanstack/react-router'
-import { type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { NavigationProgress } from '@/components/ui/navigation-progress'
 import { TooltipProvider } from '@/components/ui/tooltip'
 /* Not the barrel: this layout is on every page, and the barrel is the whole data layer. */
 import { Toaster } from '@/lib/data/toaster'
 import { siteHead } from '@/lib/head'
 import { IntlProvider } from '@/lib/intl'
+import { startTelemetry } from '@/lib/telemetry'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -31,6 +33,11 @@ export const Route = createRootRoute({
 })
 
 function RootComponent() {
+  const router = useRouter()
+  useEffect(() => {
+    /* A route as its pattern (`/app/$groupId/`): an address may hold ids and tokens. */
+    startTelemetry(() => router.state.matches.at(-1)?.fullPath ?? null)
+  }, [router])
   return (
     <RootDocument>
       <IntlProvider>

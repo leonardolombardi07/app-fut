@@ -1,3 +1,4 @@
+import { requestIdHeader } from '@repo/domain'
 import {
   changeSeqHeader,
   clientHeader,
@@ -75,15 +76,51 @@ function sessionLost(): void {
   if (pathname !== '/entrar') window.location.replace('/entrar')
 }
 
-/** `fetch` for the real API's paths. */
+/** The page's client id, for its error reports: a beacon carries no headers. */
+export function currentClientId(): string {
+  return thisClient()
+}
+
+let lastRequest: string | undefined
+
+/**
+ * The id of the last request this page made to the API, as the server
+ * answered it. Only for error reports, to place them beside the API's logs: a
+ * failure carries its own request's id, since the feed's polling moves this on.
+ */
+export function lastRequestId(): string | undefined {
+  return lastRequest
+}
+
+/** A request that got no answer, with the id it was sent under: the server may have logged it. */
+class Unanswered extends Error {
+  constructor(
+    cause: unknown,
+    readonly requestId: string,
+  ) {
+    super(cause instanceof Error ? cause.message : 'Network error', { cause })
+    this.name = cause instanceof Error ? cause.name : 'Unanswered'
+  }
+}
+
+/** `fetch` for the real API's paths. Every request goes with an id of its own. */
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers)
+  const requestId = crypto.randomUUID()
+  headers.set(requestIdHeader, requestId)
   headers.set(clientHeader, thisClient())
   if (!signedIn()) {
     const address = publicAddress()
     if (address !== undefined) headers.set(publicCompetitionHeader, address)
   }
-  const response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  lastRequest = requestId
+  let response: Response
+  try {
+    response = await fetch(path, { ...init, headers, credentials: 'same-origin' })
+  } catch (error) {
+    throw new Unanswered(error, requestId)
+  }
+  lastRequest = response.headers.get(requestIdHeader) ?? requestId
   if ((init.method ?? 'GET') === 'GET') {
     if (response.status === 401) sessionLost()
     const seq = response.headers.get(changeSeqHeader)

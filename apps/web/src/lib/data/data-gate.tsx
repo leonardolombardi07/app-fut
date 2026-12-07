@@ -1,7 +1,8 @@
 import { CatchBoundary, type ErrorComponentProps } from '@tanstack/react-router'
-import { Suspense, type ReactNode } from 'react'
+import { Suspense, useEffect, type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
+import { reportCaught } from '@/lib/telemetry'
 import { DataLoadFailed, useDataState } from './ready'
 import { startRealtime } from './signals'
 
@@ -82,7 +83,15 @@ export function DataBoundary({ fallback, children }: { fallback: ReactNode; chil
 }
 
 function DataError({ error }: ErrorComponentProps) {
-  if (error instanceof DataLoadFailed) return <Failed />
+  if (error instanceof DataLoadFailed) return <ReportedFailure error={error} />
   /* Not ours: on to the next boundary, as if this one were not here. */
   throw error
+}
+
+/** The data could not be loaded, and the boundary caught it: say so, and report it. */
+function ReportedFailure({ error }: { error: DataLoadFailed }) {
+  useEffect(() => {
+    reportCaught(error)
+  }, [error])
+  return <Failed />
 }

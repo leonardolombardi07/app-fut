@@ -4,6 +4,7 @@ import {
   apiPaths,
   fileNameHeader,
   photoPixels,
+  requestIdHeader,
   resources,
   type ApiErrorCode,
   type AttachmentId,
@@ -30,10 +31,19 @@ export class ApiRequestError extends Error {
     readonly code: ApiErrorCode | 'network' | 'contract',
     message: string,
     readonly status?: number,
+    /** The request's id, when one is known: its first characters are what a failure notice shows. */
+    readonly requestId?: string,
   ) {
     super(message)
     this.name = 'ApiRequestError'
   }
+}
+
+/** The id a `fetch` that threw had sent, if the client's `fetch` put one on its error. */
+function requestIdOf(error: unknown): string | undefined {
+  return error instanceof Error && 'requestId' in error && typeof error.requestId === 'string'
+    ? error.requestId
+    : undefined
 }
 
 export type ApiClientOptions = {
@@ -98,9 +108,20 @@ async function failure(response: Response): Promise<ApiRequestError> {
     body = undefined
   }
   const parsed = ApiError.safeParse(body)
+  const requestId = response.headers.get(requestIdHeader) ?? undefined
   return parsed.success
-    ? new ApiRequestError(parsed.data.error.code, parsed.data.error.message, response.status)
-    : new ApiRequestError('contract', `Unexpected response (${response.status})`, response.status)
+    ? new ApiRequestError(
+        parsed.data.error.code,
+        parsed.data.error.message,
+        response.status,
+        requestId,
+      )
+    : new ApiRequestError(
+        'contract',
+        `Unexpected response (${response.status})`,
+        response.status,
+        requestId,
+      )
 }
 
 /** The typed client for the contract in @repo/domain. The only way the UI reaches the API. */
@@ -112,7 +133,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     try {
       return await doFetch(baseUrl + path, init)
     } catch (error) {
-      throw new ApiRequestError('network', error instanceof Error ? error.message : 'Network error')
+      throw new ApiRequestError(
+        'network',
+        error instanceof Error ? error.message : 'Network error',
+        undefined,
+        requestIdOf(error),
+      )
     }
   }
 

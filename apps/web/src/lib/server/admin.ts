@@ -2,6 +2,9 @@ import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { PersonName, Player } from '@repo/domain'
 import { z } from 'zod'
 import { signInPath } from '@/lib/data/wire'
+import { note } from './context'
+import { listCommands, listEvents, pruneEvents, type Search } from './events'
+import { observe } from './observe'
 import { createTables } from './schema'
 import { createSignIn } from './session'
 import { NotConfigured, database } from './sql'
@@ -9,8 +12,8 @@ import { exportAll, operate, read } from './store'
 
 /*
  * What the operator does from outside the app, with `ADMIN_TOKEN`: create the
- * tables, add a person who can sign in, make a sign-in link, and take
- * everything out. `apps/web/scripts/backend.mjs` wraps these calls. There is
+ * tables, add a person who can sign in, make a sign-in link, read the command
+ * log and what went wrong (`docs/operations.md`), and take everything out. `apps/web/scripts/backend.mjs` wraps these calls. There is
  * no sign-up yet: people exist because an organizer or the operator added them.
  */
 
@@ -45,18 +48,54 @@ async function body(request: Request): Promise<unknown> {
 }
 
 /** A sign-in link's path. The caller knows the origin it reached the server by. */
+/** At most this many entries per answer; the newest ones. */
+const maxLimit = 500
+
+const SearchParams = z.object({
+  from: z.iso.datetime({ offset: true }).optional(),
+  to: z.iso.datetime({ offset: true }).optional(),
+  actor: z.string().min(1).max(100).optional(),
+  name: z.string().min(1).max(100).optional(),
+  command: z.string().min(1).max(100).optional(),
+  request: z.string().min(1).max(100).optional(),
+  kind: z.string().min(1).max(40).optional(),
+  limit: z.coerce.number().int().min(1).max(maxLimit).default(50),
+})
+
+/** A search from the query string, or why it is not one. */
+function searchOf(url: URL): Search | string {
+  const parsed = SearchParams.safeParse(Object.fromEntries(url.searchParams))
+  if (!parsed.success) return parsed.error.message
+  const { command, ...rest } = parsed.data
+  return { ...rest, commandId: command }
+}
+
 async function signInFor(playerId: string): Promise<string> {
   return `${signInPath}/${await createSignIn(playerId)}`
 }
 
 async function answer(request: Request): Promise<Response> {
   if (!allowed(request)) return json(401, { error: 'Wrong or missing admin token' })
-  const action = new URL(request.url).pathname.replace(/^\/api\/admin\//, '')
+  note({ caller: 'operator' })
+  const url = new URL(request.url)
+  const action = url.pathname.replace(/^\/api\/admin\//, '')
   const { method } = request
 
   if (action === 'setup' && method === 'POST') {
     await createTables(database())
+    await pruneEvents(true)
     return json(200, { ok: true })
+  }
+
+  if ((action === 'commands' || action === 'events') && method === 'GET') {
+    const search = searchOf(url)
+    if (typeof search === 'string') return json(400, { error: search })
+    return json(
+      200,
+      action === 'commands'
+        ? { commands: await listCommands(search) }
+        : { events: await listEvents(search) },
+    )
   }
 
   if (action === 'people' && method === 'GET') {
@@ -108,13 +147,21 @@ async function answer(request: Request): Promise<Response> {
   return json(404, { error: 'No such action' })
 }
 
-/** `/api/admin/**`. Never throws. */
-export async function handleAdmin(request: Request): Promise<Response> {
+async function answerSafely(request: Request): Promise<Response> {
   try {
     return await answer(request)
   } catch (error) {
-    if (error instanceof NotConfigured) return json(503, { error: error.message })
-    console.error('Admin request failed', error)
+    if (error instanceof NotConfigured) {
+      note({ outcome: 'unavailable' })
+      return json(503, { error: error.message })
+    }
+    /* Written down by `observe`, with its stack. */
+    note({ error })
     return json(500, { error: error instanceof Error ? error.message : 'Failed' })
   }
+}
+
+/** `/api/admin/**`, observed. Never throws. */
+export function handleAdmin(request: Request): Promise<Response> {
+  return observe(request, () => answerSafely(request))
 }
