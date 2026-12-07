@@ -1,6 +1,13 @@
-import { type TeamDraft, type TeamDraftContext } from '@repo/domain'
+import {
+  checkDraft,
+  type BoardTeam,
+  type DraftCheck,
+  type TeamDraft,
+  type TeamDraftContext,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { type IntlShape } from 'react-intl'
+import { type DraftBoard } from './draft-editor'
 
 /**
  * What differs in the words of a day's drafts and a championship's: who
@@ -60,4 +67,14 @@ export function ago(intl: IntlShape, at: string, now: string): string {
     }
   }
   return intl.formatMessage({ id: 'drafts.justNow' })
+}
+
+/**
+ * A draft read against who may be on the place's teams now. Someone the
+ * place's own teams keep (a championship's roster keeps who left the group)
+ * is never counted as gone, so using a copy of the teams drops nobody.
+ */
+export function draftCheck(board: DraftBoard, teams: readonly BoardTeam[]): DraftCheck {
+  const check = checkDraft(teams, board.squad.poolIds)
+  return { ...check, gone: check.gone.filter((id) => !board.stays.has(id)) }
 }

@@ -142,12 +142,14 @@ export function draftForDay(teams: readonly BoardTeam[], gone: readonly PlayerId
  * Why a draft cannot become a championship's teams, or `undefined` when it
  * can. Games already played never change (each kept who played when it
  * started), so rosters move freely; what a draft may not do is what
- * `changeCompetitionTeams` refuses: drop a team that has played (it
- * withdraws by a ruling instead), add a team once no team may join, change a
+ * `changeCompetitionTeams` refuses: drop a team that may no longer leave
+ * (it has played, or the first stage is under way: it withdraws by a ruling
+ * instead), add a team once no team may join, change a
  * team's size, or bring someone new onto a roster after registration closed.
  */
 export type DraftUseProblem =
-  | { kind: 'played'; teamIds: TeamId[] }
+  /** Teams that may not leave now (they have played, or the first stage is under way): only by withdrawing. */
+  | { kind: 'stays'; teamIds: TeamId[] }
   | { kind: 'noNewTeams' }
   | { kind: 'size' }
   | { kind: 'tooManyTeams' }
@@ -172,7 +174,7 @@ export function competitionDraftProblem(
       !kept.has(team.id) &&
       !mayRemoveTeam(competition, rules.matches, team.id, rules.played, state),
   )
-  if (stays.length > 0) return { kind: 'played', teamIds: stays.map((team) => team.id) }
+  if (stays.length > 0) return { kind: 'stays', teamIds: stays.map((team) => team.id) }
   const known = new Set(competition.teams.map((team) => team.id))
   if (teams.some((team) => !known.has(team.id)) && !mayAddTeams(competition, state)) {
     return { kind: 'noNewTeams' }

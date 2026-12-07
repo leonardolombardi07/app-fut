@@ -151,11 +151,10 @@ function Teams({ session }: { session: Session }) {
         <DraftsSheet
           open={listing}
           onOpenChange={setListing}
-          context={sketch.board.context}
+          board={sketch.board}
           drafts={drafts}
           dayTeams={day.play.teams}
           blockedBy={sketch.use.blockedBy}
-          squad={day.squad}
           openId={draft?.id}
           onOpen={openDraft}
         />

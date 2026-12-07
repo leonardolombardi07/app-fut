@@ -152,11 +152,10 @@ function Teams({
         <DraftsSheet
           open={listing}
           onOpenChange={setListing}
-          context={sketch.board.context}
+          board={sketch.board}
           drafts={drafts}
           dayTeams={data.teams}
           blockedBy={sketch.use.blockedBy}
-          squad={squad}
           openId={draft?.id}
           onOpen={openDraft}
         />

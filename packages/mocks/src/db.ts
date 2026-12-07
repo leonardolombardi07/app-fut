@@ -94,6 +94,11 @@ function upgraded(value: unknown): unknown {
     const { sessionId, ...review } = row
     return { ...review, about: { kind: 'session', sessionId } }
   }
+  /* A team draft from before championships had drafts (C16.18): its pelada becomes its context. */
+  if ('createdBy' in row && 'teams' in row && typeof row.sessionId === 'string') {
+    const { sessionId, ...draft } = row
+    return { ...draft, context: { kind: 'session', sessionId } }
+  }
   if (!('kit' in row)) return row
   const { kit, colour, ...rest } = row
   if (Array.isArray(rest.colours)) return rest

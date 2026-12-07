@@ -111,7 +111,7 @@ export const pelada = {
   'drafts.use.unplaced':
     '{count, plural, one {# presente fica sem time} other {# presentes ficam sem time}}.',
   'drafts.championship.help':
-    'Um rascunho é um esboço dos times: monte quantos quiser sem mexer nos times do campeonato. Quando um agradar, abra e toque em "Usar estes times". Os jogos já jogados nunca mudam, então um rascunho só pode ser usado se o campeonato aceitar a mudança: todo time que já jogou continua nele (um time só sai por desistência), um time novo só entra enquanto o campeonato aceita times, cada time tem o tamanho do campeonato e ninguém novo entra num elenco depois do fim das inscrições. Só quem organiza o campeonato vê os rascunhos.',
+    'Um rascunho é um esboço dos times: monte quantos quiser sem mexer nos times do campeonato. Quando um agradar, abra e toque em "Usar estes times". Os jogos já jogados nunca mudam, então um rascunho só pode ser usado se o campeonato aceitar a mudança: um time só sai enquanto o campeonato deixa (antes de jogar e antes de a primeira fase andar; depois, só por desistência), um time novo só entra enquanto o campeonato aceita times, cada time tem o tamanho do campeonato e ninguém novo entra num elenco depois do fim das inscrições. Só quem organiza o campeonato vê os rascunhos.',
   'drafts.championship.empty.hint': 'Monte os times à vontade, sem mexer nos times do campeonato.',
   'drafts.championship.full':
     'Este campeonato já tem {count} rascunhos. Exclua um para criar outro.',
@@ -124,9 +124,11 @@ export const pelada = {
   'drafts.championship.use.unplaced':
     '{count, plural, one {# inscrito fica sem time} other {# inscritos ficam sem time}}.',
   'drafts.championship.use.played': 'Os jogos já jogados não mudam.',
+  'drafts.championship.use.leaving':
+    '{count, plural, one {{names} sai do campeonato, com os jogos que ainda não jogou.} other {{names} saem do campeonato, com os jogos que ainda não jogaram.}}',
   'drafts.blocked': 'Não dá para usar',
-  'drafts.blocked.played':
-    '{count, plural, one {{names} já jogou e continua no campeonato: o rascunho precisa ter esse time.} other {{names} já jogaram e continuam no campeonato: o rascunho precisa ter esses times.}}',
+  'drafts.blocked.stays':
+    '{count, plural, one {{names} não pode mais sair do campeonato, só por desistência: o rascunho precisa ter esse time.} other {{names} não podem mais sair do campeonato, só por desistência: o rascunho precisa ter esses times.}}',
   'drafts.blocked.noNewTeams':
     'Nenhum time novo pode entrar no campeonato agora: o rascunho só pode ter os times que já existem.',
   'drafts.blocked.size':

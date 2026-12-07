@@ -30,6 +30,9 @@ export function useSessionDrafts(day: SessionDay): { board: DraftBoard; use: Dra
       bonds,
       insights,
       playersPerTeam: session.playersPerTeam,
+      stays: new Set(),
+      checksGone: true,
+      blank: [],
       mayAddTeams: true,
       setups,
       ties: { view: can('ties.view'), edit: can('ties.edit') },
@@ -40,7 +43,7 @@ export function useSessionDrafts(day: SessionDay): { board: DraftBoard; use: Dra
     use: {
       current: play.teams,
       blockedBy: () => undefined,
-      notes: live ? [intl.formatMessage({ id: 'drafts.use.live' })] : [],
+      notes: () => (live ? [intl.formatMessage({ id: 'drafts.use.live' })] : []),
       apply: (teams: BoardTeam[]) =>
         editTeams({ sessionId: session.id, before: play.teams, after: teams }),
     },

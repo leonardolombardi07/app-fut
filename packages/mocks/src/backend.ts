@@ -777,7 +777,7 @@ function standingDraft(ctx: Context, draftId: string): { draft: TeamDraft; group
 
 /**
  * Who a draft may name: whoever may play the day (a championship: whoever is
- * in its group), and whoever one of the same drafts already names (a copy of
+ * in its group or on its rosters and list), and whoever one of the same drafts already names (a copy of
  * a draft keeps who has left since).
  */
 function mayBeDrafted(
@@ -794,13 +794,16 @@ function mayBeDrafted(
     mayPlay(ctx, found(ctx.db.get('sessions', context.sessionId), 'Session'), named)
     return
   }
-  const members = new Set(
-    ctx.db
+  /* A roster keeps whoever left the group since, and so may a copy of it. */
+  const competition = found(ctx.db.get('competitions', context.competitionId), 'Competition')
+  const known = new Set([
+    ...competitionPlayers(competition),
+    ...ctx.db
       .rows('memberships')
       .filter((row) => row.groupId === groupId)
       .map((row) => row.playerId),
-  )
-  if (named.some((id) => !members.has(id))) refuse('invalid', 'Not a player of this group')
+  ])
+  if (named.some((id) => !known.has(id))) refuse('invalid', 'Not a player of this group')
 }
 
 /** Store a new draft, or a copy of one, wherever it belongs. */

@@ -1,5 +1,7 @@
 import {
   competitionDraftProblem,
+  emptyLineup,
+  teamRoster,
   maxCompetitionTeams,
   mayAddTeams,
   type BoardTeam,
@@ -54,6 +56,40 @@ export function useCompetitionDrafts(
     [squad.pool.length, count, competition.playersPerTeam],
   )
   const played = championship.matches.some((match) => championship.played(match))
+  const stays = useMemo(() => new Set(data.teams.flatMap(teamRoster)), [data.teams])
+  /* A blank sketch keeps the championship's teams, empty: the same teams, so it can be used. */
+  const blank = useMemo(
+    () =>
+      data.teams.map((team) => ({
+        ...team,
+        lineup: emptyLineup(competition.playersPerTeam),
+        cardOrder: [],
+      })),
+    [data.teams, competition.playersPerTeam],
+  )
+
+  /** What using these teams would do beyond the rosters: games kept, teams leaving. */
+  function notes(teams: readonly BoardTeam[]): string[] {
+    const kept = new Set(teams.map((team) => team.id))
+    const leaving = data.teams.filter((team) => !kept.has(team.id))
+    return [
+      ...(played ? [intl.formatMessage({ id: 'drafts.championship.use.played' })] : []),
+      ...(leaving.length > 0
+        ? [
+            intl.formatMessage(
+              { id: 'drafts.championship.use.leaving' },
+              {
+                count: leaving.length,
+                names: intl.formatList(
+                  leaving.map((team) => competitionTeamNameById(intl, competition, team.id)),
+                  { type: 'conjunction' },
+                ),
+              },
+            ),
+          ]
+        : []),
+    ]
+  }
 
   function blockedBy(teams: readonly BoardTeam[]): string | undefined {
     const problem = competitionDraftProblem(teams, {
@@ -76,6 +112,10 @@ export function useCompetitionDrafts(
       bonds: data.bonds,
       insights: data.insights,
       playersPerTeam: competition.playersPerTeam,
+      stays,
+      /* As on the championship's board: a roster keeps whoever left the group. */
+      checksGone: false,
+      blank,
       mayAddTeams: mayAddTeams(competition, state),
       setups,
       generateAbout: intl.formatMessage(
@@ -91,7 +131,7 @@ export function useCompetitionDrafts(
     use: {
       current: data.teams,
       blockedBy,
-      notes: played ? [intl.formatMessage({ id: 'drafts.championship.use.played' })] : [],
+      notes,
       apply: (teams: BoardTeam[]) =>
         editCompetitionTeams({
           competitionId: competition.id,
@@ -109,9 +149,9 @@ function problemText(
   problem: DraftUseProblem,
 ): string {
   switch (problem.kind) {
-    case 'played':
+    case 'stays':
       return intl.formatMessage(
-        { id: 'drafts.blocked.played' },
+        { id: 'drafts.blocked.stays' },
         {
           count: problem.teamIds.length,
           names: intl.formatList(

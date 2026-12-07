@@ -1,11 +1,11 @@
 import {
-  checkDraft,
   draftForDay,
   maxTeamDrafts,
   sameBoard,
   type BoardTeam,
   type Bonds,
   type GroupId,
+  type PlayerId,
   type TeamDraft,
   type TeamDraftContext,
   type TeamDraftId,
@@ -35,7 +35,7 @@ import { TeamNamesProvider } from '../../team-names'
 import { type Squad } from '../../use-squad'
 import { BoardEditor } from '../board-editor'
 import { useBoardTeams } from '../use-board-teams'
-import { ago, draftName, draftWords } from './draft-words'
+import { ago, draftCheck, draftName, draftWords } from './draft-words'
 
 /** How the teams of the place are numbered, as its own board numbers them. */
 type NamesPlace = ComponentProps<typeof TeamNamesProvider>['place']
@@ -49,6 +49,15 @@ export type DraftBoard = {
   bonds: Bonds
   insights: GroupInsights
   playersPerTeam: TeamSize
+  /**
+   * Who stays on the place's teams though not among who waits: a
+   * championship's rosters keep who left the group. Never counted as gone.
+   */
+  stays: ReadonlySet<PlayerId>
+  /** Whether people on a team who can no longer play are pointed out, as on the place's board. */
+  checksGone: boolean
+  /** What "Começar em branco" starts from: nothing, or a championship's teams with nobody on them. */
+  blank: readonly BoardTeam[]
   /** Whether a draft may hold a team the place does not have: a championship may stop taking teams. */
   mayAddTeams: boolean
   /** The ways a draft's teams may be made automatically. */
@@ -71,8 +80,8 @@ export type DraftUse = {
    * `undefined`: they can.
    */
   blockedBy: (teams: readonly BoardTeam[]) => string | undefined
-  /** What else the question before using it says (a match being played does not change). */
-  notes: readonly string[]
+  /** What else the question before using these teams says (a match being played does not change). */
+  notes: (teams: readonly BoardTeam[]) => string[]
   /** Stores the teams as the place's: `editTeams`, `editCompetitionTeams`. */
   apply: (teams: BoardTeam[]) => Promise<boolean>
 }
@@ -118,7 +127,7 @@ export function DraftEditor({
   const board = useBoardTeams({ saved: draft.teams, squad, bonds, setups, suggest: false })
   const name = draftName(intl, draft)
   const author = squad.byId.get(draft.createdBy)
-  const check = checkDraft(draft.teams, squad.poolIds)
+  const check = draftCheck(place, draft.teams)
   const after = draftForDay(draft.teams, check.gone)
   const blocked = draft.teams.length > 0 ? using.blockedBy(after) : undefined
   const current = using.current
@@ -165,7 +174,7 @@ export function DraftEditor({
 
   const question = [
     ...(current.length > 0 ? [intl.formatMessage({ id: 'drafts.use.replace' })] : []),
-    ...using.notes,
+    ...using.notes(after),
     ...(check.gone.length > 0
       ? [
           intl.formatMessage(
@@ -283,7 +292,7 @@ export function DraftEditor({
         adding={undefined}
         onParticipants={place.onParticipants}
         ties={place.ties}
-        checksGone
+        checksGone={place.checksGone}
         emptyText={place.emptyText}
         waitingOrderLabel={place.waitingOrderLabel}
         fill
