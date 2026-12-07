@@ -74,7 +74,7 @@ Every match is an append-only event log that starts as a single score and can gr
 - Optional detail: goals, assists, cards, fouls, goalkeeper saves, possession — any new stat type is a new event type, no schema change.
 - Every event records its **source** (admin, scorekeeper, player claim, peer confirmation) and **status** (official, pending, rejected). The admin chooses which sources a context accepts and which need approval.
 
-> **Superseded** (architecture.md sections 5 and 18): events carry no source or status field and nothing is configured per context. Only goal claims have a flow, as their own events (`claim`, `confirm`, `reject`) on a goal logged without a scorer.)
+> **Superseded** (architecture.md sections 5 and 18): events carry a `source` and a `status`, and only official events count, but no setting chooses which sources a context accepts. Claims are their own events (`claim`, `confirm`, `reject`): anyone else on the pitch confirms, whoever operates the board confirms or rejects.)
 - Post-session claims: players claim goals; a claim becomes official when the admin approves it or a co-present player confirms it.
 - Data quality is visible (results only, partial, full) and rankings can weigh by it.
 
