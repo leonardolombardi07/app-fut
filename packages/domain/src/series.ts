@@ -8,7 +8,7 @@ import { GroupId, SeriesId, type CompetitionId, type StageId, type TeamId } from
  * each competition knows its season and division (1 is the top), and the
  * series says how many teams go up and down between two divisions. Who goes
  * where is derived from each finished competition's final ranking; the next
- * season is proposed, then started by one confirmed command.
+ * season is proposed (`nextSeason`), then started by one confirmed command (`startSeason`).
  */
 
 export const Series = z.object({
@@ -24,7 +24,7 @@ export type Series = z.infer<typeof Series>
  * A finished competition's teams in order. The last stage decides its own
  * teams: a table by its order, a bracket by the round reached. Teams out
  * before it follow, in the order of the stage that let them go. `undefined`
- * while a tie nobody settled stands in the way.
+ * while a stage with entrants is unfinished or a table place is still tied.
  */
 export function finalRanking(view: ChampionshipView): TeamId[] | undefined {
   const ranked: TeamId[] = []
@@ -39,7 +39,7 @@ export function finalRanking(view: ChampionshipView): TeamId[] | undefined {
 function stageRanking(state: StageState): TeamId[] | undefined {
   if (!state.complete || !state.entrants) return state.entrants === undefined ? [] : undefined
   if (isTableStage(state.stage)) {
-    /* Across groups: place first, then points and goals. */
+    /* Withdrawn teams last; across groups, place first, then points and goals. */
     const rows = state.tables.flatMap(({ rows: table }) => table)
     if (rows.some((row) => row.tied)) return undefined
     return [...rows]

@@ -81,7 +81,7 @@ function sideOfTeam(match: Teams, teamId: TeamId): Side | undefined {
   return undefined
 }
 
-/** The side that has won by now, if any (the rule of the design's section 2.3). */
+/** The side that has won by now, if any (design/match-deciders.md 2.3). */
 function decidedBy(
   taken: Record<Side, number>,
   scored: Record<Side, number>,
@@ -239,7 +239,6 @@ export function matchResultOf(
   }
 }
 
-/** `shootout` when the latest standing decider is a shoot-out; else `extraTime` when one stands; else `regular`. */
 export function phaseOf(match: Teams, events: readonly MatchEvent[]): MatchPhase {
   if (deciderOf(match, events)?.kind === 'shootout') return 'shootout'
   return extraTimeOf(events) === undefined ? 'regular' : 'extraTime'
@@ -247,7 +246,7 @@ export function phaseOf(match: Teams, events: readonly MatchEvent[]): MatchPhase
 
 /**
  * What statistics count a game as: the score's outcome, so a game won in a
- * shoot-out is a draw (design decision 1). Overruling that is a change here.
+ * shoot-out is a draw (design/match-deciders.md, decision 1). Overruling that is a change here.
  */
 export function statOutcomeOf(match: Teams, events: readonly MatchEvent[]): Outcome {
   return outcomeOf(scoreOf(match, events))

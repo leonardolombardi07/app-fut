@@ -45,7 +45,11 @@ export const Session = z.object({
   /** When it really started and ended (section 18, "When a day is played"). Absent: not known. */
   startedAt: Instant.optional(),
   endedAt: Instant.optional(),
-  /** A default for this day's teams and matches. Any one team may play with more or fewer. */
+  /**
+   * A default for this day's teams and matches: copied from the court when the day is scheduled,
+   * editable after; any one team may play with more or fewer. The format is never stored: it is
+   * the court's (`sessionPlay`; architecture.md 18, "Defaults").
+   */
   playersPerTeam: TeamSize,
   matchMinutes: MatchLength,
   /**
@@ -62,8 +66,8 @@ export const Session = z.object({
 export type Session = z.infer<typeof Session>
 
 /**
- * When a day is meant to be and when it really was, as one value, so the four
- * change together and an undo puts all four back. `null` is not known.
+ * When a day is meant to be and when it really was, as one value, so
+ * `setSessionTimes` compares and sets all four together. `null` is not known.
  */
 export const SessionTimes = z
   .object({
@@ -301,8 +305,9 @@ export const TeamSheet = z.object({
 export type TeamSheet = z.infer<typeof TeamSheet>
 
 /**
- * A team within a session as it is right now: its name, colours and whoever is in it. It
- * changes all evening. Matches never read it: each keeps its own lineups.
+ * A team on a board as it is right now (a session's, a championship's, a draft's): its name,
+ * colours and whoever is in it. It changes all evening. Matches never read it: each keeps its own
+ * lineups.
  */
 export const BoardTeam = TeamSheet.extend({
   /** The column's place on the board. */

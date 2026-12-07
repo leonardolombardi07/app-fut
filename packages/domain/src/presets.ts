@@ -14,8 +14,8 @@ import { StageId } from './ids'
 /*
  * Formats an organizer picks from. A preset is only a recipe of stages with
  * defaults for a number of teams: once created, a championship is its stages,
- * and nothing reads the preset again. Each preset here finishes every
- * simulated tournament across the team counts it accepts (presets.test.ts).
+ * and nothing reads the preset again. Each preset must finish a simulated
+ * tournament (`formatFinishes`) at every team count it accepts.
  */
 
 export const presetIds = [

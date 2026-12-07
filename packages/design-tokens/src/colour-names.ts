@@ -1,7 +1,7 @@
 /*
  * Colours as people in Brazil name a team's shirt. Matched without accents,
- * case or extra spaces, so "Grena" and "grená" are the same colour. Colour
- * data, like the kits: what the picker reads a typed name as.
+ * case or extra spaces, so "Grena" and "grená" are the same colour: what the
+ * colour picker reads a typed name as.
  */
 const names: Record<string, string> = {
   amarelo: '#ffd60a',

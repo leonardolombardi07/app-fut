@@ -159,7 +159,7 @@ export function sessionsWithLineups(
   return new Set([...complete].flatMap(([sessionId, known]) => (known ? [sessionId] : [])))
 }
 
-/*
+/**
  * How much a day was logged. It is never a mode anyone picks: it is read off
  * the data, and any day can move up later.
  */
@@ -271,7 +271,7 @@ export type DayLeaders = {
   rows: readonly DayPlayerRow[]
   assists: number
   cards: number
-  /*
+  /**
    * Every finished match has both lineups, so games and wins are true. With one
    * score-only match a ranking by wins would be wrong, not merely incomplete.
    */
@@ -584,7 +584,7 @@ function statValue(row: DayPlayerRow, stat: DayStat): number {
   }
 }
 
-/*
+/**
  * Players with something in the stat, best first. Wins break ties by fewer
  * games (a better record), goals per game by more games (a longer run), the
  * rest by goals and assists, then a stable id.
@@ -605,10 +605,10 @@ export function rankDay(leaders: DayLeaders, stat: DayStat): DayPlayerRow[] {
     )
 }
 
-/** A pelada counts like a league: three for a win, one for a draw, a shoot-out or not (decision 3). */
+/** A pelada counts like a league: three for a win, one for a draw, a shoot-out or not. */
 const dayPoints = { win: 3, draw: 1, loss: 0 }
 
-/* No cards: a pelada does not settle places by discipline. */
+/** No cards: a pelada does not settle places by discipline. */
 const dayTiebreakers: Tiebreaker[] = ['wins', 'goalDifference', 'goalsFor', 'headToHead']
 
 /** The day's teams as a league table. */
@@ -657,7 +657,7 @@ function keptTheirPeople(
   return true
 }
 
-/*
+/**
  * A team of the day is the id a match gives a side, kept across matches
  * even when who is in it changes. Live matches are left out, because
  * a score in progress is not a result.

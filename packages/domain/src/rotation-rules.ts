@@ -2,10 +2,10 @@ import { z } from 'zod'
 
 /*
  * How a pelada usually decides its next match (architecture.md section 18,
- * "The next match is a plan"; design/next-match-rules.md). Every rule only
- * prepares the panel: which option is selected and whose names are listed
- * under "Sai" and "Entra" when it opens. Nothing here starts a match or moves
- * anyone, and one tap overrides any of it for one match (`NextMatchPlan`).
+ * "Rotation rules"; design/next-match-rules.md). Every rule only prepares the
+ * panel: which option is selected and whose names are listed under "Sai" and
+ * "Entra" when it opens. Nothing here starts a match or moves anyone, and one
+ * tap overrides any of it for one match (`NextMatchPlan`).
  */
 
 /** The usual change of match. "Misturar tudo" is not one: it stays a choice for one match. */

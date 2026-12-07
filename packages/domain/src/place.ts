@@ -6,8 +6,8 @@ import type { Court, Venue } from './venue'
 /*
  * Where a session or a championship plays, and where each of its matches was
  * (architecture.md section 18, "Places"). The common case costs nothing: the
- * session's own venue and court are its default, kept where they always were
- * (`venueId`, `courtId`), and a match that names no place of its own is at it.
+ * session's own venue and court (`venueId`, `courtId`) are its default, and a
+ * match that names no place of its own is at it.
  */
 
 /** Most venues one session or championship plays at. */

@@ -30,7 +30,7 @@ export function seedMediaPath(fileId: string): string | undefined {
   return fileId.startsWith(prefix) ? `/seed-media/${fileId}.jpg` : undefined
 }
 
-/** Each drawn scene and its size, as `seed_media.py` drew them. */
+/** Each drawn scene's size in pixels and in bytes. */
 const scenes = {
   1: { width: 1600, height: 900, size: 81_562 },
   2: { width: 1600, height: 900, size: 78_165 },

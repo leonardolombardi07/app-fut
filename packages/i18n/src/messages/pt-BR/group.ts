@@ -1,4 +1,4 @@
-/* Group management: roster, list import, ledger, ranking and settings. */
+/* Group management: new groups, members, roster, caixa (ledger) and settings. */
 export const group = {
   'roster.title': 'Jogadores',
   'roster.teams': 'Por time',

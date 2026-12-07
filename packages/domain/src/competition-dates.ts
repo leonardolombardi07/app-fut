@@ -10,8 +10,8 @@ import { addDays, instantOf, zoned } from './zoned-time'
  * as the clock at its venue shows them (its time zone). Every game is planned
  * to kick off between them, both included (architecture.md section 11,
  * "Scheduling"); the screens offer no time outside them and the server
- * refuses one. A championship given days only runs from 00:00 of the first
- * to 23:59 of the last (`wholeDays`).
+ * refuses a new one outside. A championship given days only runs from 00:00
+ * of the first to 23:59 of the last (`wholeDayDates`).
  */
 
 /** The longest a championship may run, in days. */
@@ -136,7 +136,11 @@ export function gameDateProblem(
   return gameTimeProblem(competition, localDateTimeAt(Date.parse(at), competition.timeZone))
 }
 
-/** The planned games that would fall outside other dates: a change of dates waits for them. */
+/**
+ * The planned games that would kick off outside other dates. A change of dates
+ * takes their date away (`setCompetitionDates`'s `unschedule`), and is refused
+ * while one of them is played or in progress.
+ */
 export function gamesOutside(
   competition: Pick<Competition, 'timeZone'>,
   dates: CompetitionDates,
@@ -152,9 +156,9 @@ export function gamesOutside(
 }
 
 /**
- * Dates for a championship saved before it had any: from its first planned
- * game (or today) to its last, with room after it for what is still to be
- * scheduled (`extraDays`, two months by default). Whole days.
+ * Dates for a championship saved before it had any: from its first game or
+ * today, whichever is earlier, to `extraDays` (two months by default) after
+ * its last game or today, whichever is later. Whole days.
  */
 export function derivedDates(
   matches: readonly Pick<Match, 'scheduledAt' | 'startedAt'>[],

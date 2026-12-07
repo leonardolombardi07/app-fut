@@ -103,7 +103,10 @@ export type ScheduleRules = Pick<
   'restMinutes' | 'availability' | 'referees' | 'timeZone'
 >
 
-/** What is wrong with a game at a time on a court, on its own: closed courts, team hours, referees. */
+/**
+ * What is wrong with a game at a time on a court, on its own: a closed court, a
+ * team that cannot play then or outside its hours, a referee of one of the teams.
+ */
 export function placeClashes(
   rules: ScheduleRules,
   place: {
@@ -149,7 +152,8 @@ function teamsOf(match: Match): TeamId[] {
 /**
  * Why each game clashes: a team in two games at once, a court used twice, a
  * team with less rest than the competition asks, a closed court, a team that
- * cannot play then, or a referee in two places or refereeing their own team.
+ * cannot play then or outside its hours, or a referee in two places or
+ * refereeing their own team.
  */
 export function clashesOf(
   slots: readonly Slot[],

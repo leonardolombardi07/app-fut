@@ -7,7 +7,7 @@ import { type Match, type MatchEvent } from './match'
  * defence and conduct. A projection of the games' outcomes and logs, so it
  * agrees with the tables. Only games with a score of their own count for
  * goals: a W.O., an award, an annulled game or one to be replayed has none.
- * Cards stand whenever the game was played, as discipline reads them.
+ * Cards count in every game that has them, even one with no score of its own.
  */
 
 /** One team's numbers. */
@@ -38,7 +38,7 @@ export type ChampionshipNumbers = {
   reds: number
   /** Players with at least one goal that counts. */
   scorers: number
-  /** Players who scored, assisted or were carded in a played game. */
+  /** Players with a goal or an assist that counts, or a card. */
   involved: number
   biggestWin: BiggestWin | undefined
   /** In the competition's team order. */

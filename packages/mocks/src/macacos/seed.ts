@@ -31,17 +31,16 @@ import exported from './firestore-export.json' with { type: 'json' }
  * with their teams, lineups, every goal and the day's write-up.
  * `firestore-export.json` is that app's Firestore export cut down to what is
  * read here (the script that cut it is not kept: the export is not taken
- * again). This file is where the old
- * shape becomes this domain's, so a change to the domain shows up here as a
- * type error and not as stale data.
+ * again). This file is where the old shape becomes this domain's, so a change
+ * to the domain shows up here as a type error and not as stale data.
  *
  * Unlike the invented scenario beside it, nothing here moves with `now`:
  * these days happened when they happened.
  *
  * Left behind, because nothing here holds it: where exactly a player stood on
  * the pitch (only the formation and the order within a line are kept), and
- * other positions beyond the limit. The old app's one test championship and its users are not in the
- * file at all.
+ * other positions beyond the limit. The old app's one test championship and
+ * its users are not in the file at all.
  */
 
 const Stats = z.record(z.string(), z.number())
@@ -654,7 +653,6 @@ export function createMacacosSeed(): MacacosSeed {
           until: '22:00',
           hourly: 32000,
         },
-        /* The small covered court costs less at night. */
         {
           id: 'rate-macacos-small',
           courtId: macacosIds.secondCourt,

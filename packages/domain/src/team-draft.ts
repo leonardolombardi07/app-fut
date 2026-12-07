@@ -95,7 +95,7 @@ export function namedDraft(draft: TeamDraft, name: TeamDraftName | null): TeamDr
   }
 }
 
-/** The number a new draft of a day takes: one past the highest there is. */
+/** The number a new draft takes: one past the highest of its day or championship. */
 export function nextDraftNumber(drafts: readonly Pick<TeamDraft, 'number'>[]): number {
   return Math.min(999, Math.max(0, ...drafts.map((draft) => draft.number)) + 1)
 }
@@ -138,23 +138,22 @@ export function draftForDay(teams: readonly BoardTeam[], gone: readonly PlayerId
   }))
 }
 
-/**
- * Why a draft cannot become a championship's teams, or `undefined` when it
- * can. Games already played never change (each kept who played when it
- * started), so rosters move freely; what a draft may not do is what
- * `changeCompetitionTeams` refuses: drop a team that may no longer leave
- * (it has played, or the first stage is under way: it withdraws by a ruling
- * instead), add a team once no team may join, change a
- * team's size, or bring someone new onto a roster after registration closed.
- */
 export type DraftUseProblem =
-  /** Teams that may not leave now (they have played, or the first stage is under way): only by withdrawing. */
+  /** Teams that may not leave now (`mayRemoveTeam`): only by withdrawing, through a ruling. */
   | { kind: 'stays'; teamIds: TeamId[] }
   | { kind: 'noNewTeams' }
   | { kind: 'size' }
   | { kind: 'tooManyTeams' }
   | { kind: TeamsProblem }
 
+/**
+ * Why a draft cannot become a championship's teams, or `undefined` when it
+ * can. Games already played never change (each kept who played when it
+ * started), so rosters move freely; what a draft may not do is what
+ * `changeCompetitionTeams` refuses: drop a team that may no longer leave, add
+ * a team once no team may join, change a team's size, exceed the most teams,
+ * or bring someone new onto a roster after registration closed.
+ */
 export function competitionDraftProblem(
   teams: readonly BoardTeam[],
   rules: {

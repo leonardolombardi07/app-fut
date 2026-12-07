@@ -61,7 +61,7 @@ export const nextMatch = {
   'nextMatch.fill.team.none': 'Nenhum outro time com gente livre.',
   'nextMatch.last': 'Última',
 
-  /* Step 4, the reads: the day's table, a team's day, the overview and the scoreboard. */
+  /* The reads: the day's table, a team's day, the overview and the scoreboard. */
   'dayLine.table.by': 'Classificação do dia por',
   'dayLine.table.players': 'Jogadores',
   'dayLine.table.teams': 'Por time',
@@ -75,7 +75,7 @@ export const nextMatch = {
   'dayLine.story.left': '{count, plural, one {Saiu} other {Saíram}} {names}',
   'dayLine.story.none': 'Sem escalação registrada',
   'dayLine.tv.next': 'Próxima',
-  /* Step 2: Dia do jogo during a match (the "Próxima" row and the viewer's own turn). */
+  /* Dia do jogo during a match: the "Próxima" row and the viewer's own turn. */
   'nextRow.open': 'Preparar a próxima partida',
   'nextRow.see': 'Ver a próxima partida',
   'nextStep.open': 'Quem sai, quem entra',
@@ -105,7 +105,7 @@ export const nextMatch = {
   'nextStep.enters.leastPlayed': 'Quem menos jogou',
   'nextStep.enters.random': 'Sorteio',
   'nextStep.enters.byHand': 'Na mão',
-  /* Times: the day strip above the board, its panel, and the board's marks (step 3). */
+  /* Times: the day strip above the board, its panel, and the board's marks. */
   'dayStrip.column.playing': 'jogando',
   'dayStrip.column.next': 'próximo',
   'dayStrip.column.outsideFor': '{count, plural, =0 {jogou agora} other {fora há #}}',

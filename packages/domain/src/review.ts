@@ -27,7 +27,7 @@ import { trimmedMean } from './rating'
 import { SkillScore, skillScore } from './score'
 
 /*
- * Player reviews (avaliações, section 26 of the architecture record): one
+ * Player reviews (avaliacoes, section 26 of the architecture record): one
  * person's dated view of another's level in a group, from just the main score
  * to every attribute, optionally about one pelada, game, championship or
  * championship day, or just an overall impression. Rows are kept: reviewing

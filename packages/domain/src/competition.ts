@@ -411,7 +411,7 @@ export const CompetitionSettings = z.object({
   matchMinutes: z.number().int().min(5).max(180),
   /** Least rest between two games of one team; less is a warning on the schedule. */
   restMinutes: z.number().int().min(0).max(600),
-  /** IANA name, for team hours and the wall-clock times of auto-scheduling. */
+  /** IANA name: the clock the dates, team hours and auto-scheduling are read on. */
   timeZone: z.string().min(3).max(60),
   discipline: Discipline,
   registration: Registration,
@@ -619,7 +619,7 @@ export const MatchPlan = z.object({
   refereeId: RefereeId.nullable(),
   /**
    * Reforcos asked for this game alone, by side: someone from another team or
-   * from outside lending a hand (`reinforcement.ts`). Absent: none, as before.
+   * from outside lending a hand (`reinforcement.ts`). Absent: none.
    */
   reinforcements: MatchReinforcements.optional(),
 })

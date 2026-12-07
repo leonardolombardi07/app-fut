@@ -410,7 +410,7 @@ export const championship = {
   'game.hire.open':
     '{role, select, goalkeeper {Goleiro} other {Jogador de linha}} para {team} · {count, plural, =0 {ninguém se candidatou} one {# candidato} other {# candidatos}}',
 
-  /* New championship: a number of teams, a list of participants, its places (C12.38 to C12.40). */
+  /* New championship: a number of teams, a list of participants, its places. */
   'championship.new.teamCount': 'Número de times',
   'championship.new.teamCount.help':
     'Os times entram com nome e cor padrão ("Time 1", "Time 2"...). Dê nomes e cores logo abaixo, agora ou depois, na página de cada time.',
@@ -451,7 +451,7 @@ export const championship = {
     'Onde os jogos acontecem: um local ou vários, cada um com os campos em uso. O primeiro é o principal, e o número de jogadores por time segue o campo dele.',
   'championship.new.places.change': 'Trocar o local',
 
-  /* New championship: what is played comes from the courts, and the summary before creating (C16.8 to C16.10). */
+  /* New championship: what is played comes from the courts, and the summary before creating. */
   'championship.new.play': 'Modalidade e jogadores por time',
   'championship.new.play.help':
     'Cada campo tem a sua modalidade e quantos jogam por time, e o campeonato segue os campos escolhidos em Locais. Para mudar, escolha outro campo ou edite o campo na página do local.',
@@ -482,7 +482,7 @@ export const championship = {
   'championship.new.missing.format': 'um formato que caiba nos times',
   'championship.new.missing.dates': 'as datas',
 
-  /* What to do next on a new championship's overview (C12.41). */
+  /* What to do next on a new championship's overview. */
   'championship.setup.title': 'Próximos passos',
   'championship.setup.help':
     'Inscreva quem joga, monte os times, marque as datas e comece o primeiro jogo. Dá para fazer em outra ordem; esta é a que costuma dar menos trabalho.',
@@ -511,7 +511,7 @@ export const championship = {
   'championship.setup.first.waiting': 'Depois das datas',
   'championship.setup.first.next': '{home} x {away} · {when}',
   'championship.setup.first.open': 'Abrir jogo',
-  /* The way between a championship's phases (C16.21). */
+  /* The way between a championship's phases. */
   'phase.nav.label': 'Fases do campeonato',
   'phase.step': 'Fase {number} de {total}',
   'phase.status.upcoming': 'A seguir',
@@ -519,7 +519,7 @@ export const championship = {
   'phase.status.progress': '{played} de {total} {total, plural, one {jogo} other {jogos}}',
   'phase.status.done': 'Concluída',
   'phase.status.through': '{count, plural, one {# classificado} other {# classificados}}',
-  /* The championship's overview, on the pelada's (C16.22). */
+  /* The championship's overview, built like the pelada's. */
   'phases.title': 'Fases',
   'phases.help':
     'Cada fase do formato, na ordem: quem venceu, quem passou para a seguinte e, na última, a colocação final.',

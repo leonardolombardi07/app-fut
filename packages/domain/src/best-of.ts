@@ -44,7 +44,8 @@ export type RankedBallot = z.infer<typeof RankedBallot>
 /**
  * Put `playerId` at `to` (0 is the best), or take it off with `null`. The one
  * move behind dragging, tapping and the keyboard. A player added to a full
- * ballot pushes the last one off; an index past the end appends.
+ * ballot pushes the last one off, unless put past its end, which changes
+ * nothing; on a shorter ballot an index past the end appends.
  */
 export function moveInRanking(
   ranking: readonly PlayerId[],

@@ -30,8 +30,8 @@ import { MatchEvent, type Match } from './match'
  * A championship played to its end with random results, as the server and an
  * organizer would: the engine creates games after every change, results come
  * in any order, and the organizer records penalties and draws lots when the
- * format waits on them. The presets are guarded by it, and a format built by
- * hand must finish it before it can be created.
+ * format waits on them. A format built by hand must finish it
+ * (`formatFinishes`) before it can be created; every preset does.
  */
 
 export type SimulationOptions = {

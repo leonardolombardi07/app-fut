@@ -79,7 +79,7 @@ export type ApiClient = {
   }) => Promise<void>
   /** Where a photo is read, for an `<img>`: whole, or as the smaller square `width` pixels a side. */
   photoUrl: (id: PhotoId, width?: PhotoWidth) => string
-  /** Send a photo, video or poster of a pelada or championship; the `mediaFiles` row appears under `id`. */
+  /** Send a group's or a venue's photo, video or poster; its `mediaFiles` row appears under `id`. */
   uploadMedia: (input: {
     id: MediaFileId
     owner: MediaFileOwner

@@ -66,8 +66,8 @@ export const MatchContext = z.discriminatedUnion('kind', [
     sessionId: SessionId,
     /**
      * Where it was played, stamped when it starts or is recorded, so a later
-     * change of the session's default never moves a past match. Absent (older
-     * matches): at the session's default.
+     * change of the session's default never moves a past match. Absent: at the
+     * session's default (`placeOfMatch`).
      */
     place: MatchPlace.optional(),
     /** A snapshot: re-mixing the session's teams never changes who played a match. */
@@ -101,7 +101,8 @@ export const MatchContext = z.discriminatedUnion('kind', [
     refereeId: RefereeId.optional(),
     /**
      * Reforcos asked for this game alone, while it is still ahead (plan, through
-     * `planMatches`). At kick-off they join the side's bench, marked. Absent: none.
+     * `planMatches`). At kick-off they join the side (an empty place first, else
+     * the bench), marked. Absent: none.
      */
     reinforcements: MatchReinforcements.optional(),
     /**
@@ -135,7 +136,7 @@ export const maxMatchHours = 4
 
 /**
  * When a match is meant to be and when it really was, as one value, so the
- * four change and undo together, as a session's do. `null` is not known.
+ * four are compared and set together (`setMatchTimes`). `null` is not known.
  */
 export const MatchTimes = z
   .object({
@@ -194,7 +195,7 @@ const eventBase = {
    */
   seq: z.number().int().nonnegative(),
   recordedBy: PlayerId,
-  /** Who produced the event; the admin decides which sources a context accepts. */
+  /** Who produced the event. */
   source: z.enum(['admin', 'scorekeeper', 'claim']),
   status: z.enum(['official', 'pending', 'rejected']),
 }
@@ -499,7 +500,7 @@ export const MatchEvent = z.discriminatedUnion('type', [
   }),
   /*
    * Who won a level game, when no shoot-out score is known, or by lots. It does
-   * not change the score. Absent `by` reads as `penalties`: what every older one meant.
+   * not change the score. Absent `by`: `penalties`.
    */
   z.object({
     ...eventBase,
@@ -641,7 +642,7 @@ function inOrder<Event extends MatchEvent>(events: Event[]): Event[] {
   )
 }
 
-/** Official goals, cards and substitutions that have not been voided, in chronological order. */
+/** Official play lines (`PlayEvent`) nobody voided, in the order of the log. */
 export function effectiveEvents(events: readonly MatchEvent[]): PlayEvent[] {
   const official = events.filter((event) => event.status === 'official')
   const voided = new Set(
@@ -759,14 +760,14 @@ export function minuteAt(
  * goes through these projections, and none reads a session's current teams.
  */
 
+/** A match's side with its team's id: a team sheet that remembers the place it had when unnamed. */
+export type SideSheet = TeamSheet & Pick<MatchSide, 'ordinal'>
+
 /**
  * A side as it started, with corrections applied: its reforcos too, for this
  * match alone or carried from the team. `undefined` for a championship game
  * that has not started (its sides are copied at kick-off).
  */
-/** A match's side with its team's id: a team sheet that remembers the place it had when unnamed. */
-export type SideSheet = TeamSheet & Pick<MatchSide, 'ordinal'>
-
 export function sideStart(
   match: Match,
   events: readonly MatchEvent[],
@@ -775,7 +776,7 @@ export function sideStart(
   const snapshot = match.context.sides?.[side]
   if (!snapshot) return undefined
   const id = side === 'home' ? match.homeTeamId : match.awayTeamId
-  /* A reset voids the lineups fixed before it: the next start begins from the rosters again. */
+  /* `resetGame` voids the lineup fixes too: the next start begins from the rosters again. */
   const voided = new Set(
     events.flatMap((event) =>
       event.type === 'void' && event.status === 'official' ? [event.targetId] : [],
@@ -796,7 +797,7 @@ export function sideStart(
   return sheet
 }
 
-/** Apply one change. One that no longer makes sense (its cause was undone) changes nothing. */
+/** Apply one change. One that no longer makes sense (its cause was voided) changes nothing. */
 export function applyChange(lineup: Lineup, change: LineupChange): Lineup {
   const slots = [...lineup.slots]
   switch (change.kind) {
@@ -863,7 +864,7 @@ export function sideNow(
     if (event.type === 'substitution' && event.teamId === start.id) {
       const { change } = event
       const after = applyChange(lineup, change)
-      /* Only a change that took: one whose cause was undone marks nobody. */
+      /* Only a change that took: one whose cause was voided marks nobody. */
       if (after !== lineup && 'reinforcement' in change && change.reinforcement === true) {
         lent.push(change.inId)
       }
@@ -880,8 +881,7 @@ export function sideNow(
 
 /**
  * The arrangements that changed a side's formation: the only ones a match's
- * story tells ("Azul mudou a formação: 3-2"). A move within the same
- * formation is in the log, not in the story.
+ * story tells. A move within the same formation is in the log, not in the story.
  */
 export function formationChanges(
   match: Match,
@@ -915,7 +915,7 @@ export type Participants = Record<Side, readonly PlayerId[]>
  * (rolling substitutions that nobody wrote down); once they are logged, only
  * the starters and whoever came in. A trade of places and a new arrangement
  * say nothing about who played; someone who joined the bench is squad.
- * `rosters` answers for competition teams.
+ * `rosters` answers for a side with no snapshot yet (a championship game not started).
  */
 export function participantsOf(
   match: Match,
@@ -1064,7 +1064,7 @@ export function outcomeOf(score: Score): Outcome {
   return 'draw'
 }
 
-/** The most recent effective event, i.e. what "undo" would cancel. */
+/** The latest standing play line: what the live board's "Desfazer" (`undoLastEvent`) voids. */
 export function lastUndoable(events: readonly MatchEvent[]): MatchEvent | undefined {
   return effectiveEvents(events).at(-1)
 }
@@ -1100,7 +1100,7 @@ export function tallyPlayers(events: readonly MatchEvent[]): Map<PlayerId, Playe
   return tallies
 }
 
-/** How much detail a match carries, so rankings can weigh by data quality. */
+/** How much detail a match's goals carry: how many name who scored. */
 export type DataQuality = 'none' | 'resultOnly' | 'partial' | 'full'
 
 /** An own goal is known in full: what happened is the detail, with or without a name. */

@@ -77,10 +77,10 @@ export type Db = {
 }
 
 /**
- * Blobs saved before teams lost their bib (`kit`): a team's one `colour`
- * becomes its first, a team with neither takes its bib's colour, and the bib
- * goes. Teams sit in sessions, competitions and match sides, so every object
- * with a kit is looked at.
+ * Rewrites rows of a blob saved under an older shape, so saved data survives
+ * the change. A team with a bib (`kit`): its one `colour` becomes its first, a
+ * team with neither takes its bib's colour, and the bib goes. Teams sit in
+ * sessions, competitions and match sides, so every object with a kit is looked at.
  */
 function upgraded(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(upgraded)
@@ -90,12 +90,12 @@ function upgraded(value: unknown): unknown {
     upgraded(inner),
   ])
   const row = Object.fromEntries(entries)
-  /* A review from before links (section 26): its pelada becomes what it is about. */
+  /* A review with a `sessionId`: its pelada becomes what it is about. */
   if ('reviewerId' in row && 'voice' in row && typeof row.sessionId === 'string') {
     const { sessionId, ...review } = row
     return { ...review, about: { kind: 'session', sessionId } }
   }
-  /* A team draft from before championships had drafts (C16.18): its pelada becomes its context. */
+  /* A team draft with a `sessionId`: its pelada becomes its context. */
   if ('createdBy' in row && 'teams' in row && typeof row.sessionId === 'string') {
     const { sessionId, ...draft } = row
     return { ...draft, context: { kind: 'session', sessionId } }
@@ -129,7 +129,7 @@ const StoredCompetition = z.looseObject({
   id: z.string(),
   timeZone: z.string().optional(),
   startsAt: z.string().optional(),
-  /** The first and last day, from before a championship started and ended at a time (C16.14). */
+  /** The first and last day a championship had before it started and ended at a time. */
   startsOn: z.string().optional(),
   endsOn: z.string().optional(),
 })
@@ -140,11 +140,9 @@ const StoredGame = z.looseObject({
 })
 
 /**
- * A blob saved before championships started and ended at a time (C16.14) has
- * a first and a last day: they become 00:00 of the first and 23:59 of the
- * last, so every game it has stays inside. One saved before championships had
- * dates at all (C13.13) gets them from its games, from the first planned one
- * to two months after the last (or today), as whole days too.
+ * A championship saved with `startsOn` / `endsOn` days gets 00:00 of the first
+ * and 23:59 of the last, so every game it has stays inside. One saved with no
+ * dates at all gets them from its games (`derivedDates`), as whole days too.
  */
 function withCompetitionDates(value: unknown, today: LocalDate): unknown {
   const parsed = z

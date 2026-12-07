@@ -209,6 +209,10 @@ import { SkillScore } from './score'
  *   request, so nobody can act in someone else's name by editing a payload.
  * - Match events carry the client's own time and sequence: session day is
  *   logged offline-first and replayed as it happened.
+ * - Writes are confirmed first. Clients apply only these optimistically, so
+ *   they must accept several in flight: match lines, presence, a session's
+ *   teams and team drafts, the next-match plan, and a player's attributes and
+ *   playstyles. Money and trust never.
  */
 
 /* --------------------------------- Resources ------------------------------- */
@@ -340,7 +344,7 @@ type CommandSpec<Input extends z.ZodType> = {
   input: Input
   /** Resources this command can change, so a client knows what to refresh. */
   touches: readonly ResourceName[]
-  /** Callable without an actor. Only the invite link is. */
+  /** Callable without an actor: joining by an invite link, and what a guest who joined so does. */
   anonymous?: true
 }
 
@@ -412,7 +416,7 @@ export const commands = {
             nickname: DisplayName.optional(),
             /** Absent: not said. A player may have no position at all. */
             position: Position.optional(),
-            /** Absent: a guest, as everyone added without an account used to be. */
+            /** Absent: a guest. */
             role: MemberRole.optional(),
             /* What else is known when they are added. All of it can be set later too. */
             otherPositions: z.array(Position).max(otherPositionLimit).optional(),
@@ -451,7 +455,7 @@ export const commands = {
     input: z.object({ membershipId: MembershipId }),
     touches: ['memberships'],
   }),
-  /** Put back a membership that was removed, exactly as it was. The undo of removing. */
+  /** The opposite of `removeMember`: the membership comes back exactly as it was. */
   restoreMember: command({
     input: z.object({ membershipId: MembershipId }),
     touches: ['memberships'],
@@ -534,8 +538,8 @@ export const commands = {
   }),
   /**
    * How the group shows itself: its name, its short name, its icon, its
-   * picture and the colour of its header. Only the fields sent change, so two quick edits never
-   * undo each other.
+   * picture and the colour of its header. Only the fields sent change, so two
+   * quick edits never overwrite each other.
    */
   setGroupIdentity: command({
     input: z.object({
@@ -593,14 +597,12 @@ export const commands = {
   }),
 
   /*
-   * Venues. Shared by every group that plays there: while unclaimed, an admin
-   * of such a group may edit one, and each edit appends to its change log.
+   * Venues, shared by every group that plays there. While unclaimed, whoever
+   * added one or an admin of a group that plays there may edit it; once
+   * claimed, its club's managers (`mayEditVenue`). Each edit appends to its
+   * change log.
    */
-  /**
-   * Anyone signed in may add a venue that is not in the app yet, with all its
-   * courts and its pin at once: nobody may edit it afterwards until a group
-   * plays there (`mayEditVenue`).
-   */
+  /** Anyone signed in adds a venue not in the app yet, with all its courts and its pin at once. */
   createVenue: command({
     input: z.object({
       venueId: VenueId,
@@ -639,7 +641,10 @@ export const commands = {
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, court: Court }),
     touches: ['venues', 'venueChanges'],
   }),
-  /** Refused for the last court, and for one a session, a group or a championship game uses. */
+  /**
+   * Refused for the last court, for one a session, a usual day, a championship or a game uses,
+   * for one a booking holds, and for one with prices of its own.
+   */
   removeCourt: command({
     input: z.object({ venueId: VenueId, changeId: VenueChangeId, courtId: CourtId }),
     touches: ['venues', 'venueChanges'],
@@ -812,8 +817,8 @@ export const commands = {
   /**
    * When the day is meant to be and when it really was (architecture.md section 18, "When a day
    * is played"), compare-and-set on all four. The scheduled start and end move only while the day
-   * is scheduled, as with `updateSession`; the real start and end are set once it has started,
-   * until it is called off.
+   * is scheduled, as with `updateSession`; the real start is set once it has started, the real
+   * end once it finished. Refused once the day is called off.
    */
   setSessionTimes: command({
     input: z.object({ sessionId: SessionId, before: SessionTimes, after: SessionTimes }),
@@ -888,7 +893,8 @@ export const commands = {
   /**
    * Going or not. Open to the players while the day is scheduled; an
    * organizer may also answer for someone on a live or finished day, to put
-   * the list right, never on a cancelled one.
+   * the list right, never on a cancelled one. An organizer answering "in" for
+   * someone the entry policy refuses is an override, logged in `overrides`.
    */
   answerSession: command({
     input: z.object({
@@ -912,9 +918,10 @@ export const commands = {
     touches: ['sessions'],
   }),
   /**
-   * Close the day. With a court price set and someone present, it also records
-   * the court expense among those present (`courtEntryId`), as `splitCourt`
-   * does, unless one already stands or the actor may not edit the caixa.
+   * Close the day; refused while a match is live. With a court price set and
+   * someone present, it also records the court expense among those present
+   * (`courtEntryId`), as `splitCourt` does, unless one already stands or the
+   * actor may not edit the caixa. It opens the day's poll (`pollId`) if none.
    */
   finishSession: command({
     input: z.object({ sessionId: SessionId, pollId: PollId, courtEntryId: LedgerEntryId }),
@@ -923,7 +930,7 @@ export const commands = {
   /**
    * Edit the session's teams, compare-and-set: each change says what the team
    * was, and all are refused if any is no longer that. So two organizers never
-   * overwrite each other, and undoing is the same command backwards.
+   * overwrite each other, and the way back is the same command reversed.
    */
   changeTeams: command({
     input: z.object({
@@ -945,7 +952,7 @@ export const commands = {
   /**
    * Say something about the session's next match, compare-and-set like
    * `changeTeams`: refused if the plan is no longer `before`, so two organizers
-   * never overwrite each other and undoing is the same command backwards.
+   * never overwrite each other and the way back is the same command reversed.
    * `null` is no plan: the next match is the proposal again. Refused once the
    * session is finished or cancelled.
    */
@@ -1075,12 +1082,12 @@ export const commands = {
       ),
     touches: ['matches', 'matchEvents', 'teams'],
   }),
-  /** Undo of discarding. */
+  /** The opposite of `discardMatch`. */
   restoreMatch: command({
     input: z.object({ matchId: MatchId }),
     touches: ['matches', 'competitions', 'competitionLog'],
   }),
-  /** Undo of ending a match: it is being played again. Session matches with a clock only. */
+  /** The opposite of `finishMatch`. Only a session match played live, while its day is live. */
   reopenMatch: command({
     input: z.object({ matchId: MatchId }),
     touches: ['matches'],
@@ -1287,7 +1294,10 @@ export const commands = {
     touches: ['matchEvents'],
   }),
 
-  /* Ledger: confirmed first, never optimistic, never in the undo history. */
+  /*
+   * Ledger: append-only, confirmed first, never optimistic. A mistake is a new
+   * entry: a reversal (`reverseEntry`) or a replacement (`replacesId`).
+   */
   setLedgerSettings: command({
     input: z.object({ groupId: GroupId, settings: LedgerSettings }),
     touches: ['groups'],
@@ -1550,9 +1560,9 @@ export const commands = {
     touches: ['openCalls', 'attendances', 'memberships', 'competitions'],
   }),
   /**
-   * Take back a request, or a booked place at a session: by the player, or
-   * by the organizers for a booking. The spot opens again and the booked
-   * place is given up. Money already recorded stays in the caixa.
+   * Take back a request (the player), an invitation (the organizers), or a
+   * booked place at a session before it starts (either). The spot opens again
+   * and the booked place is given up. Money already recorded stays in the caixa.
    */
   withdrawApplication: command({
     input: z.object({ callId: OpenCallId, playerId: PlayerId }),
@@ -1692,7 +1702,7 @@ export const commands = {
     }),
     touches: ['competitions', 'matches', 'competitionLog'],
   }),
-  /** Add a game to a table stage by hand. Its undo is discarding it. */
+  /** Add a game to a table stage by hand. Its opposite is `discardMatch`. */
   scheduleCompetitionMatch: command({
     input: z
       .object({
@@ -1727,7 +1737,7 @@ export const commands = {
     }),
     touches: ['matches', 'competitionLog'],
   }),
-  /** A W.O.: who did not come. The stage's rule gives the score. Undone by voiding it. */
+  /** A W.O.: who did not come. The stage's rule gives the score. Taken back by `voidEvent`. */
   recordWalkover: command({
     input: z.object({ ...eventStamp, absent: z.enum(['home', 'away', 'both']) }),
     touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
@@ -1735,15 +1745,16 @@ export const commands = {
   /**
    * A game that stopped before its end, and what it is worth: undecided,
    * resumed, replayed, its score standing, or awarded. A later one replaces
-   * the decision. Confirmed, never undone by undo.
+   * the decision. Confirmed first.
    */
   abandonMatch: command({
     input: z.object({ ...eventStamp, decision: AbandonDecision, minute: MatchMinute.optional() }),
     touches: ['matchEvents', 'matches', 'competitions', 'competitionLog'],
   }),
   /**
-   * A decision others act on: a withdrawal, points taken, a draw of lots, or
-   * the void of an earlier ruling. Confirmed first, never undone by undo.
+   * A decision others act on: a withdrawal, points taken, a suspension, a late
+   * entry, a draw of lots, or the void of an earlier ruling. Append-only and
+   * confirmed first: a ruling is taken back only by a `void` one.
    */
   issueRuling: command({
     input: z.object({
@@ -1772,7 +1783,7 @@ export const commands = {
   }),
   /**
    * Timing, time zone, discipline, registration, availability and referees,
-   * compare-and-set on all of them at once. Undone by setting them back.
+   * compare-and-set on all of them at once.
    */
   changeCompetitionSettings: command({
     input: z.object({
@@ -1782,10 +1793,6 @@ export const commands = {
     }),
     touches: ['competitions', 'competitionLog'],
   }),
-  /**
-   * The venues and courts the games use, the main venue first (`null`: none
-   * yet). Compare-and-set. A game keeps its court: the court names its venue.
-   */
   /**
    * When it starts and when it ends, compare-and-set. A change never gives a
    * game another time. The planned games that would kick off outside the new
@@ -1808,7 +1815,7 @@ export const commands = {
     }),
     touches: ['competitions', 'matches', 'competitionLog'],
   }),
-  /* Wave 16, the championship's overview: its description and its awards. */
+  /* The championship's overview: its description and its awards. */
   /** What the organizers write about a championship, or `null` to take it away. */
   setCompetitionDescription: command({
     input: z.object({ competitionId: CompetitionId, description: Markdown.nullable() }),
@@ -1839,6 +1846,10 @@ export const commands = {
     input: z.object({ competitionId: CompetitionId }),
     touches: ['competitions'],
   }),
+  /**
+   * The venues and courts the games use, the main venue first (`null`: none
+   * yet). Compare-and-set. A game keeps its court: the court names its venue.
+   */
   setCompetitionPlaces: command({
     input: z.object({
       competitionId: CompetitionId,
@@ -1981,7 +1992,7 @@ export const commands = {
       'bookings',
     ],
   }),
-  /** Undo of deleting a pelada. A court given back stays given back. */
+  /** The opposite of `deleteSession`. A court given back stays given back. */
   restoreSession: command({
     input: z.object({ sessionId: SessionId }),
     touches: [
@@ -2070,7 +2081,7 @@ export const commands = {
     touches: ['invites'],
   }),
   /**
-   * What the day's court costs, which those present share (C12.34). It changes until the day is
+   * What the day's court costs, which those present share. It changes until the day is
    * called off or its court expense stands in the caixa: from then on the caixa is the record,
    * and the way to another amount is reversing that entry there. Zero means no cost.
    */
@@ -2226,9 +2237,9 @@ export const apiPaths = {
    */
   photo: (id: string) => `/api/v1/photos/${encodeURIComponent(id)}`,
   /**
-   * The bytes of a photo or video of a pelada or championship. `PUT` uploads
-   * them (body: the bytes; `content-type`; `groupId` as a query parameter)
-   * and creates the `mediaFiles` row; `GET` reads them back and answers a
+   * The bytes of a photo or video, a group's or a venue's. `PUT` uploads them
+   * (body: the bytes; `content-type`; `groupId` or `venueId` as a query
+   * parameter) and creates the `mediaFiles` row; `GET` reads them back and answers a
    * `Range` request with the part asked for, so a video can be scrubbed.
    */
   mediaFile: (id: string) => `/api/v1/media/${encodeURIComponent(id)}`,

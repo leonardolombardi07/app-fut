@@ -321,8 +321,8 @@ export function balances(entries: readonly LedgerEntry[]): Map<PlayerId, Centavo
 
 /**
  * The money the pot should be holding: what was paid into it, less what it
- * paid out. Can go below zero when someone fronted the pot's spending and the
- * record says so.
+ * paid out. Can go below zero when the pot is recorded spending more than was
+ * paid into it.
  */
 export function potCash(entries: readonly LedgerEntry[]): Centavos {
   let cash = 0
@@ -498,7 +498,7 @@ export function mayEditPool(access: LedgerAccess, actor: PlayerId, pool: Pick<Po
   return access.manage || (access.recordOwn && pool.createdBy === actor)
 }
 
-/** Who sees a rateio in the list: organizers, and its members. */
+/** Who sees a rateio in the list: organizers, members who see everything, and its own members. */
 export function seesPool(access: LedgerAccess, viewer: PlayerId, pool: Pick<Pool, 'members'>) {
   return access.sees === 'everything' || access.manage || pool.members.includes(viewer)
 }

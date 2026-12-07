@@ -1,13 +1,10 @@
 import { neutralScore, skillScore, type SkillScore } from './score'
 
 /*
- * Ratings blend several sources by confidence, and the blend is shown to the
- * player ("How is my rating calculated?"). All values are on the 0 to 100
- * scale of the attributes.
- *
- * Skeleton formula, to be replaced by an OpenSkill-style model in the depth
- * phase. The shape of the result (value plus weighted parts) is what the UI
- * depends on.
+ * The rating ("Nota") blends the organizers' attributes, peer reviews and results, each weighted
+ * by how much data it has; the blend is shown to the player. All values are on the attributes'
+ * 0 to 100 scale. A placeholder formula for an OpenSkill-style model: the UI depends only on the
+ * shape of the result (a value plus weighted parts).
  */
 
 export type RatingSource = 'admin' | 'peer' | 'results'

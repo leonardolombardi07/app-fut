@@ -24,9 +24,9 @@ export const personas = {
   player: 'player-pedro',
   guest: 'player-vini',
   goalkeeper: 'player-tiago',
-  /* Just signed up: in no group, on no list. */
+  /** Just signed up: in no group, on no list. */
   newcomer: 'player-nina',
-  /* The admin of the real group brought over from the old app (`macacos/seed.ts`). */
+  /** The admin of the real group brought over from another app (`macacos/seed.ts`). */
   macacos: macacosIds.admin,
 } as const
 export type Persona = keyof typeof personas
@@ -41,7 +41,7 @@ export const seedIds = {
   emptyGroup: 'group-vazia',
   nextSession: 'session-next',
   lastSession: 'session-past-1',
-  /** Rotation: every match mixed, minutes and a substitution. */
+  /** A rotation match with minutes, a substitution, an own goal, cards and moments. */
   detailedMatch: 'match-1-2',
   /** One match with a bench and substitutions. */
   singleMatchSession: 'session-past-2',
