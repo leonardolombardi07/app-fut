@@ -1,10 +1,8 @@
 import {
-  GameFormat,
-  TeamSize,
   estimate,
-  formatTeamSize,
   presetFor,
   presetsInOrder,
+  type CourtId,
   type GroupId,
   type PlayerId,
   type PresetId,
@@ -13,15 +11,14 @@ import {
   isBracketStage,
   mainSlot,
   givenName,
+  playsInUse,
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
-import { Segmented } from '@/components/ui/segmented'
-import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import {
@@ -46,9 +43,17 @@ import {
   todayOf,
   type DatesDraft,
 } from '../-shared/dates-field'
-import { PlacesField, courtSize, mainCourt } from '../-shared/places-field'
+import { PlacesField } from '../-shared/places-field'
 import { adjusted } from '../-shared/new-championship-sheet'
-import { FormatCheck, StageBuilder, newStage, useFormatCheck } from '../-shared/stage-builder'
+import {
+  FormatDisclosure,
+  FormatStatus,
+  StageBuilder,
+  newStage,
+  useFormatCheck,
+} from '../-shared/stage-builder'
+import { PlayField, TimingFields, pickPlay, pickedFacts } from '../-shared/championship-play'
+import { ChampionshipSummary, type Missing } from '../-shared/championship-summary'
 import { useStageNames } from '@/lib/competition/stage-names'
 import { pageHead } from '@/lib/head'
 
@@ -86,26 +91,17 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const [custom, setCustom] = useState<Stage[]>([])
   const [thirdPlace, setThirdPlace] = useState<boolean>()
   const [twoLegs, setTwoLegs] = useState(false)
-  const [name, setName] = useState(() =>
-    intl.formatMessage(
-      { id: 'championship.new.defaultName' },
-      { group: group?.name ?? '', year: new Date().getFullYear() },
-    ),
-  )
-  const [format, setFormat] = useState<GameFormat>(usual.format)
+  // No name is made up: the organizer gives one, guided by the placeholder (C16.6).
+  const [name, setName] = useState('')
+  const nameField = useRef<HTMLInputElement>(null)
+  /* Whether the format built by hand is unfolded (C16.7): it is, right after it is chosen. */
+  const [customOpen, setCustomOpen] = useState(true)
   const [places, setPlaces] = useState<VenueUse[]>(() =>
     group ? [{ venueId: mainSlot(group).venueId, courtIds: [] }] : [],
   )
-  /** Absent: as the main court is played, until set by hand. */
-  const [sizeSet, setSizeSet] = useState<number>()
-  const court = mainCourt(venues, places)
-  const playersPerTeam =
-    sizeSet ??
-    (court?.format === format
-      ? courtSize(court)
-      : format === usual.format
-        ? usual.playersPerTeam
-        : formatTeamSize[format])
+  /** A court to follow when the courts picked are played differently (C16.8). */
+  const [playCourt, setPlayCourt] = useState<CourtId>()
+  const play = pickPlay(playsInUse(places, venues), playCourt, usual)
   const at = useNow()
   const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))
   const parsed = parsedDates(dates)
@@ -129,17 +125,24 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const summary = stages && stages.length > 0 ? estimate(stages, teamCount) : undefined
 
   const nameError = name.trim().length < 2
+  const missing: Missing[] = []
+  if (nameError) missing.push('name')
+  if (fewTeams) missing.push('teams')
+  if (!usable) missing.push('format')
+  if (parsed === undefined) missing.push('dates')
+  const formatName = intl.formatMessage({ id: `preset.${preset}.name` })
 
   async function create(): Promise<void> {
     if (nameError || fewTeams || !stages || !usable || parsed === undefined) {
       setShowErrors(true)
+      if (nameError) nameField.current?.focus()
       return
     }
     const [main] = places
     setSaving(true)
     const competitionId = await createChampionship({
       name: name.trim(),
-      format,
+      ...pickedFacts(play),
       groupId,
       ...(main === undefined
         ? {}
@@ -150,7 +153,6 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
           }),
       ...(preset === 'custom' ? {} : { preset }),
       stages,
-      playersPerTeam: TeamSize.parse(playersPerTeam),
       ...parsed,
       matchMinutes,
       restMinutes,
@@ -178,6 +180,24 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
     >
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 xl:col-span-2">
+          {/* First: the one thing that has no default (C16.6). */}
+          <div className="max-w-xl">
+            <TextField
+              ref={nameField}
+              label={intl.formatMessage({ id: 'competitions.create.name' })}
+              placeholder={intl.formatMessage({ id: 'competitions.create.namePlaceholder' })}
+              required
+              value={name}
+              maxLength={60}
+              data-testid="championship-name"
+              {...(showErrors && nameError
+                ? { error: intl.formatMessage({ id: 'competitions.create.error' }) }
+                : {})}
+              onChange={(event) => {
+                setName(event.target.value)
+              }}
+            />
+          </div>
           <Section
             title={intl.formatMessage({ id: 'championship.new.teamsTitle' })}
             help={intl.formatMessage({ id: 'championship.new.teamsHint' })}
@@ -203,9 +223,15 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             </div>
           </Section>
 
-          <Section
+          <FormatSection
+            custom={preset === 'custom'}
             title={intl.formatMessage({ id: 'championship.new.format' })}
-            {...(preset === 'custom' ? { help: intl.formatMessage({ id: 'builder.hint' }) } : {})}
+            name={formatName}
+            stages={custom}
+            check={check}
+            teams={teamCount}
+            open={customOpen}
+            onOpenChange={setCustomOpen}
           >
             <div
               role="radiogroup"
@@ -234,6 +260,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                   data-testid="preset-custom"
                   onClick={() => {
                     setPreset('custom')
+                    setCustomOpen(true)
                     if (custom.length === 0) {
                       setCustom(
                         stages && stages.length > 0 ? stages : [newStage('league', [], names)],
@@ -279,7 +306,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                 />
               </div>
             ) : null}
-          </Section>
+          </FormatSection>
 
           <Section
             title={intl.formatMessage({ id: 'championship.new.details' })}
@@ -287,19 +314,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
           >
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div className="md:col-span-2">
-                <PlacesField
-                  groupId={groupId}
-                  value={places}
-                  onChange={(next) => {
-                    const nextCourt = mainCourt(venues, next)
-                    setPlaces(next)
-                    /* Another main court, another usual game: the rules follow it again. */
-                    if (nextCourt?.id !== court?.id) {
-                      setSizeSet(undefined)
-                      if (nextCourt !== undefined) setFormat(nextCourt.format)
-                    }
-                  }}
-                />
+                <PlacesField groupId={groupId} value={places} onChange={setPlaces} />
               </div>
               <div className="md:col-span-2">
                 <DatesField
@@ -310,103 +325,48 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                     : {})}
                 />
               </div>
-              <TextField
-                label={intl.formatMessage({ id: 'competitions.create.name' })}
-                required
-                value={name}
-                maxLength={60}
-                data-testid="championship-name"
-                {...(showErrors && nameError
-                  ? { error: intl.formatMessage({ id: 'competitions.create.error' }) }
-                  : {})}
-                onChange={(event) => {
-                  setName(event.target.value)
-                }}
-              />
-              <Segmented
-                label={intl.formatMessage({ id: 'championship.new.gameFormat' })}
-                showLabel
-                required
-                value={format}
-                onValueChange={(next) => {
-                  setFormat(next)
-                  setSizeSet(undefined)
-                }}
-                options={GameFormat.options.map((value) => ({
-                  value,
-                  label: intl.formatMessage({ id: `format.${value}` }),
-                }))}
-              />
-              <Stepper
-                label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
-                help={
-                  court?.format !== format || sizeSet !== undefined
-                    ? intl.formatMessage({ id: 'championship.new.playersPerTeam.help' })
-                    : intl.formatMessage(
-                        { id: 'championship.new.playersPerTeam.court' },
-                        { court: court.name, size: courtSize(court) },
-                      )
-                }
-                required
-                decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-                increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-                min={2}
-                max={11}
-                value={playersPerTeam}
-                testId="championship-size"
-                onValueChange={setSizeSet}
-              />
-              <Stepper
-                label={intl.formatMessage({ id: 'championship.new.minutes' })}
-                required
-                decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
-                increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
-                min={5}
-                max={180}
-                step={5}
-                value={matchMinutes}
-                onValueChange={setMatchMinutes}
-              />
-              <Stepper
-                label={intl.formatMessage({ id: 'championship.new.rest' })}
-                required
-                decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
-                increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
-                min={0}
-                max={240}
-                step={10}
-                value={restMinutes}
-                onValueChange={setRestMinutes}
+              <div className="md:col-span-2">
+                <PlayField pick={play} venues={venues} onChoose={setPlayCourt} />
+              </div>
+              <TimingFields
+                matchMinutes={matchMinutes}
+                restMinutes={restMinutes}
+                onMatchMinutes={setMatchMinutes}
+                onRestMinutes={setRestMinutes}
               />
             </div>
           </Section>
         </div>
 
-        <aside className="flex flex-col gap-3 rounded-2xl border border-border p-4 xl:sticky xl:top-24">
-          <h2 className="font-display text-2xl uppercase">
-            <FormattedMessage id={`preset.${preset}.name`} />
-          </h2>
-          {preset === 'custom' ? <FormatCheck check={check} teams={teamCount} /> : null}
-          {fewTeams ? (
-            <p className="text-text-muted">
-              <FormattedMessage id="championship.new.fewTeams" values={{ count: 3 }} />
-            </p>
-          ) : summary ? (
-            <p data-testid="championship-summary">
-              <FormattedMessage
-                id="championship.new.summary"
-                values={{ teams: teamCount, games: summary.games, dates: summary.dates }}
-              />
-            </p>
-          ) : (
-            <p className="text-danger">
-              <FormattedMessage id="championship.new.misfit" />
-            </p>
-          )}
+        {/*
+         * Below xl the summary comes after the form: it floats at the bottom,
+         * over the bar, so "Criar campeonato" is always in reach.
+         */}
+        <aside className="z-10 flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4 max-xl:sticky max-xl:bottom-over-nav max-xl:shadow-lg xl:sticky xl:top-24">
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 font-display text-2xl uppercase">{formatName}</h2>
+            {preset === 'custom' ? <FormatStatus check={check} teams={teamCount} /> : null}
+          </div>
+          <ChampionshipSummary
+            name={name}
+            formatName={formatName}
+            stages={usable ? stages : undefined}
+            estimate={summary}
+            teams={teamCount}
+            players={players.length}
+            places={places}
+            venues={venues}
+            play={play}
+            dates={parsed}
+            matchMinutes={matchMinutes}
+            restMinutes={restMinutes}
+            missing={missing}
+            foldBelow="xl"
+          />
+          {/* Never disabled: a press shows what is missing, at the field that needs it. */}
           <Button
             fullWidth
             pending={saving}
-            disabled={!usable || fewTeams}
             data-testid="championship-create"
             onClick={() => {
               void create()
@@ -417,5 +377,48 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
         </aside>
       </div>
     </Screen>
+  )
+}
+
+/**
+ * The format's section. With a preset it is a plain section; with a format
+ * built by hand it folds (C16.7), its title then carrying the stages in order.
+ */
+function FormatSection({
+  custom,
+  title,
+  name,
+  stages,
+  check,
+  teams,
+  open,
+  onOpenChange,
+  children,
+}: {
+  custom: boolean
+  title: string
+  name: string
+  stages: readonly Stage[]
+  check: ReturnType<typeof useFormatCheck>
+  teams: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: ReactNode
+}) {
+  const intl = useIntl()
+  if (!custom) return <Section title={title}>{children}</Section>
+  return (
+    <FormatDisclosure
+      title={title}
+      name={name}
+      stages={stages}
+      check={check}
+      teams={teams}
+      help={intl.formatMessage({ id: 'builder.hint' })}
+      open={open}
+      onOpenChange={onOpenChange}
+    >
+      {children}
+    </FormatDisclosure>
   )
 }

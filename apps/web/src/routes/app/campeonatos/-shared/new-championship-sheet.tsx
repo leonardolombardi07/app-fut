@@ -1,8 +1,5 @@
 import {
-  GameFormat,
-  TeamSize,
   estimate,
-  formatTeamSize,
   isBracketStage,
   mainSlot,
   placeList,
@@ -10,25 +7,26 @@ import {
   presetIds,
   presetsInOrder,
   type Competition,
+  type CourtId,
   type Discipline,
   type Group,
   type PresetId,
   type StageNames,
   type Stage,
   type PlayerId,
+  type Venue,
   type VenueUse,
   competitionPlayers,
   givenName,
+  playsInUse,
 } from '@repo/domain'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
-import { useId, useState, type ComponentProps } from 'react'
+import { useId, useRef, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Drawer, useOpenKey } from '@/components/ui/drawer'
 import { FieldHelp, RequiredMark, TextField } from '@/components/ui/field'
-import { Segmented } from '@/components/ui/segmented'
-import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
@@ -38,10 +36,12 @@ import { needlesOf, normalize } from '@/lib/search'
 import { type DraftTeam, TeamsField, teamsOfCount } from './entrants'
 import { FormatCard } from './format-card'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { FormatCheck, useFormatCheck } from './stage-builder'
+import { FormatStatus, StageChain, useFormatCheck } from './stage-builder'
 import { ParticipantsField } from './participants-field'
 import { DatesField, defaultDates, parsedDates, todayOf, type DatesDraft } from './dates-field'
-import { PlacesField, courtSize, mainCourt } from './places-field'
+import { PlacesField } from './places-field'
+import { PlayField, TimingFields, courtPlayedAs, pickPlay, pickedFacts } from './championship-play'
+import { ChampionshipSummary, type Missing } from './championship-summary'
 
 /** The organizer's two most asked-for changes to any format, applied to its knockouts. */
 export function adjusted(
@@ -75,9 +75,12 @@ type Draft = {
   /** Absent: as the preset has it. */
   thirdPlace: boolean | undefined
   twoLegs: boolean
-  format: GameFormat
-  /** Absent: as the main court is played, until set by hand. */
-  playersPerTeam: number | undefined
+  /**
+   * A court whose format and team size the championship follows, when the
+   * courts picked are played differently. Absent, or no longer picked: the
+   * first court in use (`pickPlay`).
+   */
+  playCourt: CourtId | undefined
   matchMinutes: number
   restMinutes: number
   /** Where it is played, the main place first; each with the courts it uses (none: all). */
@@ -126,9 +129,14 @@ function draftFrom(
   members: ReadonlySet<PlayerId>,
   /** The days already typed: a copy is a new edition, never the source's dates. */
   dates: DatesDraft,
+  venues: readonly Venue[],
 ): Draft {
   const preset = presetOf(source, names)
   const knockouts = source.stages.filter((stage) => stage.kind === 'knockout')
+  const places = placeList({
+    main: source.venueId === undefined ? undefined : { venueId: source.venueId },
+    uses: source.places ?? [],
+  })
   return {
     name,
     teams: [...source.teams]
@@ -145,14 +153,11 @@ function draftFrom(
         : { kind: 'preset', preset },
     thirdPlace: knockouts.length === 0 ? undefined : knockouts.some((stage) => stage.thirdPlace),
     twoLegs: knockouts.some((stage) => stage.tie.legs === 2),
-    format: source.format,
-    playersPerTeam: source.playersPerTeam,
+    /* Its courts again; among them, one played as the source was, if any still is. */
+    playCourt: courtPlayedAs(playsInUse(places, venues), source),
     matchMinutes: source.matchMinutes,
     restMinutes: source.restMinutes,
-    places: placeList({
-      main: source.venueId === undefined ? undefined : { venueId: source.venueId },
-      uses: source.places ?? [],
-    }),
+    places,
     dates,
     copied: {
       source,
@@ -204,20 +209,17 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const members = new Set(memberships.map((row) => row.playerId))
   const sources = past.slice(0, 4)
   const [chosen, setChosen] = useState(fresh)
-  const defaultName = intl.formatMessage(
-    { id: 'championship.new.defaultName' },
-    { group: group.name, year: new Date(at).getFullYear() },
-  )
+  const nameField = useRef<HTMLInputElement>(null)
   const blank: Draft = {
-    name: defaultName,
+    // No name is made up: the organizer gives one, guided by the placeholder (C16.6).
+    name: '',
     teams: teamsOfCount([], startingTeams),
     players: [],
     // Fits from three teams, so the first teams added already make a championship.
     choice: { kind: 'preset', preset: 'league' },
     thirdPlace: undefined,
     twoLegs: false,
-    format: usual.format,
-    playersPerTeam: undefined,
+    playCourt: undefined,
     matchMinutes: 40,
     restMinutes: 0,
     places: [{ venueId: mainSlot(group).venueId, courtIds: [] }],
@@ -225,15 +227,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
     copied: undefined,
   }
   const [draft, setDraft] = useState<Draft>(blank)
-  const court = mainCourt(venues, draft.places)
-  /* The size follows the main court, while it is of the format played; else the format's own. */
-  const followedSize =
-    court?.format === draft.format
-      ? courtSize(court)
-      : draft.format === usual.format
-        ? usual.playersPerTeam
-        : formatTeamSize[draft.format]
-  const playersPerTeam = draft.playersPerTeam ?? followedSize
+  /* What is played is read from the courts picked (C16.8); with none, the group's usual court. */
+  const play = pickPlay(playsInUse(draft.places, venues), draft.playCourt, usual)
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [choosingFormat, setChoosingFormat] = useState(false)
@@ -268,17 +263,27 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const nameError = draft.name.trim().length < 2
   const fewTeams = teamCount < fewest
   const dates = parsedDates(draft.dates)
+  const missing: Missing[] = []
+  if (nameError) missing.push('name')
+  if (fewTeams) missing.push('teams')
+  if (!usable) missing.push('format')
+  if (dates === undefined) missing.push('dates')
+  const formatName =
+    choice.kind === 'preset'
+      ? intl.formatMessage({ id: `preset.${choice.preset}.name` })
+      : intl.formatMessage({ id: 'create.championship.copied' }, { name: choice.from })
 
   async function submit(): Promise<void> {
     if (nameError || fewTeams || !stages || !usable || dates === undefined) {
       setShowErrors(true)
+      if (nameError) nameField.current?.focus()
       return
     }
     const [main] = draft.places
     setSaving(true)
     const competitionId = await createChampionship({
       name: draft.name.trim(),
-      format: draft.format,
+      ...pickedFacts(play),
       groupId: group.id,
       ...(main === undefined
         ? {}
@@ -289,7 +294,6 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           }),
       ...(choice.kind === 'preset' ? { preset: choice.preset } : {}),
       stages,
-      playersPerTeam: TeamSize.parse(playersPerTeam),
       ...dates,
       matchMinutes: draft.matchMinutes,
       restMinutes: draft.restMinutes,
@@ -322,29 +326,28 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       testId="new-championship-sheet"
       footer={
-        <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-4">
-          <p className="flex-1 text-sm" data-testid="championship-summary" aria-live="polite">
-            {fewTeams ? (
-              <span className="text-text-muted">
-                <FormattedMessage id="championship.new.fewTeams" values={{ count: fewest }} />
-              </span>
-            ) : summary ? (
-              <FormattedMessage
-                id="championship.new.summary"
-                values={{ teams: teamCount, games: summary.games, dates: summary.dates }}
-              />
-            ) : (
-              <span className="text-danger">
-                <FormattedMessage id="championship.new.misfit" />
-              </span>
-            )}
-          </p>
+        <div className="flex flex-col gap-3">
+          <ChampionshipSummary
+            name={draft.name}
+            formatName={formatName}
+            stages={usable ? stages : undefined}
+            estimate={summary}
+            teams={teamCount}
+            players={draft.players.length}
+            places={draft.places}
+            venues={venues}
+            play={play}
+            dates={dates}
+            matchMinutes={draft.matchMinutes}
+            restMinutes={draft.restMinutes}
+            missing={missing}
+          />
+          {/* Never disabled: a press shows what is missing, at the field that needs it. */}
           <Button
             type="submit"
             form={formId}
             pending={saving}
-            disabled={!usable || fewTeams}
-            className="w-full md:w-auto"
+            className="w-full md:w-auto md:self-end"
             data-testid="championship-create"
           >
             <FormattedMessage id="championship.new.create" />
@@ -380,7 +383,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
                       setChosen(id)
                       setDraft(
                         source
-                          ? draftFrom(source, draft.name, names, members, draft.dates)
+                          ? draftFrom(source, draft.name, names, members, draft.dates, venues)
                           : { ...blank, name: draft.name, dates: draft.dates },
                       )
                     }}
@@ -405,7 +408,9 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
         )}
 
         <TextField
+          ref={nameField}
           label={intl.formatMessage({ id: 'competitions.create.name' })}
+          placeholder={intl.formatMessage({ id: 'competitions.create.namePlaceholder' })}
           required
           value={draft.name}
           maxLength={60}
@@ -441,13 +446,11 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
               stages={stages}
               teams={teamCount}
               usable={usable}
+              check={choice.kind === 'copied' ? copiedCheck : undefined}
               onOpen={() => {
                 setChoosingFormat(true)
               }}
             />
-            {choice.kind === 'copied' && !copiedCheck.ok ? (
-              <FormatCheck check={copiedCheck} teams={teamCount} />
-            ) : null}
             {hasKnockout ? (
               <div className="-mt-2 flex flex-col">
                 <Switch
@@ -472,15 +475,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
             groupId={group.id}
             value={draft.places}
             onChange={(places) => {
-              const next = mainCourt(venues, places)
-              /* Another main court, another usual game: the rules follow it again. */
-              change(
-                next?.id === court?.id
-                  ? { places }
-                  : next === undefined
-                    ? { places, playersPerTeam: undefined }
-                    : { places, format: next.format, playersPerTeam: undefined },
-              )
+              change({ places })
             }}
           />
           <DatesField
@@ -504,66 +499,27 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
               help={intl.formatMessage({ id: 'championship.new.later' })}
             />
           </div>
-          <Segmented
-            label={intl.formatMessage({ id: 'championship.new.gameFormat' })}
-            showLabel
-            required
-            value={draft.format}
-            onValueChange={(next) => {
-              change({ format: next, playersPerTeam: undefined })
-            }}
-            options={GameFormat.options.map((value) => ({
-              value,
-              label: intl.formatMessage({ id: `format.${value}` }),
-            }))}
-          />
-          <Stepper
-            label={intl.formatMessage({ id: 'championship.new.playersPerTeam' })}
-            help={
-              court?.format !== draft.format || draft.playersPerTeam !== undefined
-                ? intl.formatMessage({ id: 'championship.new.playersPerTeam.help' })
-                : intl.formatMessage(
-                    { id: 'championship.new.playersPerTeam.court' },
-                    { court: court.name, size: courtSize(court) },
-                  )
-            }
-            required
-            decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-            increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-            min={2}
-            max={11}
-            value={playersPerTeam}
-            testId="championship-size"
-            onValueChange={(next) => {
-              change({ playersPerTeam: next })
-            }}
-          />
-          <Stepper
-            label={intl.formatMessage({ id: 'championship.new.minutes' })}
-            required
-            decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
-            increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
-            min={5}
-            max={180}
-            step={5}
-            value={draft.matchMinutes}
-            onValueChange={(next) => {
-              change({ matchMinutes: next })
-            }}
-          />
-          <Stepper
-            label={intl.formatMessage({ id: 'championship.new.rest' })}
-            required
-            decreaseLabel={intl.formatMessage({ id: 'championship.new.minutes.less' })}
-            increaseLabel={intl.formatMessage({ id: 'championship.new.minutes.more' })}
-            min={0}
-            max={240}
-            step={10}
-            value={draft.restMinutes}
-            onValueChange={(next) => {
-              change({ restMinutes: next })
-            }}
-          />
+          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+            <div className="@2xl:col-span-2">
+              <PlayField
+                pick={play}
+                venues={venues}
+                onChoose={(court) => {
+                  change({ playCourt: court })
+                }}
+              />
+            </div>
+            <TimingFields
+              matchMinutes={draft.matchMinutes}
+              restMinutes={draft.restMinutes}
+              onMatchMinutes={(next) => {
+                change({ matchMinutes: next })
+              }}
+              onRestMinutes={(next) => {
+                change({ restMinutes: next })
+              }}
+            />
+          </div>
         </section>
       </form>
       <FormatPicker
@@ -592,12 +548,15 @@ function FormatField({
   stages,
   teams,
   usable,
+  check,
   onOpen,
 }: {
   choice: FormatChoice
   stages: Stage[] | undefined
   teams: number
   usable: boolean
+  /** The test of a format built by hand; a preset needs none. */
+  check: ReturnType<typeof useFormatCheck> | undefined
   onOpen: () => void
 }) {
   const labelId = useId()
@@ -606,10 +565,14 @@ function FormatField({
     usable && stages !== undefined && stages.length > 0 ? estimate(stages, teams) : undefined
   return (
     <div className="flex flex-col gap-1.5">
-      <span id={labelId} className="text-sm font-semibold">
-        <FormattedMessage id="championship.new.format" />
-        <RequiredMark />
-      </span>
+      <div className="flex items-center gap-2">
+        <span id={labelId} className="text-sm font-semibold">
+          <FormattedMessage id="championship.new.format" />
+          <RequiredMark />
+        </span>
+        {/* Beside the field, never inside its button: the test opens a card of its own. */}
+        {check === undefined ? null : <FormatStatus check={check} teams={teams} />}
+      </div>
       <button
         type="button"
         aria-labelledby={`${labelId} ${valueId}`}
@@ -627,6 +590,9 @@ function FormatField({
               <FormattedMessage id="create.championship.copied" values={{ name: choice.from }} />
             )}
           </span>
+          {choice.kind === 'copied' && stages !== undefined && stages.length > 1 ? (
+            <StageChain stages={stages} className="flex text-sm text-text-muted" />
+          ) : null}
           <span className={cn('block text-sm', fit ? 'text-text-muted' : 'text-danger')}>
             {fit ? (
               <FormattedMessage

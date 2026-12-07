@@ -1,5 +1,6 @@
 import { mainSlot, type Group } from './group'
 import type { CourtId, VenueId } from './ids'
+import { courtsInUse, type VenueUse } from './place'
 import type { TeamSize } from './lineup'
 import type { Session } from './session'
 import { formatTeamSize, type Court, type GameFormat, type Venue } from './venue'
@@ -95,4 +96,42 @@ export function sessionPlay(
   const usual = group === undefined ? [] : [mainSlot(group)]
   const play = placePlay([session, ...usual], venues)
   return { ...play, playersPerTeam: session.playersPerTeam }
+}
+
+/** One way the courts in use are played, with every court played that way. */
+export type CourtPlay = {
+  format: GameFormat
+  playersPerTeam: TeamSize
+  /** In the order they are used, the main place's first. Never empty. */
+  courts: { venueId: VenueId; court: Court }[]
+}
+
+/**
+ * Every way the courts a championship uses are played: courts of the same
+ * format and size share one entry. A place whose venue is not known adds
+ * nothing; a place with no courts named uses all of its venue's. Empty when
+ * no court is in use, which is when `groupPlay` answers instead.
+ */
+export function playsInUse(uses: readonly VenueUse[], venues: readonly Courts[]): CourtPlay[] {
+  const plays: CourtPlay[] = []
+  for (const use of uses) {
+    const venue = venues.find((row) => row.id === use.venueId)
+    if (venue === undefined) continue
+    for (const court of courtsInUse(venue, use)) {
+      const play = playOn(court)
+      const same = plays.find(
+        (row) => row.format === play.format && row.playersPerTeam === play.playersPerTeam,
+      )
+      if (same === undefined) {
+        plays.push({
+          format: play.format,
+          playersPerTeam: play.playersPerTeam,
+          courts: [{ venueId: venue.id, court }],
+        })
+      } else {
+        same.courts.push({ venueId: venue.id, court })
+      }
+    }
+  }
+  return plays
 }

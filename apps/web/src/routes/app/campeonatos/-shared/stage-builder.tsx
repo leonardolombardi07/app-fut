@@ -12,17 +12,31 @@ import {
   type TieRule,
 } from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
-import { ArrowDown, ArrowUp, Check, Plus, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  ChevronDown,
+  CircleCheck,
+  LoaderCircle,
+  Plus,
+  Shuffle,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react'
 import { useEffect, useId, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { RequiredMark, TextField } from '@/components/ui/field'
+import { FieldHelp, RequiredMark, TextField } from '@/components/ui/field'
 import { Menu, MenuItem } from '@/components/ui/menu'
+import { Popover } from '@/components/ui/popover'
 import { Segmented } from '@/components/ui/segmented'
 import { Stepper } from '@/components/ui/stepper'
 import { Switch } from '@/components/ui/switch'
+import { cn } from '@/lib/cn'
 import { FormatPreview } from '@/lib/competition/format-preview'
 
 /*
@@ -169,6 +183,172 @@ export function FormatCheck({
       <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <FormattedMessage id="builder.check.fails" values={{ teams }} />
     </p>
+  )
+}
+
+type Check = ReturnType<typeof useFormatCheck>
+
+/** Where the test of a draft stands. */
+function checkState(check: Check): 'ok' | 'bad' | 'pending' {
+  if (check.problem !== undefined) return 'bad'
+  if (check.finishes === undefined) return 'pending'
+  return check.finishes ? 'ok' : 'bad'
+}
+
+/** What the test of a draft says, as one sentence: what is right or what is wrong. */
+function CheckText({ check, teams }: { check: Check; teams: number }) {
+  if (check.problem !== undefined) {
+    return <FormattedMessage id={`stageProblem.${check.problem}`} />
+  }
+  if (check.finishes === undefined) return <FormattedMessage id="builder.check.pending" />
+  return check.finishes ? (
+    <FormattedMessage id="builder.check.ok" values={{ teams }} />
+  ) : (
+    <FormattedMessage id="builder.check.fails" values={{ teams }} />
+  )
+}
+
+/**
+ * The test of a format as one icon beside its name (C16.10): a tick when it
+ * reaches a champion, a warning when it does not, a spinner while it runs.
+ * What it found is in the button's own name and in a card that a hover, a tap
+ * or Enter opens, so it costs no line of the form.
+ */
+export function FormatStatus({ check, teams }: { check: Check; teams: number }) {
+  const intl = useIntl()
+  const state = checkState(check)
+  return (
+    <Popover
+      openOnHover
+      align="start"
+      title={intl.formatMessage({ id: 'builder.check.title' })}
+      className="w-72 text-sm leading-relaxed"
+      trigger={
+        <button
+          type="button"
+          data-testid="format-check"
+          data-state={state}
+          className={cn(
+            '-m-2 inline-flex size-8 shrink-0 items-center justify-center rounded-full pointer-coarse:size-11',
+            state === 'ok' && 'text-positive',
+            state === 'bad' && 'text-danger',
+            state === 'pending' && 'text-text-muted',
+          )}
+        >
+          {state === 'ok' ? (
+            <CircleCheck aria-hidden="true" className="size-5" />
+          ) : state === 'bad' ? (
+            <TriangleAlert aria-hidden="true" className="size-5" />
+          ) : (
+            <LoaderCircle aria-hidden="true" className="size-5 motion-safe:animate-spin" />
+          )}
+          <span className="sr-only">
+            <CheckText check={check} teams={teams} />
+          </span>
+        </button>
+      }
+    >
+      <p className={state === 'bad' ? 'font-semibold text-danger' : 'text-text-muted'}>
+        <CheckText check={check} teams={teams} />
+      </p>
+    </Popover>
+  )
+}
+
+/** The stages in order, as "Pontos corridos -> Mata-mata" with an arrow icon between them. */
+export function StageChain({
+  stages,
+  className,
+}: {
+  stages: readonly Stage[]
+  className?: string
+}) {
+  const intl = useIntl()
+  const then = intl.formatMessage({ id: 'builder.chain.then' })
+  return (
+    <span className={cn('inline-flex min-w-0 flex-wrap items-center gap-x-1', className)}>
+      {stages.map((stage, index) => (
+        <span key={stage.id} className="inline-flex items-center gap-x-1">
+          {index === 0 ? null : (
+            <>
+              <ArrowRight aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="sr-only">{then}</span>
+            </>
+          )}
+          {stage.name}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/**
+ * A format built by hand, as a section that folds (C16.7): its title says the
+ * format's name, the result of its test and, folded, its stages in order;
+ * unfolded, it holds what builds it. A real disclosure: one button with
+ * `aria-expanded`, the test icon beside it and never inside.
+ */
+export function FormatDisclosure({
+  title,
+  name,
+  stages,
+  check,
+  teams,
+  help,
+  open,
+  onOpenChange,
+  children,
+}: {
+  /** The section's own title, "Formato". */
+  title: string
+  /** How building works, behind a "?" beside the test. */
+  help?: string
+  /** The format's name, "Personalizado". */
+  name: string
+  stages: readonly Stage[]
+  check: Check
+  teams: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: ReactNode
+}) {
+  const bodyId = useId()
+  return (
+    <section className="flex flex-col gap-3" data-testid="format-disclosure">
+      <div className="flex items-start gap-2">
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          data-testid="format-disclosure-toggle"
+          onClick={() => {
+            onOpenChange(!open)
+          }}
+          className="-mx-2 flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+        >
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-sm font-semibold tracking-wide text-text-muted uppercase">
+              {title}
+            </span>
+            <span className="font-semibold">{name}</span>
+            {open || stages.length === 0 ? null : (
+              <StageChain stages={stages} className="text-sm text-text-muted" />
+            )}
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={cn('mt-1 size-5 shrink-0 transition-transform', open && 'rotate-180')}
+          />
+        </button>
+        <span className="flex items-center gap-3 pt-6">
+          <FormatStatus check={check} teams={teams} />
+          {help === undefined ? null : <FieldHelp label={name} help={help} />}
+        </span>
+      </div>
+      <div id={bodyId} hidden={!open} className="flex flex-col gap-3">
+        {children}
+      </div>
+    </section>
   )
 }
 
