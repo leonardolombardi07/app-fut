@@ -1,12 +1,11 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto'
 import { PersonName, Player, resourceNames, type ResourceName } from '@repo/domain'
 import { z } from 'zod'
-import { signInPath } from '@/lib/data/wire'
+import { accountOfPlayer, createClaim } from './account'
 import { note } from './context'
 import { listCommands, listEvents, pruneEvents, type Search } from './events'
 import { observe } from './observe'
 import { Behind, ensureNotBehind } from './migrations'
-import { createSignIn } from './session'
 import { NotConfigured, database } from './sql'
 import {
   Importing,
@@ -32,7 +31,7 @@ import { upgrades } from './upgrades'
 
 /*
  * What the operator does from outside the app, with `ADMIN_TOKEN`: add a
- * person who can sign in, make a sign-in link, read the command log and what
+ * person, make a claim link, read the command log and what
  * went wrong, run the release's row upgrades, take everything out and load it
  * into an empty database, and after a restore send commands again and start a
  * new epoch (`docs/operations.md`). `apps/web/scripts/backend.mjs` wraps
@@ -61,7 +60,7 @@ const NewPerson = z.object({
   lastName: PersonName.optional(),
 })
 
-const LinkFor = z.object({ playerId: z.string().min(1) })
+const LinkFor = z.object({ playerId: z.string().min(1), rebind: z.boolean().optional() })
 
 /** A command as the log (or an export of it) has it. */
 const LoggedCommand = z.object({
@@ -112,8 +111,13 @@ function searchOf(url: URL): Search | string {
   return { ...rest, commandId: command }
 }
 
-async function signInFor(playerId: string): Promise<string> {
-  return `${signInPath}/${await createSignIn(playerId)}`
+/**
+ * A claim link's path for a player: whoever opens it signed in becomes that
+ * player (`account.ts`). The operator's only way to let someone in: the
+ * first organizer, and, with `rebind`, someone who lost their address.
+ */
+async function claimFor(playerId: string, rebind = false): Promise<string> {
+  return (await createClaim(playerId, 'operator', rebind ? 'rebind' : 'claim')).path
 }
 
 async function answer(request: Request): Promise<Response> {
@@ -209,7 +213,7 @@ async function answer(request: Request): Promise<Response> {
     return json(200, {
       rows,
       playerId: personas.organizer,
-      signIn: await signInFor(personas.organizer),
+      signIn: await claimFor(personas.organizer),
     })
   }
 
@@ -273,15 +277,15 @@ async function answer(request: Request): Promise<Response> {
     const player = Player.parse({
       id: randomUUID(),
       ...input.data,
-      /* They sign in, so the profile is theirs: nobody has to claim it. */
-      account: { kind: 'claimed', identityVerified: false },
+      /* Nobody's until its claim link is opened by someone signed in. */
+      account: { kind: 'guest' },
       ageBand: 'adult',
     })
     await operate((db) => {
       db.put('players', player)
       return ['players']
     })
-    return json(200, { playerId: player.id, signIn: await signInFor(player.id) })
+    return json(200, { playerId: player.id, signIn: await claimFor(player.id) })
   }
 
   if (action === 'links' && method === 'POST') {
@@ -291,9 +295,14 @@ async function answer(request: Request): Promise<Response> {
       Boolean(db.get('players', input.data.playerId)),
     )
     if (!known) return json(404, { error: 'No such player' })
+    const rebind = input.data.rebind === true
+    if (!rebind && (await accountOfPlayer(input.data.playerId))) {
+      /* Moving a player away from the account that has it is said out loud. */
+      return json(409, { error: 'This player has an account: pass --rebind to move it' })
+    }
     return json(200, {
       playerId: input.data.playerId,
-      signIn: await signInFor(input.data.playerId),
+      signIn: await claimFor(input.data.playerId, rebind),
     })
   }
 

@@ -1,62 +1,65 @@
-import { createHash, randomBytes } from 'node:crypto'
-import { cookieValue, sessionCookie, viewerCookie } from '@/lib/data/wire'
-import { database, text } from './sql'
+import { viewerCookie } from '@/lib/data/wire'
+import { auth } from './auth'
 
 /*
- * Sessions for the first real deployment: the operator makes a sign-in link
- * for a person, and opening it puts an opaque token in an HTTP-only cookie.
- * The token is the session; only its hash is stored. Replaced by the auth
- * adapter of architecture.md section 14 (phone code, guests that claim).
+ * Who a request is made by. The session is Better Auth's (`auth.ts`): an
+ * HTTP-only cookie whose token is looked up in `auth_session` on every
+ * request, so a session that was ended (`/sair`, or from another device)
+ * stops working at once, on every instance. Nothing is remembered between
+ * requests for that reason.
+ *
+ * `actorOf` is the one seam the rest of the server asks: a player id, or
+ * `null` for nobody. An account that has not yet named or claimed a player
+ * (`account.ts`) is nobody to the API.
  */
 
-function hashOf(token: string): string {
-  return createHash('sha256').update(token).digest('hex')
+/** A signed-in account, as the server sees it. Never leaves the server whole. */
+export type Account = {
+  userId: string
+  sessionId: string
+  /** The player this account acts as, once it has one. */
+  playerId: string | null
+  /** What the provider called the person, if it said. Only ever offered back to them. */
+  name: string
 }
 
-/** A new sign-in secret for a player. Shown once: only its hash is kept. */
-export async function createSignIn(playerId: string): Promise<string> {
-  const token = randomBytes(32).toString('base64url')
-  await database().query('INSERT INTO store_sessions (token_hash, player_id) VALUES ($1, $2)', [
-    hashOf(token),
-    playerId,
-  ])
-  return token
-}
-
-/** How long an instance trusts what it last read about a token. */
-const rememberFor = 60_000
-const remembered = new Map<string, { playerId: string | null; until: number }>()
-
-/** Whose session a token is, if it is one. */
-export async function playerOf(token: string): Promise<string | null> {
-  const hash = hashOf(token)
-  const known = remembered.get(hash)
-  if (known && known.until > Date.now()) return known.playerId
-  const [record] = await database().query(
-    'SELECT player_id FROM store_sessions WHERE token_hash = $1',
-    [hash],
-  )
-  const playerId = record ? text(record, 'player_id') : null
-  remembered.set(hash, { playerId, until: Date.now() + rememberFor })
-  return playerId
+/** The account a request is signed in to, from its session cookie alone. */
+export async function accountOf(request: Request): Promise<Account | null> {
+  const instance = auth()
+  if (instance === null) return null
+  /* Not refreshed here: the cookie that would have to follow cannot be set from this seam. */
+  const found = await instance.api.getSession({
+    headers: request.headers,
+    query: { disableRefresh: true },
+  })
+  if (found === null) return null
+  const playerId: unknown = found.user.playerId
+  return {
+    userId: found.user.id,
+    sessionId: found.session.id,
+    playerId: typeof playerId === 'string' && playerId !== '' ? playerId : null,
+    name: found.user.name,
+  }
 }
 
 /** The signed-in player of a request, from its session cookie alone. */
 export async function actorOf(request: Request): Promise<string | null> {
-  const token = cookieValue(request.headers.get('cookie') ?? '', sessionCookie)
-  return token === undefined ? null : await playerOf(token)
+  return (await accountOf(request))?.playerId ?? null
 }
 
 const oneYear = 60 * 60 * 24 * 365
 
-/** The two cookies of a session, as `Set-Cookie` values. */
-export function sessionCookies(token: string, playerId: string, secure: boolean): string[] {
-  const shared = `Path=/; Max-Age=${String(oneYear)}; SameSite=Lax${secure ? '; Secure' : ''}`
-  return [
-    `${sessionCookie}=${encodeURIComponent(token)}; HttpOnly; ${shared}`,
-    `${viewerCookie}=${encodeURIComponent(playerId)}; ${shared}`,
-  ]
+/**
+ * The cookie the page reads to know who is looking: a player id, which says
+ * nothing to the server. Outlives the session on purpose: the first refused
+ * request clears it (`real-api.ts`).
+ */
+export function viewerCookieText(playerId: string, secure: boolean): string {
+  return `${viewerCookie}=${encodeURIComponent(playerId)}; Path=/; Max-Age=${String(oneYear)}; SameSite=Lax${secure ? '; Secure' : ''}`
 }
+
+/** The same cookie, taken away. */
+export const viewerCookieGone = `${viewerCookie}=; Path=/; Max-Age=0; SameSite=Lax`
 
 /** Whether the request reached the server over HTTPS, behind a proxy or not. */
 export function isSecure(request: Request): boolean {

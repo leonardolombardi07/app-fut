@@ -18,6 +18,10 @@ export type EventKind =
   | 'client.error'
   /** A page's web vitals, once per page load. */
   | 'client.vitals'
+  /** A step of signing in: asked, succeeded or failed, by which way in. Never an address or a token. */
+  | 'signIn'
+  /** An account met a player: one was made for it, a claim link was made, or one was used. */
+  | 'account'
 
 export type NewEvent = {
   kind: EventKind

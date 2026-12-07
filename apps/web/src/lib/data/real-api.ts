@@ -4,6 +4,8 @@ import {
   clientHeader,
   cookieValue,
   publicCompetitionHeader,
+  returnCookieText,
+  returnPath,
   viewerCookie,
 } from './wire'
 
@@ -73,7 +75,11 @@ function sessionLost(): void {
     if (had) window.location.reload()
     return
   }
-  if (pathname !== '/entrar') window.location.replace('/entrar')
+  if (pathname === '/entrar') return
+  /* Back here once signed in again (`/entrar/pronto` reads it). */
+  const back = returnPath(`${pathname}${window.location.search}`)
+  if (back !== undefined) document.cookie = returnCookieText(back)
+  window.location.replace('/entrar')
 }
 
 /** The page's client id, for its error reports: a beacon carries no headers. */

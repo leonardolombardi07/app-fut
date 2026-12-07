@@ -1,0 +1,115 @@
+import { auth } from './auth'
+import { currentRequest, note } from './context'
+import { emailWay } from './email'
+import { recordEvent } from './events'
+import { Behind, ensureNotBehind } from './migrations'
+import { observe } from './observe'
+import { NotConfigured, database } from './sql'
+
+/*
+ * `/api/auth/**`: Better Auth's own routes, observed like the rest of the
+ * API. What a sign-in leaves behind is one line per request and one kept
+ * event per step (asked, succeeded, failed), with the request id, the way in
+ * and, once known, the player id. Never the address, a token or a body: the
+ * line holds the route as a pattern, and nothing here reads the query.
+ */
+
+const noStore = { 'cache-control': 'no-store' }
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', ...noStore },
+  })
+}
+
+type Step = { signIn: 'asked' | 'succeeded' | 'failed'; provider: string; reason?: string }
+
+/** Which step of a sign-in a request was, read from its path and its answer alone. */
+function stepOf(method: string, path: string, response: Response): Step | null {
+  const { status } = response
+  function failed(provider: string, reason: string): Step {
+    return { signIn: 'failed', provider, reason }
+  }
+  if (path === 'sign-in/magic-link' && method === 'POST') {
+    if (status === 429) return failed('email', 'limited')
+    return status < 300 ? { signIn: 'asked', provider: 'email' } : failed('email', 'refused')
+  }
+  if (path === 'sign-in/social' && method === 'POST') {
+    /* Which provider is in the body, which is not read here: the callback names it. */
+    if (status === 429) return failed('provider', 'limited')
+    return status < 300 ? { signIn: 'asked', provider: 'provider' } : failed('provider', 'refused')
+  }
+  const callback = /^callback\/([a-z][a-z0-9-]{1,30})$/.exec(path)
+  if (path === 'magic-link/verify' || callback) {
+    const provider = callback?.[1] ?? 'email'
+    if (status === 429) return failed(provider, 'limited')
+    const location = response.headers.get('location')
+    if (status < 300 || status >= 400 || location === null) return failed(provider, 'refused')
+    /* Better Auth's own code for what went wrong, a fixed word: `INVALID_TOKEN`, `account_not_linked`. */
+    const error = new URL(location, 'http://local').searchParams.get('error')
+    if (error !== null) return failed(provider, error.slice(0, 60).replace(/[^\w-]/g, '_'))
+    return { signIn: 'succeeded', provider }
+  }
+  return null
+}
+
+async function answer(request: Request): Promise<Response> {
+  const instance = auth()
+  if (instance === null) {
+    note({ outcome: 'noSignIn' })
+    return json(503, { error: { code: 'noSignIn' } })
+  }
+  const path = new URL(request.url).pathname.replace(/^\/api\/auth\//, '')
+  if (path === 'sign-in/magic-link' && emailWay() === null) {
+    /* Refused, not answered as if a message had gone: nothing can be sent from here. */
+    note({ outcome: 'noSignIn', signIn: 'failed', provider: 'email' })
+    return json(503, { error: { code: 'noEmail' } })
+  }
+  const response = await instance.handler(request)
+  const step = stepOf(request.method, path, response)
+  if (step !== null) {
+    const context = currentRequest()
+    /* The hook in `auth.ts` has named the player by now, if a session was made. */
+    const refusal = context?.facts.refusal
+    const signIn = context?.facts.signIn ?? step.signIn
+    note({ signIn, provider: step.provider })
+    await recordEvent({
+      kind: 'signIn',
+      requestId: context?.requestId ?? null,
+      traceId: context?.traceId ?? null,
+      actor: context?.facts.actor ?? null,
+      clientId: context?.clientId ?? null,
+      route: context?.route ?? null,
+      command: null,
+      commandId: null,
+      status: response.status,
+      code: signIn,
+      message: step.reason ?? refusal ?? null,
+      detail: { provider: step.provider },
+    })
+  }
+  return response
+}
+
+/** Never throws: what goes wrong is answered as a failure and written down. */
+export function handleAuth(request: Request): Promise<Response> {
+  return observe(request, async () => {
+    try {
+      database()
+      await ensureNotBehind()
+      return await answer(request)
+    } catch (error) {
+      if (error instanceof Behind) {
+        note({ outcome: 'behind' })
+        return json(503, { error: { code: 'behind' } })
+      }
+      if (error instanceof NotConfigured) {
+        note({ outcome: 'unavailable' })
+        return json(503, { error: { code: 'unavailable' } })
+      }
+      note({ error })
+      return json(500, { failed: true })
+    }
+  })
+}

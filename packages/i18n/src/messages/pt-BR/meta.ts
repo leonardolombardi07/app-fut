@@ -9,6 +9,9 @@ export const meta = {
     'Lista de presença, times equilibrados, placar ao vivo, caixa e estatísticas da sua pelada em um só link. Ninguém do grupo precisa baixar nada.',
 
   'meta.signIn.title': 'Entrar',
+  'meta.signIn.confirm.title': 'Confirmar entrada',
+  'meta.signIn.profile.title': 'Seu nome',
+  'meta.signIn.claim.title': 'Vincular perfil',
   'meta.app.title': 'Início',
   'meta.you.title': 'Você',
   'meta.you.stats.title': 'Suas estatísticas',
