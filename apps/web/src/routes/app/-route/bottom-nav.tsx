@@ -132,7 +132,7 @@ export function BottomNav({
 }) {
   const intl = useIntl()
   const rail = useRail()
-  const { pathname } = useLocation()
+  const pathname = useLocation({ select: (location) => location.pathname })
   const player = usePlayer(viewerId)
   const mine = useMyGroups(viewerId)
   const [switching, setSwitching] = useState(false)
