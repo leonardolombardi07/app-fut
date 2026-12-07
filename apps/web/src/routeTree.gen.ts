@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppRouteRouteImport } from './routes/app/route'
 import { Route as ManifestDotwebmanifestRouteImport } from './routes/manifest[.]webmanifest'
 import { Route as SairRouteImport } from './routes/sair'
+import { Route as ApiHealthRouteImport } from './routes/api/health'
 import { Route as AppIndexRouteImport } from './routes/app/index'
 import { Route as CatalogIndexRouteImport } from './routes/catalog/index'
 import { Route as DevIndexRouteImport } from './routes/dev/index'
@@ -101,6 +102,11 @@ const ManifestDotwebmanifestRoute = ManifestDotwebmanifestRouteImport.update({
 const SairRoute = SairRouteImport.update({
   id: '/sair',
   path: '/sair',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiHealthRoute = ApiHealthRouteImport.update({
+  id: '/api/health',
+  path: '/api/health',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AppIndexRoute = AppIndexRouteImport.update({
@@ -500,6 +506,7 @@ export interface FileRoutesByFullPath {
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
+  '/api/health': typeof ApiHealthRoute
   '/entrar/$token': typeof EntrarTokenRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
@@ -574,6 +581,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
+  '/api/health': typeof ApiHealthRoute
   '/entrar/$token': typeof EntrarTokenRoute
   '/app': typeof AppIndexRoute
   '/catalog': typeof CatalogIndexRoute
@@ -646,6 +654,7 @@ export interface FileRoutesById {
   '/app': typeof AppRouteRouteWithChildren
   '/manifest.webmanifest': typeof ManifestDotwebmanifestRoute
   '/sair': typeof SairRoute
+  '/api/health': typeof ApiHealthRoute
   '/entrar/$token': typeof EntrarTokenRoute
   '/app/': typeof AppIndexRoute
   '/catalog/': typeof CatalogIndexRoute
@@ -723,6 +732,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/manifest.webmanifest'
     | '/sair'
+    | '/api/health'
     | '/entrar/$token'
     | '/app/'
     | '/catalog/'
@@ -797,6 +807,7 @@ export interface FileRouteTypes {
     | '/'
     | '/manifest.webmanifest'
     | '/sair'
+    | '/api/health'
     | '/entrar/$token'
     | '/app'
     | '/catalog'
@@ -868,6 +879,7 @@ export interface FileRouteTypes {
     | '/app'
     | '/manifest.webmanifest'
     | '/sair'
+    | '/api/health'
     | '/entrar/$token'
     | '/app/'
     | '/catalog/'
@@ -944,6 +956,7 @@ export interface RootRouteChildren {
   AppRouteRoute: typeof AppRouteRouteWithChildren
   ManifestDotwebmanifestRoute: typeof ManifestDotwebmanifestRoute
   SairRoute: typeof SairRoute
+  ApiHealthRoute: typeof ApiHealthRoute
   EntrarTokenRoute: typeof EntrarTokenRoute
   CatalogIndexRoute: typeof CatalogIndexRoute
   DevIndexRoute: typeof DevIndexRoute
@@ -982,6 +995,13 @@ declare module '@tanstack/react-router' {
       path: '/sair'
       fullPath: '/sair'
       preLoaderRoute: typeof SairRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/health': {
+      id: '/api/health'
+      path: '/api/health'
+      fullPath: '/api/health'
+      preLoaderRoute: typeof ApiHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/app/': {
@@ -1671,6 +1691,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRouteRoute: AppRouteRouteWithChildren,
   ManifestDotwebmanifestRoute: ManifestDotwebmanifestRoute,
   SairRoute: SairRoute,
+  ApiHealthRoute: ApiHealthRoute,
   EntrarTokenRoute: EntrarTokenRoute,
   CatalogIndexRoute: CatalogIndexRoute,
   DevIndexRoute: DevIndexRoute,

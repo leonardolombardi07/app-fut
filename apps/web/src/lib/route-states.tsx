@@ -1,9 +1,14 @@
 import { Link, useRouter, type ErrorComponentProps } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
+import { reportCaught } from '@/lib/telemetry'
 
 export function RouteError({ error }: ErrorComponentProps) {
   const router = useRouter()
+  useEffect(() => {
+    reportCaught(error)
+  }, [error])
   /*
    * A screen's data that could not be loaded is not a crash: say so. Told by
    * name, so this file, on every page, does not import the data layer.

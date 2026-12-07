@@ -1,0 +1,245 @@
+import { buildCommit } from '@/lib/build'
+import { currentClientId, lastRequestId } from '@/lib/data/real-api'
+import type { Caught } from './index'
+
+/*
+ * Sends what the page reports about itself to `POST /api/v1/telemetry`:
+ * errors (batched, the same one counted instead of sent again, at most
+ * `perPage` a page load) and, once, the page's web vitals. Loaded on demand
+ * by `index.ts`. Nothing here may throw or report itself: a failed send is
+ * dropped, and every entry point is guarded.
+ */
+
+const telemetryPath = '/api/v1/telemetry'
+/** Error reports one page load may send. */
+const perPage = 20
+/** Reports per request; with the caps on text it stays well under the server's limit. */
+const perBatch = 5
+/** Errors seldom come alone: wait a little and send them together. */
+const sendAfter = 2000
+
+type ErrorReport = {
+  kind: 'error'
+  source: Caught['source']
+  name: string
+  message: string
+  stack: string | null
+  route: string | null
+  lastRequestId: string | null
+  count: number
+}
+
+type VitalsReport = {
+  kind: 'vitals'
+  route: string | null
+  lcp: number | null
+  inp: number | null
+  cls: number | null
+  navigation: string | null
+}
+
+/** Noise every browser makes and nobody can act on. */
+const ignored = [/ResizeObserver loop/]
+
+/** The current route's pattern, as the app's router names it; set by `start`. */
+let currentRoute: (() => string | null) | undefined
+
+function routeOf(): string | null {
+  try {
+    return currentRoute?.()?.slice(0, 200) ?? null
+  } catch {
+    return null
+  }
+}
+const queue: (ErrorReport | VitalsReport)[] = []
+/** Each error once: later ones only add to its count while it waits to be sent. */
+const seen = new Map<string, ErrorReport>()
+let reported = 0
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function body(reports: (ErrorReport | VitalsReport)[]): string {
+  return JSON.stringify({
+    clientId: currentClientId(),
+    commit: buildCommit.slice(0, 64),
+    viewport: `${String(window.innerWidth)}x${String(window.innerHeight)}`,
+    userAgent: navigator.userAgent.slice(0, 400),
+    reports,
+  })
+}
+
+/** Send what is waiting. Leaving: by beacon, which outlives the page. */
+function flush(leaving: boolean): void {
+  try {
+    clearTimeout(timer)
+    timer = undefined
+    while (queue.length > 0) {
+      const payload = body(queue.splice(0, perBatch))
+      const sent =
+        leaving &&
+        typeof navigator.sendBeacon === 'function' &&
+        navigator.sendBeacon(telemetryPath, new Blob([payload], { type: 'application/json' }))
+      if (!sent) {
+        fetch(telemetryPath, {
+          method: 'POST',
+          body: payload,
+          headers: { 'content-type': 'application/json' },
+          credentials: 'same-origin',
+          keepalive: true,
+        }).catch(() => undefined)
+      }
+    }
+  } catch {
+    /* Reporting must never become the error. */
+  }
+}
+
+function later(): void {
+  timer ??= setTimeout(() => {
+    flush(false)
+  }, sendAfter)
+}
+
+/** Report something the page did not handle. Never throws. */
+export function report(caught: Caught): void {
+  try {
+    const { error, source } = caught
+    const name = error instanceof Error ? error.name : 'Error'
+    const message = (error instanceof Error ? error.message : String(error)).slice(0, 1000)
+    if (ignored.some((pattern) => pattern.test(message))) return
+    const stack =
+      error instanceof Error && error.stack !== undefined ? error.stack.slice(0, 4000) : null
+    const key = `${name}|${message}|${stack?.slice(0, 500) ?? ''}`
+    const known = seen.get(key)
+    if (known) {
+      known.count += 1
+      return
+    }
+    if (reported >= perPage) return
+    reported += 1
+    const entry: ErrorReport = {
+      kind: 'error',
+      source,
+      name: name.slice(0, 200),
+      message,
+      stack,
+      route: routeOf(),
+      lastRequestId: lastRequestId() ?? null,
+      count: 1,
+    }
+    seen.set(key, entry)
+    queue.push(entry)
+    later()
+  } catch {
+    /* Reporting must never become the error. */
+  }
+}
+
+/* ---- Web vitals: largest contentful paint, interaction to next paint, layout shift ---- */
+
+let lcp: number | null = null
+/** The worst interaction so far, by its id: the slowest of its events. */
+const interactions = new Map<number, number>()
+/** Layout shift in session windows: at most 1 s apart, at most 5 s long; the worst window counts. */
+let cls = 0
+let windowValue = 0
+let windowStart = 0
+let windowLast = 0
+
+function watch(type: string, onEntries: (entries: PerformanceEntryList) => void): void {
+  if (!PerformanceObserver.supportedEntryTypes.includes(type)) return
+  const observer = new PerformanceObserver((list) => {
+    try {
+      onEntries(list.getEntries())
+    } catch {
+      /* A browser's odd entry is not worth an error. */
+    }
+  })
+  /* `durationThreshold` is only read for `event`; 40 ms is the lowest it takes. */
+  observer.observe({ type, buffered: true, ...(type === 'event' ? { durationThreshold: 40 } : {}) })
+}
+
+function watchVitals(): void {
+  if (typeof PerformanceObserver === 'undefined') return
+  watch('largest-contentful-paint', (entries) => {
+    const last = entries.at(-1)
+    if (last) lcp = last.startTime
+  })
+  watch('event', (entries) => {
+    for (const entry of entries) {
+      if (!('interactionId' in entry) || typeof entry.interactionId !== 'number') continue
+      if (entry.interactionId === 0 || interactions.size >= 500) continue
+      interactions.set(
+        entry.interactionId,
+        Math.max(interactions.get(entry.interactionId) ?? 0, entry.duration),
+      )
+    }
+  })
+  watch('layout-shift', (entries) => {
+    for (const entry of entries) {
+      if (!('value' in entry) || typeof entry.value !== 'number') continue
+      if ('hadRecentInput' in entry && entry.hadRecentInput === true) continue
+      const at = entry.startTime
+      if (windowValue > 0 && at - windowLast < 1000 && at - windowStart < 5000) {
+        windowValue += entry.value
+      } else {
+        windowValue = entry.value
+        windowStart = at
+      }
+      windowLast = at
+      cls = Math.max(cls, windowValue)
+    }
+  })
+}
+
+/** INP as the browsers define it: the worst interaction, or near it past fifty of them. */
+function inp(): number | null {
+  if (interactions.size === 0) return null
+  const worstFirst = [...interactions.values()].sort((a, b) => b - a)
+  return worstFirst[Math.min(worstFirst.length - 1, Math.floor(interactions.size / 50))] ?? null
+}
+
+let vitalsSent = false
+let landedOn: string | null = null
+
+function navigationType(): string | null {
+  const [entry] = performance.getEntriesByType('navigation')
+  return entry !== undefined && 'type' in entry && typeof entry.type === 'string'
+    ? entry.type
+    : null
+}
+
+/** The page is going away or out of sight: send the vitals, once, and whatever waits. */
+function leaving(): void {
+  try {
+    if (!vitalsSent) {
+      vitalsSent = true
+      queue.push({
+        kind: 'vitals',
+        route: landedOn,
+        lcp: lcp === null ? null : Math.round(lcp),
+        inp: inp(),
+        cls: Math.round(cls * 1000) / 1000,
+        navigation: navigationType(),
+      })
+    }
+    flush(true)
+  } catch {
+    /* Reporting must never become the error. */
+  }
+}
+
+/** Begin: take what was held before this loaded, and watch the vitals. */
+export function start(route: () => string | null, held: Caught[]): void {
+  try {
+    currentRoute = route
+    landedOn = routeOf()
+    for (const caught of held) report(caught)
+    watchVitals()
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') leaving()
+    })
+    window.addEventListener('pagehide', leaving)
+  } catch {
+    /* Reporting must never become the error. */
+  }
+}

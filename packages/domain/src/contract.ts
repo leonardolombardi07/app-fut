@@ -2250,3 +2250,10 @@ export const fileNameHeader = 'x-file-name'
 
 /** The request header that carries the actor in the mock phase; a session cookie replaces it. */
 export const actorHeader = 'x-actor-id'
+
+/**
+ * One id per request, sent by the client and answered by the server (which
+ * makes one when the client sent none). Its first characters are the code a
+ * failure notice shows, so a person can read out which request failed.
+ */
+export const requestIdHeader = 'x-request-id'

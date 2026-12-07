@@ -19,6 +19,8 @@ export type Toast =
   | {
       kind: 'failure'
       code: ApiRequestError['code'] | 'unknown'
+      /** The start of the failed request's id, for a person to read out; none in the prototype. */
+      reference: string | undefined
       /** Increases with every toast, so the same words twice are two toasts. */
       sequence: number
     }
@@ -38,9 +40,9 @@ function emit(): void {
   for (const listener of listeners) listener()
 }
 
-export function showFailure(code: (Toast & { kind: 'failure' })['code']): void {
+export function showFailure(code: (Toast & { kind: 'failure' })['code'], reference?: string): void {
   sequence += 1
-  current = { kind: 'failure', code, sequence }
+  current = { kind: 'failure', code, reference, sequence }
   emit()
 }
 

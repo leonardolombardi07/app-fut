@@ -1,7 +1,15 @@
-import { fileNameHeader, type ApiErrorCode, type ResourceName, type Row } from '@repo/domain'
+import {
+  ApiError,
+  fileNameHeader,
+  type ApiErrorCode,
+  type ResourceName,
+  type Row,
+} from '@repo/domain'
 import { type ApiResponse, type StoredFile } from '@repo/mocks'
 import { z } from 'zod'
 import { changeSeqHeader, clientHeader, publicCompetitionHeader } from '@/lib/data/wire'
+import { note } from './context'
+import { observe } from './observe'
 import { isPublicResource, publicRows } from './public-view'
 import { actorOf } from './session'
 import { NotConfigured, database } from './sql'
@@ -24,11 +32,18 @@ function json(status: number, body: unknown, headers: Record<string, string> = {
 }
 
 function refusal(status: number, code: ApiErrorCode, message: string): Response {
+  note({ outcome: code, refusal: message })
   return json(status, { error: { code, message } })
 }
 
 function toResponse(response: ApiResponse, headers: Record<string, string> = {}): Response {
   if (response.status === 204) return new Response(null, { status: 204, headers: noStore })
+  if (response.status >= 400) {
+    const refused = ApiError.safeParse(response.body)
+    if (refused.success) {
+      note({ outcome: refused.data.error.code, refusal: refused.data.error.message })
+    }
+  }
   return json(response.status, response.body, headers)
 }
 
@@ -87,6 +102,16 @@ async function answer(request: Request): Promise<Response> {
   /* Only someone without a session is a visitor: a signed-in player reads as themself. */
   const visiting = actor === null ? request.headers.get(publicCompetitionHeader) : null
   const { method } = request
+  note({
+    actor,
+    caller: actor !== null ? 'member' : visiting !== null ? 'visitor' : 'anonymous',
+  })
+
+  if (first === 'telemetry' && second === undefined && method === 'POST') {
+    /* Open to visitors: a public page's errors matter as much. */
+    const { receiveReports } = await import('./telemetry')
+    return await receiveReports(request, actor)
+  }
 
   if (first === 'changes' && second === undefined && method === 'GET') {
     if (actor === null && visiting === null) return signedOut()
@@ -104,7 +129,10 @@ async function answer(request: Request): Promise<Response> {
 
   if (first === 'commands' && second !== undefined && method === 'POST') {
     /* No session, no write: invites and guests wait for real sign-in. */
-    if (actor === null) return signedOut()
+    if (actor === null) {
+      note({ command: second, durable: true })
+      return signedOut()
+    }
     let body: unknown
     try {
       body = await request.json()
@@ -112,6 +140,8 @@ async function answer(request: Request): Promise<Response> {
       body = undefined
     }
     const envelope = Envelope.safeParse(body)
+    note({ command: second, durable: true })
+    if (envelope.success) note({ commandId: envelope.data.commandId.slice(0, 100) })
     return toResponse(
       await execute(second, body, actor, origin, envelope.success ? envelope.data.commandId : ''),
     )
@@ -126,6 +156,8 @@ async function answer(request: Request): Promise<Response> {
       return fileResponse(file, request, first === 'media')
     }
     if (method === 'PUT') {
+      /* An upload is a write: a refused one is kept, as a refused command is. */
+      note({ durable: true })
       const contentType = request.headers.get('content-type')
       const bytes = await request.arrayBuffer()
       const query = url.searchParams
@@ -194,18 +226,29 @@ async function answer(request: Request): Promise<Response> {
   return refusal(404, 'notFound', 'No such path')
 }
 
-/** `/api/v1/**`. Never throws: what goes wrong is answered as a failure. */
-export async function handleApi(request: Request): Promise<Response> {
+async function answerSafely(request: Request): Promise<Response> {
   try {
     /* Before anything else: without a store nothing here can be answered, not even a refusal. */
     database()
     return await answer(request)
   } catch (error) {
     if (error instanceof NotConfigured) {
-      return refusal(503, 'notFound', 'The API has no store: this build runs on the prototype')
+      const response = refusal(
+        503,
+        'notFound',
+        'The API has no store: this build runs on the prototype',
+      )
+      note({ outcome: 'unavailable' })
+      return response
     }
-    console.error('API request failed', error)
+    /* Written down by `observe`, with its stack, on stdout and in `store_events`. */
+    note({ error })
     /* Not one of the contract's refusals: the client treats it as a lost answer and may retry. */
     return json(500, { failed: true })
   }
+}
+
+/** `/api/v1/**`, observed. Never throws: what goes wrong is answered as a failure. */
+export function handleApi(request: Request): Promise<Response> {
+  return observe(request, () => answerSafely(request))
 }

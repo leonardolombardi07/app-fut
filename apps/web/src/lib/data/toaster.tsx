@@ -34,6 +34,14 @@ export function Toaster() {
           testId="failure-notice"
         >
           {intl.formatMessage({ id: failureOf[toast.code] })}
+          {toast.reference === undefined ? null : (
+            <span
+              className="block text-xs font-normal text-text-muted tabular-nums select-all"
+              data-testid="failure-reference"
+            >
+              {intl.formatMessage({ id: 'failure.reference' }, { code: toast.reference })}
+            </span>
+          )}
         </Toast>
       ) : (
         <Toast
