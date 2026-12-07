@@ -23,7 +23,8 @@ export const address = {
   'address.remove': 'Remover endereço',
   'address.oldStops':
     'Ao salvar ou remover, {old} deixa de funcionar na hora e fica livre para qualquer pessoa usar. Links já compartilhados com ele param de abrir. {id} continua funcionando sempre.',
-  'address.problem.shape': 'Use de 3 a 40 letras minúsculas, números e hífens, sem hífen no começo, no fim ou repetido.',
+  'address.problem.shape':
+    'Use de 3 a 40 letras minúsculas, números e hífens, sem hífen no começo, no fim ou repetido.',
   'address.problem.reserved': 'Este endereço é reservado pelo app. Escolha outro.',
   'address.problem.idShaped': 'Este endereço parece um código do app. Escolha outro.',
   'address.problem.taken': 'Este endereço já está em uso. Escolha outro.',

@@ -30,8 +30,7 @@ export type Preview = SharedPreview
 
 /** A pelada's address as the server answers it: who may open it, and what anyone may see. */
 export type SessionLanding =
-  | { kind: 'member'; sessionId: Session['id'] }
-  | { kind: 'visitor'; title: string | undefined }
+  { kind: 'member'; sessionId: Session['id'] } | { kind: 'visitor'; title: string | undefined }
 
 /** Bumped when the picture's layout changes, so every championship gets a new image address. */
 const layoutVersion = 1
@@ -41,7 +40,9 @@ const drawn = new Map<string, Promise<Uint8Array>>()
 const keepDrawn = 64
 
 /** Reads the store as a visitor without a session sees it, or `undefined` without a store. */
-async function readVisible<Result>(work: (visible: Visible) => Result): Promise<Result | undefined> {
+async function readVisible<Result>(
+  work: (visible: Visible) => Result,
+): Promise<Result | undefined> {
   try {
     const { visibleRows } = await import('@repo/mocks')
     const { result } = await read((_backend, db) => {

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react'
 import { useIntl } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { DataGate, useSessionAt } from '@/lib/data'
+import { DataGate, useMembershipsOf, useSessionAt, useViewer } from '@/lib/data'
 import { cookieValue, viewerCookie } from '@/lib/data/wire'
 import { pageHead } from '@/lib/head'
 import { messageText } from '@/lib/messages'
@@ -78,11 +78,18 @@ function PeladaAddress() {
   )
 }
 
-/** The pelada in the person's own data: theirs to open, or not one of theirs. */
+/**
+ * The pelada, if the person is in its group: theirs to open, or not one of
+ * theirs. Membership is checked here too because the data a person reads is
+ * not yet scoped to their groups.
+ */
 function Found() {
   const { address } = Route.useParams()
   const session = useSessionAt(address)
-  if (session === undefined) return <NotYours />
+  const memberships = useMembershipsOf(useViewer().playerId)
+  const member =
+    session !== undefined && memberships.some((row) => row.groupId === session.groupId)
+  if (session === undefined || !member) return <NotYours />
   return <Navigate to="/app/pelada/$sessionId" params={{ sessionId: session.id }} replace />
 }
 

@@ -375,12 +375,16 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
     `pg_advisory_xact_lock` nor `store_rows`, nor satori or resvg. First script (gzip, root
     preloads): real 229,216 -> 229,601 B (+385), prototype 228,955 -> 229,289 B (+334). Prototype
     build: the address set in the rules, `/c/{slug}` loaded, `/p/session-next` opened the pelada,
-    and its pages keep the generic preview. The setting seen at 360, 768, 1280 and 1920.
-    `pnpm check` green.
+    and its pages keep the generic preview. The championship's setting seen at 360, 768, 1280 and
+    1920 (the host part of the link shows only where its card is wide); the pelada's, inside its
+    settings sheet, at 360 (a bottom sheet over a bottom sheet) and 1280, an address saved there.
+    `pnpm check` green; the changed files pass Prettier.
   - **Not exercised**: the `postgres` driver path; a real chat app fetching the link (WhatsApp);
-    the setting with a side panel open (it lays out by its own container); a signed-in person who
-    is not a member opening `/p/...`.
-  - **Open**: rule 2 says the release that learns `slug` ships before the one that writes it;
+    a side panel beside the setting (the rules page and the pelada open only modal sheets; the row
+    lays out by its own container); a signed-in person who is not a member opening `/p/...`.
+  - **Open**: a signed-in person reads every pelada in the store (package 1's lists are not
+    scoped yet), so the browser checks membership too before going on from `/p/...`; the
+    server's check is the one that counts once reads are scoped (package 7). Rule 2 says the release that learns `slug` ships before the one that writes it;
     this one does both, so at merge the row-shape number in `store.ts` (package 3) should rise
     with it. A pelada's address belongs to one day, so a weekly pelada needs a new one each week:
     an address for the group's series is the likely next step. Whether an old address should

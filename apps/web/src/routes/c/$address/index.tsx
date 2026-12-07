@@ -146,7 +146,10 @@ function Loaded({ competition }: { competition: Competition }) {
           className="md:ml-auto"
           data-testid="public-share"
           onClick={() => {
-            void shareOrCopy({ url: absoluteUrl(`/c/${competition.slug ?? competition.id}`), text: competition.name })
+            void shareOrCopy({
+              url: absoluteUrl(`/c/${competition.slug ?? competition.id}`),
+              text: competition.name,
+            })
           }}
         >
           <FormattedMessage id="competition.public.share" />

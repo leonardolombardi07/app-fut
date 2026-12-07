@@ -76,7 +76,11 @@ export function pageHead({ title, description, path, hidden = false, shared }: P
     { property: 'og:title', content: full },
     { name: 'twitter:title', content: full },
   ]
-  const said = shared ? shared.description : description === undefined ? undefined : text(description)
+  const said = shared
+    ? shared.description
+    : description === undefined
+      ? undefined
+      : text(description)
   if (said !== undefined) {
     meta.push(
       { name: 'description', content: said },

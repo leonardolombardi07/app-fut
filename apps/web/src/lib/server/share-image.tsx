@@ -9,7 +9,13 @@ import resvgWasm from '@resvg/resvg-wasm/index_bg.wasm?bytes'
 import barlow from '@fontsource/barlow-condensed/files/barlow-condensed-latin-900-normal.woff?bytes'
 import teletext from '@fontsource/vt323/files/vt323-latin-400-normal.woff?bytes'
 import satori from 'satori'
-import { logoBall, logoLines, logoPanel, logoSize, logoTile } from '@/components/icons/logo-geometry'
+import {
+  logoBall,
+  logoLines,
+  logoPanel,
+  logoSize,
+  logoTile,
+} from '@/components/icons/logo-geometry'
 import { messageText as text } from '@/lib/messages'
 
 /*
@@ -108,7 +114,14 @@ function Card({ card }: { card: ShareCard }) {
     >
       <Backdrop />
       <div
-        style={{ position: 'absolute', left, top: 72, display: 'flex', alignItems: 'center', gap: 28 }}
+        style={{
+          position: 'absolute',
+          left,
+          top: 72,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 28,
+        }}
       >
         <Mark size={96} />
         <div style={{ display: 'flex', color: stage.volt, fontSize: 34, letterSpacing: 4 }}>

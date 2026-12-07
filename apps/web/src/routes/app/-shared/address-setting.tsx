@@ -32,7 +32,7 @@ function siteOrigin(): string {
 function typedSlug(typed: string): string {
   return normalSlug(typed)
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[\s_]+/g, '-')
 }
 
@@ -111,7 +111,11 @@ function CopyButton({ path }: { path: string }) {
           })
         }}
       >
-        {copied ? <Check aria-hidden className="size-5" /> : <Copy aria-hidden className="size-5" />}
+        {copied ? (
+          <Check aria-hidden className="size-5" />
+        ) : (
+          <Copy aria-hidden className="size-5" />
+        )}
       </IconButton>
       <span className="sr-only" aria-live="polite">
         {copied ? intl.formatMessage({ id: 'address.copied' }) : ''}
@@ -212,7 +216,9 @@ function AddressSheet({
           maxLength={40}
           data-testid="address-input"
           {...(problem === undefined
-            ? { hint: `${prefix}${draft === '' ? intl.formatMessage({ id: 'address.field.placeholder' }) : draft}` }
+            ? {
+                hint: `${prefix}${draft === '' ? intl.formatMessage({ id: 'address.field.placeholder' }) : draft}`,
+              }
             : { error: intl.formatMessage({ id: problemText(problem) }) })}
           onChange={(event) => {
             setDraft(typedSlug(event.target.value))

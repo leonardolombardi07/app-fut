@@ -356,11 +356,10 @@ export function useCompetition(competitionId: CompetitionId) {
 export function useCompetitionAt(address: string) {
   useReady('competitions')
   const slug = normalSlug(address)
-  const rows = useLiveQuery(
-    (q) =>
-      q
-        .from({ row: collections().competitions })
-        .where(({ row }) => or(eq(row.id, address), eq(row.slug, slug))),
+  const rows = useLiveQuery((q) =>
+    q
+      .from({ row: collections().competitions })
+      .where(({ row }) => or(eq(row.id, address), eq(row.slug, slug))),
   ).data
   return rows.find((row) => row.id === address) ?? rows.at(0)
 }
@@ -369,11 +368,10 @@ export function useCompetitionAt(address: string) {
 export function useSessionAt(address: string) {
   useReady('sessions')
   const slug = normalSlug(address)
-  const rows = useLiveQuery(
-    (q) =>
-      q
-        .from({ row: collections().sessions })
-        .where(({ row }) => or(eq(row.id, address), eq(row.slug, slug))),
+  const rows = useLiveQuery((q) =>
+    q
+      .from({ row: collections().sessions })
+      .where(({ row }) => or(eq(row.id, address), eq(row.slug, slug))),
   ).data
   return rows.find((row) => row.id === address) ?? rows.at(0)
 }

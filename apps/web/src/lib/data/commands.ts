@@ -406,8 +406,14 @@ export function renameSession(input: { sessionId: string; name: string | null })
  * Give the pelada its own address, `/p/{slug}`, or take it away with `null`.
  * Confirmed first: the address is checked against every other one.
  */
-export function setSessionAddress(input: { sessionId: string; slug: Slug | null }): Promise<boolean> {
-  return send('setSessionAddress', { sessionId: SessionId.parse(input.sessionId), slug: input.slug })
+export function setSessionAddress(input: {
+  sessionId: string
+  slug: Slug | null
+}): Promise<boolean> {
+  return send('setSessionAddress', {
+    sessionId: SessionId.parse(input.sessionId),
+    slug: input.slug,
+  })
 }
 
 /**
