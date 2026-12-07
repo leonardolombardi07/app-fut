@@ -58033,7 +58033,7 @@
         "tags": [
           "commands"
         ],
-        "description": "Changes: competitions.",
+        "description": "Changes: competitions, matches, competitionLog.",
         "parameters": [
           {
             "name": "x-actor-id",
@@ -58097,6 +58097,15 @@
                           "startsAt",
                           "endsAt"
                         ]
+                      },
+                      "unschedule": {
+                        "default": [],
+                        "maxItems": 2000,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
                       }
                     },
                     "required": [
