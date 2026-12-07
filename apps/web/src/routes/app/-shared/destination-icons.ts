@@ -34,16 +34,19 @@ export { Compass as DiscoverIcon } from 'lucide-react'
 export { CirclePlus as NewGroupIcon } from 'lucide-react'
 
 /*
- * The Jogadores screen's views. Undecided (wave 15): "Geral" shares
- * LayoutDashboard with the group's "Resumo", and "Rankings" shares Trophy with
- * the championships, so the group home's tiles show Trophy twice. Kept until
- * the Jogadores screen's own tabs (`stats/scoped-stats.tsx`) move with them.
+ * The Jogadores screen's views (`players/tab-items.tsx`), the same in the
+ * group, a pelada and a championship (C16.19). Undecided (wave 15): "Numeros"
+ * shares LayoutDashboard with the group's "Resumo", and "Rankings" shares
+ * Trophy with the championships, so the group home's tiles show Trophy twice.
  */
 
-/** Jogadores, "Geral". */
+/** Jogadores, "Elenco": the people themselves, as Jogadores is. */
+export { SlideTackle as RosterIcon } from '@/components/icons/slide-tackle'
+
+/** Jogadores, "Numeros". */
 export { LayoutDashboard as StatsOverviewIcon } from 'lucide-react'
 
-/** Jogadores, "Você": the person's own numbers. */
+/** Jogadores, "Voce": the person's own numbers. */
 export { UserRound as StatsMeIcon } from 'lucide-react'
 
 /** Jogadores, "Destaques". */
@@ -54,6 +57,34 @@ export { Trophy as StatsRankingsIcon } from 'lucide-react'
 
 /** Jogadores, "Tabela". */
 export { Table2 as StatsTableIcon } from 'lucide-react'
+
+/** The ties the group declared between its people: Jogadores' "Afinidade". */
+export { HeartHandshake as AffinityIcon } from 'lucide-react'
+
+/*
+ * A team's page (`team-page/team-page.tsx`), the same for a pelada's team and
+ * a championship's (C16.20). Its "Comparar jogadores" wears the comparison's
+ * icon (`CompareIcon`). "Entrosamento" is how much they played together, from
+ * the history, not the ties declared on "Afinidade": an icon of its own.
+ */
+
+/** A team, "Escalacao": the lineup on the pitch. */
+export { Shirt as LineupIcon } from 'lucide-react'
+
+/** A team, "Lado a lado": its numbers beside another team's. */
+export { Columns2 as SideBySideIcon } from 'lucide-react'
+
+/** A team, "Entrosamento": who has played with whom. */
+export { Handshake as ChemistryIcon } from 'lucide-react'
+
+/** A team, "Atributos": its strengths. */
+export { Activity as StrengthsIcon } from 'lucide-react'
+
+/** A team, "Partidas": its games of the day or of the championship. */
+export { ListOrdered as MatchesIcon } from 'lucide-react'
+
+/** A team, "Ajustes": its name, colours and details. */
+export { Settings2 as TeamSettingsIcon } from 'lucide-react'
 
 /** The overall of each one, of all time, on a page of its own. */
 export { ListOrdered as OverallIcon } from 'lucide-react'

@@ -4,10 +4,10 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
 import { setTie, usePlayers } from '@/lib/data'
-import { evidenceOf, TieLabel, TieToggle } from '../../../../../-shared/affinity/tie-editor'
-import { PlayerAvatar } from '../../../../../-shared/player-avatar'
-import { Faces } from '../../../../../-shared/stats/faces'
-import { useVirtualList } from '../../../../../-shared/virtual-list'
+import { evidenceOf, TieLabel, TieToggle } from '../../affinity/tie-editor'
+import { PlayerAvatar } from '../../player-avatar'
+import { Faces } from '../../stats/faces'
+import { useVirtualList } from '../../virtual-list'
 import { closestOf, matches, pairInLevel, type Pair, type Person, type Tallies } from './people'
 import { type Level } from '../search'
 
@@ -138,7 +138,7 @@ function PairPart({
   return (
     <section className="flex min-w-0 flex-col" data-testid="affinity-pairs">
       {title === undefined ? null : <PartTitle title={title} count={pairs.length} />}
-      <ul ref={ref} className="grid grid-cols-1 gap-x-8 @3xl/screen:grid-cols-2">
+      <ul ref={ref} className="grid grid-cols-1 gap-x-8 @3xl/views:grid-cols-2">
         {pairs.slice(start, end).map((pair) => (
           <PairRow key={pair.key} pair={pair} groupId={groupId} bonds={bonds} editable={editable} />
         ))}
@@ -237,7 +237,7 @@ function Unset({
   }
   return (
     <section className="flex min-w-0 flex-col" data-testid="affinity-unset">
-      <ul ref={ref} className="grid grid-cols-1 gap-x-8 @3xl/screen:grid-cols-2">
+      <ul ref={ref} className="grid grid-cols-1 gap-x-8 @3xl/views:grid-cols-2">
         {found.slice(start, end).map(({ player }) => (
           <li key={player.id} className="border-b border-border">
             <button

@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { StatsSearch, StatsTab } from '../jogadores/-index/search'
+import { StatsSearch, StatsTab } from '../../../-shared/players/search'
 
 const Search = StatsSearch.extend({ aba: StatsTab.optional().catch(undefined) })
 

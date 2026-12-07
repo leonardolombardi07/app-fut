@@ -3,7 +3,7 @@ import { LayoutDashboard, List, Table2, type LucideIcon } from 'lucide-react'
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import { useIntl } from 'react-intl'
 import { Segmented } from '@/components/ui/segmented'
-import { HeaderAction } from '../../../../-shared/screen'
+import { HeaderAction } from '../screen'
 import { type View } from './search'
 
 /**
