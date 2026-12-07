@@ -2,6 +2,8 @@
 
 **Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Option A of section 1 was chosen.
 
+> **Superseded since**: there is no undo history (architecture.md section 19: the way back is the opposite action in sight, and "Desfazer" only after a one-tap removal or on the live board); `setGroupDefaults` is now `setGroupRotation`.
+
 It answers three items of the wave 13 review:
 
 - **(a)** item 2: what the Times tab of a pelada is called and shows, when teams change every match. Option A of section 1 was chosen.

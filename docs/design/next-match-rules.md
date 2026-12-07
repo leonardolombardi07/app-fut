@@ -2,6 +2,8 @@
 
 **Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Its section 8 holds the product owner's answers, which win over its recommendations. The panel of section 5 was later replaced by the card and full-screen step of `day-teams.md` section 2; 5.4 still describes how a formation takes who comes in.
 
+> **Superseded since**: `habitOf` is gone; `setGroupDefaults` is now `setGroupRotation`; there is no undo history (architecture.md section 19).
+
 It answers four pieces of feedback from the product owner, after testing:
 
 1. Remove the "Você fica" phrase.

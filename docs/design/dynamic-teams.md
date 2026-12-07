@@ -2,6 +2,8 @@
 
 **Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Later designs changed parts of it: `next-match-rules.md` (the rules and the words "Entra" and "Sai") and `day-teams.md` (the full-screen step, team drafts).
 
+> **Superseded since**: there is no undo history (architecture.md section 19), so its section 3.6 is history; the day's habit (`habitOf`) is gone, replaced by the rotation rules of `next-match-rules.md`; the "Voce fica" sentences were removed.
+
 ## The proposal in short
 
 1. **The model of the past does not change.** A session team is the present, a match's sides are the past, and nothing new is stored about who played. A team's story over the day is derived from the sides of its matches. No team versions.

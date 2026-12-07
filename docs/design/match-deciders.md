@@ -2,6 +2,8 @@
 
 **Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Its section 5 holds the decisions made for the product owner.
 
+> **Superseded since**: there is no undo history (architecture.md section 19): the board's "Desfazer" and "Desfazer ultima" remain as the board's own way back; `setGroupDefaults` is now `setGroupRotation`.
+
 The product owner's words: "Partidas podem ter penalties, prorrogação, shoot out, golden goal, etc. Isso é mais comum em jogos de campeonatos, mas pode existir em sessões também. É importante ter uma UX incrível para essas coisas também - por exemplo inputar o placar de penalties e tudo mais."
 
 ## The design in short
