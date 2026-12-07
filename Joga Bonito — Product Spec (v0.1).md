@@ -8,7 +8,7 @@ Joga Bonito (working name) is a soccer-native app that lets amateur organizers r
 
 The thesis: attendance, team draws and Pix are commodities that competitors already offer. We win on zero-install participation, AI-assisted operation and the best session-day experience, and we stay through a network moat — portable player history, trust signals and cross-group play that cannot be copied without density.
 
-This spec records the decisions taken in the design interview of 2026-11-18. Each section states the decision first, then the reasoning that matters for building it.
+This spec records the decisions taken in the design interview of 2026-11-18. Each section states the decision first, then the reasoning that matters for building it. Where the product has since moved on, a **Superseded** note at that spot points to the section of `docs/architecture.md` that holds the current rule.
 
 ## Users and core loop
 
@@ -39,6 +39,8 @@ The Group is the root; the Match is the shared atom that sessions and championsh
 - **Entry policy** is set per context (session, championship, open call): who can join and which trust signals they need.
 - **Access is context-scoped**: an outside player or team sees the session or competition they are in, never the group's members, history, ledger or ratings.
 - A player may sit on several teams in one competition when the organizer allows it.
+
+> **Superseded** (architecture.md section 11, "Who plays a championship", and section 18, "Reforcos"): a player is on one roster per championship; lending a hand to another team is a reforco mark, never a second roster.)
 
 ## Trust, safety and moderation
 
@@ -71,8 +73,12 @@ Every match is an append-only event log that starts as a single score and can gr
 - Levels are never a mode to choose: they mix within a day and any of them can be completed later, with or without the minute.
 - Optional detail: goals, assists, cards, fouls, goalkeeper saves, possession — any new stat type is a new event type, no schema change.
 - Every event records its **source** (admin, scorekeeper, player claim, peer confirmation) and **status** (official, pending, rejected). The admin chooses which sources a context accepts and which need approval.
+
+> **Superseded** (architecture.md sections 5 and 18): events carry no source or status field and nothing is configured per context. Only goal claims have a flow, as their own events (`claim`, `confirm`, `reject`) on a goal logged without a scorer.)
 - Post-session claims: players claim goals; a claim becomes official when the admin approves it or a co-present player confirms it.
 - Data quality is visible (results only, partial, full) and rankings can weigh by it.
+
+> **Superseded** (architecture.md section 18, "The logging review"): how complete a log is shows to organizers only, as the data assistant's score; statistics and rankings do not weigh by it.)
 - Live views (e.g. a championship table) use managed real-time subscriptions, not hand-written WebSockets.
 - In-app polls (best player, best goal) are configurable by the admin.
 
@@ -81,9 +87,13 @@ Every match is an append-only event log that starts as a single score and can gr
 1. **Who is here.** The confirmed list is the present list by default; the admin fixes it in one quick pass. Check-in, QR and arrival order are optional extras.
 2. **Teams.** The balancer runs on whoever is present and can re-run at any moment; the admin can simply say what changed ("Pedro and João left, rebalance").
 3. **Play.** Huge timer and score, one tap to end a match, optional detail logging that adapts to how the group logs (simple scoring vs. detailed). Offline-first, high contrast, one-handed, multi-device sync, optional scoreboard mode on a tablet or TV.
+
+> **Superseded** (architecture.md section 18, "Detail is derived, never chosen", and section 9): there is no simple or detailed mode; the level is read off the data. Offline-first and multi-device sync are intended, not built.)
 4. **Wrap-up.** Summary, polls, claim prompts, who still owes, and a shareable recap card.
 
 **A session (pelada)** has four areas: overview, matches, teams and players. Its venue, court, team size and match length start from defaults (the court's size, else the group's) and can differ every time.
+
+> **Superseded** (architecture.md section 21, "How a group plays: the court says"): a group has no team size or format; both come from the court, with society seven a side as the one fallback.)
 
 **Rotation** (designed 2026-11-22, still to be tested at a real pelada): the app never enforces a rule. After each match it proposes the next from the previous ones — winner stays, both out, remix, rematch, repeat an older match — showing who enters and who leaves, and the organizer picks or edits. With an exact head count and one match, none of this appears: two teams and a start button.
 
@@ -98,14 +108,20 @@ All four rating sources are used and blended by confidence, and the result is fu
 | Results-based skill (OpenSkill-style, mean + uncertainty) | Low | High |
 | Stat-based (goals, assists, saves) | Low | Low to medium |
 
+> **Superseded** (architecture.md section 18, "Skill and friendship", and section 26): peers are reviews (a 0-100 main score per reviewer, latest counts), results move a player around their attributes by a placeholder formula (not OpenSkill), and statistics do not feed the rating.)
+
 - Weights come from the model's confidence, not a fixed date. Ratings are per group.
 - Every player can open "How is my rating calculated?" and see the breakdown and trend. Admin overrides for a session ("injured today") are visible.
 - Goalkeepers have a separate goalkeeper rating; outfield and goalkeeper level do not translate.
+
+> **Superseded** (architecture.md section 18): not built. A membership has one rating; a goalkeeper's overall is read from the goalkeeping group of their attributes.)
 - **Attributes follow the EA Sports structure**: six main groups (pace, shooting, passing, dribbling, defending, physical) plus goalkeeping. Seeing and editing the groups is the normal case; the details are one tap deeper and optional.
 
 **The organizer decides the teams; the app assists.** Level and friendship are hard to put into numbers, so both are shown while deciding: every team side by side (lists or pitches, drag or tap between them), each average and its groups, and who knows or likes whom.
 
 **Managing teams is live.** The board works like Trello: cards and columns drag, every change is saved and seen by the other organizers at once, and undo and redo cover it, as they do most of the app. Each team has a page with its lineup. Any two players can be compared, also from the board.
+
+> **Superseded** (architecture.md section 19, "Ways back, without a history"): there is no undo and redo history. The way back is the opposite action in sight; a few one-tap removals offer "Desfazer".)
 
 **A lineup is drawn on a real pitch** (green, marked), and a menu chooses what each player shows: performance in that match, rating, age, country, position, goals, games or an attribute group. Performance is explained from what was logged and never feeds the rating. A minor's age is never shown.
 
@@ -133,6 +149,8 @@ A competition is a graph of stages built from a few primitives, so any professio
 - **Seasons chain competitions**, feeding next season's divisions.
 - **Context is participants + policy**: internal (teams from one group, optionally drafted by the balancer), inter-group, open registration, leagues with divisions.
 - **Registration**: captain registers by link, roster checked against the entry policy, fee by Pix per team or per player, waitlist, roster lock and optional transfer window; players on several teams allowed when the organizer says so.
+
+> **Superseded** (architecture.md section 11): players are on one roster per championship. Registration today is sign-ups by the organizer, teams through open calls, a closing date with late-entry rulings, and roster limits; fees by Pix, a waitlist and a transfer window are not built.)
 - **Scheduling is decoupled from pairing**: venue and time slots, reschedule flow, automatic forfeit rules.
 - **Discipline**: card accumulation into automatic suspensions.
 - **Public pages**: table, fixtures, top scorers, discipline, live matches; shareable and indexed.
@@ -144,6 +162,8 @@ We never hold anyone's money: a track-only ledger for everyone, plus opt-in Pix 
 
 - **Ledger (everyone, free)**: fees for mensalistas and avulsos, court-cost split, debts carried across sessions, managed by the admin.
 - **Pix collection (opt-in)**: a Pix charge per player, confirmed by webhook; Pix Automático for monthly fees; automatic reminders sent by the app, not by the organizer.
+
+> **Superseded** (architecture.md section 16): Pix Automatico can only be received by a legal entity with a qualifying CNPJ, so monthly fees default to ordinary Pix charges on a schedule. No Pix collection is built; the caixa is track-only (section 20).)
 - **Splits to every payee**: the organizer, a hired goalkeeper and, later, the venue each connect their own provider account; one session payment is split automatically. Goalkeepers see their earnings across all groups.
 - **Payment status can feed entry policies** (e.g. overdue players cannot confirm), overridable like everything else.
 - **No custody, ever.** A stored-balance wallet means issuing electronic money, which requires Central Bank authorization. If a concrete need appears (refunds as credit, prepaid credit, prizes, on-demand goalkeeper payouts), it goes through a regulated BaaS partner after legal review.
@@ -152,6 +172,8 @@ We never hold anyone's money: a track-only ledger for everyone, plus opt-in Pix 
 ## Venues, notifications and AI
 
 **Venues** are first-class from day one. At launch a venue is a Google Maps place (we keep the place ID plus our own data: courts, formats, the groups that play there). A claimed-venue product — page, availability, booking, Pix split to the venue, venue-run open sessions — is ready to switch on as the B2B side. We integrate with court-management software rather than compete with it.
+
+> **Superseded** (architecture.md sections 21 and 25): a venue is our own record, shared by the groups that play there and edited with a log; its address and pin come from OpenStreetMap's geocoder or a tap on the map. `placeId` is kept but nothing fills it yet.)
 
 **Notifications** are intents, not channels. The domain emits `confirm_request`, `waitlist_promoted`, `payment_due` and so on, each with a priority, and a router picks per user: native push → web push → WhatsApp direct message (important intents only, a deliberate cost) → SMS (critical fallback). Organizer broadcasts stay free: a share button produces a message and link for whatever channel the group uses. Users control channels and frequency; no marketing on paid channels.
 
@@ -225,6 +247,8 @@ One technical founder builds the whole product with AI agents, part-time at firs
 
 **Kill rule**: if slice 1 fails with the founder's group and five others, stop and rethink before building slice 2.
 
+> **Superseded** (architecture.md section 2): the build order changed: the whole product UI was built on web against a mocked backend first, then the backend, then the native app. Slices are not shipped to real groups one by one.)
+
 ## Name and brand
 
 "Joga Bonito" is the working name, with no brand investment until a trademark lawyer clears it; the risk is high because Nike relaunched the name commercially in 2026.
@@ -252,14 +276,20 @@ One identity with two registers — a calm, clear base for operating and an expr
 | Tokens | `packages/design-tokens` in DTCG JSON → CSS variables and Tailwind theme (web), typed Unistyles theme and native color assets (app). OKLCH primitives → semantic → component tiers; screens use semantic tokens only |
 | Themes | Light, Dark, Court (sunlight, AAA contrast, heavier type, bigger targets), Court Night (floodlit, low glare). OS contrast and bold-text settings honored on top. Contrast of every pair checked in CI |
 | Team colors | Free color picker with bib presets; persistent teams get primary and secondary kits. A deterministic color engine adapts each color per theme, detects clashes per match (perceptual distance + color-blindness simulation) and switches to the away kit or nudges the shade. Team identity never relies on color alone |
+
+> **Superseded** (architecture.md section 18, "Teams now and lineups then are different data"): there are no bibs. A team has up to three shirts, the first worn by default and the next on a clash with the other side's (`wornAgainst`); a match keeps the shirt each side wore. No per-theme colour engine is built.)
 | Typography | System fonts for the base register; one licensed condensed display face for scoreboards and celebrations; tabular numerals; Intl formats (R$ 30,00, 21h30); semantic scale mapped to native text styles with full Dynamic Type; raised floor in Court themes |
 | Space and ergonomics | 4-point semantic scale; targets 44 pt / 48 dp base, 64 pt+ on the court, 80 pt+ for primary game actions; thumb-zone layout; comfortable, compact and court density by screen type; flat surfaces, minimal elevation; tablet and desktop layouts |
 | Pitch and player markers | A pitch is always green with white markings, in every theme. Position pills and rating boxes on team cards are green; performance uses three bands and always shows the number |
 | Screen sizes | Designed for phones and for large screens alike: a rail with every area on desktops, boards at full height, two and three columns where content allows |
 | Feedback | Motion, haptic and sound tokens per event; quiet motion in the base register; haptics on every session-day action; end-of-time horn; undo instead of confirmations except for money and irreversible actions; reduced-motion fallbacks |
+
+> **Superseded** (architecture.md section 19): no undo history. What cannot be redone by hand asks first; only one-tap removals that lose real work offer "Desfazer".)
 | States | Skeletons, actionable empty states, non-blocking offline with a queue indicator, pending markers, quiet conflict notes, inline recoverable errors, one status badge, disabled-with-reason. Every component ships with all states. No optimism for money or trust |
 | Voice | Native pt-BR with ICU message keys; national football slang by default, regional terms by user region; never shame players; AI-generated content follows the same guide |
 | Visual vocabulary | One icon set plus platform icons for system controls and a custom football set; generated avatars and crests; no public photos of minors; one shared field spec; no stock or pro-player imagery; data-generated recap cards; one chart style |
+
+> **Superseded** (architecture.md section 18, "A player's photo"): adults may have a photo and teams and groups a picture; initials show where there is none. Minors never have a photo.)
 | Accessibility | WCAG 2.2 AA everywhere, AAA contrast on court; labels in natural Portuguese; live score announcements; accessible equivalents for field, brackets and charts; full text scaling; no gesture-only actions; CI checks, per-component checklist, manual passes, real-user testing |
 | Governance | Code is the source of truth; dev-only component catalogs in each app instead of Storybook, also used as visual-regression fixtures (Playwright, Maestro); lint bans raw colors, sizes, spacing and strings; design system packaged as an agent skill plus repo rules; colocate then promote; versioned tokens with codemods |
 
@@ -278,6 +308,8 @@ Resolved taste decisions: the brand accent is volt green #CCFF00; display faces 
 ## Pre-code checklist and open items
 
 Six checks come before any production code; one legal consultation covers most of them.
+
+> **Superseded** (architecture.md section 2): the prototype was built before these checks. The legal consultation and the Expo spike still come before a public launch and the native build; see the roadmap's "Outside the code".)
 
 - [ ] Legal consultation (digital law, LGPD, fintech, trademark): no-custody payment structure, ECA Digital teen accounts, moderation and report retention, terms of use, and the Joga Bonito trademark question including Nike's 2026 use.
 - [ ] Founder's existing obligations reviewed with counsel: IP ownership of side work, confidentiality, and any limits on recruiting co-founders or early hires.
