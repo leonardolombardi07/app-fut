@@ -760,6 +760,43 @@ neither is set by hand.
     moving the page is a follow-up. A 2025-era client is named by its User-Agent. Who may connect
     an agent, and to what, comes with OAuth (package 6): it should issue grants per client, and
     could narrow them (read-only, no money) below the person's role.
+  - **Queries against `preview.ts`**, for when the web app's server calls the API instead of
+    importing it (package 8). They do not cover it yet:
+    - `competitionPage`: `championship` gives the id, name, `startsAt` and `endsAt`. It lacks the
+      current address (`slug`), the "moved" answer for a former address (today it answers the
+      championship itself, through `rowAt`), the time zone (to write the dates and decide
+      whole days) and the venue's name. Adding `address`, `formerAddress`, `timeZone` and
+      `venueName` to its output would cover the page and the share image.
+    - `sessionLanding`: no query answers it. It needs a public `sessionAt(address)` that answers
+      `member` with the id (as the caller), `moved` with the address it has now, or `visitor`
+      with the name only when the address is its own chosen one, and the same answer for an id,
+      an unknown address and one the caller may not open.
+  - **Crossings for package 8** (between `apps/web/src/lib/server` and the rest of the web app):
+    - Server code into web code. `@/lib/data/wire` (allowed: `admin.ts`, `http.ts`, `observe.ts`,
+      `session.ts`); `@/lib/build` in `observe.ts` (package 2; `mcp.ts` reads the build define
+      itself instead); `@/lib/head`, `@/lib/messages`, `@/lib/punctuation` in `preview.ts`;
+      `@/components/icons/logo-geometry` and `@/lib/messages` in `share-image.tsx`. The last two
+      files are the page previews and belong with the web app, fed by queries.
+    - Web code into server code, all dynamic imports from route files: `routes/api/v1/$.ts`
+      (`http`), `routes/api/admin/$.ts` (`admin`), `routes/api/health.ts` (`health`),
+      `routes/api/mcp.ts` (`mcp`, new, a thin mount), `routes/entrar/$token.ts` (`session`,
+      `context`, `observe`), `routes/sair.ts` (`observe`), `routes/c/$address/index.tsx` and
+      `routes/p/$address/index.tsx` (`preview`), `routes/og/c/$id/$file.ts` (`observe`,
+      `preview`). `lib/head.ts` names `preview.ts` in a comment only. No crossing new in package
+      5 but `routes/api/mcp.ts`.
+    - npm packages added to `apps/web/package.json` for the server: `@modelcontextprotocol/server`
+      2.4.0 (dependency) and `@modelcontextprotocol/client` 2.4.0 (devDependency, for proofs only;
+      nothing imports it).
+    - What `/api/mcp` asks of its host: a Web `Request` in, a `Response` out (`createMcpHandler`'s
+      `fetch`), so it mounts as is on Hono. Stateless, no session or memory between requests; the
+      rate limit is in Postgres. Every answer is JSON and read whole before it is returned (a
+      2025-era answer is a stream, buffered so the request line sees the outcome), so nothing
+      needs streaming, SSE or a long-lived connection; GET and DELETE answer 405. The longest
+      call is one write under the store's lock, so the platform's function timeout is enough. The
+      SDK refuses a body over 4 MiB. The Origin check trusts the request's own origin and
+      `VITE_SITE_URL`: on another host, set the site's origin explicitly (a server variable
+      rather than a `VITE_` one). The build commit comes from `import.meta.env.VITE_BUILD_COMMIT`,
+      which a Hono build must define too.
 
 ## Running it locally
 

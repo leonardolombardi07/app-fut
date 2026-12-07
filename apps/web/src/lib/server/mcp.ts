@@ -21,7 +21,6 @@ import {
 } from '@repo/domain'
 import { type ApiResponse, type QueryResponse } from '@repo/mocks'
 import { z } from 'zod'
-import { buildCommit } from '@/lib/build'
 import { applyCommand, dryRun, runQuery } from './agent'
 import { agentCallerOf, clientLabel, type Channel } from './channel'
 import { note } from './context'
@@ -51,6 +50,10 @@ import { NotConfigured, database } from './sql'
  * later) goes through `agentCallerOf`. Without a person only the public
  * queries are offered.
  */
+
+/* The build's commit, read here rather than from `@/lib/build`: server code imports no web code. */
+const commit: unknown = import.meta.env.VITE_BUILD_COMMIT
+const serverVersion = typeof commit === 'string' && commit !== '' ? commit : 'unknown'
 
 /** Requests per minute, by caller: a signed-in person, else an address. */
 const perMinute = { person: 120, anonymous: 30 } as const
@@ -169,7 +172,7 @@ function unknownCommand(name: string): CallToolResult {
 /** The server for one request, for `actor` (or nobody). */
 function serverFor(request: Request, actor: string | null): McpServer {
   const server = new McpServer(
-    { name: 'app-fut', version: buildCommit },
+    { name: 'app-fut', version: serverVersion },
     { instructions, capabilities: { tools: {} } },
   )
   function channel(ctx: ServerContext): Channel {
