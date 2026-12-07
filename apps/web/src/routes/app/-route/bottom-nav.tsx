@@ -119,8 +119,8 @@ const tileClass = 'size-6 rounded-md text-xs'
  * and its areas, led by the group itself, which is also where someone in
  * several groups switches. The person's: Você, and what is not one group's.
  * A thumb-zone bar at the bottom on phones (the group, three of its areas,
- * and "Mais" with the rest, Você among them); a side rail from tablets up that opens to show labels or closes to
- * icons, as each person prefers on each device.
+ * and "Mais" with the rest, Você among them); a side rail from tablets up,
+ * open with labels or closed to icons, as each person prefers on each device.
  */
 export function BottomNav({
   viewerId,
@@ -144,8 +144,8 @@ export function BottomNav({
 
   /*
    * With no group the person's block is the whole navigation, so it is all in
-   * the bar. With one, a phone's bar is the group's (C14.6) and the person's
-   * block is in its "Mais".
+   * the bar. With one, a phone's bar is the group's and the person's block is
+   * in its "Mais".
    */
   const personal: Place = group === undefined ? 'both' : 'rail'
 
@@ -256,7 +256,7 @@ export function BottomNav({
         ),
       },
       {
-        /* The people and their numbers, one place (architecture.md, "Jogadores"). */
+        /* The people and their numbers, one place (architecture.md 21 "Jogadores"). */
         id: 'nav-roster',
         label: text('nav.roster'),
         glyph: <PlayersIcon aria-hidden="true" className={iconClass} />,
@@ -354,14 +354,12 @@ export function BottomNav({
   }
 
   /*
-   * A phone's bar with a group ends in "Mais" (C14.6), as a hub's bar does
-   * (`HubBar`). Its sheet is an account switcher's (C15.4): grouped cards of
-   * rows. First the groups, the one on screen with its mark, name and a check
-   * and the others a tap away, ending with the way to one more; then the
-   * group's screens the bar has no room for; then the person's own. The tab
+   * A phone's bar with a group ends in "Mais", as a hub's bar does (`HubBar`).
+   * Its sheet reads like an account switcher, in grouped cards: the groups
+   * (the one on screen checked, ending with the way to one more), then the
+   * group's screens the bar has no room for, then the person's own. The tab
    * wears the name and icon of the screen open now when it holds it, so the
-   * place is never lost. From tablets up the rail shows the screens, and its
-   * head opens the same groups card (`GroupSwitcherSheet`).
+   * place is never lost.
    */
   function renderMore(shown: NonNullable<typeof group>) {
     /* The overview is the group's own tab in the bar. */

@@ -20,7 +20,7 @@ import { pageHead } from '@/lib/head'
 import { prototypeEnabled } from '@/lib/data/prototype'
 import { cookieValue, viewerCookie } from '@/lib/data/wire'
 
-/* Signed-in area. Client-rendered during the mock phase: data lives in the browser. */
+/* Signed-in area, rendered in the browser only: its data and the viewer's cookie are read there. */
 export const Route = createFileRoute('/app')({
   head: () => pageHead({ hidden: true }),
   ssr: false,
@@ -95,10 +95,9 @@ function Shell() {
   return (
     <>
       {/*
-       * A row on wide screens, also where the screen owns the window: a column may open beside it.
-       * The page never scrolls sideways: a carousel scrolls inside itself. Clipping here is only the
-       * guard behind that rule (positioned, so it also clips what is absolutely placed without a
-       * positioned parent); what sticks out is fixed where it is.
+       * A row on wide screens, also where the screen owns the window: a column may open beside
+       * it. The page never scrolls sideways; clipping here is only the guard behind that rule
+       * (positioned, so it also clips what is absolutely placed without a positioned parent).
        */}
       <div className="relative min-h-dvh w-full overflow-x-clip bg-surface md:flex">
         {/* First in the DOM: it is the side rail on wide screens, and fixed to the bottom on phones. */}

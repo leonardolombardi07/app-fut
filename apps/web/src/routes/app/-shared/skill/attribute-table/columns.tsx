@@ -536,7 +536,7 @@ export const columns = helper.columns([
     enableSorting: false,
     meta: { info: { kind: 'facet' }, headClass: '', cellClass: '' },
   }),
-  /* About the person: off until chosen. Role and payment also filter, as before. */
+  /* About the person: off until chosen. Role and payment also filter. */
   helper.accessor((row): Standing => row.standing, {
     id: 'standing',
     size: 128,

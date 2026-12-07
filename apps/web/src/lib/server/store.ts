@@ -11,15 +11,12 @@ import {
 import { database, text, textOrNull, whole, type Queryable } from './sql'
 
 /*
- * The first real store: the contract's rows in Postgres, and the rules of
- * `@repo/mocks` run against them, one command at a time.
- *
- * A command takes one lock for the whole database, reads what other instances
- * wrote, runs the same handler the prototype runs on a private copy of the
- * rows, and writes what the handler changed, all in one transaction. A refusal
- * or an error writes nothing. This is the throwaway part (architecture.md
- * section 10): it holds for one group and falls over long before many, which
- * is when the typed schema and scoped reads of section 8 replace it.
+ * Interim store (docs/backend.md): the contract's rows in Postgres, run by the
+ * prototype's handlers. A command takes one lock for the whole database, reads
+ * what other instances wrote, runs the handler on a private copy and writes
+ * the difference, all in one transaction; a refusal or an error writes
+ * nothing. Correct for a few groups; typed tables, per-scope locks and scoped
+ * reads replace it behind the same `execute` / `read` / `changesSince`.
  */
 
 /** Rows by resource, then by key. Beside the contract's resources, the three kinds below. */
@@ -121,7 +118,6 @@ function dbOver(tables: Tables): Db {
     unmarkDeleted(kind, id) {
       tableOf(tables, deletedTable).delete(`${kind}:${id}`)
     },
-    /* Every request starts from `catchUp`, and a command's writes are stored by `changesOf`. */
     sync() {
       /* Nothing to take in: `catchUp` did. */
     },
@@ -387,7 +383,10 @@ export async function changesSince(
   return { seq, changed: [...changed] }
 }
 
-/** Every row, as stored: the lossless way out of this store. */
+/**
+ * Every live row and the command log: the way out of this store. Uploaded
+ * bytes and sessions are not in it.
+ */
 export async function exportAll(): Promise<{
   seq: number
   rows: { resource: string; key: string; row: unknown }[]

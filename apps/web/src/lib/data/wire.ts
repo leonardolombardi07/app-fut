@@ -1,8 +1,6 @@
 /*
- * What the web client and the real API agree on beside the contract: the
- * session's cookies, three headers and the change feed's path. Kept in a file
- * of its own, with no imports, so the server and the first script can both
- * take it.
+ * What the web client and the real API agree on beside the contract. No
+ * imports, so the server and the first script can both take it.
  */
 
 /** The session itself. HTTP only: the page never reads it. */
@@ -14,7 +12,7 @@ export const viewerCookie = 'viewer'
 /** One id per open page, so the change feed leaves out what that page wrote itself. */
 export const clientHeader = 'x-client-id'
 
-/** The championship a visitor without a session is looking at: its id or its address. */
+/** The id of the championship a visitor without a session is looking at. */
 export const publicCompetitionHeader = 'x-public-competition'
 
 /** On every list: how far the store had got when it was read. */

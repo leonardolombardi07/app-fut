@@ -68,17 +68,13 @@ export function AddPersonSheet(props: ComponentProps<typeof AddPersonSheetConten
 }
 
 /**
- * Add one person to the group, in sections that stand on their own: who they
- * are (names, photo), their place in the group (role), where they play, what
- * else is known of them and, for whoever rates players, their playstyles and
- * attributes. The quickest way to fill it is to start from someone in the
- * group who plays like them: copy all of how they play, or one section at a
- * time, then adjust. Nobody needs an account: the profile is claimed later.
+ * Add one person to the group. The quickest way to fill it is to start from
+ * someone in the group who plays like them, copied whole or one section at a
+ * time. Nobody needs an account: the profile is claimed later.
  *
- * Before any of it, "is this person already in the app?" (C12.42): a search
- * by name or code. Someone found is not typed in again: only their role in
- * this group is chosen, and they are added, or invited if they have an
- * account. Nothing typed there, the form is the way, as it always was.
+ * First, "is this person already in the app?": a search by name or code.
+ * Someone found is not typed in again: only their role in this group is
+ * chosen, and they are added, or invited if they have an account.
  */
 function AddPersonSheetContent(props: Props) {
   const key = useOpenKey(props.open)
@@ -310,7 +306,10 @@ function AddPersonDrawer({ groupId, open, onOpenChange, onAdded, onEach, initial
       onAdded?.(playerId)
       return
     }
-    /* Ready for the next one: same role and position, nothing else carried over. Organizer is never carried: it is chosen for one person. */
+    /*
+     * Ready for the next one: same role and position, nothing else carried
+     * over. Organizer is never carried: it is chosen for one person.
+     */
     if (role === 'admin') setRole('guest')
     setAdded(called === '' ? first : called)
     setInvited(undefined)

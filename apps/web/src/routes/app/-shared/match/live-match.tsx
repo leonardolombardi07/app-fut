@@ -156,7 +156,7 @@ export function LiveMatch({
   place?: ReactNode
   /** Offers photos and videos with a line logged from "Lance". */
   onAttach?: AttachMedia | undefined
-  /** What may settle a level score here: the day's draw rule or the stage's (design section 3.1). */
+  /** What may settle a level score here: the day's draw rule or the stage's (design/match-deciders.md 3.1). */
   deciders: {
     rule: DeciderRule
     /** Whether what the game settles is level now. Absent: its own score is. */

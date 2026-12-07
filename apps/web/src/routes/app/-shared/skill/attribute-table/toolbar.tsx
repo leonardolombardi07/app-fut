@@ -24,16 +24,10 @@ const standingShort: Record<Standing, MessageKey> = {
 const iconClass = 'size-11 md:size-9'
 
 /**
- * The common filters and the table's controls, as icons with tooltips, laid
- * out by the room it gets. The count is in the pages under the table. The
- * search and the icons sit together on the right, and on a narrow
- * toolbar the search is an icon that opens leftwards into the field. There
- * the chips stay in the filter sheet (which has all of them), so the table
- * starts right under one line. Only when there is room for all of it do the
- * chips share that line; they never wrap into a block. `relative` on the
- * chips keeps their hidden text inside the scrolling line, or it would widen
- * the page. Filters that are on show under it as chips that take themselves
- * off.
+ * The common filters and the table's controls, laid out by the room it gets.
+ * On a narrow toolbar the chips stay in the filter sheet (which has all of
+ * them), so the table starts right under one line; they never wrap into a
+ * block. Filters that are on show under it as chips that take themselves off.
  */
 export function Toolbar({
   query,

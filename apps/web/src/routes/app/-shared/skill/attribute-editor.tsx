@@ -140,7 +140,7 @@ export function AttributeFields({
   const link = keepable ? chosenLink : 'follow'
 
   function change(control: string, edit: (from: Attributes) => Attributes): void {
-    /* An undo or someone else's edit since then is where the hand starts now. */
+    /* Attributes that changed since the last move (another edit) are where the hand starts. */
     const continues =
       held?.control === control && JSON.stringify(held.to) === JSON.stringify(attributes)
     const from = continues ? held.from : attributes

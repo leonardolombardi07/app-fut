@@ -2,11 +2,10 @@ import type * as Pglite from '@electric-sql/pglite'
 import postgres from 'postgres'
 
 /*
- * The one connection to Postgres. Server only: reached through a dynamic
- * import from a route's server handler, never from code the browser loads.
- *
- * Every statement is plain text with numbered parameters, cast in the SQL
- * itself, so nothing depends on how the driver guesses a parameter's type.
+ * The one database handle. Server only: reached through a dynamic import from
+ * a route's server handler. Every statement is plain text with numbered
+ * parameters, cast in the SQL itself, so nothing depends on how the driver
+ * guesses a parameter's type.
  */
 
 /** A value sent as a statement's parameter. */

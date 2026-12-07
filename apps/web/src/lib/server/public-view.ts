@@ -7,13 +7,10 @@ import {
 } from '@repo/domain'
 
 /*
- * What a visitor without a session may read: one championship, named by its
- * id or its address, and only what its public page shows. Everything else
- * reads as empty, so the page's code needs no second path.
- *
- * A championship's id is random and long, so holding the link is the
- * permission, as with a shared document; an address is chosen to be said
- * aloud, so setting one is publishing.
+ * What a visitor without a session may read: one championship and only what
+ * its public page shows. Everything else reads as empty, so the page's code
+ * needs no second path. The id is random and long, so holding the link is the
+ * permission, as with a shared document.
  */
 
 /** The only resources a visitor's read may bring anything from. */

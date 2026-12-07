@@ -34,12 +34,9 @@ const addPerson = lazySheet(() =>
 )
 
 /**
- * The people of the scope, the first view of Jogadores, under the same row
- * of tabs as the numbers: the group's, who comes to a pelada, who plays a
- * championship. For the group's people, as a list, one line each in order of
- * overall, or as the attribute table: both are the same table's rows, so
- * search, filters, order and an organizer's draft of scores carry across.
- * Without a choice in the address, a phone opens on the list and a wide
+ * The people of the scope (the group, a pelada, a championship), the first
+ * view of Jogadores: a list or the attribute table, both the same table's
+ * rows. Without a choice in the address, a phone opens on the list and a wide
  * window on the table. Someone from outside reads names only, in blocks (the
  * group's sections, a championship's teams): attributes are the group's.
  */
@@ -328,9 +325,8 @@ function TeamChips({
 }
 
 /**
- * Who someone from outside sees: names by block, as the roster always showed
- * them. The group's people by where they stand in it, a championship's by
- * team, a pelada's in one list.
+ * Who someone from outside sees: names by block. The group's people by where
+ * they stand in it, a championship's by team, a pelada's in one list.
  */
 function PeopleList({
   place,

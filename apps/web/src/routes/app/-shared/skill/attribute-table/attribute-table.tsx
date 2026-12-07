@@ -93,12 +93,8 @@ function prunedSorting(sorting: SortingState, layout: Layout): SortingState {
 
 /**
  * Everyone side by side: the overall, the groups and, opened, their details.
- * It searches, filters by who, position, payment and score ranges, sorts by
- * any column either way (and by several), hides columns and goes full screen.
  * An organizer types scores straight into it: the edits are a draft, shown in
- * place, until saved together as one snapshot each (a bar in the header says
- * so). Long lists come in pages, and only the rows of a page near the window
- * are drawn.
+ * place, until saved together as one snapshot each (architecture.md 19).
  */
 export function AttributeTable({
   rows,
@@ -189,8 +185,8 @@ export function AttributeTable({
   const split = useSplitView()
   /*
    * While the organizer types scores, rows stay where they are: a row that
-   * jumped away on every save would lose their place. Any new order, filter
-   * or search lets them move again.
+   * jumped away on every typed score would lose their place. Any new order,
+   * filter or search lets them move again.
    */
   const [frozen, setFrozen] = useState<readonly string[]>()
   /*

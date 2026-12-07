@@ -285,14 +285,11 @@ export function BoardEditor({
       ) : null}
 
       {/*
-        One bar, as a Trello board's header: how to look on the left; what
-        could be better, what to show and what to do on the right. On a phone
-        it is one row, from edge to edge inside a hub, right under the hub's header
-        (`data-lead`, C12.24): the view, making the teams, the suggestions, the
-        filter (while there is room) and "..." stay, and "..." swaps the row's
-        start for the less used tools (sharing, order, what a card shows). They stay mounted while out of
-        sight, so a sheet opened from one stays open; swapping keeps each
-        menu beside its own button.
+        One bar: how to look on the left; what could be better, what to show
+        and what to do on the right. On a phone it is one row, edge to edge
+        right under a hub's header (`data-lead`), and "..." swaps the row's
+        start for the less used tools. They stay mounted while out of sight,
+        so a sheet opened from one stays open.
       */}
       <div
         className="flex items-center gap-1.5 rounded-2xl bg-surface-muted p-1.5 md:flex-wrap @max-2xl/hub:-mx-4 @max-2xl/hub:rounded-none @max-2xl/hub:border-b @max-2xl/hub:border-border @max-2xl/hub:px-2 @max-2xl/hub:py-1"
@@ -374,8 +371,7 @@ export function BoardEditor({
           </div>
           {/*
             Used most, so on a phone they keep their own icon in both rows
-            while there is room (C15.10): how good the teams are, and
-            narrowing the board. Only a class moves them, so a sheet opened
+            while there is room. Only a class moves them, so a sheet opened
             from one stays open.
           */}
           <div className={cn('contents', !roomy && !toolsOpen && 'max-md:hidden')}>

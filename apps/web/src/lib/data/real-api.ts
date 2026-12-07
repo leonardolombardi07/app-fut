@@ -25,7 +25,7 @@ export function signedIn(): boolean {
   return cookieValue(document.cookie, viewerCookie) !== undefined
 }
 
-/** The championship a public page is about: the address in `/c/{address}`. */
+/** The championship a public page is about, from `/c/{competitionId}`. */
 function publicAddress(): string | undefined {
   const [, address] = /^\/c\/([^/]+)/.exec(window.location.pathname) ?? []
   return address === undefined ? undefined : decodeURIComponent(address)

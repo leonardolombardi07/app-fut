@@ -8,11 +8,10 @@ import { NotConfigured, database } from './sql'
 import { changesSince, execute, read, readFile, upload } from './store'
 
 /*
- * The contract's HTTP paths, answered from the real store. The same mapping
- * as the prototype's service worker (`@repo/mocks` `http.ts`), with three
- * differences: the actor comes from the session cookie and never from a
- * header, a visitor without a session reads one public championship and
- * nothing else, and nobody writes without a session.
+ * The contract's HTTP paths over the real store: the mapping of `@repo/mocks`
+ * `http.ts`, except that the actor comes from the session cookie only, a
+ * visitor without a session reads one public championship, and nobody writes
+ * without a session.
  */
 
 const noStore = { 'cache-control': 'no-store' }
@@ -104,7 +103,7 @@ async function answer(request: Request): Promise<Response> {
   }
 
   if (first === 'commands' && second !== undefined && method === 'POST') {
-    /* No session, no write: invites and guests come with real accounts. */
+    /* No session, no write: invites and guests wait for real sign-in. */
     if (actor === null) return signedOut()
     let body: unknown
     try {

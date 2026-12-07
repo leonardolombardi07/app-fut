@@ -1,11 +1,9 @@
 import { type Queryable } from './sql'
 
 /*
- * The tables of the first real store. Rows are kept as the contract has them,
- * one per resource and key, as the exact JSON text that was written (a `jsonb`
- * column would reorder the keys of every object). Deliberately generic: the
- * typed schema of architecture.md section 8 replaces it, and `exportAll` in
- * `store.ts` is how the data moves there.
+ * The interim store's tables (docs/backend.md). A row is kept as the exact JSON
+ * text that was written: a `jsonb` column would reorder the keys of every
+ * object. Typed tables replace them; `exportAll` in `store.ts` moves the data.
  */
 
 const statements = [

@@ -25,10 +25,9 @@ import { scoreColumnOf } from './filters'
 import { RowMenu, rowActionsOf } from './row-actions'
 
 /*
- * The table's people as a list, what the group's "Ranking geral" was: one
- * line a player, a face, a name and a big number, in the table's own order,
- * with its own search and filters. The rows come from the same TanStack table,
- * so switching views keeps everything.
+ * The table's people as a list: one line a player, a face, a name and a big
+ * number. The rows come from the same TanStack table, so switching views
+ * keeps the search, filters and order.
  */
 
 /** What the list can be put in order by, with no column headers to press. */

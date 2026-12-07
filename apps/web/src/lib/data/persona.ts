@@ -6,13 +6,9 @@ import { dismissToast } from './toast-store'
 import { cookieValue, viewerCookie } from './wire'
 
 /*
- * Mock-phase stand-in for authentication: the dev screen picks which seeded
- * person the app acts as, either a named persona or any one player by id
- * (logging in as someone of the real group). Replaced by the real session in
- * the backend phase.
- *
- * With the real API (`VITE_PROTOTYPE=0`) none of that applies: the viewer is
- * the player named by the session's `viewer` cookie.
+ * Who the app acts as. In the prototype the dev screen picks a seeded person:
+ * a named persona or any one player by id. With the real API
+ * (`VITE_PROTOTYPE=0`) it is the player named by the session's `viewer` cookie.
  */
 
 /** Who the viewer is where nobody is signed in: an id no row carries. */
@@ -23,7 +19,7 @@ const changeEvent = 'mock:persona-change'
 /** Stored before a player id, to tell it from a persona's name. */
 const playerPrefix = 'player:'
 
-/*
+/**
  * The organizer, who is in every seeded group, the real one included (Fut
  * Macacos), until someone else is picked.
  */

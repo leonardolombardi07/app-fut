@@ -3,10 +3,10 @@ import { cookieValue, sessionCookie, viewerCookie } from '@/lib/data/wire'
 import { database, text } from './sql'
 
 /*
- * Sessions for the first real deployment: the operator makes a sign-in link
- * for a person, and opening it puts an opaque token in an HTTP-only cookie.
- * The token is the session; only its hash is stored. Replaced by the auth
- * adapter of architecture.md section 14 (phone code, guests that claim).
+ * Interim sessions (docs/backend.md): the operator makes a sign-in link, and
+ * opening it puts an opaque token in an HTTP-only cookie. The token is the
+ * session; only its hash is stored. Better Auth (architecture.md 6) replaces
+ * this behind `actorOf`.
  */
 
 function hashOf(token: string): string {

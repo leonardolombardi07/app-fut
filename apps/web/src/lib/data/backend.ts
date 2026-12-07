@@ -8,9 +8,9 @@ import { apiFetch } from './real-api'
 import { publishSignal } from './signals'
 
 /*
- * The API the app talks to. While there is no real backend, a mock server runs
- * inside the page: a service worker answers the contract's HTTP paths from data
- * kept in browser storage. The app itself only ever uses the typed client.
+ * The API the app talks to, always through the typed client. In the prototype
+ * a service worker answers the contract's paths from browser storage; with
+ * `VITE_PROTOTYPE=0` the client calls the real API through `apiFetch`.
  */
 
 const storageKey = 'mock:db:v18'

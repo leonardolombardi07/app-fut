@@ -18,7 +18,7 @@ const Signal = z.array(z.enum(resourceNames))
 
 let channel: BroadcastChannel | undefined
 
-/*
+/**
  * One object for both directions: a channel never delivers to the object that
  * posted, so a tab does not read again after each of its own optimistic writes.
  */
