@@ -5,7 +5,6 @@ export const group = {
   'roster.teams.all': 'Todos os times',
   'roster.add.title': 'Adicionar jogador',
   'roster.add.submit': 'Adicionar',
-  'groups.switch.label': 'Trocar de grupo',
   'groups.next': 'Próxima: {day}, {time}',
   'groups.next.none': 'Nenhuma pelada marcada',
   'groups.you.hint': 'Sua semana e tudo que é seu, em todos os grupos',

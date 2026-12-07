@@ -1,7 +1,5 @@
 /* A session (pelada): its areas, matches at every level of detail, and the sessions list. */
 export const pelada = {
-  'nav.sessions': 'Peladas',
-
   'sessions.title': 'Peladas',
   'sessions.empty': 'Nenhuma pelada ainda',
   'sessions.upcoming': 'Próximas',

@@ -1,5 +1,15 @@
 /* The rail's hover cards and the facts of the home's peladas and championships. */
 export const navCards = {
+  /* Named by the shell's own navigation: kept here so it does not load their areas. */
+  'groups.switch.label': 'Trocar de grupo',
+  'nav.sessions': 'Peladas',
+  'stats.tab.overview': 'Visão geral',
+  'stats.tab.rankings': 'Rankings',
+  'stats.tab.table': 'Tabela',
+  'stats.tab.me': 'Você',
+  'stats.tab.duel': 'Mano a mano',
+  'stats.tab.highlights': 'Destaques',
+
   'recent.fact.confirmed': '{count, plural, one {# confirmado} other {# confirmados}}',
   'recent.fact.confirmedOf': '{count} de {capacity} confirmados',
   'recent.fact.players': '{count, plural, one {# jogador} other {# jogadores}}',
