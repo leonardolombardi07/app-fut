@@ -657,6 +657,13 @@ neither is set by hand.
     group's series is the likely next step. Former addresses never expire, so the namespace only
     grows. The picture's layout version is in `preview.ts` (`layoutVersion`): bump it when the
     drawing changes. Real sign-in (package 6) should keep the return to `/p/...`. Next: package 5.
+- 2026-12-07: packages 3 and 4 are merged into `main`, package 3 first (`pnpm check` and
+  `pnpm db:check` green on the result), not pushed. Each was reviewed by a second reader before
+  the merge and fixed on its branch (the entries above include those fixes). The row shape stays
+  `{ reads: 1, writes: 1 }`: no build older than this one has ever run against a real store, so
+  shape 1 is the contract with `slug` and `formerSlugs` in it. The next contract field is the
+  first to follow rule 2 in two releases. Packages 3 and 4 were proven apart, never together:
+  the first run of the merged build on Neon `dev` should set an address and open its link.
 
 ## Running it locally
 
