@@ -141,7 +141,9 @@ status code.
 Beside the status, on a 200: `upgrades.pending` names row upgrades of this build that have not
 run (`pnpm db:upgrade`, or the release job, runs them), and `rows.writable: false` means the
 store holds rows newer than this build reads: it answers reads, and every write with 503
-`outdated`. That is a rollback gone one release too far; roll forward again. 200 answers carry
+`outdated`. That is a rollback gone one release too far; roll forward again. It is also false
+while `importing` is true: an import is loading the store (finish or abandon it, "Export and
+import"). 200 answers carry
 `cache-control: public, max-age=5, s-maxage=5`.
 
 `node scripts/backend.mjs health --expect current --commit <sha>` exits 1 unless the deployment
@@ -152,7 +154,9 @@ is that build, `current`, with no upgrade pending and writable: what the release
 After the switch-over (last section), a push to `main` is released by
 `.github/workflows/release.yml`, one release at a time, never cancelled:
 
-1. Lint, build, type-check, `drizzle-kit check`.
+1. Lint, build, type-check, `pnpm db:check`: `drizzle-kit check`, and the row-shape check
+   against the commit production reports (a release may not write a row shape the build it
+   replaces cannot read).
 2. If the release carries a migration or changes `upgrades.ts`: a Neon branch
    `pre-release/<commit>` of `production`, kept 7 days. It is the state before the release.
 3. `migrate.mjs` on `production` (the direct connection). One JSON line per file; a file that
@@ -342,7 +346,9 @@ Step 8 is the one that changes how production is deployed.
    previews. Never reuse one for the other.
 4. **Vercel, project settings, Environment Variables.** Production: `DATABASE_URL` (the pooled
    address of `production`), `ADMIN_TOKEN` (the production token), `VITE_PROTOTYPE` = `0`,
-   `VITE_SITE_URL`. Do **not** set `SEED_ALLOWED` in production. Preview: nothing (the workflow
+   `VITE_SITE_URL`. Mark `DATABASE_URL` and `ADMIN_TOKEN` **Sensitive**: the release job's
+   build step reads the project's readable variables, and has no use for those two. Do **not**
+   set `SEED_ALLOWED` in production. Preview: nothing (the workflow
    passes what a preview needs per deployment). Setting `VITE_PROTOTYPE=0` in production
    is the moment the public site stops being the prototype: do it when the product is meant to
    open, not before; steps 5 to 9 can all be done and rehearsed on previews first.

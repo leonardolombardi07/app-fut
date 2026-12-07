@@ -338,6 +338,8 @@ is expensive, Opus 5.5 (medium) elsewhere. One session runs at a time.
 | `ADMIN_TOKEN` | server, operator's scripts | Bearer token of `/api/admin/*`. Unset = those paths answer 503. |
 | `SEED_ALLOWED` | server | `1` lets `backend.mjs seed` fill an empty store with the sample data. Previews and local only, never production. |
 | `MIGRATE_LOCK_TIMEOUT`, `MIGRATE_STATEMENT_TIMEOUT`, `MIGRATE_LOCK_WAIT` | migrator | `5s`, `60s`, and `600` seconds waiting for another migrator, unless set. |
+| `MIGRATE_REDACT` | migrator | `1` leaves a failure's text out of its lines and keeps the SQLSTATE: set by the rehearsal. |
+| `SHAPE_BASE` | `pnpm db:check` | The git ref whose `rowShape` this checkout is compared with. Unset = `origin/main`. |
 | `APP_URL` | operator's scripts | The deployment `backend.mjs` and `migrate.mjs upgrade` talk to. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | operator's scripts | Lets them reach a deployment behind Vercel's protection (a preview, a release not yet promoted). |
 | `VITE_SITE_URL` | build | The site's origin, for absolute links in previews. |
@@ -539,6 +541,12 @@ neither is set by hand.
     id count changed between two builds (the mismatch was produced by sending a shortened and
     a lengthened list); an import that crashed in the middle of a piece (pieces are single
     transactions; it was stopped between pieces).
+  - **Open, about secrets in the release build**: the workflows give their own secrets only to
+    the steps that use them, and the Build steps get none. But `vercel build` reads what
+    `vercel pull` wrote, the project's variables as Vercel lets them be read back; whether
+    that includes `DATABASE_URL` and `ADMIN_TOKEN` depends on their being marked Sensitive in
+    Vercel (switch-over step 4 now says so). Unverified: neither command has run. Also
+    untested: `vercel build` without `--token` after a `pull`.
   - **Open**: between a restore and the first `epoch`, open pages still show the lost timeline
     (servers no longer act on it); that window is the operator's to keep short. The summary
     hides a failed rehearsal's error text by design: to read it, run the migrator against a

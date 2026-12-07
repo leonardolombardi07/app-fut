@@ -142,8 +142,10 @@ jobs:
 
       - name: Build
         if: steps.gate.outputs.ready == 'true'
-        # No secret of this workflow: this runs the packages' code. (It reads the
-        # build-time settings `vercel pull` wrote, which hold no token of ours.)
+        # No secret of this workflow: this runs the packages' code. It does read what
+        # `vercel pull` wrote, the project's production variables that Vercel lets be
+        # read back: keep DATABASE_URL and ADMIN_TOKEN "Sensitive" there
+        # (docs/operations.md, switch-over step 4), which the build has no use for.
         run: npx --yes vercel@68.7.0 build --prod
 
       - name: Deploy, without the address yet
