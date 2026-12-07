@@ -388,7 +388,7 @@ async function write(
       await tx.query(
         `INSERT INTO store_rows (resource, key, data, gone, seq)
          SELECT x.r, x.k, x.d, x.d IS NULL, $2::bigint
-         FROM json_to_recordset($1::json) AS x(r text, k text, d text)
+         FROM json_to_recordset(($1::text)::json) AS x(r text, k text, d text)
          ON CONFLICT (resource, key)
          DO UPDATE SET data = EXCLUDED.data, gone = EXCLUDED.gone, seq = EXCLUDED.seq`,
         [

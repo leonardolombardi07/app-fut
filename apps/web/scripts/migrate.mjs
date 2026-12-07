@@ -5,6 +5,7 @@
  *   node scripts/migrate.mjs            apply the migrations the database lacks
  *   node scripts/migrate.mjs status     what is applied, pending or unknown here; changes nothing
  *   node scripts/migrate.mjs upgrade    run the row upgrades of the build at APP_URL
+ *   ... --folder <path>                 another migrations folder (rehearsals, proofs)
  *
  * The files are Drizzle Kit's (`migrations/<timestamp>_<name>/migration.sql`),
  * read by Drizzle's own reader and recorded in Drizzle's own table
@@ -41,9 +42,13 @@ import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const args = process.argv.slice(2)
-const action = args.find((arg) => !arg.startsWith('--')) ?? 'up'
 const folderFlag = args.indexOf('--folder')
 const folder = resolve(folderFlag === -1 ? join(here, '..', 'migrations') : args[folderFlag + 1])
+/* The action is the argument that is neither a flag nor a flag's value. */
+const action =
+  args.find(
+    (arg, index) => !arg.startsWith('--') && (folderFlag === -1 || index !== folderFlag + 1),
+  ) ?? 'up'
 
 /** A lock of its own: never the store's write lock, which a migration may wait behind. */
 const migrationLock = 734_212

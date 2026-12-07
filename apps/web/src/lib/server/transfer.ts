@@ -273,7 +273,7 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
         tx,
         `INSERT INTO store_rows (resource, key, data, gone, seq)
          SELECT x.resource, x.key, x.data, false, x.seq
-         FROM json_to_recordset($1::json) AS x(resource text, key text, data text, seq bigint)
+         FROM json_to_recordset(($1::text)::json) AS x(resource text, key text, data text, seq bigint)
          ON CONFLICT (resource, key) DO UPDATE SET data = EXCLUDED.data, seq = EXCLUDED.seq`,
         body.records,
       )
@@ -285,7 +285,7 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
         `INSERT INTO store_commands
            (seq, command_id, name, actor, at, body, minted, request_id, duration_ms)
          SELECT x.seq, x."commandId", x.name, x.actor, x.at, x.body, x.minted, x."requestId", x."durationMs"
-         FROM json_to_recordset($1::json) AS x(seq bigint, "commandId" text, name text, actor text,
+         FROM json_to_recordset(($1::text)::json) AS x(seq bigint, "commandId" text, name text, actor text,
            at timestamptz, body text, minted text, "requestId" text, "durationMs" integer)
          ON CONFLICT (seq) DO NOTHING`,
         body.records,
@@ -297,7 +297,7 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
         tx,
         `INSERT INTO store_sessions (token_hash, player_id, created_at)
          SELECT x."tokenHash", x."playerId", x."createdAt"
-         FROM json_to_recordset($1::json) AS x("tokenHash" text, "playerId" text, "createdAt" timestamptz)
+         FROM json_to_recordset(($1::text)::json) AS x("tokenHash" text, "playerId" text, "createdAt" timestamptz)
          ON CONFLICT (token_hash) DO NOTHING`,
         body.records,
       )
@@ -308,7 +308,7 @@ export async function importPart(body: ImportBody): Promise<{ stored: number }> 
       tx,
       `INSERT INTO store_upgrades (name, applied_at, seq)
        SELECT x.name, x."appliedAt", x.seq
-       FROM json_to_recordset($1::json) AS x(name text, "appliedAt" timestamptz, seq bigint)
+       FROM json_to_recordset(($1::text)::json) AS x(name text, "appliedAt" timestamptz, seq bigint)
        ON CONFLICT (name) DO NOTHING`,
       body.upgrades,
     )
