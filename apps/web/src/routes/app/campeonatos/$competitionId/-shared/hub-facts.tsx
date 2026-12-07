@@ -1,33 +1,40 @@
 import {
+  GroupId,
   competitionPlaces,
-  instantOf,
   placeCourts,
   presetIds,
   type Competition,
   type Venue,
 } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
-import { CalendarDays, ChevronDown, Globe, MapPin, Workflow } from 'lucide-react'
-import { type ReactNode } from 'react'
+import { CalendarDays, ChevronDown, Globe, MapPin, Pencil, Workflow } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { Popover } from '@/components/ui/popover'
 import { cn } from '@/lib/cn'
+import { useMemberships, useViewer } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { PlacesSummary } from '../../../-shared/places/places-summary'
+import { DatesSheet } from './dates-sheet'
+import { useDatesText } from './dates-text'
 
 /* A finger gets the 44px it needs without the header's line growing. */
 const coarse =
   'relative pointer-coarse:after:absolute pointer-coarse:after:-inset-y-3.5 pointer-coarse:after:inset-x-0'
 const focus = 'rounded-sm focus-visible:outline-2 focus-visible:outline-action'
 
-/** The first and last day of play, as one range in the championship's own time zone. */
-function useDatesText(competition: Competition): string {
-  const intl = useIntl()
-  return intl.formatDateTimeRange(
-    instantOf(competition.startsOn, 12 * 60, competition.timeZone),
-    instantOf(competition.endsOn, 12 * 60, competition.timeZone),
-    { timeZone: competition.timeZone, day: 'numeric', month: 'short', year: 'numeric' },
+/**
+ * Whether the viewer organizes the championship: an admin of its group. The
+ * same rule as the hub's `useManages`, read here so the hub passes nothing
+ * more down (it imports this file).
+ */
+function useMayEdit(competition: Competition): boolean {
+  const viewer = useViewer()
+  const memberships = useMemberships(competition.groupId ?? GroupId.parse('none'))
+  return (
+    competition.groupId !== undefined &&
+    memberships.some((row) => row.playerId === viewer.playerId && row.role === 'admin')
   )
 }
 
@@ -35,7 +42,9 @@ function useDatesText(competition: Competition): string {
  * The line under a championship's name (C14.13). Its status always shows. On
  * a narrow header the rest (format, places, dates, the public page) sits
  * behind one "Detalhes" control, so nothing is cut to an ellipsis; from
- * `@3xl/hub` it reads inline, where there is room for it.
+ * `@3xl/hub` it reads inline, where there is room for it. For an organizer
+ * the dates are a control that opens the dates sheet (C16.16), as a pelada's
+ * date is changed from its header; for everyone else they are text.
  */
 export function HubFacts({
   competition,
@@ -48,7 +57,10 @@ export function HubFacts({
   const preset = presetIds.find((id) => id === competition.preset)
   const places = competitionPlaces(competition)
   const listed = placeCourts(venues, places)
-  const dates = useDatesText(competition)
+  const dates = useDatesText(competition).range
+  const mayEdit = useMayEdit(competition)
+  const [editingDates, setEditingDates] = useState(false)
+  const editLabel = intl.formatMessage({ id: 'championship.dates.edit' })
   const detailsLabel = intl.formatMessage({ id: 'championship.details' })
 
   return (
@@ -117,6 +129,22 @@ export function HubFacts({
             ) : null}
             <Fact icon={<CalendarDays />} term={intl.formatMessage({ id: 'championship.dates' })}>
               {dates}
+              {mayEdit ? (
+                <button
+                  type="button"
+                  data-testid="hub-details-dates-edit"
+                  className={cn(
+                    'mt-1 flex min-h-11 items-center gap-1 font-semibold text-action hover:underline',
+                    focus,
+                  )}
+                  onClick={() => {
+                    setEditingDates(true)
+                  }}
+                >
+                  <Pencil aria-hidden="true" className="size-3.5" />
+                  {editLabel}
+                </button>
+              ) : null}
             </Fact>
             <Fact icon={<Globe />} term={intl.formatMessage({ id: 'championship.details.public' })}>
               <Link
@@ -146,10 +174,32 @@ export function HubFacts({
           </>
         ) : null}
         <span className="whitespace-pre">{dot}</span>
-        <span className="shrink-0 whitespace-nowrap" data-testid="hub-dates">
-          {dates}
-        </span>
+        {mayEdit ? (
+          <button
+            type="button"
+            data-testid="hub-dates"
+            className={cn(
+              'inline-flex shrink-0 items-center gap-1 whitespace-nowrap hover:text-text hover:underline',
+              coarse,
+              focus,
+            )}
+            onClick={() => {
+              setEditingDates(true)
+            }}
+          >
+            {dates}
+            <Pencil aria-hidden="true" className="size-3" />
+            <span className="sr-only">{editLabel}</span>
+          </button>
+        ) : (
+          <span className="shrink-0 whitespace-nowrap" data-testid="hub-dates">
+            {dates}
+          </span>
+        )}
       </span>
+      {mayEdit ? (
+        <DatesSheet open={editingDates} onOpenChange={setEditingDates} competition={competition} />
+      ) : null}
     </div>
   )
 }

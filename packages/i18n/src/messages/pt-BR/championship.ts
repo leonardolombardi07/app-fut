@@ -245,6 +245,19 @@ export const championship = {
   'games.none.pending': 'Nada pendente: tudo com data, sem conflito e sem atraso.',
   'games.round.menu': 'Opções de {round}',
   'games.round.postpone': 'Adiar a rodada',
+  'games.round.reschedule': 'Reagendar a rodada',
+  'games.round.auto': 'Agendar automaticamente',
+  'round.schedule.title': 'Reagendar a rodada',
+  'round.schedule.help':
+    'Escolha o dia e a hora do primeiro jogo. Os jogos da rodada que ainda não foram jogados vêm um depois do outro a partir daí, nos campos em uso, sem time em dois jogos ao mesmo tempo e com o descanso mínimo. Veja onde cada jogo fica antes de reagendar. O que não couber nesse dia fica sem data. Um jogo com data nova deixa de estar adiado; o adiamento continua no histórico.',
+  'round.schedule.apply':
+    '{count, plural, =0 {Reagendar} one {Reagendar # jogo} other {Reagendar # jogos}}',
+  'schedule.left.noTime':
+    '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data: não há horário de jogo com campo aberto entre a data escolhida e {end}.',
+  'schedule.left.full':
+    '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data: todos os horários livres até {end} já foram usados. Aumente os dias e horários, os campos ou o fim do campeonato.',
+  'schedule.left.teams':
+    '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data: há campo livre, mas um dos times joga, descansa, já fez os jogos do dia ou não pode nesses horários.',
 
   'schedule.view': 'Ver agenda',
   'schedule.view.courts': 'Por campo',
@@ -261,7 +274,7 @@ export const championship = {
   'schedule.auto.open': 'Agendar automaticamente',
   'schedule.auto.title': 'Agendar automaticamente',
   'schedule.auto.description':
-    'Diga em que dias e horários se joga, a partir de quando, quanto tempo cada jogo ocupa o campo e quantos jogos um time faz por dia. O app propõe data, hora e campo para cada jogo sem data, entre {start} e {end}, sem dois jogos no mesmo campo ao mesmo tempo, sem time em dois jogos ao mesmo tempo e uma rodada depois da outra. Revise, mude ou tire jogos e só então agende.',
+    'Diga em que dias e horários se joga, a partir de quando, quanto tempo cada jogo ocupa o campo e quantos jogos um time faz por dia. O app propõe data, hora e campo para cada jogo sem data, entre {start} e {end} e com o local aberto, sem dois jogos no mesmo campo ao mesmo tempo, sem time em dois jogos ao mesmo tempo e uma rodada depois da outra. Revise, mude ou tire jogos e só então agende.',
   'schedule.auto.inputs': 'Como se joga',
   'schedule.auto.times': 'Dias e horários',
   'schedule.auto.weekday': 'Dia da semana',
@@ -269,7 +282,8 @@ export const championship = {
   'schedule.auto.time.remove': 'Tirar este dia e horário',
   'schedule.auto.time.error': 'O fim vem depois do início.',
   'schedule.auto.fromDay': 'A partir de',
-  'schedule.auto.until': 'Até {end}, o último dia do campeonato',
+  'schedule.auto.until':
+    'Nenhum jogo começa antes desse dia e hora, e todo jogo termina até {end}, o fim do campeonato.',
   'schedule.auto.minutes': 'Minutos por jogo no campo',
   'schedule.auto.minutes.help':
     'O tempo que cada jogo ocupa o campo, com intervalo e troca de times. Ao aplicar, vira o tempo de jogo do campeonato.',
@@ -286,7 +300,6 @@ export const championship = {
   'schedule.auto.to': 'Até',
   'schedule.auto.courts': 'Campos',
   'schedule.auto.preview': '{placed} de {total} jogos cabem',
-  'schedule.auto.left': '{count, plural, one {# jogo fica} other {# jogos ficam}} sem data.',
   'schedule.auto.apply': 'Agendar {count, plural, one {# jogo} other {# jogos}}',
 
   'attention.title': 'Pendências',
@@ -417,12 +430,23 @@ export const championship = {
   'championship.details.public': 'Página pública',
   'championship.dates.start': 'Começa em',
   'championship.dates.end': 'Termina em',
+  'championship.dates.time': 'Hora',
+  'championship.dates.start.group': 'Início do campeonato',
+  'championship.dates.end.group': 'Fim do campeonato',
   'championship.dates.help':
-    'O primeiro e o último dia de jogos, os dois incluídos. Todo jogo é marcado entre eles, e o agendamento automático só propõe dias dentro deles.',
-  'championship.dates.dayOutside': 'Escolha um dia entre {start} e {end}.',
-  'championship.dates.error': 'O fim vem no dia do início ou depois, em até dois anos.',
+    'Quando o campeonato começa e quando termina, no horário do local. Todo jogo é marcado entre os dois, e o agendamento automático só propõe horários dentro deles. A hora é opcional: sem ela, vale o dia inteiro, do começo do primeiro dia ao fim do último.',
+  'championship.dates.dayOutside': 'Escolha um horário entre {start} e {end}.',
+  'championship.dates.error': 'O fim vem depois do início, em até dois anos.',
   'championship.dates.outside':
-    '{count, plural, one {# jogo marcado fica fora dessas datas: mude-o antes.} other {# jogos marcados ficam fora dessas datas: mude-os antes.}}',
+    '{count, plural, one {# jogo marcado fica fora dessas datas. Nada muda sozinho: reagende ou adie esse jogo antes.} other {# jogos marcados ficam fora dessas datas. Nada muda sozinho: reagende ou adie esses jogos antes.}}',
+  'championship.dates.outside.played':
+    '{count, plural, one {# já foi jogado e não muda: as datas precisam incluir esse jogo.} other {# já foram jogados e não mudam: as datas precisam incluir esses jogos.}}',
+  'championship.dates.outside.playedTag': 'já jogado',
+  'championship.dates.outside.postpone':
+    '{count, plural, one {Adiar esse jogo} other {Adiar esses # jogos}}',
+  'championship.dates.edit': 'Mudar as datas',
+  'championship.dates.sheet.title': 'Datas do campeonato',
+  'championship.dates.save': 'Salvar datas',
   'championship.new.places.help':
     'Onde os jogos acontecem: um local ou vários, cada um com os campos em uso. O primeiro é o principal, e o número de jogadores por time segue o campo dele.',
   'championship.new.places.change': 'Trocar o local',

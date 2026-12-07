@@ -1,4 +1,14 @@
-import { CompetitionDates, LocalDate, addDays } from '@repo/domain'
+import {
+  ClockTime,
+  CompetitionDates,
+  LocalDate,
+  addDays,
+  dayEnd,
+  dayStart,
+  localClockOf,
+  localDateTime,
+  localDayOf,
+} from '@repo/domain'
 import { useId } from 'react'
 import { useIntl } from 'react-intl'
 import { FieldHelp, TextField } from '@/components/ui/field'
@@ -6,22 +16,47 @@ import { useFormat } from '@/lib/format'
 import { localDay } from '@/lib/local-time'
 
 /*
- * A championship's first and last day of play (C13.13), as two date inputs.
- * The same pair is filled in when a championship is made and changed live in
- * its rules; every game's date input is then limited to them.
+ * When a championship starts and ends (C13.13, with hours since C16.14): a
+ * day and a time for each, on the clock of its venue. The time is optional:
+ * left empty, the start is the beginning of its day and the end the last
+ * minute of its day. The same fields are filled in when a championship is
+ * made and changed afterwards (its header, its rules); every game's date is
+ * then limited to them.
  */
 
-/** The two days as typed: a half-typed date is kept until it is whole. */
-export type DatesDraft = { startsOn: string; endsOn: string }
+/** The four inputs as typed: a half-typed value is kept until it is whole. An empty time is the whole day. */
+export type DatesDraft = { startDay: string; startTime: string; endDay: string; endTime: string }
 
-/** From today to eight weeks on: a usual amateur championship. */
+/** From today to eight weeks on, whole days: a usual amateur championship. */
 export function defaultDates(today: LocalDate): DatesDraft {
-  return { startsOn: today, endsOn: addDays(today, 7 * 8) }
+  return { startDay: today, startTime: '', endDay: addDays(today, 7 * 8), endTime: '' }
 }
 
-/** The dates, when both are whole, in order and at most two years apart. */
+/** The dates as the inputs show them: a start at 00:00 and an end at 23:59 show no time. */
+export function draftOf(dates: CompetitionDates): DatesDraft {
+  const start = localClockOf(dates.startsAt)
+  const end = localClockOf(dates.endsAt)
+  return {
+    startDay: localDayOf(dates.startsAt),
+    startTime: start === dayStart ? '' : start,
+    endDay: localDayOf(dates.endsAt),
+    endTime: end === dayEnd ? '' : end,
+  }
+}
+
+/** The dates, when the days are whole, the end is after the start and at most two years on. */
 export function parsedDates(draft: DatesDraft): CompetitionDates | undefined {
-  const parsed = CompetitionDates.safeParse(draft)
+  const startDay = LocalDate.safeParse(draft.startDay)
+  const endDay = LocalDate.safeParse(draft.endDay)
+  const startTime = ClockTime.safeParse(draft.startTime === '' ? dayStart : draft.startTime)
+  const endTime = ClockTime.safeParse(draft.endTime === '' ? dayEnd : draft.endTime)
+  if (!startDay.success || !endDay.success || !startTime.success || !endTime.success) {
+    return undefined
+  }
+  const parsed = CompetitionDates.safeParse({
+    startsAt: localDateTime(startDay.data, startTime.data),
+    endsAt: localDateTime(endDay.data, endTime.data),
+  })
   return parsed.success ? parsed.data : undefined
 }
 
@@ -41,7 +76,7 @@ export function DatesField({
   onChange: (next: DatesDraft) => void
   /** Called when a field is left: a live edit sends from here. */
   onCommit?: () => void
-  /** Said under both fields: dates out of order, or games that would fall outside. */
+  /** Said under the fields: an end before the start, or games that would fall outside. */
   error?: string | undefined
   testId?: string
 }) {
@@ -49,10 +84,11 @@ export function DatesField({
   const format = useFormat()
   const labelId = useId()
   const label = intl.formatMessage({ id: 'championship.dates' })
+  const time = intl.formatMessage({ id: 'championship.dates.time' })
   const valid = parsedDates(value)
   const shownError =
     error ??
-    (value.startsOn !== '' && value.endsOn !== '' && valid === undefined
+    (value.startDay !== '' && value.endDay !== '' && valid === undefined
       ? intl.formatMessage({ id: 'championship.dates.error' })
       : undefined)
 
@@ -73,34 +109,72 @@ export function DatesField({
         </span>
         <FieldHelp label={label} help={intl.formatMessage({ id: 'championship.dates.help' })} />
       </div>
-      {/* A phone's native date boxes do not fit side by side: they pair up once there is room. */}
+      {/* The day takes two thirds and its time the rest; the two ends pair up once there is room. */}
       <div className="@container">
-        <div className="grid grid-cols-1 gap-3 @sm:grid-cols-2">
-          <TextField
-            type="date"
-            label={intl.formatMessage({ id: 'championship.dates.start' })}
-            required
-            value={value.startsOn}
-            data-testid={`${testId}-start`}
-            {...hint(value.startsOn)}
-            onChange={(event) => {
-              onChange({ ...value, startsOn: event.target.value })
-            }}
-            onBlur={onCommit}
-          />
-          <TextField
-            type="date"
-            label={intl.formatMessage({ id: 'championship.dates.end' })}
-            required
-            value={value.endsOn}
-            min={value.startsOn === '' ? undefined : value.startsOn}
-            data-testid={`${testId}-end`}
-            {...hint(value.endsOn)}
-            onChange={(event) => {
-              onChange({ ...value, endsOn: event.target.value })
-            }}
-            onBlur={onCommit}
-          />
+        <div className="grid grid-cols-1 gap-3 @2xl:grid-cols-2">
+          <div
+            role="group"
+            aria-label={intl.formatMessage({ id: 'championship.dates.start.group' })}
+            className="grid grid-cols-3 gap-3"
+          >
+            <div className="col-span-2 min-w-0">
+              <TextField
+                type="date"
+                label={intl.formatMessage({ id: 'championship.dates.start' })}
+                required
+                value={value.startDay}
+                data-testid={`${testId}-start`}
+                {...hint(value.startDay)}
+                onChange={(event) => {
+                  onChange({ ...value, startDay: event.target.value })
+                }}
+                onBlur={onCommit}
+              />
+            </div>
+            <TextField
+              type="time"
+              label={time}
+              value={value.startTime}
+              step={300}
+              data-testid={`${testId}-start-time`}
+              onChange={(event) => {
+                onChange({ ...value, startTime: event.target.value })
+              }}
+              onBlur={onCommit}
+            />
+          </div>
+          <div
+            role="group"
+            aria-label={intl.formatMessage({ id: 'championship.dates.end.group' })}
+            className="grid grid-cols-3 gap-3"
+          >
+            <div className="col-span-2 min-w-0">
+              <TextField
+                type="date"
+                label={intl.formatMessage({ id: 'championship.dates.end' })}
+                required
+                value={value.endDay}
+                min={value.startDay === '' ? undefined : value.startDay}
+                data-testid={`${testId}-end`}
+                {...hint(value.endDay)}
+                onChange={(event) => {
+                  onChange({ ...value, endDay: event.target.value })
+                }}
+                onBlur={onCommit}
+              />
+            </div>
+            <TextField
+              type="time"
+              label={time}
+              value={value.endTime}
+              step={300}
+              data-testid={`${testId}-end-time`}
+              onChange={(event) => {
+                onChange({ ...value, endTime: event.target.value })
+              }}
+              onBlur={onCommit}
+            />
+          </div>
         </div>
       </div>
       {shownError === undefined ? null : (

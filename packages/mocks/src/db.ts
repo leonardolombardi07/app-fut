@@ -4,6 +4,7 @@ import {
   Membership,
   calendarDay,
   derivedDates,
+  wholeDayDates,
   PlayerId,
   resourceNames,
   resources,
@@ -122,7 +123,10 @@ function withEveryTable(value: unknown): unknown {
 const StoredCompetition = z.looseObject({
   id: z.string(),
   timeZone: z.string().optional(),
+  startsAt: z.string().optional(),
+  /** The first and last day, from before a championship started and ended at a time (C16.14). */
   startsOn: z.string().optional(),
+  endsOn: z.string().optional(),
 })
 const StoredGame = z.looseObject({
   context: z.looseObject({ competitionId: z.string().optional() }),
@@ -131,9 +135,11 @@ const StoredGame = z.looseObject({
 })
 
 /**
- * A blob saved before championships had dates (C13.13): each gets them from
- * its games, from the first planned one to two months after the last (or
- * today), so every game it has is inside and what is left can still be planned.
+ * A blob saved before championships started and ended at a time (C16.14) has
+ * a first and a last day: they become 00:00 of the first and 23:59 of the
+ * last, so every game it has stays inside. One saved before championships had
+ * dates at all (C13.13) gets them from its games, from the first planned one
+ * to two months after the last (or today), as whole days too.
  */
 function withCompetitionDates(value: unknown, today: LocalDate): unknown {
   const parsed = z
@@ -149,8 +155,12 @@ function withCompetitionDates(value: unknown, today: LocalDate): unknown {
   })
   const competitions = tables.competitions.map((row) => {
     const competition = StoredCompetition.safeParse(row)
-    if (!competition.success || competition.data.startsOn !== undefined) return row
-    const { id, timeZone = 'America/Sao_Paulo' } = competition.data
+    if (!competition.success || competition.data.startsAt !== undefined) return row
+    const { startsOn, endsOn, ...rest } = competition.data
+    const first = LocalDate.safeParse(startsOn)
+    const last = LocalDate.safeParse(endsOn)
+    if (first.success && last.success) return { ...rest, ...wholeDayDates(first.data, last.data) }
+    const { id, timeZone = 'America/Sao_Paulo' } = rest
     const own = games.flatMap((game) =>
       game.context.competitionId === id
         ? [
@@ -163,7 +173,7 @@ function withCompetitionDates(value: unknown, today: LocalDate): unknown {
           ]
         : [],
     )
-    return { ...competition.data, ...derivedDates(own, timeZone, today) }
+    return { ...rest, ...derivedDates(own, timeZone, today) }
   })
   return { ...parsed.data, tables: { ...tables, competitions } }
 }

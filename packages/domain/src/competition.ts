@@ -14,7 +14,7 @@ import {
   TeamId,
   VenueId,
   ClockTime,
-  LocalDate,
+  LocalDateTime,
 } from './ids'
 import { TeamSize, squadOf } from './lineup'
 import { MatchReinforcements, tallyPlayers, type Match, type MatchEvent } from './match'
@@ -464,11 +464,12 @@ export const Competition = z
     /** Players on the pitch per team, goalkeeper included. */
     playersPerTeam: TeamSize,
     /**
-     * The first and last day of play, both included, in its time zone. Every
-     * game's planned date falls between them (`competition-dates.ts`).
+     * When it starts and when it ends, as the clock at its venue shows them
+     * (its time zone). Every game is planned to kick off between them
+     * (`competition-dates.ts`).
      */
-    startsOn: LocalDate,
-    endsOn: LocalDate,
+    startsAt: LocalDateTime,
+    endsAt: LocalDateTime,
     ...CompetitionSettings.shape,
     entryFee: Centavos.optional(),
     series: SeriesPlace.optional(),
@@ -477,7 +478,7 @@ export const Competition = z
     (competition) => stagesProblem(competition.stages) === undefined,
     'Stages that cannot run',
   )
-  .refine((competition) => competition.startsOn <= competition.endsOn, 'It ends after it starts')
+  .refine((competition) => competition.startsAt < competition.endsAt, 'It ends after it starts')
 export type Competition = z.infer<typeof Competition>
 
 /**

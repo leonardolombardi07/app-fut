@@ -1,11 +1,12 @@
 import {
   ClockTime,
-  LocalDate,
+  LocalDateTime,
   PlayTime,
   allowedGameDays,
   clashesOf,
   gameDateProblem,
   gameDayProblem,
+  localClockOf,
   planOf,
   proposeSchedule,
   settingsOf,
@@ -13,7 +14,9 @@ import {
   withPlacements,
   type Court,
   type CourtId,
+  type Competition,
   type Group,
+  type LeftReason,
   type Match,
   type MatchId,
   type Placement,
@@ -36,7 +39,9 @@ import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { dot, space, versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
 import { asWeekday } from '@/lib/weekday'
-import { TeamMark } from '../../-shared/team-mark'
+import { useScheduleCourts } from './court-hours'
+import { useDatesText } from './dates-text'
+import { TeamMark } from './team-mark'
 
 /** Drawn only while open or closing: closed, it costs the screen nothing. */
 export function AutoScheduleSheet(props: ComponentProps<typeof AutoScheduleSheetContent>) {
@@ -87,11 +92,13 @@ type Override = { kind: 'moved'; placement: Placement } | { kind: 'dropped' }
 
 /**
  * Schedule the games that have no date (C13.14): the organizer says on which
- * days and hours they play, from when, how long a game takes, the courts and
- * how many games a team plays a day; the app proposes a date, a time and a
- * court for each, inside the championship's dates, with no court or team in
- * two games at once. Each game can be moved or left out before it is applied
- * as plans. What does not fit stays in the tray.
+ * days and hours they play, from what day and time on, how long a game takes,
+ * the courts and how many games a team plays a day; the app proposes a date,
+ * a time and a court for each, between the championship's start and end and
+ * while the venue is open, with no court or team in two games at once. Each
+ * game can be moved or left out before it is applied as plans. What does not
+ * fit stays in the tray, and the sheet says why. Opened on one round, it is
+ * how a postponed round is scheduled again automatically (C16.15).
  */
 function AutoScheduleSheetContent({
   open,
@@ -99,6 +106,7 @@ function AutoScheduleSheetContent({
   championship,
   courts,
   waiting,
+  initialRound,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -107,6 +115,8 @@ function AutoScheduleSheetContent({
   courts: readonly Court[]
   /** Games without a date, in round order. */
   waiting: readonly Match[]
+  /** The round it opens on, when it was opened from one; else every game waiting. */
+  initialRound?: number | undefined
 }) {
   const intl = useIntl()
   const format = useFormat()
@@ -125,12 +135,20 @@ function AutoScheduleSheetContent({
     ),
   ].sort((a, b) => a - b)
 
-  const [round, setRound] = useState<string>('all')
+  const scheduleCourts = useScheduleCourts(competition)
+  const period = useDatesText(competition)
+  const [round, setRound] = useState<string>(() =>
+    initialRound !== undefined && rounds.includes(initialRound) ? String(initialRound) : 'all',
+  )
   const [times, setTimes] = useState<TimeRow[]>(() =>
     usualTimes(group).map((time, id) => ({ ...time, id })),
   )
   const [from, setFrom] = useState(() =>
     today < allowed.min ? allowed.min : today > allowed.max ? allowed.max : today,
+  )
+  /* On the first day, from the hour the championship starts; on any other, from its first minute. */
+  const [fromTime, setFromTime] = useState(() =>
+    from === allowed.min ? localClockOf(competition.startsAt) : '00:00',
   )
   const [minutes, setMinutes] = useState(competition.matchMinutes)
   const [perDay, setPerDay] = useState(1)
@@ -150,8 +168,12 @@ function AutoScheduleSheetContent({
     const parsed = PlayTime.safeParse(time)
     return parsed.success ? [parsed.data] : []
   })
-  const fromValid =
-    LocalDate.safeParse(from).success && gameDayProblem(competition, from) === undefined
+  const typedFrom = LocalDateTime.safeParse(`${from}T${fromTime}`)
+  const fromAt =
+    typedFrom.success && gameDayProblem(competition, from) === undefined
+      ? typedFrom.data
+      : undefined
+  const fromValid = fromAt !== undefined
 
   const proposal = useMemo(() => {
     const moved = games.flatMap((match) => {
@@ -161,21 +183,21 @@ function AutoScheduleSheetContent({
     const toPlace = games.filter((match) => !overrides.has(match.id))
     const taken = slotsOf(withPlacements(matches, moved), minutes)
     const proposed =
-      fromValid && validTimes.length > 0
+      fromAt !== undefined && validTimes.length > 0
         ? proposeSchedule({
             competition,
             games: toPlace,
             taken,
-            courts:
-              courts.length === 0
-                ? [null]
-                : courts.filter((court) => chosen.has(court.id)).map((court) => court.id),
+            courts: scheduleCourts(courts.filter((court) => chosen.has(court.id))),
             times: validTimes,
-            from: LocalDate.parse(from),
+            from: fromAt,
             minutes,
             perTeamPerDay: perDay,
           })
-        : { placements: [], left: toPlace }
+        : {
+            placements: [],
+            left: toPlace.map((match) => ({ match, reason: 'noTime' as const })),
+          }
     const placements = [...moved, ...proposed.placements].sort((a, b) =>
       a.scheduledAt.localeCompare(b.scheduledAt),
     )
@@ -187,12 +209,12 @@ function AutoScheduleSheetContent({
     overrides,
     matches,
     minutes,
-    fromValid,
+    fromAt,
     validTimes,
     competition,
     courts,
+    scheduleCourts,
     chosen,
-    from,
     perDay,
   ])
 
@@ -287,10 +309,7 @@ function AutoScheduleSheetContent({
               <p role="alert" className="text-sm text-danger">
                 <FormattedMessage
                   id="championship.dates.dayOutside"
-                  values={{
-                    start: format.date(`${allowed.min}T12:00:00`),
-                    end: format.date(`${allowed.max}T12:00:00`),
-                  }}
+                  values={{ start: period.start, end: period.end }}
                 />
               </p>
             ) : null}
@@ -399,14 +418,7 @@ function AutoScheduleSheetContent({
                   </ol>
                 </div>
               ))}
-              {proposal.left.length > 0 ? (
-                <p className="text-sm text-text-muted" data-testid="auto-left">
-                  <FormattedMessage
-                    id="schedule.auto.left"
-                    values={{ count: proposal.left.length }}
-                  />
-                </p>
-              ) : null}
+              <LeftGames left={proposal.left} end={period.end} />
               {dropped.length > 0 ? (
                 <div className="flex flex-col gap-1">
                   <h4 className="text-sm font-semibold text-text-muted">
@@ -454,10 +466,7 @@ function AutoScheduleSheetContent({
                   label={intl.formatMessage({ id: 'schedule.auto.inputs' })}
                   help={intl.formatMessage(
                     { id: 'schedule.auto.description' },
-                    {
-                      start: format.date(`${allowed.min}T12:00:00`),
-                      end: format.date(`${allowed.max}T12:00:00`),
-                    },
+                    { start: period.start, end: period.end },
                   )}
                 />
               </div>
@@ -577,33 +586,42 @@ function AutoScheduleSheetContent({
                 </Button>
               </fieldset>
 
-              <TextField
-                type="date"
-                label={intl.formatMessage({ id: 'schedule.auto.fromDay' })}
-                required
-                value={from}
-                min={allowed.min}
-                max={allowed.max}
-                hint={intl.formatMessage(
-                  { id: 'schedule.auto.until' },
-                  { end: format.date(`${allowed.max}T12:00:00`) },
-                )}
-                {...(fromValid
-                  ? {}
-                  : {
-                      error: intl.formatMessage(
-                        { id: 'championship.dates.dayOutside' },
-                        {
-                          start: format.date(`${allowed.min}T12:00:00`),
-                          end: format.date(`${allowed.max}T12:00:00`),
-                        },
-                      ),
-                    })}
-                data-testid="auto-from"
-                onChange={(event) => {
-                  setFrom(event.target.value)
-                }}
-              />
+              <div className="grid grid-cols-3 gap-3">
+                <div className="col-span-2 min-w-0">
+                  <TextField
+                    type="date"
+                    label={intl.formatMessage({ id: 'schedule.auto.fromDay' })}
+                    help={intl.formatMessage({ id: 'schedule.auto.until' }, { end: period.end })}
+                    required
+                    value={from}
+                    min={allowed.min}
+                    max={allowed.max}
+                    {...(fromValid
+                      ? {}
+                      : {
+                          error: intl.formatMessage(
+                            { id: 'championship.dates.dayOutside' },
+                            { start: period.start, end: period.end },
+                          ),
+                        })}
+                    data-testid="auto-from"
+                    onChange={(event) => {
+                      setFrom(event.target.value)
+                    }}
+                  />
+                </div>
+                <TextField
+                  type="time"
+                  label={intl.formatMessage({ id: 'championship.dates.time' })}
+                  required
+                  value={fromTime}
+                  step={300}
+                  data-testid="auto-from-time"
+                  onChange={(event) => {
+                    setFromTime(event.target.value)
+                  }}
+                />
+              </div>
               <Stepper
                 label={intl.formatMessage({ id: 'schedule.auto.minutes' })}
                 help={intl.formatMessage({ id: 'schedule.auto.minutes.help' })}
@@ -665,7 +683,7 @@ function AutoScheduleSheetContent({
         title={editedMatch === undefined ? '' : gameName(editedMatch)}
         placement={editedPlacement}
         courts={courts}
-        allowed={allowed}
+        competition={competition}
         onMove={(placement) => {
           override(placement.matchId, { kind: 'moved', placement })
           setEditing(undefined)
@@ -697,7 +715,7 @@ function AdjustSheetContent({
   title,
   placement,
   courts,
-  allowed,
+  competition,
   onMove,
   onDrop,
 }: {
@@ -706,18 +724,23 @@ function AdjustSheetContent({
   title: string
   placement: Placement | undefined
   courts: readonly Court[]
-  allowed: { min: string; max: string }
+  competition: Competition
   onMove: (placement: Placement) => void
   onDrop: (matchId: MatchId) => void
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const start = placement === undefined ? new Date() : new Date(placement.scheduledAt)
   const [day, setDay] = useState(() => localDay(start))
   const [time, setTime] = useState(() => localTime(start))
   const [courtId, setCourtId] = useState<string>(placement?.courtId ?? '')
-  const inside = day >= allowed.min && day <= allowed.max
+  const allowed = allowedGameDays(competition)
+  const period = useDatesText(competition)
   const at = fromLocal(day, time)
+  /* The kick-off on the championship's clock; while the time is half typed, the day alone. */
+  const inside =
+    at === undefined
+      ? gameDayProblem(competition, day) === undefined
+      : gameDateProblem(competition, at) === undefined
 
   return (
     <Sheet
@@ -766,10 +789,7 @@ function AdjustSheetContent({
               : {
                   error: intl.formatMessage(
                     { id: 'championship.dates.dayOutside' },
-                    {
-                      start: format.date(`${allowed.min}T12:00:00`),
-                      end: format.date(`${allowed.max}T12:00:00`),
-                    },
+                    { start: period.start, end: period.end },
                   ),
                 })}
             onChange={(event) => {
@@ -800,5 +820,43 @@ function AdjustSheetContent({
         ) : null}
       </div>
     </Sheet>
+  )
+}
+
+const leftMessage = {
+  noTime: 'schedule.left.noTime',
+  full: 'schedule.left.full',
+  teams: 'schedule.left.teams',
+} as const satisfies Record<LeftReason, string>
+
+/** The games the proposal could not place, by why: they keep no date, and nothing was squeezed in. */
+export function LeftGames({
+  left,
+  end,
+}: {
+  left: readonly { match: Match; reason: LeftReason }[]
+  /** The end of the period, in words. */
+  end: string
+}) {
+  if (left.length === 0) return null
+  const reasons = (['noTime', 'full', 'teams'] as const).flatMap((reason) => {
+    const count = left.filter((row) => row.reason === reason).length
+    return count === 0 ? [] : [{ reason, count }]
+  })
+  return (
+    <ul
+      role="status"
+      className="flex flex-col gap-1 rounded-xl border border-warning p-3 text-sm"
+      data-testid="auto-left"
+    >
+      {reasons.map(({ reason, count }) => (
+        <li key={reason} className="flex items-start gap-2">
+          <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+          <span>
+            <FormattedMessage id={leftMessage[reason]} values={{ count, end }} />
+          </span>
+        </li>
+      ))}
+    </ul>
   )
 }

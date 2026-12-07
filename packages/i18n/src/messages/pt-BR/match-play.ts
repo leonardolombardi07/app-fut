@@ -51,6 +51,7 @@ export const matchPlay = {
   'game.schedule': 'Agendar',
   'game.reschedule': 'Reagendar',
   'game.schedule.title': 'Agendar jogo',
+  'game.reschedule.title': 'Reagendar jogo',
   'game.schedule.save': 'Salvar',
   'game.schedule.help':
     'O dia e o horário do jogo, entre o início e o fim do campeonato. Agendar não começa o jogo: ele começa na página dele, na hora.',

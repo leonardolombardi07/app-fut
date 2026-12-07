@@ -66,8 +66,7 @@ import {
   competitionPlayers,
   balances,
   calendarDay,
-  addDays,
-  daysBetween,
+  datesFrom,
   datesOf,
   gameDateProblem,
   gamesOutside,
@@ -3836,7 +3835,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     }
     const size = input.playersPerTeam ?? formatTeamSize[input.format]
     if (!CompetitionDates.safeParse(input).success) {
-      refuse('invalid', 'It ends on or after the day it starts, within two years')
+      refuse('invalid', 'It ends after it starts, within two years')
     }
     if (input.places !== undefined && input.places.length > 0 && input.venueId === undefined) {
       refuse('invalid', 'More venues need a main one')
@@ -3866,8 +3865,8 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         cardOrder: [],
       })),
       playersPerTeam: size,
-      startsOn: input.startsOn,
-      endsOn: input.endsOn,
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
       ...defaultSettings,
       matchMinutes: input.matchMinutes ?? defaultSettings.matchMinutes,
       restMinutes: input.restMinutes ?? defaultSettings.restMinutes,
@@ -4201,7 +4200,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     if (
       gamesOutside(competition, input.after, competitionMatches(ctx, competition.id)).length > 0
     ) {
-      refuse('conflict', 'A planned game falls outside these dates: move it first')
+      refuse('conflict', 'A planned game kicks off outside these dates: move it first')
     }
     ctx.db.put('competitions', { ...competition, ...input.after })
   },
@@ -4763,20 +4762,19 @@ function planFits(ctx: Context, competition: Competition, plan: MatchPlan): void
   }
 }
 
-/** The dates of a new season: as long as the one it follows, from today. */
+/** The dates of a new season: as long as the one it follows and at its hours, from today. */
 function seasonDates(ctx: Context, source: Competition): CompetitionDates {
-  const startsOn = LocalDate.parse(calendarDay(Date.parse(ctx.now), source.timeZone))
-  return {
-    startsOn,
-    endsOn: LocalDate.parse(addDays(startsOn, daysBetween(source.startsOn, source.endsOn))),
-  }
+  return datesFrom(
+    datesOf(source),
+    LocalDate.parse(calendarDay(Date.parse(ctx.now), source.timeZone)),
+  )
 }
 
-/** Refuse a game planned on a day outside the championship's dates. */
+/** Refuse a game planned to kick off before the championship starts or after it ends. */
 function gameDateFits(competition: Competition, at: Instant): void {
   const problem = gameDateProblem(competition, at)
-  if (problem === 'beforeStart') refuse('invalid', 'This day is before the championship starts')
-  if (problem === 'afterEnd') refuse('invalid', 'This day is after the championship ends')
+  if (problem === 'beforeStart') refuse('invalid', 'This time is before the championship starts')
+  if (problem === 'afterEnd') refuse('invalid', 'This time is after the championship ends')
 }
 
 /**

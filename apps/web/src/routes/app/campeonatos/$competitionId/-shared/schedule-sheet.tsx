@@ -2,6 +2,7 @@ import {
   PostponeReason,
   allowedGameDays,
   clashesOf,
+  gameDateProblem,
   gameDayProblem,
   planOf,
   slotsOf,
@@ -21,10 +22,10 @@ import { Sheet } from '@/components/ui/sheet'
 import { planGames } from '@/lib/data'
 import { ClashText } from '@/lib/competition/clash-text'
 import { type Championship } from '@/lib/competition/use-championship'
-import { useFormat } from '@/lib/format'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { versus } from '@/lib/punctuation'
 import { teamNameById, useTeamName } from '@/lib/team-label'
+import { useDatesText } from './dates-text'
 import { GameDateFields, type GameDateDraft } from './game-date-fields'
 
 type Draft = GameDateDraft & { courtId: CourtId | null; refereeId: RefereeId | null }
@@ -33,8 +34,10 @@ type Draft = GameDateDraft & { courtId: CourtId | null; refereeId: RefereeId | n
  * Scheduling one game (C14.14): its day, time, court and referee, or
  * postponing it. Only that: starting a game is a separate step on its page,
  * never here. Saved once from the footer, as one change; a date set clears a
- * postponement. Mount it only while open (`WhileOpen`), so each opening starts
- * from the game as it is.
+ * postponement, so this is also how a postponed game comes back ("Reagendar",
+ * C16.15). The kick-off is checked against the championship's start and end
+ * on the championship's own clock. Mount it only while open (`WhileOpen`), so
+ * each opening starts from the game as it is.
  */
 export function ScheduleSheet({
   open,
@@ -50,7 +53,6 @@ export function ScheduleSheet({
   courts: readonly Court[]
 }) {
   const intl = useIntl()
-  const format = useFormat()
   const teamName = useTeamName()
   const { competition } = championship
   const plan = planOf(match)
@@ -66,7 +68,13 @@ export function ScheduleSheet({
   /* An undated game may still get its court or referee alone: both date fields empty is no error. */
   const blank = draft.day === '' && draft.time === ''
   const allowed = allowedGameDays(competition)
-  const outside = draft.day !== '' && gameDayProblem(competition, draft.day) !== undefined
+  const period = useDatesText(competition)
+  const outside =
+    at === undefined
+      ? draft.day !== '' && gameDayProblem(competition, draft.day) !== undefined
+      : gameDateProblem(competition, at) !== undefined
+  /* A game that had a date, or lost it to a postponement, is rescheduled; one that never had is scheduled. */
+  const again = match.scheduledAt !== undefined || plan.postponed !== null
   const clashes =
     clashesOf(slotsOf(championship.matches, competition.matchMinutes), competition).get(match.id) ??
     []
@@ -109,12 +117,14 @@ export function ScheduleSheet({
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
       open={open}
       onOpenChange={onOpenChange}
-      title={intl.formatMessage({ id: 'game.schedule.title' })}
+      title={intl.formatMessage({ id: again ? 'game.reschedule.title' : 'game.schedule.title' })}
       description={description}
       testId="game-schedule-sheet"
       footer={
         <Button fullWidth pending={saving} data-testid="game-schedule-save" onClick={save}>
-          <FormattedMessage id={dated ? 'game.schedule.save' : 'game.schedule'} />
+          <FormattedMessage
+            id={dated ? 'game.schedule.save' : again ? 'game.reschedule' : 'game.schedule'}
+          />
         </Button>
       }
     >
@@ -138,10 +148,7 @@ export function ScheduleSheet({
             outside
               ? intl.formatMessage(
                   { id: 'championship.dates.dayOutside' },
-                  {
-                    start: format.date(`${allowed.min}T12:00:00`),
-                    end: format.date(`${allowed.max}T12:00:00`),
-                  },
+                  { start: period.start, end: period.end },
                 )
               : tried && at === undefined && !(blank && !dated)
                 ? intl.formatMessage({ id: 'game.date.missing' })
