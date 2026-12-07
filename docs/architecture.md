@@ -194,6 +194,7 @@ This list is a backend requirement list. Everything here is crude or missing in 
   - **Finding people**: the search runs on the server (by name or code, rate-limited, the same answer for "does not exist" and "may not be reached") and returns `PersonCard`s only. An invitation goes to its group's organizers and the person invited. A `code` is returned only to its owner and minted by the server.
   - **Media**: a pelada's to the group and whoever played it; a championship's to its group and its teams' players. A team's picture is a group media file that whoever may see the team must be able to read, without opening the group's other files.
   - **Team drafts**: only to whoever may operate the board.
+  - **An outsider playing a session** (a hired keeper, someone from a call): its overview, matches and plain team lists; never the group's players' attributes, ratings or its list of sessions.
   - **Bookings**: a pelada's name and a booking's note only to that group's people and the venue's managers; the price and who asked only to managers and the group's organizers (`seesBookingPrice`).
 - **Authentication and sessions.** The actor is a header the client sets. No login, OTP delivery or guest session.
 - **Link-in guests.** A request with no actor may answer for, or claim, any unclaimed profile. The real API binds a guest to the browser that joined and never accepts this.
@@ -552,7 +553,7 @@ Rejected: a list replacing `venueId` (hundreds of readers, and bookings, would c
 ### When a day is played
 
 - Four optional times (`SessionTimes`): `startsAt` (the plan), `endsAt` (the planned end), `startedAt` and `endedAt` (what happened). Absent is unknown.
-- `startSession` stamps `startedAt` and `finishSession` both, unless someone already said when.
+- `startSession` stamps `startedAt` and `finishSession` both, unless someone already said when. A finished session is not reopened.
 - **One command, `setSessionTimes`**, compare-and-set on all four, checked by `sessionTimesProblem` (an end after its start, no day over 24 hours, no real end without a real start). The plan moves only while the day is scheduled; the real start once started, the real end once finished. The mock compares times as instants, so the same time written another way is not a move.
 
 ### One settings sheet for a pelada
@@ -599,6 +600,7 @@ Rejected: a reforco row with its own lifetime (a third source of who played); re
 ### Skill and friendship
 
 - **One scale, 0 to 100.** Attributes live on the membership (`setAttributes`, optimistic, or `saveAttributes` for a table's bulk save). A group of attributes is one number or its details; the overall by position is derived (`overallOf`). Absent means unknown, never zero. How numbers move together in the editor (`AttributeLink`: `follow` or `keep`) is the editor's choice and never stored.
+- An unknown player balances as `neutralScore` (70) and is shown as having no score.
 - **The rating** ("Nota", `computeRating`) blends attributes, peers (the main score of each reviewer's latest review, section 26) and results. Results move a player around their attributes, up to 15 points each way before weighting; winning half the games moves nothing. It stays beside the overall.
 - **Friendship is evidence for a person to judge**, not a score: declared ties, invites, vouches, matches on the same side, sessions together (`closenessOf`). The balancer treats "apart" as a constraint and "together" as a preference whose weight the organizer picks.
 
