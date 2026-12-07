@@ -4,7 +4,8 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { useGroup, useLedger, useStanding, useViewer } from '@/lib/data'
 import { cn } from '@/lib/cn'
-import { entriesIn, noFilters, type Filters } from './filters'
+import { entriesIn } from './entries-in'
+import { noFilters, type Filters } from './filters'
 
 /** What the badge says: money still owed in the pelada, or all of it paid. */
 type Status = { kind: 'owed'; amount: number } | { kind: 'settled' }

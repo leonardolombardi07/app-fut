@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { GameFormat } from './game-format'
 import { type Group } from './group'
 import {
   ClockTime,
@@ -23,8 +24,7 @@ import { zoned } from './zoned-time'
  * (architecture.md section 25).
  */
 
-export const GameFormat = z.enum(['futsal', 'society', 'campo'])
-export type GameFormat = z.infer<typeof GameFormat>
+export { GameFormat }
 
 /** How many play per side on a court of a format, goalkeeper included, when nobody says otherwise. */
 export const formatTeamSize: Record<GameFormat, TeamSize> = { futsal: 5, society: 7, campo: 11 }

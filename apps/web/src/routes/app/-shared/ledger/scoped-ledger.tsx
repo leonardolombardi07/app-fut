@@ -51,7 +51,8 @@ import {
   type SessionChoice,
 } from './expense-sheet'
 import { Feed } from './feed'
-import { entriesIn, noFilters, type Filters } from './filters'
+import { entriesIn } from './entries-in'
+import { noFilters, type Filters } from './filters'
 import { Mine } from './mine'
 import { feedOf, moneyText, visibleTo, type EditableEntry, type FeedItem } from './model'
 import { usePartyNames } from './parties'
