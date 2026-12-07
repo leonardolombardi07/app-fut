@@ -174,14 +174,9 @@ function LeaverRow({
  * The four questions of the next match, in the order they are decided
  * (design/day-teams.md 2.2): who stays, who leaves, who comes in, where each
  * one plays. What appears chosen comes from the day's rules; every tap is an
- * override for this one match, written at once (the plan is live), and
- * nothing starts by itself. A question with nothing to decide is not drawn;
- * one the rules answered shows its answer and "Mudar"; one that owes
- * something is open. What one tap cannot answer opens `FillPlace`.
- *
- * It lays out by its own width: one column in the order of the decision;
- * then the questions beside the two sides; then who leaves, the sides and who
- * comes in as three columns under the rule.
+ * override for this one match, written at once. A question with nothing to
+ * decide is not drawn; one the rules answered shows its answer and "Mudar";
+ * one that owes something is open.
  */
 export function StepBlocks({
   matchUp,
@@ -223,7 +218,7 @@ export function StepBlocks({
       row.standing.where === 'next' && row.outsideFor > 0 ? [row.playerId] : [],
     ),
   )
-  /* The rules are chips; what is rare at the pitch waits behind "Mais opções". */
+  /* The rules are chips; what is rare at the pitch waits behind "Mais opcoes". */
   const chips = options.filter(
     (option) =>
       option.number === undefined && (option.choice.kind !== 'bare' || option === selected),
@@ -300,7 +295,6 @@ export function StepBlocks({
   const anyLeaves = changes.some((change) => change.out.length > 0) || owed.length > 0
   const leavesOpen = !readOnly && giving.length > 0 && (owed.length > 0 || opened.leaves === true)
 
-  /* Who comes in. */
   const outside = line.filter((row) => row.standing.where === 'outside')
   const anyEnters =
     changes.some((change) => change.in.length + change.queued.length > 0) ||

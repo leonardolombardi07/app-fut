@@ -116,11 +116,9 @@ function Row({
 
 /**
  * "Sai" and "Entra": what changes between the last match and the next, by
- * name, before anything starts. A tap on a name takes it back (to the team,
- * or outside); a whole team that leaves or comes in is one chip. Under "Sai"
+ * name. A tap on a name takes it back (to the team, or outside). Under "Sai"
  * the count of who must still leave is always in sight: it is the one thing
- * the organizer has to read before starting. Neither row is drawn when it has
- * nothing to say.
+ * the organizer has to read before starting.
  */
 export function ChangeRows({
   part,

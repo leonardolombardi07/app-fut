@@ -31,10 +31,10 @@ const stepLabel: Record<Step, MessageKey> = {
   wrap: 'board.step.wrap',
 }
 
-/*
- * The session-day board: the most important screen in the product. Used
- * one-handed, in sunlight or under floodlights, so it has its own high-contrast
- * themes, 64pt+ targets and no bottom navigation.
+/**
+ * The session-day board. Used one-handed, in sunlight or under floodlights,
+ * so it has its own high-contrast themes, large targets and no bottom
+ * navigation.
  */
 function BoardScreen() {
   const { sessionId } = Route.useParams()

@@ -19,10 +19,8 @@ import { useTeamName } from '@/lib/team-label'
 type Pending = ReadonlyMap<PlayerId, TeamId | null>
 
 /**
- * What a session's board columns can add: the day's participants (from the
- * people waiting, another team or marked absent) and, for an organizer
- * (whose answers for others the day takes until it is called off), anyone
- * else in the group or someone new.
+ * What a session's board columns can add: the day's participants and, for an
+ * organizer, anyone else in the group or someone new.
  *
  * Someone who is not playing yet is first confirmed (and someone new first
  * added to the group), and only moved once the day lists them as able to

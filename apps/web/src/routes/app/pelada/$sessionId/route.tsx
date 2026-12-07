@@ -3,7 +3,7 @@ import { Outlet, createFileRoute } from '@tanstack/react-router'
 import { MediaSearch } from '../../-shared/media/viewer-search'
 import { pageHead } from '@/lib/head'
 
-/* Everything under one session. Parses the id once for all child screens. */
+/** Everything under one session. Parses the id once for all child screens. */
 export const Route = createFileRoute('/app/pelada/$sessionId')({
   head: () => pageHead({ description: 'meta.session.description' }),
   params: { parse: (raw) => ({ sessionId: SessionId.parse(raw.sessionId) }) },

@@ -107,12 +107,10 @@ export function timesProblemOf(
 }
 
 /**
- * When the day is meant to be and when it really was, as image-5 of the
- * wave 6 references: the plan moves only before the day, what really
- * happened only once it started (and its end once it is over), so what
- * cannot change is shown but not editable. A part of the settings' form,
- * saved with the rest (C10.4.3); the four go as one command. What does not
- * hold yet is said under the dates once a field is left.
+ * When the day is meant to be and when it really was: the plan moves only
+ * before the day, what really happened only once it started (and its end once
+ * it is over), so what cannot change is shown but not editable. A part of the
+ * settings' form, saved with the rest; the four go as one command.
  */
 export function TimesForm({
   session,

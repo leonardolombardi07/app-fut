@@ -8,7 +8,7 @@ import { nameOf, type Squad } from '../../../../-shared/use-squad'
 
 /*
  * How tall a half is for the lines it draws, the goal included: as small as
- * it can be while every place keeps a face and a name (C12.31). Two of them
+ * it can be while every place keeps a face and a name. Two of them
  * sit side by side on a 360px phone, each as wide as a column of the list.
  */
 const heights = ['h-28', 'h-40', 'h-48', 'h-56', 'h-64', 'h-72'] as const
@@ -25,7 +25,7 @@ function placeSize(across: number): { avatar: string; name: string } {
  * the formation's lines above it, each place a face with a first name under
  * it. Nobody is moved here: a tap on a player is the same "sai" as on the
  * list, and a tap on an open place lists who can take it. Moving people
- * between places stays in "Ajustar escalação".
+ * between places stays in "Ajustar escalacao".
  */
 export function SidePitch({
   side,

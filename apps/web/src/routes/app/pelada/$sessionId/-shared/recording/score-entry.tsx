@@ -189,12 +189,8 @@ export type ScoreEntryState = ReturnType<typeof useScoreEntry>
 
 /**
  * The score on top, pinned while the rest scrolls, with the goal entered last
- * right under it, where its minute can be given or ignored. Below, each
- * team's players to tap and its goals in order: side by side where there is
- * room, one team at a time on a phone, switched from the score itself.
- *
- * With nobody to name (no lineup and nobody marked present) it is the score
- * alone.
+ * under it. Below, each team's players to tap: one team at a time on a phone,
+ * switched from the score itself. With nobody to name it is the score alone.
  */
 export function ScoreEntry({
   entry,

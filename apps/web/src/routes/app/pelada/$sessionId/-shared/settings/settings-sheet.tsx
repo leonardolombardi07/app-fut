@@ -150,10 +150,10 @@ async function save(session: Session, changes: Drafts): Promise<Record<keyof Dra
  * Everything an organizer sets about one pelada, in one sheet: how it is
  * played, when, where, how its matches rotate, and calling it off or deleting
  * it. The header opens it at the part that was tapped (its date, its pin, its
- * cog; the next match's cog opens the rotation). The parts
- * are one form, saved with the button in the footer (C10.4.3, asked for by
- * the product owner over live edits); closing with changes not saved asks
- * first. Calling the day off and deleting it act at once, each asking first.
+ * cog; the next match's cog opens the rotation). The parts are one form,
+ * saved with the button in the footer, one of the two exceptions to live
+ * editing (architecture.md 19); closing with changes not saved asks first.
+ * Calling the day off and deleting it act at once, each asking first.
  */
 export function SettingsSheet({
   open,

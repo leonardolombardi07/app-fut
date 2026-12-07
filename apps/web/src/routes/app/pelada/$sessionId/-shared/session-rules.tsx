@@ -36,7 +36,7 @@ export function nameOf(draft: RulesDraft): string | null {
 /**
  * How this day is played: its name, team size, match length and places, the
  * general section of the pelada's settings. A part of the settings' form:
- * nothing is sent until it is saved (C10.4.3).
+ * nothing is sent until it is saved.
  */
 export function SessionRules({
   session,

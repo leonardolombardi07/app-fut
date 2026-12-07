@@ -7,7 +7,8 @@ import { useAttendances, useStanding, useViewer } from '@/lib/data'
  * - `member`: everything the group sees.
  * - `participant`: from outside the group but playing this session. They see
  *   its matches and teams, never the group's ratings, attributes or history.
- * - `visitor`: only what an open call shows, which is the overview.
+ * - `visitor`: the overview, which is what an open call shows, and a
+ *   finished day's resenha.
  */
 export type SessionAccess = 'member' | 'participant' | 'visitor'
 

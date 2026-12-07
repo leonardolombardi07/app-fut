@@ -53,7 +53,7 @@ function Side({ side }: { side: StripSide }) {
 }
 
 /**
- * "Agora / Próxima / De fora" in one row: the match being played, the next
+ * "Agora / Proxima / De fora" in one row: the match being played, the next
  * one and who is outside. It says more as it gets room, and the whole row
  * opens the panel.
  */

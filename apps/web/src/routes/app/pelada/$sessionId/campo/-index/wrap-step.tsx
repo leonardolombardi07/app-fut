@@ -49,7 +49,7 @@ export function WrapStep({
   const [split, setSplit] = useState(false)
   const [pricing, setPricing] = useState(false)
   const ledger = useLedger(group.id)
-  /* Once the court expense stands in the caixa it is the record: the value is no longer edited here. */
+  /* Once the court expense stands in the caixa it is the record: the value is not edited here. */
   const recorded = useMemo(
     () =>
       effectiveEntries(ledger).some(
@@ -116,8 +116,8 @@ export function WrapStep({
       <DayTableCard table={play.table} sessionId={sessionId} pages={teamPages} />
       {/*
         A match left out is added here, while everyone is still around:
-        "Nova partida" first, as everywhere a match is added (C15.11),
-        outlined: finishing the day is this step's filled button.
+        "Nova partida" first, as everywhere a match is added, outlined:
+        finishing the day is this step's filled button.
       */}
       <section className="@container flex flex-col gap-2" data-testid="wrap-record">
         <NewMatchWay onClick={recording.match} quiet />

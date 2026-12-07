@@ -256,7 +256,7 @@ function stripSide(side: PreviewSide): StripSide {
 }
 
 /**
- * "Agora / Próxima / De fora" while the day is played, read-only: the same
+ * "Agora / Proxima / De fora" while the day is played, read-only: the same
  * strip Times opens the panel from, for everyone who sees the day. Mount it
  * only on a live day with a match: the stored plan outlives a finished day.
  */

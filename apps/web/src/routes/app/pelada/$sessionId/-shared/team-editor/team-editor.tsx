@@ -13,11 +13,9 @@ import { TeamNamesProvider } from '../../../../-shared/team-names'
 /**
  * A pelada day's teams on the shared board (`BoardEditor`): stored with
  * `editTeams`, with the day's attendance behind the people waiting. With no
- * teams it shows a suggestion, saved by "use these" or by the first change
- * to it, so the easy day is one tap. Once the day is being played and has a
- * match, the board also says what is going on (`DayBoard`): the day strip
- * above it, the next match beside it, marks on columns and cards. Until then,
- * and on a day that is over, it is only the board.
+ * teams it shows a suggestion, stored by its first change. Once the day is
+ * being played and has a match, `DayBoard` adds the day strip above it (which
+ * opens the next match's step) and marks on columns and cards.
  */
 export function TeamEditor({
   day,

@@ -50,7 +50,7 @@ export function SessionLevel({ squad }: { squad: Squad }) {
   )
 }
 
-/** The average level, and how it is shown: a dash while nobody has a rating. */
+/** The average level, and how it is shown: a dash while there is nobody to count. */
 export function useLevel(squad: Squad): {
   level: ReturnType<typeof levelOfPeople>
   shown: string

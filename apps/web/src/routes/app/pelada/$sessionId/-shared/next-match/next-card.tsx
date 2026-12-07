@@ -30,9 +30,8 @@ export function NextSide({ side }: { side: PreviewSide }) {
 
 /**
  * The next match in a few lines, where the day is run (design/day-teams.md
- * 2.2): its two sides, who leaves and who comes in, and two buttons. With
- * nothing owed, the start is the big one and the step is beside it: the
- * default path stays one tap. With something owed (who leaves by hand, a draw
+ * 2.2). With nothing owed, the start is the big button and the step is beside
+ * it: the default path stays one tap. With something owed (who leaves by hand, a draw
  * nobody decided), the step is the big one, named by what it asks, and the
  * start waits under it.
  */

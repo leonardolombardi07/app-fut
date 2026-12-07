@@ -17,7 +17,7 @@ function options(finished: boolean): readonly ViewOption<TeamsView>[] {
  * "Agora | Por partida": the board as it stands, or every match's two teams.
  * Drawn only once the day has a match; on a day that is over the board is
  * how the teams ended. On a phone it is one button that names the view by its
- * icon and opens the two, as Quadro and Campo are beside it (C14.12): the
+ * icon and opens the two, as Quadro and Campo are beside it: the
  * toolbar there is one row. From tablet width up both are in sight.
  */
 export function ViewSwitch({

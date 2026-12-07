@@ -14,12 +14,10 @@ import { DecideSheet } from './decide-sheet'
 import { TeamMark } from '@/lib/team-mark'
 
 /**
- * The match just ended, in one line: both shirts, the score and what settled
- * it. While the day is live the whole card is the way back into the match
- * ("Fim de jogo" is one big button with no question, so a slip is put right
- * where the result is), and back in the match a level score is asked about
- * again. A level match that cannot be reopened (written down afterwards) keeps
- * the shoot-out beside its result.
+ * The match just ended, in one line. While the day is live the whole card is
+ * the way back into the match: "Fim de jogo" asks nothing, so a slip is put
+ * right where the result is. A level match that cannot be reopened (written
+ * down afterwards) keeps the shoot-out beside its result.
  */
 export function LastMatch({
   day,

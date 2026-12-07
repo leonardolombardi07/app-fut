@@ -13,7 +13,7 @@ export function StartLabel({
   start,
 }: {
   matchUp: Pick<MatchUp, 'needs'>
-  /** The host's own label, e.g. "Começar jogo". */
+  /** The host's own label, e.g. "Comecar jogo". */
   start: MessageKey
 }) {
   const { needs } = matchUp

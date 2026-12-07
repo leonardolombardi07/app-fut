@@ -16,12 +16,10 @@ const namedInFull = 2
 const nameLink = 'underline-offset-4 hover:underline'
 
 /**
- * A line of the resenha's card that names who leads it: top scorer, most
- * games. One name reads as a sentence, "Danon · 6 jogos". A tie keeps the
- * value on the label's line, aligned like every other value, and puts the
- * people under it: a couple by name, more as a stack of faces with a count
- * that opens the whole list in place, so a long tie never wraps into a
- * paragraph.
+ * A line of the resenha's card that names who leads it. A tie keeps the value
+ * on the label's line and puts the people under it: a couple by name, more as
+ * a stack of faces that opens the whole list in place, so a long tie never
+ * wraps into a paragraph.
  */
 export function LeaderFact({
   label,

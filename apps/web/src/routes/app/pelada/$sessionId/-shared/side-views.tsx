@@ -26,8 +26,8 @@ import { Timeline } from '../../../-shared/match/timeline'
 import { sideName } from '@/lib/team-label'
 
 /*
- * What the resenha and the Times tab open beside themselves: a match, or a team as it played that
- * day. Each reads its own data, and only while it is shown.
+ * What the resenha and the Times tab open beside themselves: a match, or a
+ * team as it played that day. Each reads its own data, only while shown.
  */
 
 /**

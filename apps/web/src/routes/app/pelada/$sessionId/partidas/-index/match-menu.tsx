@@ -6,8 +6,7 @@ import { ConfirmDelete, DeleteItem, MoreMenu } from '../../../../-shared/confirm
 
 /**
  * A match card's "more" menu, beside its "+": discarding the match where it is
- * listed, without opening it. It asks first, as the match page does, and the
- * change history brings it back.
+ * listed, without opening it. It asks first, as the match page does.
  */
 export function MatchMenu({ matchId, number }: { matchId: MatchId; number: number }) {
   const intl = useIntl()

@@ -88,11 +88,10 @@ type Item = {
 }
 
 /**
- * The day in numbers. Every number sits in one row that scrolls sideways,
- * the most telling first, so the ranking under it keeps its place. Every
- * number that can rank players is also the switch to its ranking, and the
- * biggest win opens its match. Never a nag to log more: a number the data
- * cannot back is simply not offered, and how much was logged is not shown.
+ * The day in numbers, in one row that scrolls sideways so the ranking under it
+ * keeps its place. A number that can rank players is also the switch to its
+ * ranking. Never a nag to log more: a number the data cannot back is not
+ * offered.
  */
 export function DaySummaryCard({
   play,

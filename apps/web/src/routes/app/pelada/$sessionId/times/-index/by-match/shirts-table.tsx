@@ -41,7 +41,7 @@ function NextSide({ side }: { side: PreviewSide }) {
   return <>{teamName(side.sheet)}</>
 }
 
-/** A shirt's cell under "Próxima": its people as they stand, or that it waits for a result. */
+/** A shirt's cell under "Proxima": its people as they stand, or that it waits for a result. */
 function NextCell({
   shirt,
   upcoming,

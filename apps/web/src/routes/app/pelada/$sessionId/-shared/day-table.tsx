@@ -150,10 +150,10 @@ function PlayersTable({ leaders, caption }: { leaders: DayLeaders; caption: stri
 /**
  * The day's teams as a league table, like a championship's, each leading to
  * its page where it has one. When the teams did not keep their people
- * (`table.stable` is false: a redraw, people rotating one by one) a shirt no
- * longer means a team, so the players' table leads and the teams' sits
- * behind "Por time". Derived from the day, never chosen; it needs the
- * leaders and known lineups, else the teams' table stays as it always was.
+ * (`table.stable` is false: a redraw, people rotating one by one) a shirt does
+ * not mean a team, so the players' table leads and the teams' sits behind
+ * "Por time". Derived from the day, never chosen; without the leaders and
+ * known lineups it is the teams' table alone.
  */
 export function DayTableCard({
   table,

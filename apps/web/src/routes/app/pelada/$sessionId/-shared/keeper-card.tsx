@@ -8,7 +8,7 @@ import { usePlayers } from '@/lib/data'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useKeeperCalls } from './use-keeper-calls'
 
-/*
+/**
  * The goalkeeper on the session's overview: who is booked, or how the offer
  * stands, and the way into the goalkeeper page. Shown to organizers while the
  * day is ahead, and to anyone once someone is booked or asked.

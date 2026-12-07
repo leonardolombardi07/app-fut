@@ -460,8 +460,8 @@ export function PlayStep({ day, onWrap }: { day: SessionDay; onWrap: () => void 
 
   /*
    * On a phone one column: the result, the next match, who is outside, the
-   * match just played, the end of the day. Where there is room, section 4.4's
-   * three columns: the last match, the next one, the line.
+   * match just played, the end of the day. Where there is room, three columns
+   * (design/dynamic-teams.md 4.4): the last match, the next one, the line.
    */
   return (
     <div className="@container/play">

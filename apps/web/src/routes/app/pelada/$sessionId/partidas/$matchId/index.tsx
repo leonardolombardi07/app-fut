@@ -136,7 +136,7 @@ function MatchDetail({
             )
       }
       back={{ to: '/app/pelada/$sessionId/partidas', params: { sessionId: session.id } }}
-      /* A match is worked on from its back arrow: no bottom bar under it on a phone (C12.26). */
+      /* A match is worked on from its back arrow: no bottom bar under it on a phone. */
       bottomBar={false}
       {...(editable
         ? {

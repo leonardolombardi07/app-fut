@@ -13,7 +13,7 @@ import { type KeeperCall } from '../../-shared/use-keeper-calls'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../-shared/player-peek'
 
-/*
+/**
  * Everyone who does not run the day: the goalkeeper sees their own answer and
  * the offer; the group sees who is booked and how to reach them.
  */

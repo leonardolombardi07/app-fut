@@ -145,9 +145,9 @@ export function QuickActions({
         </Link>
       ) : null}
       {/*
-        "Nova partida" leads the ways of logging, as wherever a match is added
-        (C15.11). Under the board's button it is outlined, so the card never
-        holds two filled buttons.
+        "Nova partida" leads the ways of logging, as wherever a match is added.
+        Under the board's button it is outlined, so the card never holds two
+        filled buttons.
       */}
       {records && started ? (
         <NewMatchWay onClick={recording.match} quiet={manages && open && !settingUp} />

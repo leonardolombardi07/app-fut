@@ -35,10 +35,10 @@ function GuardedMatches({ session }: { session: Session }) {
   return useSessionAccess(session) === 'visitor' ? <NotFound /> : <Matches session={session} />
 }
 
-/*
- * Recording is never a mode. "Nova partida" leads (C15.11); the quicker ways
- * are shortcuts under it, from most to least of the match they keep. They can
- * be mixed within a day, and anything can be completed later.
+/**
+ * Recording is never a mode. "Nova partida" leads; the quicker ways are
+ * shortcuts under it, from most to least of the match they keep. They can be
+ * mixed within a day, and anything can be completed later.
  */
 function Matches({ session }: { session: Session }) {
   const intl = useIntl()

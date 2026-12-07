@@ -42,11 +42,10 @@ export function Shortcut({
 
 /**
  * "Nova partida": the way of logging a pelada that leads wherever a match is
- * added (C15.11). The whole match, with who played and every line, is the
- * record the stats are best built on, so it is first, larger and in the
- * action's colour, and the quicker ways sit under it as shortcuts. `quiet`
- * keeps it outlined where the screen's main action is already another one,
- * so a card never holds two filled buttons.
+ * added. The whole match, with who played and every line, is the record the
+ * stats are best built on, so it comes first and larger; the quicker ways sit
+ * under it. `quiet` keeps it outlined where the screen's main action is
+ * another one, so a card never holds two filled buttons.
  */
 export function NewMatchWay({
   onClick,

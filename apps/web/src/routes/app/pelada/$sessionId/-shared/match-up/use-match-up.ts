@@ -45,23 +45,19 @@ import { type SessionPlay } from '../use-session-play'
 import { type Squad } from '../../../../-shared/use-squad'
 
 /*
- * Who plays the next match, for both starting one live and entering one later.
- * The proposals come from the domain. The default differs on purpose:
+ * Who plays the next match, live or entered later. The default differs on
+ * purpose:
  *
- * - Live, what the day's rules ask for is preselected (`rotationRulesOf`): it
- *   is on screen and about to be true. The rules only prepare: who leaves "by
- *   hand" lists nobody, and a draw nobody decided holds the start (`needs`).
- * - Entered later, lineups are never guessed. After a rotation the default is
+ * - Live, what the day's rules ask for is preselected: it is on screen and
+ *   about to be true. The rules only prepare (`needs` says what still holds
+ *   the start).
+ * - Entered later, lineups are never guessed: after a rotation the default is
  *   "no lineup", because a wrong lineup silently credits the wrong people.
- *   `pickTeams` is the exception, for a form whose question is the teams: it
- *   starts on two teams picked by hand, their squads shown before saving.
+ *   `pickTeams` starts on two teams picked by hand, for a form that asks them.
  *
- * What the organizer says about the next match is a set of overrides of the
- * proposal (a rule, who stays, who comes in, picks, who sits out, or both
- * sides by hand), resolved again whenever the facts change. Live, with
- * `shared`, it is the session's stored plan (`planNextMatch`): everyone on the
- * day sees and changes the same one, and it can be prepared while a match is
- * being played. Entered later it is this form's own state, never stored.
+ * What is said about the next match is overrides of the proposal, resolved
+ * again whenever the facts change. Live (`shared`) they are the session's
+ * stored plan, the same on every device; entered later, this form's state.
  */
 
 export type Choice =
@@ -192,7 +188,7 @@ export function useMatchUp({
       plan: asksOutside ? { ...next, outside: outsideTeamId } : without(next, 'outside'),
     })
   }
-  /** A choice that is not a rule ("Escolher times", an older match, "Só o placar"): this device's. */
+  /** A choice that is not a rule ("Escolher times", an older match, "So o placar"): this device's. */
   const [handKey, setHandKey] = useState<string>()
   const [pickedTeams, setPickedTeams] = useState<{ home?: TeamId; away?: TeamId }>({})
 
@@ -434,7 +430,7 @@ export function useMatchUp({
   const bare = selected?.choice.kind === 'bare'
   /*
    * What the rules still ask, said and changed belongs to the match they
-   * resolved: a choice of this device ("Escolher times", "Só o placar", an
+   * resolved: a choice of this device ("Escolher times", "So o placar", an
    * older match) and both sides by hand owe nothing and can always start.
    */
   const follows =
@@ -579,7 +575,6 @@ export function useMatchUp({
     })
   }
 
-  /** Keep someone out of this match. */
   function sitOut(playerId: PlayerId): void {
     if (plan.sides) {
       byHandWith(undefined, [playerId])
@@ -717,7 +712,6 @@ export function useMatchUp({
     sheetAt,
     /** A match is being played: the next one is only being prepared. */
     preparing: live !== undefined,
-    /** Change this one match's lineups. */
     adjust,
     /** Who sat out the last match and who played it, to show what changes. */
     last,
@@ -725,7 +719,6 @@ export function useMatchUp({
     line,
     entry,
     session,
-    /** The rules the day prepares its next match by. */
     rules,
     /** What the screen still asks before the match can start as shown. */
     needs,
@@ -782,7 +775,6 @@ export function useMatchUp({
       if (named.has(playerId)) release(playerId)
       else sitOut(playerId)
     },
-    /** The criteria this match is prepared by: what was said for it, else the day's. */
     criteria,
     /** Where lots were drawn among people level on a criterion. */
     lots: follows ? resolved.lots : noLots,
@@ -828,7 +820,6 @@ export function useMatchUp({
     resting,
     /** The teams on the board: only one of them can keep a borrowed player. */
     boardTeamIds: new Set(teams.map((team) => team.id)),
-    /** The team that comes in on a side. */
     enter(side: Side, teamId: TeamId) {
       const chosen = selected?.choice
       if (chosen?.kind !== 'plan' && chosen?.kind !== 'winner') return

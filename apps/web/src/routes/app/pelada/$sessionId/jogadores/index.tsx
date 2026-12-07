@@ -38,12 +38,11 @@ function PlayersScreen() {
   return <Guarded session={session} />
 }
 
-/*
- * The group's Jogadores, scoped to one pelada (C16.19): who comes and what
- * the day's games made of them, under the same tabs. The group's people see
- * the attribute table of who comes; whoever played from outside sees names
- * and numbers only, never how the group rates its people. A called-off day
- * has its people and no numbers.
+/**
+ * The shared Jogadores screens scoped to one pelada: who comes and what the
+ * day's games made of them. Whoever played from outside sees names and
+ * numbers only, never how the group rates its people. A called-off day shows
+ * the group its people and no numbers.
  */
 function Guarded({ session }: { session: Session }) {
   const access = useSessionAccess(session)

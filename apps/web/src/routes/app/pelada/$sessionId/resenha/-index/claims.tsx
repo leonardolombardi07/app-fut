@@ -35,9 +35,10 @@ type Props = {
 }
 
 /**
- * Post-session claims. A goal logged as score only can be claimed by someone
- * who played for the scoring team; it counts once a player who was in that
- * match, or the organizer, confirms it.
+ * Post-session claims. A goal with no scorer can be claimed by someone on the
+ * scoring side (anyone at the session where the match has no lineup). It
+ * counts once someone other than the claimant confirms it: someone who was
+ * there, or whoever operates the board.
  */
 export function Claims({
   viewerId,

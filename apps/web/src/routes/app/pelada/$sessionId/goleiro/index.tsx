@@ -23,7 +23,7 @@ function KeeperScreen() {
   return <KeeperPage session={session} />
 }
 
-/*
+/**
  * Hiring a goalkeeper for one session. Organizers open the offer, compare who
  * accepted it and approve one; everyone else sees who is booked, and the
  * goalkeeper sees their own answer. Money and trust: the base register.

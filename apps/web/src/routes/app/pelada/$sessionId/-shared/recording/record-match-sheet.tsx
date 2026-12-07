@@ -104,8 +104,8 @@ export function RecordMatchSheet({
 
 /**
  * Where the match was: the default until said otherwise, which the server
- * stamps, so the common case costs nothing. A place taken out of the
- * session's places meanwhile (from "Editar locais") is no longer chosen.
+ * stamps, so the common case costs nothing. A chosen place taken out of the
+ * session's places meanwhile (from "Editar locais") falls back to the default.
  */
 function usePlace(day: SessionDay) {
   const { session } = day

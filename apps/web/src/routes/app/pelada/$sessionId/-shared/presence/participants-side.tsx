@@ -75,7 +75,7 @@ type Row = { player: Player; attendance: Attendance | undefined }
  * Built for filling a pelada: the count and how full it is, a search that
  * puts anyone of the group on the list (or someone new), and a box to tick
  * or untick per person. Ticking is an answer for them, so it is confirmed
- * by the API before it shows (architecture.md section 19).
+ * by the API before it shows (architecture.md 9).
  * Whoever does not run the day sees the same lists without the boxes.
  */
 function Participants({ session, onClose }: { session: Session; onClose: () => void }) {
