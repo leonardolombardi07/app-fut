@@ -2,6 +2,7 @@ import { type MessageKey } from '@repo/i18n'
 import { Link, type LinkProps } from '@tanstack/react-router'
 import { ChevronRight, Hand, LayoutGrid, UserRound, type LucideIcon } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { prototypeEnabled } from '@/lib/data'
 import { Section } from '../../-shared/screen'
 
 type Entry = {
@@ -38,13 +39,18 @@ export function Beyond({ keeper }: { keeper: boolean }) {
       testId: 'you-profile',
       link: { to: '/app/perfil' },
     },
-    {
-      icon: LayoutGrid,
-      title: 'you.dev',
-      hint: 'you.dev.hint',
-      testId: 'you-dev',
-      link: { to: '/dev' },
-    },
+    /* The screen index switches personas and resets mock data: the prototype's alone. */
+    ...(prototypeEnabled
+      ? [
+          {
+            icon: LayoutGrid,
+            title: 'you.dev',
+            hint: 'you.dev.hint',
+            testId: 'you-dev',
+            link: { to: '/dev' },
+          } satisfies Entry,
+        ]
+      : []),
   ]
   return (
     <Section title={intl.formatMessage({ id: 'you.beyond.title' })}>

@@ -12,3 +12,7 @@ dist/
 
 playwright-report/
 test-results/
+.neon
+
+# Local development database (PGlite) and scratch files
+.data/

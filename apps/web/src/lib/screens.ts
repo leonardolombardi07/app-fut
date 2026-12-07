@@ -31,6 +31,12 @@ export const screenGroups: ScreenGroup[] = [
     slice: '1. Group, invite links, import, confirmations, entry policies',
     screens: [
       { title: 'Entry page', path: '/', persona: 'organizer', public: true },
+      {
+        title: 'How to sign in (real API only: the access link)',
+        path: '/entrar',
+        persona: 'guest',
+        public: true,
+      },
       { title: 'Invite link (open)', path: `/i/${seedIds.invite}`, persona: 'guest', public: true },
       {
         title: 'Group invite (asks for a phone)',

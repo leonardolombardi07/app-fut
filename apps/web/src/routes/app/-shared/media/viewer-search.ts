@@ -21,10 +21,11 @@ const openedHere = 'mediaViewer'
 
 /** The open media item and the ways to open, step through and close the viewer. */
 export function useMediaViewer() {
-  const search = useSearch({ strict: false })
+  const m = useSearch({ strict: false, select: (search) => search.m })
+  const t = useSearch({ strict: false, select: (search) => search.t })
   const navigate = useNavigate()
   const router = useRouter()
-  const parsed = MediaSearch.safeParse({ m: search.m, t: search.t })
+  const parsed = MediaSearch.safeParse({ m, t })
   const { m: open, t: start } = parsed.success ? parsed.data : { m: undefined, t: undefined }
 
   return {

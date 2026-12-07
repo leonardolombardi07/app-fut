@@ -1,0 +1,139 @@
+import type * as Pglite from '@electric-sql/pglite'
+import postgres from 'postgres'
+
+/*
+ * The one connection to Postgres. Server only: reached through a dynamic
+ * import from a route's server handler, never from code the browser loads.
+ *
+ * Every statement is plain text with numbered parameters, cast in the SQL
+ * itself, so nothing depends on how the driver guesses a parameter's type.
+ */
+
+/** A value sent as a statement's parameter. */
+export type Param = string | number | boolean | null
+
+/** One answer row, columns by name. */
+export type Row = Readonly<Record<string, unknown>>
+
+/** Runs statements, either on its own or inside a transaction. */
+export type Queryable = {
+  query: (text: string, params?: readonly Param[]) => Promise<Row[]>
+}
+
+export type Database = Queryable & {
+  /** Everything `work` runs commits together, or not at all when it throws. */
+  transaction: <Result>(work: (tx: Queryable) => Promise<Result>) => Promise<Result>
+}
+
+/** Raised when the server was started without what it needs to store data. */
+export class NotConfigured extends Error {
+  constructor(what: string) {
+    super(`${what} is not set`)
+    this.name = 'NotConfigured'
+  }
+}
+
+let opened: Database | undefined
+
+function open(url: string): Database {
+  const sql = postgres(url, {
+    /* A pooled endpoint hands each transaction a different connection: nothing may be prepared. */
+    prepare: false,
+    /* A serverless instance answers one request at a time; two leaves room for a read beside a write. */
+    max: 2,
+    idle_timeout: 20,
+    connect_timeout: 10,
+    onnotice() {
+      /* "relation already exists, skipping" from the setup is not news. */
+    },
+  })
+  return {
+    async query(text, params = []) {
+      return await sql.unsafe<Row[]>(text, [...params])
+    },
+    async transaction(work) {
+      /* The driver's own type unwraps arrays of queries; `work` returns a plain value. */
+      let result: { value: Awaited<ReturnType<typeof work>> } | undefined
+      await sql.begin(async (tx) => {
+        result = {
+          value: await work({
+            async query(text, params = []) {
+              return await tx.unsafe<Row[]>(text, [...params])
+            },
+          }),
+        }
+      })
+      if (result === undefined) throw new Error('The transaction ended without a result')
+      return result.value
+    },
+  }
+}
+
+/** Marks a local database kept in a folder by PGlite: `pglite://./.data/pglite`. */
+const localScheme = 'pglite://'
+
+/**
+ * Postgres inside this process, stored in a folder: local development without
+ * a database server. Never the default: only a `DATABASE_URL` that names it
+ * opens it. The package is a development dependency, found at run time in
+ * `node_modules` and kept out of the server bundle, so its name is not a
+ * literal the bundler can follow.
+ */
+function openLocal(folder: string): Database {
+  const packageName = '@electric-sql/pglite'
+  const opening = (import(/* @vite-ignore */ packageName) as Promise<typeof Pglite>).then(
+    async ({ PGlite }) => {
+      const { mkdir } = await import('node:fs/promises')
+      await mkdir(folder, { recursive: true })
+      return await PGlite.create(folder)
+    },
+  )
+  /* A failure to open is met by every query, which awaits this again. */
+  opening.catch(() => undefined)
+  return {
+    async query(text, params = []) {
+      const local = await opening
+      return (await local.query<Row>(text, [...params])).rows
+    },
+    async transaction(work) {
+      const local = await opening
+      /* One connection: a query made outside while this runs waits for it to end. */
+      return await local.transaction((tx) =>
+        work({
+          async query(text, params = []) {
+            return (await tx.query<Row>(text, [...params])).rows
+          },
+        }),
+      )
+    },
+  }
+}
+
+/** The database named by `DATABASE_URL`. Throws `NotConfigured` without one. */
+export function database(): Database {
+  if (opened) return opened
+  const url = process.env.DATABASE_URL
+  if (url === undefined || url === '') throw new NotConfigured('DATABASE_URL')
+  opened = url.startsWith(localScheme) ? openLocal(url.slice(localScheme.length)) : open(url)
+  return opened
+}
+
+/** A column read as text. */
+export function text(record: Row, column: string): string {
+  const value = record[column]
+  if (typeof value !== 'string') throw new Error(`Column ${column} is not text`)
+  return value
+}
+
+/** A column read as text, or `null`. */
+export function textOrNull(record: Row, column: string): string | null {
+  const value = record[column]
+  return value === null || value === undefined ? null : text(record, column)
+}
+
+/** A whole number column. The driver hands a `bigint` over as text. */
+export function whole(record: Row, column: string): number {
+  const value = Number(record[column])
+  if (!Number.isSafeInteger(value)) throw new Error(`Column ${column} is not a whole number`)
+  return value
+}
