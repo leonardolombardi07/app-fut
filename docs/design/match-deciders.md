@@ -1,6 +1,8 @@
 # How a match is decided beyond normal time
 
-Design, 2026-12-06 (backlog C12.46). Nothing here is built. It is written against the code as it stands (`packages/domain/src/match.ts`, `championship.ts`, `competition.ts`, `stats.ts`, `rotation.ts`, `rotation-rules.ts`, the mock backend, and the screens named in section 3) and is meant to be built from without further questions: step 1 is backlog C12.47, step 2 is C12.48 (section 4). The product owner was not available while it was written: every choice that was theirs to make is listed in section 5 with the alternative in one line.
+**Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Its section 5 holds the decisions made for the product owner.
+
+> **Superseded since**: there is no undo history (architecture.md section 19): the board's "Desfazer" and "Desfazer ultima" remain as the board's own way back; `setGroupDefaults` is now `setGroupRotation`.
 
 The product owner's words: "Partidas podem ter penalties, prorrogação, shoot out, golden goal, etc. Isso é mais comum em jogos de campeonatos, mas pode existir em sessões também. É importante ter uma UX incrível para essas coisas também - por exemplo inputar o placar de penalties e tudo mais."
 
@@ -355,61 +357,6 @@ In `packages/domain/src/contract.ts`. Command inputs never carry the actor; ids 
 | `setGroupDefaults`, `setSessionRules`, `changeStages`, `createCompetition` | unchanged: they take `RotationRules` and `Stage`, which grew | | |
 | `finishMatch`, `reopenMatch`, `startMatch` | unchanged | | |
 
-### 2.7 Mock handlers (`packages/mocks/src/backend.ts`)
-
-- `recordPeriod`: `eventBase`; refuse `conflict` when a `period` already stands; put the line.
-- `recordShootout`: `eventBase`; `first`, when given, is one of the two teams (`inMatch`); every kick's `teamId` is too and every kick `eventId` is new and unique; with `kicks`, `shootoutState` over them must be decided, else refuse `invalid` ("These kicks do not decide it"). Everything is checked before the first write. Put the `shootout` line, then each kick.
-- `recordKick`: `eventBase`; the target `shootoutId` is this match's latest standing `shootout` line and has no `score`, else `conflict`; `inMatch(teamId)`; refuse `conflict` when the shoot-out is already decided, or when a standing kick has that `order`.
-- `amendKick`: as `amendEvent`: the target is a standing `kick` of this match not yet replaced; put a `void` and the new kick with the target's `shootoutId` and `order`.
-- `recordDecider`: stores `by` when given.
-- `recordGoal`, `recordOwnGoal`: store `extraTime` when given (as `penalty` is).
-- `recordMatch`: goals keep `extraTime`; after the goals, in this order and with the next `seq` each: the `period` line, the `shootout` line and its kicks, or the `decider` line. The same checks as `recordShootout`, before the first write.
-- `voidEvent`: `voidable` (line 2771) also accepts `period`, `shootout` and `kick`.
-- The championship's history: add `recordShootout`, `recordKick` and `amendKick` to `historied` (near line 4468) and to the `finishMatch` / `recordDecider` case of the switch (near line 4562), each writing a `result` line **only when the match's shoot-out is decided after the write** (a kick that does not decide leaves no line; compute `deciderOf` over the match's events after the put).
-- **What moves the bracket needs no registration.** `run` (near line 4680) calls `settleCompetition` after every command for each championship found by `competitionsTouched`, which reads `matchId` from the command's input. Every new command carries `matchId`, so a shoot-out entered on a finished game creates the next round's game and keeps the championship's status in step by itself. Do not add a list for it.
-- `finishMatch` is unchanged: a level game still finishes.
-- `competition-log.ts`: no new kind. The comment on `voided` adds "a shoot-out".
-- Seed (`packages/mocks/src/seed.ts`, or `macacos/seed.ts` where the championship lives): one finished knockout game level at 2-2 decided 4-3 kick by kick with kickers named; one finished pelada match level with a declared shoot-out 3-2; one championship game won in extra time (a `period` and one goal flagged). They are what step 2 is looked at with.
-
-### 2.8 Data layer (`apps/web/src/lib/data`)
-
-Every write goes through `send` or `sendOptimistic`. Live lines are optimistic like goals (the pattern is `takeOut` in `match-log.ts`: `sendOptimistic(name, input, () => collections().matchEvents.utils.writeInsert(event))`) and do not refetch on success; what is written down afterwards is confirmed first. None records a way back: the way back is the board's own button (section 3.3).
-
-| Wrapper | File | Sends | How |
-| --- | --- | --- | --- |
-| `startExtraTime({ matchId, goldenGoal? })` | `match-log.ts` | `recordPeriod` | optimistic |
-| `startShootout({ matchId, bestOf, style, firstTeamId })` resolves to the line's id | `match-log.ts` | `recordShootout` | optimistic |
-| `recordKick({ matchId, shootoutId, teamId, order, outcome, takerId?, keeperId? })` resolves to the kick's id | `match-log.ts` | `recordKick` | optimistic |
-| `amendKick({ kick, content })` | `match-log.ts` | `amendKick` | optimistic; keeps `replacedBy` in step as `replaceLine` does |
-| `undoLastKick({ matchId })` | `match-log.ts` | `voidEvent` on the shoot-out's last standing kick | optimistic, no toast |
-| `cancelDecider({ matchId })` | `match-log.ts` | `voidEvent` on the match's standing `shootout`, `decider` or `period` line (the caller says which id) | optimistic |
-| `saveDecider({ matchId, ...DeciderInput })` | `commands.ts` | `recordPeriod` (when `period` is given and none stands), then `recordShootout` or `recordDecider` | confirmed (`send`), one after the other, stopping at the first refusal |
-| `recordGoal`, `recordOwnGoal` | `match-log.ts` | gain `extraTime?: boolean`; **when not passed, they set it by themselves when `phaseOf` is `extraTime`** | optimistic, as today |
-| `recordMatch` | `commands.ts` | passes `period`, `shootout`, `decider` and the goals' `extraTime` through | confirmed, as today |
-| `recordResult` | `competition-commands.ts` | gains `...DeciderInput` and `extraGoals?: Score` (that many of each side's goals are sent with `extraTime: true`, the last ones): after the goals, `recordPeriod`; then `recordShootout` or `recordDecider`; **then** `finishMatch` (the decider before the end, so the bracket moves once) | confirmed, as today |
-| `recordDecider` | `commands.ts` | gains `by` | confirmed, as today |
-
-`DeciderInput` is declared in `commands.ts` and is command-shaped, so the data layer never knows a screen's draft (the draft and its mapping to this are step 2's, in `deciders/decider-draft.ts`). The wrappers generate the event ids (`stamp`, `newId`), as the others do:
-
-```ts
-/** What settles a game, as the commands take it. At most one of `shootout` and `decider`. */
-export type DeciderInput = {
-  period?: { goldenGoal?: true; untracked?: true }
-  shootout?: {
-    style?: ShootoutStyle
-    bestOf: number
-    first?: TeamId
-    score?: Score
-    kicks?: { teamId: TeamId; outcome: KickOutcome; takerId?: PlayerId; keeperId?: PlayerId }[]
-  }
-  decider?: { teamId: TeamId; by?: 'penalties' | 'lots' }
-}
-```
-
-`recordMatch`'s wrapper takes the same three parts beside its goals.
-
-Reads: no new resource and no new read hook. `matchResultOf` is called by the screens over the events they already read (`useReady` is already called by those hooks).
-
 ## 3. The UX
 
 Designed for 360 wide first. Every new piece lays out by its container (`@container`), not the viewport, so a side panel gets the phone layout. Explanations sit behind a "?" (`FieldHelp`, or the `help` prop of a field): nothing explanatory is always visible, except the count of what is owed ("Vez do Verde, 3ª cobrança") which the organizer must read to act. Words are in section 3.8.
@@ -757,63 +704,6 @@ Changed ids:
 | `builder.level` (`league.ts`) | (label of the level rule) | unchanged; `builder.level.penalties` stays "Pênaltis" |
 
 The new `rotation.*`, `builder.*`, `day.*`, `standings.*`, `bracket.*` and `event.*` ids go in the files their neighbours are in (`rotation.ts`, `league.ts`, `pelada.ts` and `stats-more.ts`, `championship.ts`, `match-events.ts`); the rest in `deciders.ts`.
-
-## 4. Build plan
-
-Two steps, one agent each, in order. Each ends with `pnpm check` passing and with the app looked at (`pnpm dev`) at 360, 768, 1280 and 1920, and with a side panel open. **No tests are written or run** and the parked test files are not updated (AGENTS.md). **No undo or redo is recorded** for anything here. Each step updates `docs/architecture.md` and `docs/roadmap.md` in its own commit, and its backlog row.
-
-### Step 1 (C12.47): domain, contract, mocks, projections
-
-It changes what is stored and computed, and only as much of the web app as `pnpm check` needs. After it the app looks the same, except that a game with a decider in the seed already advances and stays correctly.
-
-| What | Files |
-| --- | --- |
-| Events and content (2.1); `timelineOf` sorts flagged goals after the others (only while a `period` stands) | `packages/domain/src/match.ts` |
-| `decider.ts` (2.3, the rule functions of 2.4), exported | `packages/domain/src/decider.ts` (new), `index.ts` |
-| `statOutcomeOf` at the "keep" sites; `winner` at the two that change (2.4) | `stats.ts`, `group-stats.ts`, `performance.ts`, `player-history.ts`, `day-line.ts`, `rotation.ts` |
-| Day numbers: `kicksScored`, `kicksMissed`, `kickSaves`, `shootouts` | `stats.ts` |
-| `TieRule.extraTime`, table `shootout` points | `competition.ts` |
-| `Result.shootout`, `ownResult`, `tally`, `TableRow.shootoutWon`, `FormGame.shootout`, `settleTie`, `KnockoutTie.decided`, `tieLevelWith`; delete the local `deciderOf` | `championship.ts` |
-| `DrawRule` values; `winnerStays` falls back to `ask` | `rotation-rules.ts`, `rotation.ts` |
-| Commands (2.6); then `pnpm --filter @repo/api-client generate` | `contract.ts`, `packages/api-client` (generated) |
-| Handlers, `voidable`, `historied` and the log switch, seed (2.7) | `packages/mocks/src/backend.ts`, `seed.ts` (and `macacos/seed.ts` if the championship is there) |
-| Data-layer wrappers (2.8) | `apps/web/src/lib/data/match-log.ts`, `commands.ts`, `competition-commands.ts`, `index.ts` |
-| Messages the type-check needs now | `packages/i18n/src/messages/pt-BR/rotation.ts` (`rotation.draw.penalties`, `rotation.draw.goldenGoal`), `pelada.ts` and `stats-more.ts` (the `day.stat.*`, `day.short.*`, `day.row.*` kick ids) |
-| The record | `docs/architecture.md`: section 5 (event types), section 11 ("Games: the plan and the facts": a game's decider, table points, the tie rule), section 13 (glossary), section 18 (rotation rules: the two draw values; who stays after a shoot-out), section 23 (the new lines are not play); `docs/roadmap.md`; `docs/backlog.csv` row C12.47 |
-
-What breaks outside the domain when the types grow, to fix in this step:
-
-- `rotation-rules-fields.tsx` builds `rotation.draw.${draw}` from `DrawRule.options`: the two messages above.
-- `day-summary.tsx`: `captionOf` is `Record<DayStat, MessageKey>`, and its stat row and `count(...)` calls switch over `DayStat`: add the three kick stats. Any other `Record<DayStat, ...>` or switch over `DayStat` the type-check reports (`session-share-sheet.tsx`'s leader maps) gets the same three.
-- Any switch over `MatchEvent['type']` the type-check reports as not exhaustive.
-- `game-sheet.tsx` keeps calling `recordDecider` as today: nothing to do.
-- The parked test files are excluded from lint and type-check: leave them.
-
-Check by hand before calling it done: the table of sequences in 2.3 against `shootoutState` (a scratch script run with `node`, not kept); in the running app, the seeded knockout game shows its winner in the bracket and the next round has its team; the seeded pelada match keeps the shoot-out's winner on the pitch in "Preparar próxima partida"; a seeded group game with shoot-out points shows them in the table.
-
-### Step 2 (C12.48): the screens
-
-| What | Files |
-| --- | --- |
-| The shared pieces | new, in `apps/web/src/routes/app/-shared/match/deciders/`: `use-match-end.ts`, `level-panel.tsx`, `shootout-setup.tsx`, `shootout-board.tsx`, `use-shootout.ts`, `use-shootout-draft.ts`, `kick-sheet.tsx`, `shootout-summary.tsx`, `decider-fields.tsx`, `decider-draft.ts` (the `DeciderDraft` type and its mapping to command inputs) |
-| The result note | `apps/web/src/lib/match-result.tsx` (new); `apps/web/src/lib/punctuation.ts` (`comma`, `parens` if missing) |
-| Live: the pelada | `pelada/$sessionId/campo/-index/live-match.tsx` (the end button through `useMatchEnd`; the phase label and clock; the panel and the board in place of the goal buttons; the thin bar), `play-step.tsx` (the draw's line for the panel), `last-match.tsx` (the result card: the way back, the note, "Decidir nos pênaltis" and its sheet) |
-| Live: the championship | the championship's live screen as the other session left it (search for where a championship game calls `finishMatch`; today `game-sheet.tsx`, `sheet-finish`): the same `useMatchEnd`, panel and board, with `stageDeciderRule` and `tieLevelWith` for `level` |
-| After the fact | `pelada/$sessionId/-shared/recording/score-entry.tsx` and `record-match-sheet.tsx` (`DeciderFields` under the score; the draft goes into `recordMatch`), `campeonatos/$competitionId/-shared/game-sheet.tsx` (the quick result takes the draft; the old decider box becomes "Desempate") |
-| Reading | every row of the table in 3.6 |
-| Settings | `campeonatos/-shared/stage-builder.tsx` (and where the rules are read back), `-shared/rotation-rules-fields.tsx` (help only) |
-| Words | `packages/i18n/src/messages/pt-BR/deciders.ts` (new), `index.ts`, and the neighbours' files named in 3.8; the two ids deleted from `network.ts` |
-| The record | `docs/architecture.md`: section 18 (the live board's phases, the result note), section 19 (the ways back of 3.3 in the "kept" table: "Desfazer última" of the shoot-out), `docs/roadmap.md`, `docs/backlog.csv` row C12.48. `apps/web/src/lib/screens.ts`: no new screen (nothing here is a route) |
-
-Walk these by hand, at 360 first:
-
-1. A pelada with the draw rule "Decide nos pênaltis": play to 1-1, "Fim de jogo", "Pênaltis", best of 3, six kicks, an early finish; "Fim de jogo"; the winner is preselected to stay.
-2. The same day with the default rule: end 0-0, "Decidir nos pênaltis" from the result, two kicks, undo one, finish.
-3. A championship final with extra time and penalties: level at the whistle, "Prorrogação", a goal each, level again, "Pênaltis" to sudden death; the bracket shows "2 (5)" and "2 (4)", the champion is known.
-4. A two-legged tie whose second leg ends 1-0 with the aggregate level: the panel still opens.
-5. A group game with shoot-out points entered afterwards as "Pênaltis 4 x 3": the table shows 2 and 1 points and the "VP" column.
-6. `/placar` during a shoot-out; the share text of a day with one; the match page of each seeded game.
-7. A goal removed from a game that had a shoot-out: the note disappears everywhere and the bracket reopens; the goal put back: it returns.
 
 ## 5. Decisions made for the product owner
 

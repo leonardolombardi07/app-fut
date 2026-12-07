@@ -1,10 +1,12 @@
 # Teams across a pelada day: the Times tab, who goes in and out, lineup changes mid-match (C13.1)
 
-Design proposal, 2026-12-06. Nothing here is built. It follows `dynamic-teams.md`, `next-match-rules.md` (its section 8 holds the product owner's answers) and `match-deciders.md`, and is written against the code as it stands on `c2de67f`. It changes architecture.md sections 18 and 19 only where the build plan (section 5) says so.
+**Status: built.** This is the design record behind it, kept for its reasoning and its words. Where it and `docs/architecture.md` differ, the architecture (and the code) win. Unchosen options and the build plan were removed; they are in git history. Section numbers are kept because code comments cite them, so some numbers are missing. Option A of section 1 was chosen.
+
+> **Superseded since**: there is no undo history (architecture.md section 19: the way back is the opposite action in sight, and "Desfazer" only after a one-tap removal or on the live board); `setGroupDefaults` is now `setGroupRotation`.
 
 It answers three items of the wave 13 review:
 
-- **(a)** item 2: what the Times tab of a pelada is called and shows, when teams change every match. **The product owner picks one of three options** (section 1).
+- **(a)** item 2: what the Times tab of a pelada is called and shows, when teams change every match. Option A of section 1 was chosen.
 - **(b)** item 1.3: a full-screen step that settles who leaves and who comes in after a match (section 2).
 - **(c)** item 1.6: changing a side's lineup during a match, in every kind of match (section 3).
 
@@ -173,91 +175,6 @@ Newest first while the day is live (what just happened is on top), oldest first 
 Cost: `dayTeams` in the domain; one view folder (`pelada/times/-index/by-match/`); the switch and its search param in `times/index.tsx`; "Guardar como time" is one `editTeams` call. No contract change. About one session.
 
 Trade-offs: two views to learn, softened by the second only existing once there is a match. The "starting teams" are not a third view: they are the first column of the table. A group that wants to keep its starting teams intact while mixing can still not do so on "Agora" (a mix rewrites the board, by design); "Por partida" is where they stay visible.
-
-### 1.4 Option B: "Times iniciais", and the rest in Partidas
-
-- **Name**: Times iniciais (the product owner's first instinct).
-- **The tab** is today's board, unchanged, strip included.
-- **Per-match teams** go where matches already are: each row of the **Partidas** tab gains an expander with its two squads and the "entrou / saíram" marks; the team page keeps "Ao longo do dia". Times gains one line under the strip, "Ver os times de cada partida", leading to Partidas.
-- **Creating ahead**: columns of the board, as in A.
-
-360: Times is today's screen under a new tab label. Partidas:
-
-```
-+----------------------------------------+
-| Geral  Times iniciais  Partidas  ...   |
-+----------------------------------------+
-| Partida 3 · ao vivo                    |
-| (A) Azul   2 x 1   Verde (V)       [v] |   <- expander
-|   (a) Rafa          (a) Bia            |
-|   (a) Caio          (a) Gil            |
-|   ...               (o)(a) Dudu (L)    |
-| Partida 2                              |
-| (A) Azul   3 x 1   Laranja (L)     [>] |
-| Partida 1                              |
-| (A) Azul   1 x 0   Laranja (L)     [>] |
-+----------------------------------------+
-```
-
-1280: Partidas keeps its list at the left and shows the opened match's two squads beside it (list and detail side by side); no table of shirts by matches.
-
-```
-+----------------------------------------------------------------------------------------------+
-| Geral   Times iniciais   Partidas   Jogadores   Estatísticas   Caixa   Mídia                  |
-+------------------------------------+---------------------------------------------------------+
-| Partida 3 · ao vivo   Azul 2x1 Ver.|  PARTIDA 2      Azul 3 x 1 Laranja        [Abrir]       |
-| Partida 2  <          Azul 3x1 Lar.|  (A) AZUL               (L) LARANJA                     |
-| Partida 1             Azul 1x0 Lar.|  (a) Rafa               (a) Dudu                        |
-|                                    |  (a) Caio G.            (a) Léo                         |
-|                                    |  ...                    (o)(a) Caio    saiu: Marcos     |
-+------------------------------------+---------------------------------------------------------+
-```
-
-Cost: small. A label, the expander (the same squad component A would build), one link. No domain work beyond `teamStory`.
-
-Trade-offs: the name is true only until the first card is moved or the first "Misturar tudo"; from then the tab called "initial" shows teams that are not. The honest fix would be to freeze the board once a match starts, but the board is what the next match reads (a team coming in has first call on its own people, "Fica no time", a late arrival completing a team), so freezing it breaks the day's flow. And the teams of the day are then explored in two tabs.
-
-### 1.5 Option C: one board with a match stepper
-
-- **Name**: Times.
-- **One board**, and above it a stepper: `< Partida 2 de 3 >  [Agora]`. On "Agora" it is today's board. On a match, the board is read-only and drawn from that match: its two sides as columns, and nothing else. Who was waiting during a past match is not known (presence has no times; the other teams' columns of that moment were never stored), so the rest of the board cannot be drawn for it.
-- **Creating ahead**: columns on "Agora".
-
-360:
-
-```
-+----------------------------------------+
-| Geral  Times  Partidas  Jogadores  ... |
-+----------------------------------------+
-| [<]  Partida 2 de 3  [>]      [Agora]  |
-| Azul 3 x 1 Laranja                  >  |
-+----------------------------------------+
-| +--------------+ +--------------+      |
-| | AZUL         | | LARANJA      |  >   |   <- read-only cards, scroll sideways
-| | (a) Rafa     | | (a) Dudu     |      |
-| | (a) Caio     | | (a) Léo      |      |
-| | ...          | | (o)(a) Caio  |      |
-| +--------------+ +--------------+      |
-```
-
-1280:
-
-```
-+----------------------------------------------------------------------------------------------+
-| [<] Partida 2 de 3 [>]   Azul 3 x 1 Laranja                                     [Agora]      |
-+----------------------------------------------------------------------------------------------+
-| +-----------+ +-----------+                                                                  |
-| | AZUL      | | LARANJA   |    (the other teams and who waited are not known for a past      |
-| | (a) Rafa  | | (a) Dudu  |     match: only its two sides are drawn)                         |
-| | (a) Caio  | | (a) Léo   |                                                                  |
-| | ...       | | (o) Caio  |                                                                  |
-| +-----------+ +-----------+                                                                  |
-+----------------------------------------------------------------------------------------------+
-```
-
-Cost: large. `BoardEditor` (588 lines, shared with championships) would take a read-only mode with columns that are not teams; cards, menus, drag and the toolbar all need an "off" state.
-
-Trade-offs: it looks like the tool people know, but shows one match at a time, so "how did Laranja change over the day" still needs stepping back and forth. The board "as it was" for teams that did not play that match is not stored and must not be invented, so a past match can only show two columns on a tool built to show the whole day's people.
 
 ### 1.6 Recommendation
 
@@ -628,52 +545,9 @@ Each was decided without them; the alternative is in italics.
 13. **(c) Minutes stay the whole match per participant.** *Alternative: split by substitution minutes when every substitution of the match has one (rejected in architecture.md; it would need its own decision).*
 14. **(c) "Troca" stays the action's name and opens the fuller sheet.** *Alternative: rename the action "Escalação" and keep a two-tap "Troca" beside it (five actions in a row at 360).*
 
-## 5. Build plan
-
-Three streams, matching backlog rows C13.5, C13.6 and C13.7. Each step leaves `pnpm check` passing and is looked at in the app at 360, 768, 1280 and 1920 (and with a side panel open where the screen has one). No tests are written (AGENTS.md). Each session leaves a `w13-<stream>-shared-files.md` note in the shared notes folder. `docs/backlog.csv` and `docs/roadmap.md` are the coordinator's.
-
-### C13.5: the "who goes in, who leaves" step (after C13.2 and C13.3, which own the last-match card)
-
-| Step | What | Files |
-| --- | --- | --- |
-| **1. Criteria and the plan's new fields** | `LeavesRule` + `longestOn`; `EntersRule` + `leastPlayed`, `random`; `NextMatchPlan.leaves`, `.enters`, `.count`; `isEmptyNextPlan` | `packages/domain/src/rotation-rules.ts`, `next-match.ts` |
-| **2. The resolver** | `NextOverrides` carries the three; orders `byLongestOn`, `byLeastPlayed`; ties at the cut by the re-drawable coin; `count` caps who comes in by the line; `NextPreview.entering`, `NextChange.lots` | `packages/domain/src/rotation.ts`, `day-line.ts` |
-| **3. Contract** | regenerate (`pnpm --filter @repo/api-client generate`); the seed's rules and the mock's stored plan need no change beyond types | `packages/api-client` (generated), `packages/mocks/src/seed.ts` only if types ask |
-| **4. The hook** | `setLeaves`, `setEnters`, `setCount`; expose `entering` and `lots`; the record sheets untouched | `pelada/-shared/match-up/use-match-up.ts` |
-| **5. The step and the card** | `next-step.tsx` (full-screen `Dialog`, `ToastAnchor`, header with cog, "?", "Desfazer minhas escolhas", footer), `step-blocks.tsx`, `criterion-chips.tsx`, `next-card.tsx`; folded and open blocks; the three layouts by container width | `pelada/-shared/next-match/` (new files; `change-rows.tsx`, `side-pitch.tsx`, `fill-place.tsx`, `outside-line.tsx`, `start-label.tsx` reused) |
-| **6. The hosts** | Dia do jogo between matches shows the card (length and place beside it); the "Próxima" row and the wide next-match column open the step; Times' strip opens the step (the side-panel store and `PanelSide` go); `next-match-panel.tsx` and `panel-view.ts` deleted | `pelada/campo/-index/play-step.tsx`, `pelada/-shared/next-match/next-row.tsx`, `pelada/-shared/team-editor/day-board.tsx`, `pelada/-index/day-cards.tsx` |
-| **7. Settings and words** | the new options in the rotation form; the ids of 2.6 | `shared/rotation-rules-fields.tsx`, `packages/i18n/src/messages/pt-BR/next-match.ts`, `rotation.ts`, `board.ts` |
-| **8. Record** | architecture.md section 18: "Rotation rules" (the criteria, the per-match overrides, the count), "On the screens" (card and step replace the panel) | `docs/architecture.md` |
-
-Steps 1 to 4 are domain and data and can be reviewed before any screen; 5 and 6 are the screens; 7 and 8 close it.
-
-### C13.6: lineup changes during a match (after C13.5, which touches `play-step.tsx`)
-
-| Step | What | Files |
-| --- | --- | --- |
-| **1. The change kinds** | `LineupChange` + `arrange`, `join`; `reinforcement` on `swap`, `in`, `join`; `applyChange` for both; `sideNow` adds flagged entrants to `reinforcements`; `participantsOf` treats `arrange` like `position` and `join` as squad | `packages/domain/src/match.ts` |
-| **2. Contract and mock** | `recordSubstitution`: `join` is checked like `in` (may play, not on the other side's pitch); `arrange` is checked to hold exactly who is on the pitch; regenerate the client | `packages/mocks/src/backend.ts`, `packages/api-client` (generated) |
-| **3. Data layer** | the wrapper stamps `reinforcement` (the side's board team or roster at that moment); still `sendOptimistic` with no refetch | `apps/web/src/lib/data/match-log.ts`, `commands.ts` |
-| **4. The sheet** | `LineupSheet` replaces `SubstitutionSheet`: side switch, formation control (`KeptFormations` where the team exists), the half pitch with tap and drag, bench, outside, others; "Jogaram" and "não entrou"; the minute on a finished match | `shared/match/lineup-sheet.tsx` (new), `substitution-sheet.tsx` (deleted), `shared/match/live-match.tsx`, `log-event.tsx` |
-| **5. Entry points and reads** | the "Escalação" button on each team bar of the live screen; the timeline's `arrange` and `join` lines; the match page's "agora" pitch draws the new shape; a championship game's sheet lists its roster and reforços | `shared/match/live-match.tsx`, `timeline.tsx`, `event-look.tsx`, `lineups.tsx`, `app/campeonatos/$competitionId/jogos/$matchId/index.tsx` |
-| **6. Words and record** | the ids of 3.4; architecture.md section 18 ("Teams now and lineups then": the kinds; "Reforcos": the mid-match row; "who counts as having played") | `packages/i18n/src/messages/pt-BR/pelada.ts`, `match-play.ts`; `docs/architecture.md` |
-
-### C13.7: the Times tab (after the product owner picks; independent of the two above)
-
-For option A:
-
-| Step | What | Files |
-| --- | --- | --- |
-| **1. The projection** | `dayTeams` beside `teamStory` | `packages/domain/src/day-line.ts`, `index.ts` |
-| **2. The view** | cards (narrow) and the shirts-by-matches table (wide), the shirt filter, "os mesmos N", the "Próxima" column, "Guardar como time" | `pelada/times/-index/by-match/` (new: `by-match.tsx`, `match-card.tsx`, `shirts-table.tsx`, `squad-list.tsx`) |
-| **3. The switch** | `?ver=partidas` validated in a small file (first-script rule), the segmented control in the toolbar's lead slot, the default view by the day's status, "Como terminou" | `pelada/times/index.tsx`, `pelada/times/-index/view.ts` (new), `pelada/-shared/team-editor/team-editor.tsx` (a `lead` slot passed to the board's toolbar), `shared/team-editor/board-editor.tsx` (the slot only) |
-| **4. Words and record** | ids `teamsDay.*`; `screens.ts` if the view gets an entry; architecture.md section 18 ("On the screens") | `packages/i18n/src/messages/pt-BR/pelada.ts`, `apps/web/src/lib/screens.ts`, `docs/architecture.md` |
-
-For option B: the tab label (`hub.teams`), the expander in `pelada/partidas/index.tsx` using the same `squad-list.tsx`, one link on Times. For option C: a read-only mode in `shared/team-editor/board-editor.tsx` and `shared/team-board/`, which should be planned on its own before anyone starts.
-
 ## 6. Open questions
 
-1. **Which option for the Times tab: A, B or C?** Recommended: **A** ("Times" with "Agora" and "Por partida"). C13.7 waits for this.
+1. **Which option for the Times tab?** Answered: A ("Times" with "Agora" and "Por partida"), built.
 2. **Should the step open by itself after "Fim de jogo" when something is owed?** Recommended: no, a button on the card (decision 4), as you described it. Say if you would rather save the tap.
 3. **On Times, at a computer, is losing the side panel acceptable?** With one full-screen step (decision 5) the board is not in sight while the next match is prepared. Recommended: yes, one surface. The alternative keeps the panel beside the board from tablet width up.
 4. **Do you want "Quem jogou menos" and "Sorteio" for who comes in** (decision 9), or is the line (out the longest, then fewest games) plus "Escolho" enough? Recommended: add them, since you asked for the same choices on both sides.
