@@ -60,9 +60,6 @@ export const championship = {
   'championship.new.twoLegs.hint':
     'Cada confronto em dois jogos, decidido no agregado. A final segue a regra do formato.',
   'championship.new.details': 'Detalhes',
-  'championship.new.defaultName': 'Copa {group} {year}',
-  'championship.new.gameFormat': 'Modalidade',
-  'championship.new.playersPerTeam': 'Jogadores por time',
   'championship.new.minutes': 'Minutos por jogo (com intervalo)',
   'championship.new.minutes.less': 'Cinco minutos a menos',
   'championship.new.minutes.more': 'Cinco minutos a mais',
@@ -114,8 +111,6 @@ export const championship = {
   'championship.new.byes': '({count, plural, one {# folga} other {# folgas}} na 1ª fase)',
   'championship.new.groups': '({count} grupos de {smallest} a {largest} times)',
   'championship.new.groups.equal': '({count} grupos de {size} times)',
-  'championship.new.summary':
-    '{teams} times, {games, plural, one {# jogo} other {# jogos}} em {dates, plural, one {# data} other {# datas}}.',
   'championship.new.misfit': 'Este formato não cabe nesse número de times.',
   'championship.new.later':
     'As datas e os horários vêm depois, na Agenda, à mão ou automaticamente.',
@@ -425,10 +420,37 @@ export const championship = {
   'championship.new.places.help':
     'Onde os jogos acontecem: um local ou vários, cada um com os campos em uso. O primeiro é o principal, e o número de jogadores por time segue o campo dele.',
   'championship.new.places.change': 'Trocar o local',
-  'championship.new.playersPerTeam.help':
-    'Escolha um campo no local principal e o número passa a seguir o campo. Dá para mudar à mão.',
-  'championship.new.playersPerTeam.court':
-    'Segue o campo {court}, de {size} por time. Dá para mudar à mão.',
+
+  /* New championship: what is played comes from the courts, and the summary before creating (C16.8 to C16.10). */
+  'championship.new.play': 'Modalidade e jogadores por time',
+  'championship.new.play.help':
+    'Cada campo tem a sua modalidade e quantos jogam por time, e o campeonato segue os campos escolhidos em Locais. Para mudar, escolha outro campo ou edite o campo na página do local.',
+  'championship.new.play.fact': '{format} · {size} por time',
+  'championship.new.play.court': '{court} ({venue})',
+  'championship.new.play.from': 'Dos campos escolhidos: {courts}',
+  'championship.new.play.differ':
+    'Os campos escolhidos são de jeitos diferentes. Qual deles o campeonato segue?',
+  'championship.new.play.usual':
+    'Nenhum campo escolhido: segue {court}, o campo de costume do grupo.',
+  'championship.new.play.fallback': 'Nenhum campo escolhido: vale o padrão.',
+  'championship.new.minutes.help':
+    'O padrão de todos os jogos. Cada jogo pode ter a sua duração, mudada no próprio jogo.',
+  'championship.new.rest.help':
+    'O padrão do agendamento: o menor intervalo entre dois jogos do mesmo time. Cada jogo pode ser marcado de outro jeito, à mão.',
+  'championship.new.summary.title': 'Resumo do campeonato',
+  'championship.new.summary.unnamed': 'Sem nome',
+  'championship.new.summary.teams': '{count, plural, one {# time} other {# times}}',
+  'championship.new.summary.place': '{venue} ({courts})',
+  'championship.new.summary.timing':
+    '{minutes} min por jogo · {rest, plural, =0 {sem descanso mínimo} other {descanso de # min}}',
+  'championship.new.summary.missing': 'O que falta',
+  'championship.new.summary.missingList': 'Falta: {list}',
+  'championship.new.summary.missingCount':
+    '{count, plural, one {Falta # item} other {Faltam # itens}}',
+  'championship.new.missing.name': 'o nome',
+  'championship.new.missing.teams': 'mais times',
+  'championship.new.missing.format': 'um formato que caiba nos times',
+  'championship.new.missing.dates': 'as datas',
 
   /* What to do next on a new championship's overview (C12.41). */
   'championship.setup.title': 'Próximos passos',
