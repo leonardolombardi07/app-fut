@@ -44,13 +44,12 @@ Start at the narrowest scope that fits and promote code only when it is reused:
 5. `src/lib/` for everything else (a module there may export React components when they are not its focus).
 
 ```
-routes/app/campeonatos/
-├── route.tsx           # layout route - not campeonatos.tsx
-├── index.tsx           # index route - not campeonatos.index.tsx
-├── -route/             # used only by route.tsx
+routes/app/campeonatos/$competitionId/
+├── route.tsx           # layout route - not $competitionId.tsx
+├── index.tsx           # index route - not $competitionId.index.tsx
 ├── -index/             # used only by index.tsx
-├── -shared/            # shared by index.tsx and $competitionId/
-└── $competitionId/index.tsx
+├── -shared/            # shared by index.tsx and the areas below
+└── times/index.tsx
 ```
 
 ## Code conventions
