@@ -228,7 +228,8 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   }
   const [draft, setDraft] = useState<Draft>(blank)
   /* What is played is read from the courts picked (C16.8); with none, the group's usual court. */
-  const play = pickPlay(playsInUse(draft.places, venues), draft.playCourt, usual)
+  /* With nothing chosen, the group's usual court when it is among those in use. */
+  const play = pickPlay(playsInUse(draft.places, venues), draft.playCourt ?? usual.court?.id, usual)
   const [showErrors, setShowErrors] = useState(false)
   const [saving, setSaving] = useState(false)
   const [choosingFormat, setChoosingFormat] = useState(false)
@@ -266,7 +267,12 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
   const missing: Missing[] = []
   if (nameError) missing.push('name')
   if (fewTeams) missing.push('teams')
-  if (!usable) missing.push('format')
+  /* While a copied format is being tested for these teams it is neither fine nor missing. */
+  const checking =
+    choice.kind === 'copied' &&
+    copiedCheck.problem === undefined &&
+    copiedCheck.finishes === undefined
+  if (!usable && !checking) missing.push('format')
   if (dates === undefined) missing.push('dates')
   const formatName =
     choice.kind === 'preset'
@@ -330,7 +336,7 @@ function NewChampionshipDrawer({ group, past, open, onOpenChange }: Props) {
           <ChampionshipSummary
             name={draft.name}
             formatName={formatName}
-            stages={usable ? stages : undefined}
+            stages={usable || checking ? stages : undefined}
             estimate={summary}
             teams={teamCount}
             players={draft.players.length}

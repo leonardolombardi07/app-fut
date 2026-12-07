@@ -8,8 +8,9 @@ import { formatTeamSize, type Court, type GameFormat, type Venue } from './venue
 /*
  * What football is played: the format (futsal, society, campo) and how many a
  * side. Both are facts of a court, never of a group (architecture.md section
- * 21, "How a group plays"). A group, a pelada and a new championship ask here,
- * so the order below is written once.
+ * 21, "How a group plays"). A group and a pelada ask here, so the order below
+ * is written once. A new championship uses many courts at once: it reads
+ * every one in use (`playsInUse`) and falls back to `groupPlay` with none.
  *
  * The court is the first that can be found of:
  *

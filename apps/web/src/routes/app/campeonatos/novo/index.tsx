@@ -15,7 +15,7 @@ import {
 } from '@repo/domain'
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { Blocks, Check } from 'lucide-react'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp, TextField } from '@/components/ui/field'
@@ -101,7 +101,8 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   )
   /** A court to follow when the courts picked are played differently (C16.8). */
   const [playCourt, setPlayCourt] = useState<CourtId>()
-  const play = pickPlay(playsInUse(places, venues), playCourt, usual)
+  /* With nothing chosen, the group's usual court when it is among those in use. */
+  const play = pickPlay(playsInUse(places, venues), playCourt ?? usual.court?.id, usual)
   const at = useNow()
   const [dates, setDates] = useState<DatesDraft>(() => defaultDates(todayOf(at)))
   const parsed = parsedDates(dates)
@@ -128,7 +129,10 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
   const missing: Missing[] = []
   if (nameError) missing.push('name')
   if (fewTeams) missing.push('teams')
-  if (!usable) missing.push('format')
+  /* While a format built by hand is being tested it is neither fine nor missing. */
+  const checking =
+    preset === 'custom' && check.problem === undefined && check.finishes === undefined
+  if (!usable && !checking) missing.push('format')
   if (parsed === undefined) missing.push('dates')
   const formatName = intl.formatMessage({ id: `preset.${preset}.name` })
 
@@ -223,13 +227,14 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
             </div>
           </Section>
 
-          <FormatSection
-            custom={preset === 'custom'}
+          <FormatDisclosure
+            foldable={preset === 'custom'}
             title={intl.formatMessage({ id: 'championship.new.format' })}
             name={formatName}
             stages={custom}
             check={check}
             teams={teamCount}
+            {...(preset === 'custom' ? { help: intl.formatMessage({ id: 'builder.hint' }) } : {})}
             open={customOpen}
             onOpenChange={setCustomOpen}
           >
@@ -306,7 +311,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
                 />
               </div>
             ) : null}
-          </FormatSection>
+          </FormatDisclosure>
 
           <Section
             title={intl.formatMessage({ id: 'championship.new.details' })}
@@ -350,7 +355,7 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
           <ChampionshipSummary
             name={name}
             formatName={formatName}
-            stages={usable ? stages : undefined}
+            stages={usable || checking ? stages : undefined}
             estimate={summary}
             teams={teamCount}
             players={players.length}
@@ -377,48 +382,5 @@ function NewChampionship({ groupId }: { groupId: GroupId }) {
         </aside>
       </div>
     </Screen>
-  )
-}
-
-/**
- * The format's section. With a preset it is a plain section; with a format
- * built by hand it folds (C16.7), its title then carrying the stages in order.
- */
-function FormatSection({
-  custom,
-  title,
-  name,
-  stages,
-  check,
-  teams,
-  open,
-  onOpenChange,
-  children,
-}: {
-  custom: boolean
-  title: string
-  name: string
-  stages: readonly Stage[]
-  check: ReturnType<typeof useFormatCheck>
-  teams: number
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: ReactNode
-}) {
-  const intl = useIntl()
-  if (!custom) return <Section title={title}>{children}</Section>
-  return (
-    <FormatDisclosure
-      title={title}
-      name={name}
-      stages={stages}
-      check={check}
-      teams={teams}
-      help={intl.formatMessage({ id: 'builder.hint' })}
-      open={open}
-      onOpenChange={onOpenChange}
-    >
-      {children}
-    </FormatDisclosure>
   )
 }

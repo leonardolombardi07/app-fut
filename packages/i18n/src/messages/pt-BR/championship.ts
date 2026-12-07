@@ -425,15 +425,15 @@ export const championship = {
   /* New championship: what is played comes from the courts, and the summary before creating (C16.8 to C16.10). */
   'championship.new.play': 'Modalidade e jogadores por time',
   'championship.new.play.help':
-    'Cada quadra tem a sua modalidade e quantos jogam por time, e o campeonato segue as quadras escolhidas em Locais. Para mudar, escolha outra quadra ou edite a quadra no cadastro do local.',
+    'Cada campo tem a sua modalidade e quantos jogam por time, e o campeonato segue os campos escolhidos em Locais. Para mudar, escolha outro campo ou edite o campo na página do local.',
   'championship.new.play.fact': '{format} · {size} por time',
   'championship.new.play.court': '{court} ({venue})',
-  'championship.new.play.from': 'Das quadras escolhidas: {courts}',
+  'championship.new.play.from': 'Dos campos escolhidos: {courts}',
   'championship.new.play.differ':
-    'As quadras escolhidas são de jeitos diferentes. Qual delas o campeonato segue?',
+    'Os campos escolhidos são de jeitos diferentes. Qual deles o campeonato segue?',
   'championship.new.play.usual':
-    'Nenhuma quadra escolhida: segue {court}, a quadra de costume do grupo.',
-  'championship.new.play.fallback': 'Nenhuma quadra escolhida: vale o padrão.',
+    'Nenhum campo escolhido: segue {court}, o campo de costume do grupo.',
+  'championship.new.play.fallback': 'Nenhum campo escolhido: vale o padrão.',
   'championship.new.minutes.help':
     'O padrão de todos os jogos. Cada jogo pode ter a sua duração, mudada no próprio jogo.',
   'championship.new.rest.help':

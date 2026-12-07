@@ -29,8 +29,17 @@ import { StageChain } from './stage-builder'
  * where it floats over the form. Written out whole for Tailwind to see.
  */
 const folds = {
-  md: { toggle: 'md:hidden', body: 'max-md:hidden' },
-  xl: { toggle: 'xl:hidden', body: 'max-xl:hidden' },
+  md: {
+    toggle: 'md:hidden',
+    body: 'max-md:hidden',
+    // Unfolded where room is short, it scrolls: the action under it never leaves the screen.
+    capped: 'max-md:max-h-56 max-md:overflow-y-auto',
+  },
+  xl: {
+    toggle: 'xl:hidden',
+    body: 'max-xl:hidden',
+    capped: 'max-xl:max-h-56 max-xl:overflow-y-auto',
+  },
 } as const
 
 /** What still stops the championship from being created. */
@@ -193,10 +202,9 @@ export function ChampionshipSummary({
       </button>
       <ul
         id={bodyId}
-        aria-live="polite"
         className={cn(
           'grid grid-cols-1 gap-x-6 gap-y-1.5 @2xl:grid-cols-2',
-          !open && folds[foldBelow].body,
+          open ? folds[foldBelow].capped : folds[foldBelow].body,
         )}
       >
         <Row

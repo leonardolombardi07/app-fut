@@ -283,12 +283,15 @@ export function StageChain({
 }
 
 /**
- * A format built by hand, as a section that folds (C16.7): its title says the
- * format's name, the result of its test and, folded, its stages in order;
- * unfolded, it holds what builds it. A real disclosure: one button with
- * `aria-expanded`, the test icon beside it and never inside.
+ * The format's section. With a format built by hand it folds (C16.7): its
+ * title then says the format's name, the result of its test and, folded, its
+ * stages in order. A real disclosure: one button with `aria-expanded` inside
+ * the heading, the test icon and the "?" beside it and never inside. With a
+ * preset it is a plain section. Both are one tree, so choosing a format by
+ * hand never remounts the gallery under the keyboard's focus.
  */
 export function FormatDisclosure({
+  foldable,
   title,
   name,
   stages,
@@ -299,6 +302,8 @@ export function FormatDisclosure({
   onOpenChange,
   children,
 }: {
+  /** Whether it folds: only a format built by hand does. */
+  foldable: boolean
   /** The section's own title, "Formato". */
   title: string
   /** How building works, behind a "?" beside the test. */
@@ -313,39 +318,47 @@ export function FormatDisclosure({
   children: ReactNode
 }) {
   const bodyId = useId()
+  const shown = !foldable || open
+  const titleClass = 'text-sm font-semibold tracking-wide text-text-muted uppercase'
   return (
-    <section className="flex flex-col gap-3" data-testid="format-disclosure">
+    <section className="flex flex-col gap-2" data-testid="format-disclosure">
       <div className="flex items-start gap-2">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          data-testid="format-disclosure-toggle"
-          onClick={() => {
-            onOpenChange(!open)
-          }}
-          className="-mx-2 flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
-        >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="text-sm font-semibold tracking-wide text-text-muted uppercase">
-              {title}
-            </span>
-            <span className="font-semibold">{name}</span>
-            {open || stages.length === 0 ? null : (
-              <StageChain stages={stages} className="text-sm text-text-muted" />
-            )}
+        <h2 className="flex min-w-0 flex-1">
+          {foldable ? (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={bodyId}
+              data-testid="format-disclosure-toggle"
+              onClick={() => {
+                onOpenChange(!open)
+              }}
+              className="-mx-2 flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-lg px-2 py-1 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action"
+            >
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className={titleClass}>{title}</span>
+                <span className="font-semibold">{name}</span>
+                {open || stages.length === 0 ? null : (
+                  <StageChain stages={stages} className="text-sm text-text-muted" />
+                )}
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className={cn('mt-1 size-5 shrink-0 transition-transform', open && 'rotate-180')}
+              />
+            </button>
+          ) : (
+            <span className={titleClass}>{title}</span>
+          )}
+        </h2>
+        {foldable ? (
+          <span className="flex items-center gap-3 pt-6">
+            <FormatStatus check={check} teams={teams} />
+            {help === undefined ? null : <FieldHelp label={name} help={help} />}
           </span>
-          <ChevronDown
-            aria-hidden="true"
-            className={cn('mt-1 size-5 shrink-0 transition-transform', open && 'rotate-180')}
-          />
-        </button>
-        <span className="flex items-center gap-3 pt-6">
-          <FormatStatus check={check} teams={teams} />
-          {help === undefined ? null : <FieldHelp label={name} help={help} />}
-        </span>
+        ) : null}
       </div>
-      <div id={bodyId} hidden={!open} className="flex flex-col gap-3">
+      <div id={bodyId} className={cn('flex-col gap-3', shown ? 'flex' : 'hidden')}>
         {children}
       </div>
     </section>
