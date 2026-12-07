@@ -1022,7 +1022,7 @@ function editableVenue(ctx: Context, venueId: VenueId): { actor: PlayerId; venue
   const actor = signedIn(ctx)
   const venue = found(ctx.db.get('venues', venueId), 'Venue')
   const reach = reachOf(ctx, actor)
-  if (!mayEditVenue(venue, reach.adminOf, reach.managerOf)) {
+  if (!mayEditVenue(venue, actor, reach.adminOf, reach.managerOf)) {
     refuse('forbidden', 'Not allowed: venue.edit')
   }
   return { actor, venue }
@@ -1887,6 +1887,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       amenities: [],
       contact: {},
       claim: { kind: 'unclaimed' },
+      addedBy: actor,
       staff: [],
       rates: [],
       ...(input.location === undefined ? {} : { location: input.location }),
@@ -4812,7 +4813,7 @@ function mayDeleteVenue(ctx: Context, venue: Venue, actor: PlayerId): boolean {
     )
   if (added) return true
   const reach = reachOf(ctx, actor)
-  return mayEditVenue(venue, reach.adminOf, reach.managerOf)
+  return mayEditVenue(venue, actor, reach.adminOf, reach.managerOf)
 }
 
 /** Whether anything still in sight points at the venue. */
@@ -5332,7 +5333,7 @@ function mayUpload(db: Db, owner: MediaFileOwner, actor: PlayerId): ApiResponse 
     .filter((row) => row.role === 'admin')
     .flatMap((row) => db.get('groups', row.groupId) ?? [])
   const managerOf = db.rows('clubs').filter((club) => club.managers.includes(actor))
-  return mayEditVenue(venue, adminOf, managerOf)
+  return mayEditVenue(venue, actor, adminOf, managerOf)
     ? undefined
     : refusal('forbidden', 'Not allowed: venue.edit')
 }

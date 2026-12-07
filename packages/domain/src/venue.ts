@@ -101,10 +101,7 @@ export const VenueContact = z.object({
 })
 export type VenueContact = z.infer<typeof VenueContact>
 
-/**
- * Where the venue is on the map. Put by hand (a tap or a drag of the pin), or
- * near a place already known; nothing geocodes an address yet.
- */
+/** Where the venue is on the map: an address found, or a pin put by hand. */
 export const GeoPoint = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
@@ -189,6 +186,8 @@ export const Venue = z.object({
   amenities: z.array(Amenity).default([]),
   contact: VenueContact.default({}),
   claim: VenueClaim.default({ kind: 'unclaimed' }),
+  /** Who put it in the app. Absent on venues from before this was kept. */
+  addedBy: PlayerId.optional(),
   /** Absent: nobody put the pin on the map yet. */
   location: GeoPoint.optional(),
   staff: z.array(VenueStaff).max(maxStaff).default([]),
@@ -240,16 +239,18 @@ export function managesVenue(
 
 /**
  * Who may edit a venue: its club's managers once claimed, and nobody else;
- * until then the admins of a group that usually plays there. `adminOf` is the
- * groups the person is an admin of, `managerOf` the clubs they manage.
+ * until then whoever put it in the app and the admins of a group that usually
+ * plays there. `adminOf` is the groups the person is an admin of, `managerOf`
+ * the clubs they manage.
  */
 export function mayEditVenue(
-  venue: Pick<Venue, 'id' | 'claim'>,
+  venue: Pick<Venue, 'id' | 'claim' | 'addedBy'>,
+  person: PlayerId,
   adminOf: readonly Pick<Group, 'slots'>[],
   managerOf: readonly Pick<Club, 'id'>[],
 ): boolean {
   if (venue.claim.kind === 'claimed') return managesVenue(venue, managerOf)
-  return adminOf.some((group) => playsAt(group, venue.id))
+  return venue.addedBy === person || adminOf.some((group) => playsAt(group, venue.id))
 }
 
 /** The span for a weekday, if the hours say. */

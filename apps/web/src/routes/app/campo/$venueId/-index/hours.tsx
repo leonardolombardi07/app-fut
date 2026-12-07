@@ -126,7 +126,7 @@ function HoursSheet({ venue, onClose }: { venue: Venue; onClose: () => void }) {
         if (!next) onClose()
       }}
       title={intl.formatMessage({ id: 'venue.hours.edit' })}
-      description={intl.formatMessage({ id: 'venue.hours.hint' })}
+      help={intl.formatMessage({ id: 'venue.hours.hint' })}
     >
       <ul className="flex flex-col divide-y divide-border">
         {week.map((day) => {
