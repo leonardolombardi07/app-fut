@@ -26,6 +26,7 @@ import { DragGhost } from '../drag/drag-ghost'
 import { useDrag, type Point } from '../drag/use-drag'
 import { teamLenses, useLens, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
+import { FacesToggle } from '../lens/lineup-faces'
 import { Pitch, type PitchPlace } from '../pitch'
 import { PlayerMarker } from '../player-marker'
 import { PlayerLink, usePeek } from '../player-peek'
@@ -704,7 +705,10 @@ export function LineupEditor<Team extends TeamSheet>({
   return (
     <div className="@container/lineup flex flex-col gap-3" data-testid="lineup-editor">
       {insights && shownLens === undefined ? (
-        <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <LensMenu value={lens} onValueChange={setLens} options={teamLenses} attributes />
+          <FacesToggle />
+        </div>
       ) : null}
       <div
         className={cn(

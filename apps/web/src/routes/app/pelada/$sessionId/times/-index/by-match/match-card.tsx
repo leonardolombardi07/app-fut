@@ -3,8 +3,6 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { dot, scoreText } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { type Squad } from '../../../../../-shared/use-squad'
@@ -12,6 +10,7 @@ import { type ResenhaSide } from '../../../-shared/side-views'
 import { TeamLink, type TeamPages } from '../../../-shared/team-link'
 import { type SessionDay } from '../../../-shared/use-session-day'
 import { SquadList } from './squad-list'
+import { TeamMark } from '@/lib/team-mark'
 
 /** A shirt's badge and name, leading to the team as it played that day. */
 export function ShirtName({
@@ -41,7 +40,7 @@ export function ShirtName({
             }
       }
     >
-      <TeamBadge colours={sheet.colours} picture={teamPicture(sheet)} name={name} size="sm" />
+      <TeamMark team={sheet} name={name} size="sm" />
       <span className="min-w-0 truncate font-display text-lg leading-none uppercase">{name}</span>
     </TeamLink>
   )

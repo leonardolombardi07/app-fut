@@ -1,4 +1,10 @@
-import { initials, type CardColour, type Performance, type PerformanceBand } from '@repo/domain'
+import {
+  initials,
+  shownPhoto,
+  type CardColour,
+  type Performance,
+  type PerformanceBand,
+} from '@repo/domain'
 import { type MessageKey } from '@repo/i18n'
 import { ArrowDown, ArrowUp, Footprints, Volleyball } from 'lucide-react'
 import { type ReactNode } from 'react'
@@ -8,9 +14,11 @@ import { CardMark } from '@/components/ui/card-mark'
 import { teamSurface } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
+import { photoSrcSet, photoUrl } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space, unknownValue } from '@/lib/punctuation'
 import { Flag } from './country'
+import { useLineupFaces } from './lens/lineup-faces'
 import { type Lens, type LensValue, isAttributeLens } from './lens/lens'
 import { type SquadPlayer } from './use-squad'
 
@@ -153,7 +161,9 @@ function MatchBadges({ performance }: { performance: Performance }) {
 /**
  * A player as drawn on a pitch or a bench: their avatar in the team's colours,
  * the lens's value over its edge and the name below. It takes the text colour
- * of what it stands on.
+ * of what it stands on. The avatar holds their initials, or their face when
+ * this device asks for faces and they have a photo; the team's colour then
+ * stays as its rim, and the mark keeps its size.
  */
 export function PlayerMarker({
   person,
@@ -172,13 +182,21 @@ export function PlayerMarker({
   /** Beside the name, e.g. how they relate to who is selected. */
   mark?: ReactNode
 }) {
+  const faces = useLineupFaces()
+  const photo = faces ? shownPhoto(person.player) : undefined
   return (
     <span className="flex w-full max-w-24 min-w-0 flex-col items-center gap-2.5">
       <span className="relative">
         <TeamPaint colours={colours}>
           <Avatar
             initials={initials(person.name)}
-            className={cn('size-11 border-2', colours !== undefined && teamSurface)}
+            src={photo === undefined ? undefined : photoUrl(photo)}
+            srcSet={photo === undefined ? undefined : photoSrcSet(photo)}
+            className={cn(
+              'size-11 border-2',
+              colours !== undefined && teamSurface,
+              photo !== undefined && 'painted:border-team',
+            )}
           />
         </TeamPaint>
         {performance ? <MatchBadges performance={performance} /> : null}

@@ -198,6 +198,8 @@ export const teams = {
   'lens.goals': 'Gols',
   'lens.games': 'Jogos',
   'lens.attributes': 'Atributos',
+  'lens.faces': 'Rostos',
+  'lens.faces.tooltip': 'Mostrar o rosto de cada jogador no lugar das iniciais',
   'lens.unknown': 'sem informação',
   'marker.goals': '{count, plural, one {# gol} other {# gols}}',
   'marker.assists': '{count, plural, one {# assistência} other {# assistências}}',

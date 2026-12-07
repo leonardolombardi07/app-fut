@@ -16,12 +16,11 @@ import { Combobox } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { PlayerAvatar } from '../player-avatar'
 import { PlayerLink } from '../player-peek'
 import { nameOf, type Squad } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** How long a reforco lends a hand: this match alone, or the rest of the day or championship. */
 export type ReinforcementScope = 'match' | 'whole'
@@ -105,13 +104,7 @@ export function Reinforcements({
                   {name}
                 </PlayerLink>
                 <span className="flex items-center gap-1 text-xs text-text-muted">
-                  <TeamBadge
-                    colours={team.colours}
-                    picture={teamPicture(team)}
-                    name={teamName(team)}
-                    size="sm"
-                    className="size-4"
-                  />
+                  <TeamMark team={team} name={teamName(team)} size="sm" className="size-4" />
                   <FormattedMessage id="reinforcement.of" values={{ team: teamName(team) }} />
                 </span>
               </span>
@@ -302,12 +295,7 @@ function AskForm({
                 }}
                 className={buttonClass({ variant: chosen ? 'primary' : 'secondary' })}
               >
-                <TeamBadge
-                  colours={sheet.colours}
-                  picture={teamPicture(sheet)}
-                  name={teamName(sheet)}
-                  size="sm"
-                />
+                <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
                 <span className="truncate">{teamName(sheet)}</span>
               </button>
             )

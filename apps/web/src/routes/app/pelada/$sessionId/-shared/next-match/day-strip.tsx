@@ -2,12 +2,11 @@ import { type DayLineRow, type MatchResult, type TeamSheet } from '@repo/domain'
 import { ChevronRight } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { noteText, useResultNote } from '@/lib/match-result'
 import { versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
+import { TeamMark } from '@/lib/team-mark'
 
 /** One side of the next match as the strip names it. */
 export type StripSide =
@@ -42,12 +41,7 @@ function Side({ side }: { side: StripSide }) {
   const name = teamName(side.team)
   return (
     <span className="flex min-w-0 items-center gap-1">
-      <TeamBadge
-        colours={side.team.colours}
-        picture={teamPicture(side.team)}
-        name={name}
-        size="sm"
-      />
+      <TeamMark team={side.team} name={name} size="sm" />
       <span className="hidden truncate font-semibold @md:inline">{name}</span>
       {side.have < side.size ? (
         <span className="shrink-0 text-text-muted tabular-nums">
@@ -80,12 +74,7 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
           <span className="hidden text-xs font-semibold tracking-wide text-text-muted uppercase @2xl:inline">
             <FormattedMessage id="nextMatch.now" />
           </span>
-          <TeamBadge
-            colours={now.home.colours}
-            picture={teamPicture(now.home)}
-            name={teamName(now.home)}
-            size="sm"
-          />
+          <TeamMark team={now.home} name={teamName(now.home)} size="sm" />
           <span className="hidden truncate font-semibold @2xl:inline">{teamName(now.home)}</span>
           <span className="shrink-0 font-display text-lg leading-none tabular-nums">
             {now.result.score.home} {versus} {now.result.score.away}
@@ -96,12 +85,7 @@ export function DayStrip({ now, clock, next, line, squad, onOpen }: DayStripProp
             </span>
           )}
           <span className="hidden truncate font-semibold @2xl:inline">{teamName(now.away)}</span>
-          <TeamBadge
-            colours={now.away.colours}
-            picture={teamPicture(now.away)}
-            name={teamName(now.away)}
-            size="sm"
-          />
+          <TeamMark team={now.away} name={teamName(now.away)} size="sm" />
           {clock}
         </span>
       ) : null}

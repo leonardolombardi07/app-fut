@@ -18,8 +18,6 @@ import { Card } from '@/components/ui/card'
 import { CardMark } from '@/components/ui/card-mark'
 import { Chip } from '@/components/ui/chip'
 import { EmptyState } from '@/components/ui/empty-state'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { dot, scoreText, space, unknownValue } from '@/lib/punctuation'
@@ -28,6 +26,7 @@ import { ResultDisc, ResultRecord } from '../result-disc'
 import { occasionLink } from './occasion'
 import { useVirtualList } from '../virtual-list'
 import { sideName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /*
  * One player's games, day by day: each day they played as a card that leads
@@ -358,12 +357,7 @@ function TeamName({
         mine ? 'font-semibold text-text' : 'text-text-muted',
       )}
     >
-      <TeamBadge
-        colours={team.colours}
-        picture={teamPicture(team)}
-        name={sideName(intl, team)}
-        size="sm"
-      />
+      <TeamMark team={team} name={sideName(intl, team)} size="sm" />
       <span className="min-w-0 truncate">{sideName(intl, team)}</span>
     </span>
   )

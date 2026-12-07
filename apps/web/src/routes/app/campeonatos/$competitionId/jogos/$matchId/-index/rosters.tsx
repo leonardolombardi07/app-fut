@@ -1,12 +1,11 @@
 import { squadOf, type PlayerId, type TeamSheet } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { PlayerAvatar } from '../../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../../-shared/player-peek'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * Each side's people as a list, faces first, the reforcos marked: what a
@@ -30,12 +29,7 @@ export function Rosters({
         return (
           <section key={sheet.id} className="min-w-0 rounded-2xl border border-border p-3">
             <h3 className="flex items-center gap-2 font-semibold">
-              <TeamBadge
-                colours={sheet.colours}
-                picture={teamPicture(sheet)}
-                name={teamName(sheet)}
-                size="sm"
-              />
+              <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
               <span className="truncate">{teamName(sheet)}</span>
             </h3>
             <ul className="mt-2 flex flex-col">

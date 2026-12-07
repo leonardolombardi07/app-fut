@@ -5,10 +5,10 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { TextField } from '@/components/ui/field'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { setMatchTimes, swapMatchSides, teamPicture } from '@/lib/data'
+import { setMatchTimes, swapMatchSides } from '@/lib/data'
 import { fromLocal, localDay, localTime } from '@/lib/local-time'
 import { sideName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** A moment as its two inputs; both empty is not known. */
 type Moment = { day: string; time: string }
@@ -245,12 +245,7 @@ function Sides({ match }: { match: Match }) {
       <dl className="grid grid-cols-2 gap-3">
         {(['home', 'away'] as const).map((side) => (
           <div key={side} className="flex min-w-0 items-center gap-2">
-            <TeamBadge
-              colours={sides[side].colours}
-              picture={teamPicture(sides[side])}
-              name={sideName(intl, sides[side])}
-              size="sm"
-            />
+            <TeamMark team={sides[side]} name={sideName(intl, sides[side])} size="sm" />
             <div className="min-w-0">
               <dt className="text-xs text-text-muted">
                 <FormattedMessage id={`match.sides.${side}`} />

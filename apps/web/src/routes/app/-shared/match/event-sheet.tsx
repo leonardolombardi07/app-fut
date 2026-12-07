@@ -31,7 +31,6 @@ import { Button } from '@/components/ui/button'
 import { CardMark } from '@/components/ui/card-mark'
 import { Combobox, ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { IconButton } from '@/components/ui/icon-button'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { MarkdownEditor } from '@/components/ui/markdown-editor'
 import { Segmented } from '@/components/ui/segmented'
 import { Sheet, SheetFooter } from '@/components/ui/sheet'
@@ -47,7 +46,6 @@ import {
   recordGoal,
   recordMoment,
   recordOwnGoal,
-  teamPicture,
   useNow,
 } from '@/lib/data'
 import { cn } from '@/lib/cn'
@@ -56,6 +54,7 @@ import { PlayerAvatar } from '../player-avatar'
 import { nameOf, type Squad } from '../use-squad'
 import { LookIcon, lookLabel } from './event-look'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * Someone of the pelada, with their photo when they have one. Zoomable unless
@@ -731,13 +730,7 @@ function TeamChoice({
     ...(['home', 'away'] as const).map((side) => ({
       value: side,
       label: teamName(teams[side]),
-      badge: (
-        <TeamBadge
-          colours={teams[side].colours}
-          name={teamName(teams[side])}
-          picture={teamPicture(teams[side])}
-        />
-      ),
+      badge: <TeamMark team={teams[side]} name={teamName(teams[side])} />,
     })),
     ...(withNone
       ? [

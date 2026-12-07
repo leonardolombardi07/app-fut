@@ -10,8 +10,6 @@ import {
 import { Link } from '@tanstack/react-router'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { scoreText, unknownValue, versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
@@ -20,6 +18,7 @@ import { type TeamPages } from '../../../-shared/team-link'
 import { type SessionDay } from '../../../-shared/use-session-day'
 import { ShirtName } from './match-card'
 import { Person, SquadList } from './squad-list'
+import { TeamMark } from '@/lib/team-mark'
 
 /** The next match as it stands, and who is outside: only what is known now. */
 export type Upcoming = {
@@ -168,23 +167,13 @@ export function ShirtsTable({
                   </span>
                   <span className="flex items-center gap-1.5">
                     {home === undefined ? null : (
-                      <TeamBadge
-                        colours={home.sheet.colours}
-                        picture={teamPicture(home.sheet)}
-                        name={teamName(home.sheet)}
-                        size="sm"
-                      />
+                      <TeamMark team={home.sheet} name={teamName(home.sheet)} size="sm" />
                     )}
                     <span className="font-display text-xl leading-none">
                       {scoreText(matchResultOf(match, events).score)}
                     </span>
                     {away === undefined ? null : (
-                      <TeamBadge
-                        colours={away.sheet.colours}
-                        picture={teamPicture(away.sheet)}
-                        name={teamName(away.sheet)}
-                        size="sm"
-                      />
+                      <TeamMark team={away.sheet} name={teamName(away.sheet)} size="sm" />
                     )}
                   </span>
                   {match.status === 'live' ? (

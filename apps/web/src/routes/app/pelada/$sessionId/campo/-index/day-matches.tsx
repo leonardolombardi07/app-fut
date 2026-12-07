@@ -10,9 +10,8 @@ import { Link } from '@tanstack/react-router'
 import { ChevronDown, ClipboardList } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import { setMatchPlace, teamPicture, useVenues } from '@/lib/data'
+import { setMatchPlace, useVenues } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { dot, withKicks } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
@@ -20,6 +19,7 @@ import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { MatchPlaceLine } from '../../../../-shared/places/match-place'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { MatchLines } from './match-lines'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * Every match of the day already played, each one tap from being fixed: its
@@ -95,12 +95,7 @@ export function DayMatches({
                     { side: away, goals: score.away, kicked: kicks?.away },
                   ].map(({ side, goals, kicked }) => (
                     <span key={side.id} className="flex min-w-0 items-center gap-2 font-semibold">
-                      <TeamBadge
-                        colours={side.colours}
-                        picture={teamPicture(side)}
-                        name={teamName(side)}
-                        size="sm"
-                      />
+                      <TeamMark team={side} name={teamName(side)} size="sm" />
                       <span className="min-w-0 flex-1 truncate">{teamName(side)}</span>
                       <span className="min-w-8 shrink-0 text-right font-display text-2xl leading-none">
                         {kicked === undefined ? goals : withKicks(goals, kicked)}

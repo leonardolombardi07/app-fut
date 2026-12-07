@@ -2,12 +2,11 @@ import { isReinforcement, squadOf, type PlayerId, type Side } from '@repo/domain
 import { useEffect, useState, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Sheet } from '@/components/ui/sheet'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
+import { TeamMark } from '@/lib/team-mark'
 
 /** What was tapped on the next match's panel. */
 export type FillTarget =
@@ -313,14 +312,7 @@ export function FillPlace({
                     matchUp.fill(side, playerId)
                     onClose()
                   }}
-                  media={
-                    <TeamBadge
-                      colours={team.colours}
-                      picture={teamPicture(team)}
-                      name={teamName(team)}
-                      size="sm"
-                    />
-                  }
+                  media={<TeamMark team={team} name={teamName(team)} size="sm" />}
                 >
                   <FormattedMessage id="nextMatch.fill.enter" values={{ team: teamName(team) }} />
                 </Row>
@@ -359,12 +351,7 @@ export function FillPlace({
                 }}
                 media={
                   option.team ? (
-                    <TeamBadge
-                      colours={option.team.colours}
-                      picture={teamPicture(option.team)}
-                      name={teamName(option.team)}
-                      size="sm"
-                    />
+                    <TeamMark team={option.team} name={teamName(option.team)} size="sm" />
                   ) : undefined
                 }
                 detail={

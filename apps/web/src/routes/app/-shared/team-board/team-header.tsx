@@ -6,8 +6,6 @@ import { IconButton } from '@/components/ui/icon-button'
 import { Menu } from '@/components/ui/menu'
 import { Popover } from '@/components/ui/popover'
 import { Switch } from '@/components/ui/switch'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -23,6 +21,7 @@ import { TeamPictureSheet } from './team-avatar-field'
 import { TeamColourEditor } from './team-colour'
 import { TeamMenu } from './team-menu'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 const badgeClass =
   'flex h-7 min-w-7 items-center justify-center rounded-full border border-border px-1.5 text-xs font-bold'
@@ -246,14 +245,7 @@ function Avatar({
   const intl = useIntl()
   const teamName = useTeamName()
   const [open, setOpen] = useState(false)
-  const badge = (
-    <TeamBadge
-      colours={team.colours}
-      picture={teamPicture(team)}
-      name={teamName(team)}
-      className="rounded-full"
-    />
-  )
+  const badge = <TeamMark team={team} name={teamName(team)} className="rounded-full" />
   if (onEdit === undefined || groupId === undefined) return badge
   const label = intl.formatMessage({ id: 'board.team.picture' }, { team: teamName(team) })
   return (

@@ -6,9 +6,8 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { chipClass } from '@/components/ui/chip'
 import { TabPanel, Tabs, type TabItem } from '@/components/ui/tabs'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { teamPicture, type GroupInsights } from '@/lib/data'
+import { type GroupInsights } from '@/lib/data'
 import { LineupEditor } from '../lineup-editor/lineup-editor'
 import { TeamFormations } from '../lineup-editor/team-formations'
 import { TeamPageLink, type BoardPlace } from '../team-board/board-place'
@@ -20,6 +19,7 @@ import { TeamChemistry, TeamSettings, TeamStrengths } from './team-details'
 import { type TeamPageData } from './team-page-data'
 import { type TeamTab } from './team-search'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * One team's page, a pelada day's or a championship's, one tab at a time:
@@ -192,13 +192,7 @@ export function TeamPage({
               data-testid={`team-switch-${row.id}`}
               className={cn(chipClass(row.id === team.id), 'shrink-0')}
             >
-              <TeamBadge
-                colours={row.colours}
-                picture={teamPicture(row)}
-                name={teamName(row)}
-                size="sm"
-                className="size-4 rounded-full"
-              />
+              <TeamMark team={row} name={teamName(row)} size="sm" className="size-4 rounded-full" />
               {teamName(row)}
             </TeamPageLink>
           ))}

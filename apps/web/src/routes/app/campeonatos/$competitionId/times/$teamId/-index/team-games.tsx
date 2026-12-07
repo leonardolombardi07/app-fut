@@ -1,13 +1,12 @@
 import { sideStart, type BoardTeam, type Side } from '@repo/domain'
 import { Link } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { settledTies } from '@/lib/competition/tie-of'
 import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { scoreText, versus } from '@/lib/punctuation'
 import { type Championship } from '@/lib/competition/use-championship'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * The team's games in the championship, played and to play. Who played a
@@ -48,24 +47,14 @@ export function TeamGames({ team, championship }: { team: BoardTeam; championshi
             <span className="w-20 shrink-0 text-text-muted">
               <FormattedMessage id="competition.round" values={{ round }} />
             </span>
-            <TeamBadge
-              colours={home.colours}
-              picture={teamPicture(home)}
-              name={teamName(home)}
-              size="sm"
-            />
+            <TeamMark team={home} name={teamName(home)} size="sm" />
             <span className="sr-only">{teamName(home)}</span>
             <span className="font-display text-xl">
               {played
                 ? scoreText(gameResultOf(match, events, settled.get(match.id)).score)
                 : versus}
             </span>
-            <TeamBadge
-              colours={away.colours}
-              picture={teamPicture(away)}
-              name={teamName(away)}
-              size="sm"
-            />
+            <TeamMark team={away} name={teamName(away)} size="sm" />
             <span className="sr-only">{teamName(away)}</span>
             {played ? (
               <ResultNote

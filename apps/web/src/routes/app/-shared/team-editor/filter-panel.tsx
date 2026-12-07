@@ -4,8 +4,6 @@ import { useId } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import {
   activeCount,
   lines,
@@ -16,6 +14,7 @@ import {
 } from '../team-board/board-filter'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** Adds a choice to a list, or takes it out. */
 function toggled<Value>(list: readonly Value[], value: Value): Value[] {
@@ -157,13 +156,7 @@ export function FilterPanel({
                   onChange({ ...filter, hiddenTeams: toggled(filter.hiddenTeams, team.id) })
                 }}
               >
-                <TeamBadge
-                  colours={team.colours}
-                  picture={teamPicture(team)}
-                  name={teamName(team)}
-                  size="sm"
-                  className="rounded-full"
-                />
+                <TeamMark team={team} name={teamName(team)} size="sm" className="rounded-full" />
                 {teamName(team)}
               </Chip>
             ))}

@@ -22,13 +22,12 @@ import {
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button, buttonClass } from '@/components/ui/button'
 import { Combobox } from '@/components/ui/combobox'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { MenuGroup, MenuItem, MenuLink } from '@/components/ui/menu'
 import { CompareIcon } from '../compare-icon'
 import { peekOnClick, usePeek } from '../player-peek'
 import { type SquadPlayer } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /*
  * What can be done with a player, for the card's menu and for their panel:
@@ -141,15 +140,7 @@ export function PlayerMenu({
             <MenuItem
               key={team.id}
               testId={`menu-move-${team.id}`}
-              icon={
-                <TeamBadge
-                  colours={team.colours}
-                  picture={teamPicture(team)}
-                  name={teamName(team)}
-                  size="sm"
-                  className="size-4"
-                />
-              }
+              icon={<TeamMark team={team} name={teamName(team)} size="sm" className="size-4" />}
               onSelect={() => {
                 move(pick, { kind: 'team', teamId: team.id })
               }}
@@ -260,12 +251,7 @@ export function PlayerPanelActions({
                 act({ kind: 'team', teamId: team.id })
               }}
             >
-              <TeamBadge
-                colours={team.colours}
-                picture={teamPicture(team)}
-                name={teamName(team)}
-                size="sm"
-              />
+              <TeamMark team={team} name={teamName(team)} size="sm" />
               <FormattedMessage id="board.move.team" values={{ team: teamName(team) }} />
             </Button>
           ))}

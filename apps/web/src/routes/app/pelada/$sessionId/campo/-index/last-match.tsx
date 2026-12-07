@@ -3,8 +3,7 @@ import { Goal, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { reopenMatch, teamPicture } from '@/lib/data'
+import { reopenMatch } from '@/lib/data'
 import { noteText, useResultNote } from '@/lib/match-result'
 import { scoreText, space } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
@@ -12,6 +11,7 @@ import { buzz } from '../../../../-shared/match/buzz'
 import { useSessionDeciders } from '../../-shared/session-deciders'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { DecideSheet } from './decide-sheet'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * The match just ended, in one line: both shirts, the score and what settled
@@ -48,14 +48,7 @@ export function LastMatch({
   const undecided = live && score.home === score.away && result.decider === undefined
 
   function badge(team: TeamSheet) {
-    return (
-      <TeamBadge
-        colours={team.colours}
-        picture={teamPicture(team)}
-        name={teamName(team)}
-        size="sm"
-      />
-    )
+    return <TeamMark team={team} name={teamName(team)} size="sm" />
   }
 
   const line = (
