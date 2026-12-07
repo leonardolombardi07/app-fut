@@ -13,7 +13,7 @@ type Mode = 'write' | 'preview'
 type Format = { kind: 'wrap'; mark: string } | { kind: 'line'; prefix: string } | { kind: 'link' }
 
 /**
- * Writes Markdown (architecture.md, section 23): a text area with a few
+ * Writes Markdown (architecture.md 23 "Markdown"): a text area with a few
  * formatting buttons, and a preview of exactly what will show. Plain text is
  * always fine; the syntax is a help, never a requirement.
  */
@@ -34,7 +34,10 @@ export function MarkdownEditor({
   /** The most characters it accepts; a counter shows near the end. */
   maxLength: number
   placeholder?: string
-  /** Shown under the field, for what people must read first. The syntax help sits behind the label's "?". */
+  /**
+   * Shown under the field, for what people must read first. The syntax help
+   * sits behind the label's "?".
+   */
   hint?: string
   error?: string
   rows?: number

@@ -20,7 +20,8 @@ const pixels = {
 
 /**
  * How far a zoomable avatar's touch target reaches past its edge, so it is at
- * least 44px on a phone (the inset counts from inside the border). Invisible: the avatar looks the same size.
+ * least 44px on a phone (the inset counts from inside the border). Invisible:
+ * the avatar looks the same size.
  */
 const hitAreas = {
   sm: 'before:absolute before:-inset-2 before:rounded-full',
@@ -44,8 +45,7 @@ const seen = new Set<string>()
  *
  * The initials are drawn first and the photo over them, so the avatar has its
  * size and something in it from the start: nothing moves when the photo
- * arrives, and it fades in rather than popping. Photos load lazily unless
- * `priority` says the avatar is the page's hero.
+ * arrives, and it fades in rather than popping.
  */
 export function Avatar({
   initials,
@@ -129,7 +129,7 @@ export function Avatar({
           shown ? 'opacity-100' : 'opacity-0',
           'transition-opacity duration-200 motion-reduce:transition-none',
         )}
-        /* A picture that loaded or failed before the page came alive fires no event: look on mount. */
+        /* Loaded or failed before hydration, a picture fires no event: look on mount. */
         ref={(element) => {
           if (element?.complete !== true) return
           if (element.naturalWidth === 0) setBroken(photo)

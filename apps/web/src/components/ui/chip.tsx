@@ -15,7 +15,7 @@ type ChipProps = Omit<ComponentProps<'button'>, 'aria-pressed'> & {
   active: boolean
 }
 
-/** One of a few choices that wrap onto as many lines as they need. */
+/** One choice among a few, pressed while it is on. */
 export function Chip({ active, className, type = 'button', ...props }: ChipProps) {
   return (
     <button

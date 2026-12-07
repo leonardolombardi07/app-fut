@@ -12,7 +12,10 @@ export type ComboboxOption<Value extends string> = {
   group?: string
   /** Drawn before the label; decorative, so the label must say it all. */
   icon?: ReactNode
-  /** A larger picture before the label, such as an avatar; shown on the field too once chosen. Decorative. */
+  /**
+   * A larger picture before the label, such as an avatar; shown on the field
+   * too once chosen. Decorative.
+   */
   media?: ReactNode
   /** Short facts after the label, such as a position and a score. Searched like the label. */
   detail?: string
@@ -87,7 +90,10 @@ function Picker<Value extends string>({
   const grouped = options.some((option) => option.group !== undefined)
   const items = grouped ? sectionsOf(options) : options
   const selected = options.find((option) => option.value === value) ?? null
-  /* Open and query are held here so a letter typed on the closed trigger starts the search, as a native select jumps to it. */
+  /*
+   * Open and query are held here so a letter typed on the closed trigger
+   * starts the search, as a native select jumps to it.
+   */
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
 
@@ -121,7 +127,11 @@ function Picker<Value extends string>({
         setOpen(true)
       })}
       <BaseCombobox.Portal>
-        {/* The room left beside the field caps the positioner, and the popup shrinks into it: a cap on the popup alone is replaced by `md:max-h-96`, and the list then runs off the screen with its search. */}
+        {/*
+         * The room left beside the field caps the positioner, and the popup
+         * shrinks into it: a cap on the popup alone is replaced by `md:max-h-96`,
+         * and the list then runs off the screen with its search.
+         */}
         <BaseCombobox.Positioner
           sideOffset={6}
           align={align}

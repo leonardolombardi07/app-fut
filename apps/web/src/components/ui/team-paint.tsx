@@ -11,8 +11,9 @@ function paintOf(worn: string): CSSProperties {
 
 /**
  * Paints what is inside with the shirt a team wears: the first of its colours,
- * the others being alternatives it is not wearing. Team surfaces carry `painted:` alternatives, so without picked colours
- * nothing changes. It renders no box of its own.
+ * the others being alternatives it is not wearing. Team surfaces carry
+ * `painted:` alternatives, so without picked colours nothing changes. It
+ * renders no box of its own.
  */
 export function TeamPaint({
   colours,
@@ -27,7 +28,7 @@ export function TeamPaint({
     <span
       data-painted=""
       className="contents"
-      /* The one inline style: a picked colour is data, not a token, and arrives as custom properties. */
+      /* Inline: a picked colour is data, not a token, and arrives as custom properties. */
       // eslint-disable-next-line no-restricted-syntax
       style={paintOf(worn)}
     >

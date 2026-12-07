@@ -12,9 +12,9 @@ import { IconButton } from './icon-button'
 
 /*
  * Choosing the square to keep from a picture, framed as the circle avatars
- * show it: drag it, pinch or scroll to zoom, turn it a quarter at a time. Everything is drawn on a canvas, so the
- * view is exactly what `cropToBlob` will encode, and no inline style is needed
- * to follow the pointer.
+ * show it: drag it, pinch or scroll to zoom, turn it a quarter at a time.
+ * Everything is drawn on a canvas, so the view is exactly what `cropToBlob`
+ * will encode, and no inline style is needed to follow the pointer.
  *
  * The crop is kept in the picture's own pixels, after turning: the centre of
  * the square kept, relative to the picture's centre, and how far it is zoomed
@@ -76,7 +76,10 @@ export function bounded(image: ImageBitmap, crop: Crop): Crop {
   return { ...crop, zoom, x: clamp(crop.x, -roomX, roomX), y: clamp(crop.y, -roomY, roomY) }
 }
 
-/** Zoomed to `zoom`, keeping the source point under `at` (from the view's centre, in source pixels at the old zoom) where it is. */
+/**
+ * Zoomed to `zoom`, keeping the source point under `at` (from the view's
+ * centre, in source pixels at the old zoom) where it is.
+ */
 function zoomedAt(
   image: ImageBitmap,
   crop: Crop,

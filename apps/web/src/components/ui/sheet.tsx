@@ -41,8 +41,8 @@ type SheetProps = {
   size?: 'base' | 'wide'
   /**
    * `full`: the whole screen on a phone, for filters and view options, which
-   * are a place of their own rather than a quick question. A centred dialog
-   * from tablet width up either way.
+   * are a place of their own rather than a quick question. Tablet width up is
+   * not affected.
    */
   phone?: 'sheet' | 'full'
   labels: { close: string }
@@ -66,8 +66,8 @@ const Settled = createContext<(() => void) | undefined>(undefined)
  * Renders a modal and whatever reads data for it only from the first time it
  * opens, and drops them again once it has finished closing, so its closing
  * animation still plays. A screen with many sheets then pays for none of them
- * until one is used. A sheet inside that never closes keeps them mounted, as
- * before.
+ * until one is used. A sheet inside that never reports its close keeps them
+ * mounted.
  */
 export function WhileOpen({ open, children }: { open: boolean; children: ReactNode }) {
   const [state, setState] = useState({ open, mounted: open })

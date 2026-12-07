@@ -108,20 +108,18 @@ function faded(frame: Frame): Frame {
 }
 
 /**
- * Click a thumbnail to see its picture full screen; click anywhere, scroll,
- * swipe or press Escape to put it back. The picture grows out of the
- * thumbnail and shrinks back into it, so it is clear where it came from.
+ * A thumbnail whose picture grows out of it to full screen, and shrinks back
+ * into it on a click, scroll, swipe or Escape.
  *
- * The zoomed picture's place is plain layout: centred, never wider or taller
- * than the window, and never past its own size, so a small photo is not
- * blurred by stretching. Only the journey is measured, and it is played with
- * the Web Animations API, so it can start from wherever an interrupted one
- * left off and nothing needs an inline style.
+ * The zoomed place is plain layout, never past the picture's own size, so a
+ * small photo is not blurred. Only the journey is measured, played with the
+ * Web Animations API so it can start from wherever an interrupted one left
+ * off and nothing needs an inline style.
  *
  * `children` is the thumbnail: a button-like element (it receives the trigger
- * props) whose children are drawn over its whole inside with `object-cover`.
- * Its children are hidden while the picture is out: keyed on `aria-expanded`,
- * which only the dialog sets, because the tooltip also sets `data-popup-open`.
+ * props) whose children cover its inside with `object-cover`. They hide while
+ * the picture is out, keyed on `aria-expanded`, which only the dialog sets
+ * (the tooltip also sets `data-popup-open`).
  */
 export function ImageZoom({
   src,

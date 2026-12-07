@@ -5,21 +5,11 @@ import { cn } from '@/lib/cn'
 import { IconButton } from './icon-button'
 
 /*
- * Where a toast sits. One rule for every viewport: at the top of whatever the
- * person is working in, in the middle of it.
- *
- * - On a screen: the top of the screen's own column. So it is never over the
- *   bottom navigation of a phone, the main action in the thumb zone (Dia do
- *   jogo's goal and "Encerrar jogo" buttons), a floating button or a sticky
- *   bar; and with the rail and a side panel open on a wide window it is
- *   centred on the screen between them, not on the window.
- * - In a sheet or a drawer: under its header, inside it. So it is never over
- *   the footer's actions nor the close button, it is where the eyes are, and
- *   pressing it is not a press outside the modal, which would close it.
- * - Where neither is there (a public page): the top of the window.
- *
- * A place says "toasts go here" by rendering `ToastAnchor`; the one mounted
- * last (the sheet opened over the screen) wins.
+ * Where a toast sits: at the top of whatever the person is working in, centred
+ * on it (architecture.md 19 "Toasts"). Never over the thumb zone's actions,
+ * and inside a sheet, so pressing it is not a press outside the modal, which
+ * would close it. A place declares itself by rendering `ToastAnchor`; the one
+ * mounted last wins; with none, the top of the window.
  */
 
 const anchors: HTMLElement[] = []

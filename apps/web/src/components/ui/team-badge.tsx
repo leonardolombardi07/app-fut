@@ -107,7 +107,7 @@ export function TeamBadge({
               'absolute inset-0 size-full object-cover transition-opacity duration-200 motion-reduce:transition-none',
               loaded === shown ? 'opacity-100' : 'opacity-0',
             )}
-            /* A picture that loaded or failed before the page came alive fires no event: look on mount. */
+            /* Loaded or failed before hydration, a picture fires no event: look on mount. */
             ref={(element) => {
               if (element?.complete !== true) return
               if (element.naturalWidth === 0) setBroken(shown)

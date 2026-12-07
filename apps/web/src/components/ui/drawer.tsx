@@ -39,7 +39,10 @@ type DrawerProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
-  /** One line under the title, when the title alone is not enough to act. An explanation goes in `help`. */
+  /**
+   * One line under the title, when the title alone is not enough to act. An
+   * explanation goes in `help`.
+   */
   description?: string
   /** What the drawer is for or how it works, behind a "?" beside the title. */
   help?: string

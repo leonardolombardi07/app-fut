@@ -45,13 +45,12 @@ function useEnds(strip: HTMLElement | null): Ends {
 /**
  * The < and > of a row that scrolls sideways (a `scroll-strip`), for a mouse
  * from tablet width up: a phone swipes. Put it anywhere inside the row, as a
- * child: it measures the row it is in, and its two arrows place themselves at
- * the row's ends, staying in view while it scrolls, and show only while there
- * is more that way. They take no room of their own beyond the row's gap.
+ * child: the arrows stick to the row's ends and show only while there is more
+ * that way.
  *
- * Only a pointer needs them: a keyboard tabs through the items, which scroll
- * into view, so the arrows are left out of the tab order and of what a screen
- * reader reads. Not inside a list (`ul`), whose children must be items.
+ * A keyboard tabs through the items, which scroll into view, so the arrows
+ * are left out of the tab order and hidden from screen readers. Not inside a
+ * list (`ul`), whose children must be items.
  */
 export function StripArrows() {
   const intl = useIntl()

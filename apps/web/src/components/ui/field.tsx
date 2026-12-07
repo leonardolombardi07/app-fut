@@ -23,7 +23,10 @@ export type FieldChrome = {
 export const control =
   'w-full rounded-xl border border-border bg-surface px-4 text-base text-text placeholder:text-text-muted aria-invalid:border-danger'
 
-/** Label above, hint or error below. `labelId` lets a control that is not labelable by `for` point at it. */
+/**
+ * Label above, hint or error below. `labelId` lets a control that is not
+ * labelable by `for` point at it.
+ */
 export function Chrome({
   id,
   label,
@@ -126,7 +129,7 @@ export function RequiredMark() {
   const intl = useIntl()
   return (
     <>
-      {/* A word joiner: the mark stays on the line of the label's last word instead of wrapping alone. */}
+      {/* A word joiner: the mark stays on the line of the label's last word. */}
       <span aria-hidden="true">{wordJoiner}</span>
       <Asterisk aria-hidden="true" className="mb-1 ml-0.5 inline size-3 text-danger" />
       <span className="sr-only">

@@ -3,8 +3,8 @@ import { cn } from '@/lib/cn'
 import { onDemand } from '@/lib/on-demand'
 
 /*
- * The app's one way to show what people wrote in Markdown (architecture.md,
- * section 23). Raw HTML never renders, links keep only safe protocols, and
+ * The app's one way to show what people wrote in Markdown (architecture.md 23
+ * "Markdown"). Raw HTML never renders, links keep only safe protocols, and
  * anything outside the reduced syntax is shown as its plain text.
  *
  * The parser weighs more than most screens, so it is not in their code: it is
