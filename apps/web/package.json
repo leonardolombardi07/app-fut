@@ -39,6 +39,7 @@
     "maplibre-gl": "^6.20.0",
     "msw": "^3.0.7",
     "nitro": "3.0.261103-rc",
+    "postgres": "^4.2.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-intl": "^12.2.0",
@@ -49,6 +50,7 @@
   },
   "devDependencies": {
     "@babel/core": "^7.29.13",
+    "@electric-sql/pglite": "^0.6.1",
     "@repo/config": "workspace:*",
     "@rolldown/plugin-babel": "^0.3.2",
     "@tailwindcss/vite": "^4.3.5",

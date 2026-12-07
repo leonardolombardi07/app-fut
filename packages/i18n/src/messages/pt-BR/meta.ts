@@ -8,6 +8,7 @@ export const meta = {
   'meta.description':
     'Lista de presença, times equilibrados, placar ao vivo, caixa e estatísticas da sua pelada em um só link. Ninguém do grupo precisa baixar nada.',
 
+  'meta.signIn.title': 'Entrar',
   'meta.app.title': 'Início',
   'meta.you.title': 'Você',
   'meta.you.stats.title': 'Suas estatísticas',

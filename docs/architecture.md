@@ -138,6 +138,8 @@ Everything an organizer makes can be deleted; nothing is erased.
 
 Built:
 
+**What is true now (2026-12-07, docs/backend.md):** in a build with `VITE_PROTOTYPE=0` the same collections read the real API. Realtime is interim: the page polls `GET /api/v1/changes?since=` (resource names only, leaving out what the same page wrote) and reads the named lists again; no vendor, no local-first store yet.
+
 - **TanStack DB** collections in the web app, one API-backed collection per resource, behind `@/lib/data`. Components read with live queries and never write to a collection directly.
 - **Two write styles** (the one list of what is optimistic):
   - **Confirmed first** (the default): wait for the API, then refresh the resources the command touches. Money, trust, rulings, anything public or with server-side consequences.
@@ -155,6 +157,8 @@ Rejected: own Server-Sent Events endpoint; a sync engine for all data; an online
 **Unverified**: TanStack DB release status; the PowerSync collection is labelled alpha; Expo guidance for TanStack DB persistence.
 
 ## 10. The mock phase
+
+**What is true now (2026-12-07, docs/backend.md):** the mock is the default build. A build with `VITE_PROTOTYPE=0` starts no mock server: the app's own server answers the contract from Postgres, running the handlers of `@repo/mocks` one command at a time on a private copy and storing the difference (the interim store). Sign-in there is an operator-made link; there are no personas.
 
 - **The UI only calls `@repo/api-client`.** Mock Service Worker handlers in `@repo/mocks` answer, including delays, errors and permission denials. The handlers validate input, enforce permissions and entry policies, and are idempotent on the command id.
 - **Fidelity is split on purpose:**
@@ -415,6 +419,8 @@ Before a public release the tests come back: unit and contract tests (Vitest, pa
 | `Markdown` | Text written in a reduced Markdown, stored as source (section 23) |
 
 ## 14. Hosting and operations
+
+**What is true now (2026-12-07, docs/backend.md):** the first real API is not a separate service: it is server routes of the web app (`/api/v1`, `/api/admin`), meant for Vercel with Neon Postgres, and PGlite in a folder for local development (`DATABASE_URL=pglite://...`). No worker, queue or telemetry yet; the operator works through `apps/web/scripts/backend.mjs`.
 
 - **Web**: Vercel. The prototype is deployed from `main` (GitHub `origin`) through the Vercel project's own settings; nothing about it is in the repository, including whether deployment protection is on (**Unverified**).
 - **API and worker**: Docker containers on AWS ECS Fargate in sa-east-1, as infrastructure-as-code (Terraform or SST, not chosen).

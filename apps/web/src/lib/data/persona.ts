@@ -1,14 +1,22 @@
 import { PlayerId } from '@repo/domain'
 import { personas, type Persona } from '@repo/mocks/ids'
 import { useSyncExternalStore } from 'react'
+import { prototypeEnabled } from './prototype'
 import { dismissToast } from './toast-store'
+import { cookieValue, viewerCookie } from './wire'
 
 /*
  * Mock-phase stand-in for authentication: the dev screen picks which seeded
  * person the app acts as, either a named persona or any one player by id
  * (logging in as someone of the real group). Replaced by the real session in
  * the backend phase.
+ *
+ * With the real API (`VITE_PROTOTYPE=0`) none of that applies: the viewer is
+ * the player named by the session's `viewer` cookie.
  */
+
+/** Who the viewer is where nobody is signed in: an id no row carries. */
+const nobody = PlayerId.parse('signed-out')
 
 const storageKey = 'mock:persona'
 const changeEvent = 'mock:persona-change'
@@ -27,6 +35,7 @@ function isPersona(value: string): value is Persona {
 
 /** The stored choice as a string, so `useSyncExternalStore` sees a stable snapshot. */
 function read(): string {
+  if (!prototypeEnabled) return cookieValue(document.cookie, viewerCookie) ?? ''
   return window.localStorage.getItem(storageKey) ?? defaultPersona
 }
 
@@ -37,6 +46,10 @@ export type Viewer = {
 }
 
 function viewerOf(stored: string): Viewer {
+  if (!prototypeEnabled) {
+    const playerId = PlayerId.safeParse(stored)
+    return { persona: undefined, playerId: playerId.success ? playerId.data : nobody }
+  }
   if (isPersona(stored)) return { persona: stored, playerId: PlayerId.parse(personas[stored]) }
   if (stored.startsWith(playerPrefix)) {
     const playerId = PlayerId.safeParse(stored.slice(playerPrefix.length))
@@ -76,6 +89,8 @@ export function currentPlayerId(): PlayerId {
 
 /** Who the app is acting as. */
 export function useViewer(): Viewer {
-  const stored = useSyncExternalStore(subscribe, read, () => defaultPersona)
+  const stored = useSyncExternalStore(subscribe, read, () =>
+    prototypeEnabled ? defaultPersona : '',
+  )
   return viewerOf(stored)
 }

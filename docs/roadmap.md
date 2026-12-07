@@ -98,7 +98,18 @@ The `AGENTS.md` "Performance" rules come from these, measured on a production bu
 
 ## 4. Backend
 
-Not started. It is built from:
+Started 2026-12-07. The plan, the work packages and the status are in `docs/backend.md`.
+
+- [x] Package 1, core wiring: a build with `VITE_PROTOTYPE=0` runs on the real API (interim generic store in Postgres, operator sign-in links, change feed polled by the client, one public championship for a visitor), proven end to end on a production build with a local PGlite database. The default build is still the prototype.
+- [ ] The `postgres` driver against Neon: written, never run
+- [ ] Package 2, observability
+- [ ] Package 3, environments, CI and previews
+- [ ] Package 4, custom addresses and link previews
+- [ ] Package 5, agent access
+- [ ] Package 6, real sign-in
+- [ ] Package 7, typed store
+
+It is built from:
 
 - the contract, `packages/domain/src/contract.ts` (each command's input, `touches` and anonymity), and the OpenAPI document generated from it;
 - `@repo/domain`, imported unchanged: schemas, permissions, projections and every rule;

@@ -3,6 +3,7 @@ import { seedIds } from '@repo/mocks/ids'
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { FormattedMessage } from 'react-intl'
 import { buttonClass } from '@/components/ui/button'
+import { prototypeEnabled } from '@/lib/data/prototype'
 import { pageHead } from '@/lib/head'
 
 /* Public entry. Server-rendered: it needs no data. */
@@ -27,18 +28,27 @@ function Landing() {
         <Link to="/app" data-testid="landing-open" className={buttonClass({ size: 'court' })}>
           <FormattedMessage id="landing.open" />
         </Link>
-        <Link
-          to="/i/$inviteId"
-          params={{ inviteId: InviteId.parse(seedIds.invite) }}
-          data-testid="landing-invite"
-          className={buttonClass({ variant: 'secondary' })}
-        >
-          <FormattedMessage id="landing.invite" />
-        </Link>
-        <Link to="/dev" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
-          <FormattedMessage id="landing.dev" />
-        </Link>
+        {/* Seeded data and the screen index exist only in the prototype. */}
+        {prototypeEnabled ? <PrototypeLinks /> : null}
       </div>
     </main>
+  )
+}
+
+function PrototypeLinks() {
+  return (
+    <>
+      <Link
+        to="/i/$inviteId"
+        params={{ inviteId: InviteId.parse(seedIds.invite) }}
+        data-testid="landing-invite"
+        className={buttonClass({ variant: 'secondary' })}
+      >
+        <FormattedMessage id="landing.invite" />
+      </Link>
+      <Link to="/dev" className={buttonClass({ variant: 'ghost', size: 'sm' })}>
+        <FormattedMessage id="landing.dev" />
+      </Link>
+    </>
   )
 }
