@@ -1829,6 +1829,16 @@ export const commands = {
     }),
     touches: ['competitionPolls'],
   }),
+  /**
+   * An organizer closes the awards' vote before its days run out
+   * (`awardVote`): the result stands and no ballot is taken after. Refused
+   * unless the vote is open. Nothing reopens it but the championship running
+   * again.
+   */
+  closeCompetitionVote: command({
+    input: z.object({ competitionId: CompetitionId }),
+    touches: ['competitions'],
+  }),
   setCompetitionPlaces: command({
     input: z.object({
       competitionId: CompetitionId,

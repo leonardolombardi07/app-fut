@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { RankedBallot } from './best-of'
 import { teamRoster, type Competition } from './competition'
-import { CompetitionId, PollId, type MatchId, type PlayerId, type TeamId } from './ids'
+import { CompetitionId, Instant, PollId, type MatchId, type PlayerId, type TeamId } from './ids'
 import { participantsOf, type Match, type MatchEvent } from './match'
 import { type Position } from './player'
 
@@ -18,20 +18,50 @@ export const CompetitionAward = z.enum(['bestPlayer', 'bestKeeper'])
 export type CompetitionAward = z.infer<typeof CompetitionAward>
 export const competitionAwards: readonly CompetitionAward[] = CompetitionAward.options
 
-/** One award's poll. A championship has at most one per award. */
+/**
+ * One award's ballots. A championship has at most one per award, made by its
+ * first ballot. Whether the vote is open is not kept here: it is one answer
+ * for both awards, read from the championship (`awardVote`).
+ */
 export const CompetitionPoll = z.object({
   id: PollId,
   competitionId: CompetitionId,
   award: CompetitionAward,
-  status: z.enum(['open', 'closed']),
   ballots: z.array(RankedBallot),
 })
 export type CompetitionPoll = z.infer<typeof CompetitionPoll>
 
-/** Who a championship's awards are voted by and among. */
+/** How long the awards' vote stays open after the championship is over, when nobody closes it. */
+export const awardVoteDays = 7
+
+export type AwardVote =
+  /** The championship is still played. */
+  | { kind: 'waiting' }
+  /** `closesAt` is when it closes by itself; absent when the end was never stamped. */
+  | { kind: 'open'; closesAt: Instant | undefined }
+  /** An organizer closed it, or its days ran out: the result stands and nobody votes. */
+  | { kind: 'closed' }
+
+/**
+ * Where the awards' vote stands at `now`: the one answer for the server and
+ * the screen. Nothing is written when the days run out; an organizer's close
+ * is `voteClosedAt`.
+ */
+export function awardVote(
+  competition: Pick<Competition, 'status' | 'finishedAt' | 'voteClosedAt'>,
+  now: Instant,
+): AwardVote {
+  if (competition.status !== 'finished') return { kind: 'waiting' }
+  if (competition.voteClosedAt !== undefined) return { kind: 'closed' }
+  if (competition.finishedAt === undefined) return { kind: 'open', closesAt: undefined }
+  const closes = Date.parse(competition.finishedAt) + awardVoteDays * 24 * 60 * 60 * 1000
+  return Date.parse(now) >= closes
+    ? { kind: 'closed' }
+    : { kind: 'open', closesAt: Instant.parse(new Date(closes).toISOString()) }
+}
+
+/** Who a championship's awards are voted by and among. When is `awardVote`'s. */
 export type AwardVoting = {
-  /** Voting opens when the championship is over. */
-  open: boolean
   /** Everyone on the pitch of one of its finished games: they vote. */
   played: ReadonlySet<PlayerId>
   /** Who can be named for each award, among those who played. */
@@ -39,7 +69,7 @@ export type AwardVoting = {
 }
 
 export function awardVoting(input: {
-  competition: Pick<Competition, 'id' | 'status' | 'teams'>
+  competition: Pick<Competition, 'id' | 'teams'>
   /** The championship's games; others are ignored. */
   matches: readonly Match[]
   eventsByMatch: ReadonlyMap<MatchId, readonly MatchEvent[]>
@@ -61,7 +91,6 @@ export function awardVoting(input: {
   }
   const everyone = [...played]
   return {
-    open: competition.status === 'finished',
     played,
     candidates: {
       bestPlayer: everyone,
@@ -78,16 +107,16 @@ export type AwardBallotRefusal = 'notOpen' | 'closed' | 'notVoter' | 'self' | 'n
  * themselves, and only who played (in goal, for the goalkeeper's award) is ranked.
  */
 export function awardBallotRefusal(input: {
+  vote: AwardVote
   voting: AwardVoting
   award: CompetitionAward
-  poll: Pick<CompetitionPoll, 'status'> | undefined
   voterId: PlayerId
   organizer: boolean
   ranking: readonly PlayerId[]
 }): AwardBallotRefusal | null {
   const { voting, voterId } = input
-  if (!voting.open) return 'notOpen'
-  if (input.poll?.status === 'closed') return 'closed'
+  if (input.vote.kind === 'waiting') return 'notOpen'
+  if (input.vote.kind === 'closed') return 'closed'
   if (!input.organizer && !voting.played.has(voterId)) return 'notVoter'
   if (input.ranking.includes(voterId)) return 'self'
   const candidates = new Set(voting.candidates[input.award])

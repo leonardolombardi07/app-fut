@@ -47,6 +47,7 @@ import {
   isTableStage,
   abandonmentOf,
   awardBallotRefusal,
+  awardVote,
   awardVoting,
   nextSeason,
   noticesSeenKey,
@@ -1178,7 +1179,14 @@ function settleCompetition(ctx: Context, competitionId: CompetitionId): boolean 
       ? view
       : championshipOf(competition, competitionMatches(ctx, competition.id), events, rulings)
   const status = after.champion === undefined ? 'running' : 'finished'
-  if (status !== competition.status) ctx.db.put('competitions', { ...competition, status })
+  if (status !== competition.status) {
+    /* The awards' vote counts from the moment it ended; running again, it has neither end nor close. */
+    const next: typeof competition = { ...competition, status }
+    delete next.voteClosedAt
+    if (status === 'finished') next.finishedAt = ctx.now
+    else delete next.finishedAt
+    ctx.db.put('competitions', next)
+  }
   return changed.length > 0 || status !== competition.status
 }
 
@@ -4333,6 +4341,7 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
     const organizer =
       competition.groupId !== undefined && standingOf(ctx, competition.groupId, voter) === 'admin'
     const refusal = awardBallotRefusal({
+      vote: awardVote(competition, ctx.now),
       voting: awardVoting({
         competition,
         matches,
@@ -4340,7 +4349,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
         positionOf: (playerId) => ctx.db.get('players', playerId)?.position,
       }),
       award: input.award,
-      poll: existing,
       voterId: voter,
       organizer,
       ranking: input.ranking,
@@ -4350,7 +4358,6 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       id: input.pollId,
       competitionId: competition.id,
       award: input.award,
-      status: 'open' as const,
       ballots: [],
     }
     const others = poll.ballots.filter((ballot) => ballot.voterId !== voter)
@@ -4369,6 +4376,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
               },
             ],
     })
+  },
+
+  closeCompetitionVote(ctx, input) {
+    const competition = managedCompetition(ctx, input.competitionId)
+    const vote = awardVote(competition, ctx.now)
+    if (vote.kind === 'waiting') refuse('conflict', 'The championship has not finished')
+    if (vote.kind === 'closed') refuse('conflict', 'This vote is closed')
+    ctx.db.put('competitions', { ...competition, voteClosedAt: ctx.now })
   },
 
   setCompetitionPlaces(ctx, input) {

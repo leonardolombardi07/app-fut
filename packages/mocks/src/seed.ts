@@ -1428,6 +1428,11 @@ export function createSeed(now: Date): Seed {
     referees?: { id: string; name: string; teamId: string | null }[]
     /** More venues the games use. */
     places?: { venueId: string; courtIds: string[] }[]
+    /**
+     * Days since its last result was written down, when that was later than
+     * the game: the awards' vote counts from there, so this one is still open.
+     */
+    settledDaysAgo?: number
     /** Points for the winner and the loser of a level game's shoot-out, in every table stage. */
     shootoutPoints?: { win: number; loss: number }
     /**
@@ -1595,7 +1600,17 @@ export function createSeed(now: Date): Seed {
     )
     const view = championshipOf(row, own, log, [])
     matches.push(...reconcile(row, own, log, view).create)
-    if (view.champion !== undefined) row.status = 'finished'
+    if (view.champion !== undefined) {
+      row.status = 'finished'
+      /* It ended with its last game: the awards' vote counts its days from there. */
+      const ended = own
+        .flatMap((game) => (game.endedAt === undefined ? [] : [game.endedAt]))
+        .sort()
+        .at(-1)
+      if (input.settledDaysAgo !== undefined) {
+        row.finishedAt = Instant.parse(iso(nowMs - input.settledDaysAgo * day))
+      } else if (ended !== undefined) row.finishedAt = ended
+    }
     /* Four weeks after its last planned game: room for the rounds the results still open. */
     const lastDay = own
       .flatMap((game) =>
@@ -1906,10 +1921,16 @@ export function createSeed(now: Date): Seed {
     results: 'favourite',
     series: { seriesId: seedIds.series, season: 1, division: 1 },
     teams: [
-      { id: 'la-gavea', name: 'Gávea', colour: 'blue' },
-      { id: 'la-jardim', name: 'Jardim Botânico', colour: 'green' },
-      { id: 'la-humaita', name: 'Humaitá', colour: 'orange' },
-      { id: 'la-cosme', name: 'Cosme Velho', colour: 'black' },
+      /* Rosters, so its awards have someone to vote and to be voted. */
+      { id: 'la-gavea', name: 'Gávea', colour: 'blue', players: ['joao', 'leo', 'pedro', 'bruno'] },
+      {
+        id: 'la-jardim',
+        name: 'Jardim Botânico',
+        colour: 'green',
+        players: ['tiago', 'gabriel', 'rafa', 'edu'],
+      },
+      { id: 'la-humaita', name: 'Humaitá', colour: 'orange', players: ['marcos', 'caio', 'lucas'] },
+      { id: 'la-cosme', name: 'Cosme Velho', colour: 'black', players: ['felipe', 'matheus'] },
     ],
   })
   championship({
@@ -1921,13 +1942,51 @@ export function createSeed(now: Date): Seed {
     firstRound: -60,
     results: 'favourite',
     series: { seriesId: seedIds.series, season: 1, division: 2 },
+    /* Its vote is open; the first division's days have run out. */
+    settledDaysAgo: 2,
     teams: [
-      { id: 'lb-flamengo', name: 'Flamengo Praia', colour: 'red' },
-      { id: 'lb-laranjeiras', name: 'Laranjeiras', colour: 'white' },
-      { id: 'lb-catete', name: 'Catete Velho', colour: 'yellow' },
-      { id: 'lb-gloria', name: 'Outeiro da Glória', colour: 'purple' },
+      {
+        id: 'lb-flamengo',
+        name: 'Flamengo Praia',
+        colour: 'red',
+        players: ['joao', 'hugo', 'juca'],
+      },
+      {
+        id: 'lb-laranjeiras',
+        name: 'Laranjeiras',
+        colour: 'white',
+        players: ['tiago', 'nando', 'diego'],
+      },
+      { id: 'lb-catete', name: 'Catete Velho', colour: 'yellow', players: ['igor', 'vini'] },
+      { id: 'lb-gloria', name: 'Outeiro da Glória', colour: 'purple', players: ['leo', 'pedro'] },
     ],
   })
+  /*
+   * The first division's vote, whose days have run out: Pedro is its best
+   * player; the goalkeepers ended level, so that award crowns nobody.
+   */
+  const competitionPolls: SeedInput['competitionPolls'] = [
+    {
+      id: 'poll-serie-a-best-player',
+      competitionId: seedIds.seriesFirst,
+      award: 'bestPlayer',
+      ballots: ballotsOf(1, [
+        ['leo', ['pedro', 'gabriel', 'marcos']],
+        ['gabriel', ['pedro', 'caio']],
+        ['marcos', ['gabriel', 'pedro', 'bruno']],
+        ['bruno', ['pedro']],
+      ]),
+    },
+    {
+      id: 'poll-serie-a-best-keeper',
+      competitionId: seedIds.seriesFirst,
+      award: 'bestKeeper',
+      ballots: ballotsOf(1, [
+        ['pedro', ['joao']],
+        ['gabriel', ['tiago']],
+      ]),
+    },
+  ]
 
   /* A futsal day at another venue that nobody wrote down: for "how did it go?". */
   const unrecordedStart = Math.floor(nowMs / hour) * hour - 2 * day
@@ -2416,8 +2475,7 @@ export function createSeed(now: Date): Seed {
     noticesSeen: [],
     series,
     polls: [...polls, ...real.polls],
-    /* Nobody has voted a championship's awards: the first ballot makes the poll. */
-    competitionPolls: [],
+    competitionPolls,
     vouches,
     openCalls,
     availabilities,
