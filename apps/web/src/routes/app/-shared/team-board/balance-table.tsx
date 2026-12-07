@@ -1,15 +1,14 @@
 import { Meter } from '@base-ui/react/meter'
 import { squadOf, type AttributeGroup, type TeamSheet } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
-import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { type Squad } from '../use-squad'
 import { levelOf, strengthOf } from './board-state'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /*
  * How the teams compare, for the board's Sugestoes (C7.2.3): their averages
@@ -60,12 +59,7 @@ export function TeamAverages({ teams, squad }: { teams: readonly TeamSheet[]; sq
           <li key={team.id} className="flex flex-col gap-1" data-testid={`tips-average-${team.id}`}>
             <span className="flex items-center gap-3">
               <span className="flex min-w-0 flex-1 items-center gap-2">
-                <TeamBadge
-                  colours={team.colours}
-                  picture={teamPicture(team)}
-                  name={teamName(team)}
-                  size="sm"
-                />
+                <TeamMark team={team} name={teamName(team)} size="sm" />
                 <span className="truncate text-sm font-semibold">{teamName(team)}</span>
               </span>
               <span className="flex items-baseline justify-end gap-2 tabular-nums">
@@ -146,12 +140,7 @@ export function BalanceTable({ teams, squad }: { teams: readonly TeamSheet[]; sq
             {playing.map((team) => (
               <th key={team.id} scope="col" className="px-0.5 pb-1">
                 <span className="flex min-w-0 flex-col items-center gap-0.5">
-                  <TeamBadge
-                    colours={team.colours}
-                    picture={teamPicture(team)}
-                    name={teamName(team)}
-                    size="sm"
-                  />
+                  <TeamMark team={team} name={teamName(team)} size="sm" />
                   <span className="w-full truncate text-xs font-normal text-text-muted">
                     {teamName(team)}
                   </span>
@@ -198,12 +187,7 @@ export function BalanceTable({ teams, squad }: { teams: readonly TeamSheet[]; sq
       <ul className="flex flex-col gap-1.5" data-testid="tips-leads">
         {leads.map(({ team, groups }) => (
           <li key={team.id} className="flex items-start gap-2 text-sm">
-            <TeamBadge
-              colours={team.colours}
-              picture={teamPicture(team)}
-              name={teamName(team)}
-              size="sm"
-            />
+            <TeamMark team={team} name={teamName(team)} size="sm" />
             <span className="min-w-0 pt-0.5">
               {groups.length === 0 ? (
                 <FormattedMessage id="teams.leads.none" values={{ team: teamName(team) }} />

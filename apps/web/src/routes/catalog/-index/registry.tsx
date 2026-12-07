@@ -177,13 +177,14 @@ function PhotoAvatarDemo({ shape, zoom = false }: { shape?: 'square'; zoom?: boo
   )
 }
 
-function ColourPickerDemo() {
+function ColourPickerDemo({ text }: { text?: string }) {
   const [value, setValue] = useState(wine)
   return (
     <div className="w-80">
       <ColourPicker
         value={value}
         onChange={setValue}
+        {...(text === undefined ? {} : { defaultText: text })}
         presets={[
           { label: 'Vinho', hex: wine },
           { label: 'Celeste', hex: sky },
@@ -193,9 +194,10 @@ function ColourPickerDemo() {
           area: 'Tom da cor',
           areaValue: (s, v) => `Saturação ${String(s)}%, brilho ${String(v)}%`,
           hue: 'Matiz',
-          hex: 'Código (hex)',
-          name: 'Ou escreva o nome de uma cor',
-          unknownName: 'Não conhecemos essa cor.',
+          typed: 'Escreva a cor',
+          typedHelp: 'Hex, RGB ou o nome de uma cor.',
+          typedInvalid: 'Não reconhecemos essa cor.',
+          typedPreview: (hex) => `Cor lida: ${hex}`,
           presets: 'Cores comuns',
         }}
       />
@@ -1373,7 +1375,13 @@ export const catalog: CatalogEntry[] = [
   {
     id: 'colour-picker',
     title: 'Colour picker',
-    states: [{ name: 'a picked colour', render: () => <ColourPickerDemo /> }],
+    states: [
+      { name: 'a picked colour', render: () => <ColourPickerDemo /> },
+      { name: 'typed as short hex, no #', render: () => <ColourPickerDemo text="abc" /> },
+      { name: 'typed as rgb, any case', render: () => <ColourPickerDemo text="RGB(26, 43, 60)" /> },
+      { name: 'typed as bare channels', render: () => <ColourPickerDemo text="26 43 60" /> },
+      { name: 'typed as nothing it reads', render: () => <ColourPickerDemo text="azulzinho" /> },
+    ],
   },
   {
     id: 'tabs',

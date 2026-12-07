@@ -4,11 +4,11 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { FieldHelp } from '@/components/ui/field'
 import { Segmented } from '@/components/ui/segmented'
-import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
+import { teamSurface } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
-import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** The usual lengths of a shoot-out: three in a pelada, five in a championship. */
 const lengths = [3, maxShootoutKicks] as const
@@ -96,12 +96,7 @@ export function ShootoutSetup({
                   onStart({ bestOf, style, first: side })
                 }}
               >
-                <TeamBadge
-                  colours={team.colours}
-                  picture={teamPicture(team)}
-                  name={name}
-                  size="sm"
-                />
+                <TeamMark team={team} name={name} size="sm" />
                 <span className="min-w-0 truncate">{name}</span>
               </button>
             </TeamPaint>

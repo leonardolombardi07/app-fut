@@ -11,8 +11,6 @@ import { useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Combobox, type ComboboxOption } from '@/components/ui/combobox'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { levelOf } from '../../../../-shared/team-board/board-state'
@@ -21,6 +19,7 @@ import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from './use-match-up'
 import { type TeamNamer, useTeamName } from '@/lib/team-label'
 import { optionLabel } from '../next-match/option-label'
+import { TeamMark } from '@/lib/team-mark'
 
 function SidePreview({
   team,
@@ -38,12 +37,7 @@ function SidePreview({
   return (
     <div className="min-w-0 rounded-2xl border-2 border-border p-2">
       <p className="flex items-center gap-1.5">
-        <TeamBadge
-          colours={team.colours}
-          picture={teamPicture(team)}
-          name={teamName(team)}
-          size="sm"
-        />
+        <TeamMark team={team} name={teamName(team)} size="sm" />
         <span className="min-w-0 flex-1 truncate font-display text-xl leading-none uppercase">
           {teamName(team)}
         </span>
@@ -85,14 +79,7 @@ function teamOption(teamName: TeamNamer, team: BoardTeam): ComboboxOption<TeamId
   return {
     value: team.id,
     label: teamName(team),
-    media: (
-      <TeamBadge
-        colours={team.colours}
-        picture={teamPicture(team)}
-        name={teamName(team)}
-        size="sm"
-      />
-    ),
+    media: <TeamMark team={team} name={teamName(team)} size="sm" />,
   }
 }
 

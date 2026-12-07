@@ -28,13 +28,12 @@ import { type Squad } from '../use-squad'
 import { type ColumnFilter } from './board-filter'
 import { TeamPageLink, type BoardPlace } from './board-place'
 import { ColumnFilterMenu } from './column-filter'
-import { TeamAvatarField } from './team-avatar-field'
+import { TeamPictureSheet } from './team-avatar-field'
 import { ColourChoices } from './team-colour'
 import {
   cardSortLabels,
   cardSorts,
   emptied,
-  pictured,
   sorted,
   type CardSort,
   type Edit,
@@ -269,25 +268,14 @@ export function TeamMenu({
         </div>
       </Sheet>
       {groupId === undefined ? null : (
-        <Sheet
-          labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
+        <TeamPictureSheet
+          team={team}
+          teams={teams}
+          groupId={groupId}
+          onEdit={onEdit}
           open={picturing}
           onOpenChange={setPicturing}
-          title={intl.formatMessage({ id: 'team.avatar' })}
-          description={teamName(team)}
-        >
-          <div className="pb-4">
-            <TeamAvatarField
-              team={team}
-              groupId={groupId}
-              bare
-              onChange={(avatar) => {
-                const edit = pictured(teams, team, avatar)
-                if (edit) onEdit(edit)
-              }}
-            />
-          </div>
-        </Sheet>
+        />
       )}
     </>
   )

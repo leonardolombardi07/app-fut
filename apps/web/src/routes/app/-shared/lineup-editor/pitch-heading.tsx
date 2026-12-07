@@ -1,9 +1,8 @@
 import { formationText, type TeamSheet } from '@repo/domain'
 import { type ReactNode } from 'react'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** The bar over a pitch: whose it is and how they line up. */
 export function PitchHeading({
@@ -35,15 +34,7 @@ export function PitchHeading({
         className,
       )}
     >
-      {badge ?? (
-        <TeamBadge
-          colours={team.colours}
-          picture={teamPicture(team)}
-          name={teamName(team)}
-          size="sm"
-          className="rounded-full"
-        />
-      )}
+      {badge ?? <TeamMark team={team} name={teamName(team)} size="sm" className="rounded-full" />}
       <h3 className="min-w-0 flex-1 truncate font-semibold">{name ?? teamName(team)}</h3>
       {children}
       {formation ?? (

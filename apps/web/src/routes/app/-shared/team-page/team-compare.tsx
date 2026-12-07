@@ -4,11 +4,9 @@ import { X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { chipClass } from '@/components/ui/chip'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
-import { teamPicture } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
 import { usePeek } from '../player-peek'
@@ -20,6 +18,7 @@ import { type TeamPageData } from './team-page-data'
 import { type TeamTab } from './team-search'
 import { teamFacts } from './team-details'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * The other teams of the day, to see one beside this team. Kept in the
@@ -66,13 +65,7 @@ export function CompareWith({
             data-testid={`team-compare-${row.id}`}
             className={cn(chipClass(chosen), 'shrink-0')}
           >
-            <TeamBadge
-              colours={row.colours}
-              picture={teamPicture(row)}
-              name={teamName(row)}
-              size="sm"
-              className="size-4 rounded-full"
-            />
+            <TeamMark team={row} name={teamName(row)} size="sm" className="size-4 rounded-full" />
             {teamName(row)}
             {chosen ? (
               <>
@@ -180,12 +173,7 @@ export function TeamComparison({
           {teams.map((team) => (
             <th key={team.id} scope="col" className="w-1/4 py-2 text-right font-semibold">
               <span className="inline-flex max-w-full items-center justify-end gap-1.5">
-                <TeamBadge
-                  colours={team.colours}
-                  picture={teamPicture(team)}
-                  name={teamName(team)}
-                  size="sm"
-                />
+                <TeamMark team={team} name={teamName(team)} size="sm" />
                 <span className="truncate">{teamName(team)}</span>
               </span>
             </th>
@@ -275,12 +263,7 @@ export function ComparePlayers({ teams, day }: { teams: readonly BoardTeam[]; da
               className="flex flex-col gap-2"
             >
               <span className="flex items-center gap-1.5 text-sm font-semibold">
-                <TeamBadge
-                  colours={team.colours}
-                  picture={teamPicture(team)}
-                  name={teamName(team)}
-                  size="sm"
-                />
+                <TeamMark team={team} name={teamName(team)} size="sm" />
                 {teamName(team)}
               </span>
               <div className="flex flex-wrap gap-1.5">

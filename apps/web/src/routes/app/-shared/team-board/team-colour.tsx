@@ -1,12 +1,11 @@
 import { freePaletteEntry, paletteColour, type BoardTeam } from '@repo/domain'
 import { Palette } from 'lucide-react'
 import { type ComponentProps } from 'react'
-import { FormattedMessage, useIntl } from 'react-intl'
-import { Button } from '@/components/ui/button'
+import { useIntl } from 'react-intl'
 import { TeamBadge } from '@/components/ui/team-badge'
 import { Popover } from '@/components/ui/popover'
 import { Tooltip } from '@/components/ui/tooltip'
-import { ColoursEditor } from '../colours-editor'
+import { TeamColoursField } from '../colours-editor'
 import { painted, type Edit } from './team-actions'
 import { useTeamName } from '@/lib/team-label'
 
@@ -97,31 +96,15 @@ export function ColourChoices({
   onEdit: (edit: Edit) => void
 }) {
   const others = teams.filter((row) => row.id !== team.id)
-  const base = paletteColour(freePaletteEntry(others))
   return (
-    <div className="flex flex-col gap-3">
-      <ColoursEditor
-        colours={team.colours}
-        base={base}
-        testId="team-colours"
-        onChange={(colours) => {
-          const edit = painted(teams, team, colours)
-          if (edit) onEdit(edit)
-        }}
-      />
-      {team.colours === undefined ? null : (
-        <Button
-          variant="ghost"
-          size="sm"
-          data-testid="colour-clear"
-          onClick={() => {
-            const edit = painted(teams, team, undefined)
-            if (edit) onEdit(edit)
-          }}
-        >
-          <FormattedMessage id="board.team.noColours" />
-        </Button>
-      )}
-    </div>
+    <TeamColoursField
+      colours={team.colours}
+      base={paletteColour(freePaletteEntry(others))}
+      testId="team-colours"
+      onChange={(colours) => {
+        const edit = painted(teams, team, colours)
+        if (edit) onEdit(edit)
+      }}
+    />
   )
 }

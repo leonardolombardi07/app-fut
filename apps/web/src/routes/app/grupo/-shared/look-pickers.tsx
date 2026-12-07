@@ -277,9 +277,10 @@ function CustomColour({
           areaValue: (saturation, value) =>
             intl.formatMessage({ id: 'colour.area.value' }, { saturation, value }),
           hue: intl.formatMessage({ id: 'colour.hue' }),
-          hex: intl.formatMessage({ id: 'colour.hex' }),
-          name: intl.formatMessage({ id: 'colour.name' }),
-          unknownName: intl.formatMessage({ id: 'colour.name.unknown' }),
+          typed: intl.formatMessage({ id: 'colour.typed' }),
+          typedHelp: intl.formatMessage({ id: 'colour.typed.help' }),
+          typedInvalid: intl.formatMessage({ id: 'colour.typed.invalid' }),
+          typedPreview: (colour) => intl.formatMessage({ id: 'colour.typed.preview' }, { colour }),
           presets: intl.formatMessage({ id: 'colour.presets' }),
         }}
       />

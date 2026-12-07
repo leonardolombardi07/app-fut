@@ -3,13 +3,12 @@ import { Plus, UserPlus, Users } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Chip } from '@/components/ui/chip'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { useTeamName } from '@/lib/team-label'
 import { ColumnAdd } from '../player-add/column-add'
 import { addingOffers, newPlayerIn, type BoardAdding } from '../team-board/adding'
+import { TeamMark } from '@/lib/team-mark'
 
 /* The search box's own look in the sheet, should it be shut and opened again. */
 const addClass =
@@ -116,13 +115,7 @@ export function PitchActions({
                       setColumn(team.id)
                     }}
                   >
-                    <TeamBadge
-                      colours={team.colours}
-                      picture={teamPicture(team)}
-                      name={teamName(team)}
-                      size="sm"
-                      className="-ml-1"
-                    />
+                    <TeamMark team={team} name={teamName(team)} size="sm" className="-ml-1" />
                     {teamName(team)}
                   </Chip>
                 ))}

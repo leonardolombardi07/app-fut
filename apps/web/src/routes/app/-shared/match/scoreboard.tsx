@@ -1,8 +1,6 @@
 import { type KnockoutTie, type Match, type MatchEvent, type TeamSheet } from '@repo/domain'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { gameResultOf, ResultNote } from '@/lib/match-result'
 import { minuteText, scoreText } from '@/lib/punctuation'
@@ -12,6 +10,7 @@ import { LookIcon, lookLabel } from './event-look'
 import { marksBySide, type PlayerMarks } from './marks'
 import { ShootoutSummary } from './deciders/shootout-summary'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 type Align = 'end' | 'start'
 
@@ -128,12 +127,7 @@ function Side({
       {wrap(
         team,
         <>
-          <TeamBadge
-            colours={team.colours}
-            picture={teamPicture(team)}
-            name={teamName(team)}
-            size="lg"
-          />
+          <TeamMark team={team} name={teamName(team)} size="lg" />
           <span className="max-w-full truncate font-semibold @lg:text-lg">{teamName(team)}</span>
         </>,
         cn(

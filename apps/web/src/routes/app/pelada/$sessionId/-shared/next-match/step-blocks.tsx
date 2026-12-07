@@ -22,9 +22,7 @@ import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/segmented'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { teamPicture } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { type TeamNamer, useTeamName } from '@/lib/team-label'
 import { LineupEditor } from '../../../../-shared/lineup-editor/lineup-editor'
@@ -38,6 +36,7 @@ import { optionLabel } from './option-label'
 import { OutsideLine } from './outside-line'
 import { panelViews, setPanelView, usePanelView } from './panel-view'
 import { SideColumn, WinnerColumn } from './side-column'
+import { TeamMark } from '@/lib/team-mark'
 
 /* The order the chips are read in: the day's usual answer first. */
 const leavesOrder = [
@@ -57,14 +56,7 @@ function teamOption(teamName: TeamNamer, team: TeamSheet): ComboboxOption<TeamSh
   return {
     value: team.id,
     label: teamName(team),
-    media: (
-      <TeamBadge
-        colours={team.colours}
-        picture={teamPicture(team)}
-        name={teamName(team)}
-        size="sm"
-      />
-    ),
+    media: <TeamMark team={team} name={teamName(team)} size="sm" />,
   }
 }
 
@@ -501,12 +493,7 @@ export function StepBlocks({
                 {giving.map(({ side, sheet, staying, out }) => (
                   <div key={side} className="flex flex-col" data-testid={`step-leavers-${side}`}>
                     <p className="flex min-h-9 items-center gap-1.5">
-                      <TeamBadge
-                        colours={sheet.colours}
-                        picture={teamPicture(sheet)}
-                        name={teamName(sheet)}
-                        size="sm"
-                      />
+                      <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
                       <span className="font-display text-lg leading-none uppercase">
                         {teamName(sheet)}
                       </span>

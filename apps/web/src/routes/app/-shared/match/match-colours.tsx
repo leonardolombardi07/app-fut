@@ -8,13 +8,13 @@ import {
 } from '@repo/domain'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { Sheet } from '@/components/ui/sheet'
 import { cn } from '@/lib/cn'
-import { setMatchColours, teamPicture } from '@/lib/data'
+import { setMatchColours } from '@/lib/data'
 import { ColoursEditor } from '../colours-editor'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /* One name per shirt, in the team's order. */
 const shirtNames = [
@@ -90,12 +90,7 @@ function SideColours({
   return (
     <section className="flex min-w-0 flex-col gap-3" data-testid={`match-colours-${side}`}>
       <h3 className="flex min-w-0 items-center gap-2 font-semibold">
-        <TeamBadge
-          colours={sheet.colours}
-          picture={teamPicture(sheet)}
-          name={teamName(sheet)}
-          size="sm"
-        />
+        <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
         <span className="truncate">{teamName(sheet)}</span>
       </h3>
       {shirts.length > 0 && team ? (

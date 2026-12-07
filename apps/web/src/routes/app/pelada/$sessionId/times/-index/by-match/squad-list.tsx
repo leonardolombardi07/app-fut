@@ -1,13 +1,12 @@
 import { squadOf, type PlayerId, type TeamSheet, type TeamStoryRow } from '@repo/domain'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { teamPicture } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../../-shared/player-avatar'
 import { PlayerLink } from '../../../../../-shared/player-peek'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
+import { TeamMark } from '@/lib/team-mark'
 
 /** One person of a squad: face and name, leading to them beside the screen. */
 export function Person({
@@ -48,12 +47,7 @@ export function Person({
       ) : null}
       {lender === undefined ? null : (
         <span className="shrink-0" data-testid={`teams-day-lent-${playerId}`}>
-          <TeamBadge
-            colours={lender.colours}
-            picture={teamPicture(lender)}
-            name={teamName(lender)}
-            size="sm"
-          />
+          <TeamMark team={lender} name={teamName(lender)} size="sm" />
           <span className="sr-only">
             <FormattedMessage id="nextMatch.fromTeam" values={{ team: teamName(lender) }} />
           </span>

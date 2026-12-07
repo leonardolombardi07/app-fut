@@ -1,14 +1,13 @@
 import { holdsStart, type PreviewSide } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
 import { Button } from '@/components/ui/button'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { ChangeRows } from './change-rows'
 import { StartLabel } from './start-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** A side of the next match as one name. */
 export function NextSide({ side }: { side: PreviewSide }) {
@@ -23,12 +22,7 @@ export function NextSide({ side }: { side: PreviewSide }) {
   const name = teamName(side.sheet)
   return (
     <span className="flex min-w-0 items-center gap-1.5">
-      <TeamBadge
-        colours={side.sheet.colours}
-        picture={teamPicture(side.sheet)}
-        name={name}
-        size="sm"
-      />
+      <TeamMark team={side.sheet} name={name} size="sm" />
       <span className="truncate font-semibold">{name}</span>
     </span>
   )

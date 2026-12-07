@@ -10,6 +10,7 @@ import { type MessageKey } from '@repo/i18n'
 import { ArrowLeft, ArrowRight, Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
+import { Button } from '@/components/ui/button'
 import { ColourPicker, type ColourPreset } from '@/components/ui/colour-picker'
 import { IconButton } from '@/components/ui/icon-button'
 import { TeamPaint } from '@/components/ui/team-paint'
@@ -18,7 +19,7 @@ import { colourByName } from '@/lib/colour-names'
 import { useSettled } from './use-settled'
 
 /* Shirts people ask for beyond the palette new teams start from. */
-export const extraColours: readonly { name: string; label: MessageKey }[] = [
+const extraColours: readonly { name: string; label: MessageKey }[] = [
   { name: 'vinho', label: 'colour.wine' },
   { name: 'celeste', label: 'colour.sky' },
   { name: 'azul marinho', label: 'colour.navy' },
@@ -225,12 +226,51 @@ export function ColoursEditor({
           areaValue: (saturation, value) =>
             intl.formatMessage({ id: 'colour.area.value' }, { saturation, value }),
           hue: intl.formatMessage({ id: 'colour.hue' }),
-          hex: intl.formatMessage({ id: 'colour.hex' }),
-          name: intl.formatMessage({ id: 'colour.name' }),
-          unknownName: intl.formatMessage({ id: 'colour.name.unknown' }),
+          typed: intl.formatMessage({ id: 'colour.typed' }),
+          typedHelp: intl.formatMessage({ id: 'colour.typed.help' }),
+          typedInvalid: intl.formatMessage({ id: 'colour.typed.invalid' }),
+          typedPreview: (colour) => intl.formatMessage({ id: 'colour.typed.preview' }, { colour }),
           presets: intl.formatMessage({ id: 'colour.presets' }),
         }}
       />
+    </div>
+  )
+}
+
+/**
+ * A team's colours as everywhere a team is painted: the ordered shirts of
+ * `ColoursEditor`, and a way back to no colours of its own. The board, its
+ * team pages and the new championship's teams all use this one control.
+ */
+export function TeamColoursField({
+  colours,
+  base,
+  onChange,
+  testId,
+}: {
+  /** As stored. Absent: no colours of its own. */
+  colours: readonly TeamColour[] | undefined
+  /** What it wears without colours of its own. */
+  base: TeamColour
+  /** The new colours, or none of its own. */
+  onChange: (colours: TeamColours | undefined) => void
+  testId: string
+}) {
+  return (
+    <div className="flex flex-col gap-3">
+      <ColoursEditor colours={colours} base={base} testId={testId} onChange={onChange} />
+      {colours === undefined ? null : (
+        <Button
+          variant="ghost"
+          size="sm"
+          data-testid="colour-clear"
+          onClick={() => {
+            onChange(undefined)
+          }}
+        >
+          <FormattedMessage id="board.team.noColours" />
+        </Button>
+      )}
     </div>
   )
 }

@@ -31,7 +31,7 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { StageCard } from '@/components/ui/card'
-import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
+import { teamSurface } from '@/components/ui/team-badge'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import {
   amendGoal,
@@ -41,7 +41,6 @@ import {
   setClockRunning,
   startExtraTime,
   undoLastEvent,
-  teamPicture,
 } from '@/lib/data'
 import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
@@ -61,6 +60,7 @@ import { LogEvent, type LogDraft } from './log-event'
 import { useMatchClock } from './match-clock'
 import { type TeamWrap } from './scoreboard'
 import { ScorerPicker } from './scorer-picker'
+import { TeamMark } from '@/lib/team-mark'
 
 type Pending = { eventId: MatchEventId; team: TeamSheet } & (
   { step: 'scorer' } | { step: 'assist'; scorerId: TeamSheet['lineup']['bench'][number] }
@@ -267,23 +267,13 @@ export function LiveMatch({
                 </span>
                 <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
                   <span className="min-w-0 truncate text-sm font-semibold">{teamName(home)}</span>
-                  <TeamBadge
-                    colours={home.colours}
-                    picture={teamPicture(home)}
-                    name={teamName(home)}
-                    size="sm"
-                  />
+                  <TeamMark team={home} name={teamName(home)} size="sm" />
                 </span>
                 <span className="shrink-0 font-display text-3xl leading-none">
                   {scoreText(score)}
                 </span>
                 <span className="flex min-w-0 flex-1 items-center gap-2">
-                  <TeamBadge
-                    colours={away.colours}
-                    picture={teamPicture(away)}
-                    name={teamName(away)}
-                    size="sm"
-                  />
+                  <TeamMark team={away} name={teamName(away)} size="sm" />
                   <span className="min-w-0 truncate text-sm font-semibold">{teamName(away)}</span>
                 </span>
                 {/* As wide as the clock, so the score stays in the middle. */}
@@ -430,11 +420,7 @@ export function LiveMatch({
               {wrap(
                 home,
                 <>
-                  <TeamBadge
-                    colours={home.colours}
-                    picture={teamPicture(home)}
-                    name={teamName(home)}
-                  />
+                  <TeamMark team={home} name={teamName(home)} />
                   <span className="truncate font-semibold">{teamName(home)}</span>
                 </>,
                 'flex max-w-full min-w-0 items-center gap-2',
@@ -471,11 +457,7 @@ export function LiveMatch({
                 away,
                 <>
                   <span className="truncate font-semibold">{teamName(away)}</span>
-                  <TeamBadge
-                    colours={away.colours}
-                    picture={teamPicture(away)}
-                    name={teamName(away)}
-                  />
+                  <TeamMark team={away} name={teamName(away)} />
                 </>,
                 'flex max-w-full min-w-0 items-center gap-2',
               )}

@@ -11,18 +11,12 @@ import { type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Popover } from '@/components/ui/popover'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import {
-  editCompetitionTeams,
-  editTeams,
-  setMatchColours,
-  teamPicture,
-  useMatchTeams,
-} from '@/lib/data'
+import { editCompetitionTeams, editTeams, setMatchColours, useMatchTeams } from '@/lib/data'
 import { useTeamName } from '@/lib/team-label'
 import { ColoursEditor } from '../colours-editor'
 import { ColourChoices } from '../team-board/team-colour'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * A side's colours while its match is played, from the lineup sheet. The
@@ -113,12 +107,7 @@ function Trigger({
         className="flex min-h-11 shrink-0 items-center gap-1 rounded-full border border-border bg-surface pr-2 pl-1 text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text"
         {...props}
       >
-        <TeamBadge
-          colours={sheet.colours}
-          picture={teamPicture(sheet)}
-          name={teamName(sheet)}
-          size="sm"
-        />
+        <TeamMark team={sheet} name={teamName(sheet)} size="sm" />
         <Palette aria-hidden="true" className="size-4" />
         <span className="sr-only">{label}</span>
       </button>

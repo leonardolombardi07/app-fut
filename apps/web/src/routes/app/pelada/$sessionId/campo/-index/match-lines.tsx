@@ -3,8 +3,7 @@ import { Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { isEditable, removeEvent, teamPicture } from '@/lib/data'
+import { isEditable, removeEvent } from '@/lib/data'
 import { minuteText, unknownValue } from '@/lib/punctuation'
 import { type AttachMedia } from '../../../../-shared/media/line-media'
 import { describe, LookIcon, lookOf } from '../../../../-shared/match/event-look'
@@ -12,6 +11,7 @@ import { startOf } from '../../../../-shared/match/event-sheet'
 import { LogEvent, type LogDraft } from '../../../../-shared/match/log-event'
 import { type SessionDay } from '../../-shared/use-session-day'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * Every line of one match, on the board: a tap on a line opens it to fix
@@ -95,12 +95,7 @@ export function MatchLines({
                 </span>
                 <LookIcon look={lookOf(event)} size="sm" />
                 {team === undefined ? null : (
-                  <TeamBadge
-                    colours={team.colours}
-                    picture={teamPicture(team)}
-                    name={teamName(team)}
-                    size="sm"
-                  />
+                  <TeamMark team={team} name={teamName(team)} size="sm" />
                 )}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span

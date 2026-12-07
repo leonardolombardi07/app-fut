@@ -1,12 +1,12 @@
 import { displayName, teamRoster, type ScorerRow } from '@repo/domain'
 import { FormattedMessage } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture, usePlayers } from '@/lib/data'
+import { usePlayers } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { PlayerAvatar } from '../../../-shared/player-avatar'
 import { PlayerLink } from '../../../-shared/player-peek'
 import { useTeamName } from '@/lib/team-label'
 import { TeamLink } from './team-link'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * The scorers in order, each with their face, their team's badge and a tap
@@ -63,12 +63,7 @@ export function ScorerList({
                   teamId={team.id}
                   className="relative -my-1 flex min-w-0 items-center gap-1 self-start py-1 text-xs text-text-muted"
                 >
-                  <TeamBadge
-                    name={teamName(team)}
-                    colours={team.colours}
-                    picture={teamPicture(team)}
-                    size="sm"
-                  />
+                  <TeamMark team={team} name={teamName(team)} size="sm" />
                   <span className="truncate">{teamName(team)}</span>
                 </TeamLink>
               ) : null}

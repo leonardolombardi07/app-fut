@@ -12,15 +12,14 @@ import {
 import { AlertTriangle } from 'lucide-react'
 import { useLayoutEffect, useRef } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { teamPicture } from '@/lib/data'
 import { FieldHelp } from '@/components/ui/field'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space, versus } from '@/lib/punctuation'
 import { DragGhost } from '../../../../-shared/drag/drag-ghost'
 import { useDrag, type Point } from '../../../../-shared/drag/use-drag'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /*
  * A day of games as lanes, one per court, on a grid of 5-minute columns from
@@ -80,15 +79,7 @@ function Bar({
       {clashes.length > 0 ? (
         <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0 text-danger" />
       ) : null}
-      {home ? (
-        <TeamBadge
-          colours={home.colours}
-          picture={teamPicture(home)}
-          name={teamName(home)}
-          size="sm"
-          className="size-4"
-        />
-      ) : null}
+      {home ? <TeamMark team={home} name={teamName(home)} size="sm" className="size-4" /> : null}
       <span className="truncate">{teamName(home)}</span>
       <span className="text-text-muted">
         {space}

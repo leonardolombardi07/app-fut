@@ -20,21 +20,22 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { IconButton } from '@/components/ui/icon-button'
 import { Segmented } from '@/components/ui/segmented'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import { correctLineups, teamPicture, type GroupInsights } from '@/lib/data'
+import { correctLineups, type GroupInsights } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { KeptFormations } from '../lineup-editor/kept-formations'
 import { LineupEditor } from '../lineup-editor/lineup-editor'
 import { PitchHeading } from '../lineup-editor/pitch-heading'
 import { factLenses, outsiderLenses, useLens, type Lens } from '../lens/lens'
 import { LensMenu } from '../lens/lens-menu'
+import { FacesToggle } from '../lens/lineup-faces'
 import { Pitch } from '../pitch'
 import { ShareLineups } from '../share/share-lineups'
 import { PlayerMarker } from '../player-marker'
 import { PlayerLink } from '../player-peek'
 import { type Squad } from '../use-squad'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 type Moment = 'start' | 'end'
 
@@ -262,6 +263,7 @@ export function Lineups({
             attributes={member}
           />
         ) : null}
+        {recorded ? <FacesToggle /> : null}
         {recorded ? (
           <IconButton
             label={intl.formatMessage({
@@ -398,9 +400,8 @@ function ColoursCue({ team, onOpen }: { team: TeamSheet; onOpen: () => void }) {
         onClick={onOpen}
       >
         <span className="flex h-7 items-center gap-0.5 rounded-full border border-border bg-surface pr-1.5 text-text">
-          <TeamBadge
-            colours={team.colours}
-            picture={teamPicture(team)}
+          <TeamMark
+            team={team}
             name={called(team)}
             size="sm"
             className="-my-px -ml-px size-7 rounded-full"

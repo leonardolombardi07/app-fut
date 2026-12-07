@@ -13,8 +13,6 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { useFormat } from '@/lib/format'
 import { space } from '@/lib/punctuation'
@@ -33,6 +31,7 @@ import {
 } from './suggestions'
 import { ToolbarButton, ToolbarPanel } from './toolbar-panel'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 const looks: Record<Severity, { icon: LucideIcon; text: string; tone: BadgeTone }> = {
   danger: { icon: CircleAlert, text: 'text-danger', tone: 'danger' },
@@ -413,12 +412,7 @@ function Headcounts({ teams }: { teams: readonly BoardTeam[] }) {
               uneven ? 'border-warning' : 'border-border',
             )}
           >
-            <TeamBadge
-              colours={team.colours}
-              picture={teamPicture(team)}
-              name={teamName(team)}
-              size="sm"
-            />
+            <TeamMark team={team} name={teamName(team)} size="sm" />
             <span className="truncate">
               <FormattedMessage
                 id="teams.tips.headcount"

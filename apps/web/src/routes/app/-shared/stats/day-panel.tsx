@@ -15,11 +15,9 @@ import { useMemo, type MouseEvent, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { SoccerBall } from '@/components/icons/soccer-ball'
 import { buttonClass } from '@/components/ui/button'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import {
   groupEventsByMatch,
-  teamPicture,
   useCompetition,
   useMatchEvents,
   useMatches,
@@ -32,6 +30,7 @@ import { SideView } from '../side-view'
 import { type Back, type BackFrom } from './back-to-player'
 import { occasionLink } from './occasion'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /*
  * A day of the statistics beside the screen: what it was, its numbers and its
@@ -208,12 +207,7 @@ function MatchLine({
           const won = outcome === (index === 0 ? 'home' : 'away')
           return (
             <span key={side.id} className="flex items-center gap-2">
-              <TeamBadge
-                colours={side.colours}
-                picture={teamPicture(side)}
-                name={teamName(side)}
-                size="sm"
-              />
+              <TeamMark team={side} name={teamName(side)} size="sm" />
               <span className={cn('min-w-0 flex-1 truncate', won && 'font-semibold')}>
                 {teamName(side)}
               </span>

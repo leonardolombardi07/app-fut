@@ -13,9 +13,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ComboboxMenu, type ComboboxOption } from '@/components/ui/combobox'
 import { FieldHelp } from '@/components/ui/field'
-import { TeamBadge, teamSurface } from '@/components/ui/team-badge'
+import { teamSurface } from '@/components/ui/team-badge'
 import { TeamPaint } from '@/components/ui/team-paint'
-import { teamPicture } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { dot, scoreText, space, unknownValue, versus } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
@@ -24,6 +23,7 @@ import { nameOf, type Squad } from '../../use-squad'
 import { buzz } from '../buzz'
 import { KickSheet } from './kick-sheet'
 import { type BoardKick, type ShootoutModel } from './use-shootout'
+import { TeamMark } from '@/lib/team-mark'
 
 function other(side: Side): Side {
   return side === 'home' ? 'away' : 'home'
@@ -248,12 +248,7 @@ export function ShootoutBoard({
           <div className="flex w-full items-center justify-between gap-2">
             <span className="flex min-w-0 flex-1 items-center justify-end gap-2">
               <span className="min-w-0 truncate font-semibold">{names.home}</span>
-              <TeamBadge
-                colours={teams.home.colours}
-                picture={teamPicture(teams.home)}
-                name={names.home}
-                size="sm"
-              />
+              <TeamMark team={teams.home} name={names.home} size="sm" />
             </span>
             <span className="shrink-0 font-display text-6xl leading-none tabular-nums">
               {state.scored.home}
@@ -263,12 +258,7 @@ export function ShootoutBoard({
               {state.scored.away}
             </span>
             <span className="flex min-w-0 flex-1 items-center gap-2">
-              <TeamBadge
-                colours={teams.away.colours}
-                picture={teamPicture(teams.away)}
-                name={names.away}
-                size="sm"
-              />
+              <TeamMark team={teams.away} name={names.away} size="sm" />
               <span className="min-w-0 truncate font-semibold">{names.away}</span>
             </span>
           </div>
@@ -484,7 +474,7 @@ function KickColumn({
   ]
   const head = (
     <>
-      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={name} size="sm" />
+      <TeamMark team={team} name={name} size="sm" />
       <span className="min-w-0 truncate font-semibold uppercase">{name}</span>
     </>
   )

@@ -11,9 +11,8 @@ import {
 import { Link, createFileRoute } from '@tanstack/react-router'
 import { Pause, X } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { Tooltip } from '@/components/ui/tooltip'
-import { useGroup, useSession, teamPicture } from '@/lib/data'
+import { useGroup, useSession } from '@/lib/data'
 import { cn } from '@/lib/cn'
 import { ResultNote } from '@/lib/match-result'
 import { scoreText, space, versus } from '@/lib/punctuation'
@@ -26,6 +25,7 @@ import { useSessionPlay } from '../-shared/use-session-play'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
 import { SessionTeamNames } from '../-shared/session-team-names'
+import { TeamMark } from '@/lib/team-mark'
 
 /*
  * Scoreboard mode: the live match, as large as the screen allows, for a tablet
@@ -60,12 +60,7 @@ function NextSide({ side }: { side: PreviewSide }) {
   }
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <TeamBadge
-        colours={side.sheet.colours}
-        picture={teamPicture(side.sheet)}
-        name={teamName(side.sheet)}
-        size="sm"
-      />
+      <TeamMark team={side.sheet} name={teamName(side.sheet)} size="sm" />
       <span className="truncate">{teamName(side.sheet)}</span>
     </span>
   )
@@ -263,12 +258,7 @@ function Scoreboard({ session }: { session: Session }) {
               pages={teamPages}
               className="flex max-w-full min-w-0 items-center gap-3"
             >
-              <TeamBadge
-                colours={home.colours}
-                picture={teamPicture(home)}
-                name={teamName(home)}
-                size="lg"
-              />
+              <TeamMark team={home} name={teamName(home)} size="lg" />
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {teamName(home)}
               </span>
@@ -282,12 +272,7 @@ function Scoreboard({ session }: { session: Session }) {
               <span className="truncate font-stencil text-4xl uppercase md:text-5xl">
                 {teamName(away)}
               </span>
-              <TeamBadge
-                colours={away.colours}
-                picture={teamPicture(away)}
-                name={teamName(away)}
-                size="lg"
-              />
+              <TeamMark team={away} name={teamName(away)} size="lg" />
             </TeamLink>
           </div>
           {session.status === 'live' ? <NextLine session={session} /> : null}

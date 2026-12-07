@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { cn } from '@/lib/cn'
+import { FieldHelp } from './field'
 
 /*
  * Colour maths, in this file only: hex as `#rrggbb`, hue in degrees,
@@ -48,6 +49,39 @@ export function readHex(text: string): string | undefined {
   return undefined
 }
 
+/** One channel of rgb: a whole number from 0 to 255. */
+function readChannel(text: string): number | undefined {
+  if (!/^\d{1,3}$/.test(text)) return undefined
+  const channel = Number(text)
+  return channel <= 255 ? channel : undefined
+}
+
+/**
+ * `rgb(26, 43, 60)`, `rgb(26 43 60)`, `26, 43, 60` and `26 43 60` all read,
+ * as `#1a2b3c`; anything else does not.
+ */
+export function readRgb(text: string): string | undefined {
+  const inner = text
+    .trim()
+    .toLowerCase()
+    .replace(/^rgb\((.*)\)$/, '$1')
+    .trim()
+  const parts = inner.split(/[\s,]+/)
+  if (parts.length !== 3) return undefined
+  const channels = parts.map(readChannel)
+  if (channels.some((channel) => channel === undefined)) return undefined
+  return `#${channels.map((channel) => (channel ?? 0).toString(16).padStart(2, '0')).join('')}`
+}
+
+/** What a person typed, as `#rrggbb`: hex first, then rgb, then a colour's name. */
+export function readColour(
+  text: string,
+  readName: (name: string) => string | undefined,
+): string | undefined {
+  if (text.trim() === '') return undefined
+  return readHex(text) ?? readRgb(text) ?? readName(text)
+}
+
 /* Positions and the area's hue come from the value, not from a token: custom properties only. */
 function vars(entries: [string, string][]): CSSProperties {
   return Object.fromEntries(entries)
@@ -61,17 +95,22 @@ type Labels = {
   /** "Saturação {s}%, brilho {v}%" for the area's current place. */
   areaValue: (saturation: number, value: number) => string
   hue: string
-  hex: string
-  name: string
-  /** Under the name field, for a name nobody knows. */
-  unknownName: string
+  /** The field a colour is typed in: "Escreva a cor". */
+  typed: string
+  /** Behind the field's "?": what it reads. */
+  typedHelp: string
+  /** Under the field, for text that is no colour. */
+  typedInvalid: string
+  /** The preview's name, for the colour it read: "Cor lida: #1a2b3c". */
+  typedPreview: (hex: string) => string
   presets: string
 }
 
 /**
- * A colour picked by hand: a field of shades, a hue slider, a few presets and
- * the colour written as hex or by name. Every movement reports the colour;
- * whoever saves it decides when the hand has rested.
+ * A colour picked by hand: a field of shades, a hue slider, a few presets and,
+ * under them, the colour typed as hex, rgb or a name, beside a preview of what
+ * it reads. Every movement reports the colour as `#rrggbb`; whoever saves it
+ * decides when the hand has rested.
  */
 export function ColourPicker({
   value,
@@ -79,9 +118,12 @@ export function ColourPicker({
   presets,
   readName,
   labels,
+  defaultText,
 }: {
   /** `#rrggbb`. */
   value: string
+  /** What the typed field starts with. Default: the value, as hex. */
+  defaultText?: string
   onChange: (hex: string) => void
   presets: readonly ColourPreset[]
   /** Turns a colour's name, in the person's language, into hex. */
@@ -90,21 +132,30 @@ export function ColourPicker({
 }) {
   /* Hue survives grey and black, where the hex value no longer carries it. */
   const [hsv, setHsv] = useState(() => toHsv(value))
-  const [hexText, setHexText] = useState(value)
-  const [name, setName] = useState('')
+  /* What is typed stays as typed ("26 43 60"), until the colour changes from elsewhere. */
+  const [text, setText] = useState(defaultText ?? value)
+  /* The colour this picker last reported: any other value came from outside. */
+  const reported = useRef(value)
   const area = useRef<HTMLDivElement>(null)
+  const fieldId = useId()
 
   useEffect(() => {
-    if (toHex(hsv) === value) return
+    if (value === reported.current) return
+    reported.current = value
     setHsv(toHsv(value))
-    setHexText(value)
-  }, [value, hsv])
+    setText(value)
+  }, [value])
+
+  function report(hex: string): void {
+    reported.current = hex
+    onChange(hex)
+  }
 
   function choose(next: Hsv): void {
     setHsv(next)
     const hex = toHex(next)
-    setHexText(hex)
-    onChange(hex)
+    setText(hex)
+    report(hex)
   }
 
   function pointAt(clientX: number, clientY: number): void {
@@ -131,7 +182,9 @@ export function ColourPicker({
     choose({ ...hsv, ...move })
   }
 
-  const unknown = name.trim() !== '' && readName(name) === undefined
+  const read = readColour(text, readName)
+  const invalid = text.trim() !== '' && read === undefined
+  const shown = read ?? value
 
   return (
     <div className="flex w-full flex-col gap-3">
@@ -205,43 +258,52 @@ export function ColourPicker({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          {labels.hex}
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-1">
+          <label htmlFor={fieldId} className="text-sm font-semibold">
+            {labels.typed}
+          </label>
+          <FieldHelp label={labels.typed} help={labels.typedHelp} />
+        </div>
+        <div className="flex items-center gap-2">
           <input
-            value={hexText}
-            data-testid="colour-hex"
+            id={fieldId}
+            value={text}
+            data-testid="colour-typed"
             spellCheck={false}
-            className="min-h-11 rounded-xl border border-border bg-surface px-3 font-mono font-normal"
+            autoComplete="off"
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${fieldId}-invalid` : undefined}
+            className={cn(
+              'min-h-11 min-w-0 flex-1 rounded-xl border bg-surface px-3 font-mono',
+              invalid ? 'border-danger' : 'border-border',
+            )}
             onChange={(event) => {
-              setHexText(event.target.value)
-              const hex = readHex(event.target.value)
-              if (hex) {
-                setHsv(toHsv(hex))
-                onChange(hex)
-              }
+              setText(event.target.value)
+              const hex = readColour(event.target.value, readName)
+              if (hex === undefined) return
+              setHsv(toHsv(hex))
+              report(hex)
+            }}
+            onBlur={() => {
+              /* Text that reads as nothing goes back to the colour in use. */
+              if (invalid) setText(value)
             }}
           />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">
-          {labels.name}
-          <input
-            value={name}
-            data-testid="colour-name"
-            aria-invalid={unknown}
-            className="min-h-11 rounded-xl border border-border bg-surface px-3 font-normal"
-            onChange={(event) => {
-              setName(event.target.value)
-              const hex = readName(event.target.value)
-              if (hex) choose(toHsv(hex))
-            }}
+          <span
+            role="img"
+            aria-label={labels.typedPreview(shown)}
+            data-testid="colour-typed-preview"
+            className="colour-swatch size-11 shrink-0 rounded-xl border border-border"
+            // eslint-disable-next-line no-restricted-syntax
+            style={vars([['backgroundColor', shown]])}
           />
-          {unknown ? (
-            <span role="status" className="text-xs font-normal text-text-muted">
-              {labels.unknownName}
-            </span>
-          ) : null}
-        </label>
+        </div>
+        {invalid ? (
+          <p id={`${fieldId}-invalid`} role="status" className="text-xs text-danger">
+            {labels.typedInvalid}
+          </p>
+        ) : null}
       </div>
     </div>
   )

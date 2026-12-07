@@ -1,9 +1,7 @@
 import { isReinforcement, squadOf, type PlayerId, type Side, type TeamSheet } from '@repo/domain'
 import { ChevronDown, Plus } from 'lucide-react'
 import { FormattedMessage, useIntl } from 'react-intl'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { teamPicture } from '@/lib/data'
 import { useFormat } from '@/lib/format'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
@@ -11,6 +9,7 @@ import { levelOf } from '../../../../-shared/team-board/board-state'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type FillTarget } from './fill-place'
 import { SidePitch } from './side-pitch'
+import { TeamMark } from '@/lib/team-mark'
 
 /** The side nobody knows before the whistle: whoever wins the match being played. */
 export function WinnerColumn({ side, of }: { side: Side; of: readonly [TeamSheet, TeamSheet] }) {
@@ -25,13 +24,7 @@ export function WinnerColumn({ side, of }: { side: Side; of: readonly [TeamSheet
       </p>
       <p className="flex flex-wrap items-center gap-1.5 text-sm text-text-muted">
         {of.map((team) => (
-          <TeamBadge
-            key={team.id}
-            colours={team.colours}
-            picture={teamPicture(team)}
-            name={teamName(team)}
-            size="sm"
-          />
+          <TeamMark key={team.id} team={team} name={teamName(team)} size="sm" />
         ))}
         <FormattedMessage
           id="nextMatch.winner.of"
@@ -96,7 +89,7 @@ export function SideColumn({
   const name = teamName(team)
   const header = (
     <>
-      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={name} size="sm" />
+      <TeamMark team={team} name={name} size="sm" />
       <span className="min-w-0 flex-1 truncate font-display text-xl leading-none uppercase">
         {name}
       </span>
@@ -177,12 +170,7 @@ export function SideColumn({
                   </span>
                   {lender ? (
                     <span className="shrink-0" data-testid={`next-lent-${id}`}>
-                      <TeamBadge
-                        colours={lender.colours}
-                        picture={teamPicture(lender)}
-                        name={teamName(lender)}
-                        size="sm"
-                      />
+                      <TeamMark team={lender} name={teamName(lender)} size="sm" />
                       <span className="sr-only">
                         <FormattedMessage
                           id="nextMatch.fromTeam"

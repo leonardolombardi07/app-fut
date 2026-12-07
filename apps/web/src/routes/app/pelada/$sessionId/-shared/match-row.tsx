@@ -9,14 +9,13 @@ import {
 import { Link } from '@tanstack/react-router'
 import { Play } from 'lucide-react'
 import { FormattedMessage } from 'react-intl'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
 import { ResultNote } from '@/lib/match-result'
 import { withKicks } from '@/lib/punctuation'
 import { besideOnClick } from '../../../-shared/player-peek'
 import { TeamLink, type TeamPages } from './team-link'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 type Side = NonNullable<ReturnType<typeof sideStart>>
 
@@ -162,12 +161,7 @@ function SideLine({
   const teamName = useTeamName()
   const team = (
     <>
-      <TeamBadge
-        colours={side.colours}
-        picture={teamPicture(side)}
-        name={teamName(side)}
-        size={featured ? 'base' : 'sm'}
-      />
+      <TeamMark team={side} name={teamName(side)} size={featured ? 'base' : 'sm'} />
       <span className={cn('min-w-0 truncate font-semibold', featured && 'text-lg')}>
         {teamName(side)}
       </span>

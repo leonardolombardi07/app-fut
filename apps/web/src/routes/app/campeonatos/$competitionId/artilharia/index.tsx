@@ -3,8 +3,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { EmptyState } from '@/components/ui/empty-state'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { type Championship } from '@/lib/competition/use-championship'
 import { Section } from '../../../-shared/screen'
 import { ChampionshipScreen } from '../-shared/championship-screen'
@@ -12,6 +10,7 @@ import { ScorerList } from '../-shared/scorer-list'
 import { TeamLink } from '../-shared/team-link'
 import { pageHead } from '@/lib/head'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 export const Route = createFileRoute('/app/campeonatos/$competitionId/artilharia/')({
   head: () => pageHead({ title: 'meta.competition.scorers.title' }),
@@ -137,14 +136,7 @@ function Scorers({ championship }: { championship: Championship }) {
                           teamId={row.teamId}
                           className="flex min-h-11 min-w-0 items-center gap-2"
                         >
-                          {team ? (
-                            <TeamBadge
-                              name={teamName(team)}
-                              colours={team.colours}
-                              picture={teamPicture(team)}
-                              size="sm"
-                            />
-                          ) : null}
+                          {team ? <TeamMark team={team} name={teamName(team)} size="sm" /> : null}
                           <span className="truncate">{teamName(team)}</span>
                         </TeamLink>
                       </th>

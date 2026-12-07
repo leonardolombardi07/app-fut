@@ -15,9 +15,8 @@ import { FieldHelp } from '@/components/ui/field'
 import { IconButton } from '@/components/ui/icon-button'
 import { Menu, MenuItem } from '@/components/ui/menu'
 import { Segmented } from '@/components/ui/segmented'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { boardTeam, editTeams, teamPicture } from '@/lib/data'
+import { boardTeam, editTeams } from '@/lib/data'
 import { colon } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { nameOf } from '../../../../../-shared/use-squad'
@@ -29,6 +28,7 @@ import { type SessionDay } from '../../../-shared/use-session-day'
 import { dayLayouts, setDayLayout, useDayLayout } from './layout'
 import { MatchCard } from './match-card'
 import { ShirtsTable, type Upcoming } from './shirts-table'
+import { TeamMark } from '@/lib/team-mark'
 
 /**
  * "Por partida" on a day being played, for the group: it also knows the next
@@ -209,14 +209,7 @@ export function ByMatch({
                 ...teams.shirts.map((shirt) => ({
                   value: shirt.teamId,
                   label: teamName(shirt.sheet),
-                  media: (
-                    <TeamBadge
-                      colours={shirt.sheet.colours}
-                      picture={teamPicture(shirt.sheet)}
-                      name={teamName(shirt.sheet)}
-                      size="sm"
-                    />
-                  ),
+                  media: <TeamMark team={shirt.sheet} name={teamName(shirt.sheet)} size="sm" />,
                 })),
               ]}
               trigger={

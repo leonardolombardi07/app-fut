@@ -4,8 +4,6 @@ import { useRef, type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { IconButton } from '@/components/ui/icon-button'
-import { teamPicture } from '@/lib/data'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { Menu, MenuCheckboxItem, MenuGroup, MenuItem } from '@/components/ui/menu'
 import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/cn'
@@ -17,6 +15,7 @@ import {
   type StandingsColumn,
 } from './standings-columns'
 import { type TeamNamer, useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 /** Where places of a table lead: a later stage, named. Shown as a rule and in words, never colour alone. */
 export type Zone = { from: number; to: number; label: string; tone: 'first' | 'second' | 'down' }
@@ -287,9 +286,8 @@ export function StandingsTable({
                       {wrap(
                         row.teamId,
                         <>
-                          <TeamBadge
-                            colours={team.colours}
-                            picture={teamPicture(team)}
+                          <TeamMark
+                            team={team}
                             name={teamName({ ...team, id: row.teamId })}
                             size="sm"
                           />

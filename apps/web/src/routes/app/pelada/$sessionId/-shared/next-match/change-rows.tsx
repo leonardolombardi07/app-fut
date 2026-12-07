@@ -3,15 +3,14 @@ import { Dices, Ellipsis, Plus, X } from 'lucide-react'
 import { type ReactNode } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { IconButton } from '@/components/ui/icon-button'
-import { TeamBadge } from '@/components/ui/team-badge'
 import { cn } from '@/lib/cn'
-import { teamPicture } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { useTeamName } from '@/lib/team-label'
 import { PlayerAvatar } from '../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../-shared/use-squad'
 import { type MatchUp } from '../match-up/use-match-up'
 import { type FillTarget } from './fill-place'
+import { TeamMark } from '@/lib/team-mark'
 
 const chip =
   'inline-flex min-h-11 max-w-full items-center gap-1.5 rounded-full border border-border pr-3 pl-1.5 text-sm font-semibold md:min-h-9'
@@ -72,7 +71,7 @@ function TeamChip({ team, count }: { team: TeamSheet; count: number }) {
   const name = teamName(team)
   return (
     <span className={chip} data-testid={`next-change-team-${team.id}`}>
-      <TeamBadge colours={team.colours} picture={teamPicture(team)} name={name} size="sm" />
+      <TeamMark team={team} name={name} size="sm" />
       <span className="min-w-0 truncate">
         <FormattedMessage id="nextMatch.team.count" values={{ team: name, count }} />
       </span>

@@ -12,14 +12,13 @@ import { useMemo } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Badge } from '@/components/ui/badge'
 import { FieldHelp } from '@/components/ui/field'
-import { TeamBadge } from '@/components/ui/team-badge'
-import { teamPicture } from '@/lib/data'
 import { ResultNote } from '@/lib/match-result'
 import { dot, scoreText, versus } from '@/lib/punctuation'
 import { PlayerAvatar } from '../../../../../-shared/player-avatar'
 import { nameOf, type Squad } from '../../../../../-shared/use-squad'
 import { type SessionDay } from '../../../-shared/use-session-day'
 import { useTeamName } from '@/lib/team-label'
+import { TeamMark } from '@/lib/team-mark'
 
 type Row = {
   match: TeamStoryRow['match']
@@ -43,22 +42,12 @@ function MatchLink({ row, sessionId }: { row: Row; sessionId: SessionDay['sessio
       <span className="w-20 shrink-0 text-text-muted">
         <FormattedMessage id="match.title" values={{ number }} />
       </span>
-      <TeamBadge
-        colours={home.colours}
-        picture={teamPicture(home)}
-        name={teamName(home)}
-        size="sm"
-      />
+      <TeamMark team={home} name={teamName(home)} size="sm" />
       <span className="sr-only">{teamName(home)}</span>
       <span className="font-display text-xl">
         {match.status === 'scheduled' ? versus : scoreText(result.score)}
       </span>
-      <TeamBadge
-        colours={away.colours}
-        picture={teamPicture(away)}
-        name={teamName(away)}
-        size="sm"
-      />
+      <TeamMark team={away} name={teamName(away)} size="sm" />
       <span className="sr-only">{teamName(away)}</span>
       {match.status === 'scheduled' ? null : (
         <ResultNote

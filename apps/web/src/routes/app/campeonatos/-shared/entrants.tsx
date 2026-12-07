@@ -2,15 +2,14 @@ import {
   displayName,
   freePaletteEntry,
   maxCompetitionTeams,
+  paletteColour,
   paletteColours,
-  teamPalette,
-  TeamColour,
   type GroupId,
   type Player,
   type PlayerId,
   type TeamColours,
 } from '@repo/domain'
-import { Ban, Check, ChevronDown, Search, UserPlus, X } from 'lucide-react'
+import { ChevronDown, Search, UserPlus, X } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
@@ -19,11 +18,9 @@ import { Stepper } from '@/components/ui/stepper'
 import { IconButton } from '@/components/ui/icon-button'
 import { Popover } from '@/components/ui/popover'
 import { TeamBadge } from '@/components/ui/team-badge'
-import { TeamPaint } from '@/components/ui/team-paint'
 import { cn } from '@/lib/cn'
-import { colourByName } from '@/lib/colour-names'
 import { addPlayers, newId, useMemberships, usePlayers } from '@/lib/data'
-import { extraColours } from '../../-shared/colours-editor'
+import { TeamColoursField } from '../../-shared/colours-editor'
 import { ListToggle } from '../../-shared/participants/list-toggle'
 import { NameFilter, filterWords, nameMatches } from '../../-shared/participants/name-filter'
 import { PlayerSearch, type CandidateGroup } from '../../-shared/player-add/player-search'
@@ -151,6 +148,7 @@ export function TeamsField({
                 <ColourChoice
                   team={label}
                   colours={team.colours}
+                  others={teams.filter((row) => row.key !== team.key)}
                   testId={`championship-team-colour-${String(index + 1)}`}
                   onChange={(colours) => {
                     update(team.key, { colours })
@@ -189,45 +187,31 @@ export function TeamsField({
 }
 
 /**
- * The shirt a team wears, chosen from the usual ones in a tap: its badge
- * opens them. No colour is a choice too, and where every team starts. More
- * shirts, and any shade, are set on the team's own page later.
+ * A team's shirts, its badge opening the same colours editor as the board's
+ * (C16.2): presets, any shade, typed hex or rgb, and up to three shirts in
+ * order. No colour is a choice too.
  */
 function ColourChoice({
   team,
   colours,
+  others,
   testId,
   onChange,
 }: {
   /** The team as shown, named or numbered. */
   team: string
   colours: TeamColours | undefined
+  /** The other teams, so a team without colours shows the next shirt nobody wears. */
+  others: readonly DraftTeam[]
   testId: string
   onChange: (colours: TeamColours | undefined) => void
 }) {
   const intl = useIntl()
-  const [open, setOpen] = useState(false)
-  const worn = colours?.[0]
-  const choices = [
-    ...teamPalette.map((entry) => ({
-      label: intl.formatMessage({ id: `colour.${entry.name}` }),
-      hex: entry.colour,
-    })),
-    ...extraColours.flatMap(({ name, label }) => {
-      const hex = colourByName(name)
-      return hex === undefined ? [] : [{ label: intl.formatMessage({ id: label }), hex }]
-    }),
-  ]
-  function choose(next: TeamColours | undefined): void {
-    onChange(next)
-    setOpen(false)
-  }
+  const label = intl.formatMessage({ id: 'championship.new.teamColour' }, { team })
   return (
     <Popover
-      open={open}
-      onOpenChange={setOpen}
       align="start"
-      title={intl.formatMessage({ id: 'championship.new.teamColour' }, { team })}
+      title={label}
       trigger={
         <button
           type="button"
@@ -235,57 +219,16 @@ function ColourChoice({
           className="flex size-11 shrink-0 items-center justify-center rounded-lg hover:bg-surface-muted"
         >
           <TeamBadge name={team} colours={colours} />
-          <span className="sr-only">
-            <FormattedMessage id="championship.new.teamColour" values={{ team }} />
-          </span>
+          <span className="sr-only">{label}</span>
         </button>
       }
     >
-      <div
-        role="group"
-        aria-label={intl.formatMessage({ id: 'championship.new.teamColour' }, { team })}
-        className="grid grid-cols-6 gap-2"
-      >
-        <button
-          type="button"
-          aria-pressed={worn === undefined}
-          data-testid={`${testId}-none`}
-          className={cn(
-            'flex size-10 items-center justify-center rounded-full border border-dashed border-border text-text-muted',
-            worn === undefined && 'ring-2 ring-text ring-offset-2 ring-offset-surface',
-          )}
-          onClick={() => {
-            choose(undefined)
-          }}
-        >
-          <Ban aria-hidden="true" className="size-4" />
-          <span className="sr-only">
-            <FormattedMessage id="championship.new.teamColour.none" />
-          </span>
-        </button>
-        {choices.map((choice) => {
-          const picked = worn === choice.hex
-          return (
-            <TeamPaint key={choice.hex} colours={[choice.hex]}>
-              <button
-                type="button"
-                aria-pressed={picked}
-                data-testid={`${testId}-${choice.hex.slice(1)}`}
-                className={cn(
-                  'flex size-10 items-center justify-center rounded-full border border-border bg-surface painted:bg-team painted:text-on-team',
-                  picked && 'ring-2 ring-text ring-offset-2 ring-offset-surface',
-                )}
-                onClick={() => {
-                  choose([TeamColour.parse(choice.hex)])
-                }}
-              >
-                {picked ? <Check aria-hidden="true" className="size-4" /> : null}
-                <span className="sr-only">{choice.label}</span>
-              </button>
-            </TeamPaint>
-          )
-        })}
-      </div>
+      <TeamColoursField
+        colours={colours}
+        base={paletteColour(freePaletteEntry(others))}
+        testId={`${testId}-editor`}
+        onChange={onChange}
+      />
     </Popover>
   )
 }
