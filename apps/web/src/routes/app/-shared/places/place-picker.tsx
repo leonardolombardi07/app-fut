@@ -13,6 +13,7 @@ import { dot } from '@/lib/punctuation'
 import { needlesOf, normalize } from '@/lib/search'
 import { CourtChips } from './court-chips'
 import { NewVenueSheet } from './new-venue-sheet'
+import { VenuePreviewButton } from './venue-preview-sheet'
 import { VenuesMap, type VenuePin } from './venues-map'
 
 /**
@@ -353,26 +354,29 @@ function VenueRow({
       )}
       data-testid={`place-picker-venue-${venue.id}`}
     >
-      <button
-        type="button"
-        aria-pressed={active}
-        className="flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
-        onClick={onPick}
-      >
-        <MapPin
-          aria-hidden="true"
-          className={cn('size-5 shrink-0', active ? 'text-action' : 'text-text-muted')}
-        />
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate font-semibold">{venue.name}</span>
-          <span className="truncate text-sm text-text-muted">
-            {[
-              whereOf(venue),
-              intl.formatMessage({ id: 'places.picker.courts' }, { count: venue.courts.length }),
-            ].join(dot)}
+      <div className="flex items-center gap-1 pr-1">
+        <button
+          type="button"
+          aria-pressed={active}
+          className="flex min-h-14 min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action"
+          onClick={onPick}
+        >
+          <MapPin
+            aria-hidden="true"
+            className={cn('size-5 shrink-0', active ? 'text-action' : 'text-text-muted')}
+          />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-semibold">{venue.name}</span>
+            <span className="truncate text-sm text-text-muted">
+              {[
+                whereOf(venue),
+                intl.formatMessage({ id: 'places.picker.courts' }, { count: venue.courts.length }),
+              ].join(dot)}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+        <VenuePreviewButton venue={venue} />
+      </div>
       {active ? (
         <div className="px-3 pb-3">
           <CourtChips

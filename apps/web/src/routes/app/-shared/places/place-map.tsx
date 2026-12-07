@@ -7,7 +7,7 @@ import { cn } from '@/lib/cn'
  * map is first shown, never with the rest of the app.
  */
 const MapCanvas = lazy(() =>
-  import('./map-canvas').then((module) => ({ default: module.MapCanvas })),
+  import('./place-map-canvas').then((module) => ({ default: module.MapCanvas })),
 )
 
 export type PlaceMapLabels = {

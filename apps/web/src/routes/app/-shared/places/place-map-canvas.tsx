@@ -1,9 +1,10 @@
 import { type GeoPoint } from '@repo/domain'
-import { Map as MapView, Marker, NavigationControl } from '@vis.gl/react-maplibre'
+import { Map as MapView, Marker, NavigationControl, type MapRef } from '@vis.gl/react-maplibre'
 import { MapPin } from 'lucide-react'
 import { setWorkerUrl } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
+import { useEffect, useRef } from 'react'
 import { type PlaceMapLabels } from './place-map'
 
 /*
@@ -38,9 +39,31 @@ export function MapCanvas({
   onCentre?: ((point: GeoPoint) => void) | undefined
   labels: PlaceMapLabels
 }) {
+  const map = useRef<MapRef>(null)
   const start = point ?? around
+  const target = point ?? around
+  const zoom = point === undefined ? 13 : 15
+
+  /*
+   * The pin or the place to look at changed from outside (an address picked,
+   * another tab): the view follows. A pin put by a tap or a drag is already in
+   * view, so the map stays where the person left it.
+   */
+  const lat = target.lat
+  const lng = target.lng
+  const pinned = point !== undefined
+  useEffect(() => {
+    const view = map.current
+    if (!view) return
+    if (pinned && view.getBounds().contains([lng, lat])) return
+    const centre = view.getCenter()
+    if (Math.abs(centre.lat - lat) < 0.0005 && Math.abs(centre.lng - lng) < 0.0005) return
+    view.flyTo({ center: [lng, lat], zoom: Math.max(view.getZoom(), zoom) })
+  }, [lat, lng, pinned, zoom])
+
   return (
     <MapView
+      ref={map}
       initialViewState={{
         longitude: start.lng,
         latitude: start.lat,

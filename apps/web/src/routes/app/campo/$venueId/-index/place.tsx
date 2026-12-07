@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { editVenue } from '@/lib/data'
-import { PlaceMap } from '../-shared/place-map'
+import { PlaceMap } from '../../../-shared/places/place-map'
 
 /* Where the map looks before anyone put a pin: Rio, where the app starts. */
 const fallback: GeoPoint = { lat: -22.9068, lng: -43.1729 }

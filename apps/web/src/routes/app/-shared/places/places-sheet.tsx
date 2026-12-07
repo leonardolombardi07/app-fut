@@ -23,6 +23,7 @@ import { setCompetitionPlaces, setSessionPlaces, useVenues } from '@/lib/data'
 import { CourtChips } from './court-chips'
 import { placeKey, placeLabel } from './place-label'
 import { PlacePickerSheet } from './place-picker'
+import { VenuePreviewButton } from './venue-preview-sheet'
 
 /** What the places are edited for. */
 export type PlacesTarget =
@@ -175,6 +176,7 @@ export function PlacesEditor({
             >
               <div className="flex min-h-11 items-center gap-2">
                 <h3 className="min-w-0 flex-1 truncate font-semibold">{venue.name}</h3>
+                <VenuePreviewButton venue={venue} />
                 {isMain ? (
                   <Badge tone="neutral">
                     <FormattedMessage

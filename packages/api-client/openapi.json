@@ -354,6 +354,7 @@
                           },
                           "courts": {
                             "minItems": 1,
+                            "maxItems": 30,
                             "type": "array",
                             "items": {
                               "type": "object",
@@ -20686,48 +20687,72 @@
                         "minLength": 3,
                         "maxLength": 120
                       },
-                      "court": {
+                      "courts": {
+                        "minItems": 1,
+                        "maxItems": 30,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 40
+                            },
+                            "format": {
+                              "type": "string",
+                              "enum": [
+                                "futsal",
+                                "society",
+                                "campo"
+                              ]
+                            },
+                            "playersPerTeam": {
+                              "type": "integer",
+                              "minimum": 2,
+                              "maximum": 11
+                            },
+                            "surface": {
+                              "type": "string",
+                              "enum": [
+                                "syntheticGrass",
+                                "naturalGrass",
+                                "hardwood",
+                                "concrete"
+                              ]
+                            },
+                            "covered": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "format"
+                          ]
+                        }
+                      },
+                      "location": {
                         "type": "object",
                         "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1
+                          "lat": {
+                            "type": "number",
+                            "minimum": -90,
+                            "maximum": 90
                           },
-                          "name": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 40
-                          },
-                          "format": {
-                            "type": "string",
-                            "enum": [
-                              "futsal",
-                              "society",
-                              "campo"
-                            ]
-                          },
-                          "playersPerTeam": {
-                            "type": "integer",
-                            "minimum": 2,
-                            "maximum": 11
-                          },
-                          "surface": {
-                            "type": "string",
-                            "enum": [
-                              "syntheticGrass",
-                              "naturalGrass",
-                              "hardwood",
-                              "concrete"
-                            ]
-                          },
-                          "covered": {
-                            "type": "boolean"
+                          "lng": {
+                            "type": "number",
+                            "minimum": -180,
+                            "maximum": 180
                           }
                         },
                         "required": [
-                          "id",
-                          "name",
-                          "format"
+                          "lat",
+                          "lng"
                         ]
                       }
                     },
@@ -20737,7 +20762,7 @@
                       "name",
                       "neighborhood",
                       "city",
-                      "court"
+                      "courts"
                     ]
                   }
                 },

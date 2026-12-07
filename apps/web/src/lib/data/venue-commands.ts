@@ -69,17 +69,18 @@ export async function createVenue(input: {
   neighborhood: string
   city: string
   address?: string
-  court: Omit<Court, 'id'>
+  /** The first is the one the venue is picked with. */
+  courts: readonly [Court, ...Court[]]
+  location?: GeoPoint
 }): Promise<{ venueId: VenueId; courtId: CourtId } | undefined> {
   const venueId = VenueId.parse(newId())
-  const courtId = newCourtId()
   const applied = await send('createVenue', {
     ...input,
+    courts: [...input.courts],
     venueId,
     changeId: changeId(),
-    court: { ...input.court, id: courtId },
   })
-  return applied ? { venueId, courtId } : undefined
+  return applied ? { venueId, courtId: input.courts[0].id } : undefined
 }
 
 type VenueEdit = {

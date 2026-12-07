@@ -591,7 +591,11 @@ export const commands = {
    * Venues. Shared by every group that plays there: while unclaimed, an admin
    * of such a group may edit one, and each edit appends to its change log.
    */
-  /** Anyone signed in may add a venue that is not in the app yet. */
+  /**
+   * Anyone signed in may add a venue that is not in the app yet, with all its
+   * courts and its pin at once: nobody may edit it afterwards until a group
+   * plays there (`mayEditVenue`).
+   */
   createVenue: command({
     input: z.object({
       venueId: VenueId,
@@ -600,7 +604,11 @@ export const commands = {
       neighborhood: Venue.shape.neighborhood,
       city: Venue.shape.city,
       address: Venue.shape.address,
-      court: Court,
+      courts: Venue.shape.courts.refine(
+        (courts) => new Set(courts.map((court) => court.id)).size === courts.length,
+        'A court is listed once',
+      ),
+      location: GeoPoint.optional(),
     }),
     touches: ['venues', 'venueChanges'],
   }),

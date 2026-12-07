@@ -1,20 +1,12 @@
-import {
-  formatTeamSize,
-  mayEditVenue,
-  type CourtId,
-  type GameFormat,
-  type Venue,
-} from '@repo/domain'
+import { Court, mayEditVenue, type CourtId, type Venue } from '@repo/domain'
 import { Plus, Star } from 'lucide-react'
-import { useId, useMemo, useRef, useState, type ComponentProps } from 'react'
+import { useId, useMemo, useState, type ComponentProps } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
-import { TextField } from '@/components/ui/field'
-import { Segmented } from '@/components/ui/segmented'
 import { Sheet, WhileOpen } from '@/components/ui/sheet'
-import { Stepper } from '@/components/ui/stepper'
-import { newCourtId, setCourt, useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
+import { setCourt, useClubs, useGroups, useMembershipsOf, useViewer } from '@/lib/data'
+import { CourtFields, nextCourt } from './courts-editor'
 
 /*
  * The courts of one venue, as chips under its name: a place is a venue (the
@@ -184,10 +176,6 @@ export function CourtChips({
   )
 }
 
-const formats: readonly GameFormat[] = ['society', 'futsal', 'campo']
-/* A new court starts at its format's usual size; it is then the court's own to change. */
-const sizeOf = formatTeamSize
-
 /** Drawn only while open or closing: closed, it costs the form nothing. */
 export function NewCourtSheet(props: ComponentProps<typeof NewCourtSheetContent>) {
   return (
@@ -197,7 +185,7 @@ export function NewCourtSheet(props: ComponentProps<typeof NewCourtSheetContent>
   )
 }
 
-/** One more court at a venue: its name, what is played there and how many a side. */
+/** One more court at a venue, with the same facts as every court: sent once, as a form. */
 function NewCourtSheetContent({
   open,
   onOpenChange,
@@ -211,22 +199,19 @@ function NewCourtSheetContent({
 }) {
   const intl = useIntl()
   const formId = useId()
-  const nameField = useRef<HTMLInputElement>(null)
-  const [last] = venue.courts.slice(-1)
-  const [name, setName] = useState(() =>
-    intl.formatMessage({ id: 'places.court.new.nameDefault' }, { n: venue.courts.length + 1 }),
+  const [court, setCourtDraft] = useState<Court>(() =>
+    nextCourt(
+      intl.formatMessage({ id: 'places.court.new.nameDefault' }, { n: venue.courts.length + 1 }),
+      venue.courts.at(-1),
+    ),
   )
-  const [format, setFormat] = useState<GameFormat>(last?.format ?? 'society')
-  const [size, setSize] = useState<number>()
   const [showError, setShowError] = useState(false)
   const [sending, setSending] = useState(false)
-  const trimmed = name.trim()
-  const valid = trimmed !== '' && trimmed.length <= 40
+  const parsed = Court.safeParse({ ...court, name: court.name.trim() })
 
   return (
     <Sheet
       labels={{ close: intl.formatMessage({ id: 'common.close' }) }}
-      initialFocus={nameField}
       open={open}
       onOpenChange={onOpenChange}
       title={intl.formatMessage({ id: 'places.court.new.title' }, { venue: venue.name })}
@@ -246,63 +231,31 @@ function NewCourtSheetContent({
       <form
         noValidate
         id={formId}
-        className="flex flex-col gap-4"
+        className="@container flex flex-col gap-4"
         onSubmit={(event) => {
           event.preventDefault()
           /* Opened from inside another form, a submit bubbles up the React tree to it too. */
           event.stopPropagation()
-          if (!valid) {
+          if (!parsed.success) {
             setShowError(true)
             return
           }
           setSending(true)
-          const courtId = newCourtId()
-          void setCourt({
-            venueId: venue.id,
-            court: { id: courtId, name: trimmed, format, playersPerTeam: size ?? sizeOf[format] },
-          }).then((applied) => {
+          void setCourt({ venueId: venue.id, court: parsed.data }).then((applied) => {
             setSending(false)
-            if (applied) onCreated(courtId)
+            if (applied) onCreated(parsed.data.id)
           })
         }}
       >
-        <TextField
-          label={intl.formatMessage({ id: 'places.court.new.name' })}
-          required
-          value={name}
-          maxLength={40}
-          ref={nameField}
-          data-testid="new-court-name"
-          onChange={(event) => {
-            setName(event.target.value)
-          }}
-          {...(showError && !valid
-            ? { error: intl.formatMessage({ id: 'venue.new.required' }) }
-            : {})}
-        />
-        <Segmented
-          label={intl.formatMessage({ id: 'venue.court.format' })}
-          showLabel
-          required
-          value={format}
-          onValueChange={(next) => {
-            setFormat(next)
-            setSize(undefined)
-          }}
-          options={formats.map((value) => ({
-            value,
-            label: intl.formatMessage({ id: `format.${value}` }),
-          }))}
-        />
-        <Stepper
-          label={intl.formatMessage({ id: 'rules.size' })}
-          required
-          decreaseLabel={intl.formatMessage({ id: 'team.size.less' })}
-          increaseLabel={intl.formatMessage({ id: 'team.size.more' })}
-          min={2}
-          max={11}
-          value={size ?? sizeOf[format]}
-          onValueChange={setSize}
+        <CourtFields
+          court={court}
+          live={false}
+          error={
+            showError && !parsed.success
+              ? intl.formatMessage({ id: 'venue.new.required' })
+              : undefined
+          }
+          onChange={setCourtDraft}
         />
       </form>
     </Sheet>

@@ -101,7 +101,10 @@ export const VenueContact = z.object({
 })
 export type VenueContact = z.infer<typeof VenueContact>
 
-/** Where the venue is on the map. Set by hand: nothing geocodes an address. */
+/**
+ * Where the venue is on the map. Put by hand (a tap or a drag of the pin), or
+ * near a place already known; nothing geocodes an address yet.
+ */
 export const GeoPoint = z.object({
   lat: z.number().min(-90).max(90),
   lng: z.number().min(-180).max(180),
@@ -167,6 +170,9 @@ export type VenueClaim = z.infer<typeof VenueClaim>
 
 export const VenueName = z.string().trim().min(2).max(60)
 
+/** More courts than any one place has: a list a person can still read. */
+export const maxCourts = 30
+
 export const Venue = z.object({
   id: VenueId,
   name: VenueName,
@@ -178,7 +184,7 @@ export const Venue = z.object({
   placeId: z.string().min(1).optional(),
   /** IANA time zone: times at the venue are its wall-clock times. */
   timeZone: z.string().min(3).max(60).default('America/Sao_Paulo'),
-  courts: z.array(Court).min(1),
+  courts: z.array(Court).min(1).max(maxCourts),
   hours: OpeningHours.default([]),
   amenities: z.array(Amenity).default([]),
   contact: VenueContact.default({}),

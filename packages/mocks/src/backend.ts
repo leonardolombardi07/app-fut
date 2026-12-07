@@ -1777,13 +1777,14 @@ const handlers: { [Name in CommandName]: Handler<Name> } = {
       city: input.city,
       ...(input.address === undefined ? {} : { address: input.address }),
       timeZone: 'America/Sao_Paulo',
-      courts: [input.court],
+      courts: input.courts,
       hours: [],
       amenities: [],
       contact: {},
       claim: { kind: 'unclaimed' },
       staff: [],
       rates: [],
+      ...(input.location === undefined ? {} : { location: input.location }),
     })
     logVenueChange(ctx, { ...input, by: actor, kind: 'created' })
   },

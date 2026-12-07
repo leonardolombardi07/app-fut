@@ -16,6 +16,7 @@ import { IconButton } from '@/components/ui/icon-button'
 import { useVenues } from '@/lib/data'
 import { dot } from '@/lib/punctuation'
 import { PlacePickerSheet } from './place-picker'
+import { VenuePreviewButton } from './venue-preview-sheet'
 
 /*
  * Where a new pelada or championship is played, as a list: each row a venue
@@ -126,6 +127,7 @@ export function VenueUsesField({
                   <FormattedMessage id="places.change" />
                 </span>
               </button>
+              <VenuePreviewButton venue={venue} testId={`${testId}-open-${String(index + 1)}`} />
               <IconButton
                 label={intl.formatMessage({ id: 'places.remove' }, { venue: venue.name })}
                 data-testid={`${testId}-remove-${String(index + 1)}`}
