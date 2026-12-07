@@ -46,17 +46,19 @@ const folds = {
 export type Missing = 'name' | 'teams' | 'format' | 'dates'
 
 /**
- * The first and last day as one range. Read whether they are calendar days or
+ * The start and the end as one range. Read whether they are calendar days or
  * date-times: noon of a calendar day keeps it the same day in any time zone.
  */
-function datesText(intl: IntlShape, dates: { startsOn: string; endsOn: string }): string {
+function datesText(intl: IntlShape, dates: { startsAt: string; endsAt: string }): string {
   function at(value: string): Date {
     return new Date(value.length <= 10 ? `${value}T12:00:00` : value)
   }
-  return intl.formatDateTimeRange(at(dates.startsOn), at(dates.endsOn), {
+  return intl.formatDateTimeRange(at(dates.startsAt), at(dates.endsAt), {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   })
 }
 
@@ -136,7 +138,7 @@ export function ChampionshipSummary({
   venues: readonly Venue[]
   play: PlayPick
   /** Absent: not whole yet, or out of order. */
-  dates: { startsOn: string; endsOn: string } | undefined
+  dates: { startsAt: string; endsAt: string } | undefined
   matchMinutes: number
   restMinutes: number
   missing: readonly Missing[]

@@ -2,7 +2,7 @@ import {
   GroupId,
   competitionPlaces,
   displayName,
-  instantOf,
+  localInstant,
   isTableStage,
   placeCourts,
   presetIds,
@@ -52,9 +52,16 @@ export function AboutBlock({
   const listed = placeCourts(venues, competitionPlaces(competition))
   const table = competition.stages.find(isTableStage)
   const dates = intl.formatDateTimeRange(
-    instantOf(competition.startsOn, 12 * 60, competition.timeZone),
-    instantOf(competition.endsOn, 12 * 60, competition.timeZone),
-    { timeZone: competition.timeZone, day: 'numeric', month: 'short', year: 'numeric' },
+    localInstant(competition.startsAt, competition.timeZone),
+    localInstant(competition.endsAt, competition.timeZone),
+    {
+      timeZone: competition.timeZone,
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    },
   )
   const params = { competitionId: competition.id }
 
