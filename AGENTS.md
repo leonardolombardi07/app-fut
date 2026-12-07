@@ -8,7 +8,7 @@ We are prototyping. **Do not run tests and do not write new ones** - not `pnpm t
 
 This is temporary and the tests will matter again before a real release. Until then:
 
-- The Playwright browser suite (flows, route walk, accessibility, catalog visual baselines) was removed. It is in git history up to commit `1ef24ab`; its last uncommitted edits are in the git stash "e2e: uncommitted browser-test edits". Do not restore it unless asked.
+- The Playwright browser suite (flows, route walk, accessibility, catalog visual baselines) was removed. It is in git history up to commit `1ef24ab`; its last uncommitted edits are on the local branch `parked/e2e-browser-test-edits` (a kept stash commit, not pushed). Do not restore it unless asked.
 - The Vitest unit and contract tests (`packages/*/src/*.test.ts`) are kept as files but parked: excluded from lint, type-check and CI, so they may go stale. Do not update them for your change.
 - Rules below that say "a test fails otherwise" describe what to keep doing by hand (register catalog entries, list screens in `screens.ts`, keep `tokens.css` fresh, keep optimistic commands from refetching).
 
