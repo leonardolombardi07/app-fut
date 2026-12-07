@@ -14,14 +14,9 @@ import { courtFacts } from '../../../../-shared/places/court-facts'
 import { Section } from '../../../../-shared/screen'
 import { SlotSheet } from './slot-sheet'
 
-/** Which sheet is open: a new day, or one of the group's. */
 type Editing = { kind: 'closed' } | { kind: 'new' } | { kind: 'slot'; slot: UsualSlot }
 
-/**
- * The group's usual days (the first is the main one, which new sessions start
- * from). Everyone sees them; organizers change them in place. Shown on the
- * overview and on the places tab alike.
- */
+/** The first is the main one, which new sessions start from. */
 export function UsualDays({
   group,
   editable,
@@ -32,9 +27,7 @@ export function UsualDays({
   group: Group
   editable: boolean
   title: string
-  /** What the days are for, behind the "?" beside the title. */
   help?: string
-  /** Under the list: a link. */
   footer?: ReactNode
 }) {
   const venues = useVenues()

@@ -6,12 +6,7 @@ import { groupPicture, setGroupIdentity, uploadGroupPicture } from '@/lib/data'
 import { GroupPaint, groupIcons } from '../../../../-shared/group-mark'
 import { PhotoField } from '../../../../-shared/photo/photo-field'
 
-/**
- * The group's picture, with the same controls as a player's photo: take,
- * choose, drop or paste one, then frame the square. Kept as one of the group's
- * files and set at once, like its icon. Without one, the field
- * previews the icon (or initial) on the group's colour, as the tile shows it.
- */
+/** Kept as one of the group's files and set at once, like its icon. */
 export function AvatarField({ group }: { group: Group }) {
   const [pending, setPending] = useState(false)
   /* What the current picture was cut from, when it was framed here, so adjusting keeps the full picture. */

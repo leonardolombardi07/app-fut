@@ -72,10 +72,7 @@ function loadAbilities() {
 }
 const AbilitiesTeaser = lazy(loadAbilities)
 
-/**
- * True once the browser has a quiet moment after the home is drawn, so what
- * can wait (the stories) never holds up what needs the person now.
- */
+/** True once the browser has a quiet moment after the home is drawn. */
 function useIdle(): boolean {
   const [idle, setIdle] = useState(false)
   useEffect(() => {
@@ -104,15 +101,10 @@ function useIdle(): boolean {
 /** Holds the stories' place while they load, so the areas below do not jump. */
 const pulseSkeleton = <Block className="h-56" />
 
-/** Holds the card of the day's place: a section heading over a card. */
 const abilitiesSkeleton = <Block className="h-80" />
 
 const noMatches: readonly Match[] = []
 
-/**
- * Holds the peladas' and championships' place while the group's days arrive:
- * the two blocks, side by side where the pair will be.
- */
 const recentSkeleton = (
   <div className="@container/pair">
     <div className="grid grid-cols-1 gap-6 @3xl/pair:grid-cols-2">
@@ -125,7 +117,6 @@ const recentSkeleton = (
 const shortcutClass =
   'flex min-h-20 flex-col items-start justify-between gap-2 rounded-2xl border border-border p-3 text-sm font-semibold hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-action'
 
-/** The next pelada, with the answer right there: the first thing anyone comes to do. */
 function NextSession({
   item,
   facts,
@@ -163,7 +154,6 @@ function NextSession({
         viewerId={viewerId}
         insights={insights}
       />
-      {/* The organizer's day starts here: the board, and the link for the group chat. */}
       {manages ? (
         <div className="grid grid-cols-2 gap-2">
           <Link
@@ -186,19 +176,17 @@ function NextSession({
           </Link>
         </div>
       ) : null}
-      {/* Its venue and its list are above; the facts lead on to the players, matches and goals. */}
+      {/* Its venue is above. */}
       <FactLinks item={item} facts={facts} venue={false} className="-mt-2" />
     </Card>
   )
 }
 
 /**
- * One group's home: what needs the person now, where to go, what is going on.
- * Every group gets the same blocks in the same order (the one exception is the
- * peladas and championships pair, `pairFirst`); a block with nothing yet says
- * so or offers its first action. Only what is about the person comes and goes:
- * a debt, a goalkeeper's card, an organizer's tools. The week across groups is
- * on `/app/voce`, not here.
+ * Every group gets the same blocks in the same order (but for the pair's,
+ * `pairFirst`); a block with nothing yet says so or offers its first action.
+ * Only what is about the person comes and goes: a debt, a goalkeeper's card,
+ * an organizer's tools.
  */
 export function GroupHome({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {
   const group = useGroup(groupId)
@@ -219,16 +207,15 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
   const access = ledgerAccess(standing, group.ledger)
   const quick = useQuickActions(group)
   const idle = useIdle()
-  /* The lazy blocks' code loads beside the home's: only the stories' counting waits for idle. */
+  /* Both lazy chunks start loading on mount; only mounting the stories (their counting) waits. */
   useEffect(() => {
     void loadPulse()
     void loadAbilities()
   }, [])
 
   /*
-   * One order for the whole block: what is on, what comes next, what was
-   * played. The same rule picks the pelada the home leads with, the last one
-   * played and the one never recorded, so the block and the to-do list agree.
+   * One order picks the pelada the home leads with, the last one played and
+   * the one never recorded, so the block and the to-do list agree.
    */
   const { lead, next, last, unrecorded, sessions, competitions, first } = useMemo((): {
     lead: RecentSession | undefined
@@ -370,14 +357,9 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
       )}
     >
       <div className="@container flex flex-col gap-6">
-        {/* The header's quick actions, every one in sight: what an organizer starts most. */}
         <QuickActionsStrip quick={quick} className="-mx-4 px-4 md:mx-0 md:flex-wrap md:px-0" />
 
-        {/*
-         * A phone reads one column in priority order (the same order as the
-         * rail's Resumo card); the group's places are here because a phone has
-         * no rail. With room, the person's corner sits beside the main column.
-         */}
+        {/* A phone reads one column in the order of the rail's Resumo card. */}
         <div className="flex flex-col gap-6 @3xl/screen:grid @3xl/screen:grid-cols-3 @3xl/screen:items-start @3xl/screen:gap-8">
           <div className="contents @3xl/screen:col-span-2 @3xl/screen:flex @3xl/screen:flex-col @3xl/screen:gap-6">
             {owed !== undefined && owed > 0 ? (
@@ -385,10 +367,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 <DebtBanner groupId={groupId} owed={owed} />
               </div>
             ) : null}
-            {/*
-             * The pair, ordered by `pairFirst`. Always there, even empty: the
-             * rail's Resumo card lands on it.
-             */}
+            {/* Always there, even empty: the rail's Resumo card lands on it. */}
             <div id={homeSections.recent} className="order-1 scroll-mt-24 @3xl/screen:order-none">
               {source.status === 'loading' ? (
                 recentSkeleton
@@ -411,7 +390,7 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
             <div className="order-5 @3xl/screen:order-none">
               <StatsSection groupId={groupId} />
             </div>
-            {/* A group with no finished day has no stories yet: the section says so, without their code. */}
+            {/* A group with no finished day has no stories yet: the section says so. */}
             <div className="order-7 @3xl/screen:order-none">
               {insights.history.finished.size === 0 ? (
                 <Section
@@ -495,7 +474,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 )}
               </Section>
             </div>
-            {/* After the ranking, a game: the card of the day. */}
             <div className="order-10 @3xl/screen:order-none">
               <Suspense fallback={abilitiesSkeleton}>
                 <AbilitiesTeaser
@@ -506,7 +484,6 @@ function Home({ group, viewerId }: { group: Group; viewerId: PlayerId }) {
                 />
               </Suspense>
             </div>
-            {/* What balanced teams are tuned by: the organizers' own section. */}
             {can('ties.view') ? (
               <div className="order-11 @3xl/screen:order-none">
                 <AffinitySection groupId={groupId} players={players} members={members} />

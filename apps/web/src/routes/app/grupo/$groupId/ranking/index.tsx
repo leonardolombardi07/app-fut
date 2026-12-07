@@ -22,9 +22,8 @@ const Search = ScopeSearch.extend({
 })
 
 /*
- * A redirect into Jogadores. A ranking by a score opens Elenco's list (in
- * order of overall); a ranking by results (goals, wins...) opens the Rankings
- * tab with who counts carried over, of all time unless the link said otherwise.
+ * A redirect into Jogadores. A ranking by a score opens Elenco's list; one by
+ * results opens the Rankings tab, of all time unless the link said otherwise.
  */
 export const Route = createFileRoute('/app/grupo/$groupId/ranking/')({
   validateSearch: Search,

@@ -8,10 +8,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { createPool, editPool } from '@/lib/data'
 import { type NameOf } from '../../../../-shared/ledger/parties'
 
-/**
- * Create a rateio or change it: its name and who takes part. Whoever is in a
- * rateio is who its expenses can be split among.
- */
+/** Whoever is in a rateio is who its expenses can be split among. */
 export function PoolSheet({
   pool,
   groupId,

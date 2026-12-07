@@ -12,10 +12,7 @@ import { colourByName } from '@/lib/colour-names'
 import { GroupPaint, groupIcons } from '../../-shared/group-mark'
 import { useSettled } from '../../-shared/use-settled'
 
-/*
- * How a group picks its look, when it is created and in its settings. The
- * pickers only report a choice: the screen decides whether it is saved now.
- */
+/* The pickers only report a choice: the screen decides whether it is saved now. */
 
 /* Colours people often pick for a group, past the team palette. */
 const extraColours: readonly { name: string; label: MessageKey }[] = [
@@ -37,7 +34,6 @@ const fallbackColour = swatches[0]?.hex
 const swatch = 'size-11 shrink-0 rounded-full border border-border'
 const picked = 'ring-2 ring-text ring-offset-2 ring-offset-surface'
 
-/** The group's icon, or its initial. */
 export function IconPicker({
   name,
   value,
@@ -45,7 +41,6 @@ export function IconPicker({
   disabled = false,
   legend = 'shown',
 }: {
-  /** The group's name, for the initial. */
   name: string
   /** `undefined`: none pressed, as a picture stands for the group instead. */
   value: GroupIcon | null | undefined
@@ -120,7 +115,6 @@ export function GroupColourPicker({
           help={intl.formatMessage({ id: 'settings.identity.colour.hint' })}
         />
       </legend>
-      {/* One row that scrolls sideways on a phone, and wraps where there is room. */}
       <div className="scroll-strip -mx-1 flex gap-2 overflow-x-auto px-1 py-1 sm:flex-wrap sm:overflow-visible">
         <button
           type="button"

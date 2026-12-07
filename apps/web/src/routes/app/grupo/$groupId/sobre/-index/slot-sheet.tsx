@@ -19,8 +19,8 @@ function placeOf(draft: Draft): Place {
 }
 
 /**
- * One usual day. Changing a day that exists is live, like the group's other
- * settings; adding one is a small form, since nothing exists until it is sent.
+ * Changing a day that exists is live; adding one is a small form, since
+ * nothing exists until it is sent.
  */
 export function SlotSheet({
   group,

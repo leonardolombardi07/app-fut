@@ -4,11 +4,7 @@ import { FormattedMessage } from 'react-intl'
 import { useFormat } from '@/lib/format'
 import { LedgerIcon } from '../../../-shared/destination-icons'
 
-/**
- * What the person owes, first thing on the group's home and impossible to
- * miss: the goal is that they pay. Assertive through weight and colour, not
- * tone: base register, no volt, no playful type, plain words.
- */
+/** Assertive through weight and colour, not tone: base register, no volt, no playful type. */
 export function DebtBanner({ groupId, owed }: { groupId: GroupId; owed: Centavos }) {
   const format = useFormat()
   return (

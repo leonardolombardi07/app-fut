@@ -14,8 +14,7 @@ import { Section } from '../../../-shared/screen'
 import { type DayDraft } from './draft'
 
 /**
- * The group's usual days, each at one of the places chosen above. They are
- * filled in where they stand: a first group is one day, and a sheet per day
+ * Filled in where they stand: a first group is one day, and a sheet per day
  * would be taps for nothing. The first is the main one.
  */
 export function DaysField({

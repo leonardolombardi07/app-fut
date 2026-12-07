@@ -23,17 +23,10 @@ import { categoryLabel, type FeedItem } from '../../../../-shared/ledger/model'
 import { type NameOf } from '../../../../-shared/ledger/parties'
 import { Pending } from '../../../../-shared/ledger/pending'
 
-/** A pelada or championship in the summary's list: what it cost and what is still missing. */
 export type ScopeRow = { scope: Scope; label: string; spent: number; pending: number | undefined }
 
-/** How many entries the summary shows; the rest are one tap away. */
 export const recentShown = 6
 
-/**
- * The caixa's home, as Splitwise's dashboard: the pot's numbers, the month's
- * fees, where the money went this month, what each pelada and championship
- * cost, and the last few entries. The full history is a view of its own.
- */
 export function Dashboard({
   mine,
   summary,
@@ -52,7 +45,6 @@ export function Dashboard({
   onOpen,
   onScope,
 }: {
-  /** The player's own card, first thing on a phone. */
   mine: ReactNode
   summary: LedgerSummary
   seesPot: boolean

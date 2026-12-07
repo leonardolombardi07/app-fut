@@ -20,11 +20,7 @@ export const Route = createFileRoute('/app/grupo/$groupId/sobre/')({
   component: GroupScreen,
 })
 
-/**
- * The group itself: what everyone should know about it, where and when it
- * plays, and, for organizers, its settings. One tab per concern, named in the
- * address so a link can open any of them.
- */
+/** One tab per concern, named in the address so a link can open any of them. */
 function GroupScreen() {
   const intl = useIntl()
   const { groupId } = Route.useParams()

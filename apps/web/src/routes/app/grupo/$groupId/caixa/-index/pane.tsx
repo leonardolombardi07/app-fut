@@ -12,11 +12,9 @@ import { IconButton } from '@/components/ui/icon-button'
 import { cn } from '@/lib/cn'
 
 /*
- * A column at one side of the caixa, as in Splitwise: closable and resizable by
- * its inner edge, by pointer or keyboard. A closed pane leaves no strip behind:
- * the main column takes the whole width and its header carries the button that
- * opens the pane again (`PaneOpener`). Width and whether it is open are
- * remembered per side. Desktop only; phones use sheets and tabs instead.
+ * A closed pane leaves no strip behind: the main column's header carries the
+ * button that opens it again (`PaneOpener`). Width and whether it is open are
+ * remembered per side. Desktop only.
  */
 
 const step = 16
@@ -197,7 +195,6 @@ export function Pane({
           </h2>
           {side === 'right' ? close : null}
         </div>
-        {/* The title row stays put, with its close button; only the content scrolls. */}
         <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4">
           {children}
         </div>

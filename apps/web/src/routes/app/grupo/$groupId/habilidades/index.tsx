@@ -28,12 +28,7 @@ import { useDiscovered } from '../-shared/abilities/discovered'
 import { Quiz } from './-index/quiz'
 import { WhoHas } from './-index/who-has'
 
-/**
- * The group's abilities as a game: a deck of cards that turn over to show who
- * has each, a hand of three to deal, a guessing game and a collection to
- * complete. It only reads the memberships; what the viewer has turned over is
- * kept on their device.
- */
+/** It only reads the memberships; what the viewer has turned over is kept on their device. */
 export const Route = createFileRoute('/app/grupo/$groupId/habilidades/')({
   head: () => pageHead({ title: 'meta.group.abilities.title' }),
   component: AbilitiesScreen,
@@ -51,7 +46,6 @@ function AbilitiesScreen() {
   )
 }
 
-/** Cards dealt at a time. */
 const handSize = 3
 
 type Filter = 'all' | 'hidden' | 'found' | 'open'
@@ -70,7 +64,6 @@ function shows(filter: Filter, card: Card, discovered: ReadonlySet<string>): boo
   return discovered.has(card.key) === (filter === 'found')
 }
 
-/** What is in the viewer's hand: the cards dealt, and which deal it is so each starts face down. */
 type Hand = { deal: number; keys: readonly string[] }
 
 function Abilities({ groupId, viewerId }: { groupId: GroupId; viewerId: PlayerId }) {

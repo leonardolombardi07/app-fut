@@ -35,7 +35,6 @@ const headToHead = ['won', 'lost'] as const
 
 const nameClass = 'font-semibold underline-offset-4 hover:underline'
 
-/** A player's name, opening them beside the home. */
 function Name({ id, players }: { id: PlayerId; players: ReadonlyMap<PlayerId, Player> }) {
   const player = players.get(id)
   if (player === undefined) return null
@@ -46,7 +45,6 @@ function Name({ id, players }: { id: PlayerId; players: ReadonlyMap<PlayerId, Pl
   )
 }
 
-/** Names of equals, "A, B e C", each one a link. */
 function Names({
   ids,
   players,
@@ -65,10 +63,7 @@ function Names({
   )
 }
 
-/**
- * One story in the celebration register: what it is, the big number, who.
- * A card of a strip on a phone, a cell of a grid where there is room.
- */
+/** One story, in the celebration register. */
 function Story({
   testId,
   kicker,
@@ -189,11 +184,8 @@ function Mine({ mine, players }: { mine: Pulse['mine']; players: ReadonlyMap<Pla
 }
 
 /**
- * "O grupo agora": what the statistics say is happening, as stories rather
- * than tables. A live winning run against the group's record, a scoring race,
- * who is in form, the best duo, the classic, the best connection, and the
- * viewer's own partner, victim and nemesis. Loaded and computed after the
- * home is drawn: the pairs and rivalries are the costly part of the statistics.
+ * Loaded and computed after the home is drawn: the pairs and rivalries are the
+ * costly part of the statistics.
  */
 export function PulseSection({
   groupId,
@@ -394,7 +386,6 @@ export function PulseSection({
       help={intl.formatMessage({ id: 'home.pulse.help' })}
       action={
         <HeaderLinks>
-          {/* The duos, the classic and the viewer's rivals, two at a time. */}
           <Link
             to="/app/grupo/$groupId/comparar"
             params={{ groupId }}
@@ -421,7 +412,6 @@ export function PulseSection({
         </EmptyBlock>
       ) : (
         <div className="@container/pulse">
-          {/* A strip to swipe on a phone; a grid wherever two cards fit side by side. */}
           <ul
             className="scroll-strip relative -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 @xl/pulse:mx-0 @xl/pulse:grid @xl/pulse:grid-cols-2 @xl/pulse:gap-4 @xl/pulse:overflow-visible @xl/pulse:px-0 @xl/pulse:pb-0 @4xl/pulse:grid-cols-3"
             data-testid="pulse"

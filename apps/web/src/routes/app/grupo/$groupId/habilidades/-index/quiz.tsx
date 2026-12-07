@@ -30,10 +30,7 @@ function nextRound(
   return { card, options: shuffled([answer, ...others.slice(0, optionCount - 1)]) }
 }
 
-/**
- * A guessing game over the deck: an ability, a few faces, pick who has it.
- * Every answer, right or wrong, turns the card over in the collection.
- */
+/** Every answer, right or wrong, turns the card over in the collection. */
 export function Quiz({
   held,
   members,

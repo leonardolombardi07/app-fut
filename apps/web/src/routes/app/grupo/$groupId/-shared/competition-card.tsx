@@ -21,11 +21,7 @@ import { type CompetitionFacts } from './use-competition-facts'
 import { competitionTeamName } from '@/lib/team-label'
 import { TeamMark } from '@/lib/team-mark'
 
-/**
- * A fact that leads to the screen that has it in full. Above the title's
- * stretched link, so it is its own target; 44px tall where a finger points,
- * the reference's line height with a mouse.
- */
+/** Above the title's stretched link, so it is its own target. */
 const factLinkClass =
   'relative z-10 inline-flex min-h-11 max-w-full min-w-0 items-center rounded underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-action md:min-h-0'
 
@@ -64,7 +60,6 @@ function Status({ facts }: { facts: CompetitionFacts }) {
   )
 }
 
-/** How far the championship is, as a bar beside the count, so lists can be read at a glance. */
 function Progress({ facts }: { facts: CompetitionFacts }) {
   const share = facts.games === 0 ? 0 : facts.played / facts.games
   return (
@@ -109,14 +104,9 @@ const steps = [
 ] as const
 
 /**
- * One championship in the list: its name and shape, when and where it is
- * played, how far it has gone, and its champion. The information is the
- * navigation: the shape leads to the table or the bracket, the dates to the
- * schedule, the venue to the venue, the teams to the teams, the progress to
- * the games, the league to the league; so the card needs no row of area chips.
- *
- * The whole card opens the championship: the title's link stretches over it,
- * and the facts sit above that layer as links of their own.
+ * Each fact leads where it is told in full, so the card needs no row of area
+ * chips. The whole card opens the championship: the title's link stretches
+ * over it, and the facts sit above that layer as links of their own.
  */
 export function CompetitionCard({
   competition,
@@ -128,7 +118,7 @@ export function CompetitionCard({
   competition: Competition
   facts: CompetitionFacts
   venueName: string | undefined
-  /** The league it is a division of, if any: a championship like the others, with a way there. */
+  /** The league it is a division of, if any. */
   seriesName: string | undefined
   /** The "more" menu beside the name, for the group's organizers. */
   menu?: ReactNode
@@ -157,7 +147,6 @@ export function CompetitionCard({
               </h3>
               {/* The status sits on this line, not beside the name, so a long name keeps the width. */}
               <span className="flex min-w-0 items-center gap-2 text-sm text-text-muted">
-                {/* Its shape, and where the shape is played out: the table or the bracket. */}
                 <Link
                   to={
                     table

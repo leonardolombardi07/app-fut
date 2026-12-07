@@ -12,12 +12,11 @@ import { space } from '@/lib/punctuation'
 
 /** How far back a change still counts as news on the group's page. */
 const recentMs = 30 * 24 * 60 * 60 * 1000
-/** Rows the section shows: the biggest rises and the biggest falls, half each when there are more. */
 const shown = 6
 
 type Move = { player: Player; change: OverallChange }
 
-/** The biggest rises on top and the biggest falls at the bottom, at most `shown` of them. */
+/** The biggest rises on top and the biggest falls at the bottom. */
 function picked(moves: Move[]): Move[] {
   const sorted = [...moves].sort(
     (a, b) => b.change.delta - a.change.delta || b.change.at.localeCompare(a.change.at),
@@ -30,11 +29,7 @@ function picked(moves: Move[]): Move[] {
   return [...rises.slice(0, shown - fallCount), ...falls.slice(falls.length - fallCount)]
 }
 
-/**
- * Who the organizers moved up or down lately, like the rating update of a
- * football game: each player's overall now and how far it moved. When
- * nobody's overall moved in the last month the section stays and says so.
- */
+/** Who the organizers moved up or down lately. With no move, the section stays and says so. */
 export function RatingMoves({ groupId, insights }: { groupId: GroupId; insights: GroupInsights }) {
   const intl = useIntl()
   const format = useFormat()

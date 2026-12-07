@@ -15,11 +15,9 @@ import { EmptyBlock } from './empty-block'
 import { HeaderLinks, headerLinkClass } from './header-links'
 
 /*
- * A strip to swipe on a phone, the lists' grid anywhere else. Swiping is the
- * device's gesture, so the viewport decides, not the column: a narrow column
- * beside a side panel on a desktop stacks its cards instead, as a mouse does
- * not scroll sideways. The strip runs to the screen's edges and scrolls inside
- * itself: the page never scrolls sideways.
+ * A strip to swipe on a phone. Swiping is the device's gesture, so the
+ * viewport decides, not the column: a mouse does not scroll sideways. The
+ * strip scrolls inside itself: the page never scrolls sideways.
  */
 const cardsClass = cn(
   'grid grid-cols-1 gap-3',
@@ -28,17 +26,8 @@ const cardsClass = cn(
   'max-md:*:w-4/5 max-md:*:max-w-sm max-md:*:shrink-0 max-md:*:snap-start',
 )
 
-/** Two cards across where they read well, three where the column is wide. */
 const gridClass = '@xl/recent:grid-cols-2 @5xl/recent:grid-cols-3'
 
-/**
- * The group's latest peladas, with the cards of the peladas screen. The one
- * being played or coming next leads in its own card (its answer is the first
- * thing anyone comes to do); the others follow, the next first, then the
- * latest played. Its header leads to every pelada and to what the group's
- * days are: where, when and by which rules. A group with no pelada yet keeps
- * the section, which says so and offers to schedule the first.
- */
 export function Sessions({
   groupId,
   sessions,
@@ -50,7 +39,7 @@ export function Sessions({
   sessions: readonly Session[]
   /** From the home's single insights pass. */
   insights: GroupInsights
-  /** Opens the drawer that schedules one, for whoever may: the empty section's action. */
+  /** Opens the drawer that schedules one, for whoever may. */
   onSchedule?: (() => void) | undefined
   /** The lead pelada's card, when there is one. */
   children?: ReactNode
@@ -100,7 +89,6 @@ export function Sessions({
       }
     >
       <div className="@container/recent">
-        {/* Where there is room the lead card and the others sit side by side. */}
         <div className="grid grid-cols-1 gap-3 @2xl/recent:grid-cols-2 @2xl/recent:items-start">
           {lead || cards.length > 0 ? null : (
             <div className="@2xl/recent:col-span-2">
@@ -143,12 +131,6 @@ export function Sessions({
   )
 }
 
-/**
- * The group's latest championships, with the cards of the championships
- * screen: the one under way first, then what is coming, then the latest
- * decided. Its header leads to every championship. A group with none keeps
- * the section, which says so and offers to set up the first.
- */
 export function Competitions({
   groupId,
   competitions,
@@ -156,7 +138,7 @@ export function Competitions({
 }: {
   groupId: GroupId
   competitions: readonly Competition[]
-  /** Opens the drawer that sets one up, for whoever may: the empty section's action. */
+  /** Opens the drawer that sets one up, for whoever may. */
   onCreate?: (() => void) | undefined
 }) {
   const intl = useIntl()

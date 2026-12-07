@@ -8,10 +8,7 @@ export type Sort = z.infer<typeof Sort>
 export const Show = z.enum(['all', 'upcoming', 'open', 'past'])
 export type Show = z.infer<typeof Show>
 
-/**
- * The list's state in the address, so going back from a day restores it and a
- * link shares it. A stale or edited link drops what it cannot read.
- */
+/** A stale or edited link drops what it cannot read. */
 export const SessionsSearch = z.object({
   busca: z.string().max(80).optional().catch(undefined),
   ordem: Sort.optional().catch(undefined),

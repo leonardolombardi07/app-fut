@@ -90,14 +90,8 @@ export const Route = createFileRoute('/app/grupo/$groupId/caixa/')({
 })
 
 /*
- * The caixa, laid out like Splitwise. It opens on a summary (its home); the
- * left pane picks a view (the summary, everything, one pelada, one
- * championship), the filters sit on top of the list, and the right pane holds
- * who owes whom for that view. Both panes close and resize. Phones get the
- * views in a sheet and the balances as a tab.
- *
- * Money is the base register: calm, exact and never optimistic. The app only
- * tracks; it never holds anyone's money.
+ * Laid out like Splitwise. Money is the base register: calm, exact and never
+ * optimistic. The app only tracks; it never holds anyone's money.
  */
 
 /** Recent past sessions offered even before anything was spent on them. */
@@ -106,7 +100,6 @@ const recentSessions = 8
 /** How many peladas and championships with spending the summary lists. */
 const scopesShown = 5
 
-/** The next month after "YYYY-MM". */
 function nextPeriod(period: string): string {
   const [year = 0, month = 1] = period.split('-').map(Number)
   return month === 12
@@ -172,7 +165,6 @@ function LedgerScreen() {
   /* Everything that still counts, once; each view narrows it. */
   const everything = useMemo(() => entriesIn(ledger, noFilters, dayOf), [ledger, dayOf])
 
-  /* What was spent on each pelada, championship and rateio. */
   const spentOn = useMemo(() => {
     const totals = new Map<string, number>()
     for (const entry of everything) {
@@ -190,10 +182,10 @@ function LedgerScreen() {
   const seesBalances = access.sees === 'everything'
 
   /*
-   * What is still missing in each pelada, championship and rateio: what its
-   * players still owe there, as that view's balances count it. Present with 0
-   * once it is all paid; absent when nobody ever owed anything there. Only
-   * someone who sees everyone's money gets it, since it tells who has not paid.
+   * What is still missing in each pelada, championship and rateio, as that
+   * view's balances count it. Present with 0 once it is all paid; absent when
+   * nobody ever owed anything there. Only someone who sees everyone's money
+   * gets it, since it tells who has not paid.
    */
   const pendingOn = useMemo(() => {
     const totals = new Map<string, number>()
@@ -317,7 +309,6 @@ function LedgerScreen() {
   }, [competitions])
   const describe = useDescribe(nameOf, sessionDay)
 
-  /* Members in a stable order: the viewer, then by name. */
   const people = useMemo(
     () =>
       memberships
@@ -338,7 +329,6 @@ function LedgerScreen() {
     [people, memberships],
   )
 
-  /* The view the left pane and the filters chose. */
   const inView = useMemo(() => entriesIn(ledger, filters, dayOf), [ledger, filters, dayOf])
   const home = scope.kind === 'home'
   const summary = useMemo(() => summarize(ledger), [ledger])
@@ -376,7 +366,7 @@ function LedgerScreen() {
       .map(([category, amount]) => ({ category, amount }))
       .sort((a, b) => b.amount - a.amount)
   }, [thisMonthExpenses])
-  /* The fees still unpaid in a pelada's or championship's view: paying someone there marks them paid. */
+  /* The fees unpaid in a pelada's or championship's view: paying someone there marks them paid. */
   const unpaidFees = useMemo(
     () =>
       scope.kind === 'session' || scope.kind === 'competition'
@@ -505,12 +495,11 @@ function LedgerScreen() {
 
   /* A link that asked for a new expense (the rail's Caixa card) opens it once, then leaves the address. */
   const asked = search.acao
-  /* Who may record is known once the group is. */
   const ready = group !== undefined
   useEffect(() => {
     if (asked === undefined || !ready) return
     void navigate({ search: (previous) => ({ ...previous, acao: undefined }), replace: true })
-    /* `despesa` is the only request there is. Only the request itself starts it, not later renders. */
+    /* Only the request itself starts it, not later renders. */
     if (canRecord) startExpense({})
   }, [asked, ready])
   /* Only someone who sees everyone's money narrows the caixa down by person. */
@@ -579,11 +568,7 @@ function LedgerScreen() {
     />
   )
 
-  /*
-   * One row at every width: the two main actions share it and the shortcuts
-   * shrink to their icon where the screen is narrow, so nothing is left alone
-   * on a line of its own.
-   */
+  /* One row at every width: the shortcuts shrink to their icon so nothing is left alone on a line. */
   const actions = canRecord ? (
     <div className="flex min-w-0 flex-1 items-center gap-2 @2xl/caixa:flex-none">
       <Button
@@ -648,10 +633,7 @@ function LedgerScreen() {
     </div>
   ) : null
 
-  /*
-   * What is still missing in the view, as the balances pane counts it. Shown
-   * only where someone owed something, and only to who sees everyone's money.
-   */
+  /* As the balances pane counts it; only where someone owed something. */
   const viewPending = (() => {
     if (!seesBalances) return undefined
     const due = inView.some(
@@ -730,11 +712,6 @@ function LedgerScreen() {
     </>
   )
 
-  /*
-   * Phones: the view's name is the way to the other views, then what it
-   * holds, then the actions, all scrolling with the page. Side by side once
-   * the screen has the room, with the name never squeezed by the actions.
-   */
   const header = (
     <div className="flex flex-col gap-3 @2xl/caixa:flex-row @2xl/caixa:items-start @2xl/caixa:justify-between">
       <div className="min-w-0 @2xl/caixa:flex-1">
@@ -765,9 +742,8 @@ function LedgerScreen() {
   )
 
   /*
-   * Desktop: a bar as tall as the panes' title rows, so the three columns share
-   * one line. A closed pane's opener sits exactly where its close button was,
-   * so toggling a pane never moves the control under the pointer.
+   * As tall as the panes' title rows. A closed pane's opener sits exactly where
+   * its close button was, so toggling never moves the control under the pointer.
    */
   const bar = (
     <div className="flex shrink-0 flex-wrap items-start gap-x-3 gap-y-1 border-b border-border px-2 py-1.5">
@@ -848,11 +824,7 @@ function LedgerScreen() {
     </div>
   )
 
-  /*
-   * How the balances read, at the top of the balances it acts on. There for
-   * whoever sees the balances, in every group, also while there is nothing
-   * yet to simplify: the pane keeps its shape.
-   */
+  /* There also while there is nothing yet to simplify: the pane keeps its shape. */
   const controls = seesBalances ? (
     <ViewControls label={intl.formatMessage({ id: 'ledger.controls' })}>
       <ViewToggle

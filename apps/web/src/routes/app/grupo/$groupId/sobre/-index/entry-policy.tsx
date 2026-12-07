@@ -97,7 +97,6 @@ export function EntryPolicyEditor({ group, editable }: { group: Group; editable:
   )
 }
 
-/** What it takes to join, as everyone in the group reads it. */
 export function EntryPolicySummary({ group }: { group: Group }) {
   const active = toggles.filter((toggle) => activeToggles(group.entryPolicy).has(toggle))
   return (

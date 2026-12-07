@@ -3,10 +3,8 @@ import { newSlotId } from '@/lib/data'
 import { type Weekday } from '@/lib/weekday'
 
 /*
- * A group being made. It has no list of places of its own: its places are the
- * venues of its usual days (`usualVenueIds`). The form still asks for the
- * places first, so here they are a list, and a place is kept only once a day
- * is at it.
+ * A group has no list of places of its own: its places are the venues of its
+ * usual days (`usualVenueIds`). A place is kept only once a day is at it.
  */
 
 /** A usual day before the group exists. The time is as typed, checked on sending. */
@@ -19,8 +17,7 @@ export type DayDraft = {
 }
 
 /**
- * A day at a place, starting from the day before it: the same time, and the
- * same weekday to change. The venue itself may not have been read yet, when it
+ * Starts from the day before it. The venue may not have been read yet, when it
  * was put in the app a moment ago: the day then names no court.
  */
 export function dayAt(
