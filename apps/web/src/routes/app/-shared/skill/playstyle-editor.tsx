@@ -10,8 +10,13 @@ import { useState } from 'react'
 import { FormattedMessage, useIntl } from 'react-intl'
 import { CircleHelp } from 'lucide-react'
 import { Popover } from '@/components/ui/popover'
+import { lazySheet } from '@/components/ui/sheet'
 import { PlaystylePicker, playstyleIcons } from './playstyle-picker'
-import { PlaystyleSheet } from './playstyle-sheet'
+
+/* Writing a playstyle of the group's own is rare: its sheet loads when opened. */
+const playstyleSheet = lazySheet(() =>
+  import('./playstyle-sheet').then((module) => module.PlaystyleSheet),
+)
 
 /**
  * Everything a player can be marked with: the catalog's chips, the position's
@@ -72,7 +77,7 @@ export function PlaystyleEditor({
         }}
         {...(testId === undefined ? {} : { testId })}
       />
-      <PlaystyleSheet
+      <playstyleSheet.Sheet
         open={creating}
         onOpenChange={setCreating}
         current={undefined}

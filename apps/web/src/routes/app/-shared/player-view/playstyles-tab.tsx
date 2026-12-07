@@ -14,10 +14,15 @@ import { FormattedMessage, useIntl } from 'react-intl'
 import { Card } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { IconButton } from '@/components/ui/icon-button'
+import { lazySheet } from '@/components/ui/sheet'
 import { setPlaystyles } from '@/lib/data'
 import { Section } from '../screen'
 import { PlaystylePicker, playstyleIconOf } from '../skill/playstyle-picker'
-import { PlaystyleSheet } from '../skill/playstyle-sheet'
+
+/* Writing a playstyle of the group's own is rare: its sheet loads when opened. */
+const playstyleSheet = lazySheet(() =>
+  import('../skill/playstyle-sheet').then((module) => module.PlaystyleSheet),
+)
 
 function PlaystyleCard({
   playstyle,
@@ -152,7 +157,7 @@ export function PlaystylesTab({
           />
         </Card>
       </Section>
-      <PlaystyleSheet
+      <playstyleSheet.Sheet
         open={writing.kind !== 'closed'}
         onOpenChange={(open) => {
           if (!open) setWriting({ kind: 'closed' })
